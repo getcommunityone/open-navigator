@@ -24,17 +24,24 @@ export function excludeNewsStories(data: NewsResponse | undefined, ids: Iterable
 export function topStories(edition: EditionDetail | null | undefined, max = 3): EditionLine[] {
   if (!edition) return []
   const seenTitles = new Set<string>()
-  const keepUnique = (lines: EditionLine[]) =>
-    lines.filter((l) => {
+  const keepUnique = (lines: EditionLine[], cap: number) => {
+    const out: EditionLine[] = []
+    for (const l of lines) {
+      if (out.length >= cap) break
       const norm = normalizeStoryTitle(l.title)
-      if (norm && seenTitles.has(norm)) return false
+      if (norm && seenTitles.has(norm)) continue
       if (norm) seenTitles.add(norm)
-      return true
-    })
-  const decisions = keepUnique(byRank(edition.sections.decisions)).slice(0, max)
+      out.push(l)
+    }
+    return out
+  }
+  const decisions = keepUnique(byRank(edition.sections.decisions), max)
   const used = new Set(decisions.map((l) => videoIdOf(l)).filter(Boolean))
-  const meetings = keepUnique(byRank(edition.sections.meetings).filter((l) => !used.has(videoIdOf(l))))
-  return [...decisions, ...meetings].slice(0, max)
+  const meetings = keepUnique(
+    byRank(edition.sections.meetings).filter((l) => !used.has(videoIdOf(l))),
+    Math.max(0, max - decisions.length),
+  )
+  return [...decisions, ...meetings]
 }
 
 export function videoIdOf(line: Pick<EditionLine, 'source_url'>): string | null {

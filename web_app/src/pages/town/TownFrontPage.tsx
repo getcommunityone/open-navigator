@@ -610,7 +610,9 @@ export default function TownFrontPage() {
   const showTopStories = Boolean(edition && (stories.length > 0 || weeks.length > 1))
   const leadNews = showTopStories && hasNews ? news.data?.items[0] ?? null : null
   const remainingNews = leadNews ? excludeNewsStories(news.data, [leadNews.news_story_id]) : news.data
-  const shownNewsIds = new Set((news.data?.items ?? []).map((i) => i.news_story_id))
+  const shownNewsIds = new Set(
+    (news.data?.items ?? []).map((i) => i.news_item_id).filter((nid): nid is string => Boolean(nid)),
+  )
   const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing = !loading && !storiesFailed && !comingUp.isPending && !comingUpFailed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 

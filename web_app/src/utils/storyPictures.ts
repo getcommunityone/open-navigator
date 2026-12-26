@@ -174,9 +174,7 @@ export const questionPicture = (q: { canonical_text?: string | null; primary_the
   storyPicture({ title: q.canonical_text ?? '', source_kind: 'decision', subject: (q.primary_theme ?? '').replace(/_/g, ' ') })
 
 const PICTURE_NEIGHBORS: Partial<Record<StoryPictureName, readonly StoryPictureName[]>> = {
-  'public-meeting': ['city-hall', 'laws', 'budget-and-taxes', 'zoning-and-land-use', 'community-center' as StoryPictureName].filter(
-    (n): n is StoryPictureName => (STORY_PICTURES as readonly string[]).includes(n),
-  ),
+  'public-meeting': ['city-hall', 'laws', 'budget-and-taxes', 'zoning-and-land-use'],
   'public-safety': ['fire-and-ambulance', 'street-cameras', 'city-hall', 'laws', 'streets-and-traffic'],
   'city-hall': ['laws', 'budget-and-taxes', 'public-meeting', 'zoning-and-land-use', 'shops-and-business'],
   housing: ['construction', 'zoning-and-land-use', 'streets-and-traffic', 'city-hall', 'parks'],
