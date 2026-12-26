@@ -110,9 +110,17 @@ union
 select 'openpublica:' || trim(m.meeting_id)
 from {{ source('bronze', 'bronze_openpublica_meeting') }} m
 where nullif(trim(m.video_id), '') is not null
+  and not exists (
+    select 1 from {{ ref('int_youtube_gated_video') }} g
+    where g.video_id = trim(m.video_id)
+  )
   and exists (
     select 1 from {{ source('bronze', 'bronze_event_youtube_transcript') }} b
     where trim(b.video_id) = trim(m.video_id)
+      and lower(coalesce(trim(b.transcript_source), '')) not like 'excluded:%'
+      and lower(coalesce(trim(b.transcript_source), '')) not like 'tombstone:%'
+      -- octet_length reads the TOAST header without decompressing raw_text (#5404).
+      and coalesce(octet_length(b.raw_text), 0) >= 100
   )
 {%- endmacro %}
 
