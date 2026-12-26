@@ -1964,8 +1964,8 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
               Back to home
             </button>
           )}
-          <Heading id={section ? 'search-heading' : undefined} className="mb-4 text-3xl font-bold text-gray-900">
-            {section ? `Search · ${place?.label ?? searchScopeLabel(selectedState, selectedCity)}` : 'Search'}
+          <Heading id={section ? 'search-heading' : undefined} className="mb-4 text-2xl font-bold text-gray-900 sm:text-3xl">
+            {section ? `Search · ${place?.label ?? searchScopeLabel(selectedState, selectedCity)}` : 'Search local meetings, transcripts and votes'}
           </Heading>
           {place && (
             <p className="-mt-2 mb-3 text-sm text-gray-700" data-testid="search-town-note">
@@ -2021,9 +2021,10 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             <button
               type="submit"
               aria-label="Search"
-              className="flex shrink-0 items-center justify-center rounded-lg bg-primary-600 px-5 text-white transition-colors hover:bg-primary-700"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3.5 sm:px-5 text-white transition-colors hover:bg-primary-700"
             >
-              <MagnifyingGlassIcon className="h-6 w-6" />
+              <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+              <span className="text-sm font-semibold sm:text-base">Search</span>
             </button>
             </div>
 
