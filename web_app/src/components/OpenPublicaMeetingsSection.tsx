@@ -27,31 +27,72 @@ export default function OpenPublicaMeetingsSection({
   placeName?: string | null
 }) {
   const [page, setPage] = useState(0)
+  const [draft, setDraft] = useState('')
+  const [q, setQ] = useState('')
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['openpublica-meetings', jurisdictionId, page],
-    queryFn: () => fetchOpenPublicaMeetings({ jurisdictionId, limit: PAGE, offset: page * PAGE }),
+    queryKey: ['openpublica-meetings', jurisdictionId, page, q],
+    queryFn: () =>
+      fetchOpenPublicaMeetings({ jurisdictionId, q: q || undefined, limit: PAGE, offset: page * PAGE }),
     placeholderData: keepPreviousData,
     enabled: Boolean(jurisdictionId),
   })
   const total = data?.pagination.total ?? 0
-  if (isLoading || isError || total === 0) return null
+  // A search that finds nothing keeps the box, so the reader can change or clear it.
+  if (!q && (isLoading || isError || total === 0)) return null
   const pages = Math.ceil(total / PAGE)
+  const search = (words: string) => {
+    setPage(0)
+    setQ(words.trim())
+  }
 
   return (
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold text-gray-900">
-          Meeting summaries &amp; transcripts{placeName ? ` · ${placeName}` : ''}
+          Past meetings{placeName ? ` in ${placeName}` : ''}
         </h2>
         <span className="text-sm text-gray-500">
-          {total.toLocaleString()} {total === 1 ? 'meeting' : 'meetings'} from{' '}
+          Summaries and transcripts from{' '}
           <a href="https://www.openpublica.com/" target="_blank" rel="noopener noreferrer" className="underline">
             Open Publica
           </a>
         </span>
       </div>
-      <div className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
-        {data!.items.map((m) => (
+      <form
+        role="search"
+        className="mb-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          search(draft)
+        }}
+      >
+        <input
+          type="search"
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            if (e.target.value === '') search('')
+          }}
+          aria-label="Search past meetings"
+          placeholder="Search by topic, board or word"
+          className="min-h-[44px] w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900"
+        />
+        <button
+          type="submit"
+          className="min-h-[44px] shrink-0 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+        >
+          Search
+        </button>
+      </form>
+      <p role="status" className="mb-2 text-sm text-gray-600" data-testid="past-meetings-count">
+        {isLoading
+          ? 'Searching…'
+          : isError
+            ? 'The search didn’t load. Please try again.'
+            : `${total.toLocaleString('en-US')} ${total === 1 ? 'meeting' : 'meetings'}${q ? ` matching “${q}” in the title, board or summary` : ''}`}
+      </p>
+      <div className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white empty:hidden">
+        {(data?.items ?? []).map((m) => (
           <Link
             key={m.meeting_id}
             to={openPublicaMeetingPath(m.meeting_id)}
