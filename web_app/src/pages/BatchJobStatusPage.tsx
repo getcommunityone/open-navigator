@@ -1967,6 +1967,7 @@ export default function BatchJobStatusPage() {
               captions: ['videos', 'transcripts'],
               // Global mart-wide sweep — advances only the transcripts stage.
               backfill: ['transcripts'],
+              'gemini-free-daily': ['transcripts_diarized'],
               analyze: ['analyses_light'],
               'analyze-light': ['analyses_light'],
               'reports-light': ['reports_light'],
@@ -1998,6 +1999,7 @@ export default function BatchJobStatusPage() {
               ]).map((s) => s.step),
             )
             const discoverStep = ls?.launch_steps?.find((s) => s.step === 'discover')
+            const geminiStep = ls?.launch_steps?.find((s) => s.step === 'gemini-free-daily')
             const discoverNote = discoverStep?.note
             const runningStages = new Set<PipelineStage>()
             outsideSteps.forEach((s) =>
@@ -2031,6 +2033,8 @@ export default function BatchJobStatusPage() {
               !outsideSteps.has('backfill')
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
+              // Free Gemini audio pass is read-only here (managed by systemd timer/service, #5392).
+              if (stage === 'transcripts_diarized') return null
               const step = stageStep[stage]
               if (runningSteps.has(step) || stalledSteps.has(step) || outsideSteps.has(step)) return step
               if (
@@ -2059,6 +2063,7 @@ export default function BatchJobStatusPage() {
             const freshestIso = [
               ...STAGE_LIST.map((s) => rowFor(scope, s)?.last_at || ''),
               discoverStep?.state === 'running' ? discoverStep.last_at || '' : '',
+              geminiStep?.state === 'running' ? geminiStep.last_at || '' : '',
             ]
               .filter(Boolean)
               .reduce<(string | null)>((best, iso) => {
@@ -2409,9 +2414,13 @@ export default function BatchJobStatusPage() {
                   const running = runningStages.has(st.stage)
                   // #4593: a running Discover's Last activity also follows its log, so the column moves even while the
                   // page shows a saved copy (from_saved) or the searches are used up and no search stamp lands.
-                  const discoverLogAt =
-                    st.stage === 'discover' && running && discoverStep?.state === 'running' ? discoverStep.last_at : ''
-                  const activityIso = latestIso(data.from_saved ? '' : r?.last_at, discoverLogAt)
+                  const outsideLogAt =
+                    st.stage === 'discover' && running && discoverStep?.state === 'running'
+                      ? discoverStep.last_at
+                      : st.stage === 'transcripts_diarized' && running && geminiStep?.state === 'running'
+                        ? geminiStep.last_at
+                        : ''
+                  const activityIso = latestIso(data.from_saved ? '' : r?.last_at, outsideLogAt)
                   const ago = agoFromIso(activityIso || undefined)
                   const summary24h = stage24hSummary({
                     stage: st.stage,

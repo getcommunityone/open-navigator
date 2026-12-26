@@ -1098,6 +1098,18 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
         except Exception as exc:
             conn.rollback()
             logger.debug("24h discover first-seen places unavailable: %s", exc)
+        try:
+            cur.execute(
+                "SELECT COUNT(*)::int FROM ("
+                "  SELECT video_id FROM bronze.bronze_meeting_pass2_turn "
+                "  GROUP BY 1 "
+                "  HAVING MAX(loaded_at) >= now() - interval '24 hours'"
+                ") recent_diarized"
+            )
+            out["transcripts_diarized"] = int(cur.fetchone()[0] or 0)
+        except Exception as exc:
+            conn.rollback()
+            logger.debug("24h speaker-labelled count unavailable: %s", exc)
     return out
 
 
@@ -1837,6 +1849,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     r["added_24h"] = added_24h["videos"]
                 elif st_name == "transcripts" and "transcripts" in added_24h:
                     r["added_24h"] = added_24h["transcripts"]
+                elif st_name == "transcripts_diarized" and "transcripts_diarized" in added_24h:
+                    r["added_24h"] = added_24h["transcripts_diarized"]
                 elif st_name == "discover" and "discover_found" in added_24h:
                     r["discover_found_24h"] = added_24h["discover_found"]
         except Exception as exc:

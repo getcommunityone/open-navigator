@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { buildCueIndex, extractKeywords, findBestMatchIndexed, findItemStart, type Cue } from '../lib/transcriptMatch'
+import { buildCueIndex, extractKeywords, findBestMatchIndexed, findItemStart, isConfidentMatch, type Cue } from '../lib/transcriptMatch'
 
 /**
  * MeetingVideoContext — "evidence links" model for the decision page.
@@ -48,9 +48,7 @@ interface MeetingVideoCtx {
 
 const Ctx = createContext<MeetingVideoCtx | null>(null)
 
-// Minimum IDF score for a match to count as real evidence. Below this the
-// keyword overlap is too thin to trust, so we show no pill.
-const MIN_MATCH_SCORE = 1.5
+// Minimum confidence gate is shared with MeetingPlayer via isConfidentMatch (#5377).
 
 function fmt(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))
@@ -99,8 +97,9 @@ export function MeetingVideoProvider({
   const matchText = useCallback(
     (text: string): Resolved | null => {
       if (!videoId || cueIndex.cues.length === 0 || !text?.trim()) return null
-      const m = findBestMatchIndexed(cueIndex, extractKeywords(text))
-      if (!m || m.score < MIN_MATCH_SCORE) return null
+      const keywords = extractKeywords(text)
+      const m = findBestMatchIndexed(cueIndex, keywords)
+      if (!m || !isConfidentMatch(m, keywords.length)) return null
       const idxs = m.windowIndices.length ? m.windowIndices : [0]
       const cueText = idxs
         .map((i) => cueIndex.cues[i]?.text)
