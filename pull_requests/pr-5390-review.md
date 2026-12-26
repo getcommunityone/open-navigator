@@ -1,0 +1,92 @@
+---
+pr: 5390
+branch: feat/5385-one-page-home
+title: "feat(web_app): one-page Home without the map, National as Data Stories, and explorer map fixes"
+author: jcbowyer
+reviewed_at: 2026-12-26
+reviewer: github-actions
+head_sha: e6204473290c6a13da24c5ff18b3445605df0e67
+verdict: approve-with-nits
+---
+
+# PR Review: feat(web_app): one-page Home without the map, National as Data Stories, and explorer map fixes
+
+## Summary
+
+Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rubric scans ran on
+`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+
+## Scope of Change
+
+- `api/routes/topic_question_readings.py`
+- `pull_requests/assets/new-layout/5385/home-1440.png`
+- `pull_requests/assets/new-layout/5385/home-390.png`
+- `pull_requests/assets/new-layout/5385/home-768.png`
+- `tests/test_api_topic_question_counts_5385.py`
+- `web_app/e2e/home-link.check.mjs`
+- `web_app/e2e/home-topic-landing.check.mjs`
+- `web_app/e2e/story-flow.check.mjs`
+- `web_app/public/images/us-income-map.webp`
+- `web_app/src/api/shelters.ts`
+- `web_app/src/components/HeaderPlaceScope.test.tsx`
+- `web_app/src/components/HeaderPlaceScope.tsx`
+- `web_app/src/components/PhoneNav.css`
+- `web_app/src/components/PhoneNav.tsx`
+- `web_app/src/components/PlaceScopeToggle.test.tsx`
+- `web_app/src/components/PlaceScopeToggle.tsx`
+- `web_app/src/components/ScrollToTop.tsx`
+- `web_app/src/components/SiteHeader.test.tsx`
+- `web_app/src/components/SiteHeader.tsx`
+- `web_app/src/components/TopicThingCount.tsx`
+- `web_app/src/components/explorer/MeetingTopicView.tsx`
+- `web_app/src/components/home/HomeAbout.tsx`
+- `web_app/src/components/home/NationalDataStories.tsx`
+- `web_app/src/components/search/AllResults.tsx`
+- `web_app/src/components/search/SearchQuestions.tsx`
+- `web_app/src/components/search/SearchSection.test.tsx`
+- `web_app/src/components/search/SearchSection.tsx`
+- `web_app/src/hooks/useSectionReached.test.ts`
+- `web_app/src/hooks/useSectionReached.ts`
+- `web_app/src/lib/api.types.ts`
+- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
+- `web_app/src/pages/HomeV9.tsx`
+- `web_app/src/pages/UnifiedSearch.tsx`
+- `web_app/src/styles/nationalTiles.css`
+- `web_app/src/utils/dataExplorerPaths.ts`
+- `web_app/src/utils/homeSections.ts`
+- `web_app/src/utils/liveSearch.test.ts`
+- `web_app/src/utils/liveSearch.ts`
+- `web_app/src/utils/searchSection.ts`
+- `web_app/src/utils/storyNav.ts`
+- …and 5 more
+
+## CI Status
+
+See the PR checks on `e6204473290c`.
+
+## Scans (secrets, fabricated data, personal data, destructive data changes)
+
+- Secrets / credentials: clean (heuristic)
+- Fabricated data / personal / destructive: see findings
+
+## Strengths
+
+- Automated scans found no secret/credential patterns in added lines.
+
+## Findings
+
+### 🔴 Blocking (Critical)
+
+None.
+
+### 🟡 Should fix (Important)
+
+None from automated heuristics.
+
+### 🔵 Nit (Minor)
+
+None from automated heuristics.
+
+## Verdict
+
+**approve-with-nits**
