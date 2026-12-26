@@ -84,7 +84,7 @@ export default function YourTown({
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  useDocumentTitle(ask?.title ?? 'Your Town')
+  useDocumentTitle(ask?.title ?? 'Your town')
   if (!target)
     return (
       <Ask

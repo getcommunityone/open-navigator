@@ -135,8 +135,7 @@ function withTopic(text: string, topic: string, control: TopicControl | undefine
  */
 export default function HomeStoryTitle(props: Props) {
   // The heading is the plain sentence (visually hidden); the interactive controls sit in a sibling div, matching
-  // components/stance/SentenceHeading (#2206) so dropdown options, carets, hints, and the ⓘ never pollute the heading (#4773, #5166).
-  // It is an h2: home's one h1 is the hero above it (#5138).
+  // components/stance/SentenceHeading (#2206) so dropdown options, carets, hints, and the ⓘ never pollute the h2 (#4773).
   // #2832: the ⓘ rides on the title's last word (or the topic's or place's control, when the title ends on one).
   return (
     <>

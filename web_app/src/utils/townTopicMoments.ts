@@ -9,8 +9,8 @@ export interface TopicRef {
   slug: string
   /** Plain, neutral name for the heading: "Animal shelter". */
   label: string
-  /** Two of the topic's words, for the ⓘ; left out when we don't hold them here. */
-  words?: string
+  /** Two of the topic's words, for the ⓘ. */
+  words: string
 }
 
 /** The animal shelters topic (curated_topics 100017) and its story's slug. */
@@ -63,11 +63,3 @@ export function dedupeTopicMoments(rows: TopicPlaceMeeting[]): TopicPlaceMeeting
   })
 }
 
-
-/** Every live topic as a `TopicRef`, in the site's one topic order. Data centers is read by its name, the others by their id. */
-export function liveTopicRefs(live: { id: string; title: string }[], stories: Record<string, { topicId: number }>): TopicRef[] {
-  return live.flatMap((t) => {
-    const topicId = t.id === 'data-centers' ? t.id : stories[t.id]?.topicId
-    return topicId == null ? [] : [{ topicId: String(topicId), slug: t.id, label: t.title }]
-  })
-}

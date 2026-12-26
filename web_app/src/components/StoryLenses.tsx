@@ -11,7 +11,7 @@ import { PLAIN_NAMES } from '../utils/plainNames'
 // The story cards and their carousel, shared by Search, Browse Topics, the decision lists and the place page. The
 // personalized "near you" feed that used to be this file's main component was on no page any more and was removed (#4211).
 
-const SERIF = { fontFamily: "'Playfair Display', Georgia, serif" } as const
+const SERIF = { fontFamily: "'Newsreader', Georgia, 'Times New Roman', serif" } as const
 
 type Tone = 'plain' | 'green' | 'amber' | 'red' | 'blue' | 'purple'
 const TONES: Record<Tone, { bg: string; fg: string }> = {

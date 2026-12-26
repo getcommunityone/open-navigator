@@ -9,21 +9,20 @@ vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: 
 
 import HeaderPlaceScope from './HeaderPlaceScope'
 
-// Stands in for the header's section menu.
-const nav = (current: 'town' | 'national' | null = null) => ({ current, href: (s: string) => `/#${s}`, go: () => () => {} })
 const html = (path: string, pagePlace: { stateCode: string; city: string | null } | null) =>
   renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} nav={nav(path === '/stories' ? 'national' : null)} />
+      <HeaderPlaceScope onPickPlace={() => {}} pagePlace={pagePlace} />
     </MemoryRouter>,
   )
 
-describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
-  it('with nothing saved, names the page town and keeps the National half', () => {
+describe('HeaderPlaceScope on a town page (#4576)', () => {
+  it('with nothing saved, names the page town instead of "Find your town"', () => {
     saved = null
     const h = html('/jurisdiction/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
-    expect(h).toContain('National')
+    expect(h).not.toContain('Find your town')
+    expect(h).not.toContain('National')
   })
 
   it('with another town saved, names the page town, not the saved one', () => {
@@ -31,13 +30,6 @@ describe('HeaderPlaceScope on a town page (#4576, #5131)', () => {
     const h = html('/this-week/123', { stateCode: 'MA', city: 'Salem' })
     expect(h).toContain('Salem, MA')
     expect(h).not.toContain('Boston')
-  })
-
-  it('does not call National your town because a town is saved (#5205)', () => {
-    saved = { state: 'MA', city: 'Boston' }
-    const h = html('/stories', null)
-    expect(h).toMatch(/<a[^>]*data-side="national"[^>]*aria-current="true"|<a[^>]*aria-current="true"[^>]*data-side="national"/)
-    expect(h).toContain('>Boston, MA</span>')
   })
 
   it('without a page town (still loading, or another page), falls back to the saved town', () => {

@@ -1,5 +1,4 @@
 // What's New, Contested and Raised Eyebrows for one place (#4204). Moved from HomeV9.tsx, which renders the same component.
-import MeetingStoryGrid from './MeetingStoryCard'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LensCarousel } from '../StoryLenses'
@@ -375,7 +374,7 @@ export function MeetingHighlightsTabs({ data, placeLabel, national = false }: {
   const shown = tabs.some((t) => t.id === picked) ? picked : 'latest'
   const latest =
     data.recentMeetings.length > 0 ? (
-      <MeetingStoryGrid meetings={data.recentMeetings} national={national} />
+      <WhatsNewSection meetings={data.recentMeetings} placeLabel={placeLabel} national={national} bare />
     ) : data.recentPending ? (
       <PanelSkeleton what="the latest meetings" minHeight={420} />
     ) : (

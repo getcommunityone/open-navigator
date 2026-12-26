@@ -67,7 +67,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 
 Explore the issues shaping communities.
 
-- ✅ **All data stories** `/stories`: the Data Maps Explorer, then one tile per topic, for the chosen place ([National page tiles](./national-page-tiles.md))
+- ✅ **All data stories** `/stories`: one card per topic, for the chosen place
   - ✅ All topics `/browse-topics`, linked at the foot of the page for the same place. Topics fold into Data stories: the footer and the site menus name only Data stories (owner, 2026-12-18, #4588)
 - 🟡 **Topics**: 3 on staging; all 8 are active in the local database
   - ✅ Data centers
@@ -280,8 +280,6 @@ Search and browse the records.
   - ✅ Location level
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
-  - ✅ Starts on the topic and place of the page it was opened from (#5252)
-  - ✅ Finds public help and upcoming events ([how](./search-help-and-events.md), #5252)
 - ✅ **Browse**
   - ✅ All topics `/browse-topics`, reached from Data stories (#4588)
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
@@ -336,7 +334,7 @@ Search and browse the records.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Result types** | Any mix of 17 types, with Select all and Clear | ✅ |
+| **Result types** | Any mix of 15 types, with Select all and Clear | ✅ |
 | **State** | All 50 states and DC | ✅ |
 | **City and board or council** | Boards listed once a place is chosen | ✅ |
 | **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
@@ -411,15 +409,17 @@ On every page, and the front door.
 
 - ✅ **Header**
   - ✅ CommunityOne Navigator (the logo): home, keeping the chosen place
-  - ✅ Your Town or National (one switch, #5205): opens the town's page, or /stories
+  - ✅ Place or National
     - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
+  - ✅ Your Town: opens /your-town
+  - ✅ Data Stories: opens /stories
   - ✅ Search: opens /search
   - ✅ Register/Login or profile
   - ✅ Row of topics under the header *(added)*
   - ✅ Phone menu *(added)*
-  - ✅ Phone bar *(added)*: Your Town, National, Search
+  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
   - ✅ Find your town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town

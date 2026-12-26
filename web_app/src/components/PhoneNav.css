@@ -1,4 +1,4 @@
-/* The phone's bar of main links (#4138). Its height is published on :root, so anything else pinned to the bottom of
+/* The phone's bar of four destinations (#4138). Its height is published on :root, so anything else pinned to the bottom of
    the screen sits on top of it and the page's last lines stay clear of it. */
 :root {
   --phone-nav-height: 0px;
@@ -23,9 +23,7 @@
     inset: auto 0 0;
     z-index: 45;
     display: grid;
-    /* One equal column per link, however many there are (#5174). */
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     box-sizing: border-box;
     height: var(--phone-nav-height);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -42,15 +40,13 @@
     justify-content: center;
     gap: 3px;
     min-width: 0;
-    padding: 0 2px;
     border-top: 3px solid transparent;
     color: #44403c;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.1;
     text-align: center;
     text-decoration: none;
-    white-space: nowrap;
   }
   .phone-nav a[aria-current='page'] {
     border-top-color: #0f766e;

@@ -242,8 +242,8 @@ const VIEW_SUBFIELDS: { key: string; label: string; hint: string; emphasize?: bo
   { key: 'proposed_remedy', label: 'What they want', hint: 'the proposed fix', emphasize: true },
 ]
 
-// The site's heading face (font-display in tailwind.config.js, loaded in index.html); "Newsreader" was never loaded (#5243).
-const CV_SERIF = { fontFamily: "'Playfair Display', Georgia, serif" } as const
+// Serif stack matching the homepage "story" typography (Newsreader → Georgia).
+const CV_SERIF = { fontFamily: "'Newsreader', Georgia, 'Times New Roman', serif" } as const
 // Body stack matching the homepage (DM Sans) so the detail page reads as the
 // same product, not a stock-Tailwind screen.
 const CV_FONT = { fontFamily: "'DM Sans', sans-serif" } as const

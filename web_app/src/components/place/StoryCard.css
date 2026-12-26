@@ -5,7 +5,6 @@
   container-type: inline-size; /* the words and the shade follow the card's own width, not the window's */
   display: flex;
   align-items: stretch;
-  max-width: 100%;
   aspect-ratio: 16 / 9;
   min-height: min-content; /* a long meeting name makes the card taller, never cut off */
   overflow: hidden;
@@ -85,7 +84,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   max-width: 40rem;
-  overflow-wrap: break-word;
   margin: 0;
   font-family: Merriweather, Georgia, serif;
   font-size: 1.15rem;

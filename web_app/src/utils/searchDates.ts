@@ -6,7 +6,7 @@ export interface DayRange {
 }
 
 /** The result types that carry a date (`DATED_TYPES` in api/routes/search.py). The rest are left out while a range is set. */
-export const DATED_TYPES: readonly string[] = ['decisions', 'meetings', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters', 'events']
+export const DATED_TYPES: readonly string[] = ['decisions', 'meetings', 'documents', 'meeting_documents', 'bills', 'news', 'newsletters']
 
 /** A real day, or ''. `2026-02-30` is not one. */
 export function realDay(raw: string | null | undefined): string {

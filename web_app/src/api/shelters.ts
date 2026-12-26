@@ -10,11 +10,3 @@ export async function fetchShelterPoints(params: { state?: string } = {}): Promi
   const res = await api.get<ShelterPoints>('/homeless-resources/shelter-points', { params: params.state ? { state: params.state } : {} })
   return res.data
 }
-
-export type ShelterStates = components['schemas']['ShelterStates']
-
-/** How many shelters are mapped in each state: the points above, counted. */
-export async function fetchShelterStates(): Promise<ShelterStates> {
-  const res = await api.get<ShelterStates>('/homeless-resources/shelter-states')
-  return res.data
-}

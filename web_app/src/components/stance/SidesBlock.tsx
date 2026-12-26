@@ -46,13 +46,9 @@ export function SideColumn({ title, items, side = null }: { title: string; items
     opener.current?.focus()
   }, [])
   const shown = all ? items : items.slice(0, SHOWN)
-  const sideClass = side === 'for' ? ' stance-side--for' : side === 'against' ? ' stance-side--against' : ''
   return (
-    <div className={`stance-side${sideClass}`} data-side={side ?? undefined}>
-      <p className="stance-side-title">
-        {side === 'for' || side === 'against' ? <span className="stance-side-dot" aria-hidden="true" /> : null}
-        {title}
-      </p>
+    <div className="stance-side">
+      <p className="stance-side-title">{title}</p>
       <ul className="stance-side-list">
         {shown.map((p, i) => {
           const href = passageLink(p)

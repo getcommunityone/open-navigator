@@ -3,6 +3,10 @@ title: National page tiles
 description: What each tile on /stories shows, where its one count comes from, and which topics have no count of their own.
 ---
 
+:::note
+Archived 25 December 2026 (#5360): `/stories` lists headline cards again, so this page describes a layout the site no longer has.
+:::
+
 # National page tiles
 
 Issue [#5250](https://github.com/getcommunityone/open-navigator/issues/5250), step 3 of the new layout. The page is

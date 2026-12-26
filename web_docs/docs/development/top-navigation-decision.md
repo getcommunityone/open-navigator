@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: The site header and phone bar share three destinations (Your Town, National, Search) plus Sign in; Newsletters, Your alerts, Chat & Contact and How it works live in the footer.
+description: The header has three links (Your Town, Data Stories, Search), each opening its own page, with the place switch and the account button; a phone has the same links plus Home in its bottom bar.
 ---
 
 # Top navigation decision
@@ -8,6 +8,24 @@ description: The site header and phone bar share three destinations (Your Town, 
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## The saved version is back: owner's decision of 25 December 2026 (#5360)
+
+The owner compared versions of the site and chose the one saved on 24 December 2026 (branch `save/5206-2026-12-24`), with
+its screens "winning wherever they clash with main". So the header is the one in the
+[16 December decision](#decision-of-16-december-2026-4138) again:
+
+- **Header:** the C1 mark, the place switch, **Your Town**, **Data Stories**, **Search** and the account button. Each link
+  opens its own page. A phone has the same three links plus Home in a bar at the bottom.
+- **Home** opens with "Know what's happening where you live." and the town finder, or with the reader's town, then the three
+  doors, the map and How we know. It isn't one scrolling page with a section menu any more (#5340).
+- **Search** is a page at `/search` again. The search sections at the end of the town and National pages are gone (#5277).
+- **`/stories`** lists every topic as a headline card, not picture tiles (#5250).
+- **The footer** has its row of links to the sections again.
+
+Kept from after the saved version: data, API, privacy and safety changes, and the fixes listed in
+[pull requests for #5360](https://github.com/getcommunityone/open-navigator/issues/5360). The sections from 23 and 24 December below
+are kept as a record; they no longer describe the site.
 
 ## Search on home, and the underline (owner, December 24, 2026)
 

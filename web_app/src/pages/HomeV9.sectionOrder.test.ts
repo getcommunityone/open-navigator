@@ -6,15 +6,19 @@ import { movedHomeSection } from '../utils/homeSections'
 const src = readFileSync(new URL('./HomeV9.tsx', import.meta.url), 'utf8')
 
 describe('home page section order (#4138)', () => {
-  it('runs the reader’s town, the country, how it works and search, in the menu’s order', () => {
-    const marks = ['<div id="town"', '<div id="national"', '<section id="places"', '<HomeAbout ', '<SearchSection']
+  it('runs the town box, the story map, the meetings, taxes, spending, then how we know', () => {
+    const marks = ['<HomeHero ', '<HomeDataStories ', '<section id="places"', '<MoneyHookBanner />', '<MoneyMovesTeaser', 'home-trust-h']
     const at = marks.map((m) => src.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  it('keeps every section anchor on home (#5277)', () => {
-    for (const kept of ['', '#data-stories', '#places', '#how-it-works', '#impact', '#search']) expect(movedHomeSection(kept)).toBeNull()
+  it('sends the old anchors of moved sections to their pages, and keeps the place for a search', () => {
+    expect(movedHomeSection('#search', '?state=AL&city=Tuscaloosa')).toBe('/search?state=AL&city=Tuscaloosa')
+    expect(movedHomeSection('#how-it-works', '?state=AL')).toBe('/how-it-works')
+    expect(movedHomeSection('#impact')).toBe('/about#impact')
+    for (const kept of ['', '#data-stories', '#places']) expect(movedHomeSection(kept)).toBeNull()
+    expect(src).toContain('id="places"')
   })
 
   it('stops the story section at the header, not under it (#4307)', () => {

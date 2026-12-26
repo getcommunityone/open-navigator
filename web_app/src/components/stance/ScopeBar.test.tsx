@@ -15,6 +15,7 @@ const bar = (heading?: string) =>
         stateCode={undefined}
         stateName={null}
         city={null}
+        current="Overview"
         heading={heading ? <h1>{heading}</h1> : undefined}
         placeOpen={false}
         onPlaceOpenChange={() => {}}
