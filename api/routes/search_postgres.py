@@ -17,7 +17,7 @@ import re
 from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
-from api.database import create_serving_pool
+from api.database import asyncpg_user_transaction, create_serving_pool  # noqa: F401
 
 
 def _internal_meeting_url(video_id: Optional[str], video_url: Optional[str] = None) -> str:
