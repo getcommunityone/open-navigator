@@ -4519,3 +4519,76 @@ svg[data-hero-zoom] { animation: none !important; }
 .stance-story.topic-site-panels .stance-act .stance-grid > .stance-card-slot { position: static; width: auto; height: auto; }
 /* A chart's tooltip holder sits at the end of the page. With no tooltip it is empty, and its padding showed as a strip below the footer. */
 body > .folio:empty { min-height: 0; padding: 0; border: 0; }
+
+/* #5408 (owner: "This map looks very bad"): the story's state county map is as large as its column and the screen allow.
+   The 285px cap on a story's figures drew it about 180px wide; the county map is already fitted by .stance-map-fit. */
+@media (min-width: 768px) {
+  .stance-story .stance-right .stance-map--county .stance-map-svg {
+    max-height: none;
+  }
+  .stance-story .stance-map--county .stance-map-layout[data-shape='tall'] .stance-map-fit {
+    --map-chrome: 340px;
+  }
+}
+/* A tablet's two columns: the map starts below the controls, so it takes what is left of the first screen. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .stance-story .stance-map--county .stance-map-layout[data-shape='tall'] .stance-map-fit {
+    --map-chrome: 580px;
+  }
+}
+
+/* #5408: the phone summary. Title and layer switch, then the map and its key, then the question and compare controls, so
+   the whole map and key are on screen; the column scrolls to the rest. A tall state has its key beside it. */
+@media (max-width: 767px) {
+  .stance-story .stance-panel--glance .stance-right:has(.stance-map--county) {
+    overflow-y: auto;
+  }
+  .stance-panel--glance .stance-map--county .chart-frame-head {
+    display: contents;
+  }
+  .stance-panel--glance .stance-map--county .chart-frame-head > * {
+    order: 3;
+    margin-block: 4px 0;
+  }
+  .stance-panel--glance .stance-map--county .chart-frame-head > :is(.chart-frame-title, [data-layer-switch]) {
+    order: 0;
+    margin-block: 0 4px;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-fit {
+    --map-h: calc(100cqh - 96px);
+    width: min(100%, calc(var(--map-h) * var(--map-ar, 1)));
+    min-width: 0;
+    height: auto;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-fit .stance-map-svg {
+    height: auto;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-key ul {
+    font-size: 11px;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    align-content: start;
+    column-gap: 8px;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] > *,
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] > .chart-frame-head > * {
+    grid-column: 1 / -1;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] > .stance-map-stage {
+    grid-column: 1;
+    justify-self: end;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] > .stance-map-key {
+    grid-column: 2;
+    align-self: center;
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] .stance-map-fit {
+    width: min(calc(100cqw - 6.5rem - 8px), calc(var(--map-h) * var(--map-ar, 1)));
+  }
+  .stance-panel--glance .stance-map--county .stance-map-layout[data-shape='tall'] > .stance-map-key ul {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
