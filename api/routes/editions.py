@@ -279,6 +279,42 @@ LIVE_LINES_LEGACY_SQL = LIVE_LINES_SQL.replace(
 )
 
 
+LIST_NO_ITEMS_SQL = (
+    "SELECT week_start, edition_kind, display_name, meeting_count, decision_count, pending_analysis_count, "
+    "upcoming_count, topic_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 "
+    "ORDER BY week_start DESC"
+)
+
+EDITION_NO_ITEMS_SQL = (
+    "SELECT e.week_start, e.edition_kind, e.display_name, e.meeting_count, e.decision_count, e.pending_analysis_count, "
+    "e.upcoming_count, e.topic_count, e.is_quiet, e.published_at, "
+    "(SELECT max(p.week_start) FROM weekly_edition p WHERE p.jurisdiction_id = e.jurisdiction_id "
+    " AND p.week_start < e.week_start) AS previous_week_start, "
+    "(SELECT min(n.week_start) FROM weekly_edition n WHERE n.jurisdiction_id = e.jurisdiction_id "
+    " AND n.week_start > e.week_start) AS next_week_start, "
+    "(SELECT max(m.week_start) FROM weekly_edition m WHERE m.jurisdiction_id = e.jurisdiction_id "
+    " AND m.week_start < e.week_start AND NOT m.is_quiet) AS last_meeting_week_start "
+    "FROM weekly_edition e WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
+)
+
+async def fetch_edition_list(conn: Any, jurisdiction_id: str) -> list[Any]:
+    """Read a place's edition summaries, falling back if ``weekly_edition_item`` isn't built yet (#5338)."""
+    try:
+        return list(await conn.fetch(LIST_SQL, jurisdiction_id))
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("editions: retrying list without late-meeting reconciliation ({})", e)
+        return list(await conn.fetch(LIST_NO_ITEMS_SQL, jurisdiction_id))
+
+
+async def fetch_edition_row(conn: Any, jurisdiction_id: str, week_start: date) -> Any:
+    """Read one edition summary, falling back if ``weekly_edition_item`` isn't built yet (#5338)."""
+    try:
+        return await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("editions: retrying edition without late-meeting reconciliation ({})", e)
+        return await conn.fetchrow(EDITION_NO_ITEMS_SQL, jurisdiction_id, week_start)
+
+
 async def fetch_edition_lines(
     conn: Any,
     jurisdiction_id: str,
@@ -358,7 +394,7 @@ async def list_editions(
                     if not jid:
                         return EditionListResponse(editions=[], reason=NO_PLACE_REASON)
                 span.set_attribute("editions.jurisdiction_id", jid)
-                rows = await conn.fetch(LIST_SQL, jid)
+                rows = await fetch_edition_list(conn, jid)
                 live = await live_summaries(conn, jid) if include_live and rows else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
@@ -400,7 +436,7 @@ async def get_edition(
             async with pool.acquire() as conn:
                 jurisdiction_id, _ = await resolve_place(conn, jurisdiction_id)
                 span.set_attribute("editions.jurisdiction_id", jurisdiction_id)
-                row = await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
+                row = await fetch_edition_row(conn, jurisdiction_id, week_start)
                 lines = await fetch_edition_lines(conn, jurisdiction_id, week_start) if row else []
                 if row is None:
                     # #4584: the week in progress, from its lines so far.

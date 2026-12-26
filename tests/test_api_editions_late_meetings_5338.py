@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import date
+
+import asyncpg
+
 import api.routes.editions as ed
 
 
@@ -51,3 +56,34 @@ def test_lines_sql_includes_late_meetings_and_live_lines_sql_does_not():
     assert "weekly_edition_live_item" in _norm(ed.LIVE_LINES_SQL)
     assert "weekly_edition_live_item" in _norm(ed.LIVE_LINES_LEGACY_SQL)
     assert "analysed_since" not in _norm(ed.LIVE_LINES_LEGACY_SQL)
+
+
+class _MissingItemsConn:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    async def fetch(self, sql: str, *args):
+        self.calls.append(sql)
+        if len(self.calls) == 1:
+            raise asyncpg.exceptions.UndefinedTableError('relation "weekly_edition_item" does not exist')
+        return [{"week_start": date(2026, 12, 7)}]
+
+    async def fetchrow(self, sql: str, *args):
+        self.calls.append(sql)
+        if len(self.calls) == 1:
+            raise asyncpg.exceptions.UndefinedTableError('relation "weekly_edition_item" does not exist')
+        return {"week_start": date(2026, 12, 7)}
+
+
+def test_list_and_edition_fall_back_when_weekly_edition_item_is_missing():
+    list_conn = _MissingItemsConn()
+    rows = asyncio.run(ed.fetch_edition_list(list_conn, "sherborn_2501761380"))
+    assert len(rows) == 1
+    assert list_conn.calls == [ed.LIST_SQL, ed.LIST_NO_ITEMS_SQL]
+    assert "weekly_edition_item" not in ed.LIST_NO_ITEMS_SQL
+
+    row_conn = _MissingItemsConn()
+    row = asyncio.run(ed.fetch_edition_row(row_conn, "sherborn_2501761380", date(2026, 12, 7)))
+    assert row is not None
+    assert row_conn.calls == [ed.EDITION_SQL, ed.EDITION_NO_ITEMS_SQL]
+    assert "weekly_edition_item" not in ed.EDITION_NO_ITEMS_SQL
