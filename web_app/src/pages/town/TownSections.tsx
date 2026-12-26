@@ -62,17 +62,19 @@ function MeetingsPage() {
   return (
     <div data-testid="town-meetings">
       <SectionTitle>Meetings in {place.name}</SectionTitle>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[2fr_1fr] lg:items-start">
-        <div className="min-w-0">
-          <SectionHero
-            picture={leadMeetingPic}
-            kicker="Latest meeting"
-            title={leadMeeting?.title ?? `Public meetings in ${place.name}`}
-            meta={leadMeeting?.date ? formatRelativeDate(leadMeeting.date) : 'Upcoming agendas, recordings and transcripts.'}
-            to={leadMeeting?.meeting_id ? `/meetings/${leadMeeting.meeting_id}` : undefined}
-            actionLabel={leadMeeting?.meeting_id ? 'Open meeting details' : undefined}
-            testId="meetings-hero"
-          />
+      <div className="mt-3 grid gap-6 lg:mt-5 lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="order-2 min-w-0 lg:order-1">
+          <div className="hidden lg:block">
+            <SectionHero
+              picture={leadMeetingPic}
+              kicker="Latest meeting"
+              title={leadMeeting?.title ?? `Public meetings in ${place.name}`}
+              meta={leadMeeting?.date ? formatRelativeDate(leadMeeting.date) : 'Upcoming agendas, recordings and transcripts.'}
+              to={leadMeeting?.meeting_id ? `/meetings/${leadMeeting.meeting_id}` : undefined}
+              actionLabel={leadMeeting?.meeting_id ? 'Open meeting details' : undefined}
+              testId="meetings-hero"
+            />
+          </div>
           {/* The latest list reaches back 180 days; a place recorded only before that still has recordings (#4221). */}
           {none && (
             <PastRecordings
@@ -100,7 +102,7 @@ function MeetingsPage() {
           <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
         </div>
-        <aside className="min-w-0 space-y-6">
+        <aside className="order-1 min-w-0 space-y-6 lg:order-2">
           {/* #4400: the next meetings, each with Add to calendar. */}
           <TownComingUp place={place} />
           <TownFollow place={place} kind="follow" />

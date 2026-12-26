@@ -25,8 +25,8 @@ import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
-import { storyPicture } from '../../utils/storyPictures'
-import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
+import { distinctStoryPictures, pickDistinctPicture, storyPicture, type StoryPictureName } from '../../utils/storyPictures'
+import { excludeNewsStories, frontWeeks, localIsoDate, normalizeStoryTitle, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
@@ -122,20 +122,29 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
       )}
       {visibleCards.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
       <ul className={`grid gap-4 sm:grid-cols-2 ${compact && visibleCards.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-        {visibleCards.map((c, i) => {
-          // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
-          const large = i === 0 && visibleCards.length !== 2
-          const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
-          return (
-            <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
-              {c.kind === 'news' ? (
-                <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} />
-              ) : (
-                <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} />
-              )}
-            </li>
-          )
-        })}
+        {(() => {
+          const usedPics = new Set<StoryPictureName>()
+          return visibleCards.map((c, i) => {
+            // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
+            const large = i === 0 && visibleCards.length !== 2
+            const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
+            const avoid = new Set(usedPics)
+            const basePic = c.kind === 'news'
+              ? storyPicture({ title: c.item.title, source_kind: 'meeting', subject: null })
+              : storyPicture(c.line)
+            const picked = pickDistinctPicture(basePic, usedPics)
+            usedPics.add(picked)
+            return (
+              <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
+                {c.kind === 'news' ? (
+                  <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} picture={picked} />
+                ) : (
+                  <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} avoidPictures={avoid} />
+                )}
+              </li>
+            )
+          })
+        })()}
       </ul>
     </section>
   )
@@ -183,9 +192,13 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
       </div>
       <p className="mt-0.5 text-sm text-gray-600">Public meetings</p>
       <ul className="mt-3 space-y-3">
-        {visible.map((m) => {
-          const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
-          const badge = comingUpBadge(m.date, today)
+        {(() => {
+          const pics = distinctStoryPictures(
+            visible.map((m) => storyPicture({ title: m.title, source_kind: 'meeting', subject: null })),
+          )
+          return visible.map((m, idx) => {
+            const pic = pics[idx]!
+            const badge = comingUpBadge(m.date, today)
           const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
           const timeText = m.details[0] ?? ''
           const locationText = m.details.slice(1).join(' · ')
@@ -238,7 +251,8 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
               </div>
             </li>
           )
-        })}
+          })
+        })()}
       </ul>
       {totalPages > 1 && (
         <nav
@@ -448,10 +462,23 @@ function DataStories({ place }: { place: PlaceIdentity }) {
  * Multi-topic news overview on a town's front page (#5044): replaces the single hardcoded animal shelter block with
  * topic filter pills and a 2-column StoryCard overlay grid spanning multiple topics (round-robin under "All topics").
  */
-function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+function TownTopicsOverview({
+  place,
+  excludeIds,
+  excludeTitles,
+}: {
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  excludeIds?: ReadonlySet<string>
+  excludeTitles?: ReadonlySet<string>
+}) {
   const { data } = usePlacePublicSafetyNews(place.jurisdiction_id)
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
-  const items = data?.items ?? []
+  const items = (data?.items ?? []).filter((item) => {
+    if (excludeIds?.has(item.news_item_id)) return false
+    const norm = normalizeStoryTitle(item.title)
+    if (norm && excludeTitles?.has(norm)) return false
+    return true
+  })
   if (items.length === 0) return null
 
   const counts = new Map<string, number>()
@@ -580,6 +607,13 @@ export default function TownFrontPage() {
   const meetingsFailed = meetings.isError || (meetings.isPending && meetingsTimeout.timedOut)
   const upcoming = comingUp.items
   const stories = topStories(edition)
+  const showTopStories = Boolean(edition && (stories.length > 0 || weeks.length > 1))
+  const leadNews = showTopStories && hasNews ? news.data?.items[0] ?? null : null
+  const remainingNews = leadNews ? excludeNewsStories(news.data, [leadNews.news_story_id]) : news.data
+  const shownNewsIds = new Set(
+    (news.data?.items ?? []).map((i) => i.news_item_id).filter((nid): nid is string => Boolean(nid)),
+  )
+  const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing = !loading && !storiesFailed && !comingUp.isPending && !comingUpFailed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
   return (
@@ -615,7 +649,7 @@ export default function TownFrontPage() {
               today={today}
               weeks={weeks}
               onPick={setPicked}
-              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              leadNews={leadNews}
               newsLabel="Local news"
               eventsBadge={
                 events.isSuccess && (events.data?.total ?? 0) > 0
@@ -644,7 +678,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      {hasNews && <LatestNews data={news.data} place={place} />}
+      {hasNews && <LatestNews data={remainingNews} place={place} />}
       <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
       <p className="mt-6 text-xs text-stone-600">{NEUTRAL_LINE}</p>
       {showingStateFallback && (
@@ -681,7 +715,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      <TownTopicsOverview place={place} />
+      <TownTopicsOverview place={place} excludeIds={shownNewsIds} excludeTitles={shownNewsTitles} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />

@@ -5,7 +5,7 @@ import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
 import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
-import { frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
+import { excludeNewsStories, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
 import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
@@ -136,7 +136,10 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
         </div>
       )}
       {place.data && hasNews && (
-        <LatestNews data={news.data} place={place.data} />
+        <LatestNews
+          data={edition && (stories.length > 0 || weeks.length > 1) && news.data?.items[0] ? excludeNewsStories(news.data, [news.data.items[0].news_story_id]) : news.data}
+          place={place.data}
+        />
       )}
       {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
       {place.data && showingStateFallback && (
