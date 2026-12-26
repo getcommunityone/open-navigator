@@ -5,7 +5,7 @@ title: "feat(web_app): one-page Home without the map, National as Data Stories, 
 author: jcbowyer
 reviewed_at: 2026-12-26
 reviewer: github-actions
-head_sha: 0e33d707c7b620d7b7feb95f4b018b104ea5a2aa
+head_sha: e8510ded7e8b85c4ef951e9555c1c76c56c7ecc2
 verdict: approve-with-nits
 ---
 
@@ -40,6 +40,7 @@ Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rub
 - `web_app/src/components/PlaceScopeToggle.test.tsx`
 - `web_app/src/components/PlaceScopeToggle.tsx`
 - `web_app/src/components/ScrollToTop.tsx`
+- `web_app/src/components/SiteHeader.profileMenu.test.ts`
 - `web_app/src/components/SiteHeader.test.tsx`
 - `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/components/TopicThingCount.tsx`
@@ -51,18 +52,17 @@ Automated review (#648) for PR #5390 on `feat/5385-one-page-home`. Heuristic rub
 - `web_app/src/components/home/HomeYourTown.tsx`
 - `web_app/src/components/home/NationalDataStories.tsx`
 - `web_app/src/components/home/firstScreenFollow.test.tsx`
+- `web_app/src/components/home/round35Heading.test.ts`
 - `web_app/src/components/search/AllResults.tsx`
 - `web_app/src/components/search/SearchQuestions.tsx`
 - `web_app/src/components/search/SearchSection.test.tsx`
 - `web_app/src/components/search/SearchSection.tsx`
 - `web_app/src/hooks/useSectionReached.test.ts`
-- `web_app/src/hooks/useSectionReached.ts`
-- `web_app/src/lib/api.types.ts`
-- …and 17 more
+- …and 20 more
 
 ## CI Status
 
-See the PR checks on `0e33d707c7b6`.
+See the PR checks on `e8510ded7e8b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
