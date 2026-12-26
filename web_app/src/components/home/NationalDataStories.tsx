@@ -80,11 +80,10 @@ export default function NationalDataStories() {
   const mapCount = useExplorerMapCount()
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
   // Until the catalog answers (or when it fails) whether a topic is live is unknown: list only the stories known to be live
-  // (data centers) rather than calling every other topic "coming soon".
+  // (data centers) and leave the other topics out.
   const cards = storyIndexCards(topics).filter((c) => topics || c.status === 'live')
   // Array.sort is stable, so topics without a place in the design keep the shared order, after the ones with one.
   const live = cards.filter((c) => c.status === 'live' && c.story).sort((a, b) => tileRank(a.story) - tileRank(b.story))
-  const soon = cards.filter((c) => c.status !== 'live' || !c.story)
   // One caption-facts query per live card's slug, keyed like the home strip's so the two share the cache.
   const slugs = [...new Set(live.map(storyFactsSlug).filter((s): s is string => Boolean(s)))]
   const factsQ = useQueries({
@@ -193,21 +192,6 @@ export default function NationalDataStories() {
         })}
       </ul>
 
-      {soon.length > 0 && (
-        <section aria-labelledby="ntiles-soon-h">
-          <h2 className="ntiles-h2" id="ntiles-soon-h">
-            Coming soon
-          </h2>
-          <ul className="ntiles-grid">
-            {soon.map((card) => (
-              <li key={card.key} className="ntiles-plain is-soon" data-story-card={card.key} data-status="soon">
-                <h3>{card.title}</h3>
-                <p>{card.blurb}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {/* Topics fold into Data stories (owner, 2026-12-18, #4588): the full topic list is reached from here, for this place. */}
       <p className="ntiles-all" data-testid="stories-all-topics">
         <Link to="/browse-topics">
