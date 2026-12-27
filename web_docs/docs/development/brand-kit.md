@@ -87,6 +87,24 @@ On the site: "Our Impact" (centred, Playfair Display 800), its sentence, then a 
 Plan". Under it a white card (1px #e7e5e4, radius 18px, 720px wide) holds "Our Mission", the line "CommunityOne: One Map
 for Every Community", the two paragraphs and a dark "Start Exploring →" button.
 
+## Search box (header, every page)
+
+One rounded box, 1.5px #0f766e border, 42px tall: a type drop-down ("All", #f0efea), the words, and a magnifier button.
+Placeholder: "Search meetings, officials, events…".
+
+Clicking it opens a white panel under the box (on a phone, across the screen):
+
+1. **"SEARCH BY TYPE"**, with an "All" link on the right.
+2. Type chips, in this order: Officials, Meetings, Events, Decisions, Towns, Topics, Nonprofits. Pale teal (#f0fdfa fill,
+   #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text.
+3. A line, then **"SUGGESTED SEARCHES"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
+   stories for. Never invent a suggestion, a name or a number.
+4. From two letters typed, samples replace the suggestions: "Search all results for …", recommended questions, then
+   matches, each labelled with its type.
+
+It searches the reader's town when one is chosen, and the whole country otherwise (and on Maps). "Towns" always searches
+everywhere.
+
 ## Navigation (same four everywhere)
 
 Home, Reels, Your Town, Maps, in that order, with these standard icons. Never use "Feed" as a label.

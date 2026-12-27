@@ -226,7 +226,7 @@ export default function SiteFooter() {
             >
               Partners
             </Link>
-            {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
+            {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"
               style={{
@@ -237,7 +237,7 @@ export default function SiteFooter() {
                 textUnderlineOffset: 3,
               }}
             >
-              Our aims
+              Our mission
             </Link>
             {LEGAL.map((item) => (
               <a
@@ -283,6 +283,11 @@ export default function SiteFooter() {
 
         {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
         <ReportMistake key={pathname} about={{ recordType: 'page' }} />
+
+        {/* Owner, 2026-12-26: the tag line. The brand page quotes it word for word. */}
+        <p className="font-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+          A nonprofit, nonpartisan navigator for your local government.
+        </p>
 
         <span style={{ fontSize: 12.5, color: MUTED }}>
           CommunityOne Navigator · a 501(c)(3) nonprofit ·{' '}

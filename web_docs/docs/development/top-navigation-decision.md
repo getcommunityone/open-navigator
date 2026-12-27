@@ -69,6 +69,23 @@ Kept from after the saved version: data, API, privacy and safety changes, and th
 [pull requests for #5360](https://github.com/getcommunityone/open-navigator/issues/5360). The sections from 23 and 24 December below
 are kept as a record; they no longer describe the site.
 
+## The header's Search is a box (owner, December 26, 2026)
+
+On wider screens the header's **Search** link is a search box, "I'm looking for…". It searches what is being read: the
+whole country from National, the reader's place from Your Town and other pages, and the town from a town page. The box
+says which. The `/search` page keeps only its own box, and a phone keeps **Search** in the bottom bar.
+
+Both boxes share one drop-down (`useSearchSuggestions`, `SearchPanel`):
+
+- **Empty:** **Recent** (records opened and words searched, kept in this browser only, with **Clear**), then
+  **Try searching for**, the most discussed questions. In a town they are the **state's**, and the heading names the
+  state, because questions have no town ranking.
+- **Typing:** "Search all results for…", **Recommended questions**, then matching records.
+
+Results wait for Enter or a pick, so the drop-down never covers results that change under it. This replaces
+search-as-you-type (#5277) and the rows of suggestion buttons before a search. The browser tab and phone icons are the
+header's C1 ring; the picture for shared links is unchanged.
+
 ## Search on home, and the underline (owner, December 24, 2026)
 
 Home also ends with the search section, held to the reader's town when home leads with it. The header's **Search** link is

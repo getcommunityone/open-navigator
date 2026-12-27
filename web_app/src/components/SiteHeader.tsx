@@ -27,7 +27,7 @@ import AlertBell from './AlertBell'
 import { ALERTS_PATH } from '../lib/siteAlerts'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
-import { jumpToSection, sectionSearchHref } from '../utils/searchSection'
+import { jumpToSection, searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 import { PLAIN_NAMES } from '../utils/plainNames'
 
@@ -73,14 +73,8 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
+.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 46; background: #fff; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
-.site-header .sh-search { display: flex; align-items: center; flex: 1 1 0; min-width: 0; max-width: 640px; height: 40px; margin: 0 auto; border: 1px solid #d6d3d1; border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-search:focus-within { border-color: ${TEAL_DARK}; }
-.site-header .sh-search-kind { display: flex; align-items: center; gap: 4px; flex: none; padding-left: 12px; font-size: 12px; color: #57534e; white-space: nowrap; }
-.site-header .sh-search select { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: ${INK}; cursor: pointer; }
-.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; border: 0; border-left: 1px solid #e7e5e4; padding: 0 10px; font: inherit; font-size: 14px; }
-.site-header .sh-search button { display: grid; place-items: center; flex: none; width: 40px; height: 100%; border: 0; background: ${TEAL_DARK}; color: #fff; cursor: pointer; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -130,6 +124,19 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
+/* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
+.site-header .sh-search { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
+.site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
+.site-header .sh-search select { flex: none; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 999px 0 0 999px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
+.site-header .sh-search > button { display: grid; place-items: center; flex: none; width: 42px; height: 100%; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: ${INK}; cursor: pointer; }
+.site-header .sh-search > [role="listbox"] { top: 100%; right: auto; width: max(100%, 440px); }
+@media (max-width: 767px) {
+  .site-header .sh-search select { max-width: 88px; padding-left: 10px; font-size: 13px; }
+  /* On a phone the drop-down spans the screen, measured from the header row rather than the narrow box. */
+  .site-header .sh-search { position: static; }
+  .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }
+}
 /* The tag line: a slim teal strip above the logo, on every screen. */
 .site-header .sh-tagline { margin: 0; padding: 4px 12px; background: ${TEAL_DARK}; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; }
 /* The location button: beside the tabs on desktop, its own slim row on a phone. */
@@ -147,8 +154,6 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { gap: 8px; }
   .site-header .sh-brand-text { display: none; }
-  .site-header .sh-search-kind { padding-left: 8px; }
-  .site-header .sh-search-kind span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
@@ -380,6 +385,16 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     jumpToSection(el)
   })
   const nav = { current: currentSection, href: sectionHref, go: goSection }
+  // The box searches what is being read: the country from National, the reader's place from Your Town and elsewhere.
+  const headerPlaceNow = placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null
+  const searchPlace =
+    currentSection === 'maps' && !pageTown
+      ? {}
+      : pageTown
+        ? townSearchPlace({ stateCode: pageTown.stateCode, name: pageTown.city! }, pagePlaceQuery.data)
+        : headerPlaceNow
+          ? { stateCode: headerPlaceNow.stateCode, city: headerPlaceNow.city ?? '', label: searchScopeLabel(headerPlaceNow.stateCode, headerPlaceNow.city ?? '') }
+          : {}
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
   const onDataExplorer = isDataExplorerPath(location.pathname)
@@ -482,7 +497,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           <div
             className="font-mono-x"
             aria-hidden="true"
-            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
+            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 700, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
           </div>{' '}
@@ -497,7 +512,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </div>
         </Link>
 
-        <HeaderSearch placeQuery={searchStartQuery(placeState)} />
+        <HeaderSearch place={searchPlace} />
 
         <div className="sh-actions">
           {authLoading ? (
