@@ -16,7 +16,7 @@ it('links Take action to /explore', () => {
 
 it('names the About section Impact (owner, 2026-12-26), at #impact', () => {
   expect(html).toMatch(/<a[^>]*href="\/about#impact"[^>]*>Impact<\/a>/)
-  expect(html).not.toMatch(/>Impact</)
+  expect(html).not.toMatch(/>Our aims</)
 })
 
 it('names the place list All places and folds Topics into Data stories (#4588)', () => {
