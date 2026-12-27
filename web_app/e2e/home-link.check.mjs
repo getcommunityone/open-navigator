@@ -65,7 +65,7 @@ for (const [w, h] of sizes) {
   const bar = page.locator('.phone-nav')
   if (!phone) {
     const names = await header.locator('.sh-nav a').allInnerTexts()
-    ok(names.map((n) => n.trim()).join('|') === 'How it works|Search', `the header links after the Your Town and National items are How it works and Search (${names.join(', ')})`)
+    ok(names.map((n) => n.trim()).join('|') === 'How it works', `the header link after the Your Town and National items is How it works (${names.join(', ')})`)
   }
   ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
@@ -76,9 +76,14 @@ for (const [w, h] of sizes) {
   const menuLinks = header.locator('a.sh-dd-nav:visible')
   ok((await menuLinks.count()) === (phone ? 4 : 0), phone ? 'on phones the account menu has the four sections' : 'wider screens keep the links out of the account menu')
   await account.click()
-  ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
-  if (phone) await account.click()
-  await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
+  ok(await header.locator('.sh-search').isVisible() === !phone, 'wider screens, and only they, show the header search box')
+  if (phone) {
+    await account.click()
+    await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
+  } else {
+    // The header box searches from any page; the search section on home is reached by its address.
+    await page.goto(`${base}/?state=AL&city=Tuscaloosa#search`)
+  }
   await page.waitForURL((url) => url.pathname === '/' && url.hash === '#search')
   const kept = new URL(page.url()).searchParams
   ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its section on home and keeps the place')
@@ -89,7 +94,7 @@ for (const [w, h] of sizes) {
     ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
   // The box suggests as you type, so its role is combobox (#4921).
-  const searchBox = page.getByRole('search').getByRole('combobox')
+  const searchBox = page.getByTestId('search-section').getByRole('combobox')
   ok((await searchBox.boundingBox()).width >= 180, 'the search box is wide enough to type in')
   await searchBox.fill('data centers')
   await searchBox.press('Enter')
