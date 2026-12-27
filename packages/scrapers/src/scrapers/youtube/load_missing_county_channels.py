@@ -1316,6 +1316,7 @@ async def discover_channels(
                     )
                 skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
                 vidnav_before = int(getattr(discovery, "vidnav_searches_finished", 0) or 0)
+                ytdlp_before = int(getattr(discovery, "ytdlp_searches_finished", 0) or 0)
                 site_finished = False
 
                 def own_channel(
@@ -1451,10 +1452,12 @@ async def discover_channels(
                     }
                 )
                 quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
-                # #5051: a VidNavigator search that answered is a finished search, so a Google quota skip alone no
-                # longer sends the place back to the queue.
+                # #5051, #5447: a VidNavigator or yt-dlp search that answered is a finished search, so a Google quota
+                # skip alone no longer sends the place back to the queue.
                 vidnav_searched = int(getattr(discovery, "vidnav_searches_finished", 0) or 0) > vidnav_before
-                if quota_skipped and not vidnav_searched:
+                ytdlp_searched = int(getattr(discovery, "ytdlp_searches_finished", 0) or 0) > ytdlp_before
+                fallback_searched = vidnav_searched or ytdlp_searched
+                if quota_skipped and not fallback_searched:
                     note_reject(row.get("jurisdiction_id"), "quotaExceeded")
                 if found_batch is not None and out[-1].get("channel_id"):
                     # Stamped once the batch holding it is loaded; a stop before that repeats the place (#4108).
@@ -1471,7 +1474,7 @@ async def discover_channels(
                         report_site_checked(row)
                     if sites_only and not out[-1].get("channel_id"):
                         pass  # the search phase still has this place to do
-                    elif quota_skipped and not top and not vidnav_searched:
+                    elif quota_skipped and not top and not fallback_searched:
                         # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                         # and the next run (after the reset) tries the search again (#3563). The website check, when
                         # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
