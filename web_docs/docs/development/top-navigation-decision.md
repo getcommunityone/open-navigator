@@ -234,3 +234,15 @@ On desktop and phone, navigation is a bar fixed to the bottom: **Feed**, **Reels
 holds the logo, the "I'm looking for" search and the account button. How it works, Search and Change town are in the
 account menu. This replaces the header links and the Search item of the phone bar described above. A story still hides
 the bar behind its own controls. The topic chip row on story pages is unchanged.
+
+## Final design, 2026-12-27 (owner)
+
+- The tag line "A nonprofit, nonpartisan navigator for your local government." is a strip at the top of every page.
+- Home, Reels, Your Town and Maps are tabs at the top from 768px wide, and a bottom bar on a phone. "Feed" is now
+  "Home".
+- The header search has a type on the left and a drop-down of types and suggested topics. It replaces both the "I'm
+  looking for" picker and the plain search box.
+- A location button ("Tuscaloosa, AL | Change" or "Choose your town") is in the header of every page.
+- Reels has a dark footer on a phone.
+
+The values are in the [brand kit](brand-kit.md).
