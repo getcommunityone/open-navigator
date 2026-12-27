@@ -496,7 +496,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           <div
             className="font-mono-x"
             aria-hidden="true"
-            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
+            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 700, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
           </div>{' '}

@@ -15,14 +15,14 @@ To hand this to an AI model, give it this address: `https://raw.githubuserconten
 
 The logo is the whole lockup, left to right:
 
-1. A ring: 34px circle, 2px solid #0d9488, white inside, with "C1" in #0f766e, IBM Plex Mono, weight 800, 13px.
+1. A ring: 34px circle, 2px solid #0d9488, white inside, with "C1" in #0f766e, IBM Plex Mono, weight 700, 13px.
 2. A 10px gap.
 3. Two lines of text: "CommunityOne" (Playfair Display 700, 18px, #1c1917, letter-spacing -0.02em) over "Navigator"
    (Source Sans 3 600, 12px, #57534e, letter-spacing 0.02em).
 
 ```html
 <div style="display:flex;align-items:center;gap:10px;color:#1c1917">
-  <div aria-hidden="true" style="width:34px;height:34px;border-radius:50%;border:2px solid #0d9488;display:grid;place-items:center;font-family:'IBM Plex Mono',monospace;font-weight:800;font-size:13px;color:#0f766e">C1</div>
+  <div aria-hidden="true" style="width:34px;height:34px;border-radius:50%;border:2px solid #0d9488;display:grid;place-items:center;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;color:#0f766e">C1</div>
   <div>
     <div style="font-family:'Playfair Display',Georgia,serif;font-size:18px;font-weight:700;line-height:1.05;letter-spacing:-0.02em">CommunityOne</div>
     <div style="font-family:'Source Sans 3',system-ui,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.02em;color:#57534e">Navigator</div>
@@ -35,6 +35,10 @@ Rules:
 - Never redraw it, recolor it, add a gradient or use a picture of a bridge.
 - Never write "Open Navigator".
 - The picture is a small screenshot for reference. Build the logo from the code, not by enlarging the picture.
+
+## Tag line (use these words exactly)
+
+A nonprofit, nonpartisan navigator for your local government.
 
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
@@ -129,7 +133,7 @@ On pages about legislation, ballot measures, candidates, places of worship or gi
 
 ```html
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800;900&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Merriweather:wght@700;800&family=Inter:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800;900&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Merriweather:wght@700;800&family=Inter:wght@700&display=swap">
 ```
 
 | Use | Font stack |
