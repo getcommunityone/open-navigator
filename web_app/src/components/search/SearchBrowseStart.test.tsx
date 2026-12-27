@@ -1,10 +1,9 @@
-// #5199: before a search the page offers words to try and the browse lists, and nothing else.
+// #5199: before a search the page offers the browse lists and nothing else.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import SearchBrowse from './SearchBrowse'
-import SearchStart from './SearchStart'
 
 function page(stateCode?: string): string {
   const client = new QueryClient()
@@ -18,7 +17,6 @@ function page(stateCode?: string): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SearchStart stateCode={stateCode} onTry={() => undefined} />
         <SearchBrowse stateCode={stateCode} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -32,9 +30,8 @@ describe('the Search page before a search', () => {
     expect(out).not.toMatch(/href="\/(who-governs|data-explorer|where-towns-stand)/)
   })
 
-  it('keeps the words to try and the four browse lists', () => {
+  it('keeps the four browse lists', () => {
     const out = page('AL')
-    expect(out).toContain('Try a search in AL')
     for (const name of ['questions', 'topics', 'causes', 'places']) expect(out).toContain(`Browse ${name}`)
   })
 })

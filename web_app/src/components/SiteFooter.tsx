@@ -226,7 +226,7 @@ export default function SiteFooter() {
             >
               Partners
             </Link>
-            {/* Our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
+            {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"
               style={{
@@ -237,7 +237,7 @@ export default function SiteFooter() {
                 textUnderlineOffset: 3,
               }}
             >
-              Our aims
+              Our mission
             </Link>
             {LEGAL.map((item) => (
               <a

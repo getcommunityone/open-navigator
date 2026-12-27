@@ -126,7 +126,9 @@ describe('the menu (#5385)', () => {
     ]
     const desktopNav = /<nav class="sh-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const desktopLinks = [...desktopNav.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
-    expect(desktopLinks).toEqual(expected.slice(2))
+    // Search is a box on wider screens, not a link.
+    expect(desktopLinks).toEqual(expected.slice(2, 3))
+    expect(desktopNav).toContain('role="combobox"')
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const phoneLinks = [...phoneBar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [
       m[2],

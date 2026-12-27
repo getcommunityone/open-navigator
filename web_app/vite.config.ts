@@ -62,7 +62,7 @@ export default defineConfig({
             type: 'image/png'
           },
           {
-            src: '/communityone_logo_512.png',
+            src: '/communityone_icon_512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'

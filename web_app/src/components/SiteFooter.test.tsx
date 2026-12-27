@@ -1,4 +1,4 @@
-// Release review v1.0.0-rc.1 (2026-12-18): the footer links Take action, and names the About section Our aims.
+// Release review v1.0.0-rc.1 (2026-12-18): the footer links Take action, and names the About section (now Our mission) Our aims.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
@@ -14,9 +14,9 @@ it('links Take action to /explore', () => {
   expect(html).toMatch(/<a[^>]*href="\/explore"[^>]*>Take action<\/a>/)
 })
 
-it('names the About section Our aims, still at #impact', () => {
-  expect(html).toMatch(/<a[^>]*href="\/about#impact"[^>]*>Our aims<\/a>/)
-  expect(html).not.toMatch(/>Impact</)
+it('names the About section Our mission (owner, 2026-12-26), at #impact', () => {
+  expect(html).toMatch(/<a[^>]*href="\/about#impact"[^>]*>Our mission<\/a>/)
+  expect(html).not.toMatch(/>Our aims</)
 })
 
 it('names the place list All places and folds Topics into Data stories (#4588)', () => {
