@@ -38,6 +38,8 @@ const KINDS: [string, string][] = [
   ['organizations', 'Organization'],
   ['meetings', 'Meeting'],
   ['decisions', 'Decision'],
+  ['events', 'Event'],
+  ['jurisdictions', 'Town'],
   ['bills', 'Bill'],
 ]
 

@@ -16,12 +16,14 @@ export interface SuggestionScope {
   countyFips?: string
 }
 
-export function useSearchSuggestions({ query, open, scope, recent, fullText = false }: {
+export function useSearchSuggestions({ query, open, scope, recent, fullText = false, types }: {
   query: string
   open: boolean
   scope: SuggestionScope
   recent: Recent[]
   fullText?: boolean
+  /** One type the reader chose; without it the preview asks for its usual four. */
+  types?: readonly string[]
 }) {
   const { stateCode, city, countyFips } = scope
   const [debounced, setDebounced] = useState(query)
@@ -31,12 +33,12 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
   }, [query])
 
   const preview = useQuery<{ results: Record<string, PanelResult[] | undefined> }>({
-    queryKey: ['search-preview', debounced, stateCode, city, countyFips, fullText],
+    queryKey: ['search-preview', debounced, stateCode, city, countyFips, fullText, types?.join(',')],
     queryFn: async () => {
       const params: Record<string, unknown> = {
         q: debounced,
         // #4139: at most four types per pause in typing, so a preview sends at most eight queries.
-        types: PREVIEW_TYPES.filter((t) => !city || !TOWN_LEFT_OUT.includes(t)).join(','),
+        types: (types ?? PREVIEW_TYPES.filter((t) => !city || !TOWN_LEFT_OUT.includes(t))).join(','),
         limit: 3,
         per_type: 'true',
       }

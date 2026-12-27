@@ -40,6 +40,9 @@ Rules:
 
 A nonprofit, nonpartisan navigator for your local government.
 
+It goes at the **top of every page**, above the logo: a full-width strip, #0f766e with white text, 13px, weight 600,
+centred.
+
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
 phones `communityone_logo_192.png` and `communityone_icon_512.png`.
@@ -84,7 +87,93 @@ On the site: "Our Impact" (centred, Playfair Display 800), its sentence, then a 
 Plan". Under it a white card (1px #e7e5e4, radius 18px, 720px wide) holds "Our Mission", the line "CommunityOne: One Map
 for Every Community", the two paragraphs and a dark "Start Exploring →" button.
 
-## Footer (every page)
+## Search box (header, every page)
+
+One rounded box, 1.5px #0f766e border, 42px tall: a type drop-down ("All", #f0efea), the words, and a magnifier button.
+Placeholder: "Search meetings, officials, events…".
+
+Clicking it opens a white panel under the box (on a phone, across the screen):
+
+1. **"Search by type"**, with an "All" link on the right.
+2. Type chips, in this order: Officials, Meetings, Events, Decisions, Towns, Topics, Nonprofits. Pale teal (#f0fdfa fill,
+   #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text.
+3. A line, then **"Suggested searches"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
+   stories for. Never invent a suggestion, a name or a number.
+4. From two letters typed, samples replace the suggestions: "Search all results for …", recommended questions, then
+   matches, each labelled with its type.
+
+It searches the reader's town when one is chosen, and the whole country otherwise (and on Maps). "Towns" always searches
+everywhere.
+
+## Navigation (same four everywhere)
+
+Home, Reels, Your Town, Maps, in that order, with these standard icons. Never use "Feed" as a label.
+
+- **Desktop (768px and wider):** tabs at the top, under the logo and search. Icon beside label, 15px. The current tab is
+  #115e59 with a 3px #0f766e underline.
+- **Phone:** a bar fixed to the bottom. Icon above label, 11px. The current item is #115e59 with a 3px #0f766e line on top.
+- Other items are #44403c.
+
+| Label | Icon | SVG |
+|---|---|---|
+| Home | Lucide `house` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>` |
+| Reels | Lucide `clapperboard` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>` |
+| Your Town | Lucide `map-pin` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>` |
+| Maps | Lucide `map` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>` |
+
+## Find your community (the place dialog)
+
+Copied from the code on December 26, 2026.
+
+### Changing location (must be obvious)
+
+A location button is in the header of every page: teal pill outline, pin icon, the place name, then an underlined
+"Change" (for example "Tuscaloosa, AL | Change"). With no place chosen it reads "Choose your town". Desktop: right end of
+the tab row. Phone: its own row under the logo and search. It opens this dialog, which is then titled "Change your
+location", with "Currently set to (your place). Enter another ZIP code, city or county to change it."
+
+![Find your community dialog](https://media.githubusercontent.com/media/getcommunityone/open-navigator/main/web_docs/docs/development/brand-kit-images/find-your-community.png)
+
+### Words (use these exactly)
+
+- Title: "Find your community", with a ✕ to close
+- Under it: "Enter your ZIP code to see the meetings, votes, spending, and debates near you."
+- Field label (pin icon): "Enter Your ZIP Code". Placeholder: "e.g. 90001"
+- Under the field: "Just your ZIP — we'll find the city, county, and school district. Nothing stored."
+- Main button (magnifier icon): "Find My Community"
+- Second button (pin icon): "Use My Current Location"
+- Links: "Don't know your ZIP? Search by city or county" and "Pick a state"
+
+### How it behaves
+
+1. ZIP is the first view. The field takes digits only, five at most.
+2. "Find My Community" is faded and off until there are five digits.
+3. A ZIP that covers more than one government asks which is home, in the same dialog. For 35401: "35401 crosses
+   jurisdiction lines — which is home?" with "📍 Tuscaloosa" and "🌾 Outside city limits".
+4. City or county view: label "Enter Your City or County", placeholder "e.g. Tuscaloosa, or Tuscaloosa County, AL",
+   helper "Don't know your ZIP? Type a city or county — we'll find your community. Nothing stored."
+5. "Pick a state" view: choose a state instead of a town.
+6. The other views offer "← Use ZIP code instead" to go back.
+
+### Look
+
+- Page behind: black at 50%. Panel: white, 16px corners, 672px wide at most, centred.
+- Title: Playfair Display 700, 24px, #0f766e. Text under it: 16px, #4b5563.
+- Field: 50px tall, 1px #d1d5db border, 8px corners, letters spaced 0.12em.
+- Main button: full width, 48px tall, #0f766e (hover #115e59) with white text, 8px corners, 50% opacity when off.
+- Second button: full width, 44px tall, white, 2px #e5e7eb border, #115e59 text.
+- Links: 14px, underlined, #0f766e, centred.
+
+## Reels footer (dark, replaces the light one on Reels)
+
+Reels is a black screen (#0c0a09), so nothing light sits under it. No link footer and no pale box.
+
+- **Neutrality line:** same words, on #0c0a09, #a8a29e text, 11px, centred, 8px above and below.
+- **Phone bottom bar:** #0c0a09 with a 1px #292524 line on top. Items #d6d3d1. The current item is white with a 3px
+  #2dd4bf line on top.
+- **Desktop:** the header and top tabs stay light; only the neutrality line under the clip is dark.
+
+## Footer (every other page)
 
 The footer always includes:
 

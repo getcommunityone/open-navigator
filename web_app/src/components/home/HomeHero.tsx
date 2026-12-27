@@ -68,10 +68,13 @@ export default function HomeHero({
   town,
   query = '',
   topics,
+  compact = false,
 }: {
   town: HomeTown | null
   query?: string
   topics?: readonly HomeHeroTopic[]
+  /** At the top of the feed's column: smaller, with no band behind it. */
+  compact?: boolean
 }) {
   const [term, setTerm] = useState('')
   const navigate = useNavigate()
@@ -103,14 +106,14 @@ export default function HomeHero({
 
   return (
     <section
-      className="border-b border-stone-200 bg-[#fafaf9]"
+      className={compact ? undefined : 'border-b border-stone-200 bg-[#fafaf9]'}
       aria-labelledby="home-search-hero-h"
       data-testid="home-hero"
     >
-      <div className="mx-auto max-w-3xl px-4 py-8 text-center sm:px-6 sm:py-10">
+      <div className={compact ? 'mx-auto max-w-3xl text-center' : 'mx-auto max-w-3xl px-4 py-8 text-center sm:px-6 sm:py-10'}>
         <h1
           id="home-search-hero-h"
-          className="font-display text-balance text-3xl font-bold leading-tight text-stone-900 sm:text-5xl"
+          className={`font-display text-balance font-bold leading-tight text-stone-900 ${compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl'}`}
         >
           What is your local government deciding?
         </h1>

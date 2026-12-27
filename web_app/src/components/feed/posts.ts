@@ -1,0 +1,127 @@
+// What one feed card says, built from the three real sources: the meeting list (`/api/meetings`), a followed topic's
+// meetings (`/api/topics/{id}/meetings`) and the lenses (`/api/lenses`). A field the record lacks stays empty.
+import type { MeetingCard } from '../../api/meetings'
+import type { TopicMeeting } from '../../api/topics'
+import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
+import { outcomeLabel } from '../../utils/decisionOutcome'
+import type { Dated } from '../../utils/feed'
+import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
+import type { ApiCard } from '../StoryLenses'
+
+export interface FeedPost extends Dated {
+  /** The government's name, with its state. */
+  place: string
+  body: string | null
+  headline: string
+  /** An AI summary from the record, shown labelled. */
+  summary: string | null
+  /** A verbatim passage with `<mark>`ed words, and what it matched. */
+  excerpt: string | null
+  excerptLabel: string | null
+  /** "Approved 5–0": only from a recorded outcome or vote. */
+  outcome: string | null
+  /** Small status line ("Not read yet", where a platform's records are). */
+  note: string | null
+  videoId: string | null
+  /** The second in the recording the card is about; null when none is recorded. */
+  startSeconds: number | null
+  meetingUrl: string | null
+  decisionUrl: string | null
+}
+
+const clean = (s?: string | null) => (s ?? '').trim()
+
+const placeName = (name?: string | null, stateCode?: string | null) => {
+  const n = clean(name).replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '')
+  if (!stateCode || n.endsWith(`, ${stateCode}`)) return n || stateCode || ''
+  return n ? `${n}, ${stateCode}` : stateCode
+}
+
+/** "Approved 5–0", "Approved", "5–0 vote", or nothing. */
+export function outcomeChip(outcome?: string | null, yes?: number | null, no?: number | null): string | null {
+  const word = outcomeLabel(outcome)
+  const counted = yes != null && no != null && yes + no > 0 ? `${yes}–${no}` : null
+  if (word && counted) return `${word} ${counted}`
+  return word ?? (counted ? `${counted} vote` : null)
+}
+
+/** The second a recording link starts at (`?t=`), or null. */
+function startOf(url?: string | null): number | null {
+  if (!url) return null
+  try {
+    const t = Number.parseInt(new URL(url).searchParams.get('t') ?? '', 10)
+    return t > 0 ? t : null
+  } catch {
+    return null
+  }
+}
+
+export function meetingPost(m: MeetingCard): FeedPost {
+  const platform = m.source === 'platform'
+  const analyzed = m.analyzed !== false
+  const lead = analyzed ? m.lead_decision : null
+  const light = !analyzed && !platform ? clean(m.headline_title) && clean(m.headline_summary) : ''
+  const startSeconds = startOf(m.jump_url)
+  const url = meetingHref(m) ?? null
+  const excerpt = !analyzed && !light ? clean(m.evidence) || null : null
+  return {
+    key: url ?? `meeting-${m.meeting_id ?? m.platform_meeting_id ?? m.video_id}`,
+    date: m.date,
+    place: placeName(m.city || m.jurisdiction, m.state_code),
+    body: m.body_type_label || null,
+    headline: clean(lead?.decision_headline) || (light ? clean(m.headline_title) : '') || clean(m.title) || m.record_label || 'Untitled meeting',
+    summary: (analyzed ? clean(m.meeting_summary) || clean(m.headline_summary) : light ? clean(m.headline_summary) : '') || null,
+    excerpt,
+    excerptLabel: excerpt ? m.evidence_label || null : null,
+    outcome: outcomeChip(lead?.outcome, lead?.yes, lead?.no),
+    note: platform ? platformSourceNote(m) ?? m.record_label ?? null : !analyzed && !light ? NOT_ANALYZED : null,
+    videoId: m.video_id,
+    startSeconds,
+    meetingUrl: url && startSeconds && url.startsWith('/') && !url.includes('?') ? `${url}?t=${startSeconds}` : url,
+    decisionUrl: lead?.event_decision_id ? `/decisions/${encodeURIComponent(lead.event_decision_id)}` : null,
+  }
+}
+
+/** A followed topic's meeting, or null without a passage to show why it is here (web_app/CLAUDE.md, match evidence). */
+export function topicPost(m: TopicMeeting, topicName: string): FeedPost | null {
+  if (!m.excerpt) return null
+  const ref = { url: m.meeting_url, videoId: m.video_id, youtubeId: m.youtube_id }
+  return {
+    key: meetingPageHref(ref) ?? m.video_id,
+    date: m.date,
+    place: placeName(m.city || m.jurisdiction_name, m.state_code),
+    body: null,
+    headline: clean(m.headline_title) || clean(m.title) || 'Meeting recording',
+    summary: clean(m.headline_summary) || null,
+    excerpt: m.excerpt,
+    excerptLabel: topicName,
+    outcome: null,
+    note: null,
+    videoId: m.youtube_id || m.video_id,
+    startSeconds: m.start_seconds ?? null,
+    meetingUrl: meetingPageHref({ ...ref, startSeconds: m.start_seconds }) ?? null,
+    decisionUrl: null,
+  }
+}
+
+/** A Disputed decisions or minutes-compared card from the lenses. */
+export function lensPost(c: ApiCard, index: number): FeedPost {
+  const url = c.url ?? null
+  const internal = url ? (internalMeetingUrl(url) ?? url) : null
+  return {
+    key: url ?? `lens-${index}-${c.headline}`,
+    date: c.date ?? null,
+    place: placeName(c.jurisdiction, c.state_code),
+    body: c.meeting_type ?? null,
+    headline: c.headline,
+    summary: null,
+    excerpt: c.description ?? null,
+    excerptLabel: c.description ? c.description_label ?? null : null,
+    outcome: null,
+    note: c.stats.map((s) => `${s.value} ${s.label}`).join(' · ') || null,
+    videoId: c.video_id ?? null,
+    startSeconds: startOf(url),
+    meetingUrl: internal?.startsWith('/decisions/') ? null : internal,
+    decisionUrl: internal?.startsWith('/decisions/') ? internal : null,
+  }
+}

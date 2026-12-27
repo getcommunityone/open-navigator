@@ -76,7 +76,7 @@ function Chip({
 }
 
 /** The one time-window control the sections share. */
-function WhenSelector({ data }: { data: MeetingHighlightsData }) {
+export function WhenSelector({ data }: { data: MeetingHighlightsData }) {
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
       {WHEN.map((w) => (

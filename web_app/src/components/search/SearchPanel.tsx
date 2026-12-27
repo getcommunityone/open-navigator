@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ClockIcon, DocumentTextIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import type { PanelGroup, PanelOption } from '../../utils/searchPanel'
 
@@ -7,7 +8,9 @@ const initials = (label: string) =>
   label.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
 
 /** The drop-down under the search box. `active` counts across every group, in order. */
-export default function SearchPanel({ groups, active, loading, onPick, onClear }: {
+export default function SearchPanel({ groups, active, loading, onPick, onClear, header, footer }: {
+  header?: ReactNode
+  footer?: ReactNode
   groups: PanelGroup[]
   active: number
   loading: boolean
@@ -23,6 +26,7 @@ export default function SearchPanel({ groups, active, loading, onPick, onClear }
       onMouseDown={(e) => e.preventDefault()}
       className="absolute left-0 right-0 z-20 mt-2 max-h-[28rem] overflow-y-auto rounded-lg border border-gray-200 bg-white py-2 text-left shadow-xl"
     >
+      {header}
       {groups.map((group, g) => (
         <div key={group.title ?? g} role="group" aria-label={group.title}>
           {group.title && (
@@ -69,6 +73,7 @@ export default function SearchPanel({ groups, active, loading, onPick, onClear }
         </div>
       ))}
       {loading && <p role="status" className="px-4 py-2 text-sm text-gray-600">Looking for matches…</p>}
+      {footer}
     </div>
   )
 }

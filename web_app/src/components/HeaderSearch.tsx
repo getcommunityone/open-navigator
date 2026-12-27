@@ -1,8 +1,9 @@
-// The header's search box. It searches the part of the site being read: the whole country from National, the reader's
-// place from Your Town.
+// The header's search box (owner's design, 2026-12-26): a type, the words, and a drop-down of types and suggestions. It
+// searches the reader's place when there is one, and the whole country otherwise.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { useTopicStories } from '../hooks/useTopicStories'
 import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
@@ -11,16 +12,47 @@ import type { PanelOption } from '../utils/searchPanel'
 import type { SearchPlace } from '../utils/searchSection'
 import SearchPanel from './search/SearchPanel'
 
+/** What the reader can look for, and the search page's own filter for each. */
+export const LOOKING_FOR = [
+  // Government officials only ('leaders', contact_official); never 'persons'.
+  { id: 'officials', label: 'Officials', params: { types: 'leaders' } },
+  { id: 'meetings', label: 'Meetings', params: { types: 'meetings' } },
+  { id: 'events', label: 'Events', params: { types: 'events' } },
+  { id: 'decisions', label: 'Decisions', params: { types: 'decisions' } },
+  { id: 'towns', label: 'Towns', params: { types: 'jurisdictions' } },
+  { id: 'topics', label: 'Topics', params: { types: 'topics' } },
+  { id: 'nonprofits', label: 'Nonprofits', params: { types: 'organizations', org_type: 'nonprofit' } },
+] as const
+
+export type LookingFor = 'all' | (typeof LOOKING_FOR)[number]['id']
+
+const heading = 'text-sm font-bold text-stone-600'
+const chip = 'min-h-[40px] rounded-full border px-4 text-sm font-semibold'
+
 export default function HeaderSearch({ place }: { place: Partial<SearchPlace> }) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [recent, setRecent] = useState(readRecent)
+  const [kind, setKind] = useState<LookingFor>('all')
+  const choice = LOOKING_FOR.find((o) => o.id === kind)
+  const { live } = useTopicStories()
   const { stateCode, city, countyFips } = place
-  const { panel, loading } = useSearchSuggestions({ query, open, recent, scope: { stateCode, city, countyFips } })
-  const options = panel.flatMap((group) => group.options)
-  const expanded = open && options.length > 0
+  const { panel, loading } = useSearchSuggestions({
+    query,
+    open,
+    recent,
+    scope: kind === 'towns' ? {} : { stateCode, city, countyFips },
+    types: choice ? [choice.params.types] : undefined,
+  })
+  const typing = query.trim().length >= 2
+  // Before typing, the suggestions are the topic chips below; only what was searched before stays as rows.
+  const groups = typing ? panel : panel.filter((g) => !g.title?.startsWith('Try searching'))
+  const options = groups.flatMap((group) => group.options)
+  const expanded = open
+  // The topics we have stories for, from our own catalogue; none until it loads.
+  const suggested = live.slice(0, 5).map((s) => s.title)
   const where = city || (stateCode ? expandStateName(stateCode) || stateCode : '')
 
   const close = () => {
@@ -28,11 +60,15 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
     setActive(-1)
   }
   const searchFor = (words: string) => {
-    const params = new URLSearchParams({ q: words })
-    if (stateCode) params.set('state', stateCode)
-    if (countyFips) params.set('county_fips', countyFips)
-    else if (city) params.set('city', city)
-    setRecent(addRecent({ label: words }))
+    const params = new URLSearchParams(words ? { q: words } : {})
+    // Looking for towns searches every place.
+    if (kind !== 'towns') {
+      if (stateCode) params.set('state', stateCode)
+      if (countyFips) params.set('county_fips', countyFips)
+      else if (city) params.set('city', city)
+    }
+    for (const [key, value] of Object.entries(choice?.params ?? {})) params.set(key, value)
+    if (words) setRecent(addRecent({ label: words }))
     setQuery('')
     navigate(`/search?${params}`)
   }
@@ -55,12 +91,19 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
         e.preventDefault()
         const chosen = options[active]
         if (expanded && chosen) return pick(chosen)
-        if (!query.trim()) return
+        if (!query.trim() && !choice) return
         close()
         searchFor(query.trim())
       }}
     >
-      <MagnifyingGlassIcon aria-hidden="true" className="sh-search-icon" />
+      <select aria-label="Search by type" value={kind} onChange={(e) => setKind(e.target.value as LookingFor)}>
+        <option value="all">All</option>
+        {LOOKING_FOR.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
       <input
         type="text"
         role="combobox"
@@ -69,7 +112,7 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `search-preview-opt-${active}` : undefined}
         autoComplete="off"
-        placeholder={where ? `I'm looking for… in ${where}` : "I'm looking for… nationwide"}
+        placeholder="Search meetings, officials, events…"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
@@ -87,9 +130,49 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
           setActive((prev) => (prev < 0 && step < 0 ? options.length - 1 : (prev + step + options.length) % options.length))
         }}
       />
+      <button type="submit" aria-label="Run search">
+        <MagnifyingGlassIcon aria-hidden="true" className="h-5 w-5" />
+      </button>
       {expanded && (
         <SearchPanel
-          groups={panel}
+          groups={groups}
+          header={
+            <div className="px-4 pb-3 pt-1">
+              <div className="flex items-center justify-between">
+                <span className={heading}>Search by type</span>
+                <button type="button" onClick={() => setKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
+                  All
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {LOOKING_FOR.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={kind === o.id}
+                    onClick={() => setKind(o.id)}
+                    className={`${chip} ${kind === o.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
+          footer={
+            !typing && suggested.length > 0 && (
+              <div className="border-t border-stone-200 px-4 pb-2 pt-3">
+                <span className={heading}>Suggested searches{where ? ` · ${where}` : ''}</span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {suggested.map((words) => (
+                    <button key={words} type="button" onClick={() => { close(); searchFor(words) }} className={`${chip} border-transparent bg-stone-100 text-stone-800 hover:bg-stone-200`}>
+                      {words}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          }
           active={active}
           loading={loading}
           onPick={pick}
