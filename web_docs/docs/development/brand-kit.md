@@ -33,7 +33,7 @@ The logo is the whole lockup, left to right:
 Rules:
 - Show the ring and both lines together. On a phone's top bar the ring may stand alone.
 - Never redraw it, recolor it, add a gradient or use a picture of a bridge.
-- Never write "Open Navigator".
+- Never write the old name; [Brand name](brand-name.md) says which one.
 - The picture is a small screenshot for reference. Build the logo from the code, not by enlarging the picture.
 
 ## Tag line (use these words exactly)
