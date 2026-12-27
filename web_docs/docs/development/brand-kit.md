@@ -36,6 +36,10 @@ Rules:
 - Never write "Open Navigator".
 - The picture is a small screenshot for reference. Build the logo from the code, not by enlarging the picture.
 
+## Tag line (use these words exactly)
+
+A nonprofit, nonpartisan navigator for your local government.
+
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
 phones `communityone_logo_192.png` and `communityone_icon_512.png`.
