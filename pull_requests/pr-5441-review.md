@@ -5,7 +5,7 @@ title: "feat(web_app): header search box with recommended questions, matching ic
 author: jcbowyer
 reviewed_at: 2026-12-27
 reviewer: github-actions
-head_sha: 660cc51608540e3157555f44e8d6a886d243c9d2
+head_sha: c9c6ee4675a66904a941ce88756f9d627014e1d1
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5441 on `feat/5440-search-box`. Heuristic rubric
 
 ## Scope of Change
 
+- `pull_requests/pr-5441-review.md`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/public/communityone_icon_512.png`
 - `web_app/public/communityone_logo.svg`
@@ -25,6 +26,8 @@ Automated review (#648) for PR #5441 on `feat/5440-search-box`. Heuristic rubric
 - `web_app/public/communityone_logo_64.png`
 - `web_app/public/favicon.ico`
 - `web_app/src/components/HeaderSearch.tsx`
+- `web_app/src/components/SiteFooter.test.tsx`
+- `web_app/src/components/SiteFooter.tsx`
 - `web_app/src/components/SiteHeader.test.tsx`
 - `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/components/search/SearchBrowseStart.test.tsx`
@@ -32,6 +35,7 @@ Automated review (#648) for PR #5441 on `feat/5440-search-box`. Heuristic rubric
 - `web_app/src/components/search/SearchQuestions.tsx`
 - `web_app/src/components/search/SearchStart.tsx`
 - `web_app/src/hooks/useSearchSuggestions.ts`
+- `web_app/src/pages/About.tsx`
 - `web_app/src/pages/UnifiedSearch.tsx`
 - `web_app/src/pages/UnifiedSearchStateFilter.test.tsx`
 - `web_app/src/utils/liveSearch.test.ts`
@@ -50,7 +54,7 @@ Automated review (#648) for PR #5441 on `feat/5440-search-box`. Heuristic rubric
 
 ## CI Status
 
-See the PR checks on `660cc5160854`.
+See the PR checks on `c9c6ee4675a6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
