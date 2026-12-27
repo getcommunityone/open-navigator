@@ -80,10 +80,14 @@ from the page now uses `--order largest-first`:
   begins (#5154). Any place whose platform gives held meetings on 2 or more dates in the last 30 days is skipped by the
   search phase and marked checked for `--recheck-after-days`.
   A place still without a channel keeps its website check and waits for the band's search phase.
-- **Places under 10,000 people are left out** (`--min-population 10000`, `DISCOVER_MIN_POPULATION` in
-  `api/routes/batch_jobs.py`), and so are school and special districts, which have no population. Of the counties, cities
-  and towns of 10,000+, 3,363 were not searched on 2026-12-23. The "large cities" and "data centers" Filters set their
-  own places, so they have no floor. Run the command with no floor to include everything.
+- **Places under 10,000 people get no YouTube search under a floor** (`--min-population 10000`, `DISCOVER_MIN_POPULATION` in
+  `api/routes/batch_jobs.py`), and neither do school or special districts, which have no population. Once all 10,000+
+  bands finish, `--tail-sites-only` (enabled by default for `--order largest-first --min-population > 0` without a
+  cohort; `--no-tail-sites-only` disables it, #5455) continues with free **website-only** passes over places under the
+  floor, school districts, and special districts (zero YouTube API search quota spent), stopping 10 minutes before
+  midnight Pacific so `discover-watch` starts the next day's 10,000+ quota burst fresh at 2:05 AM CT. The "large cities"
+  and "data centers" Filters set their own places, so they have no floor or tail pass. Run the command with no floor to
+  search everything.
 
 **The ETA** uses the places checked in the last 24 hours under any Filter. It used to count only the Filter's own, so it
 grew as the list emptied: 4 cities left read as 16 hours. It counts on no more than the 200 YouTube searches a day our

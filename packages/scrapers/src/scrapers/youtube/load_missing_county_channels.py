@@ -32,9 +32,10 @@ import threading
 import time
 from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
+from zoneinfo import ZoneInfo
 
 import psycopg2
 from core_lib.paths import repo_root
@@ -2094,8 +2095,20 @@ def main() -> int:
         type=int,
         default=0,
         help=(
-            "With --order largest-first, skip places under this many people (default: 0 = none skipped). School and "
-            "special districts have no population, so any floor leaves them out (#5149)"
+            "With --order largest-first, restrict YouTube searches to places of at least this many people "
+            "(default: 0 = none skipped). School and special districts have no population, so they get no "
+            "YouTube search under a floor (#5149)"
+        ),
+    )
+    p.add_argument(
+        "--tail-sites-only",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "With --order largest-first and --min-population > 0 (and no --cohort), continue after the "
+            "min-population bands finish with free website-only passes for places under the floor, school "
+            "districts, and special districts until 10 minutes before midnight Pacific (default: enabled; "
+            "--no-tail-sites-only disables; #5455)"
         ),
     )
     p.add_argument(
@@ -2289,8 +2302,15 @@ def main() -> int:
         )
 
     try:
+        start_pacific_date = datetime.now(_QUOTA_TZ).date()
+        use_tail = bool(args.tail_sites_only) and int(args.min_population) > 0 and not cohort
         if args.order == "largest-first":
-            passes = largest_first_passes(states, entities, min_population=int(args.min_population))
+            passes = largest_first_passes(
+                states,
+                entities,
+                min_population=int(args.min_population),
+                tail_sites_only=use_tail,
+            )
         else:
             passes = [
                 DiscoverPass(state, ents, launch=launch)
@@ -2299,11 +2319,19 @@ def main() -> int:
                 )
             ]
         band_platform_links: list[dict[str, Any]] = []
-        # Consecutive website passes (one size band, every state) share one open website pool (#5176).
-        for sites_only, group in itertools.groupby(passes, key=lambda st: st.sites_only and (st.band or True)):
+        # Consecutive website passes (one size band or district type, every state) share one open website pool (#5176, #5455).
+        for group_key, group in itertools.groupby(
+            passes, key=lambda st: (st.band, st.entities, st.tail) if st.sites_only else False
+        ):
             steps = list(group)
             group_is_sites_only = all(st.sites_only for st in steps)
-            share = bool(sites_only) and not args.skip_homepage_scrape and args.site_pool != 0
+            group_is_tail = any(st.tail for st in steps)
+            if group_is_tail and tail_cutoff_reached(start_pacific_date):
+                logger.info(
+                    "Stopping free website tail pass before midnight Pacific quota reset so the next round starts with fresh quota (#5455)"
+                )
+                break
+            share = bool(group_key) and not args.skip_homepage_scrape and args.site_pool != 0
             rows_of: dict[int, list[dict[str, Any]]] = {}
             site_reads: SharedSiteReads[Any] | None = None
             phase: WebsitePhase | None = None
@@ -2323,6 +2351,14 @@ def main() -> int:
                     phase = WebsitePhase()
                     batches = as_websites_arrive(rows_of, site_reads, int(args.recheck_after_days))
                 for n, rows in batches:
+                    if group_is_tail and tail_cutoff_reached(start_pacific_date):
+                        logger.info(
+                            "Stopping free website tail pass before midnight Pacific quota reset so the next round starts with fresh quota (#5455)"
+                        )
+                        stopped = True
+                        if phase is not None:
+                            phase.stopping = True
+                        break
                     wait_until_vpn_up(f"discover {steps[n].state_code}")
                     run_step(steps[n], rows, site_reads, phase)
                     if phase is not None:
@@ -2339,7 +2375,12 @@ def main() -> int:
                 finally:
                     if site_reads is not None:
                         site_reads.close()
+            if stopped and group_is_tail:
+                break
             if group_is_sites_only and not stopped and band_platform_links:
+                if group_is_tail and tail_cutoff_reached(start_pacific_date):
+                    band_platform_links.clear()
+                    break
                 run_platform_links_before_search(band_platform_links, dsn=db_url, apply=bool(args.load))
                 band_platform_links.clear()
     finally:
@@ -2386,6 +2427,25 @@ def plan_passes(
     return passes
 
 
+_QUOTA_TZ = ZoneInfo("America/Los_Angeles")
+# Stop free website tail passes 10 minutes before midnight Pacific so discover-watch starts fresh at 2:05 AM CT (#5455).
+TAIL_QUOTA_RESET_BUFFER_MINUTES = 10
+
+
+def tail_cutoff_reached(
+    start_pacific_date: date,
+    *,
+    now: datetime | None = None,
+    buffer_minutes: int = TAIL_QUOTA_RESET_BUFFER_MINUTES,
+) -> bool:
+    """True once Pacific time is within ``buffer_minutes`` of the next midnight quota reset (#5455)."""
+    current = (now or datetime.now(UTC)).astimezone(_QUOTA_TZ)
+    if current.date() > start_pacific_date:
+        return True
+    cutoff_minutes = max(0, 24 * 60 - max(0, int(buffer_minutes)))
+    return (current.hour * 60 + current.minute) >= cutoff_minutes
+
+
 @dataclass(frozen=True)
 class DiscoverPass:
     """One call of :func:`discover_one_state`."""
@@ -2395,6 +2455,7 @@ class DiscoverPass:
     launch: str | None = None
     band: tuple[int, int | None] | None = None
     sites_only: bool = False
+    tail: bool = False
 
 
 def population_bands(min_population: int = 0) -> list[tuple[int, int | None]]:
@@ -2411,13 +2472,19 @@ def population_bands(min_population: int = 0) -> list[tuple[int, int | None]]:
 
 
 def largest_first_passes(
-    states: list[str], entities: Iterable[str], *, min_population: int = 0
+    states: list[str],
+    entities: Iterable[str],
+    *,
+    min_population: int = 0,
+    tail_sites_only: bool = False,
 ) -> list[DiscoverPass]:
-    """The biggest places in every state first, and websites before searches (#5149).
+    """The biggest places in every state first, and websites before searches (#5149, #5455).
 
     Each population band runs over every state twice: once reading websites, which is free, then once spending
     YouTube searches on the places still without a channel. School and special districts have no population: with no
-    floor they keep their late passes (#4937, #4557), and a floor leaves them out.
+    floor they keep their late passes (#4937, #4557). With a floor and ``tail_sites_only=True``, after all floored
+    search bands finish, Discover appends free ``sites_only`` tail passes over places under the floor, school
+    districts, and special districts (zero YouTube API search quota spent).
     """
     wanted = tuple(entities)
     first = tuple(e for e in wanted if e not in LATE_ENTITIES)
@@ -2434,6 +2501,16 @@ def largest_first_passes(
             late = tuple(e for e in wanted if e in late_pass)
             if late:
                 passes += [DiscoverPass(st, late) for st in states]
+    elif tail_sites_only:
+        if first:
+            passes += [
+                DiscoverPass(st, first, band=(0, int(min_population)), sites_only=True, tail=True)
+                for st in states
+            ]
+        for late_pass in LATE_PASSES:
+            late = tuple(e for e in wanted if e in late_pass)
+            if late:
+                passes += [DiscoverPass(st, late, sites_only=True, tail=True) for st in states]
     return passes
 
 
