@@ -470,9 +470,12 @@ describe('the front page', () => {
   it('lists posted meetings with their time, or "Time not posted", and their room', () => {
     const items = meetingsComingUp([meeting(), meeting({ upcoming_meeting_id: 'm2', date: '2026-12-29', time: '5:30 PM', location: null })], '2026-12-18')
     const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
-    expect(html).toContain('22 December 2026 · Time not posted')
+    // The date is on the badge (#5402); the line under the title gives the time and room.
+    expect(html).toContain('dateTime="2026-12-22"')
+    expect(html).toContain('Time not posted')
     expect(html).toContain('Council Chamber')
-    expect(html).toContain('29 December 2026 · 5:30 PM')
+    expect(html).toContain('dateTime="2026-12-29"')
+    expect(html).toContain('5:30 PM')
     expect(html).toContain('href="https://example.gov/notice"')
     expect(TIME_NOT_POSTED).toBe('Time not posted')
   })
@@ -497,7 +500,9 @@ describe('the front page', () => {
 
   it('a county edition keeps its agenda items, each naming its place', () => {
     const items = linesComingUp([line({ title: 'Board', occurred_on: '2026-12-22', from_name: 'Testville, Alabama' })])
-    expect(draw(<ComingUp items={items} today="2026-12-18" place={town} />)).toContain('22 December 2026 · Testville, Alabama')
+    const html = draw(<ComingUp items={items} today="2026-12-18" place={town} />)
+    expect(html).toContain('dateTime="2026-12-22"')
+    expect(html).toContain('Testville, Alabama')
   })
 
   it('leads with the newest week that had meetings', () => {

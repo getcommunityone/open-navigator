@@ -1,4 +1,6 @@
 import NewsletterSignup from '../components/NewsletterSignup'
+import DateBadge from '../components/DateBadge'
+import WeekMeetingDecisions from '../components/thisWeek/WeekMeetingDecisions'
 import { Fragment } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -189,8 +191,13 @@ function MeetingLine({ line }: { line: EditionLine }) {
     line.decision_count == null ? 'Still being analysed' : plural(line.decision_count, 'decision')
   return (
     <li className="py-3">
-      <Headline line={line} fallback="Meeting recording" />
-      <p className="mt-1 text-xs text-stone-600">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
+      <div className="flex gap-3">
+        <DateBadge date={line.occurred_on} />
+        <div className="min-w-0">
+          <Headline line={line} fallback="Meeting recording" />
+          <p className="mt-1 text-xs text-stone-600">{['Recording', decisions].join(' · ')}</p>
+        </div>
+      </div>
     </li>
   )
 }
@@ -221,10 +228,12 @@ function TopicLine({ line }: { line: EditionLine }) {
 
 function UpcomingLine({ line }: { line: EditionLine }) {
   return (
-    <li className="py-2.5">
+    <li className="flex gap-3 py-2.5">
+      <DateBadge date={line.occurred_on} />
+      <div className="min-w-0">
       <p className="font-semibold text-gray-900">{line.title ?? 'Agenda item'}</p>
       {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
-      <p className="mt-1 text-xs text-stone-600">{[dayLabel(line.occurred_on), line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
+      <p className="mt-1 text-xs text-stone-600">{[line.start_time ?? 'Time not posted', line.location ?? line.body_name].filter(Boolean).join(' · ')}</p>
       {/* We hold no page for an upcoming item, so its source is a link of its own, named as the source (#4893). It may be an
           agenda or a meeting notice, so it says only that it is the source. */}
       {line.source_url && (
@@ -232,6 +241,7 @@ function UpcomingLine({ line }: { line: EditionLine }) {
           View the source
         </a>
       )}
+      </div>
     </li>
   )
 }
@@ -678,6 +688,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
                   leadFirst
                   twoCol
                 />
+                {!rollup && section('decisions').length === 0 && <WeekMeetingDecisions meetings={section('meetings')} />}
                 <Section
                   title="Meetings held"
                   kicker="Public Record"

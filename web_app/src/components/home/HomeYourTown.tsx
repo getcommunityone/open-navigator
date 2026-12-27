@@ -67,6 +67,9 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       <h1 id="home-hero-h" className="font-display text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">
         What’s happening in {town.name}
       </h1>
+      <p className="mt-2 max-w-xl text-base leading-relaxed text-gray-700">
+        Public meetings, local decisions and local news for {town.name}, from the public record. Free, from a nonprofit.
+      </p>
       <div className="mb-5 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {place.data !== null && (
           <Link

@@ -135,6 +135,9 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           <Name className="place-banner__name">{place.name}</Name>
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
+          <p className="mt-1 text-sm font-medium text-white" data-testid="town-masthead-value">
+            What {place.name}&apos;s public meetings decided, and what&apos;s coming up.
+          </p>
           {/* #5342: one consistent first-screen subscribe action on Home, National and town pages. */}
           <Link
             to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
