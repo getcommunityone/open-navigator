@@ -35,7 +35,7 @@ describe('SiteHeader section links (#5385)', () => {
 
   it('are Feed, Reels, Your Town, Maps, How it works and Search, in that order, and nothing else', () => {
     expect(menu).not.toBeNull()
-    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Feed', 'Reels', 'Your Town', 'Maps', 'How it works', 'Search'])
+    expect([...menu![0].matchAll(/\['[a-z-]+', '([^']+)'\]/g)].map((m) => m[1])).toEqual(['Home', 'Reels', 'Your Town', 'Maps', 'How it works', 'Search'])
   })
 
   it('each goes where the bottom bar does, and a town can be changed here', () => {

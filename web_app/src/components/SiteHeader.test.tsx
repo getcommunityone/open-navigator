@@ -118,7 +118,7 @@ describe('the menu (#5385)', () => {
     const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
     expect(links).toEqual([
-      ['Feed', `/${q}`],
+      ['Home', `/${q}`],
       ['Reels', '/reels'],
       ['Your Town', `/your-town${q}`],
       ['Maps', '/maps'],

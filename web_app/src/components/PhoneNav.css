@@ -1,4 +1,4 @@
-/* The bar of four destinations (#4138; desktop too since 2026-12-26). Its height is published on :root, so anything else
+/* The four destinations (#4138): a bottom bar on a phone, top tabs from 768px (owner, 2026-12-26). The bar's height is published on :root, so anything else
    pinned to the bottom of the screen sits on top of it and the page's last lines stay clear of it. */
 :root {
   --phone-nav-height: calc(57px + env(safe-area-inset-bottom, 0px));
@@ -51,4 +51,33 @@ body:has(.story-bottombar) .phone-nav {
 .phone-nav a:focus-visible {
   outline: 2px solid #115e59;
   outline-offset: -3px;
+}
+/* Desktop: the same links as tabs at the top, under the logo and search, icon beside label. */
+@media (min-width: 768px) {
+  :root {
+    --phone-nav-height: 0px;
+  }
+  .phone-nav,
+  body:has(.story-bottombar) .phone-nav {
+    position: static;
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 1280px;
+    height: 44px;
+    margin: 0 auto;
+    padding: 0 20px;
+    border-top: 0;
+  }
+  .phone-nav a {
+    flex-direction: row;
+    gap: 8px;
+    padding: 0 12px;
+    border-top: 0;
+    border-bottom: 3px solid transparent;
+    font-size: 15px;
+  }
+  .phone-nav a[aria-current='page'] {
+    border-bottom-color: #0f766e;
+  }
 }

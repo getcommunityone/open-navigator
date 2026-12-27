@@ -427,7 +427,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   /** The account menu leads with the site links: the bottom bar's four, How it works and Search. */
   const phoneNav = (
     <>
-      {([['feed', 'Feed'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+      {([['feed', 'Home'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
         <a
           key={section}
           href={sectionHref(section)}
@@ -590,6 +590,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
       )}
 
+      {/* Inside the header so desktop shows it as top tabs; on a phone the CSS pins it to the bottom. */}
+      <PhoneNav {...nav} />
+
       <LocationPickerDialog
         open={pickerOpen}
         onClose={closePicker}
@@ -599,7 +602,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
-    <PhoneNav {...nav} />
     </>
   )
 }
