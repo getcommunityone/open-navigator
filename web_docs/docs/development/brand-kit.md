@@ -100,6 +100,43 @@ Home, Reels, Your Town, Maps, in that order, with these standard icons. Never us
 | Your Town | Lucide `map-pin` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>` |
 | Maps | Lucide `map` | `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>` |
 
+## Find your community (the place dialog)
+
+Copied from www.communityone.com on December 26, 2026. It opens from "Find your town".
+
+![Find your community dialog](https://media.githubusercontent.com/media/getcommunityone/open-navigator/main/web_docs/docs/development/brand-kit-images/find-your-community.png)
+
+### Words (use these exactly)
+
+- Title: "Find your community", with a ✕ to close
+- Under it: "Enter your address to see the meetings, votes, spending, and debates near you."
+- Field label (pin icon): "Enter Your ZIP Code". Placeholder: "e.g. 90001"
+- Under the field: "Just your ZIP — we'll find the city, county, and school district. Nothing stored."
+- Main button (magnifier icon): "Find My Community"
+- Second button (pin icon): "Use My Current Location"
+- Links: "Don't know your ZIP? Search by city or county" and "Search by full address instead"
+
+### How it behaves
+
+1. ZIP is the first view. The field takes digits only, five at most.
+2. "Find My Community" is faded and off until there are five digits.
+3. A ZIP that covers more than one government asks which is home, in the same dialog. For 35401: "35401 crosses
+   jurisdiction lines — which is home?" with "📍 Tuscaloosa" and "🌾 Outside city limits".
+4. City or county view: label "Enter Your City or County", placeholder "e.g. Tuscaloosa, or Tuscaloosa County, AL",
+   helper "Don't know your ZIP? Type a city or county — we'll find your community. Nothing stored."
+5. Full address view: label "Enter Your Address", placeholder "123 Main St, Los Angeles, CA 90001", helper "We'll find
+   your local organizations based on your address".
+6. The other views offer "← Use ZIP code instead" to go back.
+
+### Look
+
+- Page behind: black at 50%. Panel: white, 16px corners, 672px wide at most, centred.
+- Title: Playfair Display 700, 24px, #0f766e. Text under it: 16px, #4b5563.
+- Field: 50px tall, 1px #d1d5db border, 8px corners, letters spaced 0.12em.
+- Main button: full width, 48px tall, #354f52 with white text, 8px corners, 50% opacity when off.
+- Second button: full width, 44px tall, white, 2px #e5e7eb border, #115e59 text.
+- Links: 14px, underlined, #0f766e, centred.
+
 ## Footer (every page)
 
 The footer always includes:
