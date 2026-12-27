@@ -5,7 +5,7 @@ title: "feat(web_app): header search box with recommended questions, matching ic
 author: jcbowyer
 reviewed_at: 2026-12-27
 reviewer: github-actions
-head_sha: c9c6ee4675a66904a941ce88756f9d627014e1d1
+head_sha: e4eb4f4b6dd3363fe7a68dce714f98e1bd28caa6
 verdict: approve
 ---
 
@@ -54,7 +54,7 @@ Automated review (#648) for PR #5441 on `feat/5440-search-box`. Heuristic rubric
 
 ## CI Status
 
-See the PR checks on `c9c6ee4675a6`.
+See the PR checks on `e4eb4f4b6dd3`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
