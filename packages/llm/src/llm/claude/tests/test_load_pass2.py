@@ -83,3 +83,22 @@ def test_an_openpublica_meeting_loads_under_its_openpublica_id(tmp_path):
     assert [r["video_id"] for r in reports] == [vid]
     assert reports[0]["source_file"] == f"{vid}/pass2-v1-20261211T101500Z-report.json"
     assert {t["video_id"] for t in turns} == {vid} and len(turns) == 2
+
+
+def test_upserts_guard_loaded_at_against_unchanged_reruns_5452():
+    """#5452: unchanged reruns must not overwrite loaded_at and inflate 24h speaker counts."""
+    for sql, table, cols, key in (
+        (lp.REPORT_UPSERT, lp.REPORT_TABLE, lp.REPORT_COLS, ("video_id", "prompt_version", "run_at")),
+        (lp.TURN_UPSERT, lp.TURN_TABLE, lp.TURN_COLS, ("video_id", "transcript_id", "turn_id")),
+    ):
+        assert f"INSERT INTO {table} AS target " in sql
+        assert "DO UPDATE SET " in sql
+        assert " WHERE " in sql
+        _prefix, where_clause = sql.split(" WHERE ", 1)
+        for col in cols:
+            clause = f"target.{col} IS DISTINCT FROM excluded.{col}"
+            if col in key:
+                assert clause not in where_clause
+            else:
+                assert clause in where_clause
+
