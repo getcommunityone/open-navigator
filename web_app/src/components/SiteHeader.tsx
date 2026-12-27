@@ -1,5 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
-import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
+import { MapPin, ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -129,6 +129,16 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (max-width: 760px) {
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
+}
+/* The location button: beside the tabs on desktop, its own slim row on a phone. */
+.site-header .sh-row2 { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; }
+.site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 36px; margin: 0 20px 4px auto; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.site-header .sh-place-change:hover { background: ${TEAL_TINT}; }
+.site-header .sh-place-name { overflow: hidden; text-overflow: ellipsis; }
+.site-header .sh-place-action { padding-left: 8px; border-left: 1px solid ${TEAL_BORDER}; text-decoration: underline; }
+body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
+@media (max-width: 767px) {
+  .site-header .sh-place-change { margin: 0 auto 6px 12px; }
 }
 /* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138). */
 .site-header .sh-dd-sep { display: block; height: 1px; margin: 4px 6px; background: #f5f5f4; }
@@ -591,7 +601,15 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       )}
 
       {/* Inside the header so desktop shows it as top tabs; on a phone the CSS pins it to the bottom. */}
-      <PhoneNav {...nav} />
+      <div className="sh-row2">
+        <PhoneNav {...nav} />
+        {/* Owner, 2026-12-26: an obvious way to change location, on every page and every screen. */}
+        <button type="button" className="sh-place-change" data-testid="header-change-location" onClick={openPicker}>
+          <MapPin size={16} aria-hidden="true" />
+          <span className="sh-place-name">{placeLabel || 'Choose your town'}</span>
+          {placeLabel && <span className="sh-place-action">Change</span>}
+        </button>
+      </div>
 
       <LocationPickerDialog
         open={pickerOpen}

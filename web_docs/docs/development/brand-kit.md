@@ -102,19 +102,26 @@ Home, Reels, Your Town, Maps, in that order, with these standard icons. Never us
 
 ## Find your community (the place dialog)
 
-Copied from www.communityone.com on December 26, 2026. It opens from "Find your town".
+Copied from the code on December 26, 2026.
+
+### Changing location (must be obvious)
+
+A location button is in the header of every page: teal pill outline, pin icon, the place name, then an underlined
+"Change" (for example "Tuscaloosa, AL | Change"). With no place chosen it reads "Choose your town". Desktop: right end of
+the tab row. Phone: its own row under the logo and search. It opens this dialog, which is then titled "Change your
+location", with "Currently set to <place>. Enter another ZIP code, city or county to change it."
 
 ![Find your community dialog](https://media.githubusercontent.com/media/getcommunityone/open-navigator/main/web_docs/docs/development/brand-kit-images/find-your-community.png)
 
 ### Words (use these exactly)
 
 - Title: "Find your community", with a ✕ to close
-- Under it: "Enter your address to see the meetings, votes, spending, and debates near you."
+- Under it: "Enter your ZIP code to see the meetings, votes, spending, and debates near you."
 - Field label (pin icon): "Enter Your ZIP Code". Placeholder: "e.g. 90001"
 - Under the field: "Just your ZIP — we'll find the city, county, and school district. Nothing stored."
 - Main button (magnifier icon): "Find My Community"
 - Second button (pin icon): "Use My Current Location"
-- Links: "Don't know your ZIP? Search by city or county" and "Search by full address instead"
+- Links: "Don't know your ZIP? Search by city or county" and "Pick a state"
 
 ### How it behaves
 
@@ -124,8 +131,7 @@ Copied from www.communityone.com on December 26, 2026. It opens from "Find your 
    jurisdiction lines — which is home?" with "📍 Tuscaloosa" and "🌾 Outside city limits".
 4. City or county view: label "Enter Your City or County", placeholder "e.g. Tuscaloosa, or Tuscaloosa County, AL",
    helper "Don't know your ZIP? Type a city or county — we'll find your community. Nothing stored."
-5. Full address view: label "Enter Your Address", placeholder "123 Main St, Los Angeles, CA 90001", helper "We'll find
-   your local organizations based on your address".
+5. "Pick a state" view: choose a state instead of a town.
 6. The other views offer "← Use ZIP code instead" to go back.
 
 ### Look
@@ -133,7 +139,7 @@ Copied from www.communityone.com on December 26, 2026. It opens from "Find your 
 - Page behind: black at 50%. Panel: white, 16px corners, 672px wide at most, centred.
 - Title: Playfair Display 700, 24px, #0f766e. Text under it: 16px, #4b5563.
 - Field: 50px tall, 1px #d1d5db border, 8px corners, letters spaced 0.12em.
-- Main button: full width, 48px tall, #354f52 with white text, 8px corners, 50% opacity when off.
+- Main button: full width, 48px tall, #0f766e (hover #115e59) with white text, 8px corners, 50% opacity when off.
 - Second button: full width, 44px tall, white, 2px #e5e7eb border, #115e59 text.
 - Links: 14px, underlined, #0f766e, centred.
 

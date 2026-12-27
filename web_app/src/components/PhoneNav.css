@@ -62,10 +62,10 @@ body:has(.story-bottombar) .phone-nav {
     position: static;
     display: flex;
     gap: 8px;
-    width: 100%;
-    max-width: 1280px;
+    flex: 1;
+    min-width: 0;
     height: 44px;
-    margin: 0 auto;
+    margin: 0;
     padding: 0 20px;
     border-top: 0;
   }
