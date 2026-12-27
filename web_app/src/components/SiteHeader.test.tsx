@@ -110,7 +110,7 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('the menu (#5385)', () => {
-  it('is one bottom bar of Feed, Reels, Your Town and Maps; the header has the search and no links', async () => {
+  it('is one menu of Home, Reels, Your Town and Maps; the header has the search, the menu and a location button', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/how-it-works?state=AL&city=Tuscaloosa')
@@ -125,7 +125,9 @@ describe('the menu (#5385)', () => {
     ])
     const header = /<header[\s\S]*?<\/header>/.exec(html)![0]
     expect(header).toContain('class="sh-search"')
-    expect(header).not.toContain('<nav')
+    expect(header).toContain('class="phone-nav"')
+    expect(header).toContain('data-testid="header-change-location"')
+    expect(header).toContain('A nonprofit, nonpartisan navigator for your local government.')
   })
 
   it('home has no header topic row: there is no map for a chip to switch', async () => {
