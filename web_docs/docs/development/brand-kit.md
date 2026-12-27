@@ -60,6 +60,46 @@ phones `communityone_logo_192.png` and `communityone_icon_512.png`.
 <link rel="apple-touch-icon" href="/communityone_logo_192.png">
 ```
 
+## Mission and impact (use these words exactly)
+
+**CommunityOne: One Map for Every Community**
+
+### Our Mission
+
+Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But public
+resources are scattered, gaps go unseen, and communities are left navigating alone.
+
+CommunityOne changes that. One platform connects residents, leaders, and funders to what's really happening on the
+ground — so every community can be seen.
+
+### Our Impact
+
+One platform connecting residents, leaders, and funders to what's really happening on the ground.
+
+On the site: "Our Impact" (centred, Playfair Display 800), its sentence, then a teal pill button "View Our Strategic
+Plan". Under it a white card (1px #e7e5e4, radius 18px, 720px wide) holds "Our Mission", the line "CommunityOne: One Map
+for Every Community", the two paragraphs and a dark "Start Exploring →" button.
+
+## Footer (every page)
+
+The footer always includes:
+
+- Chat & Contact
+- Impact
+- Privacy Policy
+- Terms of Service
+- Data Provider Terms
+- CommunityOne Navigator · a 501(c)(3) nonprofit · EIN 42-2467803 · Tuscaloosa, Alabama
+
+White, with a 1px #e7e5e4 line above it. Links are 13px, weight 600, #57534e, underlined. The last line is 12.5px
+#78716c, and "EIN 42-2467803" links to https://projects.propublica.org/nonprofits/organizations/422467803.
+
+## Neutrality line
+
+On pages about legislation, ballot measures, candidates, places of worship or giving, show where a reader will see it:
+
+> For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.
+
 ## Fonts (Google Fonts)
 
 ```html

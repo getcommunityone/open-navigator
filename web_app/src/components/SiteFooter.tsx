@@ -237,7 +237,7 @@ export default function SiteFooter() {
                 textUnderlineOffset: 3,
               }}
             >
-              Our aims
+              Impact
             </Link>
             {LEGAL.map((item) => (
               <a
