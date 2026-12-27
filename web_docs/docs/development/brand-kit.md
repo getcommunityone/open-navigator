@@ -40,6 +40,9 @@ Rules:
 
 A nonprofit, nonpartisan navigator for your local government.
 
+It goes at the **top of every page**, above the logo: a full-width strip, #0f766e with white text, 13px, weight 600,
+centred.
+
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
 phones `communityone_logo_192.png` and `communityone_icon_512.png`.

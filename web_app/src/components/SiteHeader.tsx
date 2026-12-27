@@ -130,6 +130,8 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
+/* The tag line: a slim teal strip above the logo, on every screen. */
+.site-header .sh-tagline { margin: 0; padding: 4px 12px; background: ${TEAL_DARK}; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; }
 /* The location button: beside the tabs on desktop, its own slim row on a phone. */
 .site-header .sh-row2 { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; }
 .site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 36px; margin: 0 20px 4px auto; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -471,6 +473,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <>
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
+      {/* Owner, 2026-12-26: the tag line sits at the top of every page. The brand page quotes it word for word. */}
+      <p className="sh-tagline">A nonprofit, nonpartisan navigator for your local government.</p>
       <div className="sh-top">
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}
