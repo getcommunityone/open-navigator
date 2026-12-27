@@ -94,10 +94,10 @@ Placeholder: "Search meetings, officials, events…".
 
 Clicking it opens a white panel under the box (on a phone, across the screen):
 
-1. **"SEARCH BY TYPE"**, with an "All" link on the right.
+1. **"Search by type"**, with an "All" link on the right.
 2. Type chips, in this order: Officials, Meetings, Events, Decisions, Towns, Topics, Nonprofits. Pale teal (#f0fdfa fill,
    #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text.
-3. A line, then **"SUGGESTED SEARCHES"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
+3. A line, then **"Suggested searches"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
    stories for. Never invent a suggestion, a name or a number.
 4. From two letters typed, samples replace the suggestions: "Search all results for …", recommended questions, then
    matches, each labelled with its type.
@@ -130,7 +130,7 @@ Copied from the code on December 26, 2026.
 A location button is in the header of every page: teal pill outline, pin icon, the place name, then an underlined
 "Change" (for example "Tuscaloosa, AL | Change"). With no place chosen it reads "Choose your town". Desktop: right end of
 the tab row. Phone: its own row under the logo and search. It opens this dialog, which is then titled "Change your
-location", with "Currently set to <place>. Enter another ZIP code, city or county to change it."
+location", with "Currently set to (your place). Enter another ZIP code, city or county to change it."
 
 ![Find your community dialog](https://media.githubusercontent.com/media/getcommunityone/open-navigator/main/web_docs/docs/development/brand-kit-images/find-your-community.png)
 

@@ -26,7 +26,7 @@ export const LOOKING_FOR = [
 
 export type LookingFor = 'all' | (typeof LOOKING_FOR)[number]['id']
 
-const heading = 'text-xs font-bold uppercase tracking-wider text-stone-600'
+const heading = 'text-sm font-bold text-stone-600'
 const chip = 'min-h-[40px] rounded-full border px-4 text-sm font-semibold'
 
 export default function HeaderSearch({ place }: { place: Partial<SearchPlace> }) {
