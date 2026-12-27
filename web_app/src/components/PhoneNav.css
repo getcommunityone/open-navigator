@@ -81,3 +81,20 @@ body:has(.story-bottombar) .phone-nav {
     border-bottom-color: #0f766e;
   }
 }
+/* Reels has a dark footer (owner, 2026-12-26): the bottom bar matches the black stage. Phone only. */
+@media (max-width: 767px) {
+  body:has([data-reels]) {
+    background: #0c0a09;
+  }
+  body:has([data-reels]) .phone-nav {
+    border-top-color: #292524;
+    background: #0c0a09;
+  }
+  body:has([data-reels]) .phone-nav a {
+    color: #d6d3d1;
+  }
+  body:has([data-reels]) .phone-nav a[aria-current='page'] {
+    border-top-color: #2dd4bf;
+    color: #fff;
+  }
+}

@@ -130,7 +130,7 @@ export default function ReelsPage() {
   }
 
   return (
-    <div className="bg-stone-950">
+    <div className="bg-stone-950" data-reels>
       <SiteHeader />
       <AuthErrorBanner />
       <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-md flex-col focus:outline-none" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 520 }}>
@@ -153,7 +153,7 @@ export default function ReelsPage() {
           )}
         </div>
       </main>
-      <NeutralLineNote className="bg-[#fafaf9] px-4 py-4 text-center text-xs text-[#57534e]" />
+      <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400" />
     </div>
   )
 }

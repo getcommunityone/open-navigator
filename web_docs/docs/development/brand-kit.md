@@ -146,7 +146,16 @@ location", with "Currently set to <place>. Enter another ZIP code, city or count
 - Second button: full width, 44px tall, white, 2px #e5e7eb border, #115e59 text.
 - Links: 14px, underlined, #0f766e, centred.
 
-## Footer (every page)
+## Reels footer (dark, replaces the light one on Reels)
+
+Reels is a black screen (#0c0a09), so nothing light sits under it. No link footer and no pale box.
+
+- **Neutrality line:** same words, on #0c0a09, #a8a29e text, 11px, centred, 8px above and below.
+- **Phone bottom bar:** #0c0a09 with a 1px #292524 line on top. Items #d6d3d1. The current item is white with a 3px
+  #2dd4bf line on top.
+- **Desktop:** the header and top tabs stay light; only the neutrality line under the clip is dark.
+
+## Footer (every other page)
 
 The footer always includes:
 
