@@ -5,7 +5,7 @@ title: "feat(web_app): home feed, Reels, new menu, location button and search by
 author: jcbowyer
 reviewed_at: 2026-12-27
 reviewer: github-actions
-head_sha: 4eb6ce530fa5e2327df9e14ab7889d8519db8b66
+head_sha: 65c143cf2c1662d94f8727d952e4c1534435a4a6
 verdict: approve-with-nits
 ---
 
@@ -21,6 +21,7 @@ Automated review (#648) for PR #5451 on `feat/5449-nav-search-header`. Heuristic
 - `pull_requests/pr-5430-review.md`
 - `pull_requests/pr-5433-review.md`
 - `pull_requests/pr-5439-review.md`
+- `pull_requests/pr-5451-review.md`
 - `web_app/src/App.tsx`
 - `web_app/src/api/meetings.ts`
 - `web_app/src/components/HeaderPlaceScope.test.tsx`
@@ -57,12 +58,11 @@ Automated review (#648) for PR #5451 on `feat/5449-nav-search-header`. Heuristic
 - `web_app/src/lib/youtubeEmbed.ts`
 - `web_app/src/pages/HomeV9.sectionOrder.test.ts`
 - `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/MapsPage.test.tsx`
-- …and 17 more
+- …and 18 more
 
 ## CI Status
 
-See the PR checks on `4eb6ce530fa5`.
+See the PR checks on `65c143cf2c16`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
