@@ -29,7 +29,7 @@ function socialLabel(url: string): string {
 }
 
 export default function About() {
-  // The footer's Impact link lands on its section (#impact); a client-side navigation doesn't scroll to an anchor by itself.
+  // The footer's Our mission link lands on its section (#impact); a client-side navigation doesn't scroll to an anchor by itself.
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
