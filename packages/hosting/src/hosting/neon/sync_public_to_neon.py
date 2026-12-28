@@ -579,6 +579,9 @@ LAKEBASE_SERVING = frozenset(
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
         "county_health_care_access",  # county supply index (#2549)
+        # decision clips and their topics for /api/reels (#5432): under 3k small rows
+        "decision_clip",
+        "decision_clip_topic",
         "facility_care_link",
         "job_resource",
         "entertainment_location",

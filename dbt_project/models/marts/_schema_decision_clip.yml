@@ -1,0 +1,137 @@
+version: 2
+
+# #5432: the clips behind GET /api/reels. Built into gold, published to public (publish_public_serving).
+# event_decision is partitioned with a composite primary key, so the key into it is a relationships test
+# (the event_* family convention, see _schema_event_decision_place.yml).
+models:
+  - name: decision_clip
+    description: >
+      One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording
+      of a public body's meeting. School meetings, recordings that show students at an event and recordings that are
+      not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: event_decision_id
+        description: "Primary key. The decision (event_decision.event_decision_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_decision')
+                field: event_decision_id
+      - name: event_meeting_id
+        description: "Foreign key to event_meeting.event_meeting_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id; null when no exact source key links the meeting."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: video_id
+        description: "The YouTube video id of the meeting recording."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: window_start_seconds
+        description: "Where the discussion of the decision starts in the recording."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: window_end_seconds
+        description: "Where it ends; at least 15 seconds after the start."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: headline
+        description: "The decision's headline, as event_decision serves it."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: jurisdiction_name
+        description: "The government that met; null when unknown."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code; null when unknown."
+        data_type: text
+      - name: state
+        description: "Full state name; null when unknown."
+        data_type: text
+      - name: body_name
+        description: "The body that met, as the meeting names it; null when unnamed."
+        data_type: text
+      - name: meeting_date
+        description: "The meeting's date; null when the source gives no full date."
+        data_type: date
+
+  - name: decision_clip_topic
+    description: >
+      One row per (decision clip, topic): the topics whose phrases the decision's own text holds
+      (int_decision_topic). Most clips have no topic.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [event_decision_id, topic_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_decision_id, topic_id]
+    columns:
+      - name: event_decision_id
+        description: "Foreign key to decision_clip.event_decision_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('decision_clip')
+            to_columns: [event_decision_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('decision_clip')
+                field: event_decision_id
+      - name: topic_id
+        description: "Foreign key to civicsearch_topic.topic_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
