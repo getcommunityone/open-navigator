@@ -2,16 +2,29 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { movedHomeSection } from '../utils/homeSections'
 
-// Home is the feed: headline and search, place and follows, meeting cards, suggestions, then How it works and Search.
+// Home is the feed: the reader's place, headline and search, followed topics, meeting cards, suggestions, then How it
+// works and Search.
 const src = readFileSync(new URL('./HomeV9.tsx', import.meta.url), 'utf8')
 
 describe('home page order', () => {
-  it('runs headline, place and follows, feed, suggestions, How it works, then Search', () => {
+  it('runs place, headline, followed topics, feed, suggestions, How it works, then Search', () => {
     // Source order is the phone's order.
-    const marks = ['<HomeHero compact', '<PlaceAndFollows', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
+    const marks = ['<YourPlace', '<HomeHero compact', '<FollowedTopics', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
     const at = marks.map((m) => src.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
+  })
+
+  it('draws the place card once: first on a phone, at the head of the left column on a computer (#5474)', () => {
+    const cards = [...src.matchAll(/\{(!?)phone && (?:\(\s*<div className="mb-5">\s*)?<YourPlace /g)]
+    expect(cards.map((m) => m[1])).toEqual(['', '!'])
+    expect(src.split('<YourPlace ').length - 1).toBe(2)
+    // The phone's copy is above the headline; the computer's is inside the left column.
+    expect(src.indexOf('{phone && (')).toBeLessThan(src.indexOf('<HomeHero compact'))
+    expect(src.indexOf('<aside className="v9-left"')).toBeLessThan(src.indexOf('{!phone && <YourPlace'))
+    // The breakpoint is the one the styles use.
+    expect(src).toContain("!useMediaQuery('(min-width: 900px)')")
+    expect(src).toContain('@media (min-width: 900px)')
   })
 
   it('has no map and no Data Stories tiles: they are on /maps', () => {
