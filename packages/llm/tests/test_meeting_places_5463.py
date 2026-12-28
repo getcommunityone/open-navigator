@@ -1,0 +1,155 @@
+"""Places a meeting mentions (#5463). Every name and address here is made up."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from llm.mentions.referenced import lines, places, prompt, run
+
+HOME = "412 Zzyzx Street"
+
+
+def line(text, number=1, start=30):
+    return lines.Line(number, start, None, text)
+
+
+def privatize(answer, meeting_lines, tract="01125010100"):
+    asked = []
+
+    def tract_of(addresses):
+        asked.extend(addresses)
+        return [tract for _ in addresses]
+
+    return places.privatize(answer, meeting_lines, tract_of), asked
+
+
+def test_a_private_home_keeps_its_tract_and_nothing_of_its_address():
+    said = [line(f"Next is the variance for {HOME}, the Quill house."), line("Zzyzx Street floods at number 412.", 2, 40)]
+    answer = [{"k": "place", "n": 1, "heard": HOME, "type": "address", "home": True, "item": f"variance at {HOME}"}]
+    safe, asked = privatize(answer, said)
+    assert asked == [HOME]
+    assert "zzyzx" not in json.dumps(safe).lower() and "412" not in json.dumps(safe)
+    home = next(x for x in safe if x["k"] == "home")
+    assert (home["tract"], home["n"], home["q"]) == ("01125010100", 1, "Next is the variance for [address], the Quill house.")
+    assert next(x for x in safe if x["k"] == "hidden")["lines"] == [1, 2]
+
+
+def test_a_house_number_is_a_home_even_when_the_model_does_not_say_so():
+    safe, _ = privatize([{"k": "place", "n": 1, "heard": HOME, "type": "address"}], [line(f"About {HOME} tonight.")])
+    assert [x["k"] for x in safe] == ["home", "hidden"]
+
+
+def test_a_business_at_a_numbered_address_is_not_a_home():
+    row = {"k": "place", "n": 1, "heard": "400 Elm Road", "type": "business"}
+    safe, asked = privatize([row], [line("The bakery at 400 Elm Road asked for a sign.")])
+    assert safe == [row] and asked == []
+
+
+def test_a_road_named_like_the_home_is_dropped_too():
+    said = [line(f"The house at {HOME}."), line("Traffic on Zzyzx Street.", 2)]
+    answer = [
+        {"k": "place", "n": 1, "heard": HOME, "type": "address", "home": True},
+        {"k": "place", "n": 2, "heard": "Zzyzx Street", "type": "road"},
+    ]
+    safe, _ = privatize(answer, said)
+    assert "zzyzx" not in json.dumps(safe).lower()
+
+
+def test_a_home_the_lines_do_not_carry_is_dropped_whole():
+    answer = [{"k": "place", "n": 1, "heard": "9 Nowhere Lane", "type": "address", "home": True}]
+    safe, asked = privatize(answer, [line("Thank you.")])
+    assert safe == [] and asked == []
+
+
+def test_a_spoken_house_number_is_masked():
+    assert places.has_house_number("twelve hundred Zzyzx Street")
+    assert "Zzyzx" not in places.mask("He lives at twelve hundred Zzyzx Street now.")
+
+
+def place_check(row, text, place="Testville", decisions=()):
+    return places.check([row], [line(text)], place, decisions)
+
+
+def test_a_place_is_kept_only_when_the_line_says_it():
+    row = {"k": "place", "n": 1, "heard": "Elm Park", "type": "park", "d": 1}
+    kept, refused = place_check(row, "We will fix Elm Park.", decisions=[("dec1", "Repair a park")])
+    assert [(p.name, p.event_decision_id, p.quote, p.start, p.geocode_query) for p in kept] == [
+        ("Elm Park", "dec1", "We will fix Elm Park.", 30, "Elm Park")
+    ]
+    assert place_check(row, "We will fix the roof.")[0] == [] and refused == {}
+
+
+def test_a_kept_home_row_carries_no_name_query_or_address():
+    answer = [{"k": "home", "n": 1, "tract": "01125010100", "type": "address", "item": "a variance", "q": None}]
+    (home,), _ = places.check(answer, [line(f"For {HOME}.")], "Testville", ())
+    assert (home.name, home.heard, home.geocode_query, home.quote, home.start, home.tract_geoid, home.is_private_home) == (
+        None, None, None, None, None, "01125010100", True)  # fmt: skip
+    assert home.norm == "home:1"
+
+
+def test_the_question_asks_for_places_and_names_the_decisions():
+    text = prompt.question("Testville", "AL", "Council", [line("Hi.")], decisions=["Rezone a lot"])
+    assert '"k":"place"' in prompt.SYSTEM and "1. Rezone a lot" in text
+    assert prompt.PROMPT_VERSION == "meeting_references_v4"
+
+
+def test_an_all_lowercase_transcript_is_sent_whole():
+    said = " ".join(f"we talked about item number {k} for a while and then moved on." for k in range(200))
+    assert lines.is_lowercase(said) and not lines.is_lowercase("We talked. Then Mayor Ada Quill spoke.")
+    meeting = run.Meeting("abc", "Testville", "AL", "Council", lines.to_lines(lines.from_text(said)), lowercase=True)
+    assert run.lines_to_send(meeting, run.Lists({}, {}, {})) == meeting.lines
+    sent = "\n".join(r["params"]["messages"][0]["content"] for r in run.requests_for(meeting, run.Lists({}, {}, {})))
+    assert "item number 0 " in sent and "item number 199 " in sent
+
+
+def test_text_without_timing_has_no_start_second():
+    got = lines.to_lines(lines.from_text("First we met. " * 40))
+    assert got and all(x.start is None for x in got)
+
+
+def test_lines_with_an_address_are_picked():
+    said = [line("and so we will go on with the report for everyone here tonight."), line("the lot at 88 elm road floods.", 2)]
+    assert [x.number for x in lines.pick(said)] == [2]
+
+
+@pytest.mark.parametrize("key", ["openpublica:6a39664434fa5571f1c27950", "Ab_-c--9Xyz", "granicus:town_12"])
+def test_a_request_id_is_legal_and_gives_back_its_meeting(key):
+    custom = run.request_id(key, 3)
+    assert len(custom) <= 64 and all(c.isalnum() or c in "_-" for c in custom)
+    assert run.split_id(custom, {custom: [key, 3]}) == (key, 3)
+
+
+def test_the_night_never_buys_past_its_cap():
+    assert run.left_tonight(1.0, [0.4, 0.35]) == pytest.approx(0.25)
+    assert run.left_tonight(1.0, [1.2]) == 0
+
+
+def test_only_officials_named_in_full_are_found():
+    found = places.officials_named([line("Commissioner Ada Quill moved it, and Ng seconded.")], ["Ada Quill", "Bo Ng"])
+    assert [(r.kind, r.name) for r in found] == [("official", "Ada Quill")]
+
+
+def test_answers_never_log_their_text(caplog):
+    result = SimpleNamespace(
+        custom_id="x_0",
+        result=SimpleNamespace(type="succeeded", message=SimpleNamespace(
+            usage=SimpleNamespace(input_tokens=1, output_tokens=1), stop_reason="max_tokens",
+            content=[SimpleNamespace(type="text", text=f'[{{"heard":"{HOME}"')])),
+    )  # fmt: skip
+    assert run.answer_row(result)["answer"] is None and HOME not in caplog.text
+
+
+def test_saved_answers_hold_no_private_address_across_parts():
+    meeting = run.Meeting("abc", "Testville", "AL", "Council", [line(f"The variance at {HOME}."), line("Zzyzx Street again.", 2)])
+    rows = [
+        {"meeting_id": "abc", "part": 0, "status": "ok", "answer": [{"k": "place", "n": 1, "heard": HOME, "home": True}]},
+        {"meeting_id": "abc", "part": 1, "status": "ok", "answer": [{"k": "place", "n": 2, "heard": "Zzyzx Street", "type": "road"}]},
+    ]
+    original = run.fetch_meetings
+    run.fetch_meetings = lambda _cur, _keys: [meeting]
+    try:
+        run.scrub(None, rows, tracts=lambda _cur, _m, found: ["01125010100" for _ in found])
+    finally:
+        run.fetch_meetings = original
+    assert "zzyzx" not in json.dumps([r["answer"] for r in rows]).lower()
+    assert any(x["k"] == "home" for x in rows[0]["answer"])

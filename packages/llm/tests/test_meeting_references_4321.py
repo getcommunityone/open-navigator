@@ -306,7 +306,7 @@ def test_a_swept_reference_says_where_it_came_from():
     found = Reference(
         "organization", "home depot", "Home Depot", "Home Depot", "company", None, None, "mention", "At Home Depot.", 7, "known"
     )
-    row = run.reference_row("m1", found, "v3")
+    row = run.reference_row("openpublica:m1", found, "v3")
     assert row[0] == "openpublica:m1"
     assert row[-3:] == ("sweep", "high", "v3")
 
