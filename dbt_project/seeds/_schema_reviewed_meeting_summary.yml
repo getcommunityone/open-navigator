@@ -3,7 +3,8 @@ version: 2
 seeds:
   - name: reviewed_meeting_summary
     description: >
-      AI meeting summaries a person checked against the transcript and found wrong (#5465). One row per recording.
+      AI meeting summaries a person checked against the transcript and found wrong (#5465). One row per recording
+      and reviewed text, so a later re-read that is also wrong can get its own row.
       The post_hook apply_reviewed_meeting_summary() writes corrected_summary onto event_meeting while the row still
       holds the reviewed text.
     config:
@@ -14,10 +15,14 @@ seeds:
         evidence: text
         issue: text
         reviewed_on: date
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, wrong_summary_md5]
     columns:
       - name: video_id
-        description: "The reviewed recording. Primary key."
-        data_tests: [unique, not_null]
+        description: "The reviewed recording. Key: video_id with wrong_summary_md5."
+        data_tests: [not_null]
       - name: wrong_summary_md5
         description: "md5 of the summary that was reviewed. The correction applies only while the served row holds that text."
         data_tests: [not_null]
