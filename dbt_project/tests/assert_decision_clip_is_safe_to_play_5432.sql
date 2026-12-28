@@ -28,7 +28,7 @@ youth_moment as (
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
     inner join {{ ref('event_meeting') }} as m
         on m.event_meeting_id = a.analysis_id
-    where concat_ws(' ', d.headline, d.outcome) ~* {{ decision_clip_youth_pattern() }}
+    where concat_ws(' ', d.headline, d.outcome, d.decision_statement) ~* {{ decision_clip_youth_pattern() }}
 )
 
 select c.event_decision_id, c.video_id, c.jurisdiction_name, c.body_name

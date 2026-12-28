@@ -9,7 +9,7 @@ models:
       One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording
       of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
       row. School meetings, recordings that show students at an event, recordings that are
-      not meetings, and moments whose decision headline or outcome has a youth word (student, youth, child, scout,
+      not meetings, and moments whose decision headline, outcome or statement has a youth word (student, youth, child, scout,
       graduation and the like) are held out. The window is the whole discussion the analysis found, often longer than a minute.
     config:
       materialized: table
@@ -193,6 +193,7 @@ unit_tests:
           - {analysis_id: 1, decision_id: 'keep1_repeat', window_start_seconds: 0, window_end_seconds: 100}
           - {analysis_id: 1, decision_id: 'youth_headline', window_start_seconds: 200, window_end_seconds: 300}
           - {analysis_id: 1, decision_id: 'youth_outcome', window_start_seconds: 400, window_end_seconds: 500}
+          - {analysis_id: 1, decision_id: 'youth_statement', window_start_seconds: 500, window_end_seconds: 600}
           - {analysis_id: 1, decision_id: 'clean_at_youth_moment', window_start_seconds: 600, window_end_seconds: 700}
           - {analysis_id: 1, decision_id: 'youth_other_at_moment', window_start_seconds: 600, window_end_seconds: 605}
           - {analysis_id: 1, decision_id: 'keep2', window_start_seconds: 800, window_end_seconds: 830}
@@ -213,6 +214,7 @@ unit_tests:
           - {event_decision_id: 'keep1_repeat', analysis_id: 1, decision_id: 'keep1_repeat', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'youth_headline', analysis_id: 1, decision_id: 'youth_headline', headline: 'Recognizes a student', outcome: 'Approved'}
           - {event_decision_id: 'youth_outcome', analysis_id: 1, decision_id: 'youth_outcome', headline: 'Repave Main Street', outcome: 'Presented to the youth council'}
+          - {event_decision_id: 'youth_statement', analysis_id: 1, decision_id: 'youth_statement', headline: 'Repave Main Street', outcome: 'Approved', decision_statement: 'Honors a high school team'}
           - {event_decision_id: 'clean_at_youth_moment', analysis_id: 1, decision_id: 'clean_at_youth_moment', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'youth_other_at_moment', analysis_id: 1, decision_id: 'youth_other_at_moment', headline: 'Honors Boy Scouts', outcome: 'Approved'}
           - {event_decision_id: 'keep2', analysis_id: 1, decision_id: 'keep2', headline: 'Minor subdivision in a school zone', outcome: 'Approved'}

@@ -36,7 +36,7 @@
         recording (int_school_board_recording), body type school_board, meeting type School Board, a school district;
       - recordings that show students at an event (student_event_video);
       - recordings that are not a meeting of a public body (int_not_a_meeting_recording);
-      - a moment that may show a young person: the headline or outcome of any decision starting there has a youth word
+      - a moment that may show a young person: the headline, outcome or statement of any decision starting there has a youth word
         (decision_clip_youth_pattern). If we can't tell, the clip is left out.
     The word patterns live in macros/decision_clip_minor_filters.sql, which the singular test reads too.
 
@@ -104,7 +104,7 @@ held_moment as (
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
     inner join {{ ref('event_meeting') }} as m
         on m.event_meeting_id = a.analysis_id
-    where concat_ws(' ', d.headline, d.outcome) ~* {{ decision_clip_youth_pattern() }}
+    where concat_ws(' ', d.headline, d.outcome, d.decision_statement) ~* {{ decision_clip_youth_pattern() }}
 ),
 
 allowed as (
