@@ -148,8 +148,45 @@ def test_saved_answers_hold_no_private_address_across_parts():
     original = run.fetch_meetings
     run.fetch_meetings = lambda _cur, _keys: [meeting]
     try:
-        run.scrub(None, rows, tracts=lambda _cur, _m, found: ["01125010100" for _ in found])
+        run.scrub(None, rows, tracts=lambda _cur, asked: ["01125010100" for _ in asked])
     finally:
         run.fetch_meetings = original
     assert "zzyzx" not in json.dumps([r["answer"] for r in rows]).lower()
-    assert any(x["k"] == "home" for x in rows[0]["answer"])
+    assert [x["tract"] for x in rows[0]["answer"] if x["k"] == "home"] == ["01125010100"]
+    assert "_part" not in json.dumps([r["answer"] for r in rows])
+
+
+def test_private_homes_are_never_geocoding_targets():
+    from ingestion.geocode import backfill_places as b
+
+    sql, params = b.build_mention_targets_query("nominatim", limit=50)
+    assert "NOT is_private_home" in sql and params == {"limit": 50}
+    assert sql.index("street_address IS NULL") < sql.index("LIMIT")
+
+
+def test_the_night_reads_only_new_meetings_and_builds_by_name():
+    from llm.mentions.referenced import nightly
+
+    assert "d.created_at >= %s" in nightly.NEW_SQL and "NOT EXISTS" in nightly.NEW_SQL
+    assert nightly.MAX_USD == 1.0
+    assert nightly.build_command()[-3:] == ["--select", "meeting_place_tract", "meeting_entity_mention"]
+    assert "hosting.dbt_guard" in nightly.build_command()
+
+
+def test_a_short_source_leaves_its_pilot_share_to_the_others():
+    from llm.mentions.referenced import pilot
+
+    got = pilot.shares(200, {"localview": 500, "youtube_transcript_api": 500, "openpublica": 10, "other": 0})
+    assert sum(got.values()) == 200 and got["openpublica"] == 10 and got["other"] == 0
+
+
+def test_an_address_in_the_decision_number_or_label_is_not_saved():
+    # Seen in the pilot: the model wrote words into "d", and addresses into another place's label.
+    said = [line(f"The variance at {HOME}."), line("Elm Road floods.", 2)]
+    answer = [
+        {"k": "place", "n": 1, "heard": HOME, "home": True, "d": f"variance at {HOME}", "item": "a variance"},
+        {"k": "place", "n": 2, "heard": "Elm Road", "type": "road", "item": "drainage by 77 Zzyzx Lane", "d": "2"},
+    ]
+    safe, _ = privatize(answer, said)
+    assert "zzyzx" not in json.dumps(safe).lower() and "77" not in json.dumps(safe)
+    assert [x.get("d") for x in safe if x["k"] != "hidden"] == ["2", None]

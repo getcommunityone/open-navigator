@@ -53,6 +53,7 @@ STAGE = "meeting_references"  # so LLM_BUDGET_USD_MEETING_REFERENCES applies
 MAX_OUTPUT_TOKENS = 6_000
 MEAN_OUTPUT_TOKENS = 1_300  # 920 measured before places (2026-12-17); measured again by the #5463 pilot
 OWN_NAMES = 25
+CENSUS_AT_ONCE = 1_000
 KEY = "openpublica:"
 TRANSCRIPTS = "gold.event_documents"
 OPENPUBLICA = "bronze.bronze_openpublica_transcript"
@@ -437,23 +438,26 @@ def save_answer(cur: Any, row: dict[str, Any], version: str, model: str, batch_i
                              row.get("input_tokens"), row.get("output_tokens")])  # fmt: skip
 
 
-def census_tracts(cur: Any, m: Meeting, addresses: list[str], geocoder: Any = None) -> list[str | None]:
-    """The tract of each private address. The address and its point stay in memory: nothing is cached or logged."""
+def census_tracts(cur: Any, asked: list[tuple[Meeting, str]], geocoder: Any = None) -> list[str | None]:
+    """The tract of each private address. The addresses and points stay in memory: nothing is cached or logged."""
     from ingestion.geocode.census_batch import CensusAddress, CensusBatchGeocoder
 
-    city = "" if re.search(r"(?i)\b(?:county|parish)\b", m.place) else m.place
-    asked = []
-    for i, heard in enumerate(addresses):
+    geocoder = geocoder or CensusBatchGeocoder()
+    addresses = []
+    for i, (m, heard) in enumerate(asked):
         found = places.ADDRESS_RE.search(heard)
-        asked.append(CensusAddress(str(i), (found[0] if found else heard)[:100], city[:50], m.state))
-    try:
-        results = (geocoder or CensusBatchGeocoder()).geocode_batch(asked)
-    except (OSError, ValueError) as err:  # keep the batch uncollected and try again; the error may quote the request
-        raise RuntimeError(f"Census geocoder unavailable ({type(err).__name__}); run collect again") from None
-    tracts: list[str | None] = [None] * len(addresses)
+        city = "" if re.search(r"(?i)\b(?:county|parish)\b", m.place) else m.place
+        addresses.append(CensusAddress(str(i), (found[0] if found else heard)[:100], city[:50], m.state))
+    results = []
+    for a in range(0, len(addresses), CENSUS_AT_ONCE):
+        try:
+            results += geocoder.geocode_batch(addresses[a : a + CENSUS_AT_ONCE])
+        except (OSError, ValueError) as err:  # keep the batch uncollected and try again; the error may quote the request
+            raise RuntimeError(f"Census geocoder unavailable ({type(err).__name__}); run collect again") from None
+    tracts: list[str | None] = [None] * len(asked)
+    cur.execute("SET LOCAL log_min_duration_statement = -1; SET LOCAL log_statement = 'none'")
     for r in results:
         if r.matched and r.latitude is not None:
-            cur.execute("SET LOCAL log_min_duration_statement = -1; SET LOCAL log_statement = 'none'")
             cur.execute(TRACT_SQL, [r.longitude, r.latitude])
             row = cur.fetchone()
             tracts[int(r.record_id)] = row[0] if row else None
@@ -466,10 +470,21 @@ def scrub(cur: Any, rows: list[dict[str, Any]], tracts: Any = census_tracts) -> 
     for r in rows:
         if r["answer"] is not None:
             by_meeting[r["meeting_id"]].append(r)
+    found: list[tuple[Meeting, list[dict[str, Any]], list[dict[str, Any]]]] = []
+    asked: list[tuple[Meeting, str]] = []
     for m in fetch_meetings(cur, list(by_meeting)):
         mine = by_meeting.pop(m.key)
         answer = [{**item, "_part": r["part"]} for r in mine for item in r["answer"]]
-        safe = places.privatize(answer, m.lines, lambda found, m=m: tracts(cur, m, found))
+
+        def note(addresses: list[str], m: Meeting = m) -> list[str | None]:  # a first pass, only to learn what to look up
+            asked.extend((m, a) for a in addresses)
+            return [None] * len(addresses)
+
+        places.privatize(answer, m.lines, note)
+        found.append((m, mine, answer))
+    looked_up = iter(tracts(cur, asked) if asked else [])
+    for m, mine, answer in found:  # the same meetings in the same order, so the tracts line up
+        safe = places.privatize(answer, m.lines, lambda addresses: [next(looked_up) for _ in addresses])
         for r in mine:
             r["answer"] = [
                 {k: v for k, v in item.items() if k != "_part"}

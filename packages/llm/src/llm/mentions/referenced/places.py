@@ -76,12 +76,23 @@ def _line_of(row: dict[str, Any], lines: list[Line], heard: str) -> Line | None:
     return line
 
 
+def clean_fields(row: dict[str, Any]) -> dict[str, Any]:
+    """``d`` is only ever a number and ``item`` carries no address: the model sometimes writes one into either."""
+    out = dict(row)
+    if "d" in out:
+        d = str(out["d"]).strip()
+        out["d"] = d if d.isdigit() else None
+    if out.get("item"):
+        out["item"] = mask(str(out["item"]))
+    return out
+
+
 def privatize(
     answer: Iterable[dict[str, Any]], lines: Iterable[Line], tract_of: Callable[[list[str]], list[str | None]]
 ) -> list[dict[str, Any]]:
     """The reply with every private address gone. A home becomes ``{"k": "home", "n", "tract", "type", "d", "item", "q"}``,
     and ``{"k": "hidden", "lines"}`` names the lines no quote or clip may use."""
-    lines, answer = list(lines), list(answer)
+    lines, answer = list(lines), [clean_fields(r) for r in answer]
     homes, others = [], []
     for row in answer:
         if row.get("k") == "place" and is_private(row):
@@ -101,7 +112,7 @@ def privatize(
         quote = mask(line.text)
         safe.append({
             "k": "home", "n": line.number, "tract": tract, "type": row.get("type"), "d": row.get("d"),
-            "item": None if reveals(item, addresses) else item or None,
+            "item": None if reveals(item, addresses) else item or None, "_part": row.get("_part", 0),
             "q": None if reveals(quote, addresses) else quote,
         })  # fmt: skip
     hidden = sorted(x.number for x in lines if reveals(x.text, addresses))

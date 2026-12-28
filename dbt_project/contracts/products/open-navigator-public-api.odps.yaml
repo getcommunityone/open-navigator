@@ -960,6 +960,16 @@ outputPorts:
   contractId: open-navigator-public-meeting_decision_item
   type: table
   description: Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model) with dollar amounts spoken in the item title or turns, place/road/project mentions, organization mentions (never private residents), and exact-match geocoded coordinates when available in event_place_geocoded.
+- name: meeting_place_tract
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_place_tract
+  type: table
+  description: One row per (meeting_key, place_norm).
+- name: meeting_entity_mention
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_entity_mention
+  type: table
+  description: One row per (meeting_key, reference_kind, reference_norm).
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading

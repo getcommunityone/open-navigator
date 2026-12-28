@@ -759,6 +759,9 @@ app.include_router(legislative_districts_routes.router, prefix="/api")
 from api.routes import near_home as near_home_routes
 
 app.include_router(near_home_routes.router, prefix="/api")
+from api.routes import places_tract as places_tract_routes
+
+app.include_router(places_tract_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 

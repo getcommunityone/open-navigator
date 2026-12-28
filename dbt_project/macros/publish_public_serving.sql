@@ -253,6 +253,8 @@
     'meeting_reading_side':                "_s.state_code in {{states}}",
     'meeting_reading_turn':                "_s.state_code in {{states}}",
     'meeting_reading_mention':             "_s.state_code in {{states}}",
+    'meeting_place_tract':                 "_s.state_code in {{states}}",
+    'meeting_entity_mention':              "_s.state_code in {{states}}",
     'meeting_decision_item':               "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
     'topic_meeting_reading':               "_s.state_code in {{states}}",
@@ -430,7 +432,7 @@
     'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'meeting_decision_item', 'topic_place_reading', 'topic_meeting_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'meeting_decision_item', 'meeting_place_tract', 'meeting_entity_mention', 'topic_place_reading', 'topic_meeting_reading',
     'topic_question',
     'topic_question_contest',
     'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',
@@ -653,6 +655,10 @@ kept_org_ids as (
         "select * from gold.weekly_edition_item where " ~ edition_window ~ " /* #3515: last " ~ edition_weeks ~ " weeks on Neon */",
     'meeting_openpublica':
         "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
+    'meeting_place_tract':
+        "select * from gold.meeting_place_tract where false /* #5463: holds Open Publica rows; off Neon until the owner decides */",
+    'meeting_entity_mention':
+        "select * from gold.meeting_entity_mention where false /* #5463: holds Open Publica rows; off Neon until the owner decides */",
     'openpublica_meeting_vote':
         "select * from gold.openpublica_meeting_vote where false /* #3285: Open Publica stays off Neon with meeting_openpublica (#2190) */",
     'data_center_openpublica_comment':

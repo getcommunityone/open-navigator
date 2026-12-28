@@ -43,6 +43,7 @@ import {
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
+import MeetingPlacesPanel from '../components/batch/MeetingPlacesPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
 import { DiscoverPaceDetails } from '../components/batch/DiscoverPaceDetails'
 import { discoverPaceLabel, latestIso } from '../components/batch/discoverPaceLogic'
@@ -2964,6 +2965,7 @@ export default function BatchJobStatusPage() {
               <DataSourcesPanel />
               <SpendPanel />
               <BudgetPanel />
+              <MeetingPlacesPanel />
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

@@ -1,0 +1,173 @@
+version: 2
+
+# Places, organizations and public figures each meeting mentions (#5463). The primary keys are contract-enforced; the
+# link to the transcript is asserted by a relationships test because event_documents is keyed on another column.
+
+models:
+  - name: meeting_place_tract
+    description: One row per (meeting_key, place_norm). A private home has a tract and no name or address.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [meeting_key, place_norm]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not is_private_home or place_name is null"
+    columns:
+      - name: meeting_place_tract_id
+        description: Primary key.
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: meeting_key
+        description: "FK to event_documents.video_id (asserted by a relationships test: not unique-constrained there)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: place_norm
+        description: "The place within the meeting; 'home:<line>' for a private home."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: place_name
+        description: "Name or address as heard. Empty for a private home."
+        data_type: text
+      - name: place_type
+        description: "address, business, public_building, park, school, road, intersection, neighborhood, development, other or home."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: is_private_home
+        description: "True when only the tract is kept."
+        data_type: boolean
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: tract_geoid
+        description: "11-digit census tract; empty when no point was found."
+        data_type: text
+      - name: item_label
+        description: "A few words on what was being decided."
+        data_type: text
+      - name: event_decision_id
+        description: "The decision it belongs to, when we hold one (event_decision)."
+        data_type: text
+      - name: quote
+        description: "The transcript line, addresses of private places masked. Empty when it would give a home away."
+        data_type: text
+      - name: start_seconds
+        description: "Where the quote starts. Empty for untimed transcripts and private homes' addresses."
+        data_type: integer
+      - name: state_code
+        description: "Two-letter state of the meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: jurisdiction_name
+        description: "The government that met."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date; empty when the source date isn't trusted."
+        data_type: date
+      - name: meeting_title
+        description: "The recording's title."
+        data_type: text
+      - name: video_url
+        description: "The recording (Open Publica: the meeting's page there)."
+        data_type: text
+
+  - name: meeting_entity_mention
+    description: One row per (meeting_key, reference_kind, reference_norm).
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [meeting_key, reference_kind, reference_norm]
+    columns:
+      - name: meeting_entity_mention_id
+        description: Primary key.
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: meeting_key
+        description: "FK to event_documents.video_id (asserted by a relationships test: not unique-constrained there)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: reference_kind
+        description: "organization, political_leader, business_leader or official."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: reference_norm
+        description: "The name as a key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: name
+        description: "Full name: an organization, or a public figure."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: type_code
+        description: "Organization type."
+        data_type: text
+      - name: title
+        description: "A leader's job."
+        data_type: text
+      - name: organization_name
+        description: "Who a leader leads."
+        data_type: text
+      - name: meeting_role
+        description: "What it is to this place, when the line says so."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: quote
+        description: "The transcript line. Empty when it would give a home away."
+        data_type: text
+      - name: start_seconds
+        description: "Where the quote starts."
+        data_type: integer
+      - name: state_code
+        description: "Two-letter state of the meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: jurisdiction_name
+        description: "The government that met."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date; empty when the source date isn't trusted."
+        data_type: date
+      - name: meeting_title
+        description: "The recording's title."
+        data_type: text
+      - name: video_url
+        description: "The recording (Open Publica: the meeting's page there)."
+        data_type: text

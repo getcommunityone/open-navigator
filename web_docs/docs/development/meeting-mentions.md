@@ -136,3 +136,54 @@ What a public speaker says they are, from their own words, by code with no model
 `spacy>=3.8,<3.9` and the `en-core-web-sm` wheel are the optional extra `mentions` of `packages/llm`
 (`pyproject.toml`): `uv sync --extra mentions`. CI installs `requirements.txt` and `pip install --no-deps -e packages/llm`,
 so it never needs the extra.
+
+## Places, organizations and public figures for every transcript (#5463)
+
+One Claude Haiku question per meeting (`llm.mentions.referenced`, prompt `meeting_references_v4`) reads every
+transcript in `gold.event_documents`: YouTube, LocalView, meeting platforms and Open Publica. It asks for organizations,
+outside leaders and places. A meeting already answered with v4 is never bought again.
+
+- **What is sent:** the lines that may name someone or somewhere. An all-lowercase transcript is sent whole, because the
+  capital-letter rules can't read it (on a 4% sample, 2026-12-28: 28.5% of LocalView, 2.6% of YouTube captions).
+- **What is kept:** only items whose words are really in the transcript.
+- **Names:** full names for officials, public figures and leaders of organizations (owner, 2026-12-28). Nobody else is
+  stored as a person. Serving redacts other names in quotes to "First L.".
+- **LocalView** transcripts have no timing, so their rows have no `start_seconds`.
+
+### Private homes
+
+Only the census tract is kept. `collect` looks the address up (Census geocoder, then point-in-polygon) in memory and
+drops it before the answer is saved. There is no name, address or point for a home in any table or log, the home
+address is never sent to Nominatim or written to `place_geocode_cache`, and lines that say it give no quote and no start
+second. Anything with a house number that isn't plainly a business or public place counts as a home.
+
+Not covered: the source transcripts themselves (bronze and `event_documents`) still hold whatever was said.
+
+### Tracts
+
+`python -m ingestion.geocode.backfill_places --places mentions` geocodes businesses, public buildings and other spots:
+street addresses through Census, the rest through Nominatim (at most 500 a night, one a second). A Nominatim hit with no
+street is a town or region and is dropped. `meeting_place_tract` takes the tract of the block group holding the point,
+in the meeting's own state. No match means no tract; a city center is never used.
+
+### Served
+
+`public.meeting_place_tract`, `public.meeting_entity_mention`, and `GET /api/places/tract/{tract_geoid}` (11 digits; a
+saved neighborhood's first 11). Both tables stay off Neon until the owner decides, because they hold Open Publica rows.
+
+### Nightly
+
+`python -m llm.mentions.referenced.nightly`: submit meetings whose transcript arrived since 2026-12-29, collect finished
+batches, load, geocode, build the two models by name. At most $1 a night, held twice: the job's own estimate and
+`LLM_BUDGET_USD_MEETING_REFERENCES=1`. Counts and cost: the batch jobs page, "Meeting places". **The back catalogue is
+not read by this job; that run needs the owner's approval.**
+
+Install (once the owner says so), and stop:
+
+```bash
+cp packages/llm/systemd/meeting-places.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now meeting-places.timer
+systemctl --user disable --now meeting-places.timer
+```
+
+Pilot: `python -m llm.mentions.referenced.pilot --out <file>` picks 500 meetings (200 Alabama).

@@ -344,6 +344,36 @@ async def fetch_targets(
     return rows_to_targets(result.mappings())
 
 
+# Places named in meetings (#5463). Private homes have no query here, so they can never be sent or cached.
+_MENTION_TARGETS_SQL = """
+    SELECT DISTINCT ON (key) key AS raw_key, geocode_query AS query_text,
+           CASE WHEN street_address IS NOT NULL THEN 'street_address' ELSE 'facility' END AS place_type,
+           street_address, geocode_city AS city, state_code, loaded_at
+    FROM (
+        SELECT *, lower(regexp_replace(trim(geocode_query), '\\s+', ' ', 'g')) AS key
+        FROM bronze.bronze_meeting_place
+        WHERE is_current AND NOT is_private_home AND geocode_query IS NOT NULL {state_filter}
+    ) p
+    WHERE NOT EXISTS (SELECT 1 FROM bronze.place_geocode_cache c WHERE c.geocode_key = p.key)
+      {lane_filter}
+    ORDER BY key, loaded_at DESC
+    {limit_clause}
+"""
+
+
+def build_mention_targets_query(source: str, state: str | None = None, limit: int | None = None) -> tuple[str, dict[str, object]]:
+    """Targets among the places meetings mention, limited after the lane is chosen so a cap buys that many lookups."""
+    lanes = {"census": "AND street_address IS NOT NULL", "nominatim": "AND street_address IS NULL", "all": ""}
+    params: dict[str, object] = {}
+    state_filter = limit_clause = ""
+    if state:
+        state_filter, params["state"] = "AND state_code = :state", state.upper()
+    if limit:
+        limit_clause, params["limit"] = "LIMIT :limit", int(limit)
+    sql = _MENTION_TARGETS_SQL.format(state_filter=state_filter, lane_filter=lanes[source], limit_clause=limit_clause)
+    return sql, params
+
+
 def rows_to_targets(rows) -> list[GeocodeTarget]:
     """Map result rows to targets, de-duplicating on the normalized key."""
     targets: list[GeocodeTarget] = []
@@ -498,11 +528,14 @@ async def run_nominatim(
     delay_s: float = NOMINATIM_DELAY_S,
     progress_every: int = PROGRESS_EVERY,
     max_consecutive_errors: int = NOMINATIM_MAX_CONSECUTIVE_ERRORS,
+    require_street: bool = False,
 ) -> tuple[int, int]:
     """Geocode non-street-address targets via Nominatim at ``delay_s``/req.
 
     Only a real "no result" is cached as ``not_found``; a transport or HTTP
     error leaves the target uncached so a later run retries it.
+
+    ``require_street``: a hit with no street is a town or a region, whose center is never used (#5463).
 
     Returns ``(ok_count, processed_count)``.
     """
@@ -555,7 +588,7 @@ async def run_nominatim(
                 await _flush()
             continue
 
-        if geo and geo.get("latitude") is not None:
+        if geo and geo.get("latitude") is not None and (geo.get("street") or not require_street):
             ok += 1
             pending.append(
                 {
@@ -599,6 +632,16 @@ async def run_nominatim(
 async def _run(args: argparse.Namespace) -> None:
     schema = resolve_schema(args.schema)
     await prepare_cache_table()
+
+    if args.places == "mentions":
+        sql, params = build_mention_targets_query(args.source, args.state, args.limit)
+        async with async_session() as session:
+            targets = rows_to_targets((await session.execute(text(sql), params)).mappings())
+        census_targets, nominatim_targets = _split_lanes(targets)
+        census_ok = (await run_census(census_targets, batch_size=args.census_batch_size))[0] if census_targets else 0
+        nominatim_ok = (await run_nominatim(nominatim_targets, require_street=True))[0] if nominatim_targets else 0
+        logger.success("Meeting places: {} targets, {} geocoded", len(targets), census_ok + nominatim_ok)
+        return
 
     async with async_session() as session:
         await assert_source_table(session, schema)
@@ -665,6 +708,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["all", "census", "nominatim"],
         default="all",
         help="Which geocoder lane(s) to run",
+    )
+    parser.add_argument(
+        "--places",
+        choices=["event_place", "mentions"],
+        default="event_place",
+        help="mentions: the places meetings mention (bronze_meeting_place)",
     )
     parser.add_argument("--state", default=None, help="2-letter state filter (e.g. AL)")
     parser.add_argument(

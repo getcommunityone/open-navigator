@@ -3243,6 +3243,11 @@ sources:
           - name: score
           - name: extracted_at
           - name: loaded_at
+      - name: bronze_meeting_place
+        description: >
+          Places a meeting mentions (llm.mentions.referenced, #5463). PK (meeting_key, place_norm). A private home holds
+          its tract and no name or address.
+        loaded_at_field: loaded_at
       - name: bronze_meeting_reference
         description: >
           Organizations and outside leaders a meeting talks about (llm.mentions.referenced, #4321). PK (meeting_key,
