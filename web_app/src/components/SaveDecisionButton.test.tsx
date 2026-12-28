@@ -11,6 +11,7 @@ import FeedPostCard from './feed/FeedPostCard'
 import ReelStage from './reels/ReelStage'
 import SaveDecisionButton from './SaveDecisionButton'
 import SavedDecisions, { NO_SAVED } from './settings/SavedDecisions'
+import { LensCarousel, type ApiCard } from './StoryLenses'
 
 vi.mock('./MeetingThumbnail', () => ({ default: () => <img data-testid="picture" alt="" /> }))
 
@@ -135,6 +136,22 @@ describe('a Home decision card', () => {
     const html = draw(<FeedPostCard post={{ ...post, outcome: null, decisionUrl: null, decisionId: null }} />)
     expect(html).not.toContain('data-testid="save-decision"')
     expect(html).not.toContain('data-testid="card-row"')
+  })
+})
+
+describe('the star on a decision card', () => {
+  const card: ApiCard = { headline: 'Test decision', stats: [], jurisdiction: 'Testville', date: '2026-01-02', url: '/decisions/d1' }
+  const carousel = () => draw(<LensCarousel cards={[card]} lens={{ id: 'decisions', em: '', label: 'Decisions', clr: '#0f766e' }} />)
+
+  it('is off until the decision is saved', () => {
+    expect(carousel()).toContain('aria-label="Save story"')
+  })
+
+  it('is on for a decision saved anywhere on the site: one list on this device', () => {
+    toggleSaved(entry)
+    const html = carousel()
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).not.toContain('Saved to Following')
   })
 })
 

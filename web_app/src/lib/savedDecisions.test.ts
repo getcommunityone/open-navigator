@@ -89,6 +89,16 @@ describe('saved decisions', () => {
     expect(lib.listSaved()).toEqual([])
   })
 
+  it('saves a decision card by its own page, and has nothing to save for any other card', async () => {
+    const lib = await open(null)
+    expect(lib.cardEntry({ url: '/decisions/d1', h: 'Test decision', juris: 'Testville, AL', date: '2026-01-02' })).toEqual({
+      id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02',
+    })
+    expect(lib.cardEntry({ url: '/decisions/d1', h: 'Test decision', juris: 'Testville' })?.date).toBeNull()
+    expect(lib.cardEntry({ url: '/meetings/5', h: 'A meeting', juris: 'Testville' })).toBeNull()
+    expect(lib.cardEntry({ h: 'No page', juris: 'Testville' })).toBeNull()
+  })
+
   it('reads the id from our own decision links only', async () => {
     const lib = await open(null)
     expect(lib.decisionIdFromUrl('/decisions/abc123')).toBe('abc123')

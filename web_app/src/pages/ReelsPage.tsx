@@ -120,7 +120,8 @@ export default function ReelsPage() {
     }
     const step = followStep(reel, reader.signedIn, followed)
     if (step.kind === 'prompt') return setPrompt(step.townName)
-    if (step.kind === 'follow') {
+    // A second press while the first follow is on its way sends nothing more.
+    if (step.kind === 'follow' && !(follow.isPending && follow.variables?.placeId === step.placeId)) {
       if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
       follow.mutate({ ...step, stateCode: reel.stateCode })
     }
@@ -179,7 +180,7 @@ export default function ReelsPage() {
         )}
         <div className="min-h-0 flex-1">
           {reel ? (
-            <ReelStage key={reel.id} reel={reel} playing={playing} following={followed.has(reel.jurisdictionId ?? '')} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} />
+            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} />
           ) : (
             <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
           )}

@@ -92,6 +92,12 @@ export function decisionIdFromUrl(url: string | null | undefined): string | null
   }
 }
 
+/** What Save keeps for a decision card: null when the card doesn't open one of our decision pages. */
+export function cardEntry(card: { url?: string | null; h: string; juris: string; date?: string | null }): SavedEntry | null {
+  const id = decisionIdFromUrl(card.url)
+  return id ? { id, headline: card.h, place: card.juris, date: card.date ?? null } : null
+}
+
 function watch(tell: () => void): () => void {
   watchers.add(tell)
   // Another tab of the same browser changed the list.

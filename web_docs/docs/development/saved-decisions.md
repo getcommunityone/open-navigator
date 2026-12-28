@@ -11,8 +11,10 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 
 ## What the reader sees
 
-- **Save** on a Reels clip, on a Home feed card that leads with a decision, and as the star on a decision card
-  (`DecisionCardList`). It reads **Saved** once pressed; pressing it again takes the decision off the list.
+- **Save** on a Reels clip, on a Home feed card that leads with a decision, and as the star on a decision card (the
+  decision lists, `DecisionCardList`, and the card rows on a town's page, `LensCarousel`). It reads **Saved** once
+  pressed; pressing it again takes the decision off the list. A card that doesn't open one of our decision pages (a
+  meeting card) keeps its star for the visit only.
 - **Saved decisions**, in the account menu (signed in or out) and as a section of Settings:
   `/settings?section=saved`. Each row opens our own page for the decision (`/decisions/:id`) and has a Remove button.
   The page says once: "Saved on this device. No account needed." An empty list says so in plain words.
