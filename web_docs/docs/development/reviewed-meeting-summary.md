@@ -13,6 +13,15 @@ An AI-written meeting summary can say the opposite of what happened. The seed
 Add one only when a person has read the transcript and the summary says the opposite of the record. Change only the
 wrong words.
 
+## How the first two were found
+
+On 2026-12-28 a word screen looked at meetings with one decision: the decision's outcome says failed or denied while
+the summary has only words for passing. It flagged 22 of 1,359 such meetings. A person read all 22, and one was a real
+contradiction (Beloit). The veto screen found the other (Bellevue).
+
+Word rules can't screen meetings with more than one decision (about 3,000 of the 4,374 meetings that have decisions),
+so this is not a count of every wrong summary.
+
 ## Columns
 
 | Column | What it holds |
