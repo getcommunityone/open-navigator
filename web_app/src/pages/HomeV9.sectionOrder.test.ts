@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { movedHomeSection } from '../utils/homeSections'
 
-// Home is the feed: the band (headline, the one search box, the weekly email), the reader's place and followed topics,
+// Home is the feed: the band (headline, the one search box, the weekly email), the meeting clips, the reader's place and followed topics,
 // meeting cards, suggestions, then How it works and Search.
 const src = readFileSync(new URL('./HomeV9.tsx', import.meta.url), 'utf8')
 
 describe('home page order', () => {
   it('runs the band, place, followed topics, feed, suggestions, How it works, then Search', () => {
     // Source order is the phone's order.
-    const marks = ['<HomeHero\n', '<YourPlace', '<FollowedTopics', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
+    const marks = ['<HomeHero\n', '<ReelsStrip layout="row"', '<YourPlace', '<FollowedTopics', '<Feed ', '<ReelsStrip layout="column"', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
     const at = marks.map((m) => src.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
@@ -24,6 +24,14 @@ describe('home page order', () => {
     // One layout for every width: nothing is drawn for a phone only, so nothing can be missing on one.
     expect(src).not.toContain('useMediaQuery')
     expect(src).not.toContain('v9-head')
+  })
+
+  it('draws the meeting clips twice from one component: a row under the band, a card in the right column (#5487)', () => {
+    const row = src.indexOf('<ReelsStrip layout="row"')
+    expect(row).toBeGreaterThan(src.indexOf('<HomeHero\n'))
+    expect(row).toBeLessThan(src.indexOf('<div className="v9-feed">'))
+    expect(src.indexOf('<aside className="v9-right"')).toBeLessThan(src.indexOf('<ReelsStrip layout="column"'))
+    expect(src.split('<ReelsStrip ').length - 1).toBe(2)
   })
 
   it('draws the place card once, at the head of the left column', () => {

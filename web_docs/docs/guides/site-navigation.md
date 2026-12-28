@@ -179,6 +179,16 @@ The weekly email is a button in the band at the top of home
 Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
 `/near-home`.)
 
+## Meeting clips on home
+
+Home shows short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)).
+
+- On a phone or tablet (below 1200 px) they are one row under the band at the top: **Watch Reels**, with up to eight
+  clips to swipe through.
+- On a wide screen they are a card in the right column, with three clips.
+- A clip opens **Reels** at that clip. **See all (N)** opens Reels; N is the number of clips we have.
+- The clips come from meetings across the country, not only the reader's town, and the row says so.
+
 ## Phone layout (no menu)
 
 There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov

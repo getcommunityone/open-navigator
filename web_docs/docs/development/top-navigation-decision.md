@@ -48,6 +48,25 @@ side cards, How it works and the search section below are unchanged.
   for (the first five in our catalogue), and **Suggested topics to follow** is still in the right column.
 - **`/#town`** opens the band's weekly email block.
 
+### Meeting clips under the band (#5487)
+
+All three prototypes show a row of meeting clips right under the headline on a phone. Home does too
+([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)):
+
+- **Below 1200 px** the clips are one row directly under the band and before the feed: the heading **Watch Reels**, a
+  **See all (N)** link to `/reels`, and up to eight clips that scroll sideways inside the row. The page itself never
+  scrolls sideways.
+- **From 1200 px** they stay in the right column, three clips, with the same **See all (N)** link.
+- N is `total` from `GET /api/reels`, a plain count. Both drawings read one request (`limit=8`).
+- A clip is one link to `/reels?reel=<id>`, with the video's still picture, the outcome and vote when the record has
+  them, the place when the record has one, and the headline. The row says the headlines are AI summaries.
+- The row is not filtered by the reader's town, and says so: "Clips from local meetings · National".
+- No clip, or a failed load: no row and no empty box.
+- This replaces "wide screens only, so a phone's home asks for no clips" in `ReelsStrip`. The pictures load only when
+  they come into view.
+
+Code: `web_app/src/components/reels/ReelsStrip.tsx` (`ReelsStripView`, `reelsAllLabel`, `clipOutcome`).
+
 Not built yet, and why: the prototypes' **See a sample** link for a reader with no town (we have no edition to show
 before a town is chosen), and their row of quotes, **Heard at local meetings** (we serve no general list of quotes that
 has passed the privacy rules).
