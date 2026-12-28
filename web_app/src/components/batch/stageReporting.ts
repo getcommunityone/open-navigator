@@ -40,12 +40,12 @@ export const STAGE_REPORTING: Record<string, StageReportingMeta> = {
     priorStageLabel: 'Discover',
   },
   transcripts: {
-    triggerLabel: 'openpublica-nightly (3:00 AM CT) · or Backfill',
+    triggerLabel: 'youtube-new-videos (2:15 AM · 22h captions) · openpublica (3:00 AM)',
     triggerDetail:
-      'Open Publica transcripts pull nightly at 3:00 AM CT. YouTube captions only advance when you click Run or Backfill (or run_priority_states_last_n.sh).',
+      'youtube-new-videos.timer (2:15 AM CT) fetches today’s YouTube captions first and then spends the rest of its 22-hour window working through the uncaptioned YouTube backlog (0 extra API quota). Open Publica transcripts pull nightly at 3:00 AM CT.',
     triggerKind: 'scheduled',
     expectedEveryHours: 26,
-    expectedNote: '1 transcript per attempted/held video. Does not auto-sweep unattempted YouTube videos.',
+    expectedNote: '1 transcript per attempted/held video; daily 22h YouTube caption pass works through uncaptioned meetings best-first.',
     priorStageLabel: 'Videos',
   },
   transcripts_diarized: {
@@ -101,7 +101,7 @@ export const TRIGGER_BADGE_CLASS: Record<TriggerKind, string> = {
 /** Compact daily-schedule reference shown above the stage table. */
 export const DAILY_TRIGGER_SUMMARY = [
   { name: 'discover-watch', cadence: 'Continuous daemon', feeds: '1 · Discover' },
-  { name: 'youtube-new-videos', cadence: '2:15 AM CT', feeds: '2 · Videos' },
+  { name: 'youtube-new-videos', cadence: '2:15 AM CT (22h pass)', feeds: '2 · Videos & 3 · Transcripts' },
   { name: 'gemini-free-daily', cadence: '2:30 AM CT', feeds: '4 · Speaker-labelled' },
   { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos & 3 · Transcripts' },
   { name: 'topic-nightly', cadence: '5:30 AM CT', feeds: 'Topics & weekly editions (dbt)' },
