@@ -5954,6 +5954,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reels
+         * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
+         *     comes first; with a topic, the newest meetings' clips. A topic with no clips is an empty list; an unknown topic
+         *     is 404.
+         */
+        get: operations["list_reels_api_reels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -19795,6 +19817,44 @@ export interface components {
             title?: string | null;
             /** Video Url */
             video_url: string;
+        };
+        /** ReelClip */
+        ReelClip: {
+            /** Body Name */
+            body_name?: string | null;
+            /** End Seconds */
+            end_seconds: number;
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Headline */
+            headline: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Start Seconds */
+            start_seconds: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
+        /** ReelList */
+        ReelList: {
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
         };
         /** RefreshResponse */
         RefreshResponse: {
@@ -35509,6 +35569,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_reels_api_reels_get: {
+        parameters: {
+            query?: {
+                /** @description Optional topic slug (query_id) or numeric id. */
+                topic?: string | null;
+                /** @description Page size (1..60). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
