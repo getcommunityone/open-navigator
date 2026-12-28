@@ -23,6 +23,7 @@ in `e8f32df02` and proven by breaking the code on purpose. Nothing blocks the me
   - 7d28ae025 test(web_app): pin the admin entry, the route list and a runner for the browser checks (#5467)
   - bf6e18c74 test(web_app): build the admin page list without a type predicate (#5467)
   - e8f32df02 test(web_app): close three gaps the review found in the keep-list tests and runner (#5467)
+  - docs(web_docs): the first run's result (8 of 48 pass) and #5473, added after the review; one paragraph, no code
 - Range reviewed: `origin/main...e8f32df02`
 
 ## CI Status
