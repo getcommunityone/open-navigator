@@ -1270,6 +1270,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batch-jobs/meeting-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting Places Route
+         * @description Meetings read, places found, places with a tract and model cost for the meeting-places job (admin, #5463).
+         */
+        get: operations["meeting_places_route_api_batch_jobs_meeting_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/sources": {
         parameters: {
             query?: never;
@@ -5549,6 +5569,26 @@ export interface paths {
          *         GET /api/places/lookup?state=AL&city=Tuscaloosa
          */
         get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/tract/{tract_geoid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tract Records
+         * @description Decisions and clips about places in one census tract, newest first.
+         */
+        get: operations["tract_records_api_places_tract__tract_geoid__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15951,6 +15991,25 @@ export interface components {
             note?: string | null;
             participation?: components["schemas"]["MeetingParticipation"] | null;
         };
+        /** MeetingPlacesStatus */
+        MeetingPlacesStatus: {
+            /** Batches Waiting */
+            batches_waiting: number;
+            /** Cost 24H Usd */
+            cost_24h_usd: number | null;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Meetings Read */
+            meetings_read: number;
+            /** Meetings Read 24H */
+            meetings_read_24h: number;
+            /** Places */
+            places: number;
+            /** Places With Tract */
+            places_with_tract: number;
+            /** Private Homes */
+            private_homes: number;
+        };
         /**
          * MeetingRecord
          * @description The PARSED official agenda/minutes content for the decision's meeting
@@ -24368,6 +24427,63 @@ export interface components {
             /** Spend Count */
             spend_count: number;
         };
+        /** TractClip */
+        TractClip: {
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Key */
+            meeting_key: string;
+            /** Meeting Title */
+            meeting_title?: string | null;
+            /** Place */
+            place: string;
+            /** Place Type */
+            place_type: string;
+            /** Quote */
+            quote?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** State Code */
+            state_code: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** TractDecision */
+        TractDecision: {
+            /** Event Decision Id */
+            event_decision_id?: string | null;
+            /** Headline */
+            headline: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Key */
+            meeting_key: string;
+            /** Meeting Title */
+            meeting_title?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** State Code */
+            state_code: string;
+        };
+        /** TractRecords */
+        TractRecords: {
+            /**
+             * Clips
+             * @default []
+             */
+            clips: components["schemas"]["TractClip"][];
+            /**
+             * Decisions
+             * @default []
+             */
+            decisions: components["schemas"]["TractDecision"][];
+            /** Tract Geoid */
+            tract_geoid: string;
+        };
         /**
          * TranscriptCue
          * @description A single timed transcript line. `start` is seconds from the video start.
@@ -27870,6 +27986,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+        };
+    };
+    meeting_places_route_api_batch_jobs_meeting_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingPlacesStatus"];
                 };
             };
         };
@@ -34850,6 +34986,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tract_records_api_places_tract__tract_geoid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tract_geoid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TractRecords"];
                 };
             };
             /** @description Validation Error */
