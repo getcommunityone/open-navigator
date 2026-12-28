@@ -8,8 +8,9 @@ models:
     description: >
       One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording
       of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
-      row. School meetings, recordings that show students at an event and recordings that are
-      not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.
+      row. School meetings, recordings that show students at an event, recordings that are
+      not meetings, and moments whose decision headline or outcome has a youth word (student, youth, child, scout,
+      graduation and the like) are held out. The window is the whole discussion the analysis found, often longer than a minute.
     config:
       materialized: table
       on_schema_change: fail
@@ -176,3 +177,91 @@ models:
               arguments:
                 to: ref('civicsearch_topic')
                 field: topic_id
+
+# One fixture per exclusion, so removing any one of them fails here whatever the warehouse holds today.
+unit_tests:
+  - name: decision_clip_holds_out_unsafe_moments_5432
+    description: >
+      Only clean moments of public meetings become clips: school names, types and recordings, youth words (in the
+      clip's own decision or another at the same moment), short windows and non-YouTube ids are held out; a repeat
+      keeps the lowest id; playback stops after 60 seconds; a meeting's clips are numbered without gaps.
+    model: decision_clip
+    given:
+      - input: ref('stg_decision_media_anchor')
+        rows:
+          - {analysis_id: 1, decision_id: 'keep1', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 1, decision_id: 'keep1_repeat', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 1, decision_id: 'youth_headline', window_start_seconds: 200, window_end_seconds: 300}
+          - {analysis_id: 1, decision_id: 'youth_outcome', window_start_seconds: 400, window_end_seconds: 500}
+          - {analysis_id: 1, decision_id: 'clean_at_youth_moment', window_start_seconds: 600, window_end_seconds: 700}
+          - {analysis_id: 1, decision_id: 'youth_other_at_moment', window_start_seconds: 600, window_end_seconds: 605}
+          - {analysis_id: 1, decision_id: 'keep2', window_start_seconds: 800, window_end_seconds: 830}
+          - {analysis_id: 1, decision_id: 'too_short', window_start_seconds: 1000, window_end_seconds: 1010}
+          - {analysis_id: 2, decision_id: 'school_name', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 3, decision_id: 'school_body', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 4, decision_id: 'school_meeting_type_of_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 5, decision_id: 'school_linked_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 6, decision_id: 'school_board_recording', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 7, decision_id: 'school_board_body_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 8, decision_id: 'student_event_video', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 9, decision_id: 'not_a_meeting', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 10, decision_id: 'school_board_meeting_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 11, decision_id: 'not_youtube', window_start_seconds: 0, window_end_seconds: 100}
+      - input: ref('event_decision')
+        rows:
+          - {event_decision_id: 'keep1', analysis_id: 1, decision_id: 'keep1', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'keep1_repeat', analysis_id: 1, decision_id: 'keep1_repeat', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'youth_headline', analysis_id: 1, decision_id: 'youth_headline', headline: 'Recognizes a student', outcome: 'Approved'}
+          - {event_decision_id: 'youth_outcome', analysis_id: 1, decision_id: 'youth_outcome', headline: 'Repave Main Street', outcome: 'Presented to the youth council'}
+          - {event_decision_id: 'clean_at_youth_moment', analysis_id: 1, decision_id: 'clean_at_youth_moment', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'youth_other_at_moment', analysis_id: 1, decision_id: 'youth_other_at_moment', headline: 'Honors Boy Scouts', outcome: 'Approved'}
+          - {event_decision_id: 'keep2', analysis_id: 1, decision_id: 'keep2', headline: 'Minor subdivision in a school zone', outcome: 'Approved'}
+          - {event_decision_id: 'too_short', analysis_id: 1, decision_id: 'too_short', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_name', analysis_id: 2, decision_id: 'school_name', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_body', analysis_id: 3, decision_id: 'school_body', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_meeting_type_of_government', analysis_id: 4, decision_id: 'school_meeting_type_of_government', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_linked_government', analysis_id: 5, decision_id: 'school_linked_government', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_recording', analysis_id: 6, decision_id: 'school_board_recording', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_body_type', analysis_id: 7, decision_id: 'school_board_body_type', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'student_event_video', analysis_id: 8, decision_id: 'student_event_video', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'not_a_meeting', analysis_id: 9, decision_id: 'not_a_meeting', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_meeting_type', analysis_id: 10, decision_id: 'school_board_meeting_type', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', headline: 'Repave Main Street', outcome: 'Approved'}
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: 'video000001', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 2, video_id: 'video000002', jurisdiction_name: 'Springfield USD', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 3, video_id: 'video000003', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'Board of Education', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 4, video_id: 'video000004', jurisdiction_name: 'Springfield', jurisdiction_type: 'school_district', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 5, video_id: 'video000005', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 6, video_id: 'video000006', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 7, video_id: 'video000007', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 8, video_id: 'video000008', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 9, video_id: 'video000009', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 10, video_id: 'video000010', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 11, video_id: 'not-yout', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+      - input: ref('event_meeting_jurisdiction')
+        rows:
+          - {event_meeting_id: 5, jurisdiction_id: 'district'}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'district', name: 'Springfield', state_code: 'AL', state_name: 'Alabama', jurisdiction_type: 'school_district'}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: 'video000006'}
+      - input: ref('meeting_body_type')
+        rows:
+          - {video_id: 'video000007', body_type: 'school_board'}
+      - input: ref('student_event_video')
+        rows:
+          - {video_id: 'video000008'}
+      - input: ref('int_not_a_meeting_recording')
+        rows:
+          - {video_id: 'video000009'}
+      - input: ref('event_meeting_type')
+        rows:
+          - {event_meeting_id: 10, meeting_type: 'School Board'}
+    expect:
+      rows:
+        - {event_decision_id: 'keep1', clip_end_seconds: 60, meeting_clip_number: 1}
+        - {event_decision_id: 'keep2', clip_end_seconds: 830, meeting_clip_number: 2}

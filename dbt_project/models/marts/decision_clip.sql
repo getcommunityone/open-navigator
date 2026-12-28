@@ -35,7 +35,10 @@
       - school meetings: a school word in the government's or body's name (the Reels page's rule), a school board
         recording (int_school_board_recording), body type school_board, meeting type School Board, a school district;
       - recordings that show students at an event (student_event_video);
-      - recordings that are not a meeting of a public body (int_not_a_meeting_recording).
+      - recordings that are not a meeting of a public body (int_not_a_meeting_recording);
+      - a moment that may show a young person: the headline or outcome of any decision starting there has a youth word
+        (decision_clip_youth_pattern). If we can't tell, the clip is left out.
+    The word patterns live in macros/decision_clip_minor_filters.sql, which the singular test reads too.
 
     Jurisdiction and state come from the exact meeting-to-jurisdiction link (event_meeting_jurisdiction), which fills
     most meetings whose event_meeting row names no government; event_meeting is the fallback.
@@ -94,14 +97,28 @@ held_meeting as (
     select event_meeting_id from {{ ref('event_meeting_type') }} where meeting_type ilike '%school%'
 ),
 
+held_moment as (
+    select m.video_id::text as video_id, a.window_start_seconds
+    from {{ ref('stg_decision_media_anchor') }} as a
+    inner join {{ ref('event_decision') }} as d
+        on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
+    inner join {{ ref('event_meeting') }} as m
+        on m.event_meeting_id = a.analysis_id
+    where concat_ws(' ', d.headline, d.outcome) ~* {{ decision_clip_youth_pattern() }}
+),
+
 allowed as (
     select c.*
     from clip as c
     where concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
-            !~* 'school|board of education|\misd\M|unified|academy|student'
+            !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', c.meeting_jurisdiction_type, c.linked_jurisdiction_type) !~* 'school'
       and not exists (select 1 from held_video as v where v.video_id = c.video_id)
       and not exists (select 1 from held_meeting as h where h.event_meeting_id = c.event_meeting_id)
+      and not exists (
+          select 1 from held_moment as y
+          where y.video_id = c.video_id and y.window_start_seconds = c.window_start_seconds
+      )
 ),
 
 moment as (

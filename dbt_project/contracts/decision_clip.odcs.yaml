@@ -19,7 +19,7 @@ schema:
   name: decision_clip
   physicalName: public.decision_clip
   logicalType: object
-  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row. School meetings, recordings that show students at an event and recordings that are not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.'
+  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row. School meetings, recordings that show students at an event, recordings that are not meetings, and moments whose decision headline or outcome has a youth word (student, youth, child, scout, graduation and the like) are held out. The window is the whole discussion the analysis found, often longer than a minute.'
   dataGranularityDescription: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row.'
   properties:
   - id: event_decision_id
