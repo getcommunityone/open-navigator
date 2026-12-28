@@ -15623,6 +15623,10 @@ export interface components {
             jump_url?: string | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             lead_decision?: components["schemas"]["LeadDecision"] | null;
             /** Meeting Id */
             meeting_id?: number | null;

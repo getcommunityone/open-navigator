@@ -3,14 +3,25 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
+// The cards read the reader's follows for their Follow button (#5479); this reader is signed out unless a test says so.
+const SIGNED_OUT = { signedIn: false, follows: [] as { target_type: string; target_id: string }[], pending: false, failed: false }
+const reader = vi.hoisted(() => ({ value: null as unknown }))
+vi.mock('./useReaderFollows', () => ({ useReaderFollows: () => reader.value ?? SIGNED_OUT }))
+// The site's own Follow button, drawn as what the card tells it: what it asks the server is its own test's business.
+vi.mock('../FollowTargetButton', () => ({
+  default: (p: Record<string, unknown>) => (
+    <button type="button" data-testid="follow" data-target={`${p.targetType}:${p.targetId}`} data-following={String(p.following)} />
+  ),
+}))
 
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
 import Feed from './Feed'
+import type { FeedPost } from './posts'
 
 const sources: FeedSource[] = [{ kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }]
 const followed = {
@@ -23,11 +34,15 @@ const followed = {
   start_seconds: 90,
 }
 
-function draw(query: string) {
+const post: FeedPost = { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null, placeId: null, townName: null, stateCode: null }
+
+afterEach(() => {
+  reader.value = null
+})
+
+function draw(query: string, posts: FeedPost[] = [post]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['feed', 'topic', 7, 10], [
-    { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null },
-  ])
+  qc.setQueryData(['feed', 'topic', 7, 10], posts)
   const params = new URLSearchParams(query)
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -54,5 +69,29 @@ describe('the feed filtered to followed topics', () => {
     expect(html).toContain('Latest meetings · National')
     expect(html).not.toContain('Followed meeting')
     expect(keys).toContain('feed:all')
+  })
+})
+
+describe('a card’s Follow, told what the reader follows from the page’s own list (#5479)', () => {
+  const town = (key: string, placeId: string, townName: string): FeedPost => ({ ...post, key, placeId, townName, stateCode: 'AL' })
+
+  it('is told a followed place is followed, and another is not; a followed topic is not a place', () => {
+    reader.value = {
+      signedIn: true,
+      follows: [
+        { target_type: 'place', target_id: 'testville_0100001' },
+        { target_type: 'topic', target_id: 'otherville_0100002' },
+      ],
+      pending: false,
+      failed: false,
+    }
+    const { html } = draw('', [town('a', 'testville_0100001', 'Testville'), town('b', 'otherville_0100002', 'Otherville')])
+    expect(html).toContain('data-target="place:testville_0100001" data-following="true"')
+    expect(html).toContain('data-target="place:otherville_0100002" data-following="false"')
+  })
+
+  it('signed out, no card is told it is followed', () => {
+    const { html } = draw('', [town('a', 'testville_0100001', 'Testville')])
+    expect(html).toContain('data-target="place:testville_0100001" data-following="false"')
   })
 })

@@ -54,7 +54,17 @@ export interface FollowTargetButtonProps {
   quiet?: boolean
   /** The word before following, in place of "Follow" ("Get Our Town Weekly", where following is how the email comes). */
   label?: string
+  /** The button sits in the caller's own wrapping row (a feed card, #5479): the button, the email line and the sign-in
+   * prompt are laid out as that row's items, so the prompt opens on its own line and the buttons beside it stay where
+   * they are. A row is tight, so the email line is the short one (`WEEKLY_EMAIL_SHORT`) and the switch is left to the
+   * place's page and Settings → Following. */
+  inRow?: boolean
 }
+
+/** What a place's follow button says before the click in a card's row (#5479): the weekly email promise, in the words
+ * Reels uses for its own Follow. Following turns the email on, so the reader is told first. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const WEEKLY_EMAIL_SHORT = 'Turns on its weekly email'
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -128,6 +138,7 @@ export default function FollowTargetButton({
   emailSwitch = true,
   quiet = false,
   label,
+  inRow = false,
 }: FollowTargetButtonProps) {
   // #4086: only the sign-in methods set up on this site.
   const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -155,7 +166,7 @@ export default function FollowTargetButton({
   const following = f.following
   const weekly = targetType === 'place' && emailSwitch
   const alerts = targetType === 'topic' && emailSwitch
-  const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
+  const promise = weekly ? (inRow ? WEEKLY_EMAIL_SHORT : weeklyEmailPromise(name)) : alerts ? topicAlertPromise(name) : null
   const promiseId = `follow-email-${targetType}-${targetId}`
   const word = following ? (hover ? 'Unfollow' : 'Following') : (label ?? 'Follow')
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
@@ -169,8 +180,8 @@ export default function FollowTargetButton({
       : 'bg-[#0f766e] border-[#0f766e] text-white hover:bg-[#115e59]'
 
   return (
-    <div className="inline-flex flex-col items-start gap-2">
-      <div className="inline-flex items-center gap-3">
+    <div className={inRow ? 'contents' : 'inline-flex flex-col items-start gap-2'} data-testid="follow-target">
+      <div className={inRow ? 'contents' : 'inline-flex items-center gap-3'}>
         <button
           type="button"
           onClick={onClick}
@@ -180,7 +191,7 @@ export default function FollowTargetButton({
           )}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
-          aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
+          aria-label={following ? `Unfollow${who}` : label ? (name && label.includes(name) ? label : `${label} · ${name || `this ${NOUN[targetType]}`}`) : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
           aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
@@ -192,8 +203,8 @@ export default function FollowTargetButton({
           <span>{word}</span>
         </button>
         {promise && !following && (
-          <span id={promiseId} className="text-sm text-gray-600" data-testid="follow-email-promise">
-            · {promise}
+          <span id={promiseId} className={inRow ? 'text-xs text-stone-600' : 'text-sm text-gray-600'} data-testid="follow-email-promise">
+            {inRow ? promise : <>· {promise}</>}
           </span>
         )}
         {showCount && f.count !== null && (
@@ -202,8 +213,8 @@ export default function FollowTargetButton({
           </span>
         )}
       </div>
-      {weekly && following && <WeeklyEmailSwitch targetId={targetId} name={name} />}
-      {alerts && following && <TopicAlertSwitch targetId={targetId} name={name} />}
+      {weekly && following && !inRow && <WeeklyEmailSwitch targetId={targetId} name={name} />}
+      {alerts && following && !inRow && <TopicAlertSwitch targetId={targetId} name={name} />}
       {f.error && (
         <p role="alert" className="text-sm text-red-700">
           That didn&apos;t save. Please try again.

@@ -24,6 +24,9 @@ review** and isn't merged until he says so.
   decisions (#5343). A town that is saved but not followed doesn't filter the feed; **Show its meetings here** does.
 - **A followed topic's card** quotes the passage that matched and opens the recording at that moment. A record with no
   passage isn't listed.
+- **A card's row above the picture** holds the outcome with its vote, **Save** (kept on the device:
+  [Saved decisions](./saved-decisions.md), #5475) and **Follow [town]** when the meeting's record names the town's id
+  and that id's place agrees with the card's own state and name (#5479).
 - **Columns.** Left: your place and the topics you follow. Right: topics to follow, Where your taxes go, Government
   spending and Maps. A phone shows your place first (the ZIP box, or your town with Follow as its first button, #5474),
   then headline and search, the topics you follow, the feed, then the right column.

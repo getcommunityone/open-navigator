@@ -18,8 +18,26 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 - **Saved decisions**, in the account menu (signed in or out) and as a section of Settings:
   `/settings?section=saved`. Each row opens our own page for the decision (`/decisions/:id`) and has a Remove button.
   The page says once: "Saved on this device. No account needed." An empty list says so in plain words.
-- On Reels and on a Home card the outcome, its vote and Save are in one row above the video or picture. Reels adds
-  **Follow [town]** to that row ([Reels](./reels-design.md)).
+- On Reels and on a Home card the outcome, its vote, Save and **Follow [town]** are in one row above the video or
+  picture ([Reels](./reels-design.md)). A Home card shows Follow when its meeting's record names the town's id
+  ([#5479](https://github.com/getcommunityone/open-navigator/issues/5479)): the button is the site's own Follow button,
+  it reads **Following** for a town the reader already follows, and a signed-out press opens the sign-in prompt on its
+  own line under the row, so no button moves. A town is never matched by its name, so a card whose record has no id has
+  no Follow.
+- **Following a town turns on its weekly email, and the card says so first.** Beside the button, before the click:
+  "Turns on its weekly email" (`WEEKLY_EMAIL_SHORT`, the words Reels uses). After following, the card shows only
+  **Following**; the switch that turns the email off is on the town's page and in Settings → Following
+  ([Follows and subscriptions](./follows-and-subscriptions.md)).
+- **The id is checked before it is served.** `GET /api/meetings` gives each card `jurisdiction_id` and
+  `jurisdiction_place_name` (the name a follow of the place is listed under: its display name in
+  `public.jurisdictions`, or its name; the button shows it, so it says what is followed). Both are null unless that
+  table holds the place, its state is the card's state when the card has one, and its name is the name of the card's
+  government, or of its city when the card names no government. Some records link a meeting to a same-named town in
+  another state, and those get no Follow. If the check itself fails, the list is still served, with no ids.
+- **What counts as the same name.** Letter case, accents, "St." for "Saint", a leading "City of", and a Census class
+  word in lower case ("Bedford town", "Garden City city") don't matter. "County" and "Township" always do: a "Jackson
+  County" meeting linked to the city of Jackson gets no Follow, and neither does a "South Burlington" meeting linked to
+  Burlington. A capital "City" is part of the name, so "Kansas City" is never "Kansas".
 
 ## The decision: on the device, not on our servers
 
@@ -45,7 +63,8 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 
 ## Not built yet
 
-- **Follow [town] on a Home card.** The meeting list (`GET /api/meetings`) doesn't say which town id a card belongs
-  to, so the card can't follow it: [#5479](https://github.com/getcommunityone/open-navigator/issues/5479).
+- **Follow on a card from a followed topic or from the Disputed decisions and minutes lists.** Those cards come from
+  `GET /api/topics/{id}/meetings` and `GET /api/lenses`, which don't serve the town's id yet. Only cards from the meeting
+  list (`GET /api/meetings`, fields `jurisdiction_id` and `jurisdiction_place_name`) have Follow.
 - **The same list on every device for a signed-in reader.** That needs a table and an API with their own contract; it
   is a later issue.

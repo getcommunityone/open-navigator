@@ -56,7 +56,7 @@ const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false
 const post: FeedPost = {
   key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
   excerptLabel: null, outcome: 'Approved 4–1', note: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
-  decisionUrl: '/decisions/d1', decisionId: 'd1',
+  decisionUrl: '/decisions/d1', decisionId: 'd1', placeId: null, townName: null, stateCode: null,
 }
 
 describe('the Save button', () => {
