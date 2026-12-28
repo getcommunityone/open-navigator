@@ -71,9 +71,22 @@ All three prototypes show a row of meeting clips right under the headline on a p
 
 Code: `web_app/src/components/reels/ReelsStrip.tsx` (`ReelsStripView`, `stripQuery`, `reelsAllLabel`, `clipOutcome`).
 
-Not built yet, and why: the prototypes' **See a sample** link for a reader with no town (we have no edition to show
-before a town is chosen), and their row of quotes, **Heard at local meetings** (we serve no general list of quotes that
-has passed the privacy rules).
+### See a sample (#5489)
+
+A reader with no town can see what the weekly email is before choosing one
+([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). Beside **Get your town's weekly email** the band
+shows **See a sample: [place]**, which opens one real edition's own page (`/this-week/<id>/<week>`).
+
+- The API names the edition (`GET /api/editions/sample`) by a fixed rule, not a recommendation: among city and town editions
+  of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week, then the
+  most meetings, then the place id. The link names the place, so the reader knows whose edition it is.
+- No link while the answer loads (its room is held, so nothing jumps), when the load fails, or when we hold no edition.
+- The note under the button reads "To get the email, choose your town first. One a week, on Mondays.", so it isn't
+  read as being about the sample.
+- A reader with a town keeps **See this week's edition** for that town.
+
+Not built yet, and why: the prototypes' row of quotes, **Heard at local meetings** (we serve no general list of quotes
+that has passed the privacy rules).
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 

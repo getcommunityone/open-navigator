@@ -348,12 +348,25 @@ def test_sample_rule_is_fixed_in_the_query() -> None:
     """The pick is a rule a reader can check, not a choice: place editions that recorded a meeting, the four newest
     weeks, most decisions first, then the newer week, the most meetings and the place id."""
     sql = ed.SAMPLE_SQL
-    assert "FROM weekly_edition e" in sql
-    assert "e.edition_kind = 'place' AND NOT e.is_quiet" in sql
+    assert "FROM weekly_edition e JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id" in sql
+    # A school district's edition is kind 'place' too; the link sits beside "your town's weekly email", so only a
+    # city or a town is offered.
+    assert "e.edition_kind = 'place' AND j.jurisdiction_type IN ('city', 'town') AND NOT e.is_quiet" in sql
+    assert "school_district" not in sql and "county" not in sql
     assert "max(w.week_start)" in sql and ") - 21" in sql
     assert "ORDER BY e.decision_count DESC, e.week_start DESC, e.meeting_count DESC, e.jurisdiction_id LIMIT 1" in sql
     # The counts order the rows and are not served: the edition's own page counts late meetings too.
     assert "count" not in sql.split("FROM")[0]
+
+
+def test_sample_says_500_when_the_read_fails_and_names_no_place(monkeypatch) -> None:
+    class Broken(FakeConn):
+        async def fetchrow(self, sql, *a):
+            raise RuntimeError("connection lost")
+
+    r = _get(monkeypatch, Broken(), "/api/editions/sample")
+    assert r.status_code == 500
+    assert "jurisdiction_id" not in r.text
 
 
 def test_sample_is_not_read_as_a_place_and_a_week(monkeypatch) -> None:

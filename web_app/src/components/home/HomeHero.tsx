@@ -121,6 +121,7 @@ const HERO_CSS = `
 .home-hero .hh-weekly-btn:hover { background: #115e59; }
 .home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .home-hero .hh-sample { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.home-hero .hh-sample-wait { min-width: 220px; }
 .home-hero .hh-sample:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .home-hero .hh-note { margin: 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
 .home-hero .hh-weekly.hh-panel { display: flex; margin-top: 14px; }
@@ -167,6 +168,12 @@ export function weeklySample(sample: EditionSample | undefined): { to: string; l
   }
 }
 
+/** The sample is asked for only when no town is chosen: a reader with a town gets their own town's edition. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function sampleQuery(town: HomeTown | null) {
+  return { queryKey: ['editions', 'sample'] as const, queryFn: fetchEditionSample, enabled: !town, staleTime: 60 * 60_000, retry: 1 }
+}
+
 /** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
 function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
   // The edition link shows only for a place that has an edition to open. The key is the town page's, so it is one request.
@@ -178,13 +185,7 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
     retry: 1,
   })
   // A reader with no town can see what the email is before choosing one: a real edition, picked by the API's rule.
-  const sample = useQuery({
-    queryKey: ['editions', 'sample'],
-    queryFn: fetchEditionSample,
-    enabled: !town,
-    staleTime: 60 * 60_000,
-    retry: 1,
-  })
+  const sample = useQuery(sampleQuery(town))
   if (!town) {
     const example = weeklySample(sample.data)
     return (
@@ -197,12 +198,15 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
         >
           {WEEKLY_NO_TOWN}
         </button>
-        {example && (
+        {example ? (
           <Link to={example.to} className="hh-sample" data-testid="home-weekly-sample">
             {example.label}
           </Link>
+        ) : (
+          // The link's room is held while the answer loads, so the note and the feed don't jump when it arrives.
+          sample.isPending && <span className="hh-sample hh-sample-wait" aria-hidden="true" data-testid="home-weekly-sample-wait" />
         )}
-        <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
+        <p className="hh-note">To get the email, choose your town first. One a week, on Mondays.</p>
       </div>
     )
   }

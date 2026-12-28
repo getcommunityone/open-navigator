@@ -7,7 +7,7 @@ record and links to it; nothing here writes text or fills a gap. A place with no
 and a ``reason``; an unknown week answers 404 (CLAUDE.md, No Fabricated Data). ``week_start`` is always an ISO date
 string. Projects 2 (the weekly email) and 3 (embeds) read these same routes.
 
-Both routes take a ``jurisdiction_id`` or the census ``geoid`` the Places list links with (``0177256`` for
+The list and the edition routes take a ``jurisdiction_id`` or the census ``geoid`` the Places list links with (``0177256`` for
 ``tuscaloosa_0177256``, #3555) and answer the canonical ``jurisdiction_id``. The list names the place even when it has
 no editions, so the place paper never shows a raw id.
 """
@@ -307,13 +307,15 @@ EDITION_NO_ITEMS_SQL = (
     "FROM weekly_edition e WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
 )
 
-# One real edition for a reader who hasn't chosen a place (#5489). Among place editions of the four newest weeks that
-# recorded a meeting: the most decisions, then the newer week, then the most meetings, then the place id. The counts
-# only order the rows; they aren't served, because the edition's own page counts late meetings too (LIST_SQL).
+# One real edition for a reader who hasn't chosen a place (#5489). Among city and town editions of the four newest
+# weeks that recorded a meeting: the most decisions, then the newer week, then the most meetings, then the place id.
+# A school district's edition has kind 'place' too; it is left out, because the link sits beside "Get your town's
+# weekly email". The counts only order the rows; they aren't served, because the edition's own page counts late
+# meetings too (LIST_SQL).
 SAMPLE_SQL = (
     "SELECT e.jurisdiction_id, e.display_name, e.week_start "
-    "FROM weekly_edition e "
-    "WHERE e.edition_kind = 'place' AND NOT e.is_quiet "
+    "FROM weekly_edition e JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id "
+    "WHERE e.edition_kind = 'place' AND j.jurisdiction_type IN ('city', 'town') AND NOT e.is_quiet "
     "AND e.week_start >= (SELECT max(w.week_start) FROM weekly_edition w WHERE w.edition_kind = 'place') - 21 "
     "ORDER BY e.decision_count DESC, e.week_start DESC, e.meeting_count DESC, e.jurisdiction_id "
     "LIMIT 1"
@@ -444,9 +446,9 @@ async def list_editions(
 async def sample_edition() -> EditionSampleResponse:
     """
     One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
-    the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among place editions
-    of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week,
-    then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+    the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among city and town
+    editions of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the
+    newer week, then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
 
     Example:
         GET /api/editions/sample

@@ -3015,9 +3015,9 @@ export interface paths {
         /**
          * Sample Edition
          * @description One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
-         *     the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among place editions
-         *     of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week,
-         *     then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+         *     the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among city and town
+         *     editions of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the
+         *     newer week, then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
          *
          *     Example:
          *         GET /api/editions/sample

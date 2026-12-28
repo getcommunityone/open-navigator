@@ -27,13 +27,18 @@ vi.mock('./FindMyTown', async (actual) => ({
 }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
-import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, weeklySample, WEEKLY_NO_TOWN } from './HomeHero'
+import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, sampleQuery, weeklyPlaceId, weeklySample, WEEKLY_NO_TOWN } from './HomeHero'
 
 type Props = Parameters<typeof HomeHero>[0]
 /** `editions`: how many weekly editions the town's list holds, already loaded; undefined while it loads. */
 const draw = (props: Props, editions?: number, sample?: unknown) => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  if (sample !== undefined) qc.setQueryData(['editions', 'sample'], sample)
+  // A load that ended in an error: no answer, and no longer on its way. (retryOnMount is off for that case only, or this
+  // one-pass render would show the retry a browser starts on a later visit, not the failure.)
+  const failed = sample === 'failed'
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: !failed } } })
+  if (failed) {
+    qc.getQueryCache().build(qc, { queryKey: ['editions', 'sample'] }).setState({ status: 'error', error: new Error('down'), fetchStatus: 'idle' })
+  } else if (sample !== undefined) qc.setQueryData(['editions', 'sample'], sample)
   if (editions !== undefined) {
     for (const id of ['testville_0100001', 'testtown_0100002']) {
       qc.setQueryData(['editions', 'list', id], { editions: Array.from({ length: editions }, (_, i) => ({ week_start: `2026-12-0${i + 1}` })) })
@@ -76,7 +81,7 @@ describe('the top of home with no town chosen', () => {
     expect(html).toContain('data-testid="home-weekly-pick-town"')
     expect(html).toContain(`>${WEEKLY_NO_TOWN}</button>`)
     expect(WEEKLY_NO_TOWN).toBe('Get your town’s weekly email')
-    expect(html).toContain('Choose your town first. One email a week, on Mondays.')
+    expect(html).toContain('To get the email, choose your town first. One a week, on Mondays.')
     expect(html).not.toContain('data-signup=')
     expect(html).not.toContain('type="email"')
     expect(html).not.toContain('data-testid="home-weekly-edition"')
@@ -112,18 +117,37 @@ describe('"See a sample" beside the weekly email button (#5489)', () => {
     expect(html).toContain('data-testid="home-weekly-sample"')
     // After the button, before the note: the button stays the first action.
     expect(html.indexOf('home-weekly-pick-town')).toBeLessThan(html.indexOf('home-weekly-sample'))
-    expect(html.indexOf('home-weekly-sample')).toBeLessThan(html.indexOf('Choose your town first.'))
+    expect(html.indexOf('home-weekly-sample')).toBeLessThan(html.indexOf('To get the email, choose your town first.'))
   })
 
-  it('is not drawn while the answer loads, or when we hold no edition', () => {
-    expect(draw({ town: null })).not.toContain('home-weekly-sample')
-    expect(draw({ town: null }, undefined, none)).not.toContain('home-weekly-sample')
-    expect(draw({ town: null }, undefined, none)).not.toContain('See a sample')
+  it('is not drawn when we hold no edition, or when the load failed: no link and no held room', () => {
+    for (const html of [draw({ town: null }, undefined, none), draw({ town: null }, undefined, 'failed')]) {
+      expect(html).not.toContain('home-weekly-sample')
+      expect(html).not.toContain('See a sample')
+    }
+  })
+
+  it('holds the link’s room while the answer loads, hidden from a screen reader, so nothing jumps when it arrives', () => {
+    const html = draw({ town: null })
+    expect(html).toMatch(/<span class="hh-sample hh-sample-wait" aria-hidden="true" data-testid="home-weekly-sample-wait"><\/span>/)
+    expect(html).not.toContain('See a sample')
+    expect(html).not.toContain('data-testid="home-weekly-sample"')
+  })
+
+  it('is asked for only when no town is chosen', () => {
+    expect(sampleQuery(null).enabled).toBe(true)
+    expect(sampleQuery(town).enabled).toBe(false)
+    expect(sampleQuery(null).queryKey).toEqual(['editions', 'sample'])
+  })
+
+  it('says the note is about the email, so it is not read as being about the sample', () => {
+    expect(draw({ town: null }, undefined, answer)).toContain('To get the email, choose your town first. One a week, on Mondays.')
   })
 
   it('is not drawn for a reader with a town: they get their own town’s edition', () => {
     const html = draw({ town }, 2, answer)
     expect(html).not.toContain('home-weekly-sample')
+    expect(draw({ town }, 2)).not.toContain('home-weekly-sample-wait')
     expect(html).toContain('data-testid="home-weekly-edition"')
   })
 
