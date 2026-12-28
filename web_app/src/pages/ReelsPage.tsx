@@ -19,7 +19,7 @@ import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
-import { emptyReelsText, followStep, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, shownReels, type Swipe } from '../utils/reels'
 
 const SKIPPED_KEY = 'reels-skipped'
 
@@ -64,11 +64,8 @@ export default function ReelsPage() {
 
   const { reels, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
   const linked = params.get('reel')
-  const shown = useMemo(() => {
-    const kept = reels.filter((r) => !skipped.includes(r.id))
-    // A clip opened from the feed's strip comes first.
-    return linked ? [...kept.filter((r) => r.id === linked), ...kept.filter((r) => r.id !== linked)] : kept
-  }, [reels, skipped, linked])
+  // A clip opened from home's strip comes first, even one skipped earlier.
+  const shown = useMemo(() => shownReels(reels, skipped, linked), [reels, skipped, linked])
   const reel = shown[Math.min(index, shown.length - 1)]
 
   // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
