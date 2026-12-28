@@ -23,7 +23,7 @@ describe('home page order', () => {
     expect(src.indexOf('{phone && (')).toBeLessThan(src.indexOf('<HomeHero compact'))
     expect(src.indexOf('<aside className="v9-left"')).toBeLessThan(src.indexOf('{!phone && <YourPlace'))
     // The breakpoint is the one the styles use.
-    expect(src).toContain("useMediaQuery('(max-width: 899px)')")
+    expect(src).toContain("!useMediaQuery('(min-width: 900px)')")
     expect(src).toContain('@media (min-width: 900px)')
   })
 

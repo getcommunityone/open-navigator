@@ -65,8 +65,9 @@ export default function HomeV9() {
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
   const [urlParams] = useSearchParams()
   useDocumentTitle(null)
-  // One column below 900px, as in the styles at the top of this file. There the reader's place is drawn first (#5474).
-  const phone = useMediaQuery('(max-width: 899px)')
+  // One column below 900px: the same query as the styles at the top of this file, so the two can't disagree at a
+  // part-pixel width. There the reader's place is drawn first (#5474).
+  const phone = !useMediaQuery('(min-width: 900px)')
 
   // When arriving from another page via a hash such as `/#how-it-works`, scroll to the section once it has rendered.
   // The sections above load their data after this runs and grow, which would leave the section mid-screen (#975), so
@@ -158,7 +159,7 @@ export default function HomeV9() {
             <HomeHero compact town={null} query={placeQuery} topics={live.map((t) => ({ slug: t.id, title: t.title }))} />
           </div>
         </div>
-        <aside className="v9-left" aria-label="Your place and follows">
+        <aside className="v9-left" aria-label={phone ? 'Topics you follow' : 'Your place and follows'}>
           {!phone && <YourPlace town={town} reader={reader} />}
           <FollowedTopics reader={reader} titles={titles} />
         </aside>
