@@ -5,7 +5,7 @@ title: "feat(web_app): Follow the town on a Home feed card (#5479)"
 author: jcbowyer
 reviewed_at: 2026-12-28
 reviewer: github-actions
-head_sha: 40f1485fc2a88ca446b7e26cc560fd8366dbad61
+head_sha: 25cdc2da9dd2db6821c80b55a326c564db87bedd
 verdict: approve
 ---
 
@@ -19,6 +19,11 @@ Automated review (#648) for PR #5481 on `feat/5479-home-card-follow`. Heuristic 
 ## Scope of Change
 
 - `api/routes/meeting_browse.py`
+- `pull_requests/assets/5481/home-card-after.png`
+- `pull_requests/assets/5481/home-card-before.png`
+- `pull_requests/assets/5481/home-card-sign-in.png`
+- `pull_requests/assets/5481/home-card-wide.png`
+- `pull_requests/pr-5481-review.md`
 - `tests/test_api_meetings_jurisdiction_id_5479.py`
 - `tests/test_api_meetings_recent_unanalyzed.py`
 - `web_app/src/api/meetings.ts`
@@ -37,7 +42,7 @@ Automated review (#648) for PR #5481 on `feat/5479-home-card-follow`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `40f1485fc2a8`.
+See the PR checks on `25cdc2da9dd2`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
