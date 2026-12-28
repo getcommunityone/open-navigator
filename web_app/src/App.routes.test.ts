@@ -5,8 +5,9 @@
  * holds every `path="..."` that `App.tsx` serves. It reads the source text, as `SiteHeader.profileMenu.test.ts` does.
  *
  * When it fails:
- *  - You removed a page on purpose: add a row to `OLD_PAGE_REDIRECTS` so old links still open, or add the path to
- *    `RETIRED` below with the reason and the issue.
+ *  - You removed a page on purpose: add a row to `OLD_PAGE_REDIRECTS` so old links still open (its `from` must be the
+ *    path itself), or add the path to `RETIRED` below with the reason and the issue. A route nested under another
+ *    (an admin page, say) always goes in `RETIRED`.
  *  - You added a page: add its path to `SERVED` below, so it is protected too.
  */
 import { readFileSync } from 'node:fs'
@@ -59,8 +60,11 @@ const minus = (a: readonly string[], b: readonly string[]) => {
 }
 
 const drawn = [...src.matchAll(/\bpath="([^"]+)"/g)].map((m) => m[1])
-const redirected = (path: string) =>
-  OLD_PAGE_REDIRECTS.some(({ from }) => from === path || from === `/${path}` || from.endsWith(`/${path}`))
+/** An old address that redirects is exactly the path, with or without its leading slash. A nested route has no such row: retire it. */
+const redirected = (path: string) => OLD_PAGE_REDIRECTS.some(({ from }) => from === path || from === `/${path}`)
+/** The routes drawn inside `<Route path="admin" element={<AdminLayout />}>`, up to its closing tag. */
+const adminBlock = src.match(/<Route path="admin" element=\{<AdminLayout \/>\}>([\s\S]*?)\n {8}<\/Route>/)
+const adminDrawn = [...(adminBlock?.[1] ?? '').matchAll(/\bpath="([^"]+)"/g)].map((m) => m[1])
 
 describe('route keep-list (#5467)', () => {
   it('finds the routes in App.tsx', () => {
@@ -85,8 +89,13 @@ describe('route keep-list (#5467)', () => {
     const pages = Object.entries(adminPaths).flatMap(([name, value]) =>
       typeof value === 'string' && value.startsWith(`${adminPaths.ADMIN_BASE}/`) ? [[name, value] as const] : [],
     )
+    expect(adminBlock, 'the admin route block in App.tsx').not.toBeNull()
     expect(pages.length).toBeGreaterThanOrEqual(11)
-    for (const [name, path] of pages) expect(drawn, name).toContain(path.slice(adminPaths.ADMIN_BASE.length + 1))
-    expect(src).toContain('<Route path="admin" element={<AdminLayout />}>')
+    for (const [name, path] of pages) expect(adminDrawn, name).toContain(path.slice(adminPaths.ADMIN_BASE.length + 1))
+  })
+
+  it('the page-not-found route stays, whatever old addresses redirect', () => {
+    expect(drawn).toContain('*')
+    expect(redirected('*')).toBe(false)
   })
 })

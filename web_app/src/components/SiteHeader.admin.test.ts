@@ -26,7 +26,8 @@ describe('SiteHeader account menu: Settings and admin (#5467)', () => {
     expect(adminOnly, 'the user.is_admin block').not.toBeNull()
     expect(adminOnly![1]).toContain('href={DATABRICKS_WORKSPACE_URL}')
     expect(adminOnly![1]).toContain('href={DATABRICKS_APP_URL}')
-    const outside = menu![0].replace(adminOnly![0], '')
+    // Nowhere else in the header: not in the phone menu, not in the signed-out menu.
+    const outside = src.replace(adminOnly![0], '').replace(/^import .*adminPaths'\n/m, '')
     expect(outside).not.toContain('DATABRICKS_')
   })
 

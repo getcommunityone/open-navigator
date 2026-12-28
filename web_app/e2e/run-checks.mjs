@@ -18,11 +18,29 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt }
-const flagValues = new Set(['base', 'only', 'timeout', 'json'].map((name) => arg(name, null)))
-const plain = process.argv.slice(2).find((a) => /^https?:\/\//.test(a) && !flagValues.has(a))
-const base = arg('base', plain ?? 'http://localhost:5173')
+/** Stop before running anything: a mistyped option must not turn into a run of every check against the default site. */
+const usage = (problem) => {
+  console.error(`${problem}\nUse: npm run check:browser -- [http://host:port] [--only <part of a name>] [--timeout <seconds>] [--json <file>] [--list]`)
+  process.exit(2)
+}
+const WITH_VALUE = ['base', 'only', 'timeout', 'json']
+const args = process.argv.slice(2)
+const plainArgs = []
+for (let i = 0; i < args.length; i++) {
+  const a = args[i]
+  if (a === '--list') continue
+  if (a.startsWith('--')) {
+    if (!WITH_VALUE.includes(a.slice(2))) usage(`Unknown option ${a}.`)
+    if (args[i + 1] === undefined || args[i + 1].startsWith('--')) usage(`${a} needs a value.`)
+    i++
+  } else plainArgs.push(a)
+}
+if (plainArgs.length > 1) usage(`Give one site address, not ${plainArgs.length}.`)
+const base = arg('base', plainArgs[0] ?? 'http://localhost:5173')
+if (!/^https?:\/\//.test(base)) usage(`"${base}" is not an address: start it with http:// or https://.`)
 const only = arg('only', null)
 const timeoutSeconds = Number(arg('timeout', '180'))
+if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0) usage('--timeout needs a number of seconds above 0.')
 const jsonFile = arg('json', null)
 
 /** A check that takes the site's address as its first plain argument, and what else it needs after it. */
@@ -51,24 +69,44 @@ if (!reachable) {
 
 const shots = mkdtempSync(join(tmpdir(), 'keep-list-shots-'))
 
+/** Stop a check and everything it started. */
+const stop = (child) => {
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    child.kill('SIGKILL')
+  }
+}
+let running = null
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    if (running) stop(running)
+    process.exit(130)
+  })
+}
+
 /** Run one check. Resolves with how it ended and the last lines it printed. */
 const run = (file) =>
   new Promise((resolve) => {
     const started = Date.now()
     const source = readFileSync(join(here, file), 'utf8')
+    // Its own process group, so a check that is stopped takes its browser with it.
     const child = spawn('nice', ['-n', '10', process.execPath, join(here, file), ...argsFor(file, source, base)], {
       cwd: dirname(here),
       env: { ...process.env, BASE_URL: base, SHOTS_DIR: shots },
       stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
     })
+    running = child
     let out = ''
     const keep = (chunk) => { out = (out + chunk).slice(-4000) }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
     let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, timeoutSeconds * 1000)
+    const timer = setTimeout(() => { timedOut = true; stop(child) }, timeoutSeconds * 1000)
     child.on('close', (code) => {
       clearTimeout(timer)
+      running = null
       const result = timedOut ? 'timeout' : code === 0 ? 'pass' : 'fail'
       const tail = out.trim().split('\n').slice(-6)
       const failing = out.split('\n').filter((line) => /\bFAIL\b|Error:|✗/.test(line)).slice(0, 6)
