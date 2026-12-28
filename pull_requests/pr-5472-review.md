@@ -5,7 +5,7 @@ title: "feat(reels): serve decision clips from /api/reels and switch the Reels p
 author: jcbowyer
 reviewed_at: 2026-12-28
 reviewer: github-actions
-head_sha: daa1ddec2808600d438cb3b66f401c98ac65ae82
+head_sha: 5396c9cf8ccab9c00e41c43771e7c54774cfa79c
 verdict: approve
 ---
 
@@ -40,6 +40,7 @@ Automated review (#648) for PR #5472 on `feat/5432-reels-clips-endpoint`. Heuris
 - `web_app/src/components/reels/useReels.ts`
 - `web_app/src/lib/api.types.ts`
 - `web_app/src/pages/HomeV9.tsx`
+- `web_app/src/pages/ReelsPage.actions.test.tsx`
 - `web_app/src/pages/ReelsPage.test.tsx`
 - `web_app/src/pages/ReelsPage.tsx`
 - `web_app/src/utils/reels.test.ts`
@@ -48,7 +49,7 @@ Automated review (#648) for PR #5472 on `feat/5432-reels-clips-endpoint`. Heuris
 
 ## CI Status
 
-See the PR checks on `daa1ddec2808`.
+See the PR checks on `5396c9cf8cca`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
