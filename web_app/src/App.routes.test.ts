@@ -82,8 +82,8 @@ describe('route keep-list (#5467)', () => {
   })
 
   it('every admin page in adminPaths is still routed under /admin', () => {
-    const pages = Object.entries(adminPaths).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].startsWith(`${adminPaths.ADMIN_BASE}/`),
+    const pages = Object.entries(adminPaths).flatMap(([name, value]) =>
+      typeof value === 'string' && value.startsWith(`${adminPaths.ADMIN_BASE}/`) ? [[name, value] as const] : [],
     )
     expect(pages.length).toBeGreaterThanOrEqual(11)
     for (const [name, path] of pages) expect(drawn, name).toContain(path.slice(adminPaths.ADMIN_BASE.length + 1))
