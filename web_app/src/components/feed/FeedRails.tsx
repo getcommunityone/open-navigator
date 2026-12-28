@@ -5,7 +5,6 @@ import type { LiveStory } from '../../utils/storyNav'
 import { townSearchPlace } from '../../utils/searchSection'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
-import FindMyTown from '../home/FindMyTown'
 import type { HomeTown } from '../home/HomeHero'
 import FollowTargetButton from '../FollowTargetButton'
 import InlineSkeleton from '../loading/InlineSkeleton'
@@ -16,25 +15,21 @@ const heading = 'font-display text-lg font-bold text-stone-900'
 const link = 'inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline'
 
 /**
- * The reader's place (#5474): the box to find a town, or the town with its Follow button first, then its links. It is the
- * first card on a phone and the head of the left column on a computer.
+ * The reader's place: the town's name and its links, then the places they follow. The way to choose a town, and the town's
+ * one action (its weekly email), are in the band at the top of home (#5484), so this card repeats neither. Nothing is
+ * drawn for a reader with no town who follows no place.
  */
 export function YourPlace({ town, reader }: { town: HomeTown | null; reader: ReaderFollows }) {
   const places = reader.follows.filter((f) => f.target_type === 'place')
+  if (!town && places.length === 0) return null
   const query = town ? `?${new URLSearchParams({ state: town.stateCode, city: town.name })}` : ''
   const label = town ? townSearchPlace(town, null).label : ''
   return (
-    <section id="town" className={card} aria-labelledby="feed-place-h" style={{ scrollMarginTop: 'var(--site-header-h, 104px)' }}>
-      <h2 id="feed-place-h" className={heading}>Your place</h2>
-      {town ? (
+    <section className={card} aria-labelledby="feed-place-h" data-testid="home-your-place">
+      <h2 id="feed-place-h" className={heading}>{town ? 'Your place' : 'Places you follow'}</h2>
+      {town && (
         <>
           <p className="mt-1 font-semibold text-stone-900">{label}</p>
-          {/* Follow comes first, before the links (#5474). A town already followed is in the list below. */}
-          {town.id && !places.some((p) => p.target_id === town.id) && (
-            <div className="mt-2" data-testid="home-follow-town">
-              <FollowTargetButton targetType="place" targetId={town.id} name={town.name} stateCode={town.stateCode} showCount={false} />
-            </div>
-          )}
           <div className="flex flex-col items-start">
             <Link to={`/${query}`} className={link}>Show its meetings here</Link>
             <Link to={town.id ? townPath(town.id) : `/your-town${query}`} className={link}>Open {town.name}&apos;s page</Link>
@@ -43,13 +38,9 @@ export function YourPlace({ town, reader }: { town: HomeTown | null; reader: Rea
             </button>
           </div>
         </>
-      ) : (
-        <div className="mt-2" data-testid="home-find-town">
-          <FindMyTown stacked />
-        </div>
       )}
       {places.length > 0 && (
-        <ul className="mt-3 list-none space-y-2 border-t border-stone-200 p-0 pt-3" aria-label="Places you follow">
+        <ul className={`list-none space-y-2 p-0 ${town ? 'mt-3 border-t border-stone-200 pt-3' : 'mt-2'}`} aria-label="Places you follow">
           {places.map((p) => (
             <li key={p.target_id} className="flex flex-wrap items-center justify-between gap-2">
               {p.url ? <Link to={p.url} className={link}>{p.label ?? 'A place you follow'}</Link> : <span>{p.label ?? 'A place you follow'}</span>}

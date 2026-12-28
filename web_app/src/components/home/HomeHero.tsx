@@ -1,9 +1,16 @@
-import { useState, type FormEvent, type MouseEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchEditionList } from '../../api/editions'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import HomeYourTown from './HomeYourTown'
+import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
+import { headerPlace } from '../../utils/headerPlace'
+import { searchScopeLabel, townSearchPlace, type SearchPlace } from '../../utils/searchSection'
+import HeaderSearch from '../HeaderSearch'
+import NewsletterSignup from '../NewsletterSignup'
+import { PictureCredit } from '../StoryPicture'
+import { TownAnswerView, townProblem, useTownFinder, type TownPhase } from './FindMyTown'
 
 export interface HomeTown {
   stateCode: string
@@ -38,133 +45,246 @@ export function homeTown(
   return stateCode.length === 2 && name ? withId({ stateCode, name }, saved) : null
 }
 
-export interface HomeHeroTopic {
-  slug: string
-  title: string
-}
-
-const EXAMPLE_QUERIES: HomeHeroTopic[] = [
-  { slug: 'data-centers', title: 'Data centers' },
-  { slug: 'homelessness-and-shelters', title: 'Homelessness and shelters' },
-  { slug: 'traffic-safety', title: 'Traffic safety' },
-  { slug: 'short-term-rentals', title: 'Short-term rentals' },
-]
-
-/** The search for `term`, keeping the place home carries (`query`, e.g. `?state=AL&city=Mobile`). The results open in home's own search section (#5277). */
+/** The words in the one box on Home: it takes a town or a ZIP as well as words to search for. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function searchPath(query: string, term: string): string {
-  const params = new URLSearchParams(query)
-  const q = term.trim()
-  if (q) params.set('q', q)
-  const search = params.toString()
-  return `/${search ? `?${search}` : ''}#search`
+export const HERO_SEARCH_WORDS = 'Town, ZIP, topic or decision'
+/** The button before a town is known. It opens the town picker: no email address is asked for until a town is. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const WEEKLY_NO_TOWN = 'Get your town’s weekly email'
+
+/** "Tuscaloosa’s", "Athens’". */
+// eslint-disable-next-line react-refresh/only-export-components
+export function possessive(name: string): string {
+  return /s$/i.test(name) ? `${name}’` : `${name}’s`
 }
 
 /**
- * The top of home (`/`). A reader with a town sees its stories and what's coming up first (#5274). With no town, home
- * opens on the search-first front door (#5138): a universal question and a search bar, with the map below.
+ * The record the weekly email is for: the saved place's own id, else the one place the address's state and name fit, when
+ * it is a city or a town (the rule `NewsletterSignupByName` uses for a town known by name). Undefined while it isn't known.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function weeklyPlaceId(
+  town: HomeTown,
+  record: { jurisdiction_id: string; jurisdiction_type?: string | null } | null | undefined,
+): string | undefined {
+  if (town.id) return town.id
+  return record && ['city', 'town'].includes(record.jurisdiction_type ?? '') ? record.jurisdiction_id : undefined
+}
+
+/**
+ * What the box searches: the reader's town; else the state the address or the saved place names (the header's own rule,
+ * so a search from `/?state=AL` stays in Alabama); else the whole country. National in the address is the whole country.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function heroSearchPlace(
+  params: URLSearchParams,
+  saved: Partial<LocationData> | null,
+  town: HomeTown | null,
+  record: Parameters<typeof townSearchPlace>[1],
+): Partial<SearchPlace> {
+  if (town) return townSearchPlace(town, record)
+  if (params.get('scope') === 'national') return {}
+  const place = headerPlace(params, saved)
+  if (!place) return {}
+  const city = place.city ?? ''
+  return { stateCode: place.stateCode, city, label: searchScopeLabel(place.stateCode, city) }
+}
+
+const INK = '#1c1917'
+const TEAL_DARK = '#0f766e'
+
+// The band is above the feed but under the header (z-index 50), and it doesn't clip: the search box's drop-down opens
+// over the feed below. Only the picture's own layer is clipped.
+const HERO_CSS = `
+.home-hero { position: relative; z-index: 10; background: #0c1f1c; color: #fff; }
+.home-hero .hh-pic { position: absolute; inset: 0; overflow: hidden; }
+.home-hero .hh-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+.home-hero .hh-pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,31,28,0.94) 0%, rgba(12,31,28,0.84) 55%, rgba(12,31,28,0.6) 100%); }
+.home-hero .hh-in { position: relative; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 20px 16px 30px; }
+.home-hero .hh-title { margin: 0; max-width: 20em; font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; color: #fff; text-wrap: balance; }
+.home-hero .hh-sub { margin: 8px 0 0; max-width: 52em; font-size: 15px; line-height: 1.4; color: #f5f5f4; }
+.home-hero .hh-search { position: relative; display: flex; align-items: stretch; box-sizing: border-box; height: 52px; max-width: 700px; margin-top: 16px; border: 2px solid #fff; border-radius: 12px; background: #fff; }
+.home-hero .hh-search:focus-within { box-shadow: 0 0 0 3px rgba(94,234,212,0.85); }
+/* The type list stays on a phone, kept narrow while it says All, so the box's words still fit beside it. */
+.home-hero .hh-search select { flex: none; width: 58px; padding: 0 0 0 8px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 10px 0 0 10px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: 118px; }
+.home-hero .hh-search input { flex: 1; width: 0; min-width: 0; padding: 0 8px; border: 0; outline: 0; background: transparent; color: ${INK}; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.home-hero .hh-search input::placeholder { color: #57534e; opacity: 1; }
+.home-hero .hh-search > button { flex: none; padding: 0 10px; border: 0; border-radius: 0 10px 10px 0; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search > button:hover { background: #115e59; }
+.home-hero .hh-search > [role="listbox"] { top: 100%; }
+.home-hero .hh-panel { box-sizing: border-box; max-width: 700px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; color: ${INK}; }
+.home-hero .hh-panel > div:first-child { margin-top: 0; }
+.home-hero .hh-panel [data-testid="zip-split-questions"] button { min-height: 44px; }
+.home-hero .hh-weekly { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: 700px; margin-top: 14px; scroll-margin-top: var(--site-header-h, 104px); }
+.home-hero .hh-weekly-btn { min-height: 46px; padding: 0 18px; border: 1.5px solid #5eead4; border-radius: 10px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-weekly-btn:hover { background: #115e59; }
+.home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+.home-hero .hh-note { margin: 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
+.home-hero .hh-weekly.hh-panel { display: flex; margin-top: 14px; }
+.home-hero .hh-byname { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: #115e59; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.home-hero .hh-town-anchor { scroll-margin-top: var(--site-header-h, 104px); }
+/* The room the button takes, held while a town's record loads, so the feed below doesn't move when it comes. */
+.home-hero .hh-weekly-wait { min-height: 68px; margin-top: 14px; }
+.home-hero .hh-edition { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: #115e59; text-decoration: underline; text-underline-offset: 4px; }
+.home-hero .hh-credit { position: absolute; right: 12px; bottom: 5px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
+.home-hero .hh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (min-width: 640px) {
+  .home-hero .hh-title { font-size: 40px; }
+  .home-hero .hh-sub { font-size: 17px; }
+  .home-hero .hh-search { height: 56px; }
+  .home-hero .hh-search select, .home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: none; padding: 0 4px 0 14px; }
+  .home-hero .hh-search input { padding: 0 12px; }
+  .home-hero .hh-search > button { padding: 0 18px; }
+}
+@media (min-width: 900px) {
+  .home-hero .hh-in { padding: 34px 24px 40px; }
+}
+`
+
+/**
+ * What went wrong with a ZIP typed in the band's box; null when nothing did. It names the ZIP, and leaves what to do next
+ * to the button under it: a name typed in this box is searched for, not looked up as a town.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function heroZipProblem(phase: TownPhase, zip: string): string | null {
+  if (phase.step === 'answer' && phase.answer.kind === 'none') return `We couldn’t find ZIP code ${zip}.`
+  return townProblem(phase, true)
+}
+
+/** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
+function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
+  // The edition link shows only for a place that has an edition to open. The key is the town page's, so it is one request.
+  const editions = useQuery({
+    queryKey: ['editions', 'list', placeId],
+    queryFn: () => fetchEditionList({ jurisdictionId: placeId! }),
+    enabled: Boolean(placeId),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  })
+  if (!town) {
+    return (
+      <div id="town" className="hh-weekly" data-testid="home-weekly">
+        <button
+          type="button"
+          className="hh-weekly-btn"
+          data-testid="home-weekly-pick-town"
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}
+        >
+          {WEEKLY_NO_TOWN}
+        </button>
+        <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
+      </div>
+    )
+  }
+  // A town we hold no record of has no weekly email to offer; its page and its meetings are in the place card below.
+  if (!placeId) return <div id="town" className={pending ? 'hh-town-anchor hh-weekly-wait' : 'hh-town-anchor'} data-testid="home-weekly" />
+  const hasEdition = (editions.data?.editions.length ?? 0) > 0
+  return (
+    // On white: the sign-up opens into a form, a question or a sentence, and each has to be readable.
+    <div id="town" className="hh-weekly hh-panel" data-testid="home-weekly">
+      <NewsletterSignup
+        key={placeId}
+        jurisdictionId={placeId}
+        placeName={town.name}
+        buttonLabel={`Get ${possessive(town.name)} weekly email`}
+        showEditionLink={false}
+        brief
+      />
+      {hasEdition && (
+        <Link to={`/this-week/${encodeURIComponent(placeId)}`} className="hh-edition" data-testid="home-weekly-edition">
+          See this week’s edition
+        </Link>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The top of home (`/`), the same for every reader (#5484, from the three prototypes of 2026-12-28): the question, the one
+ * search box, and the town's weekly email. The box is the header's own, drawn here instead of there, and it takes a ZIP
+ * as well: a ZIP is looked up the way "Find your town" does.
  */
 export default function HomeHero({
   town,
-  query = '',
-  topics,
-  compact = false,
+  record,
+  recordPending = false,
+  place = {},
 }: {
   town: HomeTown | null
-  query?: string
-  topics?: readonly HomeHeroTopic[]
-  /** At the top of the feed's column: smaller, with no band behind it. */
-  compact?: boolean
+  /** The town's record once it has loaded, for a town the address names without an id. */
+  record?: { jurisdiction_id: string; jurisdiction_type?: string | null } | null
+  /** That record is still loading, so the weekly email's room is held for it. */
+  recordPending?: boolean
+  /** What the box searches: the reader's town, a state, or the whole country (`heroSearchPlace`). */
+  place?: Partial<SearchPlace>
 }) {
-  const [term, setTerm] = useState('')
-  const navigate = useNavigate()
-
-  if (town) {
-    return (
-      <section className="border-b border-gray-200 bg-white" data-testid="home-hero">
-        <div className="mx-auto max-w-6xl px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
-          <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
-        </div>
-      </section>
-    )
-  }
-
-  const chips = (topics && topics.length > 0 ? topics : EXAMPLE_QUERIES).slice(0, 6)
-
-  /** The mark makes a search section already named in the address move into view again (#5385). */
-  const search = (value: string) => navigate(searchPath(query, value), { state: { searchJump: Date.now() } })
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    search(term)
-  }
-  const onChip = (value: string) => (e: MouseEvent<HTMLAnchorElement>) => {
-    // A modified click opens the link as the browser would.
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    e.preventDefault()
-    search(value)
-  }
+  const id = useId()
+  const finder = useTownFinder()
+  const [zip, setZip] = useState('')
+  const { phase } = finder
+  const problem = heroZipProblem(phase, zip)
+  const answered = phase.step === 'answer' && phase.answer.kind !== 'none'
 
   return (
-    <section
-      className={compact ? undefined : 'border-b border-stone-200 bg-[#fafaf9]'}
-      aria-labelledby="home-search-hero-h"
-      data-testid="home-hero"
-    >
-      <div className={compact ? 'mx-auto max-w-3xl text-center' : 'mx-auto max-w-3xl px-4 py-8 text-center sm:px-6 sm:py-10'}>
-        <h1
-          id="home-search-hero-h"
-          className={`font-display text-balance font-bold leading-tight text-stone-900 ${compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl'}`}
-        >
+    <section className="home-hero" aria-labelledby="home-search-hero-h" data-testid="home-hero">
+      <style>{HERO_CSS}</style>
+      <div className="hh-pic" aria-hidden="true">
+        {/* The small file only where it is sharp enough: the browser chooses by the screen's width and density. */}
+        <img
+          src="/story-photos/city-hall.webp"
+          srcSet="/story-photos/city-hall-400.webp 400w, /story-photos/city-hall.webp 1344w"
+          sizes="100vw"
+          alt=""
+          width={1344}
+          height={756}
+          decoding="async"
+          data-story-picture="city-hall"
+        />
+      </div>
+      <div className="hh-in">
+        <h1 id="home-search-hero-h" className="hh-title font-display">
           What is your local government deciding?
         </h1>
-        <p className="mx-auto mt-2.5 max-w-2xl text-pretty text-base leading-snug text-stone-600 sm:text-lg">
+        <p className="hh-sub">
           Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
         </p>
 
-        <form
-          onSubmit={onSubmit}
-          role="search"
-          aria-label="Search local government records"
-          className="mx-auto mt-6 flex max-w-2xl items-center gap-2 rounded-xl border border-stone-300 bg-white p-1.5 shadow-sm focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20"
-        >
-          <Search className="ml-2.5 h-5 w-5 shrink-0 text-stone-400" aria-hidden="true" />
-          <input
-            type="search"
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            placeholder="Search a town, official, meeting, or issue…"
-            aria-label="Search a town, official, meeting, or issue"
-            className="min-w-0 flex-1 bg-transparent px-2 py-2 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="shrink-0 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-1"
-          >
-            Search
-          </button>
-        </form>
+        <HeaderSearch
+          variant="hero"
+          place={place}
+          placeholder={HERO_SEARCH_WORDS}
+          onZip={(typed) => {
+            // One lookup at a time: a second ZIP pressed while the first is looked up is not shown beside its answer.
+            if (phase.step === 'looking') return
+            setZip(typed)
+            void finder.look(typed)
+          }}
+          onEdit={finder.reset}
+        />
+        {(phase.step === 'looking' || problem || answered) && (
+          <div className="hh-panel" data-testid="home-hero-zip">
+            {phase.step === 'looking' && <p role="status">Finding the town for ZIP code {zip}…</p>}
+            {problem && (
+              <p role="alert" className="font-semibold text-red-700">
+                {problem}
+              </p>
+            )}
+            <TownAnswerView id={id} finder={finder} />
+            {/* This box searches a typed name; the town picker looks a city or county up, so the way there is here. */}
+            {phase.step !== 'looking' && (
+              <button type="button" className="hh-byname" data-testid="home-hero-by-name" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>
+                Find your town by city or county
+              </button>
+            )}
+          </div>
+        )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600" data-testid="home-search-examples">
-          <span className="font-medium text-stone-500">Try:</span>
-          {chips.map((topic) => (
-            <Link
-              key={topic.slug}
-              to={searchPath(query, topic.title)}
-              onClick={onChip(topic.title)}
-              className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700 no-underline transition-colors hover:border-teal-700 hover:text-teal-800"
-            >
-              {topic.title}
-            </Link>
-          ))}
-        </div>
-
-        <Link
-          to={`/stories${query}`}
-          className="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-teal-800 underline underline-offset-4 hover:text-teal-900"
-        >
-          Explore data stories&nbsp;<span aria-hidden="true">→</span>
-        </Link>
+        <HeroWeekly town={town} placeId={town ? weeklyPlaceId(town, record) : undefined} pending={recordPending} />
       </div>
+      <p className="hh-credit">
+        <PictureCredit />
+      </p>
     </section>
   )
 }

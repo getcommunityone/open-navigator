@@ -127,6 +127,7 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 }
 /* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
 .site-header .sh-search { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
+.site-header .sh-search-gap { flex: 1 1 0; min-width: 0; }
 .site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
 .site-header .sh-search select { flex: none; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 999px 0 0 999px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
@@ -155,6 +156,8 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { gap: 8px; }
   .site-header .sh-brand-text { display: none; }
+  /* Home's search box is in the band below (#5484), so the header has room for the site's name there. */
+  .site-header .sh-top-home .sh-brand-text { display: block; }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
@@ -493,7 +496,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <style>{HEADER_CSS}</style>
       {/* Owner, 2026-12-26: the tag line sits at the top of every page. The brand page quotes it word for word. */}
       <p className="sh-tagline">A nonprofit, nonpartisan navigator for your local government.</p>
-      <div className="sh-top">
+      <div className={onHome ? 'sh-top sh-top-home' : 'sh-top'}>
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}
           {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
@@ -515,7 +518,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </div>
         </Link>
 
-        <HeaderSearch place={searchPlace} />
+        {/* Home draws this box in the band at the top of the page, so Home has one search box (#5484). */}
+        {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} />}
 
         <div className="sh-actions">
           {authLoading ? (
