@@ -5,7 +5,7 @@ title: "feat(llm): places, organizations and public figures for every transcript
 author: jcbowyer
 reviewed_at: 2026-12-28
 reviewer: github-actions
-head_sha: 6e27e9b545a6e729e6058ff0259a6987b5d10d31
+head_sha: 83d6bb35132d24dbf3f64ad038e1445ac97d480d
 verdict: approve
 ---
 
@@ -31,6 +31,7 @@ Automated review (#648) for PR #5466 on `feat/5463-meeting-places`. Heuristic ru
 - `dbt_project/models/marts/meeting_entity_mention.sql`
 - `dbt_project/models/marts/meeting_place_tract.sql`
 - `dbt_project/models/staging/_staging.yml`
+- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/ingestion/src/ingestion/geocode/backfill_places.py`
 - `packages/ingestion/src/ingestion/geocode/census_batch.py`
 - `packages/llm/src/llm/mentions/referenced/lines.py`
@@ -43,6 +44,7 @@ Automated review (#648) for PR #5466 on `feat/5463-meeting-places`. Heuristic ru
 - `packages/llm/systemd/meeting-places.timer`
 - `packages/llm/tests/test_meeting_places_5463.py`
 - `packages/llm/tests/test_meeting_references_4321.py`
+- `pull_requests/pr-5466-review.md`
 - `tests/test_api_places_tract_5463.py`
 - `web_app/src/api/batchJobs.ts`
 - `web_app/src/components/batch/MeetingPlacesPanel.tsx`
@@ -52,7 +54,7 @@ Automated review (#648) for PR #5466 on `feat/5463-meeting-places`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `6e27e9b545a6`.
+See the PR checks on `83d6bb35132d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
