@@ -805,6 +805,10 @@ app.include_router(jobs_unemployment_routes.router, prefix="/api")
 from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
+# Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import reels as reels_routes
+
+app.include_router(reels_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 

@@ -596,6 +596,10 @@ app.include_router(decisions_routes.router, prefix="/api")
 from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
+# Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import reels as reels_routes
+
+app.include_router(reels_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")

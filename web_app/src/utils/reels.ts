@@ -1,99 +1,107 @@
-// What a reel is, kept pure so it is tested: which meeting moments can be one, where its clip starts and ends, and what a
-// swipe means. A clip starts at the second the topic comes up and ends where a recorded speaker turn ends. Without both,
-// there is no reel: nothing is estimated.
-import type { TopicMeeting } from '../api/topics'
+// What a reel is, kept pure so it is tested: a clip of a decision as `GET /api/reels` serves it, and what a swipe means.
+// Nothing is estimated: a value the record lacks stays null.
+import type { ReelClip } from '../api/reels'
 
 export const MIN_CLIP_SECONDS = 15
 export const MAX_CLIP_SECONDS = 60
 
-/** One speaker turn of `GET /api/meetings/{id}/turns`. `text` is null when the privacy filter held it back. */
-export interface Turn {
-  start_seconds: number
-  end_seconds?: number | null
-  text?: string | null
-}
-
-/**
- * The clip for the moment at `start`: the turn that holds it, plus following whole turns while the clip stays within a
- * minute. A longer stretch is cut at a minute. Null when the turn has no end, its words were held back (someone is being
- * protected), or the clip can't reach 15 seconds.
- */
-export function clipWindow(turns: readonly Turn[], start: number): { start: number; end: number } | null {
-  const from = Math.floor(start)
-  const i = turns.findIndex((t) => t.start_seconds <= from && t.end_seconds != null && t.end_seconds > from)
-  if (i < 0 || !turns[i].text) return null
-  let end = turns[i].end_seconds!
-  for (let j = i + 1; j < turns.length && end - from < MAX_CLIP_SECONDS; j++) {
-    const next = turns[j]
-    if (!next.text || next.end_seconds == null) break
-    if (next.end_seconds - from > MAX_CLIP_SECONDS && end - from >= MIN_CLIP_SECONDS) break
-    end = next.end_seconds
-  }
-  end = Math.min(end, from + MAX_CLIP_SECONDS)
-  return end - from >= MIN_CLIP_SECONDS ? { start: from, end } : null
-}
-
-export interface ReelCandidate {
+export interface Reel {
+  /** The decision's id. */
   id: string
-  topicSlug: string
-  topicName: string
   videoId: string
-  meetingId: number
   start: number
-  meetingUrl: string
-  title: string
-  headline: string | null
-  place: string
-  date: string | null
-  excerpt: string
-}
-
-export interface Reel extends ReelCandidate {
   end: number
+  headline: string
+  outcome: string | null
+  voteYes: number | null
+  voteNo: number | null
+  jurisdictionId: string | null
+  stateCode: string | null
+  townName: string | null
+  /** "Town, ST"; empty when the record has neither. */
+  place: string
+  bodyName: string | null
+  date: string | null
+  meetingUrl: string
+  decisionUrl: string
 }
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
-/** A school's meeting may show a student on video (AGENTS.md, minors): none becomes a reel. */
-const SCHOOL = /school|board of education|\bisd\b|unified|academy|student/i
 
-/** A followed topic's meeting as a possible reel: a YouTube recording, a moment, a matched passage and a meeting page. */
-export function reelCandidate(m: TopicMeeting, topicSlug: string, topicName: string): ReelCandidate | null {
-  const meeting = /^\/meetings\/(\d+)/.exec(m.meeting_url ?? '')
-  // An Open Publica transcript is timed against its own copy, so only our own YouTube recordings are clipped.
-  if (!meeting || !m.excerpt || m.start_seconds == null || !YT_ID.test(m.video_id)) return null
-  if (SCHOOL.test(`${m.jurisdiction_name ?? ''} ${m.title ?? ''}`)) return null
-  const city = (m.city || m.jurisdiction_name || '').replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '')
+/** A served clip as a reel. Null when it can't be played: the API already holds both rules, this is a second check. */
+export function reelFromClip(clip: ReelClip): Reel | null {
+  const start = Math.floor(clip.start_seconds)
+  const end = Math.floor(clip.end_seconds)
+  if (end - start < MIN_CLIP_SECONDS || !YT_ID.test(clip.video_id)) return null
+  const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
   return {
-    id: `${m.video_id}@${Math.floor(m.start_seconds)}`,
-    topicSlug,
-    topicName,
-    videoId: m.video_id,
-    meetingId: Number(meeting[1]),
-    start: m.start_seconds,
-    meetingUrl: `/meetings/${meeting[1]}?t=${Math.floor(m.start_seconds)}`,
-    title: m.title || 'Meeting recording',
-    headline: m.headline_title?.trim() || null,
-    place: [city, m.state_code].filter(Boolean).join(', '),
-    date: m.date,
-    excerpt: m.excerpt,
+    id: clip.event_decision_id,
+    videoId: clip.video_id,
+    start,
+    end,
+    headline: clip.headline,
+    outcome: clip.outcome ?? null,
+    voteYes: clip.vote_yes ?? null,
+    voteNo: clip.vote_no ?? null,
+    jurisdictionId: clip.jurisdiction_id ?? null,
+    stateCode: clip.state_code ?? null,
+    townName,
+    place: [townName, clip.state_code].filter(Boolean).join(', '),
+    bodyName: clip.body_name ?? null,
+    date: clip.meeting_date ?? null,
+    meetingUrl: `/meetings/${clip.event_meeting_id}?t=${start}`,
+    decisionUrl: `/decisions/${encodeURIComponent(clip.event_decision_id)}`,
   }
 }
 
-/** One topic after another, so no topic fills the top; a meeting is taken once. */
-export function interleave(lists: readonly (readonly ReelCandidate[])[]): ReelCandidate[] {
-  const out: ReelCandidate[] = []
+/** "4–1", only when the record has both counts. */
+export function voteTally(yes: number | null, no: number | null): string | null {
+  return typeof yes === 'number' && typeof no === 'number' ? `${yes}–${no}` : null
+}
+
+/** One list after another, so no followed town or topic fills the top; a clip is taken once. */
+export function interleave(lists: readonly (readonly Reel[])[]): Reel[] {
+  const out: Reel[] = []
   const seen = new Set<string>()
   const longest = Math.max(0, ...lists.map((l) => l.length))
   for (let i = 0; i < longest; i++) {
     for (const list of lists) {
-      const c = list[i]
-      if (c && !seen.has(c.videoId)) {
-        seen.add(c.videoId)
-        out.push(c)
+      const r = list[i]
+      if (r && !seen.has(r.id)) {
+        seen.add(r.id)
+        out.push(r)
       }
     }
   }
   return out
+}
+
+/** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
+export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
+  return offset + limit < total ? offset + limit : undefined
+}
+
+export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; townName: string } | { kind: 'next' }
+
+/**
+ * What the check (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
+ * (no town on the record, or already followed).
+ */
+export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
+  const { jurisdictionId: placeId, townName } = reel
+  if (!placeId || !townName) return { kind: 'next' }
+  if (!signedIn) return { kind: 'prompt', townName }
+  return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
+}
+
+/** Why there is no clip to show, once loading is over. A failed load is said before "you skipped every clip". */
+export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolean; sources: number; loaded: number; failed: boolean }): string {
+  const couldNot = 'Clips could not be loaded right now.'
+  if (s.followingTab && s.followsFailed) return couldNot
+  if (s.followingTab && s.sources === 0) return 'Follow a town to fill this tab. Tap the check on a clip under For you.'
+  if (s.failed) return couldNot
+  if (s.loaded > 0) return 'You skipped every clip here.'
+  return s.followingTab ? 'No clips yet from the towns and topics you follow.' : 'No clips to show yet.'
 }
 
 export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | null
