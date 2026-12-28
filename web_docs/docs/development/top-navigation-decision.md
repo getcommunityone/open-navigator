@@ -25,7 +25,8 @@ review** and isn't merged until he says so.
 - **A followed topic's card** quotes the passage that matched and opens the recording at that moment. A record with no
   passage isn't listed.
 - **Columns.** Left: your place and the topics you follow. Right: topics to follow, Where your taxes go, Government
-  spending and Maps. A phone shows headline and search, left column, feed, then right column.
+  spending and Maps. A phone shows your place first (the ZIP box, or your town with Follow as its first button, #5474),
+  then headline and search, the topics you follow, the feed, then the right column.
 - **`/maps`** holds the data map, the Data Stories tiles, the decisions and state-bill maps, moved from home unchanged.
   `/#national`, `/#data-stories`, `/?map_state=` and `/?story=` open `/maps` with the same parameters. A story's Close goes
   to `/maps`.
