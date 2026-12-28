@@ -55,7 +55,7 @@ function RowClip({ reel }: { reel: Reel }) {
           </span>
         )}
         <span className="absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black via-black/85 to-transparent px-2 pb-2 pt-8 text-white">
-          {reel.place && <span className="block text-[11px] font-bold uppercase tracking-wide text-teal-200">{reel.place}</span>}
+          {reel.place && <span className="block text-[12px] font-bold text-teal-200">{reel.place}</span>}
           <span className="line-clamp-2 text-[13px] font-semibold leading-snug">{reel.headline}</span>
         </span>
       </Link>

@@ -59,6 +59,11 @@ Also taken from its nits:
 - A clip skipped earlier in the visit opened a different clip when tapped in the row. Fixed with `shownReels`, tested.
 - The row appeared after loading and pushed the feed down. Fixed: the row holds its room while the clips load.
 
+### 🟠 Found by CI, fixed
+- **Frontend Build failed** on `src/styles/noAllCaps.test.ts` (#2456: no text forced into capitals). The place name over
+  a clip was styled in capitals. Fixed: it is in sentence case. The eight tests that scan the whole source tree now pass
+  locally (24 tests).
+
 ### 🟡 Nits
 - `home-reels-all` is in the page twice (one drawing is hidden at any width), so a browser check must look inside the
   row or the card.
