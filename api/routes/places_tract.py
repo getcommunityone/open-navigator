@@ -22,7 +22,6 @@ router = APIRouter(prefix="/places", tags=["places"])
 tracer = trace.get_tracer(__name__)
 
 LIMIT = 100
-PRIVATE_HOME = "A private home"
 
 _SAFE = safe_sql("t.place_name", "t.item_label", "t.quote", "t.meeting_title", "d.headline")
 _FROM = (
@@ -33,7 +32,7 @@ _FROM = (
 CLIPS_SQL = (
     "SELECT t.meeting_key, t.place_name, t.place_type, t.is_private_home, t.quote, t.start_seconds, t.state_code, "
     "t.jurisdiction_name, t.meeting_date, t.meeting_title, t.video_url "
-    f"{_FROM} ORDER BY t.meeting_date DESC NULLS LAST, t.meeting_key, t.start_seconds LIMIT {LIMIT}"
+    f"{_FROM} AND NOT t.is_private_home ORDER BY t.meeting_date DESC NULLS LAST, t.meeting_key, t.start_seconds LIMIT {LIMIT}"
 )
 DECISIONS_SQL = (
     "SELECT * FROM (SELECT DISTINCT ON (t.meeting_key, coalesce(t.event_decision_id, t.item_label)) "
@@ -118,7 +117,7 @@ async def tract_records(tract_geoid: str = Path(pattern=r"^\d{11}$")) -> TractRe
         clips=[
             TractClip(
                 meeting_key=r["meeting_key"],
-                place=PRIVATE_HOME if r["is_private_home"] else _clean(r["place_name"], r) or r["place_type"],
+                place=_clean(r["place_name"], r) or r["place_type"],
                 place_type=r["place_type"], quote=_clean(r["quote"], r), start_seconds=r["start_seconds"],
                 url=clip_url(r["video_url"], r["start_seconds"]), state_code=r["state_code"],
                 jurisdiction_name=r["jurisdiction_name"], meeting_date=day(r), meeting_title=_clean(r["meeting_title"], r),

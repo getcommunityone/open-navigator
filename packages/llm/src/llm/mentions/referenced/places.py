@@ -90,7 +90,7 @@ def clean_fields(row: dict[str, Any]) -> dict[str, Any]:
 def privatize(
     answer: Iterable[dict[str, Any]], lines: Iterable[Line], tract_of: Callable[[list[str]], list[str | None]]
 ) -> list[dict[str, Any]]:
-    """The reply with every private address gone. A home becomes ``{"k": "home", "n", "tract", "type", "d", "item", "q"}``,
+    """The reply with every private address gone. A home becomes ``{"k": "home", "n", "tract", "type", "d", "item"}``,
     and ``{"k": "hidden", "lines"}`` names the lines no quote or clip may use."""
     lines, answer = list(lines), [clean_fields(r) for r in answer]
     homes, others = [], []
@@ -109,11 +109,9 @@ def privatize(
     safe = [r for r in others if not _text_reveals(r, addresses)]
     for (row, _, line), tract in zip(found, tracts, strict=True):
         item = str(row.get("item") or "")
-        quote = mask(line.text)
         safe.append({
             "k": "home", "n": line.number, "tract": tract, "type": row.get("type"), "d": row.get("d"),
             "item": None if reveals(item, addresses) else item or None, "_part": row.get("_part", 0),
-            "q": None if reveals(quote, addresses) else quote,
         })  # fmt: skip
     hidden = sorted(x.number for x in lines if reveals(x.text, addresses))
     if hidden:
@@ -161,16 +159,15 @@ def check(
 ) -> tuple[list[Place], Counter]:
     """The places to keep from a reply already through ``privatize``, and a count of refusals by reason."""
     answer, lines, decisions = list(answer), list(lines), list(decisions)
-    by_number = {x.number: x for x in lines}
     hidden = {n for row in answer if row.get("k") == "hidden" for n in row["lines"]}
     out: dict[str, Place] = {}
     refused: Counter = Counter()
     for row in answer:
         if row.get("k") == "home":
-            line = by_number.get(row["n"])
+            # No quote and no start second: a resident gives their name with their address, and the clip would play it.
             out.setdefault(f"home:{row['n']}", Place(
                 f"home:{row['n']}", None, None, "home", True, row.get("tract"), row.get("item"), _decision(row, decisions),
-                row.get("q"), line.start if line and row.get("q") else None, None,
+                None, None, None,
             ))  # fmt: skip
             continue
         if row.get("k") != "place":

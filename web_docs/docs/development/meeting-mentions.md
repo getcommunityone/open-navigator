@@ -155,7 +155,8 @@ outside leaders and places. A meeting already answered with v4 is never bought a
 Only the census tract is kept. `collect` looks the address up (Census geocoder, then point-in-polygon) in memory and
 drops it before the answer is saved. There is no name, address or point for a home in any table or log, the home
 address is never sent to Nominatim or written to `place_geocode_cache`, and lines that say it give no quote and no start
-second. Anything with a house number that isn't plainly a business or public place counts as a home.
+second. A home row never has a quote or a start second at all (a resident usually gives their full name with their
+address, and the clip would play it), so a home adds its decision to the tract and never a clip. Anything with a house number that isn't plainly a business or public place counts as a home.
 
 Not covered: the source transcripts themselves (bronze and `event_documents`) still hold whatever was said.
 

@@ -30,7 +30,8 @@ def test_a_private_home_keeps_its_tract_and_nothing_of_its_address():
     assert asked == [HOME]
     assert "zzyzx" not in json.dumps(safe).lower() and "412" not in json.dumps(safe)
     home = next(x for x in safe if x["k"] == "home")
-    assert (home["tract"], home["n"], home["q"]) == ("01125010100", 1, "Next is the variance for [address], the Quill house.")
+    assert (home["tract"], home["n"]) == ("01125010100", 1)
+    assert "q" not in home and "Quill" not in json.dumps(safe)  # no words from the home's line, so no resident's name
     assert next(x for x in safe if x["k"] == "hidden")["lines"] == [1, 2]
 
 
@@ -85,6 +86,13 @@ def test_a_kept_home_row_carries_no_name_query_or_address():
     assert (home.name, home.heard, home.geocode_query, home.quote, home.start, home.tract_geoid, home.is_private_home) == (
         None, None, None, None, None, "01125010100", True)  # fmt: skip
     assert home.norm == "home:1"
+
+
+def test_a_home_never_gets_a_quote_or_a_start_second_even_from_an_older_answer():
+    # The clip would play the address, and the line often says the resident's full name.
+    answer = [{"k": "home", "n": 1, "tract": "01125010100", "type": "address", "q": "My name is Pat Quill."}]
+    (home,), _ = places.check(answer, [line(f"My name is Pat Quill, {HOME}.")], "Testville", ())
+    assert (home.quote, home.start) == (None, None)
 
 
 def test_the_question_asks_for_places_and_names_the_decisions():

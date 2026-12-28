@@ -41,11 +41,14 @@ def row(**over):
             "video_url": "https://www.youtube.com/watch?v=abc", **over}  # fmt: skip
 
 
-def test_a_clip_starts_at_the_quote_and_a_home_is_never_named(monkeypatch) -> None:
-    rows = [row(), row(place_name=None, place_type="home", is_private_home=True, start_seconds=None, quote=None)]
-    got = client(monkeypatch, rows).get("/api/places/tract/01125010100").json()
+def test_a_clip_starts_at_the_quote(monkeypatch) -> None:
+    got = client(monkeypatch, [row()]).get("/api/places/tract/01125010100").json()
     assert got["clips"][0]["url"] == "https://www.youtube.com/watch?v=abc&t=30s"
-    assert (got["clips"][1]["place"], got["clips"][1]["url"]) == (pt.PRIVATE_HOME, "https://www.youtube.com/watch?v=abc")
+
+
+def test_a_private_home_is_never_a_clip() -> None:
+    # A home has no quote and no start second, and its recording says the address.
+    assert "NOT t.is_private_home" in pt.CLIPS_SQL and "NOT t.is_private_home" not in pt.DECISIONS_SQL
 
 
 def test_only_an_eleven_digit_tract_is_asked_about(monkeypatch) -> None:

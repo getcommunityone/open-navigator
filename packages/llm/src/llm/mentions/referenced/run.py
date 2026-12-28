@@ -126,6 +126,15 @@ CREATE TABLE IF NOT EXISTS {PLACES} (
     PRIMARY KEY (meeting_key, place_norm),
     CHECK (NOT is_private_home OR (place_name IS NULL AND heard_name IS NULL AND geocode_query IS NULL AND street_address IS NULL))
 );
+DO $$
+BEGIN
+    -- #5463: a home's line says the resident's name and address, so a home keeps no quote and no start second.
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bronze_meeting_place_home_unquoted') THEN
+        UPDATE {PLACES} SET quote = NULL, start_seconds = NULL WHERE is_private_home;
+        ALTER TABLE {PLACES} ADD CONSTRAINT bronze_meeting_place_home_unquoted
+            CHECK (NOT is_private_home OR (quote IS NULL AND start_seconds IS NULL));
+    END IF;
+END $$;
 ALTER TABLE {BATCHES} ADD COLUMN IF NOT EXISTS keys jsonb, ADD COLUMN IF NOT EXISTS estimate_usd numeric;
 DO $$
 DECLARE fk text;

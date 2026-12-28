@@ -5,7 +5,7 @@ version: 2
 
 models:
   - name: meeting_place_tract
-    description: One row per (meeting_key, place_norm). A private home has a tract and no name or address.
+    description: One row per (meeting_key, place_norm). A private home has a tract and no name, address, quote or start second.
     config:
       contract:
         enforced: true
@@ -15,7 +15,7 @@ models:
             combination_of_columns: [meeting_key, place_norm]
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "not is_private_home or place_name is null"
+            expression: "not is_private_home or (place_name is null and quote is null and start_seconds is null)"
     columns:
       - name: meeting_place_tract_id
         description: Primary key.
@@ -61,10 +61,10 @@ models:
         description: "The decision it belongs to, when we hold one (event_decision)."
         data_type: text
       - name: quote
-        description: "The transcript line, addresses of private places masked. Empty when it would give a home away."
+        description: "The transcript line, addresses of private places masked. Always empty for a private home."
         data_type: text
       - name: start_seconds
-        description: "Where the quote starts. Empty for untimed transcripts and private homes' addresses."
+        description: "Where the quote starts. Empty for untimed transcripts and always empty for a private home."
         data_type: integer
       - name: state_code
         description: "Two-letter state of the meeting."

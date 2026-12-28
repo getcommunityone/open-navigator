@@ -19,7 +19,7 @@ schema:
   name: meeting_place_tract
   physicalName: public.meeting_place_tract
   logicalType: object
-  description: One row per (meeting_key, place_norm). A private home has a tract and no name or address.
+  description: One row per (meeting_key, place_norm). A private home has a tract and no name, address, quote or start second.
   dataGranularityDescription: One row per (meeting_key, place_norm).
   properties:
   - id: meeting_place_tract_id
@@ -114,12 +114,12 @@ schema:
     name: quote
     logicalType: string
     physicalType: text
-    description: The transcript line, addresses of private places masked. Empty when it would give a home away.
+    description: The transcript line, addresses of private places masked. Always empty for a private home.
   - id: start_seconds
     name: start_seconds
     logicalType: integer
     physicalType: integer
-    description: Where the quote starts. Empty for untimed transcripts and private homes' addresses.
+    description: Where the quote starts. Empty for untimed transcripts and always empty for a private home.
   - id: state_code
     name: state_code
     logicalType: string
