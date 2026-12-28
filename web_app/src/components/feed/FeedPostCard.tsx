@@ -83,32 +83,29 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
         )}
         {p.note && <p className="mt-2 text-sm text-stone-600">{p.note}</p>}
         {(p.outcome || p.decisionId || p.placeId) && (
-          // One row when it fits. The buttons drop to a second line beside a long outcome, and the sign-in prompt of a
-          // signed-out Follow opens on its own line under them, so no button moves when it opens.
-          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="card-row">
+          // One row when it fits: the outcome on the left, the buttons on the right. On a narrow card the buttons drop to
+          // a second line, and the weekly email line and a signed-out Follow's sign-in prompt each take their own line
+          // under them, so no button moves when the prompt opens. Following a town turns on its weekly email: the line
+          // says so before the click.
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2" data-testid="card-row">
             {p.outcome && (
-              <span className="line-clamp-1 min-w-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800" data-testid="card-outcome">
+              <span className="mr-auto line-clamp-1 min-w-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800" data-testid="card-outcome">
                 {p.outcome}
               </span>
             )}
-            {(p.decisionId || p.placeId) && (
-              <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-                {p.decisionId && <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
-                {p.placeId && p.townName && (
-                  <span className="contents" data-testid="card-follow">
-                    <FollowTargetButton
-                      targetType="place"
-                      targetId={p.placeId}
-                      name={p.townName}
-                      stateCode={p.stateCode}
-                      label={`Follow ${p.townName}`}
-                      following={followed.has(p.placeId)}
-                      showCount={false}
-                      emailSwitch={false}
-                      inRow
-                    />
-                  </span>
-                )}
+            {p.decisionId && <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
+            {p.placeId && p.townName && (
+              <span className="contents" data-testid="card-follow">
+                <FollowTargetButton
+                  targetType="place"
+                  targetId={p.placeId}
+                  name={p.townName}
+                  stateCode={p.stateCode}
+                  label={`Follow ${p.townName}`}
+                  following={followed.has(p.placeId)}
+                  showCount={false}
+                  inRow
+                />
               </span>
             )}
           </div>

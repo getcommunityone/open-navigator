@@ -67,6 +67,7 @@ NULL on a malformed value) and rendered ISO in Python.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any, List, Literal, Optional
 
 import asyncpg
@@ -123,7 +124,8 @@ class MeetingCard(HeadlineFields):
     # The id of the meeting's place in `public.jurisdictions` (#5479): what `/jurisdiction/{id}` and a follow use.
     # Served only when that table holds the place and the card's own state and place name agree with it; else null.
     jurisdiction_id: Optional[str] = None
-    # That place's own name, for a Follow button: it says what is followed, which may not be the card's wording.
+    # That place's name as a follow of it is listed, for a Follow button: it says what is followed, which may not be
+    # the card's wording.
     jurisdiction_place_name: Optional[str] = None
     date: Optional[str] = None              # meeting_date coerced to ISO yyyy-mm-dd
     decision_count: int = 0
@@ -691,19 +693,49 @@ async def _add_lead_decisions(conn: Any, cards: list[MeetingCard]) -> None:
 
 
 _PLACE_SQL = """
-    SELECT jurisdiction_id, name, state_code
+    SELECT jurisdiction_id, name, display_name, state_code
     FROM jurisdictions
     WHERE jurisdiction_id = ANY($1::text[])
 """
 
 
-_PLACE_KIND_RE = re.compile(r"\s+(city|town|village|borough|township|municipality|cdp|county)$")
+# A Census-style record adds the legal class in lower case ("Bedford town", "Garden City city"); a capital letter is
+# part of the name ("Kansas City"). Only the lower-case word comes off. "County" and "Township" never do: a county or
+# township is another government than the city of the same name.
+_CLASS_WORD_RE = re.compile(r"\s+(city|town|village|borough|municipality|CDP)$")
+_CLASS_OF_RE = re.compile(r"^(city|town|village|borough) of\s+", re.IGNORECASE)
+_COUNTY_OF_RE = re.compile(r"^county of\s+", re.IGNORECASE)
+_SHORT_WORDS = {"st": "saint", "st.": "saint", "ft": "fort", "ft.": "fort", "mt": "mount", "mt.": "mount"}
+
+
+def _plain_name(name: str) -> str:
+    """A name for comparing: lower case, accents dropped, spaces squeezed, "St." read as "Saint"."""
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return " ".join(_SHORT_WORDS.get(word, word) for word in text.split())
 
 
 def _name_forms(name: Optional[str]) -> set[str]:
-    """A place name in lower case, with and without one trailing kind word ("Garden City city" and "Garden City")."""
-    plain = " ".join((name or "").lower().split())
-    return {plain, _PLACE_KIND_RE.sub("", plain)} - {""}
+    """The ways one place name may be written: as given, and without a Census class word or a leading "City of".
+
+    "Garden City city" and "City of Garden City" are both also "garden city". A name with no capital letter can't
+    show which word is the class, so nothing comes off it.
+    """
+    raw = " ".join((name or "").split())
+    if not raw:
+        return set()
+    forms = {_plain_name(raw)}
+    if raw != raw.lower():
+        forms.add(_plain_name(_CLASS_WORD_RE.sub("", raw)))
+    forms.add(_plain_name(_CLASS_OF_RE.sub("", raw)))
+    if _COUNTY_OF_RE.match(raw):
+        forms.add(_plain_name(_COUNTY_OF_RE.sub("", raw) + " county"))
+    return forms - {""}
+
+
+def _place_forms(place: Any) -> set[str]:
+    """Every way the place's own row names it: its name, its display name, and that name before a bracket."""
+    shown = place["display_name"] or ""
+    return _name_forms(place["name"]) | _name_forms(shown) | _name_forms(shown.split(" (")[0])
 
 
 async def _vouch_places(conn: Any, cards: list[MeetingCard]) -> None:
@@ -711,19 +743,20 @@ async def _vouch_places(conn: Any, cards: list[MeetingCard]) -> None:
 
     A reader follows a place by this id, so it is served only when ``public.jurisdictions`` holds the place and the
     card does not say otherwise: where the card has a state, the place is in it (a meeting linked to a town of the same
-    name in another state loses its id), and where the card names a place, the name is the place's (a "South
-    Burlington" meeting linked to Burlington loses its id). The id is the record's own, never found by a name; the
-    names only take an id away. ``jurisdiction_place_name`` is the place's own name, for the button.
+    name in another state loses its id), and where the card names a government, or failing that a city, the name is
+    the place's (a "South Burlington" meeting linked to Burlington loses its id, and so does a "Jackson County" meeting
+    linked to the city of Jackson). The id is the record's own, never found by a name; the names only take an id
+    away. ``jurisdiction_place_name`` is the name a follow of the place is listed under (``api/routes/follows.py``).
     """
     ids = sorted({c.jurisdiction_id for c in cards if c.jurisdiction_id})
     places = {r["jurisdiction_id"]: r for r in await conn.fetch(_PLACE_SQL, ids)} if ids else {}
     for card in cards:
         place = places.get(card.jurisdiction_id) if card.jurisdiction_id else None
-        name = (place["name"] or "").strip() if place else ""
+        name = ((place["display_name"] or place["name"] or "") if place else "").strip()
         state = (place["state_code"] or "").upper() if place else ""
-        card_names = _name_forms(card.city) | _name_forms(card.jurisdiction)
+        card_names = _name_forms(card.jurisdiction) or _name_forms(card.city)
         other_state = bool(card.state_code) and state != card.state_code.upper()
-        other_name = bool(card_names) and not (card_names & _name_forms(name))
+        other_name = bool(card_names) and not (card_names & _place_forms(place)) if place else False
         if not name or other_state or other_name:
             card.jurisdiction_id = None
             continue

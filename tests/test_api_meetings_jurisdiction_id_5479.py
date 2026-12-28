@@ -115,23 +115,75 @@ def test_a_card_that_names_another_town_is_not_served(get) -> None:  # noqa: F81
 @pytest.mark.parametrize(
     ("card", "place"),
     [
-        ("Garden City city", "Garden City"),  # the Census kind word on the card
+        ("Garden City city", "Garden City"),  # the Census class word on the card
         ("Winthrop Town city", "Winthrop Town"),
         ("Tuscaloosa", "Tuscaloosa city"),  # or on the place
+        ("Sahuarita town", "Sahuarita city"),  # the legal class varies by state: one place either way
         ("Pickens County", "Pickens County"),
         ("  tuscaloosa ", "Tuscaloosa"),
+        ("City of Tuscaloosa", "Tuscaloosa"),
+        ("County of Marin", "Marin County"),
+        ("St. Louis", "Saint Louis city"),
+        ("Cañon City", "Canon City"),
     ],
 )
-def test_the_same_place_under_a_kind_word_is_served(get, card, place) -> None:  # noqa: F811
+def test_the_same_place_under_another_wording_is_served(get, card, place) -> None:  # noqa: F811
     row = _analyzed(jurisdiction_name=card, city=None, jurisdiction_id=PLACE)
     item = get(_Conn(rows=[row], total=1, places=[{**AL_PLACE, "name": place}])).json()["items"][0]
     assert item["jurisdiction_id"] == PLACE and item["jurisdiction_place_name"] == place
 
 
-def test_either_of_the_cards_two_names_may_be_the_places(get) -> None:  # noqa: F811
+@pytest.mark.parametrize(
+    ("card", "place"),
+    [
+        ("Jackson County", "Jackson"),  # a county meeting linked to the city of the same name
+        ("Jackson", "Jackson County"),  # and the reverse
+        ("Burlington Township", "Burlington city"),
+        ("Kansas", "Kansas City"),  # "City" with a capital is part of the name
+        ("Jefferson City", "Jefferson"),
+        ("kansas city", "Kansas"),  # no capital letter: can't tell which word is the class, so nothing comes off
+    ],
+)
+def test_another_government_of_the_same_name_is_not_served(get, card, place) -> None:  # noqa: F811
+    row = _analyzed(jurisdiction_name=card, city=None, jurisdiction_id=PLACE)
+    item = get(_Conn(rows=[row], total=1, places=[{**AL_PLACE, "name": place}])).json()["items"][0]
+    assert item["jurisdiction_id"] is None and item["jurisdiction_place_name"] is None
+
+
+def test_the_governments_name_decides_when_the_card_has_one(get) -> None:  # noqa: F811
+    """A county's meeting held in its seat city, linked to the city: the government named is the county, so no id."""
     row = _analyzed(jurisdiction_name="Tuscaloosa County", city="Tuscaloosa", jurisdiction_id=PLACE)
     item = get(_Conn(rows=[row], total=1, places=[AL_PLACE])).json()["items"][0]
-    assert item["jurisdiction_id"] == PLACE
+    assert item["jurisdiction_id"] is None and item["jurisdiction_place_name"] is None
+
+
+def test_the_city_is_checked_when_the_card_names_no_government(get) -> None:  # noqa: F811
+    served = _analyzed(jurisdiction_name=None, city="Tuscaloosa", jurisdiction_id=PLACE)
+    assert get(_Conn(rows=[served], total=1, places=[AL_PLACE])).json()["items"][0]["jurisdiction_id"] == PLACE
+    other = _analyzed(jurisdiction_name=None, city="Northport", jurisdiction_id=PLACE)
+    assert get(_Conn(rows=[other], total=1, places=[AL_PLACE])).json()["items"][0]["jurisdiction_id"] is None
+
+
+def test_the_button_gets_the_name_a_follow_is_listed_under(get) -> None:  # noqa: F811
+    """`api/routes/follows.py` lists a followed place by its display name when it has one; the card says the same."""
+    place = {
+        "jurisdiction_id": "louisville_2148006",
+        "name": "Louisville/Jefferson County metro government (balance)",
+        "display_name": "Louisville (Louisville Metro and Jefferson County)",
+        "state_code": "KY",
+    }
+    row = _analyzed(jurisdiction_name="Louisville", city=None, state_code="KY", jurisdiction_id="louisville_2148006")
+    item = get(_Conn(rows=[row], total=1, places=[place])).json()["items"][0]
+    assert item["jurisdiction_id"] == "louisville_2148006"
+    assert item["jurisdiction_place_name"] == "Louisville (Louisville Metro and Jefferson County)"
+
+
+def test_only_the_ids_on_the_page_are_asked_for(get) -> None:  # noqa: F811
+    """The stand-in place table holds two places; a page with one of them is vouched from that one row."""
+    other = {"jurisdiction_id": "northport_0155200", "name": "Northport", "state_code": "AL"}
+    row = _analyzed(jurisdiction_name="Northport", city=None, jurisdiction_id=PLACE)
+    item = get(_Conn(rows=[row], total=1, places=[other, AL_PLACE])).json()["items"][0]
+    assert item["jurisdiction_id"] is None  # Tuscaloosa's row is the one read, and the card says Northport
 
 
 def test_the_list_is_served_without_ids_when_the_place_check_fails(get) -> None:  # noqa: F811

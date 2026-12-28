@@ -49,18 +49,23 @@ describe('a Home card whose record names its town', () => {
     expect(html).toContain('>Follow Testville<')
   })
 
-  it('follows the record’s own place, with no count and no email line, so a card asks the server nothing', () => {
+  it('follows the record’s own place, with no count, and leaves the email line on: following turns the weekly email on', () => {
     const html = draw(post)
     expect(html).toContain('data-target="place:testville_0100001"')
     expect(html).toContain('data-following="false"')
     expect(html).toContain('data-count="false"')
-    expect(html).toContain('data-email="false"')
+    // The button's own line says so before the click; a card never turns it off.
+    expect(html).not.toContain('data-email="false"')
   })
 
-  it('puts the button in the card’s own row, so the sign-in prompt opens under the row and no button moves', () => {
+  it('puts the button’s parts in the card’s own row, so the sign-in prompt opens under the buttons and none moves', () => {
     const html = draw(post)
     expect(html).toContain('data-in-row="true"')
     expect(html).toContain('<span class="contents" data-testid="card-follow">')
+    // Save and Follow are items of the row itself, not of a group the prompt would widen.
+    const row = html.slice(html.indexOf('data-testid="card-row"'))
+    expect(row.indexOf('aria-label="Save: Test decision"')).toBeLessThan(row.indexOf('data-testid="card-follow"'))
+    expect(html).toMatch(/<div class="[^"]*flex-wrap[^"]*justify-end[^"]*" data-testid="card-row"><span class="mr-auto /)
   })
 
   it('knows a town the reader already follows from the page’s own list', () => {

@@ -35,7 +35,7 @@ vi.mock('../lib/analytics', () => ({
   track: (name: string, params: unknown) => ga.events.push({ name, params }),
 }))
 
-import FollowTargetButton, { followClickAction, followerLabel, SignInToFollow } from './FollowTargetButton'
+import FollowTargetButton, { followClickAction, followerLabel, SignInToFollow, WEEKLY_EMAIL_SHORT } from './FollowTargetButton'
 import { followKeys, followTarget, reportSubscribe, unfollowTarget, type FollowState } from '../lib/follows'
 import { toPeople } from '../pages/PeopleFinder'
 
@@ -71,9 +71,28 @@ describe('FollowTargetButton states', () => {
 
   it('in a caller’s row, leaves the layout to that row; anywhere else it keeps its own (#5479)', () => {
     const inRow = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" inRow />)
-    expect(inRow).toContain('<div class="contents" data-testid="follow-target">')
+    expect(inRow).toContain('<div class="contents" data-testid="follow-target"><div class="contents">')
     const alone = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" />)
-    expect(alone).toContain('<div class="inline-flex flex-col items-start gap-2" data-testid="follow-target">')
+    expect(alone).toContain('<div class="inline-flex flex-col items-start gap-2" data-testid="follow-target"><div class="inline-flex items-center gap-3">')
+  })
+
+  it('in a row, says before the click that following turns on the weekly email, in the short words (#5479)', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Follow Testville" showCount={false} inRow />)
+    expect(WEEKLY_EMAIL_SHORT).toBe('Turns on its weekly email')
+    expect(html).toContain(`data-testid="follow-email-promise">${WEEKLY_EMAIL_SHORT}</span>`)
+    // The button is described by that line, so a screen reader hears it with the button.
+    expect(html).toContain('aria-describedby="follow-email-test_place_al"'.replace('follow-email-', 'follow-email-place-'))
+    expect(html).toContain('id="follow-email-place-test_place_al"')
+  })
+
+  it('in a row, a followed place shows no email line and no switch: the place’s page and Settings hold the switch', () => {
+    auth.value = { ...auth.value, isAuthenticated: true }
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" following showCount={false} inRow />)
+    expect(html).toContain('>Following<')
+    expect(html).not.toContain('follow-email-promise')
+    expect(html).not.toContain('weekly-email-switch')
+    // And it asked the server nothing: the page's list said it is followed.
+    expect(calls.list).toEqual([])
   })
 
   it('shows the real count from the server to a signed-in reader', () => {
