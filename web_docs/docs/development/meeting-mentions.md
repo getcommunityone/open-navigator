@@ -163,7 +163,8 @@ Not covered: the source transcripts themselves (bronze and `event_documents`) st
 
 `python -m ingestion.geocode.backfill_places --places mentions` geocodes businesses, public buildings and other spots:
 street addresses through Census, the rest through Nominatim (at most 500 a night, one a second). A Nominatim hit with no
-street is a town or region and is dropped. `meeting_place_tract` takes the tract of the block group holding the point,
+street is a town or region and is dropped. Places are looked up newest first, so a capped night takes the latest
+meetings. When the VPN cuts the connection to Census, the request is retried once from the home line. `meeting_place_tract` takes the tract of the block group holding the point,
 in the meeting's own state. No match means no tract; a city center is never used.
 
 ### Served
