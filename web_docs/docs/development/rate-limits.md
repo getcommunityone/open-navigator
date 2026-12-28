@@ -182,7 +182,7 @@ reads only served tables, and its answer is the same for every visitor until the
 |---|---|
 | `/api/legislation` | the list and `/facets` |
 | `/api/benchmark/` | `/{metric}` |
-| `/api/editions` | the list and `/{jurisdiction_id}/{week_start}` |
+| `/api/editions` | the list, `/sample` and `/{jurisdiction_id}/{week_start}` |
 | `/api/officials/` | `/contacts`, `/county-contacts` |
 | `/api/local-finance` | the summary, `/property-tax-rate`, `/sales-tax-rate`, `/combined` |
 | `/api/organizations/` | `/{master_org_id}` and its `/funding` |

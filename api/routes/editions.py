@@ -1,4 +1,5 @@
-"""Weekly editions (#3514): ``GET /api/editions`` and ``GET /api/editions/{jurisdiction_id}/{week_start}``.
+"""Weekly editions (#3514): ``GET /api/editions``, ``GET /api/editions/{jurisdiction_id}/{week_start}`` and
+``GET /api/editions/sample`` (#5489).
 
 Our Town Weekly (#4213), one edition per government per week, read from the served dbt models ``weekly_edition`` and
 ``weekly_edition_item`` (#3511; design: web_docs/docs/development/weekly-edition-design.md). Every line is copied from a
@@ -29,6 +30,7 @@ tracer = trace.get_tracer(__name__)
 
 NO_EDITIONS_REASON = "no editions yet for this place"
 NO_PLACE_REASON = "no place matches this state and city"
+NO_SAMPLE_REASON = "no editions yet"
 SECTIONS = ("decisions", "meetings", "topics", "next_week", "analysed_since")
 
 
@@ -58,6 +60,14 @@ class EditionListResponse(BaseModel):
     edition_kind: Literal["place", "county_rollup"] | None = Field(None, description="place, or county_rollup for a county.")
     editions: list[EditionSummary] = Field(..., description="Newest first; empty when the place has none.")
     reason: str | None = Field(None, description="Why `editions` is empty; null when it isn't.")
+
+
+class EditionSampleResponse(BaseModel):
+    jurisdiction_id: str | None = Field(None, description="The sample edition's place; null when we hold no edition.")
+    display_name: str | None = Field(None, description="The place and its state, e.g. 'Sherborn, Massachusetts'.")
+    week_start: str | None = Field(None, description="Monday of the sample edition's week, ISO date (yyyy-mm-dd).")
+    week_end: str | None = Field(None, description="Sunday of that week, ISO date.")
+    reason: str | None = Field(None, description="Why there is no sample; null when there is one.")
 
 
 class EditionLine(BaseModel):
@@ -297,6 +307,19 @@ EDITION_NO_ITEMS_SQL = (
     "FROM weekly_edition e WHERE e.jurisdiction_id = $1 AND e.week_start = $2"
 )
 
+# One real edition for a reader who hasn't chosen a place (#5489). Among place editions of the four newest weeks that
+# recorded a meeting: the most decisions, then the newer week, then the most meetings, then the place id. The counts
+# only order the rows; they aren't served, because the edition's own page counts late meetings too (LIST_SQL).
+SAMPLE_SQL = (
+    "SELECT e.jurisdiction_id, e.display_name, e.week_start "
+    "FROM weekly_edition e "
+    "WHERE e.edition_kind = 'place' AND NOT e.is_quiet "
+    "AND e.week_start >= (SELECT max(w.week_start) FROM weekly_edition w WHERE w.edition_kind = 'place') - 21 "
+    "ORDER BY e.decision_count DESC, e.week_start DESC, e.meeting_count DESC, e.jurisdiction_id "
+    "LIMIT 1"
+)
+
+
 async def fetch_edition_list(conn: Any, jurisdiction_id: str) -> list[Any]:
     """Read a place's edition summaries, falling back if ``weekly_edition_item`` isn't built yet (#5338)."""
     try:
@@ -414,6 +437,41 @@ async def list_editions(
         display_name=rows[0]["display_name"],
         edition_kind=rows[0]["edition_kind"],
         editions=[summary_from_row(r) for r in [*live, *rows]],
+    )
+
+
+@router.get("/sample", response_model=EditionSampleResponse)
+async def sample_edition() -> EditionSampleResponse:
+    """
+    One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
+    the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among place editions
+    of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week,
+    then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+
+    Example:
+        GET /api/editions/sample
+    """
+    with tracer.start_as_current_span("editions.sample") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow(SAMPLE_SQL)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("editions: weekly_edition isn't here yet ({})", e)
+            return EditionSampleResponse(reason=NO_SAMPLE_REASON)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("editions sample error: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load the sample edition")
+        if row is None:
+            return EditionSampleResponse(reason=NO_SAMPLE_REASON)
+        span.set_attribute("editions.jurisdiction_id", row["jurisdiction_id"])
+    week = row["week_start"]
+    return EditionSampleResponse(
+        jurisdiction_id=row["jurisdiction_id"],
+        display_name=row["display_name"],
+        week_start=week.isoformat(),
+        week_end=(week + timedelta(days=6)).isoformat(),
     )
 
 

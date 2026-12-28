@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchEditionList } from '../../api/editions'
+import { fetchEditionList, fetchEditionSample, type EditionSample } from '../../api/editions'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
@@ -120,6 +120,8 @@ const HERO_CSS = `
 .home-hero .hh-weekly-btn { min-height: 46px; padding: 0 18px; border: 1.5px solid #5eead4; border-radius: 10px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .home-hero .hh-weekly-btn:hover { background: #115e59; }
 .home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+.home-hero .hh-sample { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.home-hero .hh-sample:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .home-hero .hh-note { margin: 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
 .home-hero .hh-weekly.hh-panel { display: flex; margin-top: 14px; }
 .home-hero .hh-byname { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: #115e59; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
@@ -152,6 +154,19 @@ export function heroZipProblem(phase: TownPhase, zip: string): string | null {
   return townProblem(phase, true)
 }
 
+/**
+ * Where "See a sample" goes and what it says (#5489): a real edition's own page, named by its place. Null until the API
+ * has named one, so no link is drawn while it loads, when the load fails, or when we hold no edition.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function weeklySample(sample: EditionSample | undefined): { to: string; label: string } | null {
+  if (!sample?.jurisdiction_id || !sample.week_start) return null
+  return {
+    to: `/this-week/${encodeURIComponent(sample.jurisdiction_id)}/${encodeURIComponent(sample.week_start)}`,
+    label: sample.display_name ? `See a sample: ${sample.display_name}` : 'See a sample',
+  }
+}
+
 /** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
 function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
   // The edition link shows only for a place that has an edition to open. The key is the town page's, so it is one request.
@@ -162,7 +177,16 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
     staleTime: 10 * 60_000,
     retry: 1,
   })
+  // A reader with no town can see what the email is before choosing one: a real edition, picked by the API's rule.
+  const sample = useQuery({
+    queryKey: ['editions', 'sample'],
+    queryFn: fetchEditionSample,
+    enabled: !town,
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
   if (!town) {
+    const example = weeklySample(sample.data)
     return (
       <div id="town" className="hh-weekly" data-testid="home-weekly">
         <button
@@ -173,6 +197,11 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
         >
           {WEEKLY_NO_TOWN}
         </button>
+        {example && (
+          <Link to={example.to} className="hh-sample" data-testid="home-weekly-sample">
+            {example.label}
+          </Link>
+        )}
         <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
       </div>
     )

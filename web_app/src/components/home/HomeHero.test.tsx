@@ -27,12 +27,13 @@ vi.mock('./FindMyTown', async (actual) => ({
 }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
-import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, WEEKLY_NO_TOWN } from './HomeHero'
+import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, weeklySample, WEEKLY_NO_TOWN } from './HomeHero'
 
 type Props = Parameters<typeof HomeHero>[0]
 /** `editions`: how many weekly editions the town's list holds, already loaded; undefined while it loads. */
-const draw = (props: Props, editions?: number) => {
+const draw = (props: Props, editions?: number, sample?: unknown) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (sample !== undefined) qc.setQueryData(['editions', 'sample'], sample)
   if (editions !== undefined) {
     for (const id of ['testville_0100001', 'testtown_0100002']) {
       qc.setQueryData(['editions', 'list', id], { editions: Array.from({ length: editions }, (_, i) => ({ week_start: `2026-12-0${i + 1}` })) })
@@ -97,6 +98,45 @@ describe('the top of home with no town chosen', () => {
 
   it('keeps the #town anchor, on the weekly email block', () => {
     expect(html).toMatch(/<div id="town"[^>]*data-testid="home-weekly"/)
+  })
+})
+
+describe('"See a sample" beside the weekly email button (#5489)', () => {
+  // A stand-in for the API's answer: a test place, not a served one.
+  const answer = { jurisdiction_id: 'testville_0100001', display_name: 'Testville, Alabama', week_start: '2026-12-07', week_end: '2026-12-13', reason: null }
+  const none = { jurisdiction_id: null, display_name: null, week_start: null, week_end: null, reason: 'no editions yet' }
+
+  it('opens that edition’s own page and names the place it is from', () => {
+    const html = draw({ town: null }, undefined, answer)
+    expect(html).toMatch(/<a[^>]*href="\/this-week\/testville_0100001\/2026-12-07"[^>]*>See a sample: Testville, Alabama<\/a>/)
+    expect(html).toContain('data-testid="home-weekly-sample"')
+    // After the button, before the note: the button stays the first action.
+    expect(html.indexOf('home-weekly-pick-town')).toBeLessThan(html.indexOf('home-weekly-sample'))
+    expect(html.indexOf('home-weekly-sample')).toBeLessThan(html.indexOf('Choose your town first.'))
+  })
+
+  it('is not drawn while the answer loads, or when we hold no edition', () => {
+    expect(draw({ town: null })).not.toContain('home-weekly-sample')
+    expect(draw({ town: null }, undefined, none)).not.toContain('home-weekly-sample')
+    expect(draw({ town: null }, undefined, none)).not.toContain('See a sample')
+  })
+
+  it('is not drawn for a reader with a town: they get their own town’s edition', () => {
+    const html = draw({ town }, 2, answer)
+    expect(html).not.toContain('home-weekly-sample')
+    expect(html).toContain('data-testid="home-weekly-edition"')
+  })
+
+  it('needs a place and a week: half an answer is no link', () => {
+    expect(weeklySample(undefined)).toBeNull()
+    expect(weeklySample(none)).toBeNull()
+    expect(weeklySample({ ...answer, week_start: null })).toBeNull()
+    expect(weeklySample({ ...answer, jurisdiction_id: null })).toBeNull()
+  })
+
+  it('says only "See a sample" when the record has no name for the place', () => {
+    expect(weeklySample({ ...answer, display_name: null })).toEqual({ to: '/this-week/testville_0100001/2026-12-07', label: 'See a sample' })
+    expect(weeklySample(answer)).toEqual({ to: '/this-week/testville_0100001/2026-12-07', label: 'See a sample: Testville, Alabama' })
   })
 })
 

@@ -171,6 +171,9 @@ The weekly email is a button in the band at the top of home
 
 - With no town chosen it reads **Get your town's weekly email** and opens the town picker. It never asks for an email
   address before a town is known.
+  Beside it, **See a sample: [place]** opens one real edition, so a reader can see what the email is before choosing a
+  town ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). The link names the place it is from.
+  It isn't shown when we have no edition to open.
 - With a town it reads **Get [town]'s weekly email** and is the same `NewsletterSignup` as the town page: no email field
   until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line. **See this
   week's edition** opens the town's latest edition.

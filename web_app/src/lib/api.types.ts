@@ -3005,6 +3005,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sample Edition
+         * @description One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
+         *     the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among place editions
+         *     of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week,
+         *     then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+         *
+         *     Example:
+         *         GET /api/editions/sample
+         */
+        get: operations["sample_edition_api_editions_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions/{jurisdiction_id}/{week_start}": {
         parameters: {
             query?: never;
@@ -12477,6 +12503,34 @@ export interface components {
              * @description Why `editions` is empty; null when it isn't.
              */
             reason?: string | null;
+        };
+        /** EditionSampleResponse */
+        EditionSampleResponse: {
+            /**
+             * Display Name
+             * @description The place and its state, e.g. 'Sherborn, Massachusetts'.
+             */
+            display_name?: string | null;
+            /**
+             * Jurisdiction Id
+             * @description The sample edition's place; null when we hold no edition.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Reason
+             * @description Why there is no sample; null when there is one.
+             */
+            reason?: string | null;
+            /**
+             * Week End
+             * @description Sunday of that week, ISO date.
+             */
+            week_end?: string | null;
+            /**
+             * Week Start
+             * @description Monday of the sample edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start?: string | null;
         };
         /** EditionSections */
         EditionSections: {
@@ -30690,6 +30744,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_edition_api_editions_sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionSampleResponse"];
                 };
             };
         };

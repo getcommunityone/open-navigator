@@ -310,3 +310,55 @@ def test_a_week_with_neither_edition_nor_live_lines_is_404(monkeypatch) -> None:
 def test_live_lines_sql_reads_the_live_table() -> None:
     assert "FROM weekly_edition_live_item i" in ed.LIVE_LINES_SQL
     assert "weekly_edition_live_item_id AS weekly_edition_item_id" in ed.LIVE_LINES_SQL
+
+
+# ── GET /api/editions/sample (#5489) ─────────────────────────────────────────────────────────────────────────────────
+
+
+def test_sample_names_one_real_edition_and_its_week(monkeypatch) -> None:
+    row = {"jurisdiction_id": "sherborn_2501761380", "display_name": "Sherborn, Massachusetts", "week_start": date(2026, 11, 30)}
+    conn = FakeConn(edition=row)
+    r = _get(monkeypatch, conn, "/api/editions/sample")
+    assert r.status_code == 200
+    assert r.json() == {
+        "jurisdiction_id": "sherborn_2501761380", "display_name": "Sherborn, Massachusetts",
+        "week_start": "2026-11-30", "week_end": "2026-12-06", "reason": None,
+    }
+    assert conn.calls == [(ed.SAMPLE_SQL, ())]
+
+
+def test_sample_with_no_edition_is_200_with_a_reason_and_nothing_made_up(monkeypatch) -> None:
+    r = _get(monkeypatch, FakeConn(edition=None), "/api/editions/sample")
+    assert r.status_code == 200
+    assert r.json() == {
+        "jurisdiction_id": None, "display_name": None, "week_start": None, "week_end": None, "reason": "no editions yet",
+    }
+
+
+def test_sample_before_the_table_exists_is_the_same_empty_answer(monkeypatch) -> None:
+    class NoTable(FakeConn):
+        async def fetchrow(self, sql, *a):
+            raise ed.asyncpg.exceptions.UndefinedTableError("relation weekly_edition does not exist")
+
+    r = _get(monkeypatch, NoTable(), "/api/editions/sample")
+    assert r.status_code == 200 and r.json()["reason"] == "no editions yet" and r.json()["jurisdiction_id"] is None
+
+
+def test_sample_rule_is_fixed_in_the_query() -> None:
+    """The pick is a rule a reader can check, not a choice: place editions that recorded a meeting, the four newest
+    weeks, most decisions first, then the newer week, the most meetings and the place id."""
+    sql = ed.SAMPLE_SQL
+    assert "FROM weekly_edition e" in sql
+    assert "e.edition_kind = 'place' AND NOT e.is_quiet" in sql
+    assert "max(w.week_start)" in sql and ") - 21" in sql
+    assert "ORDER BY e.decision_count DESC, e.week_start DESC, e.meeting_count DESC, e.jurisdiction_id LIMIT 1" in sql
+    # The counts order the rows and are not served: the edition's own page counts late meetings too.
+    assert "count" not in sql.split("FROM")[0]
+
+
+def test_sample_is_not_read_as_a_place_and_a_week(monkeypatch) -> None:
+    """/sample has one segment, so it can't be taken for /{jurisdiction_id}/{week_start}; the place lookup isn't asked."""
+    conn = FakeConn(edition=None)
+    _get(monkeypatch, conn, "/api/editions/sample")
+    assert conn.place_calls == []
+
