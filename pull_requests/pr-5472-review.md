@@ -5,7 +5,7 @@ title: "feat(reels): serve decision clips from /api/reels and switch the Reels p
 author: jcbowyer
 reviewed_at: 2026-12-28
 reviewer: github-actions
-head_sha: 897873a682091ea31927de8bf8f0772a34b40924
+head_sha: 64e5d3b2effa3b089789b6001c08a51365edc86d
 verdict: approve
 ---
 
@@ -24,12 +24,14 @@ Automated review (#648) for PR #5472 on `feat/5432-reels-clips-endpoint`. Heuris
 - `dbt_project/contracts/decision_clip.odcs.yaml`
 - `dbt_project/contracts/decision_clip_topic.odcs.yaml`
 - `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
+- `dbt_project/macros/decision_clip_minor_filters.sql`
 - `dbt_project/macros/publish_public_serving.sql`
 - `dbt_project/models/marts/_schema_decision_clip.yml`
 - `dbt_project/models/marts/decision_clip.sql`
 - `dbt_project/models/marts/decision_clip_topic.sql`
 - `dbt_project/tests/assert_decision_clip_is_safe_to_play_5432.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-5472-review.md`
 - `tests/test_api_reels_5432.py`
 - `web_app/src/api/reels.ts`
 - `web_app/src/components/reels/ReelStage.tsx`
@@ -46,7 +48,7 @@ Automated review (#648) for PR #5472 on `feat/5432-reels-clips-endpoint`. Heuris
 
 ## CI Status
 
-See the PR checks on `897873a68209`.
+See the PR checks on `64e5d3b2effa`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
