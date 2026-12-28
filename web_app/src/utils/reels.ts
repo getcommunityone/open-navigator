@@ -76,6 +76,15 @@ export function interleave(lists: readonly (readonly Reel[])[]): Reel[] {
   return out
 }
 
+/**
+ * The clips Reels plays, in order: skipped ones left out, and a clip the reader opened by its link first. The linked clip
+ * is kept even if it was skipped earlier in the visit: they asked for it (#5487).
+ */
+export function shownReels(reels: readonly Reel[], skipped: readonly string[], linked: string | null): Reel[] {
+  const kept = reels.filter((r) => r.id === linked || !skipped.includes(r.id))
+  return linked ? [...kept.filter((r) => r.id === linked), ...kept.filter((r) => r.id !== linked)] : kept
+}
+
 /** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
 export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
   return offset + limit < total ? offset + limit : undefined

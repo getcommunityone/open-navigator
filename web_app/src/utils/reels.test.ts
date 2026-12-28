@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, nextOffset, reelFromClip, swipeAction, voteTally } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, nextOffset, reelFromClip, shownReels, swipeAction, voteTally } from './reels'
 
 const clip: ReelClip = {
   event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
@@ -93,5 +93,24 @@ describe('why there is no clip', () => {
 describe('swipes', () => {
   it('right follows, left skips, up and down move, a nudge does nothing', () => {
     expect([swipeAction(120, 0), swipeAction(-120, 0), swipeAction(0, -120), swipeAction(0, 120), swipeAction(20, 20)]).toEqual(['follow', 'skip', 'next', 'previous', null])
+  })
+})
+
+describe('the clips Reels plays', () => {
+  const list = ['a', 'b', 'c'].map((id) => ({ ...reelFromClip(clip)!, id }))
+  const ids = (skipped: string[], linked: string | null) => shownReels(list, skipped, linked).map((r) => r.id)
+
+  it('leaves out the skipped ones and keeps the order', () => {
+    expect(ids([], null)).toEqual(['a', 'b', 'c'])
+    expect(ids(['b'], null)).toEqual(['a', 'c'])
+  })
+  it('puts a clip opened by its link first', () => {
+    expect(ids([], 'c')).toEqual(['c', 'a', 'b'])
+  })
+  it('plays a linked clip even if it was skipped earlier, and still leaves out the other skipped ones (#5487)', () => {
+    expect(ids(['c', 'a'], 'c')).toEqual(['c', 'b'])
+  })
+  it('changes nothing for a link to a clip that is not loaded', () => {
+    expect(ids(['b'], 'zzz')).toEqual(['a', 'c'])
   })
 })
