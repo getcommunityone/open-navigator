@@ -23,7 +23,7 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import HomeAbout from '../components/home/HomeAbout'
 import NeutralLineNote from '../components/NeutralLineNote'
 import SearchSection from '../components/search/SearchSection'
-import HomeHero, { homeTown } from '../components/home/HomeHero'
+import HomeHero, { heroSearchPlace, homeTown } from '../components/home/HomeHero'
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
 import { FollowedTopics, MapsCard, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
@@ -140,7 +140,12 @@ export default function HomeV9() {
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
       {/* The band: the question, the one search box (the header has none on this page) and the town's weekly email. */}
-      <HomeHero town={town} record={townRecord.data} place={town ? townSearchPlace(town, townRecord.data) : {}} />
+      <HomeHero
+        town={town}
+        record={townRecord.data}
+        recordPending={Boolean(town) && townRecord.isPending}
+        place={heroSearchPlace(urlParams, location, town, townRecord.data)}
+      />
       <div className="v9-feed">
         <aside className="v9-left" aria-label="Your place and follows">
           <YourPlace town={town} reader={reader} />

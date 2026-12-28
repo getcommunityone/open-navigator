@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { LocationData } from '../../contexts/LocationContext'
 import { usePlacePick } from '../../hooks/usePlacePick'
@@ -36,6 +36,33 @@ export type TownPhase =
   | { step: 'answer'; answer: Exclude<TownAnswer, { kind: 'found' }> }
 
 /**
+ * One lookup, kept apart from React so its rules are tested. The answer is used only while `current()` still holds: a
+ * reader who has left the page, or asked again, is never moved to a town by an answer that came late.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export async function runTownLookup(
+  text: string,
+  on: {
+    current: () => boolean
+    found: (loc: LocationData) => void
+    answer: (answer: Exclude<TownAnswer, { kind: 'found' }>) => void
+    failed: () => void
+  },
+  find: typeof findTown = findTown,
+): Promise<void> {
+  let answer: TownAnswer
+  try {
+    answer = await find(text)
+  } catch {
+    if (on.current()) on.failed()
+    return
+  }
+  if (!on.current()) return
+  if (answer.kind === 'found') on.found(answer.loc)
+  else on.answer(answer)
+}
+
+/**
  * The lookup behind the box, shared with the search box at the top of Home (#5484), so a ZIP typed in either one is
  * answered the same way: one town opens that town's page, and a split ZIP asks which side is home.
  */
@@ -45,27 +72,40 @@ export function useTownFinder() {
   const pickPlace = usePlacePick()
   const [phase, setPhase] = useState<TownPhase>({ step: 'idle' })
   const [answers, setAnswers] = useState<Record<string, string>>({})
+  // Which lookup is the latest, and whether the box is still on the page.
+  const latest = useRef(0)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const open = (loc: LocationData) => {
     track('select_content', { content_type: 'find_my_town', item_id: loc.city ? 'city' : loc.county ? 'county' : 'state' })
     pickPlace(loc)
     navigate(townDoor(loc))
   }
-  /** Looks `text` up. It runs once per press: a second press while it is looking does nothing. */
-  const look = async (text: string) => {
-    if (phase.step === 'looking') return
+  /**
+   * Looks `text` up. It runs once per press: a second press while it is looking does nothing, and the answer says so
+   * (`false`), so a caller never shows the second text beside the first one's answer.
+   */
+  const look = async (text: string): Promise<boolean> => {
+    if (phase.step === 'looking') return false
+    const mine = ++latest.current
     setPhase({ step: 'looking' })
     setAnswers({})
-    try {
-      const answer = await findTown(text)
-      if (answer.kind === 'found') open(answer.loc)
-      else setPhase({ step: 'answer', answer })
-    } catch {
-      setPhase({ step: 'failed' })
-    }
+    await runTownLookup(text, {
+      current: () => mounted.current && mine === latest.current,
+      found: open,
+      answer: (answer) => setPhase({ step: 'answer', answer }),
+      failed: () => setPhase({ step: 'failed' }),
+    })
+    return true
   }
-  /** The reader is typing again, so the last answer no longer fits. */
-  const reset = () => setPhase((p) => (p.step === 'looking' ? p : { step: 'idle' }))
+  /** The reader is typing again, so the last answer no longer fits. A lookup already running is left to finish. */
+  const reset = () => setPhase((p) => (p.step === 'looking' || p.step === 'idle' ? p : { step: 'idle' }))
   /** One answer to a split ZIP's question; the town opens once every question has one. */
   const answer = (lookup: ZipLookup, layer: string, jurisdictionId: string) => {
     const next = { ...answers, [layer]: jurisdictionId }

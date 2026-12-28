@@ -2,15 +2,16 @@
 // The band at the top of home (#5484): the question, one search box and the town's weekly email. Every place is a test stand-in.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const finder = vi.hoisted(() => ({
-  current: { phase: { step: 'idle' } as unknown, answers: {}, look: () => Promise.resolve(), open: () => {}, reset: () => {}, answer: () => {} },
+  current: { phase: { step: 'idle' } as unknown, answers: {}, look: () => Promise.resolve(true), open: () => {}, reset: () => {}, answer: () => {} },
 }))
 
 vi.mock('../HeaderSearch', () => ({
-  default: (p: { variant?: string; placeholder?: string; onZip?: unknown; place: { city?: string } }) => (
-    <form role="search" data-variant={p.variant} data-words={p.placeholder} data-zip={typeof p.onZip} data-city={p.place.city ?? ''} />
+  default: (p: { variant?: string; placeholder?: string; onZip?: unknown; onEdit?: unknown; place: { city?: string; stateCode?: string } }) => (
+    <form role="search" data-variant={p.variant} data-words={p.placeholder} data-zip={typeof p.onZip} data-edit={typeof p.onEdit} data-city={p.place.city ?? ''} data-state={p.place.stateCode ?? ''} />
   ),
 }))
 vi.mock('../NewsletterSignup', () => ({
@@ -26,15 +27,25 @@ vi.mock('./FindMyTown', async (actual) => ({
 }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
-import HomeHero, { HERO_SEARCH_WORDS, possessive, weeklyPlaceId, WEEKLY_NO_TOWN } from './HomeHero'
+import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, WEEKLY_NO_TOWN } from './HomeHero'
 
 type Props = Parameters<typeof HomeHero>[0]
-const draw = (props: Props) =>
-  renderToStaticMarkup(
-    <MemoryRouter>
-      <HomeHero {...props} />
-    </MemoryRouter>,
+/** `editions`: how many weekly editions the town's list holds, already loaded; undefined while it loads. */
+const draw = (props: Props, editions?: number) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (editions !== undefined) {
+    for (const id of ['testville_0100001', 'testtown_0100002']) {
+      qc.setQueryData(['editions', 'list', id], { editions: Array.from({ length: editions }, (_, i) => ({ week_start: `2026-12-0${i + 1}` })) })
+    }
+  }
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <HomeHero {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   ).replace(/<style>[\s\S]*?<\/style>/, '')
+}
 
 const town = { stateCode: 'AL', name: 'Testville', id: 'testville_0100001' }
 
@@ -70,11 +81,18 @@ describe('the top of home with no town chosen', () => {
     expect(html).not.toContain('data-testid="home-weekly-edition"')
   })
 
-  it('shows our own city hall picture with its credit', () => {
+  it('shows our own city hall picture with its credit, and lets the browser choose the file by screen', () => {
     expect(html).toContain('data-story-picture="city-hall"')
-    expect(html).toContain('/story-photos/city-hall-400.webp')
+    expect(html).toContain('srcSet="/story-photos/city-hall-400.webp 400w, /story-photos/city-hall.webp 1344w"')
+    expect(html).toContain('sizes="100vw"')
     expect(html).toContain('AI illustration')
     expect(html).toContain('via Google Gemini')
+    // It says nothing the words don't, and nothing in its layer can take focus.
+    expect(html).toMatch(/<div class="hh-pic" aria-hidden="true"><img [^>]*alt=""/)
+  })
+
+  it('tells the box when the reader edits, so an old ZIP answer is cleared', () => {
+    expect(html).toContain('data-edit="function"')
   })
 
   it('keeps the #town anchor, on the weekly email block', () => {
@@ -84,7 +102,7 @@ describe('the top of home with no town chosen', () => {
 
 describe('the top of home with a town', () => {
   it('names the town on the button, which is the site’s own weekly email sign-up, and links its edition', () => {
-    const html = draw({ town, place: { stateCode: 'AL', city: 'Testville' } })
+    const html = draw({ town, place: { stateCode: 'AL', city: 'Testville' } }, 3)
     expect(html).toContain('data-signup="testville_0100001"')
     expect(html).toContain('>Get Testville’s weekly email</button>')
     expect(html).toContain('data-brief="true"')
@@ -93,6 +111,14 @@ describe('the top of home with a town', () => {
     expect(html).not.toContain('data-testid="home-weekly-pick-town"')
     expect(html).not.toContain('type="email"')
     expect(html).toContain('data-city="Testville"')
+  })
+
+  it('links the edition only for a town that has one: none while the list loads, none for an empty list', () => {
+    expect(draw({ town })).not.toContain('data-testid="home-weekly-edition"')
+    expect(draw({ town }, 0)).not.toContain('data-testid="home-weekly-edition"')
+    expect(draw({ town }, 1)).toContain('data-testid="home-weekly-edition"')
+    // The sign-up doesn't wait for the list.
+    expect(draw({ town })).toContain('data-signup="testville_0100001"')
   })
 
   it('uses the record’s id for a town the address names, when it is a city or a town', () => {
@@ -109,6 +135,12 @@ describe('the top of home with a town', () => {
       expect(html).not.toContain('data-testid="home-weekly-edition"')
       expect(html).toContain('id="town"')
     }
+  })
+
+  it('holds the button’s room while a named town’s record loads, and lets it go once we know there is none', () => {
+    const named = { stateCode: 'AL', name: 'Nowhere' }
+    expect(draw({ town: named, recordPending: true })).toContain('class="hh-town-anchor hh-weekly-wait"')
+    expect(draw({ town: named, record: null })).toContain('class="hh-town-anchor"')
   })
 })
 
@@ -135,11 +167,58 @@ describe('a ZIP typed in the box', () => {
     expect(html).toContain('>Otherton, AL</button>')
   })
 
-  it('says so when a ZIP is not found or the lookup failed', () => {
+  it('gives a way to look a town up by name under every answer: this box searches a typed name', () => {
+    const phases = [
+      { step: 'answer', answer: { kind: 'none' } },
+      { step: 'failed' },
+      { step: 'answer', answer: { kind: 'choose', zip: '00001', choices: [{ label: 'Testville, AL', loc: { state: 'AL', county: '', city: 'Testville' } }] } },
+    ]
+    for (const phase of phases) {
+      finder.current = { ...finder.current, phase }
+      expect(draw({ town: null })).toMatch(/<button type="button" class="hh-byname" data-testid="home-hero-by-name">Find your town by city or county<\/button>/)
+    }
+    finder.current = { ...finder.current, phase: { step: 'looking' } }
+    expect(draw({ town: null })).not.toContain('data-testid="home-hero-by-name"')
+  })
+
+  it('says so when a ZIP is not found or the lookup failed, without telling the reader to type a name here', () => {
     finder.current = { ...finder.current, phase: { step: 'answer', answer: { kind: 'none' } } }
-    expect(draw({ town: null })).toMatch(/role="alert"[^>]*>We couldn’t find that ZIP code\. Try your city and state instead\./)
+    const none = draw({ town: null })
+    expect(none).toMatch(/role="alert"[^>]*>We couldn’t find ZIP code \./)
+    expect(none).not.toContain('Try your city and state instead')
     finder.current = { ...finder.current, phase: { step: 'failed' } }
     expect(draw({ town: null })).toMatch(/role="alert"[^>]*>We couldn’t look that up right now\. Please try again\./)
+  })
+
+  it('names the ZIP that was not found', () => {
+    expect(heroZipProblem({ step: 'answer', answer: { kind: 'none' } }, '99999')).toBe('We couldn’t find ZIP code 99999.')
+    expect(heroZipProblem({ step: 'failed' }, '99999')).toBe('We couldn’t look that up right now. Please try again.')
+    expect(heroZipProblem({ step: 'idle' }, '')).toBeNull()
+    expect(heroZipProblem({ step: 'looking' }, '99999')).toBeNull()
+    expect(heroZipProblem({ step: 'answer', answer: { kind: 'choose', choices: [] } }, '99999')).toBeNull()
+  })
+})
+
+describe('what the box searches', () => {
+  const q = (text: string) => new URLSearchParams(text)
+  it('is the reader’s town, with a county’s number once its record has loaded', () => {
+    expect(heroSearchPlace(q(''), null, town, null)).toEqual({ stateCode: 'AL', city: 'Testville', label: 'Testville, Alabama' })
+    const county = { stateCode: 'AL', name: 'Test County' }
+    expect(heroSearchPlace(q(''), null, county, { jurisdiction_type: 'county', county_geoid: '01001' })).toMatchObject({ countyFips: '01001' })
+  })
+  it('stays in the state the address names, as the header’s box did (filters carry over)', () => {
+    expect(heroSearchPlace(q('state=AL'), null, null, null)).toEqual({ stateCode: 'AL', city: '', label: 'Alabama' })
+  })
+  it('stays in a saved state when no town is saved', () => {
+    expect(heroSearchPlace(q(''), { state: 'GA', city: '', county: '' }, null, null)).toMatchObject({ stateCode: 'GA', city: '' })
+  })
+  it('is the whole country for National, and for a first visit', () => {
+    expect(heroSearchPlace(q('scope=national'), { state: 'GA', city: 'Testville', county: '' }, null, null)).toEqual({})
+    expect(heroSearchPlace(q(''), null, null, null)).toEqual({})
+    expect(heroSearchPlace(q('state=ZZ'), null, null, null)).toEqual({})
+  })
+  it('reaches the box', () => {
+    expect(draw({ town: null, place: heroSearchPlace(q('state=AL'), null, null, null) })).toContain('data-state="AL"')
   })
 })
 

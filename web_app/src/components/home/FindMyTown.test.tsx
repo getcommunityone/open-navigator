@@ -8,10 +8,10 @@ vi.mock('../ZipSplitQuestions', () => ({
   default: (p: { zip: string; questions: { layer: string }[] }) => <div data-split={p.zip} data-layers={p.questions.map((q) => q.layer).join(',')} />,
 }))
 
-import { TownAnswerView, townProblem, type TownPhase, type useTownFinder } from './FindMyTown'
+import { runTownLookup, TownAnswerView, townProblem, type TownPhase, type useTownFinder } from './FindMyTown'
 
 type Finder = ReturnType<typeof useTownFinder>
-const finder = (phase: TownPhase): Finder => ({ phase, answers: {}, look: () => Promise.resolve(), open: () => {}, reset: () => {}, answer: () => {} })
+const finder = (phase: TownPhase): Finder => ({ phase, answers: {}, look: () => Promise.resolve(true), open: () => {}, reset: () => {}, answer: () => {} })
 const draw = (phase: TownPhase) => renderToStaticMarkup(<TownAnswerView id="t" finder={finder(phase)} />)
 const loc = (city: string, county = 'Test County') => ({ state: 'AL', county, city })
 
@@ -65,5 +65,64 @@ describe('the choices a lookup came back with', () => {
     const html = draw({ step: 'answer', answer: { kind: 'ask', zip: '00003', lookup } })
     expect(html).toContain('data-split="00003"')
     expect(html).toContain('data-layers="place"')
+  })
+})
+
+describe('one lookup', () => {
+  const calls = () => {
+    const seen: string[] = []
+    return {
+      seen,
+      on: (current: () => boolean) => ({
+        current,
+        found: (l: { city: string }) => void seen.push(`found:${l.city}`),
+        answer: (a: { kind: string }) => void seen.push(`answer:${a.kind}`),
+        failed: () => void seen.push('failed'),
+      }),
+    }
+  }
+  const yes = () => true
+
+  it('opens the one town a ZIP is in', async () => {
+    const c = calls()
+    await runTownLookup('00001', c.on(yes), async () => ({ kind: 'found', loc: loc('Testville') }))
+    expect(c.seen).toEqual(['found:Testville'])
+  })
+
+  it('hands back choices, a split ZIP’s questions, or nothing found, without opening a town', async () => {
+    for (const kind of ['choose', 'ask', 'none'] as const) {
+      const c = calls()
+      await runTownLookup('00001', c.on(yes), async () => ({ kind, choices: [] }) as never)
+      expect(c.seen).toEqual([`answer:${kind}`])
+    }
+  })
+
+  it('says it failed when the lookup throws', async () => {
+    const c = calls()
+    await runTownLookup('00001', c.on(yes), async () => { throw new Error('down') })
+    expect(c.seen).toEqual(['failed'])
+  })
+
+  it('does nothing with an answer that comes after the reader left or asked again', async () => {
+    // The answer arrives late: by then the box is gone, or a newer lookup has started.
+    let current = true
+    const late = calls()
+    const pending = runTownLookup('00001', late.on(() => current), async () => {
+      await Promise.resolve()
+      return { kind: 'found', loc: loc('Testville') }
+    })
+    current = false
+    await pending
+    expect(late.seen).toEqual([])
+
+    const failedLate = calls()
+    await runTownLookup('00001', failedLate.on(() => false), async () => { throw new Error('down') })
+    expect(failedLate.seen).toEqual([])
+  })
+
+  it('looks up the text it was given', async () => {
+    const asked: string[] = []
+    await runTownLookup('35401', calls().on(yes), async (text) => { asked.push(text); return { kind: 'none' } })
+    expect(asked).toEqual(['35401'])
   })
 })

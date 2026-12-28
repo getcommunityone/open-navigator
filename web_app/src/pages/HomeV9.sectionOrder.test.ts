@@ -9,16 +9,18 @@ const src = readFileSync(new URL('./HomeV9.tsx', import.meta.url), 'utf8')
 describe('home page order', () => {
   it('runs the band, place, followed topics, feed, suggestions, How it works, then Search', () => {
     // Source order is the phone's order.
-    const marks = ['<HomeHero ', '<YourPlace', '<FollowedTopics', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
+    const marks = ['<HomeHero\n', '<YourPlace', '<FollowedTopics', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
     const at = marks.map((m) => src.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
   it('draws the band first and full width, outside the columns, the same on every screen (#5484)', () => {
-    expect(src.indexOf('<HomeHero ')).toBeLessThan(src.indexOf('<div className="v9-feed">'))
-    expect(src.indexOf('<main id="main-content"')).toBeLessThan(src.indexOf('<HomeHero '))
-    expect(src.split('<HomeHero ').length - 1).toBe(1)
+    const band = src.indexOf('<HomeHero\n')
+    expect(band).toBeGreaterThan(-1)
+    expect(band).toBeLessThan(src.indexOf('<div className="v9-feed">'))
+    expect(src.indexOf('<main id="main-content"')).toBeLessThan(band)
+    expect(src.split('<HomeHero').length - 1).toBe(1)
     // One layout for every width: nothing is drawn for a phone only, so nothing can be missing on one.
     expect(src).not.toContain('useMediaQuery')
     expect(src).not.toContain('v9-head')

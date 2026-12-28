@@ -1,13 +1,16 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchEditionList } from '../../api/editions'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
-import type { SearchPlace } from '../../utils/searchSection'
+import { headerPlace } from '../../utils/headerPlace'
+import { searchScopeLabel, townSearchPlace, type SearchPlace } from '../../utils/searchSection'
 import HeaderSearch from '../HeaderSearch'
 import NewsletterSignup from '../NewsletterSignup'
 import { PictureCredit } from '../StoryPicture'
-import { TownAnswerView, townProblem, useTownFinder } from './FindMyTown'
+import { TownAnswerView, townProblem, useTownFinder, type TownPhase } from './FindMyTown'
 
 export interface HomeTown {
   stateCode: string
@@ -68,6 +71,25 @@ export function weeklyPlaceId(
   return record && ['city', 'town'].includes(record.jurisdiction_type ?? '') ? record.jurisdiction_id : undefined
 }
 
+/**
+ * What the box searches: the reader's town; else the state the address or the saved place names (the header's own rule,
+ * so a search from `/?state=AL` stays in Alabama); else the whole country. National in the address is the whole country.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function heroSearchPlace(
+  params: URLSearchParams,
+  saved: Partial<LocationData> | null,
+  town: HomeTown | null,
+  record: Parameters<typeof townSearchPlace>[1],
+): Partial<SearchPlace> {
+  if (town) return townSearchPlace(town, record)
+  if (params.get('scope') === 'national') return {}
+  const place = headerPlace(params, saved)
+  if (!place) return {}
+  const city = place.city ?? ''
+  return { stateCode: place.stateCode, city, label: searchScopeLabel(place.stateCode, city) }
+}
+
 const INK = '#1c1917'
 const TEAL_DARK = '#0f766e'
 
@@ -83,21 +105,27 @@ const HERO_CSS = `
 .home-hero .hh-sub { margin: 8px 0 0; max-width: 52em; font-size: 15px; line-height: 1.4; color: #f5f5f4; }
 .home-hero .hh-search { position: relative; display: flex; align-items: stretch; box-sizing: border-box; height: 52px; max-width: 700px; margin-top: 16px; border: 2px solid #fff; border-radius: 12px; background: #fff; }
 .home-hero .hh-search:focus-within { box-shadow: 0 0 0 3px rgba(94,234,212,0.85); }
-/* A phone has no room for the type list beside the words: the same types are the first row of the drop-down. */
-.home-hero .hh-search select { display: none; flex: none; padding: 0 4px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 10px 0 0 10px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.home-hero .hh-search input { flex: 1; width: 0; min-width: 0; padding: 0 12px; border: 0; border-radius: 10px; outline: 0; background: transparent; color: ${INK}; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+/* The type list stays on a phone, kept narrow while it says All, so the box's words still fit beside it. */
+.home-hero .hh-search select { flex: none; width: 58px; padding: 0 0 0 8px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 10px 0 0 10px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: 118px; }
+.home-hero .hh-search input { flex: 1; width: 0; min-width: 0; padding: 0 8px; border: 0; outline: 0; background: transparent; color: ${INK}; font: inherit; font-size: 16px; text-overflow: ellipsis; }
 .home-hero .hh-search input::placeholder { color: #57534e; opacity: 1; }
-.home-hero .hh-search > button { flex: none; padding: 0 18px; border: 0; border-radius: 0 10px 10px 0; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search > button { flex: none; padding: 0 10px; border: 0; border-radius: 0 10px 10px 0; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .home-hero .hh-search > button:hover { background: #115e59; }
 .home-hero .hh-search > [role="listbox"] { top: 100%; }
 .home-hero .hh-panel { box-sizing: border-box; max-width: 700px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; color: ${INK}; }
 .home-hero .hh-panel > div:first-child { margin-top: 0; }
+.home-hero .hh-panel [data-testid="zip-split-questions"] button { min-height: 44px; }
 .home-hero .hh-weekly { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: 700px; margin-top: 14px; scroll-margin-top: var(--site-header-h, 104px); }
 .home-hero .hh-weekly-btn { min-height: 46px; padding: 0 18px; border: 1.5px solid #5eead4; border-radius: 10px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .home-hero .hh-weekly-btn:hover { background: #115e59; }
 .home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .home-hero .hh-note { margin: 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
 .home-hero .hh-weekly.hh-panel { display: flex; margin-top: 14px; }
+.home-hero .hh-byname { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: #115e59; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.home-hero .hh-town-anchor { scroll-margin-top: var(--site-header-h, 104px); }
+/* The room the button takes, held while a town's record loads, so the feed below doesn't move when it comes. */
+.home-hero .hh-weekly-wait { min-height: 68px; margin-top: 14px; }
 .home-hero .hh-edition { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: #115e59; text-decoration: underline; text-underline-offset: 4px; }
 .home-hero .hh-credit { position: absolute; right: 12px; bottom: 5px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
 .home-hero .hh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -105,15 +133,35 @@ const HERO_CSS = `
   .home-hero .hh-title { font-size: 40px; }
   .home-hero .hh-sub { font-size: 17px; }
   .home-hero .hh-search { height: 56px; }
-  .home-hero .hh-search select { display: block; }
+  .home-hero .hh-search select, .home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: none; padding: 0 4px 0 14px; }
+  .home-hero .hh-search input { padding: 0 12px; }
+  .home-hero .hh-search > button { padding: 0 18px; }
 }
 @media (min-width: 900px) {
   .home-hero .hh-in { padding: 34px 24px 40px; }
 }
 `
 
+/**
+ * What went wrong with a ZIP typed in the band's box; null when nothing did. It names the ZIP, and leaves what to do next
+ * to the button under it: a name typed in this box is searched for, not looked up as a town.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function heroZipProblem(phase: TownPhase, zip: string): string | null {
+  if (phase.step === 'answer' && phase.answer.kind === 'none') return `We couldn’t find ZIP code ${zip}.`
+  return townProblem(phase, true)
+}
+
 /** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
-function HeroWeekly({ town, placeId }: { town: HomeTown | null; placeId: string | undefined }) {
+function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
+  // The edition link shows only for a place that has an edition to open. The key is the town page's, so it is one request.
+  const editions = useQuery({
+    queryKey: ['editions', 'list', placeId],
+    queryFn: () => fetchEditionList({ jurisdictionId: placeId! }),
+    enabled: Boolean(placeId),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  })
   if (!town) {
     return (
       <div id="town" className="hh-weekly" data-testid="home-weekly">
@@ -130,7 +178,8 @@ function HeroWeekly({ town, placeId }: { town: HomeTown | null; placeId: string 
     )
   }
   // A town we hold no record of has no weekly email to offer; its page and its meetings are in the place card below.
-  if (!placeId) return <div id="town" data-testid="home-weekly" />
+  if (!placeId) return <div id="town" className={pending ? 'hh-town-anchor hh-weekly-wait' : 'hh-town-anchor'} data-testid="home-weekly" />
+  const hasEdition = (editions.data?.editions.length ?? 0) > 0
   return (
     // On white: the sign-up opens into a form, a question or a sentence, and each has to be readable.
     <div id="town" className="hh-weekly hh-panel" data-testid="home-weekly">
@@ -142,9 +191,11 @@ function HeroWeekly({ town, placeId }: { town: HomeTown | null; placeId: string 
         showEditionLink={false}
         brief
       />
-      <Link to={`/this-week/${encodeURIComponent(placeId)}`} className="hh-edition" data-testid="home-weekly-edition">
-        See this week’s edition
-      </Link>
+      {hasEdition && (
+        <Link to={`/this-week/${encodeURIComponent(placeId)}`} className="hh-edition" data-testid="home-weekly-edition">
+          See this week’s edition
+        </Link>
+      )}
     </div>
   )
 }
@@ -157,29 +208,39 @@ function HeroWeekly({ town, placeId }: { town: HomeTown | null; placeId: string 
 export default function HomeHero({
   town,
   record,
+  recordPending = false,
   place = {},
 }: {
   town: HomeTown | null
   /** The town's record once it has loaded, for a town the address names without an id. */
   record?: { jurisdiction_id: string; jurisdiction_type?: string | null } | null
-  /** What the box searches: the reader's town, or the whole country. */
+  /** That record is still loading, so the weekly email's room is held for it. */
+  recordPending?: boolean
+  /** What the box searches: the reader's town, a state, or the whole country (`heroSearchPlace`). */
   place?: Partial<SearchPlace>
 }) {
   const id = useId()
   const finder = useTownFinder()
   const [zip, setZip] = useState('')
   const { phase } = finder
-  const problem = townProblem(phase, true)
+  const problem = heroZipProblem(phase, zip)
   const answered = phase.step === 'answer' && phase.answer.kind !== 'none'
 
   return (
     <section className="home-hero" aria-labelledby="home-search-hero-h" data-testid="home-hero">
       <style>{HERO_CSS}</style>
       <div className="hh-pic" aria-hidden="true">
-        <picture>
-          <source media="(max-width: 640px)" srcSet="/story-photos/city-hall-400.webp" />
-          <img src="/story-photos/city-hall.webp" alt="" width={1344} height={756} decoding="async" data-story-picture="city-hall" />
-        </picture>
+        {/* The small file only where it is sharp enough: the browser chooses by the screen's width and density. */}
+        <img
+          src="/story-photos/city-hall.webp"
+          srcSet="/story-photos/city-hall-400.webp 400w, /story-photos/city-hall.webp 1344w"
+          sizes="100vw"
+          alt=""
+          width={1344}
+          height={756}
+          decoding="async"
+          data-story-picture="city-hall"
+        />
       </div>
       <div className="hh-in">
         <h1 id="home-search-hero-h" className="hh-title font-display">
@@ -194,9 +255,12 @@ export default function HomeHero({
           place={place}
           placeholder={HERO_SEARCH_WORDS}
           onZip={(typed) => {
+            // One lookup at a time: a second ZIP pressed while the first is looked up is not shown beside its answer.
+            if (phase.step === 'looking') return
             setZip(typed)
             void finder.look(typed)
           }}
+          onEdit={finder.reset}
         />
         {(phase.step === 'looking' || problem || answered) && (
           <div className="hh-panel" data-testid="home-hero-zip">
@@ -207,10 +271,16 @@ export default function HomeHero({
               </p>
             )}
             <TownAnswerView id={id} finder={finder} />
+            {/* This box searches a typed name; the town picker looks a city or county up, so the way there is here. */}
+            {phase.step !== 'looking' && (
+              <button type="button" className="hh-byname" data-testid="home-hero-by-name" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>
+                Find your town by city or county
+              </button>
+            )}
           </div>
         )}
 
-        <HeroWeekly town={town} placeId={town ? weeklyPlaceId(town, record) : undefined} />
+        <HeroWeekly town={town} placeId={town ? weeklyPlaceId(town, record) : undefined} pending={recordPending} />
       </div>
       <p className="hh-credit">
         <PictureCredit />

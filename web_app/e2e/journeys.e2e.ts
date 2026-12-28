@@ -105,7 +105,7 @@ function journey(name: string, body: (page: Page, width: number, info: TestInfo)
 // 1. A first-time visitor finds their town.
 journey('01 first-time visitor finds their town', async (page) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/where you live/i)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('What is your local government deciding?')
   // #5484: the one box at the top of home takes a ZIP and looks it up as "Find your town" does.
   await page.getByTestId('home-hero-search').getByRole('combobox').fill('35401')
   await page.getByTestId('home-hero-search').getByRole('button', { name: 'Search' }).click()

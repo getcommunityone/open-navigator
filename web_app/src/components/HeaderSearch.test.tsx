@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
 vi.mock('../hooks/useSearchSuggestions', () => ({ useSearchSuggestions: () => ({ panel: [], loading: false }) }))
 
-import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, zipHandOff } from './HeaderSearch'
+import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, submitAction, zipHandOff } from './HeaderSearch'
 
 const draw = (props: Partial<Parameters<typeof HeaderSearch>[0]> = {}) =>
   renderToStaticMarkup(
@@ -25,7 +25,7 @@ describe('search by type', () => {
 describe('the box in the header', () => {
   const html = draw()
   it('keeps its class, its words and its icon button', () => {
-    expect(html).toContain('<form role="search" class="sh-search">')
+    expect(html).toContain('<form role="search" class="sh-search" data-kind="all">')
     expect(html).toContain(`placeholder="${HEADER_SEARCH_WORDS}"`)
     expect(html).toContain('aria-label="Run search"')
     expect(html).not.toContain('data-testid="home-hero-search"')
@@ -41,10 +41,44 @@ describe('the same box in the band at the top of home (#5484)', () => {
     expect(html).toContain('placeholder="Town, ZIP, topic or decision"')
     expect(html).toMatch(/<button type="submit">Search<\/button>/)
   })
-  it('keeps the type list and the place it searches', () => {
+  it('keeps the type list, on every width, and marks the chosen type for the band’s styles', () => {
     expect(html).toContain('aria-label="Search by type"')
-    expect(draw({ variant: 'hero', place: { stateCode: 'AL', city: 'Testville' } })).toContain('aria-label="Search Testville"')
-    expect(html).toContain('aria-label="Search the whole country"')
+    expect(html).toContain('data-kind="all"')
+  })
+  it('names the box by what it takes and where it searches, so a screen reader hears that it takes a ZIP', () => {
+    expect(html).toContain('aria-label="Town, ZIP, topic or decision. Searches the whole country"')
+    expect(draw({ variant: 'hero', placeholder: 'Town, ZIP, topic or decision', place: { stateCode: 'AL', city: 'Testville' } })).toContain(
+      'aria-label="Town, ZIP, topic or decision. Searches Testville"',
+    )
+    expect(draw({ variant: 'hero', placeholder: 'Town, ZIP, topic or decision', place: { stateCode: 'AL', city: '' } })).toContain('Searches Alabama"')
+    // The header's box keeps its own name.
+    expect(draw({ place: { stateCode: 'AL', city: 'Testville' } })).toContain('aria-label="Search Testville"')
+  })
+})
+
+describe('what pressing Search does, in order', () => {
+  const base = { query: '', kind: 'all', takesZip: true, highlighted: false } as const
+  it('opens a highlighted suggestion first, even over a ZIP', () => {
+    expect(submitAction({ ...base, query: '35401', highlighted: true })).toEqual({ do: 'pick' })
+  })
+  it('hands a ZIP to the town lookup, and searches nothing', () => {
+    expect(submitAction({ ...base, query: '35401' })).toEqual({ do: 'zip', zip: '35401' })
+    expect(submitAction({ ...base, query: '35401', kind: 'towns' })).toEqual({ do: 'zip', zip: '35401' })
+  })
+  it('searches a ZIP as words in the header, and under a type other than towns', () => {
+    expect(submitAction({ ...base, query: '35401', takesZip: false })).toEqual({ do: 'search', words: '35401' })
+    expect(submitAction({ ...base, query: '35401', kind: 'meetings' })).toEqual({ do: 'search', words: '35401' })
+  })
+  it('searches the words, trimmed', () => {
+    expect(submitAction({ ...base, query: '  zoning  ' })).toEqual({ do: 'search', words: 'zoning' })
+    expect(submitAction({ ...base, query: 'Mobile, AL' })).toEqual({ do: 'search', words: 'Mobile, AL' })
+  })
+  it('with no words, opens the chosen type’s list', () => {
+    expect(submitAction({ ...base, kind: 'officials' })).toEqual({ do: 'search', words: '' })
+  })
+  it('with no words and no type, puts the cursor in the box, where the suggestions open', () => {
+    expect(submitAction(base)).toEqual({ do: 'focus' })
+    expect(submitAction({ ...base, query: '   ' })).toEqual({ do: 'focus' })
   })
 })
 

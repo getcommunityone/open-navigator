@@ -24,22 +24,28 @@ side cards, How it works and the search section below are unchanged.
   final design of 27 December for Home only.
 - **The box takes a ZIP.** A ZIP is looked up the way **Find your town** does (`useTownFinder` in
   `web_app/src/components/home/FindMyTown.tsx`): one town opens that town's page, a ZIP split between places asks which
-  side is home, and an unknown ZIP says so. A ZIP typed under a type other than All or Towns stays a search. On a phone
-  the type list isn't beside the words; the same types are the first row of the drop-down.
+  side is home, and an unknown ZIP says so. A ZIP typed under a type other than All or Towns stays a search.
+  - A name typed in the box is searched for, not looked up as a town. So every ZIP answer has a **Find your town by city
+    or county** button under it, which opens the town picker.
+  - Editing the words clears the last ZIP answer. An answer that arrives after the reader has left the page, or asked
+    again, is dropped: it never moves them to a town (`runTownLookup`).
+  - With no town chosen, the box searches the state the address or the saved place names, as the header's box did, and
+    the whole country for National or a first visit (`heroSearchPlace`).
+  - The type list stays beside the words on a phone, kept narrow while it says All, so a keyboard reaches it.
 - **The weekly email is in the band.** This replaces the line of 25 December below that kept it out of the top.
   - No town chosen: one button, **Get your town's weekly email**, which opens the town picker. No email address is asked
     for before a town is known.
   - Town chosen: **Get [town]'s weekly email** is the site's own sign-up (`NewsletterSignup`): no address field until it
     is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line instead. **See this
-    week's edition** opens `/this-week/<id>`.
+    week's edition** opens `/this-week/<id>`, and shows only for a town that has an edition.
   - A town the address names without an id is offered the email only when its record is a city or a town, the rule
     `NewsletterSignupByName` already uses. A town we hold no record of is offered none.
 - **The place card no longer comes first on a phone, and repeats neither the ZIP box nor a Follow button** (this replaces
   #5474). With a town it shows the town's name and its three links; the places a reader follows stay listed. A reader
   with no town who follows no place sees no card. For a signed-in reader, pressing the band's button follows the town
   with its email on, so it is the town's one action on Home.
-- **The topic chips under the old search box are gone from the top.** The same topics are the suggested searches in the
-  box's drop-down, and **Suggested topics to follow** is still in the right column.
+- **The topic chips under the old search box are gone from the top.** The box's drop-down suggests topics to search
+  for (the first five in our catalogue), and **Suggested topics to follow** is still in the right column.
 - **`/#town`** opens the band's weekly email block.
 
 Not built yet, and why: the prototypes' **See a sample** link for a reader with no town (we have no edition to show
