@@ -5,7 +5,7 @@ title: "feat(web_app): Save, Follow and the vote in one row on Reels and Home ca
 author: jcbowyer
 reviewed_at: 2026-12-28
 reviewer: github-actions
-head_sha: 128a3e2ea5a783c7c2007ea8bfdfa56ff473756b
+head_sha: abf909a0ad34762dc423f7f1d93e512433f5a715
 verdict: approve
 ---
 
@@ -18,6 +18,13 @@ Automated review (#648) for PR #5480 on `feat/5475-save-follow-vote-row`. Heuris
 
 ## Scope of Change
 
+- `pull_requests/assets/5480/home-card-after.png`
+- `pull_requests/assets/5480/home-card-before.png`
+- `pull_requests/assets/5480/reels-after-no-town.png`
+- `pull_requests/assets/5480/reels-after.png`
+- `pull_requests/assets/5480/reels-before.png`
+- `pull_requests/assets/5480/saved-list.png`
+- `pull_requests/pr-5480-review.md`
 - `web_app/src/components/DecisionCardList.tsx`
 - `web_app/src/components/SaveDecisionButton.test.tsx`
 - `web_app/src/components/SaveDecisionButton.tsx`
@@ -41,7 +48,7 @@ Automated review (#648) for PR #5480 on `feat/5475-save-follow-vote-row`. Heuris
 
 ## CI Status
 
-See the PR checks on `128a3e2ea5a7`.
+See the PR checks on `abf909a0ad34`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
