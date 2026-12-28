@@ -51,6 +51,10 @@ With a topic or a place, it is newest meeting first.
 
 - **School meetings.** A school board, a school district, a body or meeting type that says school, and any recording
   marked as showing students at an event. A student may be on video.
+- **Decisions about young people.** A decision whose headline, outcome or statement has a word for a child or young
+  person (student, youth, children, a high school, a day care, scouts and the like), and any other decision at the same
+  second of that video. A council may be recognising a student, and we can't tell from the words, so the clip is left
+  out. "School" alone and "minor" stay: a school zone or a minor subdivision is not a child.
 - **Recordings that aren't a meeting of a public body.**
 - **A repeat of the same moment.** Two decisions that share a video and a start second make one clip.
 - **Unsafe words.** A clip whose headline, outcome, body or place name matches `api/content_safety.py` is left out of the
@@ -76,10 +80,11 @@ one, sit above the video.
 
 ## Known limits (local warehouse, 28 December 2026)
 
-- **2,373 clips from 712 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
-  the recording can be clipped. 233 clips are from 2026; most are from 2017 to 2022.
-- **The newest clips have no town to follow.** The 110 clips since October 2026 are from Atlanta and Tuscaloosa, whose
+- **2,325 clips from 709 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
+  the recording can be clipped. 232 clips are from 2026; most are from 2017 to 2022.
+- **The newest clips have no town to follow.** The 109 clips since October 2026 are from Atlanta and Tuscaloosa, whose
   meetings aren't linked to a place yet: [#5470](https://github.com/getcommunityone/open-navigator/issues/5470).
-- **Few clips have a topic:** 150 of 2,373. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
-- **A vote count on about a quarter:** 641 clips have both a yes and a no count. The rest show the outcome alone.
+- **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
+- **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
+- **Following shows each followed town's or topic's 12 newest clips.** It doesn't load more yet.
 - How it works is in the account menu on phones, so the bottom bar holds five items.
