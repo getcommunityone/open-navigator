@@ -18,7 +18,7 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
 import { tracer } from '../instrumentation'
-import type { Reel, Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, type Swipe } from '../utils/reels'
 
 const SKIPPED_KEY = 'reels-skipped'
 
@@ -56,7 +56,7 @@ export default function ReelsPage() {
   const [prompt, setPrompt] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
 
-  const { reels, pending, failed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
+  const { reels, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
   const linked = params.get('reel')
   const shown = useMemo(() => {
     const kept = reels.filter((r) => !skipped.includes(r.id))
@@ -65,7 +65,8 @@ export default function ReelsPage() {
   }, [reels, skipped, linked])
   const reel = shown[Math.min(index, shown.length - 1)]
 
-  // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves.
+  // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
+  // at the last loaded clip.
   useEffect(() => {
     if (hasMore && shown.length - 1 - index <= 2) loadMore()
     // loadMore is new on each render; asking follows the reader's place in the list.
@@ -78,19 +79,23 @@ export default function ReelsPage() {
 
   const qc = useQueryClient()
   const follow = useMutation({
-    mutationFn: (r: Reel) => followTarget('place', r.jurisdictionId!),
-    onSuccess: (state, r) => {
-      reportSubscribe(state, r.stateCode)
-      setNotice(`Following ${r.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
+    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) => followTarget('place', f.placeId),
+    onSuccess: (state, f) => {
+      reportSubscribe(state, f.stateCode)
+      setNotice(`Following ${f.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
       qc.invalidateQueries({ queryKey: ['follows'] })
       qc.invalidateQueries({ queryKey: siteAlertsKey })
     },
     onError: () => setNotice('That follow didn’t save. Please try again.'),
   })
 
-  const next = () => setIndex((i) => Math.min(i + 1, Math.max(shown.length - 1, 0)))
+  const next = () => {
+    if (moreFailed && index >= shown.length - 1) loadMore()
+    setIndex((i) => Math.min(i + 1, Math.max(shown.length - 1, 0)))
+  }
   const act = (action: Exclude<Swipe, null>) => {
-    if (!reel) return
+    // With every loaded clip skipped there is no clip to act on, but "next" still asks for a failed page again.
+    if (!reel) return action === 'next' ? next() : undefined
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
     setNotice('')
     setPrompt(null)
@@ -106,14 +111,11 @@ export default function ReelsPage() {
       }
       return
     }
-    // A clip with no town has nothing to follow: a right swipe just moves on.
-    if (reel.jurisdictionId && reel.townName) {
-      if (!reader.signedIn) return setPrompt(reel.townName)
-      if (!followed.has(reel.jurisdictionId)) {
-        const id = reel.jurisdictionId
-        if (followingTab) setFollowedHere((ids) => [...ids, id])
-        follow.mutate(reel)
-      }
+    const step = followStep(reel, reader.signedIn, followed)
+    if (step.kind === 'prompt') return setPrompt(step.townName)
+    if (step.kind === 'follow') {
+      if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
+      follow.mutate({ ...step, stateCode: reel.stateCode })
     }
     next()
   }
@@ -131,13 +133,12 @@ export default function ReelsPage() {
 
   let empty: React.ReactNode = null
   if (!reel) {
-    if (pending || (followingTab && reader.pending)) empty = <PanelSkeleton what="the clips" minHeight={320} />
-    else if (followingTab && reader.failed) empty = 'Clips could not be loaded right now.'
-    else if (followingTab && sources.length === 0) empty = 'Follow a town to fill this tab. Tap the check on a clip under For you.'
-    else if (reels.length > 0) empty = 'You skipped every clip here.'
-    else if (failed) empty = 'Clips could not be loaded right now.'
-    else if (followingTab) empty = 'No clips yet from the towns and topics you follow.'
-    else empty = 'No clips to show yet.'
+    empty =
+      pending || (followingTab && reader.pending) ? (
+        <PanelSkeleton what="the clips" minHeight={320} />
+      ) : (
+        emptyReelsText({ followingTab, followsFailed: reader.failed, sources: sources.length, loaded: reels.length, failed })
+      )
   }
 
   return (

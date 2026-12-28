@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, interleave, reelFromClip, swipeAction, voteTally } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, nextOffset, reelFromClip, swipeAction, voteTally } from './reels'
 
 const clip: ReelClip = {
   event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
@@ -43,6 +43,50 @@ describe('a served clip as a reel', () => {
   })
   it('embeds the source video with its start and end', () => {
     expect(youtubeClipEmbedUrl('abcdefghijk', 10, 50)).toContain('/embed/abcdefghijk?autoplay=1&rel=0&playsinline=1&start=10&end=50')
+  })
+})
+
+describe('the feed’s next page', () => {
+  it('asks for the next 12 until the total is reached', () => {
+    expect(nextOffset({ offset: 0, limit: 12, total: 30 })).toBe(12)
+    expect(nextOffset({ offset: 12, limit: 12, total: 30 })).toBe(24)
+  })
+  it('asks nothing after a short last page, a full last page, or an empty feed', () => {
+    expect(nextOffset({ offset: 24, limit: 12, total: 30 })).toBeUndefined()
+    expect(nextOffset({ offset: 12, limit: 12, total: 24 })).toBeUndefined()
+    expect(nextOffset({ offset: 0, limit: 12, total: 0 })).toBeUndefined()
+  })
+})
+
+describe('what the check does', () => {
+  const town = { jurisdictionId: 'testville_1', townName: 'Testville' }
+  it('follows the clip’s town for a signed-in reader', () => {
+    expect(followStep(town, true, new Set(['other_2']))).toEqual({ kind: 'follow', placeId: 'testville_1', townName: 'Testville' })
+  })
+  it('asks a signed-out reader to sign in, naming the town', () => {
+    expect(followStep(town, false, new Set())).toEqual({ kind: 'prompt', townName: 'Testville' })
+  })
+  it('only moves on when the town is already followed or the record names none', () => {
+    expect(followStep(town, true, new Set(['testville_1']))).toEqual({ kind: 'next' })
+    for (const signedIn of [true, false]) {
+      expect(followStep({ ...town, jurisdictionId: null }, signedIn, new Set())).toEqual({ kind: 'next' })
+      expect(followStep({ ...town, townName: null }, signedIn, new Set())).toEqual({ kind: 'next' })
+    }
+  })
+})
+
+describe('why there is no clip', () => {
+  const none = { followingTab: false, followsFailed: false, sources: 0, loaded: 0, failed: false }
+  it('says a load failed before saying every clip was skipped', () => {
+    expect(emptyReelsText({ ...none, loaded: 12, failed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, loaded: 12 })).toBe('You skipped every clip here.')
+  })
+  it('says the rest only when true', () => {
+    expect(emptyReelsText(none)).toBe('No clips to show yet.')
+    expect(emptyReelsText({ ...none, failed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Follow a town to fill this tab. Tap the check on a clip under For you.')
+    expect(emptyReelsText({ ...none, followingTab: true, followsFailed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, followingTab: true, sources: 1 })).toBe('No clips yet from the towns and topics you follow.')
   })
 })
 

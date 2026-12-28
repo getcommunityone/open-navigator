@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
 import { fetchReels } from '../../api/reels'
 import type { FollowItem } from '../../lib/follows'
-import { interleave, reelFromClip, type Reel } from '../../utils/reels'
+import { interleave, nextOffset, reelFromClip, type Reel } from '../../utils/reels'
 
 const PAGE = 12
 const STALE = 10 * 60_000
@@ -14,8 +14,7 @@ export const feedQuery = {
   queryKey: ['reels', 'feed'],
   queryFn: ({ pageParam }: { pageParam: number }) => fetchReels({ limit: PAGE, offset: pageParam }),
   initialPageParam: 0,
-  getNextPageParam: (last: { offset: number; limit: number; total: number }) =>
-    last.offset + last.limit < last.total ? last.offset + last.limit : undefined,
+  getNextPageParam: nextOffset,
   staleTime: STALE,
   retry: 1,
 }
@@ -50,6 +49,7 @@ export function useReels(following: readonly ReelSource[] | null) {
       reels: interleave([pages.flatMap((p) => p.items.flatMap((c) => reelFromClip(c) ?? []))]),
       pending: feed.isPending || feed.isFetchingNextPage,
       failed: feed.isError,
+      moreFailed: feed.isFetchNextPageError,
       hasMore: feed.hasNextPage,
       loaded: pages.length,
       loadMore: () => void feed.fetchNextPage({ cancelRefetch: false }),
@@ -61,6 +61,7 @@ export function useReels(following: readonly ReelSource[] | null) {
     reels: pending ? [] : interleave(lists.map((q) => q.data ?? [])),
     pending,
     failed: lists.some((q) => q.isError),
+    moreFailed: false,
     hasMore: false,
     loaded: 0,
     loadMore: () => {},

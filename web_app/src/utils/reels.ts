@@ -76,6 +76,34 @@ export function interleave(lists: readonly (readonly Reel[])[]): Reel[] {
   return out
 }
 
+/** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
+export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
+  return offset + limit < total ? offset + limit : undefined
+}
+
+export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; townName: string } | { kind: 'next' }
+
+/**
+ * What the check (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
+ * (no town on the record, or already followed).
+ */
+export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
+  const { jurisdictionId: placeId, townName } = reel
+  if (!placeId || !townName) return { kind: 'next' }
+  if (!signedIn) return { kind: 'prompt', townName }
+  return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
+}
+
+/** Why there is no clip to show, once loading is over. A failed load is said before "you skipped every clip". */
+export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolean; sources: number; loaded: number; failed: boolean }): string {
+  const couldNot = 'Clips could not be loaded right now.'
+  if (s.followingTab && s.followsFailed) return couldNot
+  if (s.followingTab && s.sources === 0) return 'Follow a town to fill this tab. Tap the check on a clip under For you.'
+  if (s.failed) return couldNot
+  if (s.loaded > 0) return 'You skipped every clip here.'
+  return s.followingTab ? 'No clips yet from the towns and topics you follow.' : 'No clips to show yet.'
+}
+
 export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | null
 
 /** Right follows, left skips, up is the next reel, down the one before. A short drag does nothing. */
