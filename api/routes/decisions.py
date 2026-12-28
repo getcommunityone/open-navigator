@@ -292,6 +292,7 @@ _MAP_SQL = """
         ON edp.event_decision_id = d.event_decision_id
     JOIN event_place_geocoded g
         ON g.place_id = edp.place_id
+        AND g.analysis_id = d.analysis_id  -- a slug repeats across meetings (#5459)
     LEFT JOIN event_meeting m
         ON m.c1_event_id = d.c1_event_id
     LEFT JOIN event_meeting_jurisdiction emj
