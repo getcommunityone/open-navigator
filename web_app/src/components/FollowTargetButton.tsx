@@ -54,6 +54,9 @@ export interface FollowTargetButtonProps {
   quiet?: boolean
   /** The word before following, in place of "Follow" ("Get Our Town Weekly", where following is how the email comes). */
   label?: string
+  /** The button sits in the caller's own wrapping row (a feed card, #5479): the button and the sign-in prompt are laid
+   * out as that row's items, so the prompt opens on its own line and the buttons beside it stay where they are. */
+  inRow?: boolean
 }
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
@@ -128,6 +131,7 @@ export default function FollowTargetButton({
   emailSwitch = true,
   quiet = false,
   label,
+  inRow = false,
 }: FollowTargetButtonProps) {
   // #4086: only the sign-in methods set up on this site.
   const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -169,7 +173,7 @@ export default function FollowTargetButton({
       : 'bg-[#0f766e] border-[#0f766e] text-white hover:bg-[#115e59]'
 
   return (
-    <div className="inline-flex flex-col items-start gap-2">
+    <div className={inRow ? 'contents' : 'inline-flex flex-col items-start gap-2'} data-testid="follow-target">
       <div className="inline-flex items-center gap-3">
         <button
           type="button"
@@ -180,7 +184,7 @@ export default function FollowTargetButton({
           )}
           disabled={authLoading || f.busy}
           aria-pressed={isAuthenticated ? following : undefined}
-          aria-label={following ? `Unfollow${who}` : label ? `${label} · ${name || `this ${NOUN[targetType]}`}` : `Follow${who}`}
+          aria-label={following ? `Unfollow${who}` : label ? (name && label.includes(name) ? label : `${label} · ${name || `this ${NOUN[targetType]}`}`) : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
           aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}

@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
+// The cards read the reader's follows for their Follow button (#5479); this reader is signed out.
+vi.mock('./useReaderFollows', () => ({ useReaderFollows: () => ({ signedIn: false, follows: [], pending: false, failed: false }) }))
 
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
@@ -26,7 +28,7 @@ const followed = {
 function draw(query: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['feed', 'topic', 7, 10], [
-    { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null },
+    { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null, placeId: null, townName: null, stateCode: null },
   ])
   const params = new URLSearchParams(query)
   const html = renderToStaticMarkup(

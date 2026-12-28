@@ -1,10 +1,11 @@
 // One meeting in the feed: who, where and when, what was decided, the recording, and what to do next. The outcome with
-// its vote and Save sit in one row above the picture (#5475).
+// its vote, Save and Follow for the card's town sit in one row above the picture (#5475, #5479).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { highlightSnippet } from '../../lib/highlight'
 import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
+import FollowTargetButton from '../FollowTargetButton'
 import { AiSummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
 import SaveDecisionButton from '../SaveDecisionButton'
@@ -43,7 +44,13 @@ function Share({ url, title }: { url: string; title: string }) {
   )
 }
 
-export default function FeedPostCard({ post: p }: { post: FeedPost }) {
+const NONE: ReadonlySet<string> = new Set()
+
+export default function FeedPostCard({ post: p, followed = NONE }: {
+  post: FeedPost
+  /** The ids of the places the reader follows, from the page's own list, so a card asks the server nothing. */
+  followed?: ReadonlySet<string>
+}) {
   const when = p.date ? formatRelativeDate(p.date) : ''
   const at = p.startSeconds ? formatTimestamp(p.startSeconds) : null
   const video = p.videoId && YT_ID.test(p.videoId) ? p.videoId : null
@@ -75,16 +82,33 @@ export default function FeedPostCard({ post: p }: { post: FeedPost }) {
           </div>
         )}
         {p.note && <p className="mt-2 text-sm text-stone-600">{p.note}</p>}
-        {(p.outcome || p.decisionId) && (
-          <div className="mt-3 flex items-center gap-2" data-testid="card-row">
+        {(p.outcome || p.decisionId || p.placeId) && (
+          // One row when it fits. The buttons drop to a second line beside a long outcome, and the sign-in prompt of a
+          // signed-out Follow opens on its own line under them, so no button moves when it opens.
+          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="card-row">
             {p.outcome && (
               <span className="line-clamp-1 min-w-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800" data-testid="card-outcome">
                 {p.outcome}
               </span>
             )}
-            {p.decisionId && (
-              <span className="ml-auto flex shrink-0">
-                <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />
+            {(p.decisionId || p.placeId) && (
+              <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                {p.decisionId && <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
+                {p.placeId && p.townName && (
+                  <span className="contents" data-testid="card-follow">
+                    <FollowTargetButton
+                      targetType="place"
+                      targetId={p.placeId}
+                      name={p.townName}
+                      stateCode={p.stateCode}
+                      label={`Follow ${p.townName}`}
+                      following={followed.has(p.placeId)}
+                      showCount={false}
+                      emailSwitch={false}
+                      inRow
+                    />
+                  </span>
+                )}
               </span>
             )}
           </div>

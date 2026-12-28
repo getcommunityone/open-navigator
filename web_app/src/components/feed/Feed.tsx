@@ -1,6 +1,6 @@
 // The home feed: pills, then one column of meeting cards. "For you" lists the followed topics and places when the reader
 // follows any; otherwise the country, or the place the address names.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
@@ -15,6 +15,7 @@ import PanelSkeleton from '../loading/PanelSkeleton'
 import { WhenSelector } from '../place/MeetingHighlights'
 import type { ApiCard } from '../StoryLenses'
 import FeedPostCard from './FeedPostCard'
+import { useReaderFollows } from './useReaderFollows'
 import { lensPost, meetingPost, topicPost, type FeedPost } from './posts'
 
 const PAGE = 10
@@ -32,11 +33,14 @@ const PILLS: { id: FeedView; label: string }[] = [
 ]
 
 function Cards({ posts }: { posts: FeedPost[] }) {
+  // The reader's follows are the page's own list (one cached request), so a card's Follow asks the server nothing.
+  const { follows } = useReaderFollows()
+  const followed = useMemo(() => new Set(follows.filter((f) => f.target_type === 'place').map((f) => f.target_id)), [follows])
   return (
     <ul className="flex list-none flex-col gap-4 p-0" data-testid="feed-cards">
       {posts.map((post) => (
         <li key={post.key}>
-          <FeedPostCard post={post} />
+          <FeedPostCard post={post} followed={followed} />
         </li>
       ))}
     </ul>

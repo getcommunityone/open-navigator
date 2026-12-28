@@ -59,6 +59,23 @@ describe('FollowTargetButton states', () => {
     expect(html).not.toContain('follower')
   })
 
+  it('names the town once when the button’s own words already say it (#5479)', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Follow Testville" emailSwitch={false} showCount={false} />)
+    expect(html).toContain('>Follow Testville<')
+    expect(html).toContain('aria-label="Follow Testville"')
+    // A label that doesn't name the target still gets the name after it.
+    expect(render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Get Our Town Weekly" />)).toContain(
+      'aria-label="Get Our Town Weekly · Testville"',
+    )
+  })
+
+  it('in a caller’s row, leaves the layout to that row; anywhere else it keeps its own (#5479)', () => {
+    const inRow = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" inRow />)
+    expect(inRow).toContain('<div class="contents" data-testid="follow-target">')
+    const alone = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" />)
+    expect(alone).toContain('<div class="inline-flex flex-col items-start gap-2" data-testid="follow-target">')
+  })
+
   it('shows the real count from the server to a signed-in reader', () => {
     auth.value = { ...auth.value, isAuthenticated: true }
     const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" />, (qc) =>
