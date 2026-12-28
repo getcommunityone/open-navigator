@@ -187,7 +187,7 @@ Home shows short clips of meeting decisions ([#5487](https://github.com/getcommu
   clips to swipe through.
 - On a wide screen they are a card in the right column, with three clips.
 - A clip opens **Reels** at that clip. **See all (N)** opens Reels; N is the number of clips we have.
-- The clips come from meetings across the country, not only the reader's town, and the row says so.
+- The clips come from meetings across the country, not only the reader's town, and both the row and the card say so.
 
 ## Phone layout (no menu)
 

@@ -74,8 +74,20 @@ function ColumnClip({ reel }: { reel: Reel }) {
   )
 }
 
-/** The strip's two drawings. Pure, so it is tested without a request. */
-export function ReelsStripView({ layout, reels, total }: { layout: 'row' | 'column'; reels: Reel[]; total: number }) {
+const ROW_BOX = 'mx-auto max-w-[1240px] px-4 pt-4 min-[900px]:px-6 min-[1200px]:hidden'
+
+/**
+ * The strip's two drawings. Pure, so it is tested without a request. While the clips load, the row holds its room so the
+ * feed under it doesn't jump; once loaded with no clip (or a failed load) nothing is drawn.
+ */
+export function ReelsStripView({ layout, reels, total, pending = false }: { layout: 'row' | 'column'; reels: Reel[]; total: number; pending?: boolean }) {
+  if (pending && layout === 'row') {
+    return (
+      <div className={ROW_BOX} aria-hidden="true" data-testid="home-reels-wait">
+        <div className="h-[304px] rounded-2xl border border-stone-200 bg-white" />
+      </div>
+    )
+  }
   if (reels.length === 0) return null
   if (layout === 'column') {
     return (
@@ -84,14 +96,15 @@ export function ReelsStripView({ layout, reels, total }: { layout: 'row' | 'colu
           <h2 id="feed-reels-h" className="font-display text-lg font-bold text-stone-900">Reels</h2>
           <AllLink total={total} />
         </div>
-        <ul className="mt-1 grid list-none grid-cols-3 gap-2 p-0">
+        <p className="m-0 text-xs font-semibold text-stone-600">{STRIP_SCOPE}</p>
+        <ul className="mt-2 grid list-none grid-cols-3 gap-2 p-0">
           {reels.slice(0, COLUMN_CLIPS).map((r) => <ColumnClip key={r.id} reel={r} />)}
         </ul>
       </section>
     )
   }
   return (
-    <section className="mx-auto max-w-[1240px] px-4 pt-4 min-[900px]:px-6 min-[1200px]:hidden" aria-labelledby="home-reels-h" data-testid="home-reels-row">
+    <section className={ROW_BOX} aria-labelledby="home-reels-h" data-testid="home-reels-row">
       <div className="rounded-2xl border border-stone-200 bg-white p-4">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -100,7 +113,8 @@ export function ReelsStripView({ layout, reels, total }: { layout: 'row' | 'colu
           </div>
           <AllLink total={total} />
         </div>
-        <ul className="mt-2 flex list-none snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain p-0 pb-1 [scrollbar-width:thin]" aria-label="Meeting clips">
+        {/* The padding keeps a clip's focus ring inside the scrolling box, which would cut it off. */}
+        <ul className="-mx-1 mt-1 flex list-none snap-x snap-proximity scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain p-1 pb-2 [scrollbar-width:thin]" aria-label="Meeting clips">
           {reels.map((r) => <RowClip key={r.id} reel={r} />)}
         </ul>
         <p className="m-0 mt-1 text-xs text-stone-600">Headlines are AI summaries of the meeting record.</p>
@@ -109,13 +123,17 @@ export function ReelsStripView({ layout, reels, total }: { layout: 'row' | 'colu
   )
 }
 
+/** One request for both drawings: they share this key. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const stripQuery = {
+  queryKey: ['reels', 'strip'] as const,
+  queryFn: () => fetchReels({ limit: STRIP_CLIPS }),
+  staleTime: 10 * 60_000,
+  retry: 1,
+}
+
 export default function ReelsStrip({ layout }: { layout: 'row' | 'column' }) {
-  const { data } = useQuery({
-    queryKey: ['reels', 'strip'],
-    queryFn: () => fetchReels({ limit: STRIP_CLIPS }),
-    staleTime: 10 * 60_000,
-    retry: 1,
-  })
+  const { data, isPending } = useQuery(stripQuery)
   const reels = (data?.items ?? []).flatMap((c) => reelFromClip(c) ?? [])
-  return <ReelsStripView layout={layout} reels={reels} total={data?.total ?? 0} />
+  return <ReelsStripView layout={layout} reels={reels} total={data?.total ?? 0} pending={isPending} />
 }

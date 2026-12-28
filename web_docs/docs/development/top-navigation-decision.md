@@ -56,16 +56,20 @@ All three prototypes show a row of meeting clips right under the headline on a p
 - **Below 1200 px** the clips are one row directly under the band and before the feed: the heading **Watch Reels**, a
   **See all (N)** link to `/reels`, and up to eight clips that scroll sideways inside the row. The page itself never
   scrolls sideways.
-- **From 1200 px** they stay in the right column, three clips, with the same **See all (N)** link.
+- **From 1200 px** they stay in the right column, three clips, with the same **See all (N)** link and the same
+  scope line.
 - N is `total` from `GET /api/reels`, a plain count. Both drawings read one request (`limit=8`).
 - A clip is one link to `/reels?reel=<id>`, with the video's still picture, the outcome and vote when the record has
   them, the place when the record has one, and the headline. The row says the headlines are AI summaries.
-- The row is not filtered by the reader's town, and says so: "Clips from local meetings · National".
-- No clip, or a failed load: no row and no empty box.
+- Neither drawing is filtered by the reader's town, and both say so: "Clips from local meetings · National".
+- While the clips load, the row holds its room so the feed under it doesn't jump. No clip, or a failed load: no row
+  and no empty box.
+- A clip opened by its link plays first on Reels even if the reader skipped it earlier in the visit (`shownReels` in
+  `web_app/src/utils/reels.ts`).
 - This replaces "wide screens only, so a phone's home asks for no clips" in `ReelsStrip`. The pictures load only when
   they come into view.
 
-Code: `web_app/src/components/reels/ReelsStrip.tsx` (`ReelsStripView`, `reelsAllLabel`, `clipOutcome`).
+Code: `web_app/src/components/reels/ReelsStrip.tsx` (`ReelsStripView`, `stripQuery`, `reelsAllLabel`, `clipOutcome`).
 
 Not built yet, and why: the prototypes' **See a sample** link for a reader with no town (we have no edition to show
 before a town is chosen), and their row of quotes, **Heard at local meetings** (we serve no general list of quotes that
