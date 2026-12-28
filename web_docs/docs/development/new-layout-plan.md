@@ -11,11 +11,49 @@ and the town tabs all stay.
 
 ## Rules for every step
 
-- **Top menu:** your town and National, with Search and Sign in. Data stories sit under National. This replaces the menu in
-  the [design system decisions](design-system-decisions.md) section 3.
+- **Top menu:** Home, Reels, Your Town and Maps, with How it works, Search and Sign in (#5385, built in #5451; the three
+  prototypes of 2026-12-28 use the same four). This replaces the menu first written here on 2026-12-23 (your town and
+  National, with Data stories under National) and the one in the [design system decisions](design-system-decisions.md)
+  section 3.
 - **Town pages:** news and meetings come first.
 - **Real data only.** A page with no real source is left out and listed in the pull request. No job listings.
 - **Private addresses:** an address a shelter keeps private is never shown.
+
+## The keep-list: what a new design may not drop
+
+A new design changes how pages look. It must not remove a page, the way into the admin pages, or a map behaviour that
+already works. Three tests and one command hold that line (#5467). Run them before a design change and again after.
+
+| What it protects | Where | It fails when |
+| --- | --- | --- |
+| Every page address | `web_app/src/App.routes.test.ts` | A route leaves `App.tsx` with no redirect in `oldPageRedirects.ts` and no entry in the test's `RETIRED` list, or a new route isn't added to the list |
+| Every admin page | the same test | A page in `adminPaths.ts` has no route under `/admin` |
+| The way into admin | `web_app/src/pages/Settings.admin.test.tsx` | An admin loses the Admin section of Settings or one of its cards, or a reader who isn't an admin can see it |
+| The header's account menu | `web_app/src/components/SiteHeader.admin.test.ts` | The menu loses its Settings link, or shows the Databricks links to someone who isn't an admin |
+| Map, story and page behaviour | `npm run check:browser` in `web_app` | One of the browser checks in `web_app/e2e/*.check.mjs` fails |
+
+The three tests run in GitHub with every pull request. The browser checks don't: they need a running site.
+
+**Running the browser checks.** Start the site (`./start-all.sh`), then in `web_app`:
+
+```bash
+npm run check:browser -- http://localhost:5173
+```
+
+It runs each check in turn, at low priority, and prints `PASS`, `FAIL` or `TIMEOUT` with the seconds it took, then the
+totals. `--only <part of a name>` runs some of them, `--timeout <seconds>` changes the limit for each (180 by default),
+`--json <file>` saves the results and `--list` names the checks without running any. It exits with 1 when any check
+didn't pass.
+
+**Reading the result.** Compare with the run before your change. A check that passed before and fails after is something
+the change broke. A check that failed both times was already out of date: fix the check or open an issue for it, as #5450
+did. The first run, on GitHub main of 2026-12-28, is recorded on #5467: 8 of the 48 passed, 28 failed and 12 ran past
+120 seconds. Most had fallen behind the site because nothing ran them together before. Until #5473 brings them back in
+line, a browser check counts for a new design only if it passed on main first; the three unit tests in the table count
+now.
+
+**When you remove a page on purpose.** Add a row to `OLD_PAGE_REDIRECTS` so old links still open. If the page has no
+successor, add its path to `RETIRED` in `App.routes.test.ts` with the reason and the issue.
 
 ## Steps
 
