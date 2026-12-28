@@ -148,7 +148,8 @@ _MILE_ONLY: dict[Kind, str] = {
         "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, {dist} AS miles "
         "FROM event_place_geocoded h "
         "JOIN event_decision_place p ON p.place_id = h.place_id "
-        "JOIN event_decision d ON d.event_decision_id = p.event_decision_id "
+        # A place slug repeats across meetings: the place must be from the decision's own meeting (#5459).
+        "JOIN event_decision d ON d.event_decision_id = p.event_decision_id AND d.analysis_id = h.analysis_id "
         "LEFT JOIN event_meeting m ON m.c1_event_id = d.c1_event_id "
         "WHERE {where} AND nullif(d.headline, '') IS NOT NULL "
         "AND h.place_type IN ('street_address', 'facility', 'park', 'campus', 'intersection') "

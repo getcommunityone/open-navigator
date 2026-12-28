@@ -141,6 +141,7 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                     is_primary boolean
                 );
                 CREATE TEMP TABLE tmp_event_place_geocoded (
+                    analysis_id integer,
                     place_id text,
                     latitude double precision,
                     longitude double precision
