@@ -9,7 +9,7 @@
             {'columns': ['video_id']}
         ],
         post_hook=[
-            "create index on {{ this }} (meeting_date desc nulls last, event_decision_id)"
+            "create index on {{ this }} (meeting_clip_number, meeting_date desc nulls last, event_decision_id)"
         ]
     )
 }}
@@ -17,8 +17,13 @@
 /*
     A playable clip per decision, for GET /api/reels (#5432).
 
-    GRAIN: one row per event_decision_id that has a discussion window of at least 15 seconds
-    (stg_decision_media_anchor, #559) in a YouTube recording.
+    GRAIN: one row per moment of a YouTube recording (video_id, window_start_seconds) that starts a discussion window
+    of at least 15 seconds (stg_decision_media_anchor, #559). Where several decisions share that moment, the one with
+    the lowest event_decision_id is kept.
+
+    clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after its start.
+    meeting_clip_number numbers a meeting's clips in playing order, so a feed ordered by it first shows one clip
+    from each meeting.
     PK   : event_decision_id. FKs: event_meeting_id -> event_meeting, jurisdiction_id -> jurisdictions.
     The key into event_decision is a relationships test: that table is partitioned, with a composite primary key.
 
@@ -80,24 +85,39 @@ held_video as (
 
 held_meeting as (
     select event_meeting_id from {{ ref('event_meeting_type') }} where meeting_type ilike '%school%'
+),
+
+allowed as (
+    select c.*
+    from clip as c
+    where concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
+            !~* 'school|board of education|\misd\M|unified|academy|student'
+      and concat_ws(' ', c.meeting_jurisdiction_type, c.linked_jurisdiction_type) !~* 'school'
+      and not exists (select 1 from held_video as v where v.video_id = c.video_id)
+      and not exists (select 1 from held_meeting as h where h.event_meeting_id = c.event_meeting_id)
+),
+
+moment as (
+    select distinct on (video_id, window_start_seconds) *
+    from allowed
+    order by video_id, window_start_seconds, event_decision_id
 )
 
 select
-    c.event_decision_id,
-    c.event_meeting_id,
-    c.jurisdiction_id,
-    c.video_id,
-    c.window_start_seconds,
-    c.window_end_seconds,
-    c.headline,
-    c.jurisdiction_name,
-    c.state_code,
-    c.state,
-    c.body_name,
-    c.meeting_date
-from clip as c
-where concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
-        !~* 'school|board of education|\misd\M|unified|academy|student'
-  and concat_ws(' ', c.meeting_jurisdiction_type, c.linked_jurisdiction_type) !~* 'school'
-  and not exists (select 1 from held_video as v where v.video_id = c.video_id)
-  and not exists (select 1 from held_meeting as h where h.event_meeting_id = c.event_meeting_id)
+    event_decision_id,
+    event_meeting_id,
+    jurisdiction_id,
+    video_id,
+    window_start_seconds,
+    window_end_seconds,
+    least(window_end_seconds, window_start_seconds + 60)::numeric(12, 3) as clip_end_seconds,
+    headline,
+    jurisdiction_name,
+    state_code,
+    state,
+    body_name,
+    meeting_date,
+    row_number() over (
+        partition by event_meeting_id order by window_start_seconds, event_decision_id
+    )::integer                                                          as meeting_clip_number
+from moment

@@ -534,7 +534,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-decision_clip
   type: table
-  description: One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body's meeting.
+  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row.'
 - name: decision_clip_topic
   version: 1.0.0
   contractId: open-navigator-public-decision_clip_topic

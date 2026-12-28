@@ -7,13 +7,21 @@ models:
   - name: decision_clip
     description: >
       One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording
-      of a public body's meeting. School meetings, recordings that show students at an event and recordings that are
+      of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
+      row. School meetings, recordings that show students at an event and recordings that are
       not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.
     config:
       materialized: table
       on_schema_change: fail
       contract:
         enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, window_start_seconds]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "clip_end_seconds between window_start_seconds + 15 and window_start_seconds + 60"
     columns:
       - name: event_decision_id
         description: "Primary key. The decision (event_decision.event_decision_id)."
@@ -69,6 +77,11 @@ models:
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
+      - name: clip_end_seconds
+        description: "Where playback stops: window_end_seconds, or 60 seconds after the start if that is sooner."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
       - name: headline
         description: "The decision's headline, as event_decision serves it."
         data_type: text
@@ -89,6 +102,17 @@ models:
       - name: meeting_date
         description: "The meeting's date; null when the source gives no full date."
         data_type: date
+      - name: meeting_clip_number
+        description: >
+          The clip's place among its meeting's clips, from 1, in playing order. The feed orders by it first, so the
+          newest meetings each show one clip before any shows a second.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
 
   - name: decision_clip_topic
     description: >

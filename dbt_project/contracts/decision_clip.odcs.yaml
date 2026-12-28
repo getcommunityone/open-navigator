@@ -19,8 +19,8 @@ schema:
   name: decision_clip
   physicalName: public.decision_clip
   logicalType: object
-  description: One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body's meeting. School meetings, recordings that show students at an event and recordings that are not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.
-  dataGranularityDescription: One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body's meeting.
+  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row. School meetings, recordings that show students at an event and recordings that are not meetings are held out. The window is the whole discussion the analysis found, often longer than a minute.'
+  dataGranularityDescription: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row.'
   properties:
   - id: event_decision_id
     name: event_decision_id
@@ -104,6 +104,18 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: clip_end_seconds
+    name: clip_end_seconds
+    logicalType: number
+    physicalType: numeric(12, 3)
+    description: 'Where playback stops: window_end_seconds, or 60 seconds after the start if that is sooner.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
   - id: headline
     name: headline
     logicalType: string
@@ -141,3 +153,19 @@ schema:
     logicalType: date
     physicalType: date
     description: The meeting's date; null when the source gives no full date.
+  - id: meeting_clip_number
+    name: meeting_clip_number
+    logicalType: integer
+    physicalType: integer
+    description: The clip's place among its meeting's clips, from 1, in playing order. The feed orders by it first, so the newest meetings each show one clip before any shows a second.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: text
+      description: Values at least 1 (dbt test dbt_utils.accepted_range).
+      dimension: conformity
+      severity: error
