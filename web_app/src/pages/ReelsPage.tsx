@@ -1,6 +1,6 @@
 // Reels (`/reels`): short clips of meeting decisions, one at a time. "For you" is the newest meetings; "Following" the
-// places and topics the reader follows. A right swipe is a real follow of the clip's town (#3569), the same one the feed
-// lists.
+// places and topics the reader follows. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569),
+// the same one the feed lists. Save keeps the decision on this device (#5475).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +17,7 @@ import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
+import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
 import { emptyReelsText, followStep, type Swipe } from '../utils/reels'
 
@@ -42,7 +43,12 @@ export default function ReelsPage() {
   const reader = useReaderFollows()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  const followed = useMemo(() => new Set(reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id)), [reader.follows])
+  // A town followed on this visit counts at once, before the reader's follows are read again.
+  const [justFollowed, setJustFollowed] = useState<string[]>([])
+  const followed = useMemo(
+    () => new Set([...reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id), ...justFollowed]),
+    [reader.follows, justFollowed],
+  )
   // A town followed from this tab joins "Following" on the next visit to it, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
@@ -54,7 +60,7 @@ export default function ReelsPage() {
   const [skipped, setSkipped] = useState(readSkipped)
   const [playing, setPlaying] = useState(false)
   const [prompt, setPrompt] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<React.ReactNode>('')
 
   const { reels, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
   const linked = params.get('reel')
@@ -82,6 +88,7 @@ export default function ReelsPage() {
     mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) => followTarget('place', f.placeId),
     onSuccess: (state, f) => {
       reportSubscribe(state, f.stateCode)
+      setJustFollowed((ids) => [...ids, f.placeId])
       setNotice(`Following ${f.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
       qc.invalidateQueries({ queryKey: ['follows'] })
       qc.invalidateQueries({ queryKey: siteAlertsKey })
@@ -93,7 +100,7 @@ export default function ReelsPage() {
     if (moreFailed && index >= shown.length - 1) loadMore()
     setIndex((i) => Math.min(i + 1, Math.max(shown.length - 1, 0)))
   }
-  const act = (action: Exclude<Swipe, null>) => {
+  const act = (action: Exclude<Swipe, null>, stay = false) => {
     // With every loaded clip skipped there is no clip to act on, but "next" still asks for a failed page again.
     if (!reel) return action === 'next' ? next() : undefined
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
@@ -117,7 +124,20 @@ export default function ReelsPage() {
       if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
       follow.mutate({ ...step, stateCode: reel.stateCode })
     }
-    next()
+    // The Follow button keeps the reader on the clip; a right swipe moves on.
+    if (!stay) next()
+  }
+  const saved = (on: boolean) => {
+    setPrompt(null)
+    setNotice(
+      on ? (
+        <>
+          Saved on this device. <Link to={SAVED_PATH} className="underline">Saved decisions</Link>
+        </>
+      ) : (
+        'Taken off your saved decisions.'
+      ),
+    )
   }
 
   useEffect(() => {
@@ -159,7 +179,7 @@ export default function ReelsPage() {
         )}
         <div className="min-h-0 flex-1">
           {reel ? (
-            <ReelStage key={reel.id} reel={reel} playing={playing} following={followed.has(reel.jurisdictionId ?? '')} onPlay={() => setPlaying(true)} onAction={act} />
+            <ReelStage key={reel.id} reel={reel} playing={playing} following={followed.has(reel.jurisdictionId ?? '')} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} />
           ) : (
             <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
           )}

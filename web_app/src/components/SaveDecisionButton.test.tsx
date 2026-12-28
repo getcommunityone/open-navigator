@@ -1,0 +1,160 @@
+// @vitest-environment node
+// Save on a Reels clip, on a Home card and in the saved list (#5475). Every record here is a test stand-in.
+import { isValidElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SAVED_NOTE, listSaved, toggleSaved } from '../lib/savedDecisions'
+import type { Reel } from '../utils/reels'
+import type { FeedPost } from './feed/posts'
+import FeedPostCard from './feed/FeedPostCard'
+import ReelStage from './reels/ReelStage'
+import SaveDecisionButton from './SaveDecisionButton'
+import SavedDecisions, { NO_SAVED } from './settings/SavedDecisions'
+
+vi.mock('./MeetingThumbnail', () => ({ default: () => <img data-testid="picture" alt="" /> }))
+
+const kept = new Map<string, string>()
+beforeEach(() => {
+  kept.clear()
+  vi.stubGlobal('window', {
+    localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const draw = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
+
+/** The element tree a component draws, kept so a test can press a real button's handler (there is no DOM here). */
+function treeOf(component: () => ReactNode): ReactNode {
+  let tree: ReactNode = null
+  const Capture = () => <>{(tree = component())}</>
+  draw(<Capture />)
+  return tree
+}
+
+type Press = (e: { stopPropagation: () => void }) => void
+/** The handler of the button with this accessible name. */
+function handler(node: ReactNode, label: string): Press | undefined {
+  if (Array.isArray(node)) return node.map((n) => handler(n, label)).find(Boolean)
+  if (!isValidElement<{ 'aria-label'?: string; onClick?: Press; children?: ReactNode }>(node)) return undefined
+  return node.props['aria-label'] === label ? node.props.onClick : handler(node.props.children, label)
+}
+const click = { stopPropagation: () => {} }
+const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
+
+const reel: Reel = {
+  id: 'd1', videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
+  jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL', bodyName: null, date: '2026-01-02',
+  meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
+}
+const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} />
+
+const post: FeedPost = {
+  key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
+  excerptLabel: null, outcome: 'Approved 4–1', note: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
+  decisionUrl: '/decisions/d1', decisionId: 'd1',
+}
+
+describe('the Save button', () => {
+  it('says Save, and names the decision', () => {
+    const html = draw(<SaveDecisionButton entry={entry} />)
+    expect(html).toContain('aria-label="Save: Test decision"')
+    expect(html).toMatch(/>Save<\/button>/)
+    expect(html).toContain('min-h-[44px]')
+  })
+
+  it('says Saved once the decision is on the list', () => {
+    toggleSaved(entry)
+    const html = draw(<SaveDecisionButton entry={entry} />)
+    expect(html).toContain('aria-label="Saved: Test decision. Press to take it off your list."')
+    expect(html).toMatch(/>Saved<\/button>/)
+  })
+
+  it('saves on a press, and takes it off on the next', () => {
+    const said: boolean[] = []
+    const press = () => handler(treeOf(() => SaveDecisionButton({ entry, onChange: (on) => said.push(on) })), 'Save: Test decision')
+    press()!(click)
+    expect(listSaved().map((d) => d.id)).toEqual(['d1'])
+    // Drawn again, the same button is now "Saved", and a press takes the decision off.
+    expect(press()).toBeUndefined()
+    handler(treeOf(() => SaveDecisionButton({ entry, onChange: (on) => said.push(on) })), 'Saved: Test decision. Press to take it off your list.')!(click)
+    expect(listSaved()).toEqual([])
+    expect(said).toEqual([true, false])
+  })
+})
+
+describe('a Reels clip', () => {
+  it('shows the outcome with its vote, Save and Follow in one row above the video', () => {
+    const html = draw(stage(reel))
+    const row = html.slice(html.indexOf('data-testid="reel-row"'), html.indexOf('aspect-video'))
+    expect(html.indexOf('data-testid="reel-row"')).toBeGreaterThan(-1)
+    expect(row).toContain('aria-label="Outcome: Approved, 4 to 1"')
+    expect(row.indexOf('4–1')).toBeLessThan(row.indexOf('aria-label="Save: Test decision"'))
+    expect(row.indexOf('aria-label="Save: Test decision"')).toBeLessThan(row.indexOf('aria-label="Follow Testville"'))
+    // Follow is drawn once: the round check under the clip is gone.
+    expect(html.split('aria-label="Follow Testville"')).toHaveLength(2)
+    expect(html).toContain('aria-label="Next clip"')
+  })
+
+  it('follows from the button and stays on the clip', () => {
+    const asked: unknown[][] = []
+    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a) }))
+    handler(tree, 'Follow Testville')!(click)
+    handler(tree, 'Next clip')!(click)
+    expect(asked).toEqual([['follow', true], ['next']])
+  })
+
+  it('has no Follow button when the record names no town, and still has Save', () => {
+    const html = draw(stage({ ...reel, jurisdictionId: null }))
+    expect(html).not.toContain('Follow Testville')
+    expect(html).toContain('aria-label="Save: Test decision"')
+  })
+
+  it('says Following, with no second button, for a town the reader follows', () => {
+    const html = draw(stage(reel, true))
+    expect(html).toContain('Following Testville')
+    expect(html).not.toContain('aria-label="Follow Testville"')
+  })
+})
+
+describe('a Home decision card', () => {
+  it('shows the outcome with its vote and Save in one row above the picture', () => {
+    const html = draw(<FeedPostCard post={post} />)
+    const row = html.indexOf('data-testid="card-row"')
+    expect(row).toBeGreaterThan(-1)
+    expect(html.indexOf('Approved 4–1')).toBeGreaterThan(row)
+    expect(html.indexOf('Approved 4–1')).toBeLessThan(html.indexOf('aria-label="Save: Test decision"'))
+    expect(html.indexOf('aria-label="Save: Test decision"')).toBeLessThan(html.indexOf('data-testid="picture"'))
+    expect(html.split('Approved 4–1')).toHaveLength(2)
+  })
+
+  it('has no Save on a card with no decision', () => {
+    const html = draw(<FeedPostCard post={{ ...post, outcome: null, decisionUrl: null, decisionId: null }} />)
+    expect(html).not.toContain('data-testid="save-decision"')
+    expect(html).not.toContain('data-testid="card-row"')
+  })
+})
+
+describe('the saved list', () => {
+  it('says it is empty in plain words, and that it is on this device', () => {
+    const html = draw(<SavedDecisions />)
+    expect(html).toContain(NO_SAVED)
+    expect(html.split(SAVED_NOTE)).toHaveLength(2)
+    expect(SAVED_NOTE).toBe('Saved on this device. No account needed.')
+  })
+
+  it('lists each saved decision, newest first, opening our own page for it', () => {
+    toggleSaved(entry)
+    toggleSaved({ id: 'd 2', headline: 'Second decision', place: 'Otherville, AL', date: null })
+    const html = draw(<SavedDecisions />)
+    expect(html).not.toContain(NO_SAVED)
+    expect(html.match(/<li/g)).toHaveLength(2)
+    expect(html.indexOf('href="/decisions/d%202"')).toBeGreaterThan(-1)
+    expect(html.indexOf('href="/decisions/d%202"')).toBeLessThan(html.indexOf('href="/decisions/d1"'))
+    expect(html).toContain('aria-label="Take off your list: Second decision"')
+    expect(html.split(SAVED_NOTE)).toHaveLength(2)
+  })
+})

@@ -28,7 +28,7 @@ describe('feed posts', () => {
 
   it('leads an analyzed meeting with its decision, and invents no timestamp', () => {
     const p = meetingPost({ ...meeting, lead_decision: { event_decision_id: 'd1', decision_headline: 'Test decision' } })
-    expect(p).toMatchObject({ headline: 'Test decision', place: 'Testville, AL', summary: null, startSeconds: null, meetingUrl: '/meetings/5', decisionUrl: '/decisions/d1' })
+    expect(p).toMatchObject({ headline: 'Test decision', place: 'Testville, AL', summary: null, startSeconds: null, meetingUrl: '/meetings/5', decisionUrl: '/decisions/d1', decisionId: 'd1' })
   })
 
   it('lists a followed topic’s meeting only with the passage that matched', () => {

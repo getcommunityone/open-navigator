@@ -1,4 +1,5 @@
-// One meeting in the feed: who, where and when, what was decided, the recording, and what to do next.
+// One meeting in the feed: who, where and when, what was decided, the recording, and what to do next. The outcome with
+// its vote and Save sit in one row above the picture (#5475).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { highlightSnippet } from '../../lib/highlight'
@@ -6,6 +7,7 @@ import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
 import { AiSummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
+import SaveDecisionButton from '../SaveDecisionButton'
 import type { FeedPost } from './posts'
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -56,7 +58,6 @@ export default function FeedPostCard({ post: p }: { post: FeedPost }) {
             <p className="font-semibold text-stone-900">{[p.place, p.body].filter(Boolean).join(' · ')}</p>
             <p className="text-sm text-stone-600">{when}</p>
           </div>
-          {p.outcome && <span className="shrink-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800">{p.outcome}</span>}
         </div>
         <h3 className="font-display mt-3 text-xl font-bold leading-snug text-stone-900">
           {p.meetingUrl || p.decisionUrl ? <To url={(p.meetingUrl ?? p.decisionUrl)!} className="hover:underline">{p.headline}</To> : p.headline}
@@ -74,6 +75,20 @@ export default function FeedPostCard({ post: p }: { post: FeedPost }) {
           </div>
         )}
         {p.note && <p className="mt-2 text-sm text-stone-600">{p.note}</p>}
+        {(p.outcome || p.decisionId) && (
+          <div className="mt-3 flex items-center gap-2" data-testid="card-row">
+            {p.outcome && (
+              <span className="line-clamp-1 min-w-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800" data-testid="card-outcome">
+                {p.outcome}
+              </span>
+            )}
+            {p.decisionId && (
+              <span className="ml-auto flex shrink-0">
+                <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {video && p.meetingUrl && (
         <To url={p.meetingUrl} className="relative block" label={`Watch: ${p.headline}`}>

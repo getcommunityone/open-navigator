@@ -92,7 +92,7 @@ describe('/reels', () => {
     expect(html).toContain('Swipe left to skip · up for next')
   })
   it('asks a signed-out or unfollowing reader to follow a town on the Following tab', async () => {
-    const words = 'Follow a town to fill this tab. Tap the check on a clip under For you.'
+    const words = 'Follow a town to fill this tab. Tap Follow on a clip under For you.'
     expect(wrap(new QueryClient(), '/reels?tab=following', <ReelsPage />)).toContain(words)
     expect(await following([])).toContain(words)
   })

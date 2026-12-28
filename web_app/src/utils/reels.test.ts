@@ -84,7 +84,7 @@ describe('why there is no clip', () => {
   it('says the rest only when true', () => {
     expect(emptyReelsText(none)).toBe('No clips to show yet.')
     expect(emptyReelsText({ ...none, failed: true })).toBe('Clips could not be loaded right now.')
-    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Follow a town to fill this tab. Tap the check on a clip under For you.')
+    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Follow a town to fill this tab. Tap Follow on a clip under For you.')
     expect(emptyReelsText({ ...none, followingTab: true, followsFailed: true })).toBe('Clips could not be loaded right now.')
     expect(emptyReelsText({ ...none, followingTab: true, sources: 1 })).toBe('No clips yet from the towns and topics you follow.')
   })

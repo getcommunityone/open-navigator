@@ -12,7 +12,7 @@ import { followTarget } from '../lib/follows'
 import ReelsPage from './ReelsPage'
 
 const reader = vi.hoisted(() => ({ signedIn: true, follows: [] as unknown[], pending: false, failed: false }))
-const stage = vi.hoisted(() => ({ tree: null as unknown, onAction: null as ((action: 'follow' | 'next') => void) | null }))
+const stage = vi.hoisted(() => ({ tree: null as unknown, onAction: null as ((action: 'follow' | 'next', stay?: boolean) => void) | null }))
 vi.mock('../components/reels/ReelStage', async (load) => {
   const real = (await load<typeof import('../components/reels/ReelStage')>()).default
   return {
@@ -77,7 +77,7 @@ beforeEach(() => {
   vi.mocked(followTarget).mockReset().mockResolvedValue({ created: true, weekly_email: true } as never)
 })
 
-describe('the check on a clip', () => {
+describe('Follow on a clip', () => {
   it('follows that clip’s town, once', async () => {
     const { draw } = await open([clip('d1'), clip('d2')], '/reels?reel=d2')
     draw()
