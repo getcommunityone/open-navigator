@@ -5964,8 +5964,8 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, the newest meetings' clips. A topic with no clips is an empty list; an unknown topic
-         *     is 404.
+         *     comes first; with a topic or a place (or both), the newest meetings' clips. A topic or place with no clips is an
+         *     empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -19830,10 +19830,14 @@ export interface components {
             event_meeting_id: number;
             /** Headline */
             headline: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
+            /** Outcome */
+            outcome?: string | null;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -19842,6 +19846,10 @@ export interface components {
             state_code?: string | null;
             /** Video Id */
             video_id: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
         };
         /** ReelList */
         ReelList: {
@@ -19851,6 +19859,8 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /** Place */
+            place?: string | null;
             /** Topic */
             topic?: string | null;
             /** Total */
@@ -35578,6 +35588,8 @@ export interface operations {
             query?: {
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
+                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
+                place?: string | null;
                 /** @description Page size (1..60). */
                 limit?: number;
                 /** @description Pagination offset. */
