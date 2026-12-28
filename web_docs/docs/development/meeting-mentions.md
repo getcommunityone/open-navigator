@@ -189,3 +189,25 @@ systemctl --user disable --now meeting-places.timer
 ```
 
 Pilot: `python -m llm.mentions.referenced.pilot --out <file>` picks 500 meetings (200 Alabama).
+
+### Pilot result (2026-12-28)
+
+500 meetings picked (200 Alabama, 300 other states), 491 with something to ask.
+
+| Measure | Result |
+| --- | --- |
+| Cost (actual tokens, batch price) | 0.39 US dollars, about 0.0008 a meeting |
+| Meetings with a place | 421 of 500 (84%) |
+| Places with a tract | 833 of 5,305 (16%) |
+| Private homes with a tract | 482 of 954 (51%) |
+| Spots (business, park, school and the like) with a tract | 351 of 2,112 (17%) |
+| 50 random results against the transcript text | 38 right, 2 doubtful, 10 wrong |
+
+Roads, neighborhoods and "other" get no tract by design. In all 50 the words were in the transcript; the wrong ones are
+a wrong type or a misheard name (a generic "the sheriff", a law or a comparison city listed as an organization, a
+surname plus department read as an office). Audio was not played. 24 of 1,093 answers were not readable and are not
+re-bought.
+
+Before the back catalogue: name lookups run about 4 a meeting at one a second, so all 372,000 transcripts would take
+about 18 days of constant requests to the public Nominatim service (2026 meetings only, 78,000: about 4 days). Use
+Census addresses only, or another geocoder, for that run.
