@@ -15,6 +15,8 @@ and the town tabs all stay.
   prototypes of 2026-12-28 use the same four). This replaces the menu first written here on 2026-12-23 (your town and
   National, with Data stories under National) and the one in the [design system decisions](design-system-decisions.md)
   section 3.
+- **Home's top:** a picture band with the headline, one search box and the town's weekly email, as the three prototypes
+  have it (#5484; [Top navigation decision](./top-navigation-decision.md)).
 - **Town pages:** news and meetings come first.
 - **Real data only.** A page with no real source is left out and listed in the pull request. No job listings.
 - **Private addresses:** an address a shelter keeps private is never shown.

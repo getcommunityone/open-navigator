@@ -32,6 +32,10 @@ export interface NewsletterSignupProps {
   showEditionLink?: boolean
   /** Outlined button: another action leads on this page. */
   quiet?: boolean
+  /** The button's words in place of "Subscribe" ("Get Tuscaloosa's weekly email", at the top of Home, #5484). */
+  buttonLabel?: string
+  /** A reader who already gets the email sees one short line, not the paragraph and switch (the top of Home, #5484). */
+  brief?: boolean
 }
 
 type Failure = { response?: { status?: number } }
@@ -59,6 +63,7 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
   if (isAuthenticated) return <SignedIn {...props} />
   if (!status.data?.available) return <SignInToSubscribe {...props} />
   if (confirmedPlaces().includes(props.jurisdictionId)) {
+    if (props.brief) return <BriefSubscribed placeName={props.placeName} />
     return (
       <p className="text-gray-700" data-testid="newsletter-already">
         You get {NEWSLETTER_NAME} · {props.placeName} by email. To stop it, use the link at the end of any edition.
@@ -71,25 +76,46 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
 const tone = (quiet?: boolean) =>
   quiet ? 'border border-[#0f766e] bg-white text-[#0f766e] hover:bg-teal-50' : 'bg-[#0f766e] text-white hover:bg-[#115e59]'
 
-export function SubscribeButton({ placeName, quiet, onClick }: { placeName: string; quiet?: boolean; onClick: () => void }) {
+export function SubscribeButton({ placeName, quiet, onClick, label }: { placeName: string; quiet?: boolean; onClick: () => void; label?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Subscribe to ${newsletterFor(placeName)}`}
+      // A label of its own names the town already, and the name read aloud has to hold the words shown (WCAG 2.5.3).
+      aria-label={label ?? `Subscribe to ${newsletterFor(placeName)}`}
       data-testid="newsletter-subscribe"
       className={`min-h-[44px] rounded-lg px-5 py-2 text-base font-semibold ${tone(quiet)}`}
     >
-      Subscribe
+      {label ?? 'Subscribe'}
     </button>
   )
 }
 
-function SignInToSubscribe({ placeName, quiet }: NewsletterSignupProps) {
+/**
+ * One line for a reader who already gets this town's email (`brief`). `settings`: a signed-in reader, who can change it
+ * there; `allOff`: they stopped all email, so none will come.
+ */
+export function BriefSubscribed({ placeName, settings = false, allOff = false }: { placeName: string; settings?: boolean; allOff?: boolean }) {
+  return (
+    <p className="text-gray-800" role="status" data-testid="newsletter-brief">
+      {allOff ? 'You stopped all email from us, so nothing will be sent.' : `You get ${newsletterFor(placeName)} by email on Mondays.`}
+      {settings && (
+        <>
+          {' '}
+          <Link to={SUBSCRIPTIONS_PATH} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline">
+            {allOff ? 'Turn it back on in Settings' : 'Change in Settings'}
+          </Link>
+        </>
+      )}
+    </p>
+  )
+}
+
+function SignInToSubscribe({ placeName, quiet, buttonLabel }: NewsletterSignupProps) {
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const [open, setOpen] = useState(false)
-  if (!open) return <SubscribeButton placeName={placeName} quiet={quiet} onClick={() => setOpen(true)} />
+  if (!open) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setOpen(true)} />
   return (
     <div className="max-w-xl" data-testid="newsletter-sign-in">
       <p className="mb-2 text-gray-700">
@@ -100,20 +126,21 @@ function SignInToSubscribe({ placeName, quiet }: NewsletterSignupProps) {
   )
 }
 
-function SignedIn({ jurisdictionId, placeName, quiet }: NewsletterSignupProps) {
+function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief }: NewsletterSignupProps) {
   const { user } = useAuth()
   const [asking, setAsking] = useState(false)
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
   const subscribe = useSubscribeWeekly(jurisdictionId)
   if (current.on) {
+    if (brief) return <BriefSubscribed placeName={placeName} settings allOff={prefs?.all_off === true} />
     return (
       <SubscribedView placeName={placeName} allOff={prefs?.all_off === true}>
         <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
       </SubscribedView>
     )
   }
-  if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} onClick={() => setAsking(true)} />
+  if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setAsking(true)} />
   return (
     <ConfirmSubscribeView
       placeName={placeName}
@@ -179,7 +206,7 @@ function ByEmail(props: NewsletterSignupProps) {
   // Every place this box shows is about one town, so the page kind is `place` wherever it sits.
   const box = useRef<HTMLDivElement | null>(null)
   useActionShown(box, { recordType: 'place', actionType: 'newsletter', recordKey: props.jurisdictionId })
-  return <div ref={box}>{open ? <SignupForm {...props} /> : <SubscribeButton placeName={props.placeName} quiet={props.quiet} onClick={() => setOpen(true)} />}</div>
+  return <div ref={box}>{open ? <SignupForm {...props} /> : <SubscribeButton placeName={props.placeName} quiet={props.quiet} label={props.buttonLabel} onClick={() => setOpen(true)} />}</div>
 }
 
 function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet = false }: NewsletterSignupProps) {

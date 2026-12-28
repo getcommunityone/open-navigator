@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: Home is a feed and the map and Data Stories are on Maps (held for owner review); the header has Feed, Your Town, Maps, How it works and Search.
+description: Home opens with a picture band (the headline, one search box, the town's weekly email), then the feed; the map and Data Stories are on Maps; the tabs are Home, Reels, Your Town and Maps.
 ---
 
 # Top navigation decision
@@ -8,6 +8,43 @@ description: Home is a feed and the map and Data Stories are on Maps (held for o
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## Home opens with the headline, one search box and the weekly email: 28 December 2026 (#5484)
+
+The owner asked on 2026-12-28 to move the site to the latest versions of the three prototypes
+([New layout, step by step](./new-layout-plan.md)). All three open Home the same way, so Home now does too. The feed, the
+side cards, How it works and the search section below are unchanged.
+
+- **A picture band is the first thing under the header, on every screen.** It holds the headline "What is your local
+  government deciding?", one line saying who runs the site, the search box and the weekly email. The picture is our own
+  `city-hall` story picture with its credit ([brand kit](./brand-kit.md)).
+- **Home has one search box.** It is the header's own box (the type list, suggestions and recent searches), drawn in the
+  band with the words "Town, ZIP, topic or decision". The header draws no box on `/`, so a phone has room there for the
+  site's name. Every other page keeps the box in the header. This replaces "the header search … on every page" in the
+  final design of 27 December for Home only.
+- **The box takes a ZIP.** A ZIP is looked up the way **Find your town** does (`useTownFinder` in
+  `web_app/src/components/home/FindMyTown.tsx`): one town opens that town's page, a ZIP split between places asks which
+  side is home, and an unknown ZIP says so. A ZIP typed under a type other than All or Towns stays a search. On a phone
+  the type list isn't beside the words; the same types are the first row of the drop-down.
+- **The weekly email is in the band.** This replaces the line of 25 December below that kept it out of the top.
+  - No town chosen: one button, **Get your town's weekly email**, which opens the town picker. No email address is asked
+    for before a town is known.
+  - Town chosen: **Get [town]'s weekly email** is the site's own sign-up (`NewsletterSignup`): no address field until it
+    is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line instead. **See this
+    week's edition** opens `/this-week/<id>`.
+  - A town the address names without an id is offered the email only when its record is a city or a town, the rule
+    `NewsletterSignupByName` already uses. A town we hold no record of is offered none.
+- **The place card no longer comes first on a phone, and repeats neither the ZIP box nor a Follow button** (this replaces
+  #5474). With a town it shows the town's name and its three links; the places a reader follows stay listed. A reader
+  with no town who follows no place sees no card. For a signed-in reader, pressing the band's button follows the town
+  with its email on, so it is the town's one action on Home.
+- **The topic chips under the old search box are gone from the top.** The same topics are the suggested searches in the
+  box's drop-down, and **Suggested topics to follow** is still in the right column.
+- **`/#town`** opens the band's weekly email block.
+
+Not built yet, and why: the prototypes' **See a sample** link for a reader with no town (we have no edition to show
+before a town is chosen), and their row of quotes, **Heard at local meetings** (we serve no general list of quotes that
+has passed the privacy rules).
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 
@@ -28,8 +65,9 @@ review** and isn't merged until he says so.
   [Saved decisions](./saved-decisions.md), #5475) and **Follow [town]** when the meeting's record names the town's id
   and that id's place agrees with the card's own state and name (#5479).
 - **Columns.** Left: your place and the topics you follow. Right: topics to follow, Where your taxes go, Government
-  spending and Maps. A phone shows your place first (the ZIP box, or your town with Follow as its first button, #5474),
-  then headline and search, the topics you follow, the feed, then the right column.
+  spending and Maps. A phone shows them in that order under the band: your place, the topics you follow, the feed, then
+  the right column. (From 26 to 28 December a phone showed the place card first, with the ZIP box or a Follow button,
+  #5474; the section above replaces that.)
 - **`/maps`** holds the data map, the Data Stories tiles, the decisions and state-bill maps, moved from home unchanged.
   `/#national`, `/#data-stories`, `/?map_state=` and `/?story=` open `/maps` with the same parameters. A story's Close goes
   to `/maps`.
@@ -44,7 +82,8 @@ in the section below; the other screens of the saved version stay.
   Explore data stories. The owner compared it with the ZIP-box top on 25 December and chose it. A reader with a town sees
   that town's stories there instead.
 - **Weekly email** is offered in Your Town and on the town page, never in the top or under National. It is one Subscribe
-  button: no email field until the reader taps it, and a signed-in reader only confirms (owner, 25 December).
+  button: no email field until the reader taps it, and a signed-in reader only confirms (owner, 25 December). Since
+  28 December it is also the button in the band at the top of Home (#5484, above); the one-button rule is unchanged.
 - **Home** has no map and scrolls through four sections: the reader's town or the town finder (`#town`), **National**, the
   Data Stories picture tiles (`#national`), **How it works** with Our Impact and Our Mission (`#how-it-works`), and Search
   (`#search`). The place's meetings, Where your taxes go and Government spending stay: under the town, or under National

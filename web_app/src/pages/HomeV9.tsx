@@ -1,10 +1,11 @@
 // CommunityOne Navigator home page: the feed.
+//   top     a picture band on every screen (#5484): "What is your local government deciding?", the one search box and
+//           the town's weekly email;
 //   left    the reader's place and the topics they follow;
-//   middle  "What is your local government deciding?" and search, then meeting cards: followed topics and places,
-//           else the country (or the place the address names);
-//   On a phone the reader's place comes first (#5474), then the headline and search, the followed topics and the feed.
+//   middle  meeting cards: followed topics and places, else the country (or the place the address names);
 //   right   topics to follow, where your taxes go, government spending and Maps (below the feed on a phone);
 //   below   #how-it-works (Our Impact, Our Mission) and #search.
+//   A phone stacks them in that order.
 // The map and Data Stories are on /maps. Every figure is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
 import { useEffect, useMemo } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -14,7 +15,6 @@ import { townSearchPlace } from '../utils/searchSection'
 import MoneyMovesTeaser from '../components/MoneyMovesTeaser'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { useMediaQuery } from '../hooks/useMediaQuery'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import SiteFooter from '../components/SiteFooter'
@@ -44,17 +44,16 @@ const FONTS = `
 .v9 { overflow-x: clip; max-width: 100%; }
 .v9 .v9-main { box-sizing: border-box; max-width: 100%; }
 html { scroll-behavior: smooth; }
-/* A phone stacks: the reader's place, headline and search, followed topics, feed, then suggestions. */
-.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'left' 'feed' 'right'; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; align-items: start; }
-.v9 .v9-head { grid-area: head; min-width: 0; }
+/* Under the band a phone stacks: the reader's place and followed topics, the feed, then suggestions. */
+.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'left' 'feed' 'right'; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; align-items: start; }
 .v9 .v9-left { grid-area: left; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .v9 .v9-center { grid-area: feed; min-width: 0; }
 .v9 .v9-right { grid-area: right; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (min-width: 900px) {
-  .v9 .v9-feed { grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: 'left head' 'left feed' 'right feed'; grid-template-rows: auto auto 1fr; padding-left: 24px; padding-right: 24px; }
+  .v9 .v9-feed { grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: 'left feed' 'right feed'; grid-template-rows: auto 1fr; padding-left: 24px; padding-right: 24px; }
 }
 @media (min-width: 1200px) {
-  .v9 .v9-feed { grid-template-columns: 270px minmax(0, 1fr) 290px; grid-template-areas: 'left head right' 'left feed right'; grid-template-rows: auto 1fr; }
+  .v9 .v9-feed { grid-template-columns: 270px minmax(0, 1fr) 290px; grid-template-areas: 'left feed right'; grid-template-rows: auto; }
 }
 `
 
@@ -65,9 +64,6 @@ export default function HomeV9() {
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
   const [urlParams] = useSearchParams()
   useDocumentTitle(null)
-  // One column below 900px: the same query as the styles at the top of this file, so the two can't disagree at a
-  // part-pixel width. There the reader's place is drawn first (#5474).
-  const phone = !useMediaQuery('(min-width: 900px)')
 
   // When arriving from another page via a hash such as `/#how-it-works`, scroll to the section once it has rendered.
   // The sections above load their data after this runs and grow, which would leave the section mid-screen (#975), so
@@ -130,10 +126,6 @@ export default function HomeV9() {
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  const placeQuery = feedPlace
-    ? `?${new URLSearchParams({ state: feedPlace.stateCode, ...(feedPlace.city ? { city: feedPlace.city } : {}) })}`
-    : ''
-
   // An old link to the map or Data Stories, which are on /maps now.
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
@@ -147,20 +139,11 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
+      {/* The band: the question, the one search box (the header has none on this page) and the town's weekly email. */}
+      <HomeHero town={town} record={townRecord.data} place={town ? townSearchPlace(town, townRecord.data) : {}} />
       <div className="v9-feed">
-        <div className="v9-head">
-          {/* Drawn once: here on a phone, at the head of the left column on a computer. */}
-          {phone && (
-            <div className="mb-5">
-              <YourPlace town={town} reader={reader} />
-            </div>
-          )}
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-            <HomeHero compact town={null} query={placeQuery} topics={live.map((t) => ({ slug: t.id, title: t.title }))} />
-          </div>
-        </div>
-        <aside className="v9-left" aria-label={phone ? 'Topics you follow' : 'Your place and follows'}>
-          {!phone && <YourPlace town={town} reader={reader} />}
+        <aside className="v9-left" aria-label="Your place and follows">
+          <YourPlace town={town} reader={reader} />
           <FollowedTopics reader={reader} titles={titles} />
         </aside>
         <div className="v9-center">

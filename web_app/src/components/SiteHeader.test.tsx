@@ -137,6 +137,38 @@ describe('the menu (#5385)', () => {
   })
 })
 
+describe('the search box on home (#5484)', () => {
+  it('is left out of the header there: home draws the same box in the band at the top of the page', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const header = /<header[\s\S]*?<\/header>/.exec(render('/'))![0]
+    expect(header).not.toContain('class="sh-search"')
+    expect(header).toContain('data-testid="header-no-search"')
+    // With the box gone a phone has room for the site's name beside the badge.
+    expect(header).toContain('class="sh-top sh-top-home"')
+    expect(header).toContain('.site-header .sh-top-home .sh-brand-text { display: block; }')
+  })
+
+  it('stays in the header on every other page, a place or a search in the address or not', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    for (const path of ['/reels', '/your-town', '/maps', '/search?q=zoning', '/how-it-works', '/stories/data-centers', '/jurisdiction/testville_0100001']) {
+      const header = /<header[\s\S]*?<\/header>/.exec(render(path))![0]
+      expect(header, path).toContain('class="sh-search"')
+      expect(header, path).not.toContain('data-testid="header-no-search"')
+      expect(header, path).toContain('class="sh-top"')
+    }
+  })
+
+  it('is left out on home with a place or a section in the address too', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    for (const path of ['/?state=AL&city=Testville', '/?scope=national', '/#how-it-works']) {
+      expect(/<header[\s\S]*?<\/header>/.exec(render(path))![0], path).not.toContain('class="sh-search"')
+    }
+  })
+})
+
 describe('story topic chip row (#4774)', () => {
   it('hides the redundant .sh-trend row whenever [data-story-bar] is present, not only on phones', async () => {
     const mod = await import('./SiteHeader')

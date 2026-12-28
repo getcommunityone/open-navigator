@@ -12,7 +12,7 @@ vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} }))
 
 import { confirmNewsletter, subscribeByEmail } from '../api/newsletter'
 import { confirmToken, NewsletterConfirmView } from '../pages/NewsletterConfirm'
-import NewsletterSignup, { ConfirmSubscribeView, SignupFormView, signupError, SubscribedView, type SignupFormViewProps } from './NewsletterSignup'
+import NewsletterSignup, { BriefSubscribed, ConfirmSubscribeView, SignupFormView, signupError, SubscribeButton, SubscribedView, type SignupFormViewProps } from './NewsletterSignup'
 
 const noop = () => {}
 const view = (o: Partial<SignupFormViewProps> = {}): SignupFormViewProps => ({
@@ -37,6 +37,49 @@ describe('before the reader taps Subscribe', () => {
       expect(html).toContain('aria-label="Subscribe to Our Town Weekly for Testville"')
       expect(html).not.toContain('Continue with')
     }
+  })
+})
+
+describe('the button with its own words (the top of home, #5484)', () => {
+  it('says them, for every reader, and still asks for no email address before the tap', () => {
+    for (const [signedIn, available] of [[false, true], [false, false], [true, true]] as const) {
+      auth.isAuthenticated = signedIn
+      const html = draw(<NewsletterSignup jurisdictionId="t_1" placeName="Testville" buttonLabel="Get Testville’s weekly email" brief />, available)
+      expect(html).toContain('>Get Testville’s weekly email</button>')
+      // The name read aloud holds the words shown (WCAG 2.5.3).
+      expect(html).toContain('aria-label="Get Testville’s weekly email"')
+      expect(html).not.toContain('>Subscribe<')
+      expect(html).not.toContain('type="email"')
+    }
+  })
+
+  it('without them the button still says Subscribe', () => {
+    const html = draw(<SubscribeButton placeName="Testville" onClick={noop} />)
+    expect(html).toContain('>Subscribe</button>')
+    expect(html).toContain('aria-label="Subscribe to Our Town Weekly for Testville"')
+  })
+})
+
+describe('a reader who already gets the email, where one line is asked for (#5484)', () => {
+  it('is told so in one sentence, with no switch', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" />)
+    expect(html).toContain('You get Our Town Weekly for Testville by email on Mondays.')
+    expect(html).toContain('role="status"')
+    expect(html).not.toContain('<a ')
+    expect(html).not.toContain('role="switch"')
+  })
+
+  it('a signed-in reader is sent to Settings to change it', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" settings />)
+    expect(html).toContain('href="/settings?section=account&amp;tab=following"')
+    expect(html).toContain('Change in Settings')
+  })
+
+  it('is told nothing will come when they have stopped all email', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" settings allOff />)
+    expect(html).toContain('You stopped all email from us, so nothing will be sent.')
+    expect(html).toContain('Turn it back on in Settings')
+    expect(html).not.toContain('You get Our Town Weekly')
   })
 })
 

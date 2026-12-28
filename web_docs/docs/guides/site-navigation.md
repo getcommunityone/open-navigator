@@ -21,7 +21,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 - Home is one page ([#5385](https://github.com/getcommunityone/open-navigator/issues/5385)). Why:
   [Top navigation decision](../development/top-navigation-decision.md). Home opens on "What is your local
-  government deciding?" and search. With no town known, **Your Town** scrolls to home's town finder; **▾** beside a town's name changes it.
+  government deciding?", one search box and the town's weekly email (#5484).
 - The pages `/your-town`, `/stories`, `/search` and `/how-it-works` still exist and are linked from the footer.
 - **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
@@ -119,8 +119,11 @@ back to page 1.
 
 ## Home's "Find your town" box
 
-A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
-rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
+Since 28 December 2026 ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)) home has one box, the
+search box in the band at the top, and it takes a ZIP: a ZIP typed there is looked up by the rules below, and other words
+are searched. The box that asks only for a ZIP (`web_app/src/components/home/FindMyTown.tsx`, rules in
+`web_app/src/utils/findMyTown.ts`) is on **Your Town** and on the not-found page. "Don't know your ZIP? Search by city or
+county" turns that one into a name box. Both use the same lookup (`useTownFinder`).
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
   The town is all we need. The town picker, Settings and the tax steps follow the same rule. A typed "123 Main St" is not
@@ -133,8 +136,8 @@ rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by cit
   and the county. When no city is known, it says so and asks for the city's name.
 - A state alone opens the list of that state's places.
 
-A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
-same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
+A reader with a saved town sees that town's name on the weekly email button in the band, and a **Your place** card with
+its links. National, a whole state, or a drilled map never count as a town.
 
 ## What's near my home
 
@@ -163,10 +166,18 @@ going on near my home?". Each town's front page links to it. The reader presses 
 
 ## Our Town Weekly on home
 
-When home knows the reader's town and that town has a weekly edition, the town block ends with the weekly email's sign-up
-([#4278](https://github.com/getcommunityone/open-navigator/issues/4278)): one email field and one button, or the one-press
-follow for a signed-in reader. A town with no edition, a whole state, National and a first visit don't show it. Code:
-`HomeWeekly` in `web_app/src/components/home/HomeYourTown.tsx`, using the same `NewsletterSignup` as the town page.
+The weekly email is a button in the band at the top of home
+([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)).
+
+- With no town chosen it reads **Get your town's weekly email** and opens the town picker. It never asks for an email
+  address before a town is known.
+- With a town it reads **Get [town]'s weekly email** and is the same `NewsletterSignup` as the town page: no email field
+  until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line. **See this
+  week's edition** opens the town's latest edition.
+- A whole state and National show the first button. A town we hold no record of shows none.
+
+Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
+`/near-home`.)
 
 ## Phone layout (no menu)
 
