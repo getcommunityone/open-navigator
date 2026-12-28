@@ -346,6 +346,7 @@ async def fetch_targets(
 
 # Places named in meetings (#5463). Private homes have no query here, so they can never be sent or cached.
 _MENTION_TARGETS_SQL = """
+    SELECT * FROM (
     SELECT DISTINCT ON (key) key AS raw_key, geocode_query AS query_text,
            CASE WHEN street_address IS NOT NULL THEN 'street_address' ELSE 'facility' END AS place_type,
            street_address, geocode_city AS city, state_code, loaded_at
@@ -357,6 +358,8 @@ _MENTION_TARGETS_SQL = """
     WHERE NOT EXISTS (SELECT 1 FROM bronze.place_geocode_cache c WHERE c.geocode_key = p.key)
       {lane_filter}
     ORDER BY key, loaded_at DESC
+    ) one
+    ORDER BY loaded_at DESC, md5(raw_key)  -- newest first; a capped night is not the start of the alphabet
     {limit_clause}
 """
 
