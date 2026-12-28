@@ -19,7 +19,7 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
   `/settings?section=saved`. Each row opens our own page for the decision (`/decisions/:id`) and has a Remove button.
   The page says once: "Saved on this device. No account needed." An empty list says so in plain words.
 - On Reels and on a Home card the outcome, its vote and Save are in one row above the video or picture. Reels adds
-  **Follow {town}** to that row ([Reels](./reels-design.md)).
+  **Follow [town]** to that row ([Reels](./reels-design.md)).
 
 ## The decision: on the device, not on our servers
 
@@ -45,7 +45,7 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 
 ## Not built yet
 
-- **Follow {town} on a Home card.** The meeting list (`GET /api/meetings`) doesn't say which town id a card belongs
+- **Follow [town] on a Home card.** The meeting list (`GET /api/meetings`) doesn't say which town id a card belongs
   to, so the card can't follow it: [#5479](https://github.com/getcommunityone/open-navigator/issues/5479).
 - **The same list on every device for a signed-in reader.** That needs a table and an API with their own contract; it
   is a later issue.

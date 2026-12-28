@@ -68,12 +68,12 @@ The video is the government's public recording, shown as the record shows it.
 ## Controls
 
 One row above the video holds the decision's outcome (with its vote, when the record counts one), **Save** and
-**Follow {town}** ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a
+**Follow [town]** ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a
 long town name, the two buttons go on a second line so neither is cut.
 
 | Gesture | Button | Effect |
 |---|---|---|
-| Swipe right | Follow {town}, above the video | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following {town}" |
+| Swipe right | Follow [town], above the video | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
 | | Save, above the video | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
 | Swipe left | X | Skips the clip for this visit |
 | Swipe up / down | Down arrow button, arrow keys | Next clip (the button and swipe up), previous clip (swipe down) |
