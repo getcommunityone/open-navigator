@@ -26,7 +26,7 @@ const followed = {
 function draw(query: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['feed', 'topic', 7, 10], [
-    { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null },
+    { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null },
   ])
   const params = new URLSearchParams(query)
   const html = renderToStaticMarkup(

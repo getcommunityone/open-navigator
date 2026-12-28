@@ -84,7 +84,7 @@ export function nextOffset({ offset, limit, total }: { offset: number; limit: nu
 export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; townName: string } | { kind: 'next' }
 
 /**
- * What the check (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
+ * What Follow on a clip (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
  * (no town on the record, or already followed).
  */
 export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
@@ -98,7 +98,7 @@ export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, sign
 export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolean; sources: number; loaded: number; failed: boolean }): string {
   const couldNot = 'Clips could not be loaded right now.'
   if (s.followingTab && s.followsFailed) return couldNot
-  if (s.followingTab && s.sources === 0) return 'Follow a town to fill this tab. Tap the check on a clip under For you.'
+  if (s.followingTab && s.sources === 0) return 'Follow a town to fill this tab. Tap Follow on a clip under For you.'
   if (s.failed) return couldNot
   if (s.loaded > 0) return 'You skipped every clip here.'
   return s.followingTab ? 'No clips yet from the towns and topics you follow.' : 'No clips to show yet.'

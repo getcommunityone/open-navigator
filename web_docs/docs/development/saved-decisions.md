@@ -1,0 +1,51 @@
+---
+title: Saved decisions
+description: Save on a Reels clip, a Home card or a decision card keeps the decision on the reader's own device, with no account and nothing sent to us.
+---
+
+# Saved decisions
+
+Issue [#5475](https://github.com/getcommunityone/open-navigator/issues/5475). The six-judge review of the three
+prototypes (28 December 2026) asked for the vote, Save and Follow together above the video on each card. All three
+prototypes had a Save with a list of saved decisions, and two said it needs no account.
+
+## What the reader sees
+
+- **Save** on a Reels clip, on a Home feed card that leads with a decision, and as the star on a decision card (the
+  decision lists, `DecisionCardList`, and the card rows on a town's page, `LensCarousel`). It reads **Saved** once
+  pressed; pressing it again takes the decision off the list. A card that doesn't open one of our decision pages (a
+  meeting card) keeps its star for the visit only.
+- **Saved decisions**, in the account menu (signed in or out) and as a section of Settings:
+  `/settings?section=saved`. Each row opens our own page for the decision (`/decisions/:id`) and has a Remove button.
+  The page says once: "Saved on this device. No account needed." An empty list says so in plain words.
+- On Reels and on a Home card the outcome, its vote and Save are in one row above the video or picture. Reels adds
+  **Follow [town]** to that row ([Reels](./reels-design.md)).
+
+## The decision: on the device, not on our servers
+
+- The list is kept in the browser's local storage under the key `saved-decisions`. Nothing about a saved decision is
+  sent to the server, logged or counted in analytics, so it needs no account and no privacy notice beyond the line on
+  the page (`AGENTS.md`, "Our users' data").
+- It is a JSON list, newest first, of at most 200 entries. One more drops the oldest. Each entry holds only what the
+  card showed, so the list draws without a request:
+
+  | Field | What it is |
+  |---|---|
+  | `id` | the decision's `event_decision_id` |
+  | `headline` | the card's headline |
+  | `place` | the card's place ("Testville, AL") |
+  | `date` | the meeting's date as the card had it, or null |
+  | `saved_at` | when it was saved, an ISO time |
+
+- One file reads and writes it: `web_app/src/lib/savedDecisions.ts` (`listSaved()`, `isSaved(id)`,
+  `toggleSaved(entry)`, and the hook `useSavedDecisions()`), so Reels, the cards and the list never disagree. A second
+  tab of the same browser sees a change at once.
+- A browser that refuses storage still saves while the page is open; the list is gone on reload.
+- Clearing the browser's site data clears the list. A reader on a second device starts with an empty list.
+
+## Not built yet
+
+- **Follow [town] on a Home card.** The meeting list (`GET /api/meetings`) doesn't say which town id a card belongs
+  to, so the card can't follow it: [#5479](https://github.com/getcommunityone/open-navigator/issues/5479).
+- **The same list on every device for a signed-in reader.** That needs a table and an API with their own contract; it
+  is a later issue.

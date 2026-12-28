@@ -9,6 +9,7 @@ import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { highlightSnippet } from '../lib/highlight'
 import { PLAIN_NAMES } from '../utils/plainNames'
+import { cardEntry, toggleSaved, useSavedDecisions } from '../lib/savedDecisions'
 
 // The story cards and their carousel, shared by Search, Browse Topics, the decision lists and the place page. The
 // personalized "near you" feed that used to be this file's main component was on no page any more and was removed (#4211).
@@ -381,7 +382,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
             className={`ml-auto grid min-h-6 min-w-6 place-items-center transition-colors ${saved ? 'text-[#1d6b5f]' : 'text-[#4f6f6f] hover:text-[#1a6b6b]'}`}
             aria-pressed={saved}
             aria-label={saved ? 'Saved — tap to remove' : 'Save story'}
-            title={saved ? 'Saved to Following' : 'Save story'}
+            title={saved ? 'Saved' : 'Save story'}
           >
             {saved ? <BookmarkSolidIcon className="h-4 w-4" aria-hidden /> : <BookmarkIcon className="h-4 w-4" aria-hidden />}
           </button>
@@ -613,15 +614,29 @@ export function LensCarousel({
       else next.add(key)
       return next
     })
+  // A card for one of our decision pages is saved on this device, in the list Reels and the Home cards share (#5475).
+  // Any other card keeps its star for this visit only.
+  const savedDecisions = useSavedDecisions()
   const rendered = useMemo(() => toRenderCards(cards, unscoped), [cards, unscoped])
   const cardKey = (c: RenderCard, i: number) => c.url || `${lens.id}-${c.h}-${c.juris}-${i}`
   if (rendered.length === 0) return null
+  const shownSaved = new Set(savedKeys)
+  rendered.forEach((c, i) => {
+    const entry = cardEntry(c)
+    if (entry && savedDecisions.some((d) => d.id === entry.id)) shownSaved.add(cardKey(c, i))
+  })
+  const toggle = (key: string) => {
+    const card = rendered.find((c, i) => cardKey(c, i) === key)
+    const entry = card ? cardEntry(card) : null
+    if (entry) toggleSaved(entry)
+    else toggleSave(key)
+  }
   return (
     <StoryCarousel
       cards={rendered}
       lens={{ desc: '', ...lens }}
-      savedKeys={savedKeys}
-      onToggleSave={toggleSave}
+      savedKeys={shownSaved}
+      onToggleSave={toggle}
       onOpen={(c) => {
         if (!c.url) return
         // An external link (e.g. a not-yet-analyzed meeting's recording) opens in

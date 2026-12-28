@@ -3,6 +3,7 @@
 import type { MeetingCard } from '../../api/meetings'
 import type { TopicMeeting } from '../../api/topics'
 import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
+import { decisionIdFromUrl } from '../../lib/savedDecisions'
 import { outcomeLabel } from '../../utils/decisionOutcome'
 import type { Dated } from '../../utils/feed'
 import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
@@ -27,6 +28,8 @@ export interface FeedPost extends Dated {
   startSeconds: number | null
   meetingUrl: string | null
   decisionUrl: string | null
+  /** The decision the card leads with (`event_decision_id`), which Save keeps; null when the card has none. */
+  decisionId: string | null
 }
 
 const clean = (s?: string | null) => (s ?? '').trim()
@@ -79,6 +82,7 @@ export function meetingPost(m: MeetingCard): FeedPost {
     startSeconds,
     meetingUrl: url && startSeconds && url.startsWith('/') && !url.includes('?') ? `${url}?t=${startSeconds}` : url,
     decisionUrl: lead?.event_decision_id ? `/decisions/${encodeURIComponent(lead.event_decision_id)}` : null,
+    decisionId: lead?.event_decision_id || null,
   }
 }
 
@@ -101,6 +105,7 @@ export function topicPost(m: TopicMeeting, topicName: string): FeedPost | null {
     startSeconds: m.start_seconds ?? null,
     meetingUrl: meetingPageHref({ ...ref, startSeconds: m.start_seconds }) ?? null,
     decisionUrl: null,
+    decisionId: null,
   }
 }
 
@@ -123,5 +128,6 @@ export function lensPost(c: ApiCard, index: number): FeedPost {
     startSeconds: startOf(url),
     meetingUrl: internal?.startsWith('/decisions/') ? null : internal,
     decisionUrl: internal?.startsWith('/decisions/') ? internal : null,
+    decisionId: decisionIdFromUrl(internal),
   }
 }
