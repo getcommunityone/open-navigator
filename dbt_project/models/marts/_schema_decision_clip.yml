@@ -87,6 +87,23 @@ models:
         data_type: text
         constraints: [{type: not_null}]
         data_tests: [not_null]
+      - name: outcome
+        description: "The decision's result in the record's own word (Approved, Denied, Tabled); null when it gives none."
+        data_type: text
+      - name: vote_yes
+        description: "The recorded count of yes votes; null when the record gives none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: vote_no
+        description: "The recorded count of no votes; null when the record gives none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
       - name: jurisdiction_name
         description: "The government that met; null when unknown."
         data_type: text

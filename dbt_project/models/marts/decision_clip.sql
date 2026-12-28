@@ -9,7 +9,8 @@
             {'columns': ['video_id']}
         ],
         post_hook=[
-            "create index on {{ this }} (meeting_clip_number, meeting_date desc nulls last, event_decision_id)"
+            "create index on {{ this }} (meeting_clip_number, meeting_date desc nulls last, event_decision_id)",
+            "create index on {{ this }} (jurisdiction_id, meeting_date desc nulls last, event_decision_id)"
         ]
     )
 }}
@@ -24,6 +25,9 @@
     clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after its start.
     meeting_clip_number numbers a meeting's clips in playing order, so a feed ordered by it first shows one clip
     from each meeting.
+
+    outcome is the record's own word and vote_yes / vote_no its tally, copied from event_decision. A count that is not
+    a whole non-negative number is null, never 0. Nothing is derived from them.
     PK   : event_decision_id. FKs: event_meeting_id -> event_meeting, jurisdiction_id -> jurisdictions.
     The key into event_decision is a relationships test: that table is partitioned, with a composite primary key.
 
@@ -52,6 +56,9 @@ clip as (
         a.window_start_seconds,
         a.window_end_seconds,
         btrim(d.headline)                                                as headline,
+        nullif(btrim(d.outcome), '')                                     as outcome,
+        {{ safe_nonnegative_integer("d.vote_tally ->> 'yes'") }}         as vote_yes,
+        {{ safe_nonnegative_integer("d.vote_tally ->> 'no'") }}          as vote_no,
         coalesce(nullif(btrim(j.name), ''), nullif(btrim(m.jurisdiction_name), ''))::text as jurisdiction_name,
         coalesce(j.state_code, m.state_code)::text                       as state_code,
         coalesce(j.state_name, m.state)::text                            as state,
@@ -112,6 +119,9 @@ select
     window_end_seconds,
     least(window_end_seconds, window_start_seconds + 60)::numeric(12, 3) as clip_end_seconds,
     headline,
+    outcome,
+    vote_yes,
+    vote_no,
     jurisdiction_name,
     state_code,
     state,

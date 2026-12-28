@@ -128,6 +128,31 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: outcome
+    name: outcome
+    logicalType: string
+    physicalType: text
+    description: The decision's result in the record's own word (Approved, Denied, Tabled); null when it gives none.
+  - id: vote_yes
+    name: vote_yes
+    logicalType: integer
+    physicalType: integer
+    description: The recorded count of yes votes; null when the record gives none.
+    quality:
+    - type: text
+      description: Values at least 0 (dbt test dbt_utils.accepted_range).
+      dimension: conformity
+      severity: error
+  - id: vote_no
+    name: vote_no
+    logicalType: integer
+    physicalType: integer
+    description: The recorded count of no votes; null when the record gives none.
+    quality:
+    - type: text
+      description: Values at least 0 (dbt test dbt_utils.accepted_range).
+      dimension: conformity
+      severity: error
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
