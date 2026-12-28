@@ -47,7 +47,10 @@ didn't pass.
 
 **Reading the result.** Compare with the run before your change. A check that passed before and fails after is something
 the change broke. A check that failed both times was already out of date: fix the check or open an issue for it, as #5450
-did. The first run, on GitHub main of 2026-12-28, is recorded on #5467.
+did. The first run, on GitHub main of 2026-12-28, is recorded on #5467: 8 of the 48 passed, 28 failed and 12 ran past
+120 seconds. Most had fallen behind the site because nothing ran them together before. Until #5473 brings them back in
+line, a browser check counts for a new design only if it passed on main first; the three unit tests in the table count
+now.
 
 **When you remove a page on purpose.** Add a row to `OLD_PAGE_REDIRECTS` so old links still open. If the page has no
 successor, add its path to `RETIRED` in `App.routes.test.ts` with the reason and the issue.
