@@ -211,3 +211,21 @@ re-bought.
 Before the back catalogue: name lookups run about 4 a meeting at one a second, so all 372,000 transcripts would take
 about 18 days of constant requests to the public Nominatim service (2026 meetings only, 78,000: about 4 days). Use
 Census addresses only, or another geocoder, for that run.
+
+## Home addresses from earlier extractions (#5560)
+
+Owner, 2026-12-28: a private home is stored as its census block group and tract, never its address.
+
+- **Which rows are homes** (`stg_places__home_address`): a numbered street address is a home unless the address or its
+  decision names a business or public place and nothing says home. Words in a street name ("Center Street") don't count.
+  Rules can't tell for most addresses, so most are treated as homes.
+- **What is blanked** (post-hooks of `event_place` and `event_decision`): address text, geocode query, map point, and
+  the address-bearing place ID. The address tables built from these readings leave homes out.
+- **Block group and tract:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps only those two
+  (`bronze.place_home_tract`, shown on `event_place_geocoded`). No match means neither. The nightly job runs it.
+- **First removal from stored rows** (a person runs it, after the lookup): `dbt run-operation mask_home_addresses`. It
+  also removes home entries from the geocode cache, and refuses while any home has not been looked up.
+- **Not covered:** `bronze` keeps the source readings whole, and decision headlines and summaries still hold any
+  address the text itself says.
+- Homes from the #5463 read save both too. Homes read before 2026-12-29 have only the tract, because their address
+  was dropped.

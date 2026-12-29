@@ -67,7 +67,11 @@ def submit_new(database_url: str, since: str, max_usd: float, dry_run: bool) -> 
 
 def geocode_commands() -> list[list[str]]:
     base = [sys.executable, "-m", "ingestion.geocode.backfill_places", "--places", "mentions"]
-    return [[*base, "--source", "census"], [*base, "--source", "nominatim", "--limit", str(NOMINATIM_A_NIGHT)]]
+    return [
+        [*base, "--source", "census"],
+        [*base, "--source", "nominatim", "--limit", str(NOMINATIM_A_NIGHT)],
+        [sys.executable, "-m", "ingestion.geocode.home_tracts"],  # older extractions' homes (#5560)
+    ]
 
 
 def build_command() -> list[str]:

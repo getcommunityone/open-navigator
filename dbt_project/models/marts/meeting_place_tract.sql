@@ -40,7 +40,8 @@ select
     p.place_name,
     p.place_type,
     p.is_private_home,
-    case when p.is_private_home then p.tract_geoid else bg.tract_geoid end as tract_geoid,
+    case when p.is_private_home then p.tract_geoid else left(bg.geoid, 11) end as tract_geoid,
+    case when p.is_private_home then p.block_group_geoid else bg.geoid end::text as block_group_geoid,
     p.item_label,
     p.event_decision_id,
     case when not p.is_private_home then p.quote end as quote,
@@ -57,7 +58,7 @@ left join points c
     on not p.is_private_home
    and c.geocode_key = lower(regexp_replace(trim(p.geocode_query), '\s+', ' ', 'g'))
 left join lateral (
-    select left(b.geoid, 11) as tract_geoid
+    select b.geoid
     from {{ source('bronze', 'bronze_census_block_group') }} b
     where st_contains(b.geom, st_setsrid(st_makepoint(c.longitude, c.latitude), 4326))
       and b.state_code = m.state_code

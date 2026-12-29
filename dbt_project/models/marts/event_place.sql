@@ -5,10 +5,12 @@
     full_refresh=false,
     on_schema_change='ignore',
     tags=['marts', 'event-extraction', 'ai'],
-    post_hook=["{{ trim_to_best_model() }}"]
+    post_hook=["{{ trim_to_best_model() }}", "{{ mask_home_places() }}", "{{ mask_home_decision_refs() }}"]
   )
 }}
 -- depends_on: {{ ref('analysis_model_rank') }}
+-- depends_on: {{ ref('stg_places__home_address') }}
+-- #5560: the post-hooks blank private home addresses, old rows and new.
 -- #2699: the post_hook keeps one model per meeting, the best-ranked (seed analysis_model_rank).
 
 /*

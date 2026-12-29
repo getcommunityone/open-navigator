@@ -119,3 +119,9 @@ models:
     description: Partition key inherited from event_place.
     data_tests:
     - not_null
+  - name: tract_geoid
+    data_type: text
+    description: "Census tract of a private home, the only location kept for it (#5560). Null for other places and when the Census geocoder had no match."
+  - name: block_group_geoid
+    data_type: text
+    description: "12-digit census block group of a private home; its first 11 digits are tract_geoid."

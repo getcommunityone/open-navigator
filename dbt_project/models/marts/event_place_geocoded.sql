@@ -1,6 +1,7 @@
 {{
     config(
         materialized='view',
+        pre_hook=["create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)", "alter table bronze.place_home_tract add column if not exists block_group_geoid text"],
         tags=['marts', 'event-extraction', 'ai', 'geocode']
     )
 }}
@@ -111,7 +112,12 @@ select
     ep.mention_count,
 
     ep.source_ai_model,
-    ep.extracted_at
+    ep.extracted_at,
+
+    -- private homes keep only this (#5560)
+    ht.tract_geoid,
+    ht.block_group_geoid
 from ep
+left join {{ source('bronze', 'place_home_tract') }} ht on ht.event_place_id = ep.event_place_id
 left join place_like pl on pl.event_place_id = ep.event_place_id
 left join cache c on c.geocode_key = ep.geocode_key

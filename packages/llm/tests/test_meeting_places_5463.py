@@ -198,3 +198,15 @@ def test_an_address_in_the_decision_number_or_label_is_not_saved():
     safe, _ = privatize(answer, said)
     assert "zzyzx" not in json.dumps(safe).lower() and "77" not in json.dumps(safe)
     assert [x.get("d") for x in safe if x["k"] != "hidden"] == ["2", None]
+
+
+def test_a_home_saves_its_block_group_and_tract():
+    # #5560: the lookup returns the block group; the tract is its first 11 digits. Older answers hold only a tract.
+    def row(geoid):
+        answer = [{"k": "home", "n": 1, "tract": geoid, "type": "address", "item": "a variance", "q": None}]
+        (home,), _ = places.check(answer, [line("x")], "Mobile", ())
+        return dict(zip(run.PLACE_COLUMNS, run.place_row(run.Meeting("m", "Mobile", "AL", "Council", []), home, "v")))
+
+    new, old = row("011250101002"), row("01125010100")
+    assert (new["tract_geoid"], new["block_group_geoid"]) == ("01125010100", "011250101002")
+    assert (old["tract_geoid"], old["block_group_geoid"]) == ("01125010100", None)

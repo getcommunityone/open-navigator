@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS {PLACES} (
     PRIMARY KEY (meeting_key, place_norm),
     CHECK (NOT is_private_home OR (place_name IS NULL AND heard_name IS NULL AND geocode_query IS NULL AND street_address IS NULL))
 );
+ALTER TABLE {PLACES} ADD COLUMN IF NOT EXISTS block_group_geoid text;  -- #5560: homes keep it with the tract
 DO $$
 BEGIN
     -- #5463: a home's line says the resident's name and address, so a home keeps no quote and no start second.
@@ -168,22 +169,20 @@ ON CONFLICT (meeting_id, part, prompt_version) DO UPDATE SET
 WHERE {ANSWERS}.status <> 'ok'
 """
 
+PLACE_COLUMNS = (
+    "meeting_key", "place_norm", "place_name", "heard_name", "place_type", "is_private_home", "tract_geoid",
+    "item_label", "event_decision_id", "quote", "start_seconds", "geocode_query", "street_address", "geocode_city",
+    "state_code", "prompt_version", "block_group_geoid",
+)  # fmt: skip
 PLACE_SQL = f"""
-INSERT INTO {PLACES} (meeting_key, place_norm, place_name, heard_name, place_type, is_private_home, tract_geoid,
-                      item_label, event_decision_id, quote, start_seconds, geocode_query, street_address, geocode_city,
-                      state_code, prompt_version)
+INSERT INTO {PLACES} ({", ".join(PLACE_COLUMNS)})
 VALUES %s
 ON CONFLICT (meeting_key, place_norm) DO UPDATE SET
-    place_name = EXCLUDED.place_name, heard_name = EXCLUDED.heard_name, place_type = EXCLUDED.place_type,
-    is_private_home = EXCLUDED.is_private_home, tract_geoid = EXCLUDED.tract_geoid, item_label = EXCLUDED.item_label,
-    event_decision_id = EXCLUDED.event_decision_id, quote = EXCLUDED.quote, start_seconds = EXCLUDED.start_seconds,
-    geocode_query = EXCLUDED.geocode_query, street_address = EXCLUDED.street_address,
-    geocode_city = EXCLUDED.geocode_city, state_code = EXCLUDED.state_code, prompt_version = EXCLUDED.prompt_version,
-    is_current = true, loaded_at = now()
+    {", ".join(f"{c} = EXCLUDED.{c}" for c in PLACE_COLUMNS[2:])}, is_current = true, loaded_at = now()
 """
 
 TRACT_SQL = f"""
-SELECT left(geoid, 11) FROM {BLOCK_GROUPS}
+SELECT geoid FROM {BLOCK_GROUPS}
 WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint(%s, %s), 4326))
 ORDER BY vintage DESC LIMIT 1
 """
@@ -448,7 +447,10 @@ def save_answer(cur: Any, row: dict[str, Any], version: str, model: str, batch_i
 
 
 def census_tracts(cur: Any, asked: list[tuple[Meeting, str]], geocoder: Any = None) -> list[str | None]:
-    """The tract of each private address. The addresses and points stay in memory: nothing is cached or logged."""
+    """The block group of each private address (its first 11 digits are the tract).
+
+    The addresses and points stay in memory: nothing is cached or logged.
+    """
     from ingestion.geocode.census_batch import CensusAddress, CensusBatchGeocoder
 
     geocoder = geocoder or CensusBatchGeocoder()
@@ -576,9 +578,10 @@ def place_row(m: Meeting, p: places.Place, version: str) -> tuple[Any, ...]:
     street = places.ADDRESS_RE.search(p.geocode_query or "")
     city = "" if re.search(r"(?i)\b(?:county|parish)\b", m.place) else m.place
     query = None if p.geocode_query is None else ", ".join(x for x in (p.geocode_query, m.place, m.state) if x)
-    return (m.key, p.norm, p.name, p.heard, p.type_code, p.is_private_home, p.tract_geoid, p.item_label,
+    geoid = p.tract_geoid or ""  # a home's lookup returns its 12-digit block group; older answers hold the tract
+    return (m.key, p.norm, p.name, p.heard, p.type_code, p.is_private_home, geoid[:11] or None, p.item_label,
             p.event_decision_id, p.quote, p.start, query, street[0] if street else None, city or None, m.state,
-            version)  # fmt: skip
+            version, geoid if len(geoid) == 12 else None)  # fmt: skip
 
 
 def references_of(m: Meeting, answer: list[dict[str, Any]], lists: Lists, refused: Counter) -> dict[tuple, Reference]:

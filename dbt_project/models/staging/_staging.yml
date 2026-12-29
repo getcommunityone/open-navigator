@@ -2835,6 +2835,8 @@ sources:
           - name: created_at
             description: "When analysis was performed"
 
+      - name: place_home_tract
+        description: "Census tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
       - name: place_geocode_cache
         description: |
           Geocode cache for AI-extracted places (filled asynchronously by the
@@ -5813,6 +5815,16 @@ models:
         description: "Always null."
       - name: zip5
         description: "Always null."
+
+  - name: stg_places__home_address
+    description: "Extracted places with a numbered street address, from bronze and from stored event_place rows; is_home marks private homes (#5560)."
+    columns:
+      - name: event_place_id
+        data_tests:
+          - not_null
+      - name: is_home
+        data_tests:
+          - not_null
 
   - name: stg_places__address
     description: >

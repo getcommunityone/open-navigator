@@ -100,6 +100,11 @@ schema:
     logicalType: string
     physicalType: text
     description: 11-digit census tract; empty when no point was found.
+  - id: block_group_geoid
+    name: block_group_geoid
+    logicalType: string
+    physicalType: text
+    description: 12-digit census block group; its first 11 digits are tract_geoid. Empty when not found (#5560).
   - id: item_label
     name: item_label
     logicalType: string
