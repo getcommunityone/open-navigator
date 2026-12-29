@@ -166,20 +166,23 @@ export function weekAgo(weekStart: string, today: string): string | null {
 }
 
 /**
- * The marks the API leaves in a sentence about a private person: a home address taken out, or a name cut to "First L."
- * ("Pat E. asked"). "Martin L. King" is a whole name, so a capital letter's full stop with a name after it isn't one.
+ * The marks the API leaves in words about a private person: an address taken out, a surname cut to its letter after a title
+ * ("Mr. E."), or a name cut to "First L." ("Pat E. asked"). "Martin L. King" is a whole name, so a letter with a name after it
+ * isn't one, unless what follows starts a new sentence ("…by Pat E. The board…").
  */
-const PRIVATE_PERSON = /\(address removed\)|\b[A-Z][a-z]+ [A-Z]\.(?!\s+[A-Z][a-z])/
+const PRIVATE_PERSON =
+  /\(address removed\)|\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\.|\b[A-Z][a-z]+ [A-Z]\.(?!\s+(?!(?:The|A|An|It|He|She|They|This|That|These|There|No|After|In|On|One|Two|Three|All|Staff|Council|Commissioners?|Board|Members?|Residents?|Neighbors?)\b)[A-Z][a-z])/
 
 /** Whether a meeting's card would lead with a decision about a private person or their home. */
 export function aboutPrivatePerson(m: MeetingCard): boolean {
-  return PRIVATE_PERSON.test(m.lead_decision?.decision_statement ?? '')
+  const d = m.lead_decision
+  return PRIVATE_PERSON.test(d?.decision_statement ?? '') || PRIVATE_PERSON.test(d?.decision_headline ?? '')
 }
 
 /**
  * The meetings that lead a town's front page (#5542): the newest ones, each by the one decision its card leads with. Left
  * out: a decision with no result (a briefing), a vote that only runs the meeting, and one about a private person or their
- * home, which is on the record but isn't the town's front page news (the headline can still carry the address, #5543).
+ * home, which is on the record but isn't the town's front page news.
  */
 export function justDecided(meetings: readonly MeetingCard[] | undefined, max = 2): MeetingCard[] {
   return (meetings ?? [])

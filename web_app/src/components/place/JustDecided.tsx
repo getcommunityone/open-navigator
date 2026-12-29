@@ -17,6 +17,7 @@ export default function JustDecided({ meetings, decided, today, of }: {
   of?: string
 }) {
   if (meetings.length === 0) return null
+  const posts = meetings.map(townPost)
   const title = decided ? justDecidedTitle(meetings[0]!.date, today) : 'Latest meetings'
   return (
     <section aria-labelledby="just-decided" data-testid="just-decided">
@@ -24,17 +25,14 @@ export default function JustDecided({ meetings, decided, today, of }: {
         {of ? `${title} in ${of}` : title}
       </h2>
       <ul className="m-0 mt-3 flex list-none flex-col gap-4 p-0">
-        {meetings.map((m) => {
-          const post = townPost(m)
-          return (
-            <li key={post.key}>
-              <FeedPostCard post={post} />
-            </li>
-          )
-        })}
+        {posts.map((post) => (
+          <li key={post.key}>
+            <FeedPostCard post={post} />
+          </li>
+        ))}
       </ul>
       <p className="mt-3 text-sm text-gray-600" data-testid="just-decided-note">
-        {decided && 'AI wrote these sentences from the meeting’s own record and can make mistakes. Details has the source. '}
+        {posts.some((p) => p.sentence) && 'AI wrote these sentences from the meeting’s own record and can make mistakes. Details has the source. '}
         {NEUTRAL_LINE}
       </p>
     </section>

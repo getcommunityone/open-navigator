@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PlaceIdentity } from '../../api/places'
+import { badgeDateParts } from '../../utils/badgeDate'
 import { nextUpFirst, type NextUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import DateBadge from '../DateBadge'
@@ -21,15 +22,15 @@ export default function NextUp({ items, place, today, meetings, events, eventsFa
   items: readonly NextUpItem[]
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
   today: string
-  /** How many of each the town has coming up in all: the same counts its tabs show. */
-  meetings: number
+  /** How many of each the town has coming up in all: the same counts its tabs show. Null: not known, so no number is said. */
+  meetings: number | null
   events: number
   /** The events could not be loaded: said, never shown as none. */
   eventsFailed?: boolean
 }) {
   const [more, setMore] = useState(false)
   if (items.length === 0 && events === 0 && !eventsFailed) return null
-  const shown = more ? items.slice(0, NEXT_UP_MOST) : nextUpFirst(items, NEXT_UP_FIRST)
+  const shown = nextUpFirst(items, more ? NEXT_UP_MOST : NEXT_UP_FIRST)
   return (
     <section aria-labelledby="coming-up" data-testid="coming-up">
       <h2 id="coming-up" className="m-0 border-b-2 border-gray-900 pb-2 font-display text-2xl font-bold text-gray-900">
@@ -43,7 +44,7 @@ export default function NextUp({ items, place, today, meetings, events, eventsFa
               <li key={`${m.kind}-${m.key}`} className="flex gap-3 py-3" data-testid="coming-up-row" data-kind={m.kind}>
                 {/* One badge a day. The day is still read out for each row. */}
                 <span className={sameDay ? 'w-14 shrink-0' : 'shrink-0'}>
-                  {sameDay ? <time dateTime={m.date} className="sr-only">Same day</time> : <DateBadge date={m.date} muted={m.canceled} />}
+                  {sameDay ? <time dateTime={m.date} className="sr-only">{badgeDateParts(m.date)?.full}</time> : <DateBadge date={m.date} muted={shown.every((x) => x.date !== m.date || x.canceled)} />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600">
@@ -76,8 +77,8 @@ export default function NextUp({ items, place, today, meetings, events, eventsFa
       )}
       {eventsFailed && <p role="alert" className="m-0 mt-2 text-sm text-gray-700">The events could not be loaded right now.</p>}
       <p className="m-0 flex flex-wrap gap-x-5 border-t border-gray-200 text-sm">
-        {meetings > 0 && <Link to={townPath(place.jurisdiction_id, 'meetings')} className={all}>{meetings === 1 ? 'Public meetings' : `All ${meetings.toLocaleString('en-US')} public meetings`} →</Link>}
-        {events > 0 && <Link to={townPath(place.jurisdiction_id, 'events')} className={all}>{events === 1 ? 'Events' : `All ${events.toLocaleString('en-US')} events`} →</Link>}
+        <Link to={townPath(place.jurisdiction_id, 'meetings')} className={all}>{(meetings ?? 0) > 1 ? `All ${meetings!.toLocaleString('en-US')} upcoming meetings` : 'Public meetings'} →</Link>
+        {events > 0 && <Link to={townPath(place.jurisdiction_id, 'events')} className={all}>{events > 1 ? `All ${events.toLocaleString('en-US')} upcoming events` : 'Events'} →</Link>}
       </p>
     </section>
   )

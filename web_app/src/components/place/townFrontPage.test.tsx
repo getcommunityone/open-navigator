@@ -81,6 +81,10 @@ describe('the decisions that lead the page', () => {
     expect(justDecided([shortened, removed])).toEqual([])
     // Nor when there is no other decision and the page shows the newest meetings instead.
     expect(leadMeetings([shortened, removed, meeting(3, null)])).toMatchObject({ decided: false, shown: [{ meeting_id: 3 }] })
+    // The headline alone, a title with a letter, and a name that ends its sentence.
+    expect(justDecided([meeting(5, { decision_headline: 'Fence at (address removed) denied' })])).toEqual([])
+    expect(justDecided([meeting(6, { decision_statement: 'The board heard Mr. E. and denied the fence.' })])).toEqual([])
+    expect(justDecided([meeting(7, { decision_statement: 'The permit was requested by Pat E. The board denied it.' })])).toEqual([])
     // A street or school named after someone, with a whole name, is not a private person.
     expect(justDecided([meeting(4, { decision_statement: 'The board approved repairs on Martin L. King Boulevard.' })])).toHaveLength(1)
   })
@@ -99,6 +103,10 @@ describe('the decisions that lead the page', () => {
     expect(html).not.toContain('AI wrote these sentences')
     expect(html).toContain(NEUTRAL_LINE)
     expect(leadMeetings(undefined)).toEqual({ shown: [], decided: false })
+    expect(ids(leadMeetings([meeting(1, null, { title: 'Parks Board - CANCELED' }), meeting(2, null)]).shown)).toEqual([2])
+    // A meeting we have read keeps its sentence there, and the line says who wrote it.
+    const read = draw(<JustDecided meetings={[meeting(1, { outcome: null, decision_statement: 'Staff described the new path.' })]} decided={false} today={TODAY} />)
+    expect(read).toContain('AI wrote these sentences')
   })
 
   it('puts what was decided in sight under the picture, with whose words they are', () => {
@@ -154,12 +162,28 @@ describe('what is coming up', () => {
     expect(html).toContain('data-kind="event"')
     expect(html).toContain('>Today<')
     expect(html).toContain('>Canceled<')
-    expect(html).toContain('All 12 events')
+    expect(html).toContain('All 12 upcoming events')
     expect(html).toContain('href="/jurisdiction/testville_0100001/events"')
     expect(html).toContain('listed from Ticketmaster')
     // A title is plain words; only the notice is a link, and it says what it is (#4912).
     expect(html).toMatch(/<h3[^>]*>Meeting a<\/h3>/)
     expect(html).toContain('View the meeting notice')
+  })
+
+  it('never drops a row when the reader asks for more', () => {
+    const items = nextUp(['a', 'b', 'c'].map((k) => coming(k, '2026-07-20')), Array.from({ length: 20 }, (_, i) => event(`e${i}`, '2026-06-16')), TODAY)
+    const [first, most] = [nextUpFirst(items, 5), nextUpFirst(items, 15)]
+    expect(most).toHaveLength(15)
+    expect(first.every((m) => most.includes(m))).toBe(true)
+  })
+
+  it('says the town\'s own total, not the length of the list, and no number when it is not known', () => {
+    const items = nextUp([coming('a', '2026-06-16'), coming('b', '2026-06-16')], [], TODAY)
+    const html = draw(<NextUp items={items} place={place} today={TODAY} meetings={97} events={0} />)
+    expect(html).toContain('All 97 upcoming meetings')
+    // The second row of a day still says its date to a screen reader.
+    expect(html.match(/June 16, 2026/g)).toHaveLength(2)
+    expect(draw(<NextUp items={items} place={place} today={TODAY} meetings={null} events={0} />)).toContain('>Public meetings →<')
   })
 
   it('offers the rest behind a button, and says so when events could not load', () => {
@@ -191,7 +215,7 @@ describe('the list of meetings under the cards', () => {
   it('leaves out the ones already on a card, and says it is the rest', () => {
     const list = [meeting(1, {}, { date: '2026-06-10' }), meeting(2, {}, { date: '2026-06-03', title: 'Testville Water Board' })]
     const rest = draw(<LatestMeetingsList meetings={list} place={place} skip={[list[0]!]} />)
-    expect(rest).toContain('More recent meetings in Testville')
+    expect(rest).toContain('Other meetings in Testville')
     expect(rest).toContain('Test park plan 2')
     expect(rest).not.toContain('Test park plan 1')
     expect(draw(<LatestMeetingsList meetings={list} place={place} />)).toContain('Latest meetings in Testville')

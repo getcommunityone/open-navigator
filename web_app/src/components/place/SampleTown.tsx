@@ -29,7 +29,9 @@ export default function SampleTown() {
   // An example is an extra: while it loads, or when there is none to show, the page is simply the box that asks for a town.
   if (!id || !label || shown.length === 0) return null
   const place = { jurisdiction_id: id, name: label.split(',')[0]! }
-  const items = nextUp(comingUp.items, events.data?.events, today)
+  // One list of two kinds: with either one missing it would read as if the town had none, so it waits for both.
+  const both = !comingUp.isPending && !comingUp.isError && events.isSuccess
+  const items = both ? nextUp(comingUp.items, events.data.events, today) : []
   return (
     <section aria-labelledby="sample-town" className="mt-10" data-testid="sample-town">
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-teal-200 bg-[#ecfdf5] px-4 py-3">
@@ -46,7 +48,7 @@ export default function SampleTown() {
         </div>
         {items.length > 0 && (
           <div className="min-w-0">
-            <NextUp items={items} place={place} today={today} meetings={comingUp.items.length} events={events.data?.total ?? 0} />
+            <NextUp items={items} place={place} today={today} meetings={comingUp.total} events={events.data?.total ?? 0} />
           </div>
         )}
       </div>

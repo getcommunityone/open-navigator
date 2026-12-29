@@ -31,7 +31,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
     <section aria-labelledby="town-latest-meetings" data-testid="town-latest-meetings">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="town-latest-meetings" className="text-xl font-bold text-gray-900">
-          {skip.length > 0 ? 'More recent' : 'Latest'} meetings in {place.name}
+          {skip.length > 0 ? 'Other' : 'Latest'} meetings in {place.name}
         </h2>
         <Link to={townPath(place.jurisdiction_id, 'meetings')} className="font-semibold text-teal-800 hover:underline">
           All meetings →

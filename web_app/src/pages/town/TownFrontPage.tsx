@@ -548,11 +548,14 @@ function TownTopicsOverview({
   )
 }
 
+/** A called-off meeting is named so by its own government, in its title. */
+const CANCELED = /\bcancel(?:l)?ed\b/i
+
 /** The meetings a town's front page leads with, and whether they are there for a decision. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function leadMeetings(meetings: MeetingCard[] | undefined): { shown: MeetingCard[]; decided: boolean } {
   const decided = justDecided(meetings)
-  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !aboutPrivatePerson(m)).slice(0, 2), decided: false }
+  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !aboutPrivatePerson(m) && !CANCELED.test(m.title ?? '')).slice(0, 2), decided: false }
 }
 
 export default function TownFrontPage() {
@@ -563,8 +566,8 @@ export default function TownFrontPage() {
 
   const list = useQuery({ queryKey: ['editions', 'list', id, 'live'], queryFn: () => fetchEditionList({ jurisdictionId: id, includeLive: true }) })
   // A county's page leads with the week's stories from the cities and towns in it; any other place with its own meetings.
-  // Until the list says which, a county waits as one, so its page doesn't open on a town's cards and then change.
-  const rollup = list.data ? list.data.edition_kind === 'county_rollup' : list.isPending && place.jurisdiction_type === 'county'
+  // Until the list says which, or when it can't be loaded, a county is one: its page never opens on a town's cards.
+  const rollup = list.data ? list.data.edition_kind === 'county_rollup' : place.jurisdiction_type === 'county'
   const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
   const weeks = storyWeeks(list.data?.editions ?? [])
   const [picked, setPicked] = useState<string | null>(null)
@@ -594,7 +597,7 @@ export default function TownFrontPage() {
 
   const edition = leadEdition.data ?? null
   const storiesPending = list.isPending || (rollup && Boolean(lead) && leadEdition.isPending)
-  const storiesError = rollup && leadEdition.isError
+  const storiesError = rollup && (list.isError || leadEdition.isError)
   // A place's posted meetings with their time and room; a county edition's agenda items (release review 2026-12-18).
   const comingUp = useTownComingUp({ id, rollup, newest: newest === lead ? edition : newestEdition.data, today, ready: !storiesPending })
   const storiesTimeout = useLoadTimeout(storiesPending)
@@ -660,6 +663,11 @@ export default function TownFrontPage() {
                   />
                 )}
                 <JustDecided meetings={shown} decided={decided} today={today} />
+                {meetings.isSuccess && shown.length === 0 && (
+                  <p className="m-0 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="town-no-lead">
+                    {meetings.data.length === 0 ? `No meetings recorded for ${place.name} yet.` : `${place.name}’s latest meetings are listed below.`}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -677,7 +685,7 @@ export default function TownFrontPage() {
               />
             )}
             {!comingUp.isPending && (
-              <NextUp items={upcoming} place={place} today={today} meetings={comingUp.items.length} events={eventCount} eventsFailed={events.isError} />
+              <NextUp items={upcoming} place={place} today={today} meetings={comingUp.total} events={eventCount} eventsFailed={events.isError} />
             )}
             {hasNews && <LatestNews data={news.data} place={place} />}
           </div>
