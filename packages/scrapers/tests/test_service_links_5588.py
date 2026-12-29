@@ -91,6 +91,20 @@ def test_a_kept_link_carries_the_page_it_was_on():
     assert (link.url, link.link_text, link.found_on, link.same_site) == (SITE + "permits", "Permits", page, True)
 
 
+@pytest.mark.parametrize("base,expected", [
+    ('<base href="https://www.cityofexample.gov/">', "https://www.cityofexample.gov/government/permits.php"),
+    ('<base href="/">', "https://www.cityofexample.gov/government/permits.php"),
+    ("", "https://www.cityofexample.gov/government/government/permits.php"),
+    ('<base href="">', "https://www.cityofexample.gov/government/government/permits.php"),
+    ('<base target="_blank">', "https://www.cityofexample.gov/government/government/permits.php"),
+    ('<base href="javascript:void(0)">', "https://www.cityofexample.gov/government/government/permits.php"),
+])
+def test_a_relative_link_starts_from_the_pages_own_base_address(base, expected):
+    page = SITE + "government/agendas.php"
+    html = f'<html><head>{base}</head><body><a href="government/permits.php">Permits</a></body></html>'
+    assert [lk.url for lk in pl.extract_page_links(html, page, SITE) if lk.kind == "permits"] == [expected]
+
+
 def test_the_kinds_we_had_do_not_change():
     """A service link is added beside what the page gave before, never instead of it."""
     before = ('<a href="/council">City Council</a><a href="/directory">Staff Directory</a><a href="/boards">Boards</a>'

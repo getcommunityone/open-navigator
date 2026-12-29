@@ -385,15 +385,28 @@ def agenda_page(nodes: Iterable[tuple[str, str]], page_url: str, site_url: str) 
     return PageLink("agenda_page", page_url.split("#", 1)[0], best[1][:MAX_TEXT], page_url, True)
 
 
+def link_base(soup: BeautifulSoup, page_url: str) -> str:
+    """The address a page's relative links start from: its own ``<base href>`` when it has one, else the page (#5588).
+    Without it, "government/code.php" on /government/agendas.php became /government/government/code.php."""
+    node = soup.find("base", href=True)
+    try:
+        base = urljoin(page_url, str(node["href"]).strip()) if node else page_url
+    except ValueError:  # malformed address
+        return page_url
+    return base if base.lower().startswith(("http://", "https://")) else page_url
+
+
 def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink]:
     """Every classifiable link on one page (not yet ranked or capped)."""
     found: dict[tuple[str, str], PageLink] = {}
     nodes: list[tuple[str, str]] = []
-    for node in BeautifulSoup(html, "html.parser").find_all("a"):
+    soup = BeautifulSoup(html, "html.parser")
+    base = link_base(soup, page_url)
+    for node in soup.find_all("a"):
         href = node.get("href")
         if not isinstance(href, str) or not href.strip() or href.startswith(("mailto:", "tel:", "javascript:", "#")):
             continue
-        url = urljoin(page_url, href.strip()).split("#", 1)[0]
+        url = urljoin(base, href.strip()).split("#", 1)[0]
         if url.rstrip("/") == page_url.rstrip("/"):
             continue
         text = " ".join(node.get_text(" ", strip=True).split())
