@@ -140,6 +140,9 @@ a reload or a shared link gives the same clips and the same label.
 - **A state here is a choice, not the reader's town.** The header, its search and Home's link keep the reader's own town, and
   a town picked in the header is saved without changing this address (`stateIsAFilter` in `utils/headerPlace.ts`). An older
   address with a town in it (`?state=AL&city=Tuscaloosa`) opens the tabs, not the state.
+- **Clips near the reader's block** ([#5580](https://github.com/getcommunityone/open-navigator/issues/5580)) come from
+  `/near-home` in the browser's history step, never in the address. Opening the map or the search, and clearing a choice made
+  there, come back to those clips. **Show all**, **National** and **My town** leave them.
 - A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
 
 ### Search reels
