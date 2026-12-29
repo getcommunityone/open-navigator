@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { PLACE_PICK_STATE } from '../../hooks/usePlacePick'
 import { asksForSearch, jumpToSection, SEARCH_HASH, SEARCH_SECTION_ID, searchScopeLabel, type SearchPlace } from '../../utils/searchSection'
+import { holdingAt } from '../../utils/scrollMemory'
 import LazyRouteBoundary from '../LazyRouteBoundary'
 import PanelSkeleton from '../loading/PanelSkeleton'
 
@@ -24,8 +25,9 @@ function useJumpToSearch(ref: React.RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const last = before.current
     before.current = { hash, jump: searchJump }
-    // Back and Forward within the page: the browser puts the reader where they were.
-    if (last && navType === 'POP') return
+    // Back, Forward and a reload: ScrollToTop puts the reader where they were (#5496). That covers Back from a result
+    // to this page too, where the section is drawn for the first time and a place in it is being held.
+    if ((last && navType === 'POP') || holdingAt() != null) return
     if (hash !== SEARCH_HASH || searchOwn) return
     // A place picked in the header remounts the page; that is no request to move.
     const wanted = last

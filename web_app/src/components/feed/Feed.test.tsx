@@ -20,7 +20,8 @@ vi.mock('../FollowTargetButton', () => ({
 
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
-import Feed from './Feed'
+import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
+import Feed, { FEED_SHOWN } from './Feed'
 import type { FeedPost } from './posts'
 
 const sources: FeedSource[] = [{ kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }]
@@ -93,5 +94,40 @@ describe('a card’s Follow, told what the reader follows from the page’s own 
   it('signed out, no card is told it is followed', () => {
     const { html } = draw('', [town('a', 'testville_0100001', 'Testville')])
     expect(html).toContain('data-target="place:testville_0100001" data-following="false"')
+  })
+})
+
+describe('Back returns the reader to the feed as they left it (#5496)', () => {
+  const posts = (n: number): FeedPost[] => Array.from({ length: n }, (_, i) => ({ ...post, key: `p${i}`, headline: `Meeting number ${i + 1}` }))
+
+  function back(key: string, loaded: Record<number, FeedPost[]>) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    for (const [limit, list] of Object.entries(loaded)) qc.setQueryData(['feed', 'topic', 7, Number(limit)], list)
+    const params = new URLSearchParams('')
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
+          <Feed scope={feedScope(params, sources)} params={params} highlights={{ lensById: {}, lensesPending: true } as unknown as MeetingHighlightsData} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    return { html, limits: qc.getQueryCache().getAll().map((q) => q.queryKey[3]) }
+  }
+
+  it('shows the cards "Show more" had loaded on that visit, so the card they opened is there', () => {
+    keepEntryValue(entryValueId('visited', '/', FEED_SHOWN), 30)
+    const { html, limits } = back('visited', { 30: posts(30) })
+    expect(html.match(/<li>/g)).toHaveLength(30)
+    expect(html).toContain('Meeting number 30')
+    expect(limits).toEqual([30])
+    expect(html).toContain('Show more')
+  })
+
+  it('starts a new visit with the first ten, and keeps that count for the visit as it is drawn', () => {
+    const { html, limits } = back('new-visit', { 10: posts(10), 30: posts(30) })
+    expect(html.match(/<li>/g)).toHaveLength(10)
+    expect(html).not.toContain('Meeting number 11')
+    expect(limits).toEqual([10, 30])
+    expect(keptEntryValue(entryValueId('new-visit', '/', FEED_SHOWN))).toBe(10)
   })
 })

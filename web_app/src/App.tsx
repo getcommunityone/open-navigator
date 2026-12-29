@@ -7,7 +7,6 @@ import { activeSite } from './topicSites/topicSites'
 import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
-import ScrollToTop from './components/ScrollToTop'
 import HomeV9 from './pages/HomeV9'
 import MapsPage from './pages/MapsPage'
 const ReelsPage = lazy(() => import('./pages/ReelsPage'))
@@ -265,7 +264,6 @@ function App() {
   return (
     <>
       <SkipLink />
-      <ScrollToTop />
       <RouteChangeTracer />
       <RouteMetaSync />
       <BoxFlightProvider>

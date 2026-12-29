@@ -1,6 +1,6 @@
 // The home feed: pills, then one column of meeting cards. "For you" lists the followed topics and places when the reader
 // follows any; otherwise the country, or the place the address names.
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
@@ -15,10 +15,13 @@ import PanelSkeleton from '../loading/PanelSkeleton'
 import { WhenSelector } from '../place/MeetingHighlights'
 import type { ApiCard } from '../StoryLenses'
 import FeedPostCard from './FeedPostCard'
+import { useEntryState } from '../../hooks/useEntryState'
 import { useReaderFollows } from './useReaderFollows'
 import { lensPost, meetingPost, topicPost, type FeedPost } from './posts'
 
 const PAGE = 10
+/** The name "Show more" keeps its count under for the history entry, so Back finds the same cards (#5496). */
+export const FEED_SHOWN = 'feed-shown'
 /** The most either list endpoint gives in one page (`/topics/{id}/meetings`). */
 const MOST = 60
 
@@ -70,7 +73,7 @@ function More({ shown, limit, onMore }: { shown: number; limit: number; onMore: 
 }
 
 function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following' }> }) {
-  const [limit, setLimit] = useState(PAGE)
+  const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const results = useQueries({
     queries: scope.sources.map((s) => ({
       queryKey: s.kind === 'topic' ? ['feed', 'topic', s.topicId, limit] : ['feed', 'place', s.jurisdictionId, limit],
@@ -107,7 +110,7 @@ function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following
 
 /** "For you" with nothing followed, and "Latest meetings". */
 function MeetingsFeed({ scope, view }: { scope: Extract<FeedScope, { mode: 'all' }>; view: 'foryou' | 'latest' }) {
-  const [limit, setLimit] = useState(PAGE)
+  const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const national = !scope.place
   // Nationally "For you" is the analysed meetings with decisions (#5343); "Latest meetings" is simply the newest.
   const params = recentMeetingsParams({ national, stateCode: scope.place?.stateCode, city: scope.place?.city ?? undefined })

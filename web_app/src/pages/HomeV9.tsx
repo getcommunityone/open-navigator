@@ -28,6 +28,7 @@ import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
 import { FollowedTopics, MapsCard, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
 import HomeQuotes from '../components/home/HomeQuotes'
+import { holdingAt } from '../utils/scrollMemory'
 import ReelsStrip from '../components/reels/ReelsStrip'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
@@ -73,6 +74,8 @@ export default function HomeV9() {
   useEffect(() => {
     const id = window.location.hash.replace('#', '')
     if (!id) return
+    // Back, Forward or a reload: the reader is being put where they were in the section, not at its start (#5496).
+    if (holdingAt() != null) return
     let userMoved = false
     const stop = () => {
       userMoved = true
