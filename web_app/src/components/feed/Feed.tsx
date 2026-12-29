@@ -234,6 +234,8 @@ interface Ask {
   key: readonly unknown[]
   name: string
   load: (limit: number) => Promise<FeedPost[]>
+  /** The list is drawn without waiting for this one, whose cards join it when they arrive. */
+  late?: boolean
 }
 
 /** Several requests as one list, newest first (one alone keeps its own order), with "Show more". */
@@ -255,10 +257,11 @@ function List({ asks, what, empty, lead = null, afterFirst }: {
       retry: 1,
     })),
   })
-  if (results.some((r) => r.isPending)) return <PanelSkeleton what={what} minHeight={420} />
-  const failed = [...new Set(asks.filter((_, i) => results[i]!.isError).map((a) => a.name))]
   const lists = results.map((r) => r.data ?? [])
   const posts = lists.length === 1 ? lists[0]! : mergeFeed(lists, limit)
+  const coming = results.some((r) => r.isPending)
+  if (coming && (posts.length === 0 || results.some((r, i) => r.isPending && !asks[i]!.late))) return <PanelSkeleton what={what} minHeight={420} />
+  const failed = [...new Set(asks.filter((_, i) => results[i]!.isError).map((a) => a.name))]
   const more = limit < MOST && (posts.length >= limit || lists.some((l) => l.length >= limit))
   return (
     <>
@@ -269,6 +272,7 @@ function List({ asks, what, empty, lead = null, afterFirst }: {
           <Cards posts={posts} afterFirst={afterFirst} />
         </>
       ) : failed.length === 0 ? empty : afterFirst && <div className="flex flex-col gap-4">{afterFirst}</div>}
+      {coming && <p role="status" className="m-0 mt-4 text-center text-sm text-stone-600">Adding meetings on the topics you follow…</p>}
       {posts.length > 0 && more && (
         <button
           type="button"
@@ -303,10 +307,14 @@ const townAsk = (p: PlaceSource, count: number, pick: Filter): Ask => ({
   load: async (limit) => (await fetchMeetings({ jurisdictionId: p.jurisdictionId, sort: 'recent', limit, ...pick })).items.map((m) => ownPost(meetingPost(m), whyTown(p, count))),
 })
 
-/** A followed topic's meetings: in the reader's towns, or, for a reader with no town, across the country. */
+/**
+ * A followed topic's meetings: in the reader's towns, or, for a reader with no town, across the country. A topic's search
+ * can take seconds (#5566), so the towns' own decisions never wait for it.
+ */
 const topicAsk = (t: TopicSource, town: { city: string; stateCode: string } | null): Ask => ({
   key: ['topic', t.topicId, town],
   name: t.name,
+  late: town !== null,
   load: async (limit) => (await fetchTopicMeetings(t.topicId, { limit, ...(town ? { state: town.stateCode, city: town.city } : {}) })).items.flatMap((m) => topicPost(m, t.name) ?? []),
 })
 

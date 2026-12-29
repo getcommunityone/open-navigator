@@ -106,6 +106,23 @@ describe('the reader’s own towns (#5532, #5566)', () => {
     expect(asks('feed=split', [town, topicSource])).toEqual([['place', 'testville_0100001', { split: true }]])
   })
 
+  it('never keeps a town’s decisions waiting for a followed topic, and says when more are coming (#5566)', () => {
+    // The town's list is in and the topic's isn't: a topic's search took 6 seconds while the page showed no card.
+    const { html } = draw('', { from: [town, topicSource] })
+    expect(html).toContain('Test decision')
+    expect(html).toContain('Adding meetings on the topics you follow…')
+    expect(html).not.toContain('Loading the meetings')
+    // Both in: one list, and nothing more to come.
+    const topicKey = ['topic', 7, { city: 'Testville', stateCode: 'AL' }]
+    const both = draw('', { from: [town, topicSource], lists: [[PLACE_KEY, [post]], [topicKey, [{ ...post, key: 't', videoId: 'topicvideo1', headline: 'Topic meeting' }]]] }).html
+    expect(both).toContain('Test decision')
+    expect(both).toContain('Topic meeting')
+    expect(both).not.toContain('Adding meetings')
+    // A second town's own list is waited for, and so is the topic while the town has nothing to show.
+    expect(draw('', { from: [town, other] }).html).toContain('Loading the meetings')
+    expect(draw('', { from: [town, topicSource], lists: [[PLACE_KEY, []]] }).html).toContain('Loading the meetings')
+  })
+
   it('with no decision on record, shows the newest recorded meetings and says so', () => {
     const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], [{ ...post, headline: 'City council' }]]] })
     expect(html).toContain('We have no decisions on record for Testville, AL yet. These are its newest recorded meetings.')
