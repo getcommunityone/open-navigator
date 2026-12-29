@@ -22,7 +22,7 @@ sections in order (`DecisionDetail.test.tsx`, `MeetingDetail.test.tsx`).
 | Topic | The decision's topic; a meeting's only when more than half of its decisions share it | Left out |
 | Town, which opens the town's page | `jurisdiction_id`, checked the way the meeting cards check it (`api/record_place.py`) | The place in plain words, and no Follow |
 | Body and date, which open the meeting | `event_meeting_id` | A meeting's own page has them in its title |
-| Result and vote | The record's own word; the vote when at least one was counted | "Outcome: not recorded", "No vote count recorded" |
+| Result and vote | The record's own word; the vote when at least one was counted | "Outcome: not recorded", "No vote count recorded"; one side only: "8 yes votes recorded" |
 | A meeting's result | Every decision listed on the page, counted once by result | "No decisions on record from this meeting" |
 | Watch | Plays in the page, from the moment when we know it | "Watch the full recording" |
 
@@ -32,6 +32,23 @@ sections in order (`DecisionDetail.test.tsx`, `MeetingDetail.test.tsx`).
 
 A decision's page then links the whole meeting and lists its other decisions. A meeting's page lists all of its decisions,
 each with its result, and ends with the town's other latest meetings.
+
+## The town, and the vote further down
+
+- **A body that names another government is not the town's.** When a record names no place, its town comes from the
+  meeting's link. On 29 December 2026, 423 decisions had a link that contradicted the body's own name: a city council
+  linked to its county, or a county board linked to a city. Those get no town and no Follow (`record_place`,
+  `_another_government`).
+- **The town brings its state.** 1,466 decisions held no state of their own and said only "Mission". They now say
+  "Mission, Texas", from the same row that names the town.
+- **The vote section says the same result as the top.** It gives the record's own word, never "Passed" worked out from the
+  counts: a motion to deny can carry 5–0. A side the record leaves out is said to be missing, never shown as 0, and
+  "unanimous" needs a recorded 0.
+
+## Back, and the links to parts of the page
+
+"On this page" links go through the router and replace the current entry. A jump to the transcript is no step in the
+reader's history, so Back still returns to the page they came from.
 
 ## The moment, and the words spoken
 
@@ -48,6 +65,9 @@ of them. It agreed with the clip within 4 seconds in 6. In the other 6 the clip 
 - The words, and the decision, hold no removed address, no "my name is" or "I live", no street number, nothing about
   children or students, and no full name we can't place: half-shortened, called up ("Ms. Jane Example") or given after a
   greeting (`mayQuote` in `components/record/momentWords.ts`). An official's introduction is lost with it.
+
+Some recordings have rolling captions, which send each line again a hundredth of a second later with the next one added.
+`captionWords` gives each line once there, and leaves every other transcript as it is.
 
 Otherwise nothing is quoted, and the reader has the Watch button and the source link. The words under the player that Watch
 opens follow the same last rule. Few decisions qualify today: 329 clips have a timed transcript, and

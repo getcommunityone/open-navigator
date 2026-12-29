@@ -57,6 +57,18 @@ describe('the picture', () => {
   })
 })
 
+describe('the words on the picture', () => {
+  it('stay put when a button on it takes the focus: the box can’t be scrolled', () => {
+    expect(top({ videoId: 'abcdefghijk' })).toMatch(/<div class="[^"]*\boverflow-clip\b[^"]*" data-testid="record-face">/)
+  })
+
+  it('give the kind of meeting only when the meeting’s own name doesn’t', () => {
+    const at = (label: string) => top({ meeting: { label, to: '/meetings/1' }, kind: 'City Council' })
+    expect(at('Planning Board, May 20, 2025')).toContain('data-testid="meeting-type"')
+    expect(at('Example City Council, May 20, 2025')).not.toContain('data-testid="meeting-type"')
+  })
+})
+
 describe('the words of a result', () => {
   it('gives a vote only when one was counted', () => {
     expect(voteLabel(4, 0)).toBe('4–0 vote')
@@ -76,6 +88,10 @@ describe('the words of a result', () => {
   it('names a meeting by its body and date, once', () => {
     expect(meetingName('City Council', '2026-12-14')).toBe('City Council, December 14, 2026')
     expect(meetingName('City Council December 14, 2026', '2026-12-14')).toBe('City Council December 14, 2026')
+    expect(meetingName('City Council 12/14/26', '2026-12-14')).toBe('City Council 12/14/26')
+    // A year in the name is not a date: the day is still given.
+    expect(meetingName('Leadership Academy Graduation 2026', '2026-05-07')).toBe('Leadership Academy Graduation 2026, May 7, 2026')
+    expect(meetingName('City Council May 2026', '2026-05-07')).toBe('City Council May 2026, May 7, 2026')
     expect(meetingName('City Council', null)).toBe('City Council')
     expect(meetingName('  ', null)).toBe('Public meeting')
   })

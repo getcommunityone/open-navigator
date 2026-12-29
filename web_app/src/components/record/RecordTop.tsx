@@ -45,11 +45,15 @@ function titleSize(title: string): string {
   return title.length > 60 ? 'text-[1.375rem] sm:text-[2rem]' : 'text-2xl sm:text-[2.25rem]'
 }
 
+/** "City Council" beside "Bellevue City Council, May 20, 2025" says the same thing twice. */
+const saysKind = (meeting: string, kind: string) => meeting.toLowerCase().includes(kind.trim().toLowerCase())
+
 export default function RecordTop({ title, topic, town, meeting, kind, videoId, result, watch, save, path, children }: RecordTopProps) {
   const { image, credit } = useRecordPicture(videoId, town.id)
   return (
     <section aria-labelledby="record-title" className="mb-6 overflow-hidden rounded-2xl border border-stone-200 bg-white" data-testid="record-top">
-      <div className="relative overflow-hidden bg-[#134e4a] text-white">
+      {/* `clip`, not only `hidden`: a hidden box still scrolls when a button in it takes the focus, and the words move off it. */}
+      <div className="relative overflow-hidden overflow-clip bg-[#134e4a] text-white" data-testid="record-face">
         {image}
         {/* The words keep their own dark ground, so they can be read over any picture. The right side of a wide picture shows. */}
         {image && <div aria-hidden="true" className="absolute inset-0 bg-black/70 sm:bg-transparent sm:bg-[linear-gradient(to_right,rgba(0,0,0,0.86),rgba(0,0,0,0.72)_68%,rgba(0,0,0,0.3))]" />}
@@ -78,7 +82,7 @@ export default function RecordTop({ title, topic, town, meeting, kind, videoId, 
                 ) : (
                   <span data-testid="record-meeting">{meeting.label}</span>
                 ))}
-              {kind && <span className="font-normal" data-testid="meeting-type">{kind}</span>}
+              {kind && !saysKind(meeting?.label ?? title, kind) && <span className="font-normal" data-testid="meeting-type">{kind}</span>}
             </p>
           </div>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-2 sm:pt-4">

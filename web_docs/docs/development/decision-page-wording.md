@@ -76,7 +76,8 @@ transcript and can contain mistakes. "Report a mistake" stays beside it (see [Re
 The top of the page always gives the record's own word, for example "Approved", with its vote beside it when one was
 counted. A screen reader hears "Outcome: Approved". When no outcome was recorded it reads "Outcome: not recorded". It is
 never left out (`DecisionResult` in `components/record/RecordResult.tsx`, #5569). The colour repeats the word and is the
-one the cards and Reels use, so "Not approved" is never green.
+one the cards and Reels use, so "Not approved" is never green. The vote section further down gives the same word, never one
+worked out from the counts ([The vote further down](./record-page-top.md)).
 
 ## An item that was only discussed is not called a decision
 

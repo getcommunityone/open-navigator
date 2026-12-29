@@ -16,11 +16,17 @@ export function recordDate(date: string | null | undefined): string | null {
   return date ? formatDateOnly(date, { month: 'long', day: 'numeric', year: 'numeric' }) : null
 }
 
-/** "City Council, December 14, 2026". A body whose own name already gives the year keeps it as it is. */
+/** Whether a body's name already gives this day ("City Council December 14, 2026", "Board 12/14/26"). A year alone doesn't. */
+function givesDay(name: string, date: string, day: string): boolean {
+  const [m, d] = [Number(date.slice(5, 7)), Number(date.slice(8, 10))]
+  return new RegExp(`\\b(${day.slice(0, 3)}[a-z]*\\.? 0?${d}\\b|0?${m}[/.-]0?${d}[/.-])`, 'i').test(name)
+}
+
+/** "City Council, December 14, 2026". A body whose own name already gives the day keeps it as it is. */
 export function meetingName(body: string | null | undefined, date: string | null | undefined): string {
   const name = body?.trim() || 'Public meeting'
   const day = recordDate(date)
-  return !day || /\b(19|20)\d{2}\b/.test(name) ? name : `${name}, ${day}`
+  return !date || !day || givesDay(name, date, day) ? name : `${name}, ${day}`
 }
 
 /**
