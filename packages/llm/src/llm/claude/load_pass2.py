@@ -104,10 +104,15 @@ TURN_COLS = (
 
 
 def _upsert(table: str, cols: Sequence[str], key: Sequence[str]) -> str:
-    sets = ", ".join(f"{c} = excluded.{c}" for c in cols if c not in key)
+    non_key = [c for c in cols if c not in key]
+    sets = ", ".join(f"{c} = excluded.{c}" for c in non_key)
+    # Only rewrite rows whose values actually changed (#5452): otherwise nightly reruns of
+    # load_pass2 --pass1-unread overwrite loaded_at on every historical meeting on disk.
+    changed = " OR ".join(f"target.{c} IS DISTINCT FROM excluded.{c}" for c in non_key)
+    where = f" WHERE {changed}" if changed else ""
     return (
-        f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join(f'%({c})s' for c in cols)}) "
-        f"ON CONFLICT ({', '.join(key)}) DO UPDATE SET {sets}, loaded_at = now()"
+        f"INSERT INTO {table} AS target ({', '.join(cols)}) VALUES ({', '.join(f'%({c})s' for c in cols)}) "
+        f"ON CONFLICT ({', '.join(key)}) DO UPDATE SET {sets}, loaded_at = now(){where}"
     )
 
 
