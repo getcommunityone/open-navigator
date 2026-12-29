@@ -54,7 +54,11 @@ def get(monkeypatch):
         ("City Council Meeting - 4/1/2031", "City Council Meeting"),
         ("Finance Committee April 1, 2031", "Finance Committee"),
         ("  School   Board ", "School Board"),
+        ("4.1.31 Regular Meeting", "Regular Meeting"),
+        ("Oath of Office- 4.1.31", "Oath of Office"),
         ("4/1/2031", None),
+        ("View Details", None),
+        ("One Time Event", None),
         ("", None),
         (None, None),
     ],
@@ -102,6 +106,41 @@ def test_a_town_shows_its_own_meetings_and_the_number_its_page_shows(get) -> Non
     assert [(i["title"], i["canceled"]) for i in body["items"]] == [
         ("City Council Meeting", False), ("CANCELED - Finance Committee", True), (nm.UNTITLED, False),
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["HOLIDAY -- GOVERNMENT OFFICES CLOSED", "City Offices - CLOSED", "Labor Day - Administrative Offices Closed",
+     "News Release - 32nd Annual Prayer Breakfast", "Bid Opening: Asphalt Paving"],
+)  # fmt: skip
+def test_a_day_off_or_a_news_item_on_the_calendar_is_no_meeting(get, title: str) -> None:
+    conn = _Conn(place=CITY, rows=[row(title=title), row(upcoming_meeting_id="b" * 32)])
+    assert [i["title"] for i in get(conn, jurisdiction_id="testville_0100001").json()["items"]] == ["City Council Meeting"]
+
+
+@pytest.mark.parametrize("title", ["City Council Closed Session", "Work Session - Third Monday due to holiday", "Select Board Office Hours"])
+def test_a_closed_session_or_a_moved_meeting_is_still_a_meeting(get, title: str) -> None:
+    conn = _Conn(place=CITY, rows=[row(title=title)])
+    assert [i["title"] for i in get(conn, jurisdiction_id="testville_0100001").json()["items"]] == [title]
+
+
+def test_a_meeting_two_calendars_list_shows_once_with_its_time(get) -> None:
+    again = [
+        row(),
+        row(upcoming_meeting_id="b" * 32, title="CITY COUNCIL MEETING", item_time=None),
+        row(upcoming_meeting_id="c" * 32, item_date=date(2031, 4, 8), item_time=None),
+    ]
+    items = get(_Conn(place=CITY, rows=again), jurisdiction_id="testville_0100001").json()["items"]
+    assert [(i["meeting_date"], i["start_time"]) for i in items] == [("2031-04-01", "6:00 PM"), ("2031-04-08", None)]
+
+
+def test_what_is_left_out_of_a_town_does_not_shorten_its_list(get) -> None:
+    off = [row(upcoming_meeting_id=str(n) * 32, title="City Offices Closed") for n in range(1, 5)]
+    conn = _Conn(place=CITY, rows=[*off, row(), row(upcoming_meeting_id="b" * 32, title="Library Board")])
+    body = get(conn, jurisdiction_id="testville_0100001", limit=2).json()
+    assert [i["title"] for i in body["items"]] == ["City Council Meeting", "Library Board"]
+    # The town's page counts every entry on its calendar, and Home gives that same number.
+    assert body["total"] == 9
 
 
 def test_a_town_with_nothing_coming_says_none(get) -> None:

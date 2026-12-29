@@ -7,9 +7,9 @@ one, for the country or a state, it lists a few whose agenda is posted, soonest 
 what is coming, so it gives no total.
 
 A calendar's title is copied text. ``plain_title`` takes off what the calendar's own software added ("Name, ",
-"on 2027-01-04 5:00 PM", a Zoom number). Away from a town's own list, an entry that was canceled, has no title, or
-only says that members may be at the same event ("Possible Quorum") is left out. Unsafe text is left out everywhere
-(``api/content_safety.py``).
+"on 2027-01-04 5:00 PM", a Zoom number). An entry that is no meeting ("Possible Quorum", "Offices closed", a news release)
+is left out, and so is unsafe text (``api/content_safety.py``). Away from a town's own list, one that was canceled or has no
+title is left out too; a town keeps it, marked.
 """
 
 from __future__ import annotations
@@ -77,15 +77,21 @@ WITH_AGENDA_SQL = """
 
 # "Canceled", "CANCELLED", "Notice of Cancellation". A hearing about a cancellation fee is not canceled.
 _CANCELED = re.compile(r"\bcancel+ed\b|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
-# Not a public meeting of its own: a social event some members may attend, or the opening of sealed bids.
-_NOT_A_MEETING = re.compile(r"\bquorum\b|\bbid openings?\b", re.IGNORECASE)
+# Not a public meeting of its own: a social event some members may attend, the opening of sealed bids, a day the offices
+# are closed, or a news item on the same calendar.
+_NOT_A_MEETING = re.compile(
+    r"\bquorum\b|\bbid openings?\b|\boffices? (?:are |will be )?(?:- )?closed\b|^\W*holiday\b|\b(?:news|press) release\b|\bbreakfast\b",
+    re.IGNORECASE,
+)
 _LABELS = re.compile(r"^(?:(?:meetn?i?ng )?name|meetn?i?ng|event)\s*,\s*", re.IGNORECASE)
 _WHEN = re.compile(
-    r"\s*[-–,]?\s*\b(?:on\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}"
+    r"\s*[-–,]?\s*\b(?:on\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}([/.])\d{1,2}\1\d{2,4}"
     r"|(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4})"
     r"(?:\s+\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?)?",
     re.IGNORECASE,
 )
+# The words of a calendar's own button or entry kind, which name no meeting.
+_SAYS_NOTHING = {"general", "view details", "details", "one time event"}
 _EXTRA = re.compile(r"\s*[-–(]?\s*\b(?:zoom meeting id[\d\s]*|not streamed)\)?", re.IGNORECASE)
 
 
@@ -95,15 +101,17 @@ def plain_title(title: str | None, body_name: str | None = None) -> str | None:
         t = _LABELS.sub("", " ".join((text or "").split()))
         t = _EXTRA.sub("", _WHEN.sub("", t))
         t = t.strip(" ,.-–")
-        if re.search(r"[^\W\d_]{3}", t) and t.lower() != "general":
+        if re.search(r"[^\W\d_]{3}", t) and t.lower() not in _SAYS_NOTHING:
             return t
     return None
 
 
 def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
-    """The rows a reader is shown. ``place``: the town they belong to; without it, one per place and none canceled."""
+    """The rows a reader is shown, each meeting once. ``place``: the town they belong to; without it, one per place and none
+    canceled."""
     out: list[NextMeeting] = []
     places: set[str] = set()
+    seen: set[tuple[Any, str]] = set()
     for r in rows:
         if is_unsafe(r["title"], r["body_name"]):
             continue
@@ -111,11 +119,19 @@ def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
         canceled = bool(_CANCELED.search(said))
         title = plain_title(r["title"], r["body_name"])
         home = place or r
+        day = r["item_date"]
+        if _NOT_A_MEETING.search(said):
+            continue
         if place is None:
-            if canceled or title is None or _NOT_A_MEETING.search(said) or home["jurisdiction_id"] in places:
+            if canceled or title is None or home["jurisdiction_id"] in places:
                 continue
             places.add(home["jurisdiction_id"])
-        day = r["item_date"]
+        else:
+            # Two calendars list one meeting, one with its time and one without. The one with a time comes first.
+            same = (day, (title or UNTITLED).casefold())
+            if same in seen:
+                continue
+            seen.add(same)
         out.append(
             NextMeeting(
                 upcoming_meeting_id=r["upcoming_meeting_id"],
@@ -162,11 +178,11 @@ async def next_meetings(
                     place = await place_by_id(conn, jid)
                     if place is None:
                         raise HTTPException(status_code=404, detail="No place matches")
-                    rows = await fetch_upcoming(conn, place["jurisdiction_id"], limit)
+                    rows = await fetch_upcoming(conn, place["jurisdiction_id"], limit * 5)
                     total = rows[0]["total"] if rows else 0
-                    items = shape(rows, place)
+                    items = shape(rows, place)[:limit]
                 else:
-                    # Some rows are left out below, so more are read than are shown.
+                    # Some rows are left out, here as for a town, so more are read than are shown.
                     items = shape(await conn.fetch(WITH_AGENDA_SQL, state, limit * 20))[:limit]
         except HTTPException:
             raise

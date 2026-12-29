@@ -262,9 +262,13 @@ _ORDER_BY = {
 }
 
 
-# A decision a card can lead with: it has a headline, and it isn't a vote on the meeting's own agenda or minutes.
+# A decision a card can lead with: it has a headline, it isn't a vote on the meeting's own agenda or minutes, and a
+# government made it. A town's channel also carries church services, ball games and history talks, and our reading filed a
+# few as decisions ("Sermon delivered"): they never stand on a card marked Public meeting (AGENTS.md, places of worship).
 _CAN_LEAD = r"""x.headline IS NOT NULL
-          AND x.headline !~* '\y(agenda|minutes|adjourn|adjournment|call to order|roll call)\y'"""
+          AND x.headline !~* '\y(agenda|minutes|adjourn|adjournment|call to order|roll call)\y'
+          AND coalesce(x.primary_theme, '') !~* '^\s*(theology|religion|church history|military history|sports|sports competition)\s*$'
+          AND coalesce(x.outcome, '') !~* '\ysermon\y'"""
 
 # A No vote is on record for it.
 _SPLIT_VOTE = "x.vote_tally->>'no' ~ '^[1-9]'"

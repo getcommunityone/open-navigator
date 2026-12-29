@@ -6,6 +6,7 @@ The DB layer is mocked; names and dates are test stand-ins, not warehouse values
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import pytest
@@ -113,6 +114,19 @@ def test_topic_keeps_meetings_with_a_decision_on_it_and_leads_with_that_decision
 def test_an_unknown_topic_is_refused_and_says_which_there_are(get) -> None:  # noqa: F811
     r = get(_HomeConn(), {"topic": "nope"})
     assert r.status_code == 422 and "housing-and-zoning" in r.json()["detail"]
+
+
+def test_a_sermon_or_a_ball_game_on_a_town_channel_never_leads_a_card(get) -> None:  # noqa: F811
+    themes = re.search(r"primary_theme, ''\) !~\* '([^']+)'", mb._CAN_LEAD)
+    outcomes = re.search(r"outcome, ''\) !~\* '([^']+)'", mb._CAN_LEAD)
+    assert themes and outcomes
+    for theme in ("Theology", "religion", "Church History", "Sports", "Sports Competition"):
+        assert re.search(themes[1], theme, re.IGNORECASE), theme
+    # A government's own decisions about parks, a historic church building or a youth league keep their place.
+    for theme in ("Parks and Recreation", "Historic Preservation", "Sports Facilities", "Zoning and Land Use", ""):
+        assert not re.search(themes[1], theme, re.IGNORECASE), theme
+    assert re.search(outcomes[1].replace(r"\y", r"\b"), "Sermon delivered, no formal vote taken", re.IGNORECASE)
+    assert mb._CAN_LEAD in mb._LEAD_DECISION_SQL
 
 
 def test_decided_keeps_only_meetings_a_card_can_lead_with(get) -> None:  # noqa: F811
