@@ -1,11 +1,14 @@
-// One clip in a list of the Topic map (#5525): its still, what was decided, and when. Pressing it plays the clip in Reels.
+// One clip in a list of the Topic map (#5525) or of the search (#5589): its still, what was decided, and when. Pressing it
+// plays the clip in Reels.
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import type { ReelClip } from '../../../api/reels'
 import { formatDateOnly } from '../../../lib/dates'
+import { excerptAroundMark, highlightSnippet } from '../../../lib/highlight'
 import { themeLabel } from '../../../lib/themeLabel'
 import { formatTimestamp } from '../../../lib/timestamp'
 import { INITIAL_THUMBNAIL_STATE, onThumbnailError } from '../../../lib/youtubeThumbnail'
+import { markWords } from '../../../utils/reelChoice'
 import { CLIP_DATE, reelFromClip, type Reel } from '../../../utils/reels'
 
 export interface RowProps {
@@ -14,13 +17,15 @@ export interface RowProps {
   onPlay: (reel: Reel) => void
 }
 
-export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false }: RowProps & {
+export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, search }: RowProps & {
   clip: ReelClip & { theme?: string | null }
   /** A line over the headline; the clip's theme when none is given. */
   note?: string | null
   /** The town and date instead of the time, for a list that mixes meetings. */
   showPlace?: boolean
   still?: boolean
+  /** The words searched: marked in the headline and the place, with the decision's sentence when it is what matched. */
+  search?: string
 }) {
   const [picture, setPicture] = useState(INITIAL_THUMBNAIL_STATE)
   const reel = reelFromClip(clip)
@@ -28,7 +33,10 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   const current = reel.id === currentId
   const time = formatTimestamp(reel.start)
   const over = note === undefined ? themeLabel(clip.theme) : note
-  const where = [reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')
+  const where = [reel.place, formatDateOnly(reel.date, CLIP_DATE), search && reel.bodyName].filter(Boolean).join(' · ')
+  const mark = (text: string) => (search ? highlightSnippet(markWords(text, search)) : text)
+  const matched = clip.matched_text
+  const sentence = matched && matched.split(/<\/?mark>/).join('') !== reel.headline ? matched : null
   return (
     <li>
       <button
@@ -46,8 +54,9 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
         )}
         <span className="min-w-0 flex-1">
           {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
-          <span className="block text-[15px] font-semibold leading-snug text-white">{reel.headline}</span>
-          {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{where}</span>}
+          <span className="block text-[15px] font-semibold leading-snug text-white">{mark(reel.headline)}</span>
+          {sentence && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{highlightSnippet(excerptAroundMark(sentence, 130))}</span>}
+          {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{mark(where)}</span>}
           {current && <span className="block text-[13px] font-semibold leading-snug text-amber-300">The clip you were on</span>}
         </span>
         <span className={`shrink-0 text-sm font-bold tabular-nums ${current ? 'text-amber-300' : 'text-teal-300'}`}>
@@ -58,7 +67,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   )
 }
 
-export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean }) {
+export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean; search?: string }) {
   return (
     <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0">
       {clips.map((c) => <MomentRow key={c.event_decision_id} clip={c} {...row} />)}

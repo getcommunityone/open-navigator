@@ -1,5 +1,6 @@
 // The Topic map of Reels (#5525): this meeting's clips by place, official, topic and time, and the same for every town. It
-// opens over the card; a moment pressed here plays in Reels. From 1,024 px the timeline stays in view on the left.
+// opens over the card; a moment pressed here plays in Reels, and "Play all" makes a topic, a place, a state or the meeting
+// the list it plays (#5589). From 1,024 px the timeline stays in view on the left.
 import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
@@ -8,10 +9,12 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { formatDateOnly } from '../../../lib/dates'
 import { formatTimestamp } from '../../../lib/timestamp'
 import { CLIP_DATE, reelFromClip, type Reel } from '../../../utils/reels'
+import { reelKey, type ReelChoice } from '../../../utils/reelChoice'
 import { MAP_TAB_LABEL, MAP_TABS, moments, type MapTab } from '../../../utils/reelMap'
 import NeutralLineNote from '../../NeutralLineNote'
 import LoadError from '../../loading/LoadError'
 import PanelSkeleton from '../../loading/PanelSkeleton'
+import PlayAll from '../PlayAll'
 import { useSheet } from '../useSheet'
 import AllTowns from './AllTowns'
 import OfficialsTab from './OfficialsTab'
@@ -20,20 +23,38 @@ import { TAB_ICON } from './tabIcons'
 import TimelineTab from './TimelineTab'
 import TopicsTab from './TopicsTab'
 
-const choice = (on: boolean) => `min-h-[44px] flex-1 rounded-full px-3 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#1d2b29]'}`
+const scope = (on: boolean) => `min-h-[44px] flex-1 rounded-full px-3 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#1d2b29]'}`
 
-export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
+export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, choice = null, startAll = false }: {
   /** The clip the reader was on. */
   reel: Reel
   tab: MapTab
   onTab: (tab: MapTab) => void
   onClose: () => void
   onPlay: (reel: Reel) => void
+  /** "Play all": this becomes the list Reels plays. */
+  onChoose: (choice: ReelChoice) => void
+  /** What Reels plays now. */
+  choice?: ReelChoice | null
+  /** Opens on All towns, where another topic, place or state is chosen. */
+  startAll?: boolean
 }) {
   const titleId = useId()
   const wide = useMediaQuery('(min-width: 1024px)')
   const { panel } = useSheet(onClose)
-  const [all, setAll] = useState(false)
+  // M closes the map as it opened it. The sheet keeps its keys from the page, so this listens beside it.
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (reelKey(e) === 'map') close.current()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+  const [all, setAll] = useState(startAll)
   const [meetingId, setMeetingId] = useState(reel.meetingId)
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['reels', 'meeting-map', meetingId],
@@ -66,6 +87,8 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
           // The row pressed goes with its list: the keyboard stays in the map.
           panel.current?.focus()
         }}
+        onChoose={onChoose}
+        choice={choice}
         {...row}
       />
     )
@@ -97,13 +120,13 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
             <h2 id={titleId} className="ml-auto text-lg font-bold">Topic map</h2>
           </div>
           <div role="group" aria-label="Which clips" className="mt-1 flex gap-1 rounded-full bg-[#16211f] p-1 md:max-w-sm">
-            <button type="button" aria-pressed={!all} onClick={() => setAll(false)} className={choice(!all)}>One meeting</button>
-            <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={choice(all)}>All towns</button>
+            <button type="button" aria-pressed={!all} onClick={() => setAll(false)} className={scope(!all)}>One meeting</button>
+            <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={scope(all)}>All towns</button>
           </div>
           {!all && data && (
-            <label className="mt-2 flex items-center gap-2 text-sm text-stone-300">
-              <span className="sr-only">Meeting</span>
+            <div className="mt-2 flex items-center gap-2">
               <select
+                aria-label="Meeting"
                 value={meetingId}
                 onChange={(e) => setMeetingId(Number(e.target.value))}
                 data-testid="map-meeting"
@@ -118,7 +141,8 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
                   </option>
                 ))}
               </select>
-            </label>
+              <PlayAll count={data.moments.length} of="this meeting, in order" onPress={() => onChoose({ kind: 'meeting', value: String(meetingId) })} />
+            </div>
           )}
           <nav aria-label="Topic map" className="mt-2 grid auto-cols-fr grid-flow-col gap-1">
             {tabs.map((t) => {

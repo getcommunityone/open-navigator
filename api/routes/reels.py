@@ -1,10 +1,11 @@
 """Ready-to-play clips for the Reels page (#5432).
 
-``GET /api/reels?topic=&place=&theme=&limit=&offset=``
+``GET /api/reels?topic=&place=&theme=&state=&meeting=&q=&limit=&offset=``
 
 Reads ``public.decision_clip`` (one row per decision with a playable YouTube moment) and, when a topic is asked,
 ``public.decision_clip_topic``. Both are dbt models: nothing is derived here. Listings that hold unsafe words are left
-out of the items and the total (``api.content_safety``), and headlines pass through name redaction (#1468).
+out of the items and the total (``api.content_safety``), and headlines pass through name redaction (#1468). ``q`` is matched
+after that, on the words we serve (#5589, ``api/reel_search.py``).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pydantic import BaseModel
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
+from api.reel_search import is_match, matched_text, search_words
 from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
@@ -32,6 +34,8 @@ _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome"
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
 # Within one topic or place: the newest meetings' clips.
 _FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+# Within one meeting: as it happened, like the Topic map's timeline.
+_MEETING_ORDER = "c.window_start_seconds, c.event_decision_id"
 #: The decision's own theme, from its latest reading. The Topic map counts themes with the same join, so the counts match.
 THEME_JOIN = """ JOIN LATERAL (
         SELECT e.primary_theme FROM event_decision e
@@ -39,8 +43,17 @@ THEME_JOIN = """ JOIN LATERAL (
     ) d ON true"""
 
 
-def _queries(topic_id: int | None, place: str | None, theme: str | None = None) -> tuple[str, str, list[int | str]]:
+def _queries(
+    topic_id: int | None,
+    place: str | None,
+    theme: str | None = None,
+    *,
+    state: str | None = None,
+    meeting: int | None = None,
+    newest: bool = False,
+) -> tuple[str, str, list[int | str]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
+    ``newest`` asks for the newest meetings first with no filter, as a search does.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
@@ -56,8 +69,14 @@ def _queries(topic_id: int | None, place: str | None, theme: str | None = None) 
         params.append(theme)
         source += THEME_JOIN
         where.append(f"d.primary_theme = ${len(params)}::text")
+    if state is not None:
+        params.append(state)
+        where.append(f"c.state_code = ${len(params)}::text")
+    if meeting is not None:
+        params.append(meeting)
+        where.append(f"c.event_meeting_id = ${len(params)}::int")
     body = f"FROM {source} WHERE {' AND '.join(where)}"
-    order = _FILTERED_ORDER if params else _ALL_ORDER
+    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if params or newest else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
@@ -82,6 +101,9 @@ class ReelClip(WithDecisionSentence):
     #: Null when the record has no count; never 0 in its place.
     vote_yes: int | None = None
     vote_no: int | None = None
+    #: With ``q``: the headline or the decision's sentence that has the words, ``<mark>`` around them. Null without ``q``, and
+    #: when only the place, the body or the state has them.
+    matched_text: str | None = None
 
 
 class ReelList(BaseModel):
@@ -92,6 +114,11 @@ class ReelList(BaseModel):
     topic: str | None = None
     #: The ``place`` filter as asked; null when no place was asked.
     place: str | None = None
+    #: The ``theme``, ``state``, ``meeting`` and ``q`` filters as asked; null when not asked.
+    theme: str | None = None
+    state: str | None = None
+    meeting: int | None = None
+    q: str | None = None
     limit: int
     offset: int
 
@@ -117,6 +144,22 @@ def _clip(r) -> ReelClip:
     )
 
 
+async def _search(clips: list[ReelClip], q: str) -> list[ReelClip]:
+    """The clips whose served words match, each with its ``matched_text``.
+
+    The first look, at the words as recorded, only saves the filter work on clips that can't match. The second, after the
+    filter, is the one that counts: a name or an address we don't show finds nothing. A search can show the decision's
+    sentence, so a clip whose sentence has unsafe words is never found by one.
+    """
+    words = search_words(q)
+    near = [c for c in clips if is_match(c, words) and not is_unsafe(c.decision_statement)]
+    await redact_response(near, SNIPPET_FIELDS | {"outcome"})
+    found = [c for c in near if is_match(c, words)]
+    for c in found:
+        c.matched_text = matched_text(c, words)
+    return found
+
+
 @router.get("", response_model=ReelList)
 async def list_reels(
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
@@ -126,17 +169,31 @@ async def list_reels(
     theme: str | None = Query(
         None, min_length=1, max_length=120, description="Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use."
     ),
+    state: str | None = Query(None, pattern="^[A-Z]{2}$", description="Optional state, two capital letters, e.g. AL."),
+    meeting: int | None = Query(
+        None, ge=1, le=2_147_483_647, description="Optional event_meeting_id: that meeting's clips, in the order they happened."
+    ),
+    q: str | None = Query(
+        None,
+        min_length=2,
+        max_length=80,
+        description="Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name.",
+    ),
     limit: int = Query(12, ge=1, le=60, description="Page size (1..60)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> ReelList:
     """Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-    comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
-    no clips is an empty list; an unknown topic is 404."""
+    comes first; with a topic, place, theme, state or words (or several), the newest meetings' clips; with a meeting, its
+    clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic is 404."""
     ref = (topic or "").strip()
     with tracer.start_as_current_span("reels-list") as span:
         span.set_attribute("reels.topic", ref)
         span.set_attribute("reels.place", place or "")
         span.set_attribute("reels.theme", theme or "")
+        span.set_attribute("reels.state", state or "")
+        span.set_attribute("reels.meeting", meeting or 0)
+        # That there was a search, not its words. (The request's own span has the address, as for every search here.)
+        span.set_attribute("reels.search", q is not None)
         span.set_attribute("reels.limit", limit)
         span.set_attribute("reels.offset", offset)
         slug: str | None = None
@@ -150,10 +207,14 @@ async def list_reels(
                     if found is None:
                         raise HTTPException(status_code=404, detail="Unknown topic.")
                     slug, topic_id = found["query_id"], found["topic_id"]
-                count_sql, items_sql, params = _queries(topic_id, place, theme)
+                count_sql, items_sql, params = _queries(
+                    topic_id, place, theme, state=state, meeting=meeting, newest=q is not None
+                )
+                # A search reads every clip the other filters leave, and pages what matches.
+                page = (limit, offset) if q is None else (None, 0)
                 with tracer.start_as_current_span("reels-list.query"):
                     total = await conn.fetchval(count_sql, *params)
-                    rows = await conn.fetch(items_sql, *params, limit, offset)
+                    rows = await conn.fetch(items_sql, *params, *page)
         except HTTPException:
             raise
         except Exception as exc:
@@ -168,8 +229,23 @@ async def list_reels(
         if dropped:
             logger.warning("reels: Python filter dropped {} row(s) after SQL safe_sql() (topic={})", dropped, slug)
         total = max(int(total or 0) - dropped, 0)
+        items = [_clip(r) for r in safe]
+        if q is not None:
+            items = await _search(items, q)
+            total, items = len(items), items[offset : offset + limit]
         span.set_attribute("reels.total", total)
         return await redact_response(
-            ReelList(items=[_clip(r) for r in safe], total=total, topic=slug, place=place, limit=limit, offset=offset),
+            ReelList(
+                items=items,
+                total=total,
+                topic=slug,
+                place=place,
+                theme=theme,
+                state=state,
+                meeting=meeting,
+                q=q,
+                limit=limit,
+                offset=offset,
+            ),
             SNIPPET_FIELDS | {"outcome"},
         )
