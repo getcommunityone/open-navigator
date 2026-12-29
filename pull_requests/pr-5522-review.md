@@ -1,54 +1,30 @@
 ---
 pr: 5522
+issue: 5486
 branch: fix/5486-unknown-zip-no-places
 title: "fix(web_app): a ZIP we don't know offers no places"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: 004d2334929ad02fac68b77233f5c4f065ed2537
-verdict: approve
+reviewer: claude-code (self-review)
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): a ZIP we don't know offers no places
+# PR Review: a ZIP we don't know offers no places
 
 ## Summary
-
-Automated review (#648) for PR #5522 on `fix/5486-unknown-zip-no-places`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/utils/resolvePlace.ts`
-- `web_app/src/utils/unknownZip5486.test.ts`
-- `web_docs/docs/guides/site-navigation.md`
-
-## CI Status
-
-See the PR checks on `004d2334929a`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Closes #5486. `resolveZipToChoices` uses a geocoder answer only when its own postcode is the ZIP that was typed, so an unknown ZIP no longer offers towns it isn't in.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
+None. This removes made-up answers (`CLAUDE.md`, "No Fabricated Data") and adds no request.
+### 🟡 Should fix
 None.
+### 🔵 Nits
+- A PO box ZIP whose centre point reverse-geocodes to another postcode can lose its city and offer only the county. The issue's rule asks for this.
+- The change reaches all four boxes that look up a ZIP. Each already has words for "not found".
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Tests
+3 new tests with a faked geocoder; 2 failed before the fix. With `findMyTown.test.ts` and `HomeHero.test.tsx`: 52 passed. The type check is clean.
 
 ## Verdict
-
-**approve**
+approve-with-nits
