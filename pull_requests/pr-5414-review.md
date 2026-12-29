@@ -3,9 +3,9 @@ pr: 5414
 branch: fix/5413-xml-and-download-hardening
 title: "fix(ingestion,accessibility): guard XML parsing, bound S3 paging, and clean up .part files"
 author: BlueHopper6
-reviewed_at: 2026-12-26
+reviewed_at: 2026-12-29
 reviewer: github-actions
-head_sha: 6b4a4caa8659fb43f8238ea2120cc5c71cab1a10
+head_sha: ad3d2870c15b733ec5d52777e465ef30a88f39ac
 verdict: approve
 ---
 
@@ -20,11 +20,12 @@ Automated review (#648) for PR #5414 on `fix/5413-xml-and-download-hardening`. H
 
 - `packages/accessibility/src/accessibility/verapdf_cli.py`
 - `packages/ingestion/src/ingestion/givingtuesday/download.py`
+- `pull_requests/pr-5414-review.md`
 - `tests/test_xml_and_download_hardening.py`
 
 ## CI Status
 
-See the PR checks on `6b4a4caa8659`.
+See the PR checks on `ad3d2870c15b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
