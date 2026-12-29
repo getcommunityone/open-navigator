@@ -18,6 +18,10 @@ Kinds:
   for example PowerDMS. The link is kept so the host can be counted; the host itself is never fetched.
 * ``agenda_page``  a page on the government's own site that holds its agenda or minutes files (#4379). The page we just
   read is what is saved, not the files on it.
+* ``permits``, ``business_license``, ``trash``, ``short_term_rental`` the government's own page for that service (#5588).
+  Read separately from the kinds above, so a link can hold one of those kinds and a service, and nothing about the kinds
+  above changes. Only a general page counts: the link's words must all be ones a general page uses, so "Building
+  Permits" is kept and "Raffle Permit" is not. The page must be on the government's own site.
 
 Links that are really news, jobs, forms, bill payment, agendas and minutes (already meeting
 sources), calendars or social media match nothing.
@@ -37,7 +41,10 @@ from scrapers.discovery.meeting_source_fingerprints import classify_url, same_si
 from scrapers.platforms.dates import find_date, url_date
 from scrapers.state_directories.crawl import is_government_host
 
-KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment", "meeting_documents", "agenda_page")
+# Services a resident asks about (#5588): the same names as ``public_service_link.service``.
+SERVICE_KINDS = ("permits", "business_license", "trash", "short_term_rental")
+KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment", "meeting_documents", "agenda_page",
+         *SERVICE_KINDS)
 MAX_PER_KIND = 10
 MAX_TEXT = 200
 
@@ -150,6 +157,52 @@ _OFFICIALS = re.compile(
 )
 
 
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+# Service pages (#5588). A label counts only when it names the service and every other word is in these lists, so a page
+# about one permit, one event or one day is left out without having to list every such thing.
+_ANY_LABEL_WORDS = _words(
+    "a an and the to for of or in on at our your my all other how do does i we you need is get getting obtain obtaining "
+    "apply applying application applications form forms fee fees info information requirements general online portal "
+    "center office department departments dept division services service page program city town village borough township "
+    "county parish municipal resident residents"
+)
+_SERVICE_LABELS: dict[str, tuple[re.Pattern[str], frozenset[str]]] = {
+    "permits": (
+        re.compile(r"\bpermit(?:s|ting)?\b"),
+        _words("permit permits permitting building construction development planning zoning land use inspection "
+               "inspections license licenses licensing code enforcement safety residential commercial"),
+    ),
+    "business_license": (
+        re.compile(r"\bbusiness (?:permits? (?:and )?)?licen[cs]\w*|\bbusiness (?:registration|tax (?:receipt|certificate)s?)\b|"
+                   r"\boccupational licen[cs]\w*|\blicen[cs]\w* (?:a|your|my) business\b"),
+        _words("business businesses license licenses licence licences licensing registration permit permits tax receipt "
+               "receipts certificate certificates occupational local new renew renewal renewals start starting"),
+    ),
+    "trash": (
+        re.compile(r"\b(?:trash|garbage|refuse|rubbish|solid waste|sanitation)\b|\bwaste (?:collection|pick ?up|management)\b"),
+        _words("trash garbage refuse rubbish solid waste sanitation recycling recycle recyclables yard green household "
+               "curbside residential collection collections pickup pick up schedule schedules day days removal disposal "
+               "management compost"),
+    ),
+    "short_term_rental": (
+        re.compile(r"\bshort ?term (?:vacation )?rentals?\b|\bvacation rentals?\b"),
+        _words("short term vacation rental rentals home homes license licenses licensing permit permits registration "
+               "register ordinance ordinances rules regulations"),
+    ),
+}
+# A page about one event, a news item, a calendar entry, the staff or a file, whatever its link says.
+_NOT_A_SERVICE_PATH = re.compile(
+    r"civicalerts|/calendar|/events?(?:[/.-]|$)|special-?events?|/news|/posts?/|/blog|/jobs?(?:/|$)|raffle|bulk|holiday|"
+    r"christmas|/police|/parks?(?:[/-]|$)|/meet-|[/-]staff|[/-]team(?:[/-]|$)|/documentcenter/|/wp-content/|/files?/",
+    re.IGNORECASE,
+)
+_LANG_PATH = re.compile(r"^/(?:es|fr|zh|vi|ko|ru|pt|ht|tl|hmn)(?:-[a-z]{2,4})?(?:/|$)", re.IGNORECASE)
+_OPENS_ELSEWHERE = re.compile(r"\(?\b(?:link )?opens? (?:in|a|external)\b.*$|\(external[^)]*\)?", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class PageLink:
     kind: str
@@ -212,6 +265,41 @@ def classify_link(url: str, text: str) -> str | None:
     if _OFFICIALS.search(hay):
         return "officials"
     return None
+
+
+def _label_words(text: str) -> list[str]:
+    """A link's words: lower case, "&" as "and", "pick-up" as two words, no "(opens in a new tab)"."""
+    text = _OPENS_ELSEWHERE.sub(" ", text).replace("&", " and ").replace("\u2019", "'").lower()
+    return re.sub(r"[^\w']+|_", " ", text.replace("'s ", " ")).split()
+
+
+def service_kinds(url: str, text: str) -> list[str]:
+    """The services (``SERVICE_KINDS``) whose general page ``url`` (with link ``text``) is, usually none (#5588).
+
+    Whether the page is on the government's own site is the caller's check: this one reads the words and the address.
+    """
+    parts = urlsplit(url)
+    path = parts.path.lower()
+    if parts.scheme.lower() not in ("http", "https") or path.endswith(_SKIP_EXTENSIONS):
+        return []
+    if _host_in(_host(url), _SOCIAL_HOSTS) or classify_url(url):
+        return []
+    if _NEWS_PATH.search(path) or _CALENDAR_PATH.search(path) or _NOT_A_SERVICE_PATH.search(path):
+        return []
+    if _LANG_QUERY.search(parts.query) or _LANG_TEXT.search(text) or _LANG_PATH.search(path):
+        return []
+    words = _label_words(text)
+    label = " ".join(words)
+    return [
+        kind for kind, (names_it, allowed) in _SERVICE_LABELS.items()
+        if names_it.search(label) and all(w in allowed or w in _ANY_LABEL_WORDS for w in words)
+    ]
+
+
+def _service_detail(kind: str, text: str) -> int:
+    """How many words narrow the label: none for "Permits", one for "Building Permits". Fewer is more general."""
+    named = _SERVICE_LABELS[kind][0].sub(" ", " ".join(_label_words(text)))
+    return sum(w not in _ANY_LABEL_WORDS for w in named.split())
 
 
 def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: str) -> bool:
@@ -312,6 +400,9 @@ def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink
         if not text:
             text = " ".join(str(node.get("title") or node.get("aria-label") or "").split())
         nodes.append((url, text))
+        if same_site(url, site_url):
+            for service in service_kinds(url, text):
+                found.setdefault((service, url), PageLink(service, url, text[:MAX_TEXT], page_url, True))
         kind = classify_link(url, text)
         if kind is None and is_outside_meeting_document(url, text, page_url, site_url):
             kind = "meeting_documents"
@@ -329,7 +420,7 @@ def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink
 
 def select_links(links: Iterable[PageLink], per_kind: int = MAX_PER_KIND) -> list[PageLink]:
     """Best ``per_kind`` links of each kind: the government's own site first (not for ``code``,
-    which is usually off-site), then shorter paths."""
+    which is usually off-site), then shorter paths. A service's most general page comes first (#5588)."""
     unique: dict[tuple[str, str], PageLink] = {}
     for link in links:
         unique.setdefault((link.kind, link.url), link)
@@ -338,6 +429,8 @@ def select_links(links: Iterable[PageLink], per_kind: int = MAX_PER_KIND) -> lis
         group = [lk for lk in unique.values() if lk.kind == kind]
 
         def rank(lk: PageLink, kind: str = kind) -> tuple[int, int, int, str]:
+            if kind in SERVICE_KINDS:
+                return (_service_detail(kind, lk.link_text), len(urlsplit(lk.url).path), 0, lk.url)
             off_site = 0 if kind == "code" else int(not lk.same_site)
             parts = urlsplit(lk.url)
             return (off_site, len((parts.path or "/").rstrip("/")), len(parts.query), lk.url)

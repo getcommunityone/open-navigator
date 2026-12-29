@@ -946,7 +946,8 @@ def test_classify_link_negative(url, text):
 
 def test_every_kind_has_a_positive_example():
     # these two depend on the page as well as the link; examples in test_document_hosts_4371.py and test_agenda_page_4379.py
-    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page"}
+    # the service kinds are typed by pl.service_kinds, apart from classify_link; examples in test_service_links_5588.py
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page", *pl.SERVICE_KINDS}
 
 
 _CIVICPLUS_HOME = """
@@ -1031,7 +1032,8 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
         "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0,
-        "meeting_documents": 0, "agenda_page": 0}
+        "meeting_documents": 0, "agenda_page": 0, "permits": 0, "business_license": 0, "trash": 0,
+        "short_term_rental": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1095,7 +1097,7 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
     add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
            "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment', "
-           "'meeting_documents', 'agenda_page'))")
+           "'meeting_documents', 'agenda_page', 'permits', 'business_license', 'trash', 'short_term_rental'))")
     assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]
