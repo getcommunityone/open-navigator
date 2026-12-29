@@ -17,7 +17,7 @@ another nonprofit stay on Every.org.
 
 **Only in states where we may ask (owner, 17 December 2026, #4339).** Our own ask shows only on pages about Alabama, Idaho, Iowa,
 Missouri, Nebraska, South Dakota or Texas. A reader whose saved town is in any other state never sees it, and a page with no state never shows it.
-The Donate card on the About page shows only to a reader whose saved town is in one of them. The list is `ASK_STATES` in
+The Donate card on the About page shows only to a reader whose saved town is in one of them; anyone else gets the plain link there. The list is `ASK_STATES` in
 `web_app/src/utils/givingStates.ts`. Why these states, and how to add one:
 [Where we may ask for gifts](./nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts).
 

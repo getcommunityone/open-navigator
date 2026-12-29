@@ -14,13 +14,14 @@ verdict: approve-with-nits
 ## Summary
 
 The plain Donate link in the header, the account menu and the footer shows to every reader. In a state on `ASK_STATES` it opens
-our own Zeffy form, as before. Elsewhere, and with no town known, it opens our PayPal Giving Fund page.
+our own Zeffy form, as before. Elsewhere, and with no town known, it opens our PayPal Giving Fund page. The
+About page said "we ask only in some states for now"; it has the same PayPal link instead.
 
 ![The header with Donate at 1440, 1024, 768 and 390 px](assets/5573/header.png)
 
 ## Scope of Change
 
-`useGiveHref` and its test, the header, the footer and their tests, a comment in `givingStates.ts`, and three docs pages. No API,
+`useGiveHref` and its test, the header, the footer, the About page's Get involved cards and their tests, a comment in `givingStates.ts`, and three docs pages. No API,
 data or route change. `ASK_STATES` and the $1 a year card don't change.
 
 ## CI Status
