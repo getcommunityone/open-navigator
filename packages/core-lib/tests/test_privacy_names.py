@@ -5,6 +5,8 @@ The excerpts are shaped like the real ones (caption windows, ts_headline output 
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from core_lib.privacy import (
@@ -418,3 +420,13 @@ def test_an_address_taken_from_one_text_comes_out_of_another():
     assert mask_addresses("4127 Elmwood Road tattoo shop approved", gone) == "4127 Elmwood Road tattoo shop approved"
     assert mask_addresses(None, gone) is None
     assert default_redactor().removed_addresses(None) == []
+
+
+def test_long_captions_with_no_full_stop_stay_quick():
+    text = "at 12 Examplewood Hollow " * 4000
+    began = time.perf_counter()
+    assert default_redactor().removed_addresses(text) == []
+    assert time.perf_counter() - began < 5
+    # The word about a home counts only when it is near the address.
+    assert ADDRESS_MASK in (redact_person_names("a carport at 41 Examplewood and " + "more words " * 60) or "")
+    assert ADDRESS_MASK not in (redact_person_names("a carport was next " + "more words " * 60 + "at 41 Examplewood") or "")

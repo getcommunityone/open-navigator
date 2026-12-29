@@ -217,9 +217,10 @@ def _home_without_street_word(plain: str, start: int, end: int) -> bool:
     next_word = re.match(r"\s+[A-Za-z\-]+", plain[end:])
     if _COUNTED.search(plain[start:end] + (next_word.group(0) if next_word else "")):
         return False
-    before = [m.end() for m in _SENTENCE_END.finditer(plain, 0, start)]
-    after = _SENTENCE_END.search(plain, end)
-    return bool(_HOME_MATTER.search(plain[before[-1] if before else 0:after.start() if after else len(plain)]))
+    # The sentence around it, at most 300 characters each way: captions can run for pages with no full stop.
+    before = re.split(_SENTENCE_END, plain[max(0, start - 300):start])[-1]
+    after = re.split(_SENTENCE_END, plain[end:end + 300], maxsplit=1)[0]
+    return bool(_HOME_MATTER.search(before) or _HOME_MATTER.search(after))
 
 
 # #4420: an address is kept when its sentence names a business or public place and nothing about a home. Conservative:
