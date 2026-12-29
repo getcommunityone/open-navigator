@@ -18,6 +18,7 @@ import {
   minMaxExtent,
   quantileExtent,
   type CensusScaleId,
+  BUBBLE_RADII,
 } from '../utils/censusMapTransforms'
 import {
   type CensusValueMode,
@@ -50,6 +51,7 @@ import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
 import MapStatusBar from '../components/explorer/MapStatusBar'
 import RankedPlaces from '../components/explorer/RankedPlaces'
 import { censusMapTitle, exactFigure, lowestFirst, measureWords, rankedPlaces, ranksOf } from '../utils/rankedPlaces'
+import { isFigure, nearestYear, otherYearNote, yearsToTry, yearsWithFigures } from '../utils/censusFigureYear'
 import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   featureLngLat,
@@ -87,6 +89,9 @@ function fips2(raw) {
 
 /** Puerto Rico has figures and a rank, but the national map has no shape for it, so it can't be opened. */
 const PUERTO_RICO = '72'
+
+/** The figures of the places on the map: a county's towns or ZIP codes, not the whole state's. All of them when no county is open. */
+const onlyIn = (values: Record<string, number | null>, ids: Set<string> | null) => (ids ? Object.fromEntries(Object.entries(values).filter(([id]) => ids.has(id))) : values)
 
 /** Touch / narrow screens get tap-first map behaviour and the collapsed bottom sheet (#1238). */
 const TOUCH_MAP_QUERY = '(max-width: 760px), (hover: none)'
@@ -203,7 +208,7 @@ export default function CensusDrilldownMapPage() {
   const scaleRaw = searchParams.get('scale') || 'linear'
   const scale: CensusScaleId = (['linear', 'sqrt', 'log', 'exp'].includes(scaleRaw) ? scaleRaw : 'linear') as CensusScaleId
   const valueModeRaw = searchParams.get('valueMode') || 'raw'
-  const valueMode: CensusValueMode = (['raw', 'yoy', 'vs_natl'].includes(valueModeRaw) ? valueModeRaw : 'raw') as CensusValueMode
+  const askedMode: CensusValueMode = (['raw', 'yoy', 'vs_natl'].includes(valueModeRaw) ? valueModeRaw : 'raw') as CensusValueMode
 
   const setQP = useCallback(
     (key: string, value: string, defaultValue: string) => {
@@ -355,39 +360,39 @@ export default function CensusDrilldownMapPage() {
       return r.json()
     },
     enabled:
-      ((view === 'local' || view === 'place') && !!selectedCountyGeoid),
+      ((view === 'local' || view === 'place' || view === 'zip') && !!selectedCountyGeoid),
     staleTime: 1000 * 60 * 60,
     retry: false,
   })
 
-  /**
-   * Per-state places GeoJSON (raw lng/lat). Output of
-   * scripts/datasources/census/export_census_map_static.py --place-states.
-   * Currently only Alabama vintage 2022 is exported; we walk back through
-   * known vintages and surface null on 404 so the page renders an empty-state
-   * banner instead of failing. Lazy-loaded when the user enters the place tier.
-   */
-  const { data: placesGeoJson } = useQuery({
-    queryKey: ['places-geojson', selectedStateFips, displayVintage, vintages.join(',')],
-    queryFn: async (): Promise<GeoJSON.FeatureCollection | null> => {
-      if (!selectedStateFips) return null
-      const candidates = [displayVintage, ...vintages.slice().reverse().filter((v) => v !== displayVintage)]
-      for (const v of candidates) {
-        const r = await fetch(`/data/census-map/${v}/place_${selectedStateFips}.geojson`)
-        // Treat "not really there" the same as 404: the SPA shell (200 +
-        // text/html) stands in for a missing per-vintage file. Don't demand a
-        // json content type: prod serves .geojson as octet-stream (#1266).
-        const state = servedDataFileStatus(r.status, r.headers.get('content-type'))
-        if (state === 'missing') continue
-        if (state === 'error') throw new Error(`place geojson: HTTP ${r.status}`)
+  /** Files we have already found missing, so playing the years doesn't ask for them again. */
+  const missingFiles = useRef(new Set<string>())
+  /** The file for the year on screen, or for the nearest year that has one (`yearsToTry`), with the year it is from. */
+  const fetchNearestFile = async (path: (year: string) => string) => {
+    for (const year of yearsToTry(vintages, displayVintage)) {
+      const url = path(year)
+      if (missingFiles.current.has(url)) continue
+      const r = await fetch(url)
+      // Treat "not really there" the same as 404: the SPA shell (200 + text/html) stands in for a missing file. Don't demand
+      // a json content type: prod serves .geojson as octet-stream (#1266).
+      const state = servedDataFileStatus(r.status, r.headers.get('content-type'))
+      if (state === 'error') throw new Error(`${url}: HTTP ${r.status}`)
+      if (state !== 'missing') {
         try {
-          return await r.json()
+          return { ...(await r.json()), figureYear: year }
         } catch {
-          continue // not readable as JSON: try the next vintage
+          // Not readable as JSON: the same as missing.
         }
       }
-      return null
-    },
+      missingFiles.current.add(url)
+    }
+    return null
+  }
+
+  /** Per-state outlines of cities and towns (raw lng/lat), read when the reader opens a county. Null when we hold none. */
+  const { data: placesGeoJson } = useQuery({
+    queryKey: ['places-geojson', selectedStateFips, displayVintage, vintages.join(',')],
+    queryFn: () => (selectedStateFips ? fetchNearestFile((year) => `/data/census-map/${year}/place_${selectedStateFips}.geojson`) : null),
     enabled: !!manifest && !!selectedStateFips && (view === 'place' || view === 'local'),
     staleTime: 1000 * 60 * 60,
     retry: false,
@@ -407,32 +412,10 @@ export default function CensusDrilldownMapPage() {
     retry: false,
   })
 
-  /**
-   * Per-ZCTA metric values for the current vintage. The exporter
-   * (scripts/datasources/census/export_zcta_metrics.py) currently only
-   * publishes a single vintage of files; when the requested vintage is missing
-   * we walk back through the manifest's vintage list and use the most recent
-   * one that does have a file. Without this fallback every non-exported
-   * vintage drops to the neutral fill and the ZIP tier looks unshaded.
-   */
+  /** Per-state ZIP code figures, for the year on screen or the nearest one that has a file. */
   const { data: zctaMetricsPayload } = useQuery({
     queryKey: ['zcta-metrics', selectedStateFips, displayVintage, vintages.join(',')],
-    queryFn: async (): Promise<{ values: Record<string, Record<string, number | null>> } | null> => {
-      if (!selectedStateFips) return null
-      const candidates = [displayVintage, ...vintages.slice().reverse().filter((v) => v !== displayVintage)]
-      for (const v of candidates) {
-        const r = await fetch(`/data/census-map/${v}/zcta_metrics_${selectedStateFips}.json`)
-        const state = servedDataFileStatus(r.status, r.headers.get('content-type'))
-        if (state === 'missing') continue
-        if (state === 'error') throw new Error(`zcta metrics: HTTP ${r.status}`)
-        try {
-          return await r.json()
-        } catch {
-          continue // not readable as JSON: try the next vintage
-        }
-      }
-      return null
-    },
+    queryFn: () => (selectedStateFips ? fetchNearestFile((year) => `/data/census-map/${year}/zcta_metrics_${selectedStateFips}.json`) : null),
     enabled: !!selectedStateFips && view === 'zip',
     retry: false,
   })
@@ -493,6 +476,20 @@ export default function CensusDrilldownMapPage() {
     (year: string) => navigate(`/data-explorer/map/us/${year}/${metricSlug}?${searchParams.toString()}`),
     [navigate, metricSlug, searchParams],
   )
+
+  // ── the year each level's figures are from (#5538) ────────────────────────
+  // States and counties have every year. Towns and ZIP codes don't, so all of them show one held year and the page says it.
+  const placeYears = useMemo(() => {
+    const held = yearsWithFigures(placeTrends?.byGeoid, metricSlug)
+    const inFile = placesGeoJson?.features?.some((f) => isFigure(f.properties?.[metricSlug]))
+    return inFile && !held.includes(placesGeoJson.figureYear) ? [...held, placesGeoJson.figureYear].sort() : held
+  }, [placeTrends, placesGeoJson, metricSlug])
+  const placeYear = nearestYear(placeYears, displayVintage)
+  const zctaYear = zctaMetricsPayload?.figureYear ?? null
+  const figureYear = (view === 'place' ? placeYear : view === 'zip' ? zctaYear : null) ?? displayVintage
+  // A change needs the year before, which ZIP codes don't have here and towns have for some years only.
+  const hasYearBefore = view === 'zip' ? false : view === 'place' ? placeYears.includes(String(Number(placeYear) - 1)) : vintages.indexOf(displayVintage) > 0
+  const valueMode: CensusValueMode = askedMode === 'yoy' && !hasYearBefore ? 'raw' : askedMode
 
   // ── display values per state (current vintage, current valueMode) ─────────
   const stateDisplayById = useMemo(() => {
@@ -582,62 +579,29 @@ export default function CensusDrilldownMapPage() {
     return { min: 0, max: 1 }
   }, [countyDisplayByGeoid])
 
-  // ── Place display values, extents, ranks (mirrors county pattern) ────────
-  // Two data sources, in priority order:
-  //   1. ``place_trends_{fips}.json`` — multi-year sidecar built when the
-  //      exporter runs with multiple ``--year`` values. Best for YoY mode.
-  //   2. ``place_{fips}.geojson`` feature properties — single-vintage values
-  //      embedded in the GeoJSON itself. Used as a fallback when the trends
-  //      sidecar is absent (Georgia today: only the single 2022 vintage was
-  //      exported, so no sidecar exists). Without this fallback every place
-  //      in such a state renders neutral.
+  // ── City and town figures, all from `placeYear` ──────────────────────────
+  // From the file of every year, and from the outlines' own file for a town or measure the first one misses.
   const placeDisplayByGeoid = useMemo(() => {
     const out: Record<string, number | null> = {}
-    if (!metricSlug) return out
-    const nat = nationalBaselineWithFallback(manifest?.national_ref, displayVintage, metricSlug, { stateTrends })
-    // (1) Trends sidecar — preferred when present.
-    if (placeTrends?.byGeoid) {
-      const trendsVintages = (placeTrends.vintages ?? []).slice().sort()
-      const prevV = prevVintageInList(trendsVintages, displayVintage)
-      const olderToNewer = trendsVintages.slice().reverse()
-      for (const [gid, row] of Object.entries(placeTrends.byGeoid)) {
-        const series = (row as Record<string, unknown>)[metricSlug]
-        let raw = trendCell(series, displayVintage)
-        if (raw == null) {
-          for (const v of olderToNewer) {
-            if (v === displayVintage) continue
-            const candidate = trendCell(series, v)
-            if (candidate != null) {
-              raw = candidate
-              break
-            }
-          }
-        }
-        let prev: number | null = null
-        if (valueMode === 'yoy' && prevV) prev = trendCell(series, prevV)
-        const cleaned = typeof raw === 'number' && Number.isFinite(raw) && raw > -1e7 ? raw : null
-        const g7 = String(gid).padStart(7, '0')
-        out[g7] = displayValueForMode(valueMode, cleaned, prev, nat)
-      }
+    if (!metricSlug || !placeYear) return out
+    const nat = nationalBaselineWithFallback(manifest?.national_ref, placeYear, metricSlug, { stateTrends })
+    const yearBefore = String(Number(placeYear) - 1)
+    for (const [gid, row] of Object.entries(placeTrends?.byGeoid ?? {})) {
+      const series = (row as Record<string, unknown>)[metricSlug]
+      const raw = trendCell(series, placeYear)
+      const prev = valueMode === 'yoy' ? trendCell(series, yearBefore) : null
+      out[String(gid).padStart(7, '0')] = displayValueForMode(valueMode, isFigure(raw) ? raw : null, isFigure(prev) ? prev : null, nat)
     }
-    // (2) GeoJSON feature-property fallback — covers states whose trends
-    //     sidecar wasn't built, and metric slugs absent from the sidecar
-    //     even when present. Only fills entries the trends pass didn't.
-    if (placesGeoJson?.features) {
-      for (const f of placesGeoJson.features) {
+    // One year alone gives no change from the year before.
+    if (placesGeoJson?.figureYear === placeYear && valueMode !== 'yoy') {
+      for (const f of placesGeoJson.features ?? []) {
         const gid = String(f.id ?? (f.properties as { GEOID?: string })?.GEOID ?? '').padStart(7, '0')
-        if (!gid || out[gid] != null) continue
         const raw = (f.properties as Record<string, unknown> | null)?.[metricSlug]
-        const cleaned = typeof raw === 'number' && Number.isFinite(raw) && raw > -1e7 ? raw : null
-        if (cleaned == null) continue
-        // YoY can't be derived from a single embedded vintage — skip in that
-        // mode rather than pretend; cleaned vs raw mode + vs_natl still work.
-        if (valueMode === 'yoy') continue
-        out[gid] = displayValueForMode(valueMode, cleaned, null, nat)
+        if (gid && out[gid] == null && isFigure(raw)) out[gid] = displayValueForMode(valueMode, raw, null, nat)
       }
     }
     return out
-  }, [placeTrends, placesGeoJson, metricSlug, displayVintage, valueMode, manifest?.national_ref, stateTrends])
+  }, [placeTrends, placesGeoJson, metricSlug, placeYear, valueMode, manifest?.national_ref, stateTrends])
 
   /** Place GEOIDs whose polygon overlaps the drilled-from county. A pure
    *  centroid test misses multi-county cities — Atlanta straddles Fulton +
@@ -697,30 +661,21 @@ export default function CensusDrilldownMapPage() {
     return { min: 0, max: 1 }
   }, [placeDisplayByGeoid, placeIdsInCounty])
 
-  const placeRankByGeoid = useMemo(() => ranksOf(placeDisplayByGeoid, censusMetricRankDirection(metricSlug)), [placeDisplayByGeoid, metricSlug])
+  const placeRankByGeoid = useMemo(() => ranksOf(onlyIn(placeDisplayByGeoid, placeIdsInCounty), censusMetricRankDirection(metricSlug)), [placeDisplayByGeoid, placeIdsInCounty, metricSlug])
 
   // ── ZCTA display values, extents, ranks (mirrors county pattern) ──────────
   const zctaDisplayByZcta = useMemo(() => {
     const out: Record<string, number | null> = {}
     const rows = zctaMetricsPayload?.values
     if (!rows || !metricSlug) return out
+    const nat = nationalBaselineWithFallback(manifest?.national_ref, zctaYear, metricSlug, { stateTrends })
     for (const [zcta, row] of Object.entries(rows)) {
       const cell = row[metricSlug]
-      // Census ACS uses -666666666 / -555555555 / -333333333 / -222222222 for
-      // "estimate not available / suppressed". Treat any large-magnitude
-      // negative as null so they don't anchor the low end of the choropleth
-      // ramp and wash everything else out. -1e7 is comfortably below any real
-      // metric value (rent %, gini, etc) but above every sentinel.
-      const raw =
-        typeof cell === 'number' && Number.isFinite(cell) && cell > -1e7 ? cell : null
-      // For now treat valueMode === 'raw' only — yoy/vs_natl need prior-vintage
-      // ZCTA data which isn't ingested yet. Falls back to raw cleanly.
-      out[zcta] = raw
+      out[zcta] = displayValueForMode(valueMode, isFigure(cell) ? cell : null, null, nat)
     }
     return out
-  }, [zctaMetricsPayload, metricSlug])
+  }, [zctaMetricsPayload, metricSlug, zctaYear, valueMode, manifest?.national_ref, stateTrends])
 
-  const zctaRankByZcta = useMemo(() => ranksOf(zctaDisplayByZcta, censusMetricRankDirection(metricSlug)), [zctaDisplayByZcta, metricSlug])
 
   // ── lng/lat geometry for the Leaflet local-view outline overlays ──────────
   /** Selected county as an unprojected GeoJSON feature (for the Leaflet overlay). */
@@ -788,6 +743,8 @@ export default function CensusDrilldownMapPage() {
     }
     return ids.size ? ids : null
   }, [localCountyFeature, localZctaFeatures])
+
+  const zctaRankByZcta = useMemo(() => ranksOf(onlyIn(zctaDisplayByZcta, zctaIdsInCounty), censusMetricRankDirection(metricSlug)), [zctaDisplayByZcta, zctaIdsInCounty, metricSlug])
 
   const zctaChoroExtent = useMemo(() => {
     const entries = Object.entries(zctaDisplayByZcta)
@@ -1042,35 +999,49 @@ export default function CensusDrilldownMapPage() {
     }
     return out
   }, [placesGeoJson])
-  const countyListName = (geoid: string) => (countyFeatureById[geoid]?.properties as { name?: string } | null)?.name ?? null
+  /** A county's short name. Where two in a state share it ("Baltimore"), the Census's full name tells them apart
+   *  ("Baltimore city", "Baltimore County"). An area with figures and no outline goes by its full name. */
+  const countyNameById = useMemo(() => {
+    const drawn = Object.fromEntries(Object.entries(countyFeatureById).map(([id, f]) => [id, (f.properties as { name?: string } | null)?.name]))
+    const times: Record<string, number> = {}
+    for (const name of Object.values(drawn)) if (name) times[name] = (times[name] ?? 0) + 1
+    const out: Record<string, string> = {}
+    for (const id of new Set([...Object.keys(drawn), ...Object.keys(countyTrends?.byGeoid ?? {})])) {
+      const full = (countyTrends?.byGeoid?.[id] as { NAME?: string } | undefined)?.NAME?.replace(/,[^,]*$/, '').replace(/ Planning Region$/, '')
+      const short = drawn[id]
+      const name = short && times[short] === 1 ? short : (full ?? short)
+      if (name) out[id] = name
+    }
+    return out
+  }, [countyFeatureById, countyTrends])
   const mapList = useMemo(() => {
     const direction = censusMetricRankDirection(metricSlug)
     const order = lowestFirst(direction) ? 'lowest first' : 'highest first'
-    const only = (values: Record<string, number | null>, ids: Set<string> | null) => (ids ? Object.fromEntries(Object.entries(values).filter(([id]) => ids.has(id))) : {})
+    const inCounty = (values: Record<string, number | null>, ids: Set<string> | null) => (ids ? onlyIn(values, ids) : {})
     if (view === 'nation') {
       const places = rankedPlaces(stateDisplayById, (fips) => (fips === PUERTO_RICO ? 'Puerto Rico' : STATE_CODE_TO_NAME[FIPS2_TO_USPS[fips] ?? '']), direction)
       return { level: 'state', places, title: `States, ${order}`, noun: '' }
     }
     if (view === 'place') {
-      return { level: 'place', places: rankedPlaces(only(placeDisplayByGeoid, placeIdsInCounty), (id) => placeNameById[id], direction), title: `Cities and towns here, ${order}`, noun: 'cities and towns' }
+      return { level: 'place', places: rankedPlaces(inCounty(placeDisplayByGeoid, placeIdsInCounty), (id) => placeNameById[id], direction), title: `Cities and towns here, ${order}`, noun: 'cities and towns' }
     }
     if (view === 'zip') {
-      return { level: 'zip', places: rankedPlaces(only(zctaDisplayByZcta, zctaIdsInCounty), (id) => id, direction), title: `ZIP codes here, ${order}`, noun: 'ZIP codes' }
+      return { level: 'zip', places: rankedPlaces(inCounty(zctaDisplayByZcta, zctaIdsInCounty), (id) => id, direction), title: `ZIP codes here, ${order}`, noun: 'ZIP codes' }
     }
-    const noun = selectedStateFips === '22' ? 'parishes' : selectedStateFips === '02' ? 'boroughs and census areas' : selectedStateFips === '72' ? 'municipios' : 'counties'
-    const places = rankedPlaces(countyDisplayByGeoid, (id) => (countyFeatureById[id]?.properties as { name?: string } | null)?.name, direction)
+    const places = rankedPlaces(countyDisplayByGeoid, (id) => countyNameById[id], direction)
+    const regions = selectedStateFips === '09' && places.some((p) => !countyFeatureById[p.id])
+    const noun = regions ? 'planning regions' : { '02': 'boroughs and census areas', '22': 'parishes', '24': 'counties and Baltimore city', '29': 'counties and St. Louis city', '51': 'counties and cities', '72': 'municipios' }[selectedStateFips ?? ''] ?? 'counties'
     return { level: 'county', places, title: `${stateName} ${noun}, ${order}`, noun }
-  }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, stateName])
+  }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, countyNameById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, stateName])
   const stateOptions = useMemo(
-    () => Object.entries(FIPS2_TO_USPS).flatMap(([value, usps]) => (STATE_CODE_TO_NAME[usps] ? [{ value, label: STATE_CODE_TO_NAME[usps] }] : [])).sort((a, b) => a.label.localeCompare(b.label)),
-    [],
+    () => Object.entries(FIPS2_TO_USPS)
+      .flatMap(([value, usps]) => (STATE_CODE_TO_NAME[usps] && (value !== PUERTO_RICO || selectedStateFips === PUERTO_RICO) ? [{ value, label: STATE_CODE_TO_NAME[usps] }] : []))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [selectedStateFips],
   )
   const countyOptions = useMemo(
-    () => Object.keys(countyFeatureById).flatMap((value) => {
-      const label = (countyFeatureById[value]?.properties as { name?: string } | null)?.name
-      return label ? [{ value, label }] : []
-    }).sort((a, b) => a.label.localeCompare(b.label)),
-    [countyFeatureById],
+    () => Object.keys(countyFeatureById).flatMap((value) => (countyNameById[value] ? [{ value, label: countyNameById[value] }] : [])).sort((a, b) => a.label.localeCompare(b.label)),
+    [countyFeatureById, countyNameById],
   )
   /** Open a state from the picker or the list: the same place a press on the map opens, with nothing left pinned. */
   const openState = (fips: string) => {
@@ -1086,7 +1057,7 @@ export default function CensusDrilldownMapPage() {
     if (!geoid) return goState()
     const drawn = countyFeatureById[geoid]
     if (!drawn) return
-    onPickCounty({ geoid, name: countyListName(geoid) ?? geoid, value: countyDisplayByGeoid[geoid] ?? null, rank: countyRankByGeoid[geoid] ?? null, lngLat: featureLngLat(drawn), feature: drawn })
+    onPickCounty({ geoid, name: countyNameById[geoid] ?? geoid, value: countyDisplayByGeoid[geoid] ?? null, rank: countyRankByGeoid[geoid] ?? null, lngLat: featureLngLat(drawn), feature: drawn })
   }
   const openFromList = (id: string) => {
     if (mapList.level === 'state') openState(id)
@@ -1098,6 +1069,17 @@ export default function CensusDrilldownMapPage() {
     mapCardRef.current?.scrollIntoView({ block: 'nearest' })
   }
   const mapCardRef = useRef<HTMLDivElement | null>(null)
+  // A link into a county (`?state=&county=`) opens its card too, once its outline is here. Only once: closing the card stays closed.
+  const linkedCounty = useRef(initialDrill.countyGeoid)
+  useEffect(() => {
+    const geoid = linkedCounty.current
+    if (!geoid) return
+    if (geoid !== selectedCountyGeoid || pinnedCounty) linkedCounty.current = null
+    else if (countyFeatureById[geoid]) {
+      linkedCounty.current = null
+      setPinnedCounty({ geoid, name: countyNameById[geoid] ?? geoid, value: null, rank: null, lngLat: featureLngLat(countyFeatureById[geoid]) })
+    }
+  }, [countyFeatureById, countyNameById, selectedCountyGeoid, pinnedCounty])
 
   const fmt = useCallback(
     (v: number) => formatMetricValueDisplay(metricSlug, v, metrics, valueMode),
@@ -1113,12 +1095,15 @@ export default function CensusDrilldownMapPage() {
   const press = touchUi ? 'Tap' : 'Pick'
   const again = touchUi ? ', then tap it again to open it' : ' to open it'
   const statusLevel = { nation: 'Nation', state: 'State', county: 'County', zip: 'ZIP codes', place: 'Cities and towns', local: 'Street view' }[view]
+  const regionsOnly = view !== 'nation' && mapList.level === 'county' && mapList.places.length > 0 && mapList.places.every((p) => !countyFeatureById[p.id])
   const statusText =
-    view === 'local'
+    regionsOnly
+      ? `${stateName}: since 2022 the Census has given figures by planning region, not by county. They are in the list. Pick a year up to 2021 to see the counties.`
+      : view === 'local'
       ? (localPin?.label ?? `${press} any state${again}.`)
       : view === 'zip'
         ? zctaTopo
-          ? `${stateName}: ${press.toLowerCase()} a ZIP code to see its figure.`
+          ? `${countyName ?? stateName}: ${press.toLowerCase()} a ZIP code to see its figure.`
           : `${stateName}: we don't have ZIP code outlines for this state yet.`
         : view === 'place'
           ? placesGeoJson
@@ -1310,6 +1295,7 @@ export default function CensusDrilldownMapPage() {
         setPlaying(!playing)
       }}
       numbers={valueMode}
+      noChange={hasYearBefore ? null : view === 'zip' ? 'not available for ZIP codes.' : `we have no figures for ${Number(figureYear) - 1}.`}
       onNumbers={setValueMode}
       view={viz}
       onView={setViz}
@@ -1328,16 +1314,24 @@ export default function CensusDrilldownMapPage() {
       )}
     </MapPickers>
   )
-  const listSource = `Source: U.S. Census Bureau, American Community Survey 5-year estimates ending in ${displayVintage}.${currentMetric?.format === 'currency' && valueMode === 'raw' ? ` In ${displayVintage} dollars.` : ''}${view === 'nation' ? ' The list includes the District of Columbia and Puerto Rico; the map doesn’t draw Puerto Rico.' : ''}`
+  const undrawn = mapList.level === 'county' ? mapList.places.filter((p) => !countyFeatureById[p.id]).length : 0
+  const listSource = `Source: U.S. Census Bureau, American Community Survey 5-year estimates ending in ${figureYear}.${currentMetric?.format === 'currency' && valueMode === 'raw' ? ` In ${figureYear} dollars.` : ''}${view === 'nation' ? ' The list includes the District of Columbia and Puerto Rico; the map doesn’t draw Puerto Rico.' : undrawn && !regionsOnly ? ` The map has no outline for ${undrawn} of them.` : ''}`
   const statusBar = <MapStatusBar level={statusLevel} status={statusText} onReset={view !== 'nation' ? goNation : undefined} />
   const mapTitle = censusMapTitle({
     label: metricLabel,
+    area: view === 'nation' ? null : view === 'state' || view === 'county' ? stateName : (countyName ?? stateName),
     mode: valueMode,
-    year: displayVintage,
+    year: figureYear,
     places: mapList.places,
     where: view === 'nation' ? 'by state' : view === 'zip' ? 'by ZIP code' : view === 'place' ? 'by city and town' : 'by county',
   })
   const [shade, bubble] = { nation: [stateChoroExtent, stateBubbleExtent], place: [placeChoroExtent, placeBubbleExtent], zip: [zctaChoroExtent, zctaBubbleExtent] }[view] ?? [countyChoroExtent, countyBubbleExtent]
+  // What the key and the scale are about: the figures of the areas that are drawn.
+  const drawnFigures = mapList.places.filter((p) => (mapList.level === 'state' ? p.id !== PUERTO_RICO : mapList.level === 'county' ? countyFeatureById[p.id] : true)).map((p) => p.value)
+  const mapNote = [
+    view === 'place' || view === 'zip' ? otherYearNote(view === 'zip' ? 'ZIP code' : 'City and town', figureYear, displayVintage) : null,
+    askedMode !== valueMode ? 'There are no figures for the year before, so this shows the figure itself and not its change.' : null,
+  ].filter(Boolean).join(' ')
   const mapKey =
     viz === 'filled' ? (
       <ChoroplethLegend
@@ -1348,11 +1342,12 @@ export default function CensusDrilldownMapPage() {
         valueMode={valueMode}
         metricHelp={metricFullHelp}
         semantics={choroSemantics}
-        among={view === 'nation' ? 'states' : view === 'zip' ? 'ZIP codes' : view === 'place' ? 'cities and towns' : `counties in ${stateName}`}
+        among={view === 'nation' ? 'states' : view === 'zip' ? 'ZIP codes' : view === 'place' ? 'cities and towns' : `${mapList.noun} in ${stateName}`}
+        figures={drawnFigures}
         values={phone ? 3 : 5}
       />
     ) : (
-      <BubbleLegend min={bubble.min} max={bubble.max} scale={scale} format={fmt} metricHelp={metricFullHelp} />
+      <BubbleLegend min={bubble.min} max={bubble.max} scale={scale} format={fmt} radii={BUBBLE_RADII[view] ?? BUBBLE_RADII.county} figures={drawnFigures} metricHelp={metricFullHelp} />
     )
   const tapStrip = (
     <>
@@ -1480,18 +1475,11 @@ export default function CensusDrilldownMapPage() {
               {crumbs.length > 1 ? breadcrumb : null}
             </>
           )}
-          <div ref={mapCardRef} tabIndex={-1} className="relative scroll-mt-20 focus:outline-none" data-testid="census-map-card">
+          <div ref={mapCardRef} tabIndex={-1} className="relative scroll-mt-20 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-4" data-testid="census-map-card">
             {/* ZIP / places views: opt-in boundary overlays. Both off by default. */}
             {view === 'zip' || view === 'place' ? (
-              <div
-                className={
-                  // A small control row above the map, never over it (#1238); on desktop too, where an overlay covered the
-                  // map's title (#2252).
-                  phone
-                    ? 'absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1'
-                    : 'mb-2 flex flex-wrap items-center gap-1.5'
-                }
-              >
+              // A small control row above the map and its title, never over them (#1238, #2252).
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 min-h-11 text-[14px] font-medium text-slate-700 hover:bg-white">
                   <input
                     type="checkbox"
@@ -1546,6 +1534,7 @@ export default function CensusDrilldownMapPage() {
                 titleAs="h2"
                 titleClassName="!font-sans !text-[17px]"
                 title={mapTitle}
+                caption={mapNote || undefined}
                 legendClassName="!mt-2"
                 legend={mapKey}
               >
@@ -1649,11 +1638,11 @@ export default function CensusDrilldownMapPage() {
             ) : (
               <>
             {(() => {
-              // Card precedence: a pinned place > pinned county > transient hover > idle.
+              // Card precedence: a pinned place or ZIP code > pinned county > transient hover > idle.
               // A place pin is a deeper drill than the surrounding county, so we
               // surface it on top — but keep the county pin's drill CTAs reachable
               // via the breadcrumb (cliking the county crumb re-frames).
-              const isPinned = !!pinnedPlace || !!pinnedCounty
+              const isPinned = !!pinnedPlace || !!pinnedZcta || !!pinnedCounty
               // State-tier fallback: once a state is drilled into, keep its
               // KPI in the card so it doesn't vanish whenever the cursor
               // leaves the county layer. Mirrors how the county tier always
@@ -1676,11 +1665,13 @@ export default function CensusDrilldownMapPage() {
                     value: pinnedPlace.value,
                     rank: pinnedPlace.rank,
                   }
+                : pinnedZcta
+                  ? { kind: 'zip' as const, id: pinnedZcta.zcta, name: `ZIP code ${pinnedZcta.zcta}`, value: pinnedZcta.value, rank: pinnedZcta.rank }
                 : pinnedCounty
                   ? {
                       kind: 'county' as const,
                       id: pinnedCounty.geoid,
-                      name: pinnedCounty.name,
+                      name: countyNameById[pinnedCounty.geoid] ?? pinnedCounty.name,
                       value: pinnedCounty.value,
                       rank: pinnedCounty.rank,
                     }
@@ -1724,6 +1715,8 @@ export default function CensusDrilldownMapPage() {
                   }
                 : null
               const idle = !showing
+              // Towns and ZIP codes can be from another year than the one picked, and the card says which.
+              const cardYear = (showing?.kind === 'place' ? placeYear : showing?.kind === 'zip' ? zctaYear : null) ?? displayVintage
               const accent = isPinned
                 ? 'border-teal-700'
                 : 'border-slate-200'
@@ -1748,12 +1741,12 @@ export default function CensusDrilldownMapPage() {
                   | undefined)?.[metricSlug] as Record<string, unknown> | undefined
                 trendVintages = placeTrends.vintages ?? []
               }
-              const rawCurrent = trendSeries ? trendCell(trendSeries, displayVintage) : null
-              const prev1y = trendVintages.length ? prevVintageInList(trendVintages, displayVintage) : null
+              const rawCurrent = trendSeries ? trendCell(trendSeries, cardYear) : null
+              const prev1y = trendVintages.length ? prevVintageInList(trendVintages, cardYear) : null
               const yoyPct =
                 trendSeries && prev1y ? pctChangeBetween(rawCurrent, trendCell(trendSeries, prev1y)) : null
               const prev5y = trendVintages.length
-                ? prevVintageCalendarYearsBack(trendVintages, displayVintage, 5)
+                ? prevVintageCalendarYearsBack(trendVintages, cardYear, 5)
                 : null
               const fiveYrPct =
                 trendSeries && prev5y ? pctChangeBetween(rawCurrent, trendCell(trendSeries, prev5y)) : null
@@ -1780,7 +1773,7 @@ export default function CensusDrilldownMapPage() {
               const cpiLatestYear = cpi.data?.latest_year
               // The index must cover the year on screen too: without it the figure stays as published, and calling it "in
               // 2015 dollars" would be wrong.
-              const cpiCoversYear = !!cpiByYear && cpiLatestYear != null && cpiByYear[displayVintage] != null
+              const cpiCoversYear = !!cpiByYear && cpiLatestYear != null && cpiByYear[cardYear] != null
               const realMode = toggleActive && inflationMode === 'real' && cpiCoversYear
               // CPI fetch resolved without a usable deflator (e.g. /api/cpi/annual
               // 500'd): real dollars can't be computed, so the card shows nominal.
@@ -1788,7 +1781,7 @@ export default function CensusDrilldownMapPage() {
               const cpiUnavailable =
                 toggleActive && !cpi.isLoading && (!!cpi.isError || !cpiCoversYear)
               const displayValue = realMode
-                ? deflate(showing?.value ?? null, displayVintage, cpiLatestYear, cpiByYear) ??
+                ? deflate(showing?.value ?? null, cardYear, cpiLatestYear, cpiByYear) ??
                   (showing?.value ?? null)
                 : (showing?.value ?? null)
               const yoyPctEff =
@@ -1812,7 +1805,7 @@ export default function CensusDrilldownMapPage() {
                   })
                 : sparkPoints
               const hasDeltasEff = yoyPctEff != null || fiveYrPctEff != null
-              const peakYear = toggleActive ? peakYearOf(sparkPointsEff, displayVintage) : null
+              const peakYear = toggleActive ? peakYearOf(sparkPointsEff, cardYear) : null
               const footnoteBits: string[] = []
               if (toggleActive) {
                 footnoteBits.push(
@@ -1835,6 +1828,7 @@ export default function CensusDrilldownMapPage() {
                 !nameAlreadyHasState
               const clearPin = () => {
                 if (pinnedPlace) setPinnedPlace(null)
+                else if (pinnedZcta) setPinnedZcta(null)
                 else setPinnedCounty(null)
               }
               return (
@@ -1885,10 +1879,10 @@ export default function CensusDrilldownMapPage() {
                       <button
                         type="button"
                         onClick={clearPin}
-                        className="-mr-1 shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                        className="-mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         aria-label="Clear pin"
                       >
-                        <XMarkIcon className="h-4 w-4" />
+                        <XMarkIcon className="h-5 w-5" aria-hidden />
                       </button>
                     </div>
                   </div>
@@ -1906,7 +1900,9 @@ export default function CensusDrilldownMapPage() {
                         <p className="m-0 text-[15px] leading-snug text-slate-800">
                           {view === 'nation'
                             ? 'Pick a state on the map or from the list to see its figure, its rank and how it has changed.'
-                            : `Pick a county in ${stateName ?? 'this state'} on the map or from the list to see its figure and its rank.`}
+                            : view === 'place' || view === 'zip'
+                              ? `Pick a ${view === 'zip' ? 'ZIP code' : 'city or town'} on the map or from the list to see its figure and its rank.`
+                              : `Pick a county in ${stateName ?? 'this state'} on the map or from the list to see its figure and its rank.`}
                         </p>
                       </div>
                     </div>
@@ -1944,7 +1940,7 @@ export default function CensusDrilldownMapPage() {
                         {sparkPointsEff.length >= 2 ? <KpiSparkline points={sparkPointsEff} width={104} height={36} /> : null}
                       </div>
                       <div className="mt-2 text-[14px] leading-snug text-slate-700">
-                        {metricLabel}, {displayVintage}
+                        {measureWords(metricLabel, valueMode)}, {cardYear}
                       </div>
                       {hasDeltasEff ? (
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold tabular-nums text-slate-900">
@@ -1979,11 +1975,11 @@ export default function CensusDrilldownMapPage() {
                             help={
                               `Nominal: dollar figures exactly as reported for each year — not adjusted for inflation.\n\n` +
                               (cpiUnavailable
-                                ? `Real, which takes inflation out, needs a price index for ${displayVintage}, and we don't have it yet.`
+                                ? `Real, which takes inflation out, needs a price index for ${cardYear}, and we don't have it yet.`
                                 : `Real: every year's value is restated in ${cpiLatestYear ?? 'the latest'} dollars so amounts are comparable over time. ` +
                                   `We deflate using the BLS Consumer Price Index (CPI-U, U.S. city average, all items).\n\n` +
                                   `Formula: real = nominal × (CPI in ${cpiLatestYear ?? 'latest year'} ÷ CPI in that year). ` +
-                                  `Only this card deflates; the map shading and rankings stay nominal.`)
+                                  `Only this card changes. The map and the list keep the published figures.`)
                             }
                           />
                         </div>
@@ -2174,13 +2170,13 @@ export default function CensusDrilldownMapPage() {
           <RankedPlaces
             key={`${mapList.level}-${selectedStateFips ?? ''}-${selectedCountyGeoid ?? ''}`}
             title={mapList.title}
-            barLabel={`${measureWords(metricLabel, valueMode)}, ${displayVintage}`}
+            barLabel={`${measureWords(metricLabel, valueMode)}, ${figureYear}`}
             places={mapList.places}
             noun={mapList.noun}
             current={view === 'zip' ? pinnedZcta?.zcta : view === 'place' ? pinnedPlace?.geoid : null}
             format={(v) => exactFigure(v, metricSlug, currentMetric?.format, valueMode) ?? fmt(v)}
             onPick={openFromList}
-            canOpen={(id) => !(mapList.level === 'state' && id === PUERTO_RICO)}
+            canOpen={(id) => (mapList.level === 'state' ? id !== PUERTO_RICO : mapList.level === 'county' ? !!countyFeatureById[id] : true)}
             source={listSource}
           />
         ) : null}

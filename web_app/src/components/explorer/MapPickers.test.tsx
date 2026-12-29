@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import ExplorerMapLayout from './ExplorerMapLayout'
 import MapPickers from './MapPickers'
 import MapStatusBar from './MapStatusBar'
 
@@ -70,6 +71,17 @@ describe('MapPickers (#5538)', () => {
     const selects = [...draw().matchAll(/<select[^>]*class="([^"]*)"/g)].map((m) => m[1]!)
     expect(selects).toHaveLength(2)
     for (const c of selects) expect(c).toMatch(/(?<![\w:-])h-11(?![\w-])/)
+  })
+})
+
+describe('the local government maps (#5538)', () => {
+  const states = (state: string | null) =>
+    renderToStaticMarkup(<ExplorerMapLayout map={(bar) => bar} state={state} onState={noop} status="" aside={null} />)
+
+  it('offer Puerto Rico only when a link has opened it: the map has no outline for it', () => {
+    expect(states(null)).toContain('>Alabama<')
+    expect(states(null)).not.toContain('>Puerto Rico<')
+    expect(states('PR')).toContain('>Puerto Rico<')
   })
 })
 

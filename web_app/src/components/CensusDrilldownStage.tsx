@@ -8,6 +8,7 @@ import { feature, mesh } from 'topojson-client'
 import {
   CENSUS_CHORO_FILL_TRANSITION,
   bubbleFillFromT,
+  BUBBLE_RADII,
   bubbleRadiusPx,
   colorFromT,
   metricToDisplayT,
@@ -1139,7 +1140,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = projectedPath.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, placeBubbleExtent.min, placeBubbleExtent.max, scale, 2, 12) / zoomK
+                  const r = bubbleRadiusPx(v, placeBubbleExtent.min, placeBubbleExtent.max, scale, ...BUBBLE_RADII.place) / zoomK
                   const t =
                     metricToDisplayT(v, placeBubbleExtent.min, placeBubbleExtent.max, scale) ?? 0
                   return (
@@ -1162,7 +1163,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = projectedPath.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale, 2, 12) / zoomK
+                  const r = bubbleRadiusPx(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale, ...BUBBLE_RADII.zip) / zoomK
                   const t =
                     metricToDisplayT(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale) ?? 0
                   return (
@@ -1184,7 +1185,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = path.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, countyBubbleExtent.min, countyBubbleExtent.max, scale, 2, 14) / zoomK
+                  const r = bubbleRadiusPx(v, countyBubbleExtent.min, countyBubbleExtent.max, scale, ...BUBBLE_RADII.county) / zoomK
                   const t =
                     metricToDisplayT(v, countyBubbleExtent.min, countyBubbleExtent.max, scale) ?? 0
                   return (
@@ -1205,7 +1206,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = path.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, stateBubbleExtent.min, stateBubbleExtent.max, scale, 4, 20) / zoomK
+                  const r = bubbleRadiusPx(v, stateBubbleExtent.min, stateBubbleExtent.max, scale, ...BUBBLE_RADII.nation) / zoomK
                   const t = metricToDisplayT(v, stateBubbleExtent.min, stateBubbleExtent.max, scale) ?? 0
                   return (
                     <circle

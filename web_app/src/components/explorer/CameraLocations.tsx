@@ -52,8 +52,9 @@ export function CameraMapView() {
       format={(v) => Math.round(v).toLocaleString('en-US')}
       among={mapState ? 'counties' : 'states'}
       values={phone ? 3 : 5}
-      clipped={false}
+      figures={rows.map((r) => r.n)}
       direction="Darker is more cameras mapped."
+      unit="mapped"
       none="None mapped"
       metricHelp="A count of what volunteers have mapped, so the real number is likely higher. The colors spread out the low counts, so places with a few cameras can be told apart."
     />

@@ -47,12 +47,15 @@ export function measureWords(label: string, mode: CensusValueMode): string {
 /** The map's title: what the figures show when there are places to compare, else what the map is of. */
 export function censusMapTitle({
   label,
+  area = null,
   mode,
   year,
   places,
   where,
 }: {
   label: string
+  /** The state or county whose parts are drawn; none for the whole country. */
+  area?: string | null
   mode: CensusValueMode
   year: string
   /** The areas drawn, in any order. Empty when this level has no list. */
@@ -60,7 +63,7 @@ export function censusMapTitle({
   /** Said when there is nothing to compare, for example "by ZIP code". */
   where: string
 }): string {
-  const what = `${measureWords(label, mode)}, ${year}`
+  const what = `${measureWords(area ? `${label} in ${area}` : label, mode)}, ${year}`
   if (places.length < 2) return `${what}, ${where}`
   const values = places.map((p) => p.value)
   const high = Math.max(...values)

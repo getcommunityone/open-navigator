@@ -186,9 +186,21 @@ than the prototype did, so every feature was kept and the page round them was la
   state's counties, then a county's cities and towns or ZIP codes. Eight show, then all. Pressing one opens it. A reader
   who can't find a state on a map, or can't use one, reads the same figures there.
 - **The list and the rank are one sum** (`ranksOf` and `rankedPlaces` in `utils/rankedPlaces.ts`), so the fifth row is
-  always "#5". The rank was worked out four times on the page before. The title says which way the list runs.
+  always "#5". The rank was worked out four times on the page before. A county's towns and ZIP codes are ranked among
+  themselves; they were ranked in the whole state, which no list on the page showed. The title says which way the list
+  runs.
+- **Town and ZIP code figures say the year they are from** (`utils/censusFigureYear.ts`). We hold town figures for 2009
+  to 2012 and 2022 only, and ZIP code figures from 2019. The page used to fill a gap with each town's own newest figure,
+  so a "2024" map mixed 2022 and 2012. Now every place shows one year, the newest we hold up to the one picked (else the
+  first after it), and the title, key, list and card name that year. The missing years are
+  [#5541](https://github.com/getcommunityone/open-navigator/issues/5541).
+- **"Change from last year" is off where we have no year before**, with the reason next to it. ZIP code figures are also
+  compared with the U.S. now; before, that view printed their dollars as percents.
+- **Connecticut and Alaska.** Since 2022 the Census gives Connecticut by planning region, which our county outlines don't
+  have. The list has the nine regions and the bar says so. Alaska's two newest census areas are listed the same way.
+- **Two counties with one name** ("Baltimore city", "Baltimore County") go by the Census's full names.
 - **Puerto Rico is in the list and can't be pressed.** It counts in "of 52", but the map has no shape for it. The note
-  under the list says so.
+  under the list says so, and the State picker leaves it out.
 - **Figures in the list are written in full** ("$104,828"), since the short form gives many places the same number. A
   figure the Census caps is shown as "$250,000+", not as the $250,001 in the file.
 - **One title, one key, one bar.** The title names the highest and the lowest place. The key is one teal scale that
@@ -199,8 +211,9 @@ than the prototype did, so every feature was kept and the page round them was la
   kind is on screen, and the mixed list put the other kind's choices in the reader's way.
 - **With a state open, the states round it are plain.** They were colored on the national scale while the key described
   the open state's counties.
-- **"In 2015 dollars" no longer shows over a 2024 figure.** Our price index stops at 2015, so the choice between
-  dollars of the day and real dollars is offered only for the years it covers.
+- **"In 2015 dollars" no longer shows over a 2024 figure.** Our price index stops at 2015
+  ([#5540](https://github.com/getcommunityone/open-navigator/issues/5540)), so real dollars can be picked only for the
+  years it covers. The card starts on published dollars, the ones the map and the list show.
 - On a 360 px phone the map starts 430 px down and the whole country is on the first screen. The pickers sit under the
   map there, so they don't push it down.
 

@@ -3,6 +3,7 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { MapPicker } from './MapPickers'
 import MapStatusBar from './MapStatusBar'
 
+/** Every state the map draws. Puerto Rico has no outline on it, so it is offered only when a link has already opened it. */
 const STATES = Object.entries(STATE_CODE_TO_NAME)
   .map(([value, label]) => ({ value, label }))
   .sort((a, b) => a.label.localeCompare(b.label))
@@ -28,7 +29,7 @@ export default function ExplorerMapLayout({ map, state, onState, status, aside, 
     <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,19rem)]">
       <div className="min-w-0 space-y-3 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-4">
         <div className="sm:max-w-xs">
-          <MapPicker label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES]} onPick={(code) => onState(code || null)} />
+          <MapPicker label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES.filter((s) => s.value !== 'PR' || state === 'PR')]} onPick={(code) => onState(code || null)} />
         </div>
         {map(<MapStatusBar level={state ? 'State' : 'Nation'} status={status} onReset={state ? () => onState(null) : undefined} />)}
         {children}

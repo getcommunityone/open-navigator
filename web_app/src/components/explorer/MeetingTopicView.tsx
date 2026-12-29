@@ -148,14 +148,15 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const help = `Each area is coloured by ${shadeMeta.label.toLowerCase()} as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
   const legend = (
     <ChoroplethLegend
-      min={mapExtent.min}
-      max={mapExtent.max}
+      min={range.min}
+      max={range.max}
       scale="linear"
       format={pct}
       among={mapState ? 'counties' : 'states'}
       values={phone ? 3 : 5}
-      clipped={false}
-      direction={mapValues.length ? `Darker is a larger share of ${shadeMeta.of}.` : `Share of ${shadeMeta.of}.`}
+      figures={mapValues}
+      direction={`Darker is a larger share of ${shadeMeta.of}.`}
+      unit={`of ${shadeMeta.of}`}
       none="Too little on record"
       metricHelp={help}
     />

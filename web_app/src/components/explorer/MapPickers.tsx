@@ -37,7 +37,8 @@ export function MapPicker({ label, help, value, options, onPick }: { label: stri
   )
 }
 
-function Choices<T extends string>({ label, help, value, choices, onPick }: { label: string; help: string; value: T; choices: readonly { id: T; label: string }[]; onPick: (id: T) => void }) {
+function Choices<T extends string>({ label, help, value, choices, onPick, off }: { label: string; help: string; value: T; choices: readonly { id: T; label: string }[]; onPick: (id: T) => void; off?: { id: T; why: string } | null }) {
+  const whyId = useId()
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
       <span className="inline-flex w-24 shrink-0 items-center gap-1 text-[13px] font-semibold text-slate-700">
@@ -50,14 +51,17 @@ function Choices<T extends string>({ label, help, value, choices, onPick }: { la
             key={c.id}
             type="button"
             aria-pressed={c.id === value}
+            disabled={c.id === off?.id}
+            aria-describedby={c.id === off?.id ? whyId : undefined}
             onClick={() => onPick(c.id)}
             className={`min-h-11 rounded-lg border px-3 text-[14px] font-semibold ${
-              c.id === value ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-400 bg-white text-slate-800 hover:bg-slate-50'
+              c.id === off?.id ? 'cursor-not-allowed border-dashed border-slate-400 bg-slate-50 text-slate-600' : c.id === value ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-400 bg-white text-slate-800 hover:bg-slate-50'
             }`}
           >
             {c.label}
           </button>
         ))}
+        {off ? <span id={whyId} className="w-full text-[13px] text-slate-700">{`${choices.find((c) => c.id === off.id)?.label}: ${off.why}`}</span> : null}
       </span>
     </div>
   )
@@ -90,6 +94,8 @@ interface Props {
   onPlay: () => void
   numbers: CensusValueMode
   onNumbers: (m: CensusValueMode) => void
+  /** Why "Change from last year" can't be picked here, or null when it can. */
+  noChange?: string | null
   view: 'filled' | 'bubble'
   onView: (v: 'filled' | 'bubble') => void
   scale: CensusScaleId
@@ -125,7 +131,7 @@ export default function MapPickers(p: Props) {
       <div id={optionsId} hidden={!open} className={open ? 'space-y-2 border-t border-slate-200 py-3' : ''}>
         {open ? (
           <>
-            <Choices label="Numbers" help={CENSUS_MAP_UI_HELP.mapValue} value={p.numbers} choices={NUMBERS} onPick={p.onNumbers} />
+            <Choices label="Numbers" help={CENSUS_MAP_UI_HELP.mapValue} value={p.numbers} choices={NUMBERS} onPick={p.onNumbers} off={p.noChange ? { id: 'yoy', why: p.noChange } : null} />
             <Choices label="View" help={`${CENSUS_MAP_UI_HELP.vizFilled}\n\n${CENSUS_MAP_UI_HELP.vizBubble}`} value={p.view} choices={VIEWS} onPick={p.onView} />
             <Choices label="Color" help={CENSUS_MAP_UI_HELP.scale} value={p.scale} choices={CENSUS_SCALES} onPick={p.onScale} />
           </>

@@ -132,6 +132,9 @@ export function bubbleFillFromT(t: number | null, alpha = 0.88): string {
   return `rgba(${r},${g},${b},${alpha})`
 }
 
+/** The smallest and largest circle at each level of the bubble map, for the map and its key. */
+export const BUBBLE_RADII = { nation: [4, 20], state: [2, 14], county: [2, 14], place: [2, 12], zip: [2, 12] } as const
+
 export function bubbleRadiusPx(
   v: number | null | undefined,
   min: number,

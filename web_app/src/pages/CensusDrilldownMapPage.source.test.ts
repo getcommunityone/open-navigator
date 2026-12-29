@@ -14,11 +14,24 @@ describe('the Maps page (#5538)', () => {
     for (const [ranks, values] of [
       ['stateRankById', 'stateDisplayById'],
       ['countyRankByGeoid', 'countyDisplayByGeoid'],
-      ['placeRankByGeoid', 'placeDisplayByGeoid'],
-      ['zctaRankByZcta', 'zctaDisplayByZcta'],
+      // A county's towns and ZIP codes are ranked among themselves, as the list beside the map lists them.
+      ['placeRankByGeoid', 'onlyIn(placeDisplayByGeoid, placeIdsInCounty)'],
+      ['zctaRankByZcta', 'onlyIn(zctaDisplayByZcta, zctaIdsInCounty)'],
     ])
       expect(page).toContain(`const ${ranks} = useMemo(() => ranksOf(${values}, censusMetricRankDirection(metricSlug))`)
     expect(page).not.toMatch(/direction === 'lower' \? a/)
+  })
+
+  it('names the year the figures are from, not the year picked, wherever it shows them', () => {
+    expect(page).toMatch(/const placeYear = nearestYear\(placeYears, displayVintage\)/)
+    expect(page).toContain('year: figureYear,')
+    expect(page).toContain('estimates ending in ${figureYear}.')
+    expect(page).toContain('barLabel={`${measureWords(metricLabel, valueMode)}, ${figureYear}`}')
+    expect(page).toContain('{measureWords(metricLabel, valueMode)}, {cardYear}')
+  })
+
+  it('puts ZIP code figures through the same three kinds of number as every other place', () => {
+    expect(page).toContain('out[zcta] = displayValueForMode(valueMode,')
   })
 
   it('gives the map one title, one key and one bar', () => {

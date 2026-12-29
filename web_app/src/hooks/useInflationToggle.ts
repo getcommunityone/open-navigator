@@ -2,9 +2,9 @@
  * useInflationToggle — Nominal / Real mode for dollar charts, persisted in
  * localStorage so the user's preference survives page reloads.
  *
- * Default = ``'real'`` to match the mockup (and the "honest dollars"
- * framing): a $100K income in 2010 isn't the same $100K in 2025. Users who
- * want the headline as-published can flip to Nominal and the state sticks.
+ * Default = ``'nominal'``, the figure as published (#5538): the map, its title and the list beside it show published
+ * figures, and the same place must not show two numbers unless the reader asked for it. "Real" is one press away, says
+ * whose dollars it is in, and sticks.
  *
  * Storage key is namespaced so it doesn't collide with other UI prefs;
  * cross-tab updates propagate via the ``storage`` event so flipping the
@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from 'react'
 export type InflationMode = 'nominal' | 'real'
 
 const STORAGE_KEY = 'open_navigator:inflation_mode'
-const DEFAULT_MODE: InflationMode = 'real'
+const DEFAULT_MODE: InflationMode = 'nominal'
 
 function readStored(): InflationMode {
   if (typeof window === 'undefined') return DEFAULT_MODE

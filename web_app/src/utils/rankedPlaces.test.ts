@@ -55,6 +55,13 @@ describe('censusMapTitle (#5538)', () => {
     expect(title([{ id: 'a', name: 'Adams', value: 1 }])).toBe('Median age, 2024, by ZIP code')
   })
 
+  it('names the state or county whose parts are drawn', () => {
+    const places = rankedPlaces({ a: 30, b: 50 }, nameOf, 'higher')
+    const of = (mode: 'raw' | 'yoy') => censusMapTitle({ label: 'Rent', area: 'Ohio', mode, year: '2024', places, where: 'by county' })
+    expect(of('raw')).toBe('Rent in Ohio, 2024: highest in Baker, lowest in Adams')
+    expect(of('yoy')).toBe('Rent in Ohio, change from the year before, 2024: highest in Baker, lowest in Adams')
+  })
+
   it('says when the numbers are a change or a comparison', () => {
     expect(measureWords('Rent', 'raw')).toBe('Rent')
     expect(measureWords('Rent', 'yoy')).toBe('Rent, change from the year before')

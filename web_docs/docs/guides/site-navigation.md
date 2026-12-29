@@ -289,6 +289,8 @@ beside the account button at the top, opens the list ([#5500](https://github.com
 - Open a state by pressing it on the map, by picking it from **State**, or from the list beside the map. The list has
   the places in order, eight at first and then all of them, in the same order as the "#46 of 52" on the card. It says
   which way it runs: highest first, or lowest first for a measure where a lower figure ranks first.
+- We have fewer years for cities, towns and ZIP codes than for states and counties. When we don't have the year you
+  picked, they show the nearest year we do have, and the map says which.
 - The map's title says which place is highest and which is lowest. The dark bar under the map says where you are and
   what to do next, and has **Back to the United States** once a place is open. The color key is under that.
 - The page is named **Maps**, like the tab that opens it: in its heading, its browser title, the account menu and the
