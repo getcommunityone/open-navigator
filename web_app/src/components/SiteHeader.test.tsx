@@ -143,7 +143,7 @@ describe('the menu (#5385)', () => {
       expect(html.slice(html.indexOf('</style>') + '</style>'.length)).toMatch(/^<div class="sh-top[ "]/)
     }
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
-    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 5px')
+    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 0')
   })
 
   it('Saved is one tap away in the header, signed out too, and opens the saved list in the same tab (#5500)', async () => {
@@ -161,7 +161,7 @@ describe('the menu (#5385)', () => {
       // Beside the account button, and before it.
       const actions = /<div class="sh-actions">[\s\S]*$/.exec(header)![0]
       expect(actions.indexOf('header-saved-link')).toBeGreaterThan(-1)
-      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Register/Login"'))
+      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Sign in / Register"'))
     }
     expect(SAVED_PATH).toBe('/settings?section=saved')
   })
@@ -175,7 +175,7 @@ describe('the menu (#5385)', () => {
     expect(phone).toContain('.site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }')
     expect(phone).toContain('.site-header .sh-saved-label { display: none; }')
     // Little padding under the 44 px buttons, room above them, and the account button matches.
-    expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 2px; }')
+    expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 8px; }')
     expect(phone).toContain('.site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }')
   })
 

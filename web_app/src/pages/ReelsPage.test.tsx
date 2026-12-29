@@ -143,7 +143,7 @@ describe('the full card (#5520)', () => {
   it('has the whole phone screen: no search box or town button above it there', () => {
     const css = readFileSync(new URL('../components/PhoneNav.css', import.meta.url), 'utf8')
     const phone = css.slice(css.lastIndexOf('@media (max-width: 767px)'))
-    expect(phone).toMatch(/body:has\(\[data-reels\]\) \.site-header \.sh-top,\s*body:has\(\[data-reels\]\) \.site-header \.sh-place-change \{\s*display: none;/)
+    expect(phone).toMatch(/body:has\(\[data-reels\]\) \.site-header \.sh-top > :not\(\.phone-nav\) \{\s*display: none;/)
   })
 })
 

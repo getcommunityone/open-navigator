@@ -1,15 +1,16 @@
 // CommunityOne Navigator home page: the feed.
-//   top     a picture band on every screen (#5484): "What is your local government deciding?", the one search box and
-//           the town's weekly email;
+//   top     a picture card on every screen (#5484, #5532): "What is your local government deciding?", the one search box
+//           and the town's weekly email; then what people say at meetings, and three tiles (Reels, Maps, Weekly email);
 //   left    the reader's place and the topics they follow;
 //   middle  meeting cards: followed topics and places, else the country (or the place the address names);
-//   right   topics to follow, where your taxes go, government spending and Maps (below the feed on a phone);
+//   right   topics to follow, where your taxes go and government spending (below the feed on a phone);
 //   below   #how-it-works (Our Impact, Our Mission) and #search.
 //   A phone stacks them in that order.
 // The map and Data Stories are on /maps. Every figure is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
 import { useEffect, useMemo } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { fetchPlacePhoto } from '../api/placePhoto'
 import { fetchPlace } from '../api/places'
 import { townSearchPlace } from '../utils/searchSection'
 import MoneyMovesTeaser from '../components/MoneyMovesTeaser'
@@ -24,13 +25,13 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import HomeAbout from '../components/home/HomeAbout'
 import NeutralLineNote from '../components/NeutralLineNote'
 import SearchSection from '../components/search/SearchSection'
-import HomeHero, { heroSearchPlace, homeTown } from '../components/home/HomeHero'
+import HomeHero, { heroSearchPlace, homeTown, weeklyPlaceId } from '../components/home/HomeHero'
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
-import { FollowedTopics, MapsCard, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
+import { FollowedTopics, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
 import HomeQuotes from '../components/home/HomeQuotes'
+import HomeTiles from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
-import ReelsStrip from '../components/reels/ReelsStrip'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
 import { addressPlace, feedScope, feedSources } from '../utils/feed'
@@ -131,6 +132,17 @@ export default function HomeV9() {
     staleTime: 60 * 60_000,
     retry: 1,
   })
+  // The town's own photo, under the town page's key. It is the picture at the top, and the weekly email tile's.
+  const townId = town ? (town.id ?? townRecord.data?.jurisdiction_id) : undefined
+  const townPhoto = useQuery({
+    queryKey: ['place-photo', townId],
+    queryFn: () => fetchPlacePhoto(townId!),
+    enabled: Boolean(townId),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const photoWait = Boolean(town) && (townId ? townPhoto.isPending : townRecord.isPending)
+  const photo = photoWait ? undefined : (townPhoto.data?.photo ?? null)
   // An old link to the map or Data Stories, which are on /maps now.
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
@@ -145,16 +157,17 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
-      {/* The band: the question, the one search box (the header has none on this page) and the town's weekly email. */}
+      {/* The picture card: the question, the one search box (the header has none on this page) and the town's weekly email. */}
       <HomeHero
         town={town}
         record={townRecord.data}
         recordPending={Boolean(town) && townRecord.isPending}
         place={heroSearchPlace(urlParams, location, town, townRecord.data)}
+        photo={photo}
       />
-      {/* What people say at meetings (#5492): a few quotes, one speaker for and one against per topic, at every width.
-          Its heading links to Reels (#5498), which replaced the row of clips a phone had here. */}
+      {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
       <HomeQuotes />
+      <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
       <div className="v9-feed">
         <aside className="v9-left" aria-label="Your place and follows">
           <YourPlace town={town} reader={reader} />
@@ -164,8 +177,6 @@ export default function HomeV9() {
           {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} />}
         </div>
         <aside className="v9-right" aria-label="Suggestions">
-          {/* The meeting clips card (#5487), from 1200px. */}
-          <ReelsStrip />
           <SuggestedTopics live={live} reader={reader} />
           <TaxBillCard />
           <MoneyMovesTeaser
@@ -176,7 +187,6 @@ export default function HomeV9() {
             window={highlights.when.window}
             placeLabel={place ? place.city || place.stateCode : 'the U.S.'}
           />
-          <MapsCard />
         </aside>
       </div>
 

@@ -52,14 +52,14 @@ for (const [w, h] of sizes) {
     ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand')
   }
   if (w >= 1024) {
-    const account = await page.locator('.site-header').getByRole('button', { name: 'Register/Login', exact: true }).boundingBox()
+    const account = await page.locator('.site-header').getByRole('button', { name: 'Sign in / Register', exact: true }).boundingBox()
     ok(fit.tr < nav.x && nav.x + nav.width < account.x, 'the desktop text links sit between the place toggle and the account control')
   }
   ok(await page.getByRole('button', { name: /^(Open|Close) menu$/ }).count() === 0, 'there is no hamburger menu at any width')
   const header = page.locator('.site-header')
   const selectedStory = header.locator('.sh-trend .sh-pill[aria-current=true]')
   ok(await selectedStory.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the current story pill uses bold text')
-  const account = header.getByRole('button', { name: 'Register/Login', exact: true })
+  const account = header.getByRole('button', { name: 'Sign in / Register', exact: true })
   ok(await account.count() === 1, 'the header has one guest account control')
   ok((await account.boundingBox()).height <= 36, 'the guest control is compact')
   const bar = page.locator('.phone-nav')

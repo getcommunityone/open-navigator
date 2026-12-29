@@ -1,7 +1,5 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { fetchEditionList, fetchEditionSample, type EditionSample } from '../../api/editions'
+import type { PlacePhoto } from '../../api/placePhoto'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
@@ -9,6 +7,7 @@ import { headerPlace } from '../../utils/headerPlace'
 import { searchScopeLabel, townSearchPlace, type SearchPlace } from '../../utils/searchSection'
 import HeaderSearch from '../HeaderSearch'
 import NewsletterSignup from '../NewsletterSignup'
+import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import { PictureCredit } from '../StoryPicture'
 import { TownAnswerView, townProblem, useTownFinder, type TownPhase } from './FindMyTown'
 
@@ -96,11 +95,12 @@ const TEAL_DARK = '#0f766e'
 // The band is above the feed but under the header (z-index 50), and it doesn't clip: the search box's drop-down opens
 // over the feed below. Only the picture's own layer is clipped.
 const HERO_CSS = `
-.home-hero { position: relative; z-index: 10; background: #0c1f1c; color: #fff; }
-.home-hero .hh-pic { position: absolute; inset: 0; overflow: hidden; }
+.home-hero-wrap { box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 10px 12px 0; }
+.home-hero { position: relative; z-index: 10; border-radius: 16px; background: #0c1f1c; color: #fff; }
+.home-hero .hh-pic { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 .home-hero .hh-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
-.home-hero .hh-pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,31,28,0.94) 0%, rgba(12,31,28,0.84) 55%, rgba(12,31,28,0.6) 100%); }
-.home-hero .hh-in { position: relative; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 20px 16px 30px; }
+.home-hero .hh-pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,31,28,0.94) 0%, rgba(12,31,28,0.8) 50%, rgba(12,31,28,0.35) 100%); }
+.home-hero .hh-in { position: relative; box-sizing: border-box; padding: 18px 16px 30px; }
 .home-hero .hh-title { margin: 0; max-width: 20em; font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; color: #fff; text-wrap: balance; }
 .home-hero .hh-sub { margin: 8px 0 0; max-width: 52em; font-size: 15px; line-height: 1.4; color: #f5f5f4; }
 .home-hero .hh-search { position: relative; display: flex; align-items: stretch; box-sizing: border-box; height: 52px; max-width: 700px; margin-top: 16px; border: 2px solid #fff; border-radius: 12px; background: #fff; }
@@ -116,21 +116,20 @@ const HERO_CSS = `
 .home-hero .hh-panel { box-sizing: border-box; max-width: 700px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; color: ${INK}; }
 .home-hero .hh-panel > div:first-child { margin-top: 0; }
 .home-hero .hh-panel [data-testid="zip-split-questions"] button { min-height: 44px; }
-.home-hero .hh-weekly { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-width: 700px; margin-top: 14px; scroll-margin-top: var(--site-header-h, 104px); }
-.home-hero .hh-weekly-btn { min-height: 46px; padding: 0 18px; border: 1.5px solid #5eead4; border-radius: 10px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.home-hero .hh-weekly-btn:hover { background: #115e59; }
+.home-hero .hh-weekly { max-width: 700px; margin-top: 12px; scroll-margin-top: var(--site-header-h, 104px); }
+/* One bright button, before the click (#5532). The site's own sign-up draws it for a town, so both are styled here. */
+.home-hero .hh-weekly-btn, .home-hero .hh-weekly [data-testid="newsletter-subscribe"] { min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #99f6e4; color: #134e4a; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-weekly-btn:hover, .home-hero .hh-weekly [data-testid="newsletter-subscribe"]:hover { background: #5eead4; }
 .home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
-.home-hero .hh-sample { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.home-hero .hh-sample-wait { min-width: 220px; }
-.home-hero .hh-sample:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
-.home-hero .hh-note { margin: 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
-.home-hero .hh-weekly.hh-panel { display: flex; margin-top: 14px; }
+.home-hero .hh-note { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
+/* The sign-up opens into a form, a question or a sentence, each written for white. Closed, it is the button alone. */
+.home-hero .hh-weekly.hh-panel:has([data-testid="newsletter-subscribe"]) { padding: 0; background: none; }
 .home-hero .hh-byname { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: #115e59; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .home-hero .hh-town-anchor { scroll-margin-top: var(--site-header-h, 104px); }
 /* The room the button takes, held while a town's record loads, so the feed below doesn't move when it comes. */
-.home-hero .hh-weekly-wait { min-height: 68px; margin-top: 14px; }
-.home-hero .hh-edition { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: #115e59; text-decoration: underline; text-underline-offset: 4px; }
-.home-hero .hh-credit { position: absolute; right: 12px; bottom: 5px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
+.home-hero .hh-weekly-wait { min-height: 46px; margin-top: 12px; }
+.home-hero .hh-credit { position: absolute; right: 12px; bottom: 6px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
+.home-hero .hh-credit p { margin: 0; font-size: inherit; }
 .home-hero .hh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (min-width: 640px) {
   .home-hero .hh-title { font-size: 40px; }
@@ -141,7 +140,10 @@ const HERO_CSS = `
   .home-hero .hh-search > button { padding: 0 18px; }
 }
 @media (min-width: 900px) {
-  .home-hero .hh-in { padding: 34px 24px 40px; }
+  .home-hero-wrap { padding: 16px 24px 0; }
+  .home-hero .hh-in { padding: 38px 40px 44px; }
+  .home-hero .hh-title { font-size: 46px; max-width: 12em; }
+  .home-hero .hh-sub { max-width: 32em; }
 }
 `
 
@@ -155,39 +157,9 @@ export function heroZipProblem(phase: TownPhase, zip: string): string | null {
   return townProblem(phase, true)
 }
 
-/**
- * Where "See a sample" goes and what it says (#5489): a real edition's own page, named by its place. Null until the API
- * has named one, so no link is drawn while it loads, when the load fails, or when we hold no edition.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function weeklySample(sample: EditionSample | undefined): { to: string; label: string } | null {
-  if (!sample?.jurisdiction_id || !sample.week_start) return null
-  return {
-    to: `/this-week/${encodeURIComponent(sample.jurisdiction_id)}/${encodeURIComponent(sample.week_start)}`,
-    label: sample.display_name ? `See a sample: ${sample.display_name}` : 'See a sample',
-  }
-}
-
-/** The sample is asked for only when no town is chosen: a reader with a town gets their own town's edition. */
-// eslint-disable-next-line react-refresh/only-export-components
-export function sampleQuery(town: HomeTown | null) {
-  return { queryKey: ['editions', 'sample'] as const, queryFn: fetchEditionSample, enabled: !town, staleTime: 60 * 60_000, retry: 1 }
-}
-
 /** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
 function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
-  // The edition link shows only for a place that has an edition to open. The key is the town page's, so it is one request.
-  const editions = useQuery({
-    queryKey: ['editions', 'list', placeId],
-    queryFn: () => fetchEditionList({ jurisdictionId: placeId! }),
-    enabled: Boolean(placeId),
-    staleTime: 10 * 60_000,
-    retry: 1,
-  })
-  // A reader with no town can see what the email is before choosing one: a real edition, picked by the API's rule.
-  const sample = useQuery(sampleQuery(town))
   if (!town) {
-    const example = weeklySample(sample.data)
     return (
       <div id="town" className="hh-weekly" data-testid="home-weekly">
         <button
@@ -198,23 +170,13 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
         >
           {WEEKLY_NO_TOWN}
         </button>
-        {example ? (
-          <Link to={example.to} className="hh-sample" data-testid="home-weekly-sample">
-            {example.label}
-          </Link>
-        ) : (
-          // The link's room is held while the answer loads, so the note and the feed don't jump when it arrives.
-          sample.isPending && <span className="hh-sample hh-sample-wait" aria-hidden="true" data-testid="home-weekly-sample-wait" />
-        )}
-        <p className="hh-note">To get the email, choose your town first. One a week, on Mondays.</p>
+        <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
       </div>
     )
   }
   // A town we hold no record of has no weekly email to offer; its page and its meetings are in the place card below.
   if (!placeId) return <div id="town" className={pending ? 'hh-town-anchor hh-weekly-wait' : 'hh-town-anchor'} data-testid="home-weekly" />
-  const hasEdition = (editions.data?.editions.length ?? 0) > 0
   return (
-    // On white: the sign-up opens into a form, a question or a sentence, and each has to be readable.
     <div id="town" className="hh-weekly hh-panel" data-testid="home-weekly">
       <NewsletterSignup
         key={placeId}
@@ -224,18 +186,13 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
         showEditionLink={false}
         brief
       />
-      {hasEdition && (
-        <Link to={`/this-week/${encodeURIComponent(placeId)}`} className="hh-edition" data-testid="home-weekly-edition">
-          See this week’s edition
-        </Link>
-      )}
     </div>
   )
 }
 
 /**
- * The top of home (`/`), the same for every reader (#5484, from the three prototypes of 2026-12-28): the question, the one
- * search box, and the town's weekly email. The box is the header's own, drawn here instead of there, and it takes a ZIP
+ * The top of home (`/`), the same for every reader (#5484, #5532, from the prototypes of 2026-12-28): a picture card with the
+ * question, the one search box, and the town's weekly email. The picture is the reader's own town when we hold a photo of it. The box is the header's own, drawn here instead of there, and it takes a ZIP
  * as well: a ZIP is looked up the way "Find your town" does.
  */
 export default function HomeHero({
@@ -243,6 +200,7 @@ export default function HomeHero({
   record,
   recordPending = false,
   place = {},
+  photo = null,
 }: {
   town: HomeTown | null
   /** The town's record once it has loaded, for a town the address names without an id. */
@@ -251,29 +209,39 @@ export default function HomeHero({
   recordPending?: boolean
   /** What the box searches: the reader's town, a state, or the whole country (`heroSearchPlace`). */
   place?: Partial<SearchPlace>
+  /** The town's own photo; null when there is none or no town, undefined while it is looked up. */
+  photo?: PlacePhoto | null
 }) {
   const id = useId()
   const finder = useTownFinder()
   const [zip, setZip] = useState('')
   const { phase } = finder
   const problem = heroZipProblem(phase, zip)
+  // The address that failed, not a flag, so another town's photo is still tried.
+  const [failed, setFailed] = useState<string | null>(null)
+  const own = photo && photo.image_url !== failed ? photo : null
   const answered = phase.step === 'answer' && phase.answer.kind !== 'none'
 
   return (
+    <div className="home-hero-wrap">
     <section className="home-hero" aria-labelledby="home-search-hero-h" data-testid="home-hero">
       <style>{HERO_CSS}</style>
       <div className="hh-pic" aria-hidden="true">
-        {/* The small file only where it is sharp enough: the browser chooses by the screen's width and density. */}
-        <img
-          src="/story-photos/city-hall.webp"
-          srcSet="/story-photos/city-hall-400.webp 400w, /story-photos/city-hall.webp 1344w"
-          sizes="100vw"
-          alt=""
-          width={1344}
-          height={756}
-          decoding="async"
-          data-story-picture="city-hall"
-        />
+        {own ? (
+          <img src={own.image_url} alt="" decoding="async" data-testid="home-hero-photo" onError={() => setFailed(own.image_url)} />
+        ) : photo === undefined ? null : (
+          // The small file only where it is sharp enough: the browser chooses by the screen's width and density.
+          <img
+            src="/story-photos/city-hall.webp"
+            srcSet="/story-photos/city-hall-400.webp 400w, /story-photos/city-hall.webp 1344w"
+            sizes="100vw"
+            alt=""
+            width={1344}
+            height={756}
+            decoding="async"
+            data-story-picture="city-hall"
+          />
+        )}
       </div>
       <div className="hh-in">
         <h1 id="home-search-hero-h" className="hh-title font-display">
@@ -315,9 +283,14 @@ export default function HomeHero({
 
         <HeroWeekly town={town} placeId={town ? weeklyPlaceId(town, record) : undefined} pending={recordPending} />
       </div>
-      <p className="hh-credit">
-        <PictureCredit />
-      </p>
+      {own ? (
+        <div className="hh-credit"><PlacePhotoCredit photo={own} /></div>
+      ) : photo !== undefined && (
+        <p className="hh-credit">
+          <PictureCredit />
+        </p>
+      )}
     </section>
+    </div>
   )
 }
