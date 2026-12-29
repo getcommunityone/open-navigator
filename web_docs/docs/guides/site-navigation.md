@@ -215,8 +215,8 @@ Home links to short clips of meeting decisions ([#5487](https://github.com/getco
 A reader can save a decision from a card on Home, from a reel or from a list of decisions. **Saved**, the bookmark
 beside the account button at the top, opens the list ([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)).
 
-- On a computer or tablet it is on every page. On a phone it is on Home; on other pages the search box takes that
-  room, and **Saved decisions** is in the account menu.
+- On Home it is there on every screen, phone included. On other pages it is there on a wide screen (1024 px and up);
+  on a narrower one the search box takes that room, and **Saved decisions** is in the account menu.
 - The list is kept on the device. No account is needed, and nothing about it is sent to us.
 
 ## The feed's filters on a phone

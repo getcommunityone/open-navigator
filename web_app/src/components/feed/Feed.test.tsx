@@ -21,7 +21,7 @@ vi.mock('../FollowTargetButton', () => ({
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
 import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
-import Feed, { FEED_SHOWN, FILTER_ROW, filterScrollLeft } from './Feed'
+import Feed, { FEED_SHOWN, FILTER_ROW, filterScrollLeft, showChosenFilter, type FilterRowBox } from './Feed'
 import type { FeedPost } from './posts'
 
 const sources: FeedSource[] = [{ kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }]
@@ -194,13 +194,67 @@ describe('filterScrollLeft: the chosen filter is brought into view when the page
   it('never asks for a place before the start of the row', () => {
     expect(filterScrollLeft({ left: 10, right: 92 }, row)).toBe(0)
   })
+
+  it('gives up the room before a button that would not fit with it, so its end is in view too', () => {
+    // 345 px wide in a 351 px row: 6 px to spare. It lands 6 px in, and ends exactly at the row's edge.
+    expect(filterScrollLeft({ left: 400, right: 745 }, row)).toBe(382)
+  })
+
+  it('starts a button wider than the row at the start of the row (a 320 px phone)', () => {
+    // The last filter is 313 px wide; the row is 296 px there.
+    expect(filterScrollLeft({ left: 414, right: 727 }, { left: 12, right: 308, scrollLeft: 0 })).toBe(402)
+  })
+})
+
+describe('showChosenFilter: what the feed does with its row of filters', () => {
+  /** A stand-in for the row: 351 px wide on screen, 727 px of buttons, with the chosen button at these edges. */
+  const rowWith = (chosen: { left: number; right: number } | null, over: Partial<FilterRowBox> = {}) => {
+    const asked: string[] = []
+    const row: FilterRowBox = {
+      scrollWidth: 727,
+      clientWidth: 351,
+      scrollLeft: 0,
+      getBoundingClientRect: () => ({ left: 12, right: 363 }),
+      querySelector: (selector) => {
+        asked.push(selector)
+        return chosen ? { getBoundingClientRect: () => chosen } : null
+      },
+      ...over,
+    }
+    return { row, asked }
+  }
+
+  it('scrolls the row to a chosen filter that its edge cuts off, and looks for the one marked as current', () => {
+    const { row, asked } = rowWith({ left: 414, right: 727 })
+    showChosenFilter(row)
+    expect(row.scrollLeft).toBe(386)
+    expect(asked).toEqual(['[aria-current="true"]'])
+  })
+
+  it('leaves the row where the reader left it when the chosen filter is already in view', () => {
+    const { row } = rowWith({ left: 106, right: 242 }, { scrollLeft: 40 })
+    showChosenFilter(row)
+    expect(row.scrollLeft).toBe(40)
+  })
+
+  it('does nothing in a row that shows every filter (from 640 px), with no row, or with no chosen filter', () => {
+    const wide = rowWith({ left: 700, right: 900 }, { scrollWidth: 351, clientWidth: 351 })
+    showChosenFilter(wide.row)
+    expect(wide.row.scrollLeft).toBe(0)
+    const none = rowWith(null)
+    showChosenFilter(none.row)
+    expect(none.row.scrollLeft).toBe(0)
+    expect(() => showChosenFilter(null)).not.toThrow()
+  })
 })
 
 describe('the feed brings the chosen filter into view itself', () => {
   it('reads the row and the chosen button, and only moves the row sideways', async () => {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('./Feed.tsx', import.meta.url), 'utf8')
-    expect(src).toContain(`row?.querySelector<HTMLElement>('[aria-current="true"]')`)
+    // The row is the <nav> itself, and the feed asks again whenever the filter changes.
+    expect(src).toContain('<nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>')
+    expect(src).toContain('useEffect(() => showChosenFilter(filters.current), [view])')
     expect(src).toContain('if (to != null) row.scrollLeft = to')
     // Never scrollIntoView: that could move the page up or down under the reader.
     expect(src).not.toContain('scrollIntoView')

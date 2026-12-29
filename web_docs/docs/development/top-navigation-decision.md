@@ -57,13 +57,15 @@ Two more differences from the prototypes as updated on 28 December 2026
   menu. The header now has a **Saved** link beside the account button, as two of the three prototypes do. It opens the
   saved list (`/settings?section=saved`, `SAVED_PATH`) in the same tab, signed in or out: the list is kept on the
   device.
-  - From 640 px it is a bookmark and the word "Saved", on every page.
-  - Below 640 px it is the bookmark alone, a 44 px target named "Saved decisions". It is drawn where the header has
-    no search box, which is Home. On other pages a phone's header needs that room for the search box, and **Saved
-    decisions** is still in the account menu.
+  - **On Home** it is at every width, because Home's header has no search box. From 640 px it is a bookmark and the
+    word "Saved". Below 640 px it is the bookmark alone, a 44 px target named "Saved decisions".
+  - **On every other page** the header has a search box, and the link shows from 1024 px. Narrower than that the box
+    needs the room: at 640 px the link left 73 px to type in, where there had been 169. **Saved decisions** is still in
+    the account menu at every width.
+  - On the saved list itself the link is marked as the current page.
   - On a phone's Home the account button is 44 px too, and the row has 2 px of padding where it had 5 px, so the
     header is 1 px taller, not 7 px.
-  - A signed-in reader on a phone narrower than 360 px has the bell, Saved and the profile button; the site's name
+  - A signed-in reader on a phone narrower than 400 px has the bell, Saved and the profile button; the site's name
     beside the logo gives way there so nothing overlaps.
 - **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
   inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
@@ -72,9 +74,11 @@ Two more differences from the prototypes as updated on 28 December 2026
   - When the page opens on a filter that is cut off by the edge of the row (the last one, from its link), the row is
     scrolled to it. A filter already in view leaves the row where the reader left it. Only the row moves, never the
     page.
+  - A button wider than the row starts at the row's start. That is the last one on a 320 px phone: it is 312 px wide
+    and the row is 296 px, so its last 16 px stay past the edge.
 
 Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
-`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`).
+`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`, `showChosenFilter`).
 
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
