@@ -5,7 +5,7 @@ title: "fix(privacy): keep a home's census block group and tract, not its addres
 author: jcbowyer
 reviewed_at: 2026-12-29
 reviewer: github-actions
-head_sha: 26e3e30bb86fb44b0832572a82d68a014c22799d
+head_sha: cec33b7bbb8e5dce367e2ebe1e39821a2ddbc757
 verdict: approve
 ---
 
@@ -34,11 +34,12 @@ Automated review (#648) for PR #5561 on `feat/5560-home-address-tracts`. Heurist
 - `packages/llm/src/llm/mentions/referenced/nightly.py`
 - `packages/llm/src/llm/mentions/referenced/run.py`
 - `packages/llm/tests/test_meeting_places_5463.py`
+- `pull_requests/pr-5561-review.md`
 - `web_docs/docs/development/meeting-mentions.md`
 
 ## CI Status
 
-See the PR checks on `26e3e30bb86f`.
+See the PR checks on `cec33b7bbb8e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
