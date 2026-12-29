@@ -58,8 +58,9 @@ from loguru import logger
 # Repo root: packages/scrapers/src/scrapers/irs/<this file> -> parents[5]
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 
-# Upper bound for raw Form 990 XML payloads parsed in memory.
-_MAX_XML_BYTES = 20 * 1024 * 1024
+# Upper bound for raw Form 990 XML payloads parsed in memory. The largest grant-makers file far more than most: of 60,000
+# filings listed on 29 December 2026 the median was 24 KB and the largest 38 MB, so 20 MB would drop them.
+_MAX_XML_BYTES = 256 * 1024 * 1024
 
 
 def _utc_now_iso() -> str:
