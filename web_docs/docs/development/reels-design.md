@@ -122,8 +122,10 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 
 - **2,325 clips from 709 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
   the recording can be clipped. 232 clips are from 2026; most are from 2017 to 2022.
-- **The newest clips have no town to follow.** The 109 clips since October 2026 are from Atlanta and Tuscaloosa, whose
-  meetings aren't linked to a place yet: [#5470](https://github.com/getcommunityone/open-navigator/issues/5470).
+- **Every clip has a town** (local warehouse, 2026-12-29, after
+  [#5470](https://github.com/getcommunityone/open-navigator/issues/5470)): 190 of the 2,325 clips, all from Atlanta and
+  Tuscaloosa, had none. A meeting's link comes from `event_meeting_jurisdiction`, rebuilt each night right after
+  `event_meeting`. `decision_clip` is rebuilt by hand.
 - **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
 - **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
