@@ -263,6 +263,10 @@ Home shows a few things public speakers said at public meetings, in their own wo
 - Press a quote to open our page for that meeting, at that moment in the recording.
 - The quotes come from meetings across the country, not only the reader's town, and the row says so.
 - An AI sorted the quotes by side, and captions can mishear. The recording is the record.
+- Press the heading to open **What people are talking about**, a page with more quotes
+  ([#5567](https://github.com/getcommunityone/open-navigator/issues/5567)). Pick a topic and a state there. It also shows
+  which side speakers took at each meeting and, for data centers, what they bring up. It is in the account menu and the
+  footer too.
 
 ## Reels, Maps and the weekly email, on home
 

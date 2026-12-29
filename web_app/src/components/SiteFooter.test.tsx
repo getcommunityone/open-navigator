@@ -1,8 +1,13 @@
 // Release review v1.0.0-rc.1 (2026-12-18): the footer links Take action, and names the About section (now Our mission) Our aims.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+
+const saved = vi.hoisted(() => ({ state: null as string | null }))
+vi.mock('../contexts/LocationContext', () => ({ useSavedState: () => saved.state }))
+
 import SiteFooter from './SiteFooter'
+import { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './actions/DollarAsk'
 
 const html = renderToStaticMarkup(
   <MemoryRouter>
@@ -27,4 +32,17 @@ it('names the place list All places and folds Topics into Data stories (#4588)',
 
 it('links For researchers to /research, a sitemap route (#4762)', () => {
   expect(html).toMatch(/<a[^>]*href="\/research"[^>]*>For researchers<\/a>/)
+})
+
+it('has Donate for everyone: our own form where we may ask, PayPal elsewhere (#5564, #5572)', () => {
+  const donate = (page: string) => /<a [^>]*data-testid="footer-donate-link"[^>]*>Donate<\/a>/.exec(page)?.[0]
+  expect(donate(html)).toContain(`href="${PAYPAL_DONATE_URL}"`)
+  saved.state = 'AL'
+  const alabama = renderToStaticMarkup(
+    <MemoryRouter>
+      <SiteFooter />
+    </MemoryRouter>,
+  )
+  saved.state = null
+  expect(donate(alabama)).toContain(`href="${ZEFFY_FORM_URL}"`)
 })
