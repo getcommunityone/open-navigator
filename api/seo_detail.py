@@ -33,7 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
-from api.privacy_redaction import SNIPPET_FIELDS, ensure_officials, redact_response
+from api.privacy_redaction import ADDRESS_MASK, SNIPPET_FIELDS, ensure_officials, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
@@ -594,8 +594,8 @@ def community_meta(row: Mapping[str, Any]) -> RouteMeta:
     )
 
 
-# The row fields a page's text is built from that hold a record's own words.
-PRIVATE_FIELDS = SNIPPET_FIELDS | {"meeting_title"}
+# The row fields a page's text is built from that hold a record's own words. A few legislation numbers are a street address.
+PRIVATE_FIELDS = SNIPPET_FIELDS | {"meeting_title", "official_number"}
 
 
 async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -614,6 +614,8 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
         state_code=out.get("state_code"),
         jurisdiction=out.get("jurisdiction_name") or out.get("city"),
     )
+    if ADDRESS_MASK in (out.get("official_number") or ""):
+        out["official_number"] = None  # not a number, and the title already says "(address removed)"
     if "decisions" in out:
         out["decision_headlines"] = [d["headline"] for d in out.pop("decisions")]
     return out
@@ -622,20 +624,22 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
 _officials_load: asyncio.Task[None] | None = None
 
 
-async def _officials_ready() -> None:
-    """The officials the filter keeps, loaded. The first load can outlast a page's short wait: the page then keeps the
-    default text and the load goes on, so the next page has it."""
+async def _officials_ready() -> bool:
+    """Whether the officials the filter keeps are loaded. Only the first load takes time (later ones run in the background),
+    and it can outlast a page's short wait: that page keeps the default text and the load goes on for the next one."""
     global _officials_load
     if _officials_load is None or _officials_load.done() or _officials_load.get_loop() is not asyncio.get_running_loop():
         _officials_load = asyncio.create_task(ensure_officials())
-    await asyncio.shield(_officials_load)
+    try:
+        await asyncio.wait_for(asyncio.shield(_officials_load), timeout=DETAIL_TIMEOUT_S)
+    except TimeoutError:
+        return False
+    return True
 
 
 async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
     from api.routes.search_postgres import get_db_pool
 
-    if kind in ("meetings", "bodies", "decisions", "bills"):
-        await _officials_ready()
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         if kind == "person":
@@ -686,6 +690,8 @@ async def detail_meta(path: str) -> RouteMeta | None:
         return hit[1]
     if now < _detail_state["retry_at"]:
         return None
+    if parsed[0] in ("meetings", "bodies", "decisions", "bills") and not await _officials_ready():
+        return None  # the list is still loading: the warehouse hasn't failed, so nothing is paused
     try:
         meta = await asyncio.wait_for(
             _fetch_detail(*parsed, path), timeout=DETAIL_TIMEOUT_S

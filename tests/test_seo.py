@@ -95,6 +95,11 @@ def no_warehouse(monkeypatch):
     async def no_sections():
         return [], True
 
+    async def no_officials():
+        return None
+
+    monkeypatch.setattr(seo_detail, "ensure_officials", no_officials)
+    monkeypatch.setattr(seo_detail, "_officials_load", None)
     monkeypatch.setattr(seo_detail, "_fetch_detail", down)
     monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
     seo_detail._detail_cache.clear()
@@ -1022,7 +1027,7 @@ def _page(monkeypatch, kind: str, rid: str, row: dict) -> seo.RouteMeta:
 
     monkeypatch.setattr(pr, "_cache", dict(pr._cache))
     monkeypatch.setattr(search_postgres, "get_db_pool", pool)
-    monkeypatch.setattr(seo_detail, "ensure_officials", officials)
+    monkeypatch.setattr(pr, "ensure_officials", officials)
     return asyncio.run(_FETCH_DETAIL(kind, rid, f"/{kind}/{rid}"))
 
 
@@ -1046,6 +1051,42 @@ def test_a_school_boards_page_names_no_private_person(monkeypatch):
     row = {**_ROWS["decisions"], "meeting_name": "Exampleton Board of Education"}
     m = _page(monkeypatch, "decisions", "d-1", row)
     assert "Dana" not in json.dumps([m.title, m.description, m.body_html_extra])
+
+
+def test_a_number_that_is_a_street_address_is_left_out(monkeypatch):
+    row = {**_ROWS["bills"], "official_number": "85 Elmwood Road", "title": "Notice of Intent for 85 Elmwood Road"}
+    m = _page(monkeypatch, "bills", "b-1", row)
+    whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs]])
+    assert "85" not in whole and "Elmwood" not in whole
+    assert m.title.startswith("Notice of Intent for (address removed)")
+    numbered = _page(monkeypatch, "bills", "b-1", dict(_ROWS["bills"]))
+    assert numbered.title.startswith("2026-14: ")
+
+
+def test_a_slow_first_load_of_the_officials_pauses_nothing(monkeypatch):
+    """The page keeps the default text, the load goes on, and the next page has its own (#5547)."""
+    pages = []
+
+    async def fetch(kind, rid, path):
+        pages.append(path)
+        return seo_detail.not_found_meta(path)
+
+    async def slow_load():
+        await asyncio.sleep(0.2)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    monkeypatch.setattr(seo_detail, "ensure_officials", slow_load)
+    monkeypatch.setattr(seo_detail, "DETAIL_TIMEOUT_S", 0.05)
+
+    async def visit():
+        early = await asyncio.gather(*(seo_detail.detail_meta(f"/meetings/{n}") for n in range(1, 6)))
+        await asyncio.sleep(0.25)
+        monkeypatch.setattr(seo_detail, "ensure_officials", lambda: asyncio.sleep(0))
+        return early, await seo_detail.detail_meta("/meetings/9")
+
+    early, later = asyncio.run(visit())
+    assert early == [None] * 5 and later is not None
+    assert pages == ["/meetings/9"] and seo_detail._detail_state["fails"] == 0
 
 
 def test_missing_record_is_noindex(monkeypatch):

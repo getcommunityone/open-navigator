@@ -141,19 +141,35 @@ async def _load() -> None:
             members = []
     finally:
         await conn.close()
-    by_place, by_state = build_official_index(officials, members)
+    # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
+    by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
     _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state)
     logger.info("redaction: {:,} governments and {:,} states of officials loaded", len(by_place), len(by_state))
 
 
-async def ensure_officials() -> None:
-    """Load (or refresh) the officials index; on failure keep what we have and retry in a few minutes."""
+def _fresh() -> bool:
     age = time.monotonic() - _cache["at"]
-    if _cache["ok"] and age < _TTL_S or (not _cache["ok"] and _cache["at"] and age < _RETRY_S):
+    return bool(_cache["ok"] and age < _TTL_S or (not _cache["ok"] and _cache["at"] and age < _RETRY_S))
+
+
+_refreshing: Optional[asyncio.Task[None]] = None
+
+
+async def ensure_officials() -> None:
+    """Load the officials index, or refresh it. Only the first load is waited for: once we hold a list, the hourly refresh
+    runs in the background and the answer uses the list we have (#5547). On failure keep it and retry in a few minutes."""
+    global _refreshing
+    if _fresh():
         return
+    if not (_cache["by_place"] or _cache["by_state"]):
+        await _refresh()
+    elif _refreshing is None or _refreshing.done() or _refreshing.get_loop() is not asyncio.get_running_loop():
+        _refreshing = asyncio.create_task(_refresh())
+
+
+async def _refresh() -> None:
     async with _lock:
-        age = time.monotonic() - _cache["at"]
-        if _cache["ok"] and age < _TTL_S or (not _cache["ok"] and _cache["at"] and age < _RETRY_S):
+        if _fresh():
             return
         try:
             await asyncio.wait_for(_load(), timeout=_LOAD_TIMEOUT_S)
