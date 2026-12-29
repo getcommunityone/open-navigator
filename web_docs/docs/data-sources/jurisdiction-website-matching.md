@@ -67,6 +67,13 @@ Delevan has no other website candidate, so it is served no website until a revie
 site (add it to `jurisdiction_website_url_overrides`). After editing the seed, run
 `dbt seed --select jurisdiction_website_pair_denylist` and rebuild `int_jurisdiction_websites+`.
 
+### A `.gov` name is not enough
+
+Never add a harvested `.gov` address to the override list on the town's name alone. Many towns share a name inside one state
+(four in Wisconsin are called Liberty). Read the site's own front page, and add it only when the page names the place and, where
+the name is shared, the right county. On 29 December 2026, of 42 places with no website that a harvest had an address for, 20
+passed that check (#5575).
+
 ## Counting coverage
 
 `jurisdictions.is_government` is true when the Census `funcstat` is A (active), B or C (consolidated). Census-designated places and statistical county subdivisions have no government and no website. They are not counted as missing a website.

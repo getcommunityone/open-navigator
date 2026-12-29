@@ -37,7 +37,7 @@ const SERVED: string[] = [
   'policy-question/:questionId', 'policy-questions', 'profile', 'public-safety', 'read-review', 'research',
   'schools', 'scorecard', 'search', 'settings', 'stories', 'stories/:storyId/:stateSlug?', 'story-quality',
   'story-quality', 'text-alerts', 'this-week', 'this-week/:jurisdictionId', 'this-week/:jurisdictionId/:weekStart',
-  'topics/:topicId', 'unsubscribe', 'website-lookup', 'where-towns-stand', 'who-governs', 'your-town',
+  'topics/:topicId', 'unsubscribe', 'website-lookup', 'what-people-say', 'where-towns-stand', 'who-governs', 'your-town',
 ]
 
 /** Paths taken out on purpose, each with why and the issue. */

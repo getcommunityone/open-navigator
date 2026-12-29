@@ -203,6 +203,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/search/special-district-functions",
         # #5492: Home's quotes, the same for every visitor until the next publish. Exact: nothing else under the prefix.
         "/api/meeting-quotes/home",
+        # #5567: one topic's quotes, nationally or for a state; also the same for every visitor.
+        "/api/meeting-quotes",
     ),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),

@@ -2102,6 +2102,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-centers/comment-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Center Comment Meetings
+         * @description The meetings where speakers raised one concern, or named one company, most speakers first. Counts only: no comment
+         *     text and no name. ``total_speakers`` equals the bar on /comment-metrics for the same scope.
+         *
+         *     Example:
+         *         GET /api/data-centers/comment-meetings?concern=water_use&year=2026&state=GA
+         */
+        get: operations["data_center_comment_meetings_api_data_centers_comment_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-centers/comment-metrics": {
         parameters: {
             query?: never;
@@ -4598,6 +4622,28 @@ export interface paths {
          * @description Remove a saved place: 204, or 404 when the reader hasn't saved it.
          */
         delete: operations["remove_place_api_me_places__jurisdiction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Quotes
+         * @description What public speakers said on one topic (#5567), by question and side, newest first, by Home's own rules: the
+         *     speaker is not named, and each quote opens at its second. A question with one side on record is kept, with the other
+         *     side's list empty, so the page can say so. An empty list, with ``reason``, when there are none.
+         */
+        get: operations["topic_quotes_api_meeting_quotes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9968,6 +10014,67 @@ export interface components {
             jurisdiction_name: string;
             /** Level */
             level: string;
+        };
+        /** CommentMeeting */
+        CommentMeeting: {
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /**
+             * Speakers
+             * @description Speakers at this meeting who raised it.
+             */
+            speakers: number;
+            /**
+             * Speakers Total
+             * @description Every counted public speaker on data centers at this meeting.
+             */
+            speakers_total: number;
+            /**
+             * Start Seconds
+             * @description Where the first of them raised it; null when every one may be a minor.
+             */
+            start_seconds?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
+        /** CommentMeetingsResponse */
+        CommentMeetingsResponse: {
+            /** Company */
+            company?: string | null;
+            /** Concern */
+            concern?: string | null;
+            /** Items */
+            items?: components["schemas"]["CommentMeeting"][];
+            /**
+             * Label
+             * @description The concern's or company's name, as /comment-metrics gives it.
+             */
+            label: string;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            scope: components["schemas"]["JobClaimScope"];
+            /**
+             * Total Meetings
+             * @default 0
+             */
+            total_meetings: number;
+            /**
+             * Total Speakers
+             * @description The bar's own number: distinct speakers who raised it, in scope.
+             * @default 0
+             */
+            total_speakers: number;
+            /**
+             * Year
+             * @description Calendar year filter as a string; null for all years.
+             */
+            year?: string | null;
         };
         /** CommentMetricsResponse */
         CommentMetricsResponse: {
@@ -19336,6 +19443,36 @@ export interface components {
             /** Video Url */
             video_url?: string | null;
         };
+        /**
+         * QuestionQuotes
+         * @description One question's quotes by side. A side with none on record is an empty list, never left out.
+         */
+        QuestionQuotes: {
+            /** Against Label */
+            against_label: string;
+            /** Against Quotes */
+            against_quotes?: components["schemas"]["TopicQuote"][];
+            /**
+             * Against Total
+             * @description Quotes on record against, in scope.
+             * @default 0
+             */
+            against_total: number;
+            /** For Label */
+            for_label: string;
+            /** For Quotes */
+            for_quotes?: components["schemas"]["TopicQuote"][];
+            /**
+             * For Total
+             * @description Quotes on record for, in scope; for_quotes holds the newest of them.
+             * @default 0
+             */
+            for_total: number;
+            /** Label */
+            label: string;
+            /** Proposition Slug */
+            proposition_slug: string;
+        };
         /** QuestionRef */
         QuestionRef: {
             /** Against Label */
@@ -19346,6 +19483,37 @@ export interface components {
             label: string;
             /** Slug */
             slug: string;
+        };
+        /**
+         * QuestionSides
+         * @description #5567: one question's meetings by which side the residents who spoke took. The three add up to
+         *     ``sided_by_question``, and for the question asked they are the totals' own numbers.
+         */
+        QuestionSides: {
+            /**
+             * Governments
+             * @description Local governments with at least one of these meetings.
+             * @default 0
+             */
+            governments: number;
+            /**
+             * Public Against
+             * @description Meetings where the public took only the against side.
+             * @default 0
+             */
+            public_against: number;
+            /**
+             * Public Both
+             * @description Meetings where the public took both sides.
+             * @default 0
+             */
+            public_both: number;
+            /**
+             * Public For
+             * @description Meetings where the public took only the for side.
+             * @default 0
+             */
+            public_for: number;
         };
         /**
          * QueueItem
@@ -24411,6 +24579,13 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * Sides By Question
+             * @description #5567: sided_by_question split by side, with the governments it comes from.
+             */
+            sides_by_question?: {
+                [key: string]: components["schemas"]["QuestionSides"];
+            };
+            /**
              * Sides Comparable
              * @default false
              */
@@ -24474,6 +24649,62 @@ export interface components {
              * @enum {string}
              */
             window: "quarter" | "year" | "all";
+        };
+        /**
+         * TopicQuote
+         * @description One quote on the topic page: Home's fields, without the topic the response already names. No speaker name.
+         */
+        TopicQuote: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /**
+             * Meeting Date
+             * @description ISO date of the meeting.
+             */
+            meeting_date: string;
+            /** Meeting Reading Side Id */
+            meeting_reading_side_id: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /** Side Label */
+            side_label: string;
+            /**
+             * Start Seconds
+             * @description The second of the recording the quote starts at.
+             */
+            start_seconds: number;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * TopicQuotesResponse
+         * @description A topic's quotes from public speakers, by question: the ones with both sides on record first.
+         */
+        TopicQuotesResponse: {
+            /** Questions */
+            questions: components["schemas"]["QuestionQuotes"][];
+            /**
+             * Reason
+             * @description Why there are none; null when there are quotes.
+             */
+            reason?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Name */
+            topic_name: string;
+            /** Topic Slug */
+            topic_slug: string;
         };
         /**
          * TopicRecordedPlace
@@ -29785,6 +30016,48 @@ export interface operations {
             };
         };
     };
+    data_center_comment_meetings_api_data_centers_comment_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description A concern key of /comment-metrics. */
+                concern?: string | null;
+                /** @description A company key of /comment-metrics. */
+                company?: string | null;
+                /** @description Meeting year (default 2026); 0 for all years. */
+                year?: number;
+                /** @description 2-letter code or full state name. */
+                state?: string | null;
+                /** @description City or county, matched by its whole name (#946). */
+                city?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentMeetingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     data_center_comment_metrics_api_data_centers_comment_metrics_get: {
         parameters: {
             query?: {
@@ -33816,6 +34089,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_quotes_api_meeting_quotes_get: {
+        parameters: {
+            query: {
+                /** @description Topic slug or numeric id. */
+                topic: string;
+                /** @description 2-letter state code. Absent: every state. */
+                state?: string | null;
+                /** @description Quotes for each side of a question. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicQuotesResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

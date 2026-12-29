@@ -1,12 +1,15 @@
 // Home's "What people say at meetings" (#5492, #5532): things public speakers said at public meetings, in their own words.
 // The API picks them: for each topic, one speaker for and one against on the same question. One card is one topic with both
 // of its speakers, so neither side is ever on screen, or cut off, alone. A row says which side in the question's own
-// words, never names the speaker, and opens our own meeting page at that second.
+// words, never names the speaker, and opens our own meeting page at that second. The heading opens the full page,
+// /what-people-say (#5567), with its count.
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Play } from 'lucide-react'
+import { ChevronRight, Play } from 'lucide-react'
+import { fetchDataCenterCommentMetrics } from '../../api/dataCenters'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
 import { meetingPageHref } from '../../lib/meetingHref'
+import { bannerLine, COMMENT_YEAR, DATA_CENTERS, sayHref } from '../say/sayWords'
 import { playLabel, quoteDate } from '../stance/quoteCardUtils'
 
 /** Who speaks, and that the quotes aren't filtered by the reader's town (scope label rule). */
@@ -31,7 +34,10 @@ export function quotePairs(quotes: readonly HomeQuote[]): HomeQuote[][] {
 
 const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`
 
-function QuoteRow({ q }: { q: HomeQuote }) {
+type ShownQuote = Pick<HomeQuote, 'jurisdiction_name' | 'state_code' | 'meeting_date' | 'video_id' | 'start_seconds' | 'side_label' | 'quote'>
+
+/** One quote, pressable as a whole. `showPlay` writes "Hear it at 7:42" out, where there is room for it. */
+export function QuoteLink({ q, testId = 'home-quote', showPlay = false }: { q: ShownQuote; testId?: string; showPlay?: boolean }) {
   const where = [quotePlace(q), quoteDate(q.meeting_date)].filter(Boolean).join(' · ')
   const href = meetingPageHref({ videoId: q.video_id, startSeconds: q.start_seconds })
   const body = (
@@ -47,28 +53,24 @@ function QuoteRow({ q }: { q: HomeQuote }) {
       )}
       <span className="block min-w-0 flex-1">
         {/* The same plain chip for both sides: which side it is, in the question's own words. */}
-        <span className="inline-block rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs font-semibold text-stone-800" data-testid="home-quote-side">{q.side_label}</span>
+        <span className="inline-block rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs font-semibold text-stone-800" data-testid={`${testId}-side`}>{q.side_label}</span>
         <q className="mt-1 block font-display text-base font-semibold leading-snug text-stone-900 before:content-['“'] after:content-['”']">{q.quote}</q>
         <span className="mt-1 block text-xs font-semibold text-stone-600">{where}</span>
-        {href && <span className="sr-only">. {playLabel(q.start_seconds)}</span>}
+        {href && (showPlay ? <span className="mt-1 block text-sm font-semibold text-teal-800">{playLabel(q.start_seconds)}</span> : <span className="sr-only">. {playLabel(q.start_seconds)}</span>)}
       </span>
     </>
   )
   const box = 'flex items-start gap-3 rounded-xl p-2'
-  return (
-    <li data-testid="home-quote">
-      {href ? (
-        <Link
-          to={href}
-          data-testid="home-quote-hear"
-          className={`${box} text-inherit no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700`}
-        >
-          {body}
-        </Link>
-      ) : (
-        <div className={box}>{body}</div>
-      )}
-    </li>
+  return href ? (
+    <Link
+      to={href}
+      data-testid={`${testId}-hear`}
+      className={`${box} text-inherit no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700`}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
   )
 }
 
@@ -82,11 +84,11 @@ const TOPICS = 3
  * The drawing. Pure, so it is tested without a request. While the quotes load it holds its room so the page under it doesn't
  * jump; once loaded with no pair (or a failed load) nothing is drawn.
  */
-export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[]; pending?: boolean }) {
+export function HomeQuotesView({ quotes, pending = false, counts = null }: { quotes: HomeQuote[]; pending?: boolean; /** The banner's count line; left out until we have it. */ counts?: string | null }) {
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
-        <div className="h-[48px]" />
+        <div className="h-[92px] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa]" />
         <div className={GRID}>
           {Array.from({ length: TOPICS }, (_, i) => (
             <div key={i} className="h-[250px] rounded-2xl border border-stone-200 bg-white" />
@@ -99,14 +101,25 @@ export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[
   if (pairs.length === 0) return null
   return (
     <section id="quotes" className={`${BOX} scroll-mt-[var(--site-header-h,104px)]`} aria-labelledby="home-quotes-h" data-testid="home-quotes">
-      <h2 id="home-quotes-h" className="m-0 font-display text-xl font-bold leading-tight text-stone-900 min-[900px]:text-2xl">What people say at meetings</h2>
-      <p className="m-0 text-sm font-semibold text-stone-600">{QUOTES_SCOPE}</p>
+      <Link
+        to={sayHref(DATA_CENTERS)}
+        data-testid="home-quotes-banner"
+        className="flex items-center gap-3 rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2.5 no-underline hover:border-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 min-[900px]:px-6 min-[900px]:py-3"
+      >
+        <span className="h-6 font-display text-5xl font-black leading-none text-[#115e59]" aria-hidden="true">“</span>
+        <div className="min-w-0 flex-1">
+          <h2 id="home-quotes-h" className="font-display text-xl font-bold leading-tight text-[#115e59] min-[900px]:text-2xl">What people say at meetings</h2>
+          <p className="m-0 text-sm font-semibold text-[#115e59]">{QUOTES_SCOPE}</p>
+          {counts && <p className="m-0 text-sm text-[#115e59]" data-testid="home-quotes-count">{counts}</p>}
+        </div>
+        <ChevronRight className="flex-none text-[#115e59]" size={24} aria-hidden="true" />
+      </Link>
       <ul className={GRID} aria-label="Topics">
         {pairs.map((qs) => (
           <li key={qs[0]!.proposition_slug} className="rounded-2xl border border-stone-200 bg-white p-2 pt-3" data-testid="home-quote-topic">
             <h3 className="px-2 text-sm font-bold text-teal-800">{qs[0]!.topic_name}</h3>
             <ul className="mt-1 list-none space-y-1 p-0">
-              {qs.map((q) => <QuoteRow key={q.meeting_reading_side_id} q={q} />)}
+              {qs.map((q) => <li key={q.meeting_reading_side_id} data-testid="home-quote"><QuoteLink q={q} /></li>)}
             </ul>
           </li>
         ))}
@@ -124,7 +137,18 @@ export const quotesQuery = {
   retry: 1,
 }
 
+/** The data center counts for a place, under the topic page's own key, so the two never show different numbers. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const commentMetricsQuery = (state: string | null) => ({
+  queryKey: ['dc-comment-metrics', COMMENT_YEAR, state ?? 'national', ''] as const,
+  queryFn: () => fetchDataCenterCommentMetrics({ year: COMMENT_YEAR, state: state ?? undefined }),
+  staleTime: 5 * 60_000,
+  retry: 1,
+})
+
 export default function HomeQuotes() {
   const { data, isPending } = useQuery(quotesQuery)
-  return <HomeQuotesView quotes={data?.items ?? []} pending={isPending} />
+  const items = data?.items ?? []
+  const metrics = useQuery({ ...commentMetricsQuery(null), enabled: items.length > 0 })
+  return <HomeQuotesView quotes={items} pending={isPending} counts={bannerLine(metrics.data)} />
 }

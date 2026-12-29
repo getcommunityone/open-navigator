@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import HomeQuotes, { HomeQuotesView, QUOTES_NOTE, QUOTES_SCOPE, quotePairs, quotePlace, quotesQuery } from './HomeQuotes'
+import HomeQuotes, { commentMetricsQuery, HomeQuotesView, QUOTES_NOTE, QUOTES_SCOPE, quotePairs, quotePlace, quotesQuery } from './HomeQuotes'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
+import type { DataCenterCommentMetrics } from '../../api/dataCenters'
 
 vi.mock('../../api/meetingQuotes', () => ({ fetchHomeQuotes: vi.fn(async () => ({ items: [], reason: 'no quotes yet' })) }))
 
@@ -136,6 +137,32 @@ describe('what people say at meetings (#5492, #5532)', () => {
     const out = draw([...pair('A', 1), ...pair('B', 3), ...pair('C', 5), ...pair('D', 7)])
     const cards = [...out.matchAll(/<li class="([^"]*)" data-testid="home-quote-topic"/g)].map((m) => m[1])
     expect(cards.map((c) => c!.includes('hidden'))).toEqual([false, false, false])
+  })
+})
+
+describe('the banner (#5567)', () => {
+  it('opens the full page, and gives no count until there is one', () => {
+    const html = draw([quote(1), quote(2)])
+    expect(html).toMatch(/<a [^>]*data-testid="home-quotes-banner"[^>]*href="\/what-people-say\?topic=data-centers"|<a [^>]*href="\/what-people-say\?topic=data-centers"[^>]*data-testid="home-quotes-banner"/)
+    expect(html).not.toContain('home-quotes-count')
+  })
+
+  it('names the topic and prints the comment counts the topic page has, from the same answer', () => {
+    const client = new QueryClient()
+    client.setQueryData(quotesQuery.queryKey, { items: pair('Water', 1), reason: null })
+    client.setQueryData(commentMetricsQuery(null).queryKey, {
+      year: '2026', comments: 1234, meetings: 56, governments: 7, concerns: [{ key: 'a', label: 'Test noise', count: 9, share: null }],
+    } as unknown as DataCenterCommentMetrics)
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HomeQuotes />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('Data centers: 1,234 speakers at 56 meetings in 2026. Test noise came up most.')
+    // CommentMetricsBlock's key, so the topic page and Home share one answer.
+    expect(commentMetricsQuery(null).queryKey).toEqual(['dc-comment-metrics', 2026, 'national', ''])
   })
 })
 
