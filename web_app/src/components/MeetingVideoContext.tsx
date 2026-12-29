@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { mayQuote } from './record/momentWords'
+import { captionWords, mayQuote } from './record/momentWords'
 import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch, itemMoment, type Cue } from '../lib/transcriptMatch'
 
 /**
@@ -69,8 +69,11 @@ function fmt(totalSeconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
 }
 
-/** The words shown under the player, or none when they may not be quoted (`mayQuote`, #5569). The video still plays. */
-const quotable = (words: string): string => (mayQuote(words, '') ? words : '')
+/** The words shown under the player, each said once, or none when they may not be quoted (`mayQuote`, #5569). The video still plays. */
+function quotable(cues: Cue[]): string {
+  const words = captionWords(cues).filter(Boolean).join(' ')
+  return mayQuote(words, '') ? words : ''
+}
 
 export function MeetingVideoProvider({
   videoId,
@@ -120,11 +123,7 @@ export function MeetingVideoProvider({
       const m = findBestMatchIndexed(cueIndex, keywords)
       if (!m || !isConfidentMatch(m, keywords.length)) return null
       const idxs = m.windowIndices.length ? m.windowIndices : [0]
-      const cueText = idxs
-        .map((i) => cueIndex.cues[i]?.text)
-        .filter(Boolean)
-        .join(' ')
-      return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(cueText) }
+      return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(idxs.map((i) => cueIndex.cues[i])) }
     },
     [videoId, cueIndex],
   )
@@ -143,8 +142,7 @@ export function MeetingVideoProvider({
     if (videoId && startAt != null) return { seconds: startAt, label: fmt(startAt), cueText: '' }
     const m = videoId && itemText ? itemMoment(cueIndex.cues, itemText, clipStart) : null
     if (!m) return null
-    const cueText = m.windowIndices.map((i) => cueIndex.cues[i].text).join(' ')
-    return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(cueText) }
+    return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(m.windowIndices.map((i) => cueIndex.cues[i])) }
   }, [videoId, itemText, clipStart, startAt, cueIndex])
 
   const play = useCallback(

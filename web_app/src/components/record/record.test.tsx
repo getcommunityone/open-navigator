@@ -119,6 +119,27 @@ describe('the words spoken (#5569)', () => {
     expect(spokenAt(cues, 100)).toBe('The next item is the paving contract for the north side of the city, item four')
   })
 
+  it('are given once when the captions roll, sending each line again with the next one added', () => {
+    const rolling = [
+      { start: 427.67, text: '&gt;&gt; Got a motion and a second. All in favor?' },
+      { start: 427.68, text: '&gt;&gt; Got a motion and a second. All in favor? Motion passes. Agenda item number six,' },
+      { start: 430.309, text: 'Motion passes. Agenda item number six,' },
+      { start: 430.319, text: 'Motion passes. Agenda item number six, approve of minor public works' },
+      { start: 432.309, text: 'approve of minor public works' },
+      { start: 432.319, text: 'approve of minor public works contract and [clears throat] construction' },
+    ]
+    expect(spokenAt(rolling, 429)).toBe('Got a motion and a second. All in favor? Motion passes. Agenda item number six, approve of minor public works contract and construction')
+  })
+
+  it('keep a word that was said twice', () => {
+    const twice = [
+      { start: 10, text: 'all in favor say aye' },
+      { start: 12, text: 'aye aye' },
+      { start: 14, text: 'aye motion carries thank you' },
+    ]
+    expect(spokenAt(twice, 10)).toBe('all in favor say aye aye aye aye motion carries thank you')
+  })
+
   it('are nothing when nothing was said there', () => {
     expect(spokenAt(cues, 60)).toBeNull()
     expect(spokenAt(cues, 170)).toBeNull()

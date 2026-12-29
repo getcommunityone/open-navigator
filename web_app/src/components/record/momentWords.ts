@@ -26,15 +26,32 @@ export function mayQuote(quote: string, about: string): boolean {
   return !HOLD_BACK.some((re) => re.test(quote)) && !HOLD_BACK.slice(0, 3).some((re) => re.test(about))
 }
 
+/**
+ * What each caption adds, without sound marks. Some recordings have rolling captions: a line is sent again a hundredth of a
+ * second later with the next one added, so read as they come the words seem to be said three times. There, a caption gives
+ * only the words the one before it didn't end with. Other captions are left as they are: a word said twice stays twice.
+ */
+export function captionWords(cues: readonly Cue[]): string[] {
+  const rolling = cues.some((c, i) => i > 0 && c.start - cues[i - 1].start <= 0.05 && c.text.startsWith(cues[i - 1].text))
+  let before: string[] = []
+  return cues.map((c) => {
+    // ">>" marks a new speaker and "[clears throat]" a sound: neither is a word anyone said.
+    const words = c.text.replace(/\[[^\]]*\]/g, ' ').replace(/(>|&gt;){2}/g, ' ').split(/\s+/).filter(Boolean)
+    let again = rolling ? Math.min(before.length, words.length) : 0
+    while (again > 0 && before.slice(-again).join(' ') !== words.slice(0, again).join(' ')) again--
+    before = words
+    return words.slice(again).join(' ')
+  })
+}
+
 /** About 45 words from the moment on, cut where a caption ends; null when nothing was said there. */
 export function spokenAt(cues: readonly Cue[], seconds: number): string | null {
   const from = cues.findIndex((c) => c.start >= seconds - 2)
   if (from < 0 || cues[from].start > seconds + 15) return null
   const said: string[] = []
   let words = 0
-  for (let i = from; i < cues.length && words < MAX_WORDS && cues[i].start <= seconds + 45; i++) {
-    // ">>" marks a new speaker and "[clears throat]" a sound: neither is a word anyone said.
-    const text = cues[i].text.replace(/\[[^\]]*\]/g, ' ').replace(/>>/g, ' ').replace(/\s+/g, ' ').trim()
+  for (const text of captionWords(cues.slice(from).filter((c) => c.start <= seconds + 45))) {
+    if (words >= MAX_WORDS) break
     if (!text) continue
     said.push(text)
     words += text.split(' ').length
