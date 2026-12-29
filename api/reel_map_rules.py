@@ -199,5 +199,9 @@ def may_show(row: Mapping[str, Any]) -> bool:
         return False
     if not _ONE_PROPERTY.search(_ROAD_NUMBER.sub(" ", label)):
         return True
+    said = redact_text(row["decision_statement"], row["state_code"], row["jurisdiction_name"], school=False)  # fmt: skip
+    if ADDRESS_MASK in (said or ""):
+        # The decision's own page hides an address in its sentence, so the map doesn't pin one (#5543).
+        return False
     about_the_site = _BUSINESS_SITE.search(headline) and not _NOT_THIS_SITE.search(headline)  # fmt: skip
     return bool(about_the_site) and in_town(row)

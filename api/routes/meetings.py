@@ -44,6 +44,7 @@ from core_lib.privacy import default_redactor, is_school_board
 from api.privacy_redaction import (
     DECISION_JSON_FIELDS,
     SNIPPET_FIELDS,
+    WithDecisionSentence,
     ensure_officials,
     officials_for,
     redact_payload,
@@ -183,7 +184,7 @@ async def get_meeting_transcript(
 # "Raised Eyebrows" flags: /meetings/{event_meeting_id}?item=FINxxx. Lists the
 # meeting's decisions + financial items so a flagged spend lands on its source.
 # ---------------------------------------------------------------------------
-class MeetingDecision(BaseModel):
+class MeetingDecision(WithDecisionSentence):
     event_decision_id: str
     headline: Optional[str] = None
     outcome: Optional[str] = None
@@ -484,7 +485,7 @@ def pick_summary(row: Any, openpublica_summary: str | None, claude: Any = None) 
 # Decisions / financial items share the meeting's c1_event_id (the stable cross-
 # table meeting key), so join on that rather than the per-row analysis_id.
 _MEETING_DECISIONS_SQL = """
-    SELECT event_decision_id, headline, outcome, primary_theme
+    SELECT event_decision_id, headline, decision_statement, outcome, primary_theme
     FROM event_decision
     WHERE c1_event_id = $1
     ORDER BY headline
@@ -606,6 +607,7 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                 MeetingDecision(
                     event_decision_id=d["event_decision_id"],
                     headline=d["headline"],
+                    decision_statement=d["decision_statement"],
                     outcome=d["outcome"],
                     primary_theme=d["primary_theme"],
                 )

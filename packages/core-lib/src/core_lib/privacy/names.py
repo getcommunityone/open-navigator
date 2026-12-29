@@ -9,8 +9,8 @@ resident appears only as "First L." and is never enriched, and that a home addre
 
 - a probable person's name becomes "First L." ("John Smith" -> "John S.", "Mary Ann Smith" -> "Mary S.") and a
   surname after a courtesy title becomes its initial ("Mr. Smith" -> "Mr. S.");
-- a street address after "I live at", "my address is", or "of / at / from <number> <street>" becomes
-  "(address removed)", unless its sentence is about a business or public place and not a home (#4420, owner
+- a street address after "I live at", "my address is", or "of / at / from <number> <street>", or with no word before it,
+  becomes "(address removed)", unless its sentence is about a business or public place and not a home (#4420, owner
   2026-12-17: "we dont want personal adresses. In general business addresses i think are ok"). An address after a
   first-person cue ("I live at") or a speaker's name is always removed. The older mask "[address]", already in stored
   text, is shown as "(address removed)" too;
@@ -179,12 +179,56 @@ _NOT_STREET_WORD = (
     r"(?!(?:acres?|feet|foot|miles?|megawatts?|mw|gallons?|on|of|the|from|to|at|and|in|near|off|along|by|units?"
     r"|homes?|houses?|people|jobs|years?|percent|minutes?|trucks?|lanes?)\b)"
 )
+# #5543: a numbered street counts too ("2310 41st Street demolition ordered"), as it already did after "at".
+_ORDINAL = r"\d{1,3}(?:st|nd|rd|th)"
 _ADDR_BARE = re.compile(
     rf"()(\b{_HOUSE_NUM}\s+(?:(?:[NSEW]\.?|north|south|east|west)\s+)?"
-    rf"(?:{_NOT_STREET_WORD}(?:(?!{STREET_SUFFIX}\b)[A-Za-z][A-Za-z'’\-]*|{STREET_SUFFIX}(?=\s+{STREET_SUFFIX}\b))\s+){{1,4}}"
+    rf"(?:{_NOT_STREET_WORD}(?:(?!{STREET_SUFFIX}\b)[A-Za-z][A-Za-z'’\-]*|{_ORDINAL}|{STREET_SUFFIX}(?=\s+{STREET_SUFFIX}\b))\s+){{1,4}}"
     rf"{STREET_SUFFIX}\b)",
     re.IGNORECASE,
 )
+# #5543: an address said without its street word ("Short-term rental at 12 Example Hollow", "12 Brookfield demolition"). A
+# number and a capitalised word are more often a count, a time or a route, so it counts only with capitals, after "at" or
+# "for" or at the start of a sentence, in a sentence about a home, and never before a word in ``_COUNTED``.
+_ADDR_NO_STREET_WORD = re.compile(
+    r"(\b[Aa]t\s+|\b[Ff]or\s+|^|(?<=[.!?;:\n]\s))"
+    r"((?!(?:19|20)\d\d\b)\d{1,5}\s+(?:(?:North|South|East|West|[NSEW]\.?)\s+)?(?:The\s+)?[A-Z][a-z'’\-]{2,}"
+    r"(?:\s+(?!(?:Approved|Denied|Deferred|Tabled|Granted|Continued|Rejected|Upheld|Ordered|Extended|Postponed|Withdrawn|Passe[ds]"
+    r"|Fail(?:s|ed)|Despite|After|Amid|Over|With|Until|Pending|Demolition|Variance|Property|Request|Requires|Due|Following)\b)[A-Z][a-z'’\-]{2,})?)"
+)
+_COUNTED = re.compile(
+    r"\b(?:acres?|affordable|apartments?|beds?|bedrooms?|blighted|block|condos?|days?|dogs?|feet|guests?|homes?|hours?|houses?|"
+    r"highway|hwy|interstate|route|lots?|minutes?|months?|more|new|additional|nuisances?|vacant|abandoned|dilapidated|dangerous|"
+    r"others?|parcels?|people|percent|properties|rooms?|structures?|town\s?homes?|townhouses?|units?|unsafe|votes?|weeks?|years?|"
+    r"noon|midnight|eastern|central|mountain|pacific|"
+    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december)\b",
+    re.IGNORECASE,
+)
+_HOME_MATTER = re.compile(
+    r"\b(?:demolish(?:ed|ing)?|demolition|nuisance|dilapidated|septic|setbacks?|groundwater|home\s+occupation|attic|residence|"
+    r"homeowners?|single[-\s]family|duplex|fence|garage|driveway|backyard|deck|porch|shed|carport|short[-\s]term\s+rentals?|airbnb)\b",
+    re.IGNORECASE,
+)
+
+
+def _home_without_street_word(plain: str, start: int, end: int, opens: bool) -> bool:
+    """Whether ``plain[start:end]``, a number and a name, is a home's address and not a count, a time or a route.
+
+    ``opens``: it opens its sentence, where an agenda's own numbering stands too ("39 Appeal of ..."), so the word about a
+    home has to follow at once ("12 Brookfield demolition").
+    """
+    next_word = re.match(r"\s+[A-Za-z\-]+", plain[end:])
+    if _COUNTED.search(plain[start:end] + (next_word.group(0) if next_word else "")):
+        return False
+    if opens:
+        return bool(_HOME_MATTER.search(re.match(r"(?:\s+[A-Za-z\-]+){0,3}", plain[end:end + 60]).group(0)))
+    # The sentence around it, at most 300 characters each way: captions can run for pages with no full stop.
+    before = re.split(_SENTENCE_END, plain[max(0, start - 300):start])[-1]
+    after = re.split(_SENTENCE_END, plain[end:end + 300], maxsplit=1)[0]
+    return bool(_HOME_MATTER.search(before) or _HOME_MATTER.search(after))
+
+
 # #4420: an address is kept when its sentence names a business or public place and nothing about a home. Conservative:
 # a sentence with both ("rezoning 12 Main St from residential to commercial") still loses the address.
 _BUSINESS_WORDS = re.compile(
@@ -211,7 +255,7 @@ _HOME_WORDS = re.compile(
     r"\b(?:i|i'm|i’m|me|my|mine|we|our|us|live|lives|living|reside|resides|residence|residential|resident|residents|"
     r"homeowners?|(?<!funeral\s)(?<!nursing\s)homes?|houses?|single[-\s]family|duplex|apartments?|condo|"
     r"townhomes?|neighbou?rs?|fence|garage|driveway|yard|backyard|deck|porch|pool|shed|carport|"
-    r"accessory|short[-\s]term\s+rentals?|airbnb|family|families)\b",
+    r"accessory|short[-\s]term\s+rentals?|airbnb|family|families|variances?)\b",
     re.I,
 )
 _SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")
@@ -471,10 +515,21 @@ class NameRedactor:
             out.append("".join(pieces).strip() if len(pieces) > 1 else t)
         return out
 
-    def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
+    def removed_addresses(self, text: Optional[str]) -> list[str]:
+        """The addresses ``redact`` takes out of ``text``, as said (#5543): a record's other fields must not show them."""
+        if not text:
+            return []
+        plain, _ = _lift_marks(text)
+        return [plain[s:e] for s, e, _new in self._address_edits(plain)]
+
+    def _address_edits(self, plain: str) -> list[tuple[int, int, str]]:
         edits: list[tuple[int, int, str]] = []
-        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_AFTER_NAME_NO_SUFFIX, _ADDR_BARE):
+        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_AFTER_NAME_NO_SUFFIX, _ADDR_BARE, _ADDR_NO_STREET_WORD):
             for m in rx.finditer(plain):
+                if rx is _ADDR_NO_STREET_WORD and not _home_without_street_word(
+                    plain, m.start(2), m.end(2), opens=not m.group(1)
+                ):
+                    continue
                 # A business's or public place's address stays (#4420); one after "I live at" or a name never does.
                 # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.
                 # "Name of/from <address>" is how a speaker is introduced, so after "of" or "from" the address is kept
@@ -483,8 +538,8 @@ class NameRedactor:
                 # Avenue", "Mike Smith 45 Elm Street"), even when the sentence names a public place.
                 prep = m.group(1).strip().lower() if rx is _ADDR_PREP else ""
                 named_place = False
-                if rx is _ADDR_BARE or prep in ("at", "on"):
-                    cue = m.start(1) if prep else m.start(2)
+                if rx in (_ADDR_BARE, _ADDR_NO_STREET_WORD) or prep in ("at", "on"):
+                    cue = m.start(1)
                     named_place = _named_place_before(plain, cue, self.given)
                     maybe_business = not _name_before(plain, cue, self.given)
                 elif rx is _ADDR_AFTER_NAME:
@@ -499,6 +554,10 @@ class NameRedactor:
                     continue
                 if not _overlaps(edits, m.start(2), m.end(2)):
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))
+        return edits
+
+    def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
+        edits = self._address_edits(plain)
         toks = [_Tok(m.group(0), m.start(), m.end()) for m in _WORD_RE.finditer(plain)]
         cased = _is_cased(plain, toks)
         edits.extend(e for e in self._name_edits(plain, toks, officials, cased, school) if not _overlaps(edits, e[0], e[1]))
@@ -813,6 +872,26 @@ def redact_person_names(
 ) -> Optional[str]:
     """``default_redactor().redact``: shorten private names to "First L." and mask home addresses in served text."""
     return default_redactor().redact(text, official_names=official_names, school=school)
+
+
+def mask_addresses(text: Optional[str], addresses: Iterable[str]) -> Optional[str]:
+    """``text`` without ``addresses`` (from ``removed_addresses`` of the same record's other text), also when it says them
+    shorter ("2401 Example" for "2401 Example Road"). A business's or public place's address stays (#4420)."""
+    if not text:
+        return text
+    plain, marked = _lift_marks(text)
+    edits: list[tuple[int, int, str]] = []
+    for address in sorted(set(addresses), key=len, reverse=True):
+        words = [re.escape(w.rstrip(".,")) for w in address.split()]
+        if len(words) < 2 or not words[0][:1].isdigit():
+            continue
+        rest = ""
+        for w in reversed(words[2:]):
+            rest = rf"(?:[.,]?\s+{w}\b{rest})?"
+        for m in re.finditer(rf"(?<![\w$.\-]){words[0]}\s+{words[1]}\b{rest}", plain, re.IGNORECASE):
+            if not _overlaps(edits, m.start(), m.end()) and not _business_address(plain, m.start(), m.end()):
+                edits.append((m.start(), m.end(), ADDRESS_MASK))
+    return _rebuild(plain, marked, sorted(edits)) if edits else text
 
 
 def is_school_board(*labels: Optional[str]) -> bool:

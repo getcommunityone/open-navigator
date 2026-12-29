@@ -15,7 +15,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.content_safety import safe_sql
-from api.privacy_redaction import ensure_officials, redact_text
+from api.privacy_redaction import ensure_officials, redact_headline, redact_text
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/places", tags=["places"])
@@ -25,7 +25,7 @@ LIMIT = 100
 
 _SAFE = safe_sql("t.place_name", "t.item_label", "t.quote", "t.meeting_title", "d.headline")
 _FROM = (
-    "FROM meeting_place_tract t LEFT JOIN LATERAL (SELECT headline, outcome FROM event_decision "
+    "FROM meeting_place_tract t LEFT JOIN LATERAL (SELECT headline, decision_statement, outcome FROM event_decision "
     "WHERE event_decision_id = t.event_decision_id ORDER BY extracted_at DESC LIMIT 1) d ON true "
     f"WHERE t.tract_geoid = $1 AND {_SAFE}"
 )
@@ -36,7 +36,7 @@ CLIPS_SQL = (
 )
 DECISIONS_SQL = (
     "SELECT * FROM (SELECT DISTINCT ON (t.meeting_key, coalesce(t.event_decision_id, t.item_label)) "
-    "t.meeting_key, t.event_decision_id, coalesce(d.headline, t.item_label) AS headline, d.outcome, t.state_code, "
+    "t.meeting_key, t.event_decision_id, coalesce(d.headline, t.item_label) AS headline, d.decision_statement, d.outcome, t.state_code, "
     f"t.jurisdiction_name, t.meeting_date, t.meeting_title, t.video_url {_FROM} "
     "AND coalesce(d.headline, t.item_label) IS NOT NULL "
     "ORDER BY t.meeting_key, coalesce(t.event_decision_id, t.item_label)) x "
@@ -90,6 +90,11 @@ def _clean(text: str | None, row: Any) -> str | None:
     return redact_text(text, row["state_code"], place, is_school_board(place, None))
 
 
+def _headline(row: Any) -> str | None:
+    place = row["jurisdiction_name"] or ""
+    return redact_headline(row["headline"], row["decision_statement"], row["state_code"], place, is_school_board(place, None))
+
+
 @router.get("/tract/{tract_geoid}", response_model=TractRecords)
 async def tract_records(tract_geoid: str = Path(pattern=r"^\d{11}$")) -> TractRecords:
     """Decisions and clips about places in one census tract, newest first."""
@@ -109,7 +114,7 @@ async def tract_records(tract_geoid: str = Path(pattern=r"^\d{11}$")) -> TractRe
         decisions=[
             TractDecision(
                 meeting_key=r["meeting_key"], event_decision_id=r["event_decision_id"],
-                headline=_clean(r["headline"], r) or "Local decision", outcome=r["outcome"], state_code=r["state_code"],
+                headline=_headline(r) or "Local decision", outcome=r["outcome"], state_code=r["state_code"],
                 jurisdiction_name=r["jurisdiction_name"], meeting_date=day(r), meeting_title=_clean(r["meeting_title"], r),
             )
             for r in decisions

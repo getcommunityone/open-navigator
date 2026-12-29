@@ -24,7 +24,7 @@ def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
         "window_start_seconds": Decimal("12.500"), "clip_end_seconds": Decimal("72.500"),
         "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville", "state_code": "AL",
         "state": "Alabama", "body_name": "City Council", "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_0100000",
-        "outcome": "Approved", "vote_yes": 5, "vote_no": 0, **over,
+        "outcome": "Approved", "vote_yes": 5, "vote_no": 0, "decision_statement": None, **over,
     }  # fmt: skip
 
 
@@ -152,6 +152,16 @@ def test_a_residents_name_in_a_headline_is_shortened(monkeypatch) -> None:
     conn = _Conn([_row(headline="Variance granted to John Smith for a fence")], total=1)
     headline = _get(monkeypatch, conn).json()["items"][0]["headline"]
     assert "John Smith" not in headline and "John S." in headline
+
+
+def test_a_headline_loses_the_home_address_only_its_sentence_reveals(monkeypatch) -> None:
+    """#5543. The street is made up; the sentence is read for the filter and never served."""
+    said = "The permit for the house at 4127 Elmwood Road was deferred for two weeks."
+    conn = _Conn([_row(headline="Patio permit at 4127 Elmwood deferred two weeks", decision_statement=said)], total=1)
+    r = _get(monkeypatch, conn)
+    assert r.json()["items"][0]["headline"] == "Patio permit at (address removed) deferred two weeks"
+    assert "4127" not in r.text and "decision_statement" not in r.text
+    assert any("AS decision_statement" in sql for sql, _ in conn.calls)
 
 
 def test_a_failed_query_is_unavailable_never_empty(monkeypatch) -> None:

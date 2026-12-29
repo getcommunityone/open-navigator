@@ -12,6 +12,9 @@ shortens more names, never fewer.
 
 Context: each object in the response that carries a text field is redacted with the officials of that object's own
 ``state_code`` and jurisdiction (``jurisdiction_name`` / ``jurisdiction``); a nested object inherits its parent's.
+
+One record, one answer (#5543): an address taken out of one of an object's fields is taken out of its other text fields
+too, so a decision's headline never shows the address its own sentence hides.
 """
 
 from __future__ import annotations
@@ -22,9 +25,17 @@ import time
 from typing import Any, Iterable, Optional
 
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from core_lib.privacy import default_redactor, is_school_board, official_name_key, place_key, shorten_full_name
+from core_lib.privacy import (
+    ADDRESS_MASK,
+    default_redactor,
+    is_school_board,
+    mask_addresses,
+    official_name_key,
+    place_key,
+    shorten_full_name,
+)
 from core_lib.privacy.student_passages import redact_school_given_names
 
 # Response fields that carry verbatim meeting text.
@@ -256,6 +267,41 @@ def _context(obj: Any, inherited: Ctx) -> Ctx:
     return state, juris, school
 
 
+class WithDecisionSentence(BaseModel):
+    """For an answer that serves a decision's headline without its sentence (#5543).
+
+    The sentence often says what the headline doesn't: that the address is a home. It is read so the filter can compare
+    the two (``hide_same_addresses``), and never served.
+    """
+
+    decision_statement: Optional[str] = Field(default=None, exclude=True)
+
+
+def redact_headline(
+    headline: Optional[str], sentence: Optional[str], state_code: Optional[str], jurisdiction: Optional[str], school: bool = False
+) -> Optional[str]:
+    """A decision's headline as its own page serves it, for a route that doesn't use ``redact_response``."""
+    said = {k: v for k, v in (("headline", headline), ("sentence", sentence)) if v}
+    served = {k: redact_text(v, state_code, jurisdiction, school) or v for k, v in said.items()}
+    return {**served, **hide_same_addresses(said, served)}.get("headline")
+
+
+def hide_same_addresses(said: dict[str, str], served: dict[str, str]) -> dict[str, str]:
+    """The fields of one object that still show an address the filter took out of another of its fields, without it.
+
+    ``said``: the object's text fields before redaction; ``served``: after it.
+    """
+    if len(served) < 2 or not any(ADDRESS_MASK in v for v in served.values()):
+        return {}
+    gone: set[str] = set()
+    for k, v in said.items():
+        if ADDRESS_MASK in served[k]:
+            gone.update(default_redactor().removed_addresses(v))
+    if not gone:
+        return {}
+    return {k: new for k, v in served.items() if (new := mask_addresses(v, gone) or v) != v}
+
+
 def redact_payload(
     payload: Any,
     fields: frozenset[str] = TEXT_FIELDS,
@@ -284,6 +330,8 @@ def redact_payload(
         return payload
     if isinstance(payload, BaseModel):
         ctx = _context(payload, _ctx)
+        said: dict[str, str] = {}
+        served: dict[str, str] = {}
         for name in type(payload).model_fields:
             v = getattr(payload, name, None)
             deep = _deep or name in deep_fields
@@ -291,23 +339,31 @@ def redact_payload(
                 new = _redact_value(name, v, fields, ctx, deep, name_fields, _officials=_officials)
                 if new is not v:
                     setattr(payload, name, new)
+                if deep or name in fields:
+                    said[name], served[name] = v, new
             elif isinstance(v, (list, dict, BaseModel)):
                 redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
+        for name, new in hide_same_addresses(said, served).items():
+            setattr(payload, name, new)
         return payload
     if isinstance(payload, dict):
         ctx = _context(payload, _ctx)
+        said, served = {}, {}
         for k, v in list(payload.items()):
             deep = _deep or k in deep_fields
             if isinstance(v, str):
                 payload[k] = _redact_value(k, v, fields, ctx, deep, name_fields, _officials=_officials)
+                if deep or k in fields:
+                    said[k], served[k] = v, payload[k]
             elif isinstance(v, (list, dict, BaseModel)):
                 redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
+        payload.update(hide_same_addresses(said, served))
         return payload
     return payload
 

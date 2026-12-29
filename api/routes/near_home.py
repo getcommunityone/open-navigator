@@ -25,7 +25,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from api.privacy_redaction import ensure_officials, redact_text
+from api.privacy_redaction import ensure_officials, redact_headline
 from api.routes.governing_body import (
     LAYERS,
     Body,
@@ -142,7 +142,7 @@ _MILE_ONLY: dict[Kind, str] = {
     # A decision's own place: an address, a building, a park or a crossing. A road, a neighborhood or a whole town is no
     # point. The place's address isn't returned: it can be someone's home.
     "decision": (
-        "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, "
+        "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, d.decision_statement, "
         "nullif(concat_ws(' · ', nullif(d.jurisdiction_name, ''), nullif(d.outcome, '')), '') AS detail, NULL::text AS phone, "
         "CASE WHEN m.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left(m.meeting_date, 10) END AS day, "
         "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, {dist} AS miles "
@@ -176,7 +176,7 @@ def decision_name(row: Any) -> str:
     """A decision's headline as its own page shows it: private names shortened, street addresses masked (#1468)."""
     place = row["jurisdiction_name"]
     school = is_school_board(place, row["jurisdiction_type"])
-    return redact_text(row["name"], row["state_code"], place, school) or "Local decision"
+    return redact_headline(row["name"], row["decision_statement"], row["state_code"], place, school) or "Local decision"
 
 
 def mile_sql(kind: Kind) -> str:

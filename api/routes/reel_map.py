@@ -308,6 +308,8 @@ async def reels_meeting(
             moments=[
                 Moment(
                     **_clip(r).model_dump(),
+                    # model_dump leaves out what is never served; the filter still needs it.
+                    decision_statement=r["decision_statement"],
                     theme=r["primary_theme"],
                     place=_place(r),
                     officials=[

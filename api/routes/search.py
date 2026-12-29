@@ -33,7 +33,7 @@ from scripts.utils.calendar_year_util import calendar_year_label
 
 # Import PostgreSQL search functions (primary)
 from api.routes import search_help_events, search_postgres
-from api.privacy_redaction import ensure_officials, redact_text
+from api.privacy_redaction import ensure_officials, hide_same_addresses, redact_text
 from core_lib.privacy import is_school_board
 
 # Import HuggingFace Search helpers
@@ -375,6 +375,10 @@ def convert_pg_result(pg_result: search_postgres.SearchResult) -> 'SearchResult'
         description = redact_text(description, *place)
         if pg_result.result_type in ("decision", "topic", "news"):
             title = redact_text(title, *place)
+            # A decision's title never shows the address its own description hides (#5543).
+            said = {"title": pg_result.title or "", "description": pg_result.description or ""}
+            same = hide_same_addresses(said, {"title": title or "", "description": description or ""})
+            title, description = same.get("title", title), same.get("description", description)
     return SearchResult(
         result_type=pg_result.result_type,
         title=title,
