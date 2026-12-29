@@ -48,6 +48,10 @@ describe('Find your town (#5601)', () => {
   it('is tall enough to press on a phone', () => {
     for (const control of html.match(/<(input|button)[^>]*>/g) ?? []) expect(control).toMatch(/min-h-\[4[48]px\]/)
   })
+  it('moves on to Use my location with Tab: the list closes first, so focus is never lost in it', () => {
+    expect(finderSource).toMatch(/e\.key === 'Escape' \|\| e\.key === 'Tab'\) return setOpen\(false\)/)
+    expect(html.indexOf('find-town-input')).toBeLessThan(html.indexOf('find-town-location'))
+  })
   it('keeps nothing: the page never sets the reader’s town, follows one or writes to the browser', () => {
     for (const src of [finderSource, lookSource]) {
       expect(src).not.toMatch(/usePlacePick|useSavedTown|setLocation|addRecent|localStorage|sessionStorage|useFollow|newsletter|\btrack\(/)

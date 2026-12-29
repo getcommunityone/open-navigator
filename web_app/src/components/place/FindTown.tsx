@@ -141,7 +141,8 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
             onClick={() => setOpen(true)}
             onBlur={() => setOpen(false)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') return setOpen(false)
+              // Tab too: it moves on to Use my location, not into a list that closes under it.
+              if (e.key === 'Escape' || e.key === 'Tab') return setOpen(false)
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               e.preventDefault()
               setOpen(true)
