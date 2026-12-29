@@ -106,7 +106,9 @@ INSERT INTO user_email_pref (user_id, all_off_at) VALUES (4, now());
 """
 
 EDITIONS = """
-CREATE TABLE jurisdictions (jurisdiction_id TEXT, name TEXT, display_name TEXT, state_name TEXT, state_code TEXT);
+CREATE TABLE jurisdictions (
+    jurisdiction_id TEXT, name TEXT, display_name TEXT, state_name TEXT, state_code TEXT, jurisdiction_type TEXT
+);
 CREATE TABLE event_decision (event_decision_id TEXT PRIMARY KEY, decision_statement TEXT);
 CREATE TABLE person_government (state_code TEXT, jurisdiction TEXT, full_name TEXT, office TEXT, is_current BOOLEAN);
 CREATE TABLE weekly_edition (
@@ -116,7 +118,7 @@ CREATE TABLE weekly_edition (
 CREATE TABLE weekly_edition_item (
     weekly_edition_item_id TEXT PRIMARY KEY, jurisdiction_id TEXT, week_start DATE, section TEXT, rank_in_section INT,
     from_jurisdiction_id TEXT, title TEXT, summary TEXT, source_kind TEXT, source_id TEXT, source_url TEXT,
-    start_seconds INT, occurred_on DATE
+    start_seconds INT, occurred_on DATE, body_name TEXT, decision_count INT
 );
 INSERT INTO jurisdictions VALUES
     ('test_place_a', 'Testville', 'Testville', 'Alabama', 'AL'),

@@ -402,3 +402,30 @@ def test_lines_go_through_the_privacy_filter(monkeypatch) -> None:
     assert decision["summary"] == "<mark>Permit</mark> for Dana Q. Alex Thistlewood voted yes."
     assert not {"decision_statement", "state_code", "jurisdiction_name"} & set(decision)
     assert r.json()["sections"]["meetings"][0]["title"] == "Select Board"
+
+
+def test_a_school_districts_lines_give_no_name_at_all(monkeypatch) -> None:
+    """#5551: the government's type says school even when its name doesn't. The name is made up."""
+    from api import privacy_redaction as pr
+
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": {}, "by_state": {}})
+    line = {
+        **_line("decisions", "decision", 1, "d1", title="Transfer approved for Dana Quillfeather"),
+        "state_code": "MA", "jurisdiction_name": "Sherborn", "jurisdiction_type": "school_district",
+        "decision_statement": None,
+    }
+    conn = FakeConn(edition=_edition(date(2026, 11, 30)), lines=[line])
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
+    served = r.json()["sections"]["decisions"][0]
+    assert served["title"] == "Transfer approved for [name]"
+    assert "jurisdiction_type" not in served
+
+
+def test_every_edition_query_reads_what_the_filter_needs() -> None:
+    """The live week and the older-table fallbacks are built from one another, so each is checked."""
+    from api.routes import editions
+
+    for name in ("LINES_SQL", "LIVE_LINES_SQL", "LINES_LEGACY_SQL", "LIVE_LINES_LEGACY_SQL"):
+        sql = getattr(editions, name)
+        for part in ("d.decision_statement", "j.state_code", "j.name AS jurisdiction_name", "j.jurisdiction_type", "i.body_name"):
+            assert part in sql, (name, part)

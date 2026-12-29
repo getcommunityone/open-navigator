@@ -99,9 +99,11 @@ class EditionLine(WithDecisionSentence):
     subject: str | None = Field(
         None, description="Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing."
     )
-    # The government the line is about, so its officials keep their names in the privacy filter; never served.
+    # The government the line is about, for the privacy filter: its officials keep their names, and at a school board
+    # every private name goes. Never served.
     state_code: str | None = Field(None, exclude=True)
     jurisdiction_name: str | None = Field(None, exclude=True)
+    jurisdiction_type: str | None = Field(None, exclude=True)
 
 
 class EditionSections(BaseModel):
@@ -229,7 +231,7 @@ _BASE_LINES_SQL = (
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, i.title, i.summary, i.source_kind, "
     "i.source_id, i.source_url, i.start_seconds, i.occurred_on, i.body_name, i.outcome, i.votes_yes, i.votes_no, "
     "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject, "
-    "d.decision_statement, j.state_code, j.name AS jurisdiction_name "
+    "d.decision_statement, j.state_code, j.name AS jurisdiction_name, j.jurisdiction_type "
     "FROM weekly_edition_item i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
     "WHERE i.jurisdiction_id = $1 AND i.week_start = $2"
@@ -262,7 +264,7 @@ LINES_SQL = (
     "i.title, i.summary, i.source_kind, i.source_id, i.source_url, i.start_seconds, i.occurred_on, "
     "i.body_name, i.outcome, i.votes_yes, i.votes_no, i.decision_count, i.meeting_count, "
     "NULL::text AS start_time, NULL::text AS location, NULL::text AS subject, "
-    "NULL::text AS decision_statement, j.state_code, j.name AS jurisdiction_name "
+    "NULL::text AS decision_statement, j.state_code, j.name AS jurisdiction_name, j.jurisdiction_type "
     "FROM late i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "ORDER BY section, rank_in_section"
 )

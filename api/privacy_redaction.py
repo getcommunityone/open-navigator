@@ -28,10 +28,12 @@ from pydantic import BaseModel, Field
 
 from core_lib.privacy import is_school_board, shorten_full_name
 from core_lib.privacy import served as shared
+from core_lib.privacy.names import ADDRESS_MASK
 from core_lib.privacy.served import build_official_index, hide_same_addresses, load_officials
 
 __all__ = [
     "DECISION_JSON_FIELDS",
+    "LEGISLATION_FIELDS",
     "NAME_FIELDS",
     "SNIPPET_FIELDS",
     "TEXT_FIELDS",
@@ -87,6 +89,9 @@ SNIPPET_FIELDS: frozenset[str] = TEXT_FIELDS | {"description", "headline", "titl
 DECISION_JSON_FIELDS: frozenset[str] = frozenset(
     {"human_element", "competing_views", "smart_brevity", "meeting_record", "headline_decisions"}
 )
+
+# Local legislation (event_bill): the note on why it matters, and a number that is sometimes a street address (#5551).
+LEGISLATION_FIELDS: frozenset[str] = SNIPPET_FIELDS | {"relevance", "official_number"}
 
 _STATE_KEYS = ("state_code", "state")
 _JURIS_KEYS = ("jurisdiction_name", "jurisdiction", "decision_jurisdiction", "match_place")
@@ -174,7 +179,7 @@ def shorten_name(
 
 
 Ctx = tuple[Optional[str], Optional[str], bool]
-_SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name")
+_SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name", "meeting_name")
 
 
 def _redact_value(
@@ -232,6 +237,15 @@ def redact_headline(
     return shared.redact_headline(headline, sentence, state_code, jurisdiction, school, officials=current_officials_snapshot())
 
 
+def _compared(said: dict[str, str], served: dict[str, str]) -> dict[str, Optional[str]]:
+    """What changes once one object's fields are read together: an address goes from all of them (#5543), and a piece of
+    legislation's number that was an address goes altogether, since what is left is no number (#5551)."""
+    out: dict[str, Optional[str]] = dict(hide_same_addresses(said, served))
+    if ADDRESS_MASK in (out.get("official_number") or served.get("official_number") or ""):
+        out["official_number"] = None
+    return out
+
+
 def redact_payload(
     payload: Any,
     fields: frozenset[str] = TEXT_FIELDS,
@@ -276,7 +290,7 @@ def redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
-        for name, new in hide_same_addresses(said, served).items():
+        for name, new in _compared(said, served).items():
             setattr(payload, name, new)
         return payload
     if isinstance(payload, dict):
@@ -293,7 +307,7 @@ def redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
-        payload.update(hide_same_addresses(said, served))
+        payload.update(_compared(said, served))
         return payload
     return payload
 

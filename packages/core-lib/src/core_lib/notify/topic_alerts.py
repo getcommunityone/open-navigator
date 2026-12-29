@@ -386,7 +386,11 @@ async def match(
     return counts, new
 
 
-async def load_details(serving: Any, upcoming_ids: Iterable[str]) -> dict[str, Any]:
+async def load_details(
+    serving: Any, upcoming_ids: Iterable[str], officials: Officials | None = None
+) -> dict[str, Any]:
+    """Each item's row, its title filtered. ``officials``: the index a caller already holds (the website's API); a job
+    that has none leaves it out, and it is read here at most once."""
     ids = sorted(set(upcoming_ids))
     if not ids:
         return {}
@@ -398,12 +402,13 @@ async def load_details(serving: Any, upcoming_ids: Iterable[str]) -> dict[str, A
             rows = await serving.fetch(DETAILS_PLAIN_SQL, ids, list(ALERT_BASES))
         except asyncpg.UndefinedTableError:
             return {}
-    return {r["topic_upcoming_id"]: r for r in await _served_titles(serving, rows)}
+    return {r["topic_upcoming_id"]: r for r in await _served_titles(serving, rows, officials)}
 
 
-async def _served_titles(serving: Any, rows: Iterable[Any]) -> list[Any]:
-    """The rows with each title as the site shows it (#5551): a private name shortened, a home address removed, for the
-    email, the text and the bell alike. The officials are read only when a title would change, which is rare."""
+async def _served_titles(serving: Any, rows: Iterable[Any], officials: Officials | None = None) -> list[Any]:
+    """The rows with each title through the site's privacy filter (#5551): a private name shortened, a home address
+    removed, for the email, the text and the bell alike. Officials not passed in are read only when a title would
+    change, which is rare."""
 
     def served(row: Any, officials: Officials) -> str | None:
         place = row["jurisdiction_name"]
@@ -413,11 +418,12 @@ async def _served_titles(serving: Any, rows: Iterable[Any]) -> list[Any]:
     rows = list(rows)
     if all(served(r, NO_OFFICIALS) == r["title"] for r in rows):
         return rows
-    officials = NO_OFFICIALS
-    try:
-        officials = await load_officials(serving)
-    except Exception as e:  # noqa: BLE001 - more names are shortened, never fewer
-        logger.warning("topic alerts: officials not loaded ({}); every name in a title is shortened", e)
+    if officials is None:
+        officials = NO_OFFICIALS
+        try:
+            officials = await load_officials(serving)
+        except Exception as e:  # noqa: BLE001 - more names are shortened, never fewer
+            logger.warning("topic alerts: officials not loaded ({}); every name in a title is shortened", e)
     return [{**dict(r), "title": served(r, officials)} for r in rows]
 
 

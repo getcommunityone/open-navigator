@@ -133,3 +133,43 @@ def test_titles_are_filtered_even_where_no_decision_or_official_can_be_read():
         editions.load_place_weeks(_OldServingDatabase(), ["testville_1"], date(2026, 12, 14), today=date(2026, 12, 21))
     )
     assert weeks["testville_1"].headline == "Rental license denied for Dana Q."
+
+
+def test_a_school_boards_title_gives_no_name_at_all():
+    """A resident there may be a student: the body or the government's type says school, whatever the place is called."""
+    row = {
+        "title": "Transfer approved for Dana Quillfeather", "from_name": "Exampleton, Alabama",
+        "jurisdiction_name": "Exampleton", "state_code": "AL", "decision_statement": None,
+    }
+    said = {
+        "neither": editions._served_title({**row, "body_name": "City Council", "jurisdiction_type": "city"}, ({}, {})),
+        "body": editions._served_title({**row, "body_name": "Board of Education", "jurisdiction_type": "city"}, ({}, {})),
+        "type": editions._served_title({**row, "body_name": None, "jurisdiction_type": "school_district"}, ({}, {})),
+    }
+    assert said == {
+        "neither": "Transfer approved for Dana Q.",
+        "body": "Transfer approved for [name]",
+        "type": "Transfer approved for [name]",
+    }
+
+
+def test_every_fallback_reads_what_that_database_has():
+    full, (no_count, no_sentence, neither) = editions.LINES_SQL, editions.LINES_FALLBACK_SQL
+    for sql, count, sentence in ((full, 1, 1), (no_count, 0, 1), (no_sentence, 1, 0), (neither, 0, 0)):
+        assert ("i.decision_count" in sql) == bool(count)
+        for part in ("d.decision_statement", "event_decision", "jurisdiction_type", "i.body_name"):
+            assert (part in sql) == bool(sentence), (part, count, sentence)
+
+
+def test_a_database_without_decisions_keeps_its_decision_counts():
+    asked = []
+
+    class _Conn:
+        async def fetch(self, sql, *_args):
+            asked.append(sql)
+            if "event_decision" in sql:
+                raise UndefinedTableError("no such table")
+            return [{"decision_count": 3}] if "i.decision_count" in sql else [{}]
+
+    rows = asyncio.run(editions._fetch_lines(_Conn(), ["testville_1"], date(2026, 12, 14)))
+    assert rows == [{"decision_count": 3}] and len(asked) == 3

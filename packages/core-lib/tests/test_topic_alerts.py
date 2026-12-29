@@ -24,6 +24,7 @@ from core_lib.notify.topic_alerts import (
     topic_name,
 )
 from core_lib.notify.weekly_render import build_weekly_email
+from core_lib.privacy.served import build_official_index
 
 SECRET = "test-secret-" + "z" * 40
 SITE = "https://site.example.test"
@@ -288,4 +289,15 @@ def test_an_alert_title_is_filtered_and_officials_keep_their_names():
 def test_the_officials_are_read_only_when_a_title_would_change():
     serving = _Serving([_row()])
     assert asyncio.run(load_details(serving, ["u1"]))["u1"]["title"] == "Regular meeting"
+    assert len(serving.asked) == 1
+
+
+def test_a_caller_that_holds_the_officials_doesnt_read_them_again():
+    """The alert bell is opened on every page: the website's API passes the list it already holds."""
+    index = build_official_index(
+        [{"state_code": "AL", "jurisdiction": "Testville", "full_name": "Alex Thistlewood", "office": "government"}]
+    )
+    serving = _Serving([_row(title="Alex Thistlewood answers Dana Quillfeather")])
+    details = asyncio.run(load_details(serving, ["u1"], index))
+    assert details["u1"]["title"] == "Alex Thistlewood answers Dana Q."
     assert len(serving.asked) == 1

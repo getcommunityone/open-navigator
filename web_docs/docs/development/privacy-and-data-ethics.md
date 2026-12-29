@@ -97,10 +97,16 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
 - **Copies of a record's words** (#5551): the weekly edition (`/api/editions/{id}/{week}`), the weekly email and the topic
-  alerts by email, text and bell (`core_lib.notify`), the money lens (`/api/money-flow`), and local legislation on its page
-  and in search. A title is filtered before it is cut to fit. The API and the emails share one module,
-  `core_lib.privacy.served`, so a decision reads the same on its page and in an inbox. When the officials can't be read, an
-  email shortens every name.
+  alerts by email, text and bell (`core_lib.notify`), the money lens (`/api/money-flow`), local legislation on its page
+  and in search, and past weekly editions in search. Text is filtered before it is cut to fit or its matched words are
+  marked. The API and the emails share one module, `core_lib.privacy.served`, so a decision reads the same on its page and
+  in an inbox. When the officials can't be read, an email shortens every name. A legislation number that is a street address
+  is left out.
+- **A school board is known by any of three things** (#5551): the place's name, its type (`school_district`) or the
+  meeting's body. Each of those copies passes all three it has, so a name there is "[name]" wherever the title shows.
+- **Titles of meetings still to come** are shown on the site as the agenda or notice has them (`/api/topic-upcoming`, a
+  town's Coming up list): the addresses in them are where a meeting or a service is. The same title in an alert or an email
+  is filtered, because those can't be taken back, so a meeting place may read "(address removed)" there.
 - The dbt macro `redact_person_names` (`dbt_project/macros/redact_person_names.sql`) is the SQL twin for stored
   excerpts; `trending_term_evidence` applies it before `ts_headline`. Since #4617 it uses the same address-masking
   patterns as `core_lib.privacy.NameRedactor` (personal cues, `of / at / from / on`, sign-up-sheet `Name, <address>`,

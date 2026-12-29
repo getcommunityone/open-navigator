@@ -25,8 +25,13 @@ ROW = {
     "display_name": "Birmingham, Alabama",
     "jurisdiction_name": "Birmingham",
     "state_code": "AL",
-    "snippet": "A new <mark>data</mark> <mark>center</mark> ordinance",
+    "jurisdiction_type": "city",
+    "title": "A new data center ordinance",
+    "summary": None,
+    "body_name": "City Council",
+    "decision_statement": None,
 }
+SNIPPET = "A new <mark>data</mark> <mark>center</mark> ordinance"
 
 
 class _Conn:
@@ -36,6 +41,8 @@ class _Conn:
 
     async def fetch(self, sql, *params):
         self.calls.append((sql, params))
+        if "ts_headline" in sql:  # Postgres marks the words: the stand-in returns each line it was given
+            return [{"snippet": line} for line in params[1]]
         return self.rows
 
     async def fetchval(self, sql, *params):
@@ -80,7 +87,7 @@ def test_words_find_each_line_once_in_its_own_places_edition() -> None:
     assert "i.from_jurisdiction_id = i.jurisdiction_id" in sql
     assert "GROUP BY jurisdiction_id, week_start" in sql
     assert "ORDER BY max(rank) DESC, week_start DESC" in sql
-    assert "StartSel=<mark>, StopSel=</mark>" in sql
+    assert "StartSel=<mark>, StopSel=</mark>" in search_postgres.NEWSLETTER_SNIPPET_SQL
     assert "j.state_code = $1" in sql and params[0] == "AL"
     assert "tuscaloosa" in [str(p).lower() for p in params]
     assert params[-1] == search_postgres.NEWSLETTER_CANDIDATE_CAP
@@ -102,11 +109,11 @@ def test_the_count_has_no_cap(words) -> None:
 
 
 def test_the_result_links_to_the_edition() -> None:
-    r = asdict(search_postgres.newsletter_result(ROW))
+    r = asdict(search_postgres.newsletter_result({**ROW, "snippet": SNIPPET}))
     assert r["result_type"] == "newsletter"
     assert r["title"] == "Our Town Weekly · Birmingham · week of Apr 27, 2026"
     assert r["subtitle"] == "5 matching lines • Birmingham, Alabama"
-    assert r["description"] == ROW["snippet"]
+    assert r["description"] == SNIPPET
     assert r["url"] == "/this-week/birmingham_0107000/2026-04-27"
     assert r["metadata"]["week_start"] == "2026-04-27"  # a string on the wire
     one = asdict(search_postgres.newsletter_result({**ROW, "matching_lines": 1, "snippet": None}))
@@ -151,3 +158,33 @@ def test_route_returns_newsletters_and_their_count(use) -> None:
 
 def test_newsletters_are_a_default_and_dated_type() -> None:
     assert "newsletters" in search.DATED_TYPES
+
+
+# --- the privacy filter (#5551); every name and address here is made up ---------------------------------------------
+
+
+def _described(use, **changes: Any) -> str:
+    conn = use(_Conn(rows=[{**ROW, **changes}]))
+    out = asyncio.run(search_postgres.search_newsletters_pg("permit"))
+    assert len(out) == 1 and "ts_headline" in conn.calls[-1][0]
+    assert not {"title", "decision_statement"} & set(out[0].metadata)
+    return out[0].description
+
+
+def test_the_line_is_filtered_before_it_is_cut_and_marked(use) -> None:
+    said = _described(
+        use, title="Patio permit at 4127 Elmwood deferred", summary="Dana Quillfeather asked for more time.",
+        decision_statement="The board deferred the patio permit for the home at 4127 Elmwood Drive.",
+    )
+    assert said == "Patio permit at (address removed) deferred. Dana Q. asked for more time."
+
+
+def test_a_school_boards_line_gives_no_name_at_all(use) -> None:
+    assert _described(use, title="Permit for Dana Quillfeather", body_name="Board of Education") == "Permit for [name]"
+
+
+def test_the_query_reads_what_the_filter_needs() -> None:
+    sql, _ = search_postgres.newsletter_matches_sql("permit")
+    for part in ("i.title", "i.summary", "i.body_name", "d.decision_statement", "j.state_code", "j.jurisdiction_type"):
+        assert part in sql, part
+    assert "ts_headline" not in sql  # marked and cut only after the filter

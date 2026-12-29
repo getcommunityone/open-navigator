@@ -262,7 +262,8 @@ _SPENDING_SQL = f"""
     pub AS (
         -- Only the candidates' own items are looked up, in one join (#4485).
         -- The decision's sentence is read only for the privacy filter, never served (#5551).
-        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount, max(d.decision_statement) AS decision_statement
+        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount, max(d.decision_statement) AS decision_statement,
+               max(d.jurisdiction_type) AS jurisdiction_type, max(d.c1_event_id) AS c1_event_id
         FROM cand c
         JOIN event_decision d ON d.event_decision_id = c.event_decision_id
         CROSS JOIN LATERAL jsonb_array_elements_text(
@@ -279,7 +280,8 @@ _SPENDING_SQL = f"""
           AND lower(coalesce(f.event_description, '')) !~ '{_NOT_APPROVED_ITEM_RE}'
         GROUP BY c.event_decision_id
     )
-    SELECT cand.*, pub.public_spend_amount, pub.decision_statement
+    SELECT cand.*, pub.public_spend_amount, pub.decision_statement, pub.jurisdiction_type,
+           (SELECT m.body_name FROM event_meeting m WHERE m.c1_event_id = pub.c1_event_id LIMIT 1) AS body_name
     FROM cand LEFT JOIN pub ON pub.event_decision_id = cand.event_decision_id
     ORDER BY abs(cand.net_dollar_impact) DESC
 """
@@ -352,7 +354,7 @@ async def _spending(
             "amount": abs(float(r["public_spend_amount"])),
             "title": redact_headline(
                 r["title"], r["decision_statement"], r["state_code"], r["jurisdiction_name"],
-                is_school_board(r["jurisdiction_name"]),
+                is_school_board(r["jurisdiction_name"], r["jurisdiction_type"], r["body_name"]),
             ) or "Untitled decision",
             "subtitle": " · ".join(sub_parts) or None,
             "url": f"/decisions/{r['event_decision_id']}",

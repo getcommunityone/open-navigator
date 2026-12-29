@@ -34,29 +34,43 @@ EDITIONS_SQL = (
     "FROM weekly_edition WHERE jurisdiction_id = ANY($1::text[]) AND week_start = $2"
 )
 
-LINES_SQL = (
-    "SELECT i.jurisdiction_id, i.section, i.rank_in_section, i.title, i.source_url, i.start_seconds, i.occurred_on, "
-    "i.decision_count, d.decision_statement, j.state_code, j.name AS jurisdiction_name, "
-    "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name "
-    "FROM weekly_edition_item i "
-    "LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, display_name, name, state_name, state_code "
-    "           FROM jurisdictions ORDER BY jurisdiction_id) j ON j.jurisdiction_id = i.from_jurisdiction_id "
-    "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
-    "WHERE i.jurisdiction_id = ANY($1::text[]) AND i.week_start = $2 "
-    "AND i.section IN ('decisions', 'meetings', 'next_week') "
-    "AND i.title IS NOT NULL AND btrim(i.title) <> '' "
-    "ORDER BY i.jurisdiction_id, i.section, i.rank_in_section"
-)
 
-LINES_NO_DECISION_COUNT_SQL = LINES_SQL.replace("i.decision_count, ", "")
+def _lines_sql(*, decision_count: bool = True, sentence: bool = True) -> str:
+    """The editions' lines. ``decision_count=False``: for an item table without that column. ``sentence=False``: for a
+    serving database with no ``event_decision``, or older tables without what the filter compares a title with (the
+    place's state and type, the body's name); the titles are still filtered, each on its own."""
+    count = "i.decision_count, " if decision_count else ""
+    context = (
+        "i.body_name, d.decision_statement, j.state_code, j.jurisdiction_type, " if sentence else ""
+    )
+    place = "state_code, jurisdiction_type, " if sentence else ""
+    decisions = (
+        "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
+        if sentence
+        else ""
+    )
+    return (
+        "SELECT i.jurisdiction_id, i.section, i.rank_in_section, i.title, i.source_url, i.start_seconds, i.occurred_on, "
+        f"{count}{context}j.name AS jurisdiction_name, "
+        "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name "
+        "FROM weekly_edition_item i "
+        f"LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, {place}display_name, name, state_name "
+        "           FROM jurisdictions ORDER BY jurisdiction_id) j ON j.jurisdiction_id = i.from_jurisdiction_id "
+        f"{decisions}"
+        "WHERE i.jurisdiction_id = ANY($1::text[]) AND i.week_start = $2 "
+        "AND i.section IN ('decisions', 'meetings', 'next_week') "
+        "AND i.title IS NOT NULL AND btrim(i.title) <> '' "
+        "ORDER BY i.jurisdiction_id, i.section, i.rank_in_section"
+    )
 
-# A serving database with no event_decision table, or an older jurisdictions table: the titles are still filtered, each on
-# its own.
-LINES_NO_SENTENCE_SQL = LINES_NO_DECISION_COUNT_SQL.replace("d.decision_statement, j.state_code, ", "").replace(
-    "name, state_name, state_code ", "name, state_name "
-).replace(
-    "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id ", ""
+
+LINES_SQL = _lines_sql()
+LINES_FALLBACK_SQL = (
+    _lines_sql(decision_count=False),
+    _lines_sql(sentence=False),
+    _lines_sql(decision_count=False, sentence=False),
 )
+"""What ``_fetch_lines`` tries next, in order: a database without the decisions still gives its decision counts."""
 
 NAMES_SQL = (
     "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, "
@@ -76,7 +90,7 @@ _YOUTUBE = re.compile(r"youtube\.com/watch|youtu\.be/")
 
 @dataclass(frozen=True)
 class Line:
-    """One linked line: its title as the site shows it, the link, its date, and (in a county roll-up) its government."""
+    """One linked line: its title after the site's privacy filter, the link, its date, and (in a county roll-up) its government."""
 
     title: str
     url: str
@@ -137,11 +151,11 @@ def _field(row: Any, key: str) -> Any:
 
 
 def _served_title(row: Any, officials: Officials) -> str:
-    """The line's title as the site shows it (#5551)."""
+    """The line's title after the site's privacy filter (#5551)."""
     place = _field(row, "jurisdiction_name") or str(row["from_name"] or "").split(",")[0].strip() or None
+    school = is_school_board(place, _field(row, "body_name"), _field(row, "jurisdiction_type"))
     title = redact_headline(
-        row["title"], _field(row, "decision_statement"), _field(row, "state_code"), place, is_school_board(place),
-        officials=officials,
+        row["title"], _field(row, "decision_statement"), _field(row, "state_code"), place, school, officials=officials
     )
     return _one_line(title)
 
@@ -235,13 +249,13 @@ def place_weeks(
 
 async def _fetch_lines(conn: Any, jurisdiction_ids: list[str], week: date) -> list[Any]:
     """The editions' lines, with what the serving database has: an older one lacks a column or the decisions."""
-    for sql in (LINES_SQL, LINES_NO_DECISION_COUNT_SQL):
+    for sql in (LINES_SQL, *LINES_FALLBACK_SQL[:-1]):
         try:
             return list(await conn.fetch(sql, jurisdiction_ids, week))
         except Exception as e:  # noqa: BLE001 - matched by name: core-lib has no asyncpg import here
             if type(e).__name__ not in ("UndefinedColumnError", "UndefinedTableError"):
                 raise
-    return list(await conn.fetch(LINES_NO_SENTENCE_SQL, jurisdiction_ids, week))
+    return list(await conn.fetch(LINES_FALLBACK_SQL[-1], jurisdiction_ids, week))
 
 
 async def load_place_weeks(
