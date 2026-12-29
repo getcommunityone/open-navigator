@@ -6149,8 +6149,9 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
-         *     Census area, or known topic with no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
+         *     meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
+         *     is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -16633,6 +16634,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -20485,6 +20488,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
@@ -20510,10 +20515,18 @@ export interface components {
             limit: number;
             /** Matched Scope */
             matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
             /** Offset */
             offset: number;
             /** Place */
             place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Topic */
             topic?: string | null;
             /** Total */
@@ -36657,6 +36670,12 @@ export interface operations {
                 place?: string | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
+                /** @description Optional state, two capital letters, e.g. AL. */
+                state?: string | null;
+                /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
+                meeting?: number | null;
+                /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name. */
+                q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
                 block?: string | null;
                 /** @description Optional 12-digit Census block group GEOID. */
