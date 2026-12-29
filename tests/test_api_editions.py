@@ -375,3 +375,30 @@ def test_sample_is_not_read_as_a_place_and_a_week(monkeypatch) -> None:
     _get(monkeypatch, conn, "/api/editions/sample")
     assert conn.place_calls == []
 
+
+def test_lines_go_through_the_privacy_filter(monkeypatch) -> None:
+    """#5551; every name and address here is made up."""
+    from api import privacy_redaction as pr
+
+    by_place, by_state = pr.build_official_index(
+        [{"state_code": "MA", "jurisdiction": "Sherborn", "full_name": "Alex Thistlewood", "office": "government"}]
+    )
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": by_place, "by_state": by_state})
+    place = {"state_code": "MA", "jurisdiction_name": "Sherborn"}
+    lines = [
+        {
+            **_line("decisions", "decision", 1, "d1", title="Patio permit at 4127 Elmwood deferred two weeks",
+                    summary="<mark>Permit</mark> for Dana Quillfeather. Alex Thistlewood voted yes."),
+            **place,
+            "decision_statement": "The board deferred the patio permit for the home at 4127 Elmwood Drive.",
+        },
+        {**_line("meetings", "meeting", 1, "m1", title="Select Board"), **place, "decision_statement": None},
+    ]
+    conn = FakeConn(edition=_edition(date(2026, 11, 30)), lines=lines)
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
+    assert r.status_code == 200
+    decision = r.json()["sections"]["decisions"][0]
+    assert decision["title"] == "Patio permit at (address removed) deferred two weeks"
+    assert decision["summary"] == "<mark>Permit</mark> for Dana Q. Alex Thistlewood voted yes."
+    assert not {"decision_statement", "state_code", "jurisdiction_name"} & set(decision)
+    assert r.json()["sections"]["meetings"][0]["title"] == "Select Board"

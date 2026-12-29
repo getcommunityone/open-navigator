@@ -3,9 +3,12 @@
 The same served fields the web place paper (#3555, ``web_app/src/components/PlacePaper.tsx``) shows, from the serving
 database's ``weekly_edition`` and ``weekly_edition_item`` (``EDITIONS_DATABASE_URL``):
 
-* the headline: the top decision's title, word for word; else the plain meeting count;
+* the headline: the top decision's title, as its own page shows it; else the plain meeting count;
 * up to 3 each of Decisions made, Meetings held and Coming up (the edition's next week, only items not yet past), each
   linked to its record.
+
+Every title goes through the same privacy filter as the site (``core_lib.privacy.served``, #5551): a private name is
+"First L." and a home address "(address removed)", and the place's officials keep their names. An email can't be taken back.
 
 No summaries (decision summaries are model-written), no topic passages (transcript text), no speaker names, no trend
 words. A line without a title or without an http(s) link is left out, never filled in (CLAUDE.md, No Fabricated Data).
@@ -19,6 +22,11 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from loguru import logger
+
+from core_lib.privacy import is_school_board
+from core_lib.privacy.served import NO_OFFICIALS, Officials, load_officials, redact_headline
+
 MAX_LINES = 3
 
 EDITIONS_SQL = (
@@ -28,11 +36,12 @@ EDITIONS_SQL = (
 
 LINES_SQL = (
     "SELECT i.jurisdiction_id, i.section, i.rank_in_section, i.title, i.source_url, i.start_seconds, i.occurred_on, "
-    "i.decision_count, "
+    "i.decision_count, d.decision_statement, j.state_code, j.name AS jurisdiction_name, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name "
     "FROM weekly_edition_item i "
-    "LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, display_name, name, state_name "
+    "LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, display_name, name, state_name, state_code "
     "           FROM jurisdictions ORDER BY jurisdiction_id) j ON j.jurisdiction_id = i.from_jurisdiction_id "
+    "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
     "WHERE i.jurisdiction_id = ANY($1::text[]) AND i.week_start = $2 "
     "AND i.section IN ('decisions', 'meetings', 'next_week') "
     "AND i.title IS NOT NULL AND btrim(i.title) <> '' "
@@ -40,6 +49,14 @@ LINES_SQL = (
 )
 
 LINES_NO_DECISION_COUNT_SQL = LINES_SQL.replace("i.decision_count, ", "")
+
+# A serving database with no event_decision table, or an older jurisdictions table: the titles are still filtered, each on
+# its own.
+LINES_NO_SENTENCE_SQL = LINES_NO_DECISION_COUNT_SQL.replace("d.decision_statement, j.state_code, ", "").replace(
+    "name, state_name, state_code ", "name, state_name "
+).replace(
+    "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id ", ""
+)
 
 NAMES_SQL = (
     "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, "
@@ -59,7 +76,7 @@ _YOUTUBE = re.compile(r"youtube\.com/watch|youtu\.be/")
 
 @dataclass(frozen=True)
 class Line:
-    """One linked line: its title as the record has it, the link, its date, and (in a county roll-up) its government."""
+    """One linked line: its title as the site shows it, the link, its date, and (in a county roll-up) its government."""
 
     title: str
     url: str
@@ -89,7 +106,7 @@ class PlaceWeek:
 
     @property
     def headline(self) -> str:
-        """The top decision's title, word for word; else the plain meeting count (as the place paper)."""
+        """The top decision's title, as its own page shows it; else the plain meeting count (as the place paper)."""
         if self.decisions:
             return self.decisions[0].title
         if self.meeting_count > 0:
@@ -114,9 +131,24 @@ def _one_line(text: str | None) -> str:
     return " ".join((text or "").split())
 
 
-def _line(row: Any, rollup: bool) -> Line | None:
+def _field(row: Any, key: str) -> Any:
+    """``row[key]``, or None when an older serving database's row hasn't got it."""
+    return row[key] if key in row.keys() else None  # noqa: SIM118 (asyncpg Record)
+
+
+def _served_title(row: Any, officials: Officials) -> str:
+    """The line's title as the site shows it (#5551)."""
+    place = _field(row, "jurisdiction_name") or str(row["from_name"] or "").split(",")[0].strip() or None
+    title = redact_headline(
+        row["title"], _field(row, "decision_statement"), _field(row, "state_code"), place, is_school_board(place),
+        officials=officials,
+    )
+    return _one_line(title)
+
+
+def _line(row: Any, rollup: bool, officials: Officials = NO_OFFICIALS) -> Line | None:
     url = line_url(row["source_url"], row["start_seconds"])
-    title = _one_line(row["title"])
+    title = _served_title(row, officials)
     if url is None or not title:
         return None
     government = None
@@ -128,13 +160,13 @@ def _line(row: Any, rollup: bool) -> Line | None:
 
 
 def _pick(
-    rows: list[Any], rollup: bool, keep: Callable[[Line], bool] = lambda _ln: True
+    rows: list[Any], rollup: bool, officials: Officials, keep: Callable[[Line], bool] = lambda _ln: True
 ) -> tuple[Line, ...]:
     """Up to ``MAX_LINES`` linked lines of one section, in the edition's order."""
     built = [
         ln
         for ln in (
-            _line(r, rollup) for r in sorted(rows, key=lambda r: r["rank_in_section"])
+            _line(r, rollup, officials) for r in sorted(rows, key=lambda r: r["rank_in_section"])
         )
         if ln
     ]
@@ -148,8 +180,10 @@ def place_weeks(
     *,
     today: date,
     nicknames: dict[str, str] | None = None,
+    officials: Officials = NO_OFFICIALS,
 ) -> dict[str, PlaceWeek]:
-    """Each place's week from the rows of ``EDITIONS_SQL`` and ``LINES_SQL``. Places with no edition that week get
+    """Each place's week from the rows of ``EDITIONS_SQL`` and ``LINES_SQL``. ``officials`` keep their names in the titles;
+    without them every name is shortened. Places with no edition that week get
     an empty (quiet) week when ``names`` has their name; a place with no name at all is left out."""
     nick = nicknames or {}
     by_place: dict[str, dict[str, list[Any]]] = {}
@@ -178,12 +212,13 @@ def place_weeks(
             name=name,
             meeting_count=int(e["meeting_count"] or 0),
             decision_count=decision_count,
-            decisions=_pick(sections.get("decisions", []), rollup),
-            meetings=_pick(sections.get("meetings", []), rollup),
+            decisions=_pick(sections.get("decisions", []), rollup, officials),
+            meetings=_pick(sections.get("meetings", []), rollup, officials),
             # The edition's next week is the week the email lands in; only items not yet past (as the place paper).
             coming_up=_pick(
                 sections.get("next_week", []),
                 rollup,
+                officials,
                 lambda ln: ln.occurred_on is not None and ln.occurred_on >= today,
             ),
             nickname=_one_line(nick.get(jid)) or None,
@@ -198,6 +233,17 @@ def place_weeks(
     return out
 
 
+async def _fetch_lines(conn: Any, jurisdiction_ids: list[str], week: date) -> list[Any]:
+    """The editions' lines, with what the serving database has: an older one lacks a column or the decisions."""
+    for sql in (LINES_SQL, LINES_NO_DECISION_COUNT_SQL):
+        try:
+            return list(await conn.fetch(sql, jurisdiction_ids, week))
+        except Exception as e:  # noqa: BLE001 - matched by name: core-lib has no asyncpg import here
+            if type(e).__name__ not in ("UndefinedColumnError", "UndefinedTableError"):
+                raise
+    return list(await conn.fetch(LINES_NO_SENTENCE_SQL, jurisdiction_ids, week))
+
+
 async def load_place_weeks(
     conn: Any, jurisdiction_ids: list[str], week: date, *, today: date
 ) -> dict[str, PlaceWeek]:
@@ -206,14 +252,15 @@ async def load_place_weeks(
         return {}
     editions = await conn.fetch(EDITIONS_SQL, jurisdiction_ids, week)
     if editions:
-        try:
-            lines = await conn.fetch(LINES_SQL, jurisdiction_ids, week)
-        except Exception as e:
-            if type(e).__name__ != "UndefinedColumnError":
-                raise
-            lines = await conn.fetch(LINES_NO_DECISION_COUNT_SQL, jurisdiction_ids, week)
+        lines = await _fetch_lines(conn, jurisdiction_ids, week)
     else:
         lines = []
+    officials = NO_OFFICIALS
+    if lines:
+        try:
+            officials = await load_officials(conn)
+        except Exception as e:  # noqa: BLE001 - more names are shortened, never fewer
+            logger.warning("weekly email: officials not loaded ({}); every name in a title is shortened", e)
     names = {
         r["jurisdiction_id"]: r["display_name"] or ""
         for r in await conn.fetch(NAMES_SQL, jurisdiction_ids)
@@ -226,4 +273,4 @@ async def load_place_weeks(
         }
     except Exception:  # noqa: BLE001 — place_nickname may be missing on an older serving DB
         nicknames = {}
-    return place_weeks(editions, lines, names, today=today, nicknames=nicknames)
+    return place_weeks(editions, lines, names, today=today, nicknames=nicknames, officials=officials)

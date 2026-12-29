@@ -24,6 +24,7 @@ def _row(
     public_amount: float | None = None,
     subject_key: str | None = None,
     title: str | None = None,
+    statement: str | None = None,
     jurisdiction_id: str = "tuscaloosa_0177256",
 ) -> dict[str, Any]:
     return {
@@ -36,6 +37,9 @@ def _row(
         "votes_no": 0,
         "total_votes": 8,
         "jurisdiction_id": jurisdiction_id,
+        "jurisdiction_name": "Tuscaloosa",
+        "state_code": "AL",
+        "decision_statement": statement,
         "subject_key": subject_key,
         # #4485: the decision's largest public money item; None when it has none (developer / private money only).
         "public_spend_amount": (amount if public_amount is None else public_amount) if is_public_spend else None,
@@ -256,3 +260,20 @@ def test_proposals_scenarios_and_requests_are_not_approved_items() -> None:
     for text in ("Contract award for wastewater plant expansion", "2026 general fund budget"):
         assert not item.search(text.lower()), text
     assert money_flow._NOT_APPROVED_ITEM_RE in money_flow._SPENDING_SQL
+
+
+def test_a_title_goes_through_the_privacy_filter_before_it_is_cut(monkeypatch) -> None:
+    """#5551; the name and the address are made up. The chart's label is cut to 40 letters."""
+
+    async def loaded() -> None:
+        return None
+
+    monkeypatch.setattr(money_flow, "ensure_officials", loaded)
+    lens = _lens([
+        _row(decision_id="d1", amount=100.0, outcome="Approved",
+             title="Settlement for the house of Dana Quillfeather at 4127 Elmwood approved",
+             statement="The council approved a settlement for the home at 4127 Elmwood Drive.")
+    ])
+    said = lens.model_dump_json()
+    assert "Quillfeather" not in said and "Elmwood" not in said and "4127" not in said
+    assert lens.links[0].meta.title == "Settlement for the house of Dana Q. at (address removed) approved"

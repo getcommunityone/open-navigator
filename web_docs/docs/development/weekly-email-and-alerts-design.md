@@ -58,7 +58,8 @@ out: the owner steps below come first.
    *Update (owner, 2026-12-17, #4340):* no page asks for a street address any more. The lookup takes the device's location
    or a ZIP code, and only a location answer offers to follow the neighborhood.
 8. **Nothing new is written.** The email shows the same served fields as the web edition (#3555): the top decision's
-   title word for word, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its record.
+   title as its own page shows it, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its
+   record. Titles go through the site's privacy filter before they are sent (#5551).
    No AI text, no transcript passages, no speaker names.
 9. **No email in a quiet week.** The weekly email goes only when at least one of the reader's places has a meeting, a
    decision or a coming-up item that week, or the reader has a topic alert. Places with nothing that week get one

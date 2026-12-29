@@ -16,7 +16,8 @@ Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` (Decisio
   Monday email; ``daily``, an email of their own). The job that sends them sets ``email_send_id`` in the same
   transaction as the send, so a match goes out once.
 * **Nothing new is written.** Each alert line is the item's own title (else its board, else what the link is), the
-  government, the date and the link, all copied from the ``topic_upcoming`` row. No matched passage, no AI text.
+  government, the date and the link, all copied from the ``topic_upcoming`` row; the title goes through the site's privacy
+  filter first (#5551). No matched passage, no AI text.
 
 The readers, follows and matches live in the API database (``API_DATABASE_URL``); ``topic_upcoming`` and topic names
 live in the serving database (``EDITIONS_DATABASE_URL``, the same database the editions are read from). Logs hold counts
@@ -33,6 +34,9 @@ from typing import Any
 
 import asyncpg
 from loguru import logger
+
+from core_lib.privacy import is_school_board
+from core_lib.privacy.served import NO_OFFICIALS, Officials, load_officials, redact_text
 
 #: The match bases that alert (Decision 6). Everything else is a guess or someone else's event.
 ALERT_BASES: tuple[str, ...] = ("agenda_text", "official_notice")
@@ -394,7 +398,27 @@ async def load_details(serving: Any, upcoming_ids: Iterable[str]) -> dict[str, A
             rows = await serving.fetch(DETAILS_PLAIN_SQL, ids, list(ALERT_BASES))
         except asyncpg.UndefinedTableError:
             return {}
-    return {r["topic_upcoming_id"]: r for r in rows}
+    return {r["topic_upcoming_id"]: r for r in await _served_titles(serving, rows)}
+
+
+async def _served_titles(serving: Any, rows: Iterable[Any]) -> list[Any]:
+    """The rows with each title as the site shows it (#5551): a private name shortened, a home address removed, for the
+    email, the text and the bell alike. The officials are read only when a title would change, which is rare."""
+
+    def served(row: Any, officials: Officials) -> str | None:
+        place = row["jurisdiction_name"]
+        school = is_school_board(place, row["body_name"])
+        return redact_text(row["title"], row["state_code"], place, school, officials=officials)
+
+    rows = list(rows)
+    if all(served(r, NO_OFFICIALS) == r["title"] for r in rows):
+        return rows
+    officials = NO_OFFICIALS
+    try:
+        officials = await load_officials(serving)
+    except Exception as e:  # noqa: BLE001 - more names are shortened, never fewer
+        logger.warning("topic alerts: officials not loaded ({}); every name in a title is shortened", e)
+    return [{**dict(r), "title": served(r, officials)} for r in rows]
 
 
 async def load_names(serving: Any, slugs: Iterable[str]) -> dict[str, str]:

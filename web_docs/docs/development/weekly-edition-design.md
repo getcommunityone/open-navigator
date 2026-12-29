@@ -202,7 +202,7 @@ with a recorded meeting get an edition; from the launch week on, every week does
 | `section` | text | `decisions`, `meetings`, `topics`, `next_week` or `analysed_since` (CHECK) |
 | `rank_in_section` | integer | display order |
 | `from_jurisdiction_id` | text | FK to `jurisdictions`: the government the line is about (differs from the edition's place in a county roll-up) |
-| `title` | text | copied from the source record |
+| `title` | text | copied from the source record; the API filters private names and home addresses when it serves it (#5551) |
 | `summary` | text | copied from the source record; null when the record has none |
 | `source_kind` | text | `decision`, `meeting`, `topic` or `upcoming` (CHECK) |
 | `source_id` | text | the source record's key |
@@ -353,7 +353,7 @@ page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens wi
 | Part | What it shows |
 |---|---|
 | Masthead | "[Place] · week of [dates]", for the latest edition with recorded meetings (the newest edition that isn't quiet); for example "Tuscaloosa, Alabama · week of 7–13 December 2026" |
-| Headline | the top decision's title, word for word; with no decision, the plain count ("4 meetings recorded") |
+| Headline | the top decision's title, as its own page shows it (private names shortened, home addresses removed, #5551); with no decision, the plain count ("4 meetings recorded") |
 | Decisions made | up to 3 decision titles, each linked to its meeting |
 | Meetings held | up to 3 meeting titles with their dates, each linked to the recording |
 | Coming up | up to 3 agenda titles with their dates, from the newest edition's next week (that is, this week), only items not yet past; each linked to the agenda |

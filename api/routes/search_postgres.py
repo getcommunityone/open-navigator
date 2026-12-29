@@ -3515,10 +3515,17 @@ async def search_bills_pg(
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
 
+            # "Rezoning at <address>" is meeting text: filtered as on its own page (#5551), before it is cut to fit.
+            from api.privacy_redaction import ensure_officials, redact_text
+            from core_lib.privacy import is_school_board
+
+            await ensure_officials()
             results = []
             for row in rows:
+                place = (row['state_code'], row['jurisdiction_name'], is_school_board(row['jurisdiction_name'], row['jurisdiction_type']))
+                relevance = redact_text(row['relevance'], *place)
                 # Format title
-                bill_title = row['title'] or 'Untitled legislation'
+                bill_title = redact_text(row['title'], *place) or 'Untitled legislation'
                 number = row['official_number']
                 title = f"{number}: {bill_title}" if number else bill_title
                 if len(title) > 120:
@@ -3533,7 +3540,7 @@ async def search_bills_pg(
                 subtitle = " • ".join(p for p in (location, row['status']) if p)
 
                 # Description: the AI relevance note, else the title itself
-                description = row['relevance'] or bill_title
+                description = relevance or bill_title
                 if description and len(description) > 200:
                     description = description[:200] + "..."
 
@@ -3549,7 +3556,7 @@ async def search_bills_pg(
                         'official_number': row['official_number'],
                         'leg_type': row['leg_type'],
                         'status': row['status'],
-                        'relevance': row['relevance'],
+                        'relevance': relevance,
                         'jurisdiction': row['jurisdiction_name'],
                         'jurisdiction_type': row['jurisdiction_type'],
                         'state': row['state'],

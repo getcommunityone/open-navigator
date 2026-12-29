@@ -64,6 +64,8 @@ HANDLERS: dict[str, list[str]] = {
     "chat_meetings": ["chat_meetings"],
     "organizations": ["organization_profile"],
     "short_term_rentals": ["platform_companies"],
+    "editions": ["get_edition"],
+    "event_bills": ["get_bill_reference"],
 }
 CASES = [(m, h) for m, hs in HANDLERS.items() for h in hs]
 
