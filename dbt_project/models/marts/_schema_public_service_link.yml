@@ -17,6 +17,9 @@ models:
       contract:
         enforced: true
       tags: ['marts', 'help']
+      indexes:
+        - columns: [jurisdiction_id]
+          type: btree
     constraints:
       - type: primary_key
         columns: [public_service_link_id]
