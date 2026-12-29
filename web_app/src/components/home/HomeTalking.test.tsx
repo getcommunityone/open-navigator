@@ -53,7 +53,15 @@ describe('the banner', () => {
 
   it('gives no count beside a topic: none is held here that is sure to equal its page’s', () => {
     const list = /<ul[^>]*data-testid="home-talking-topics"[\s\S]*?<\/ul>/.exec(draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 }))![0]
-    expect(list.replace(/<[^>]+>/g, '')).not.toMatch(/\d/)
+    expect(list.split(/<[^>]*>/).join('')).not.toMatch(/\d/)
+  })
+
+  it('holds the topics’ room while the list is read, and never shows part of it', () => {
+    const html = draw(<HomeTalking topics={topics.slice(0, 1)} waiting />)
+    expect(html).toContain('data-testid="home-talking-waiting"')
+    expect(html).not.toContain('data-testid="home-talking-topics"')
+    expect(draw(<HomeTalking topics={topics} />)).not.toContain('home-talking-waiting')
+    expect(draw(<HomeTalking waiting />)).not.toContain('home-talking-waiting')
   })
 
   it('lists our topics on Home’s short page, and is one row inside the feed', () => {

@@ -29,8 +29,9 @@ export function talkingLine(m: Pick<DataCenterCommentMetrics, 'comments' | 'gove
 
 const row = 'flex h-full min-h-[48px] items-center justify-between gap-2 px-4 py-2 leading-tight text-[15px] font-semibold text-stone-900 no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700'
 
-/** `topics`: the list under the banner, on the short Home. Without it the banner is one row in the feed. */
-export default function HomeTalking({ topics }: { topics?: readonly LiveStory[] }) {
+/** `topics`: the list under the banner, on the short Home. Without it the banner is one row in the feed. `waiting`: the topic
+ *  list is still being read, so its room is held instead of showing part of it. */
+export default function HomeTalking({ topics, waiting = false }: { topics?: readonly LiveStory[]; waiting?: boolean }) {
   const q = useQuery(commentMetricsQuery(null))
   const Title = topics ? 'h2' : 'h3'
   const inside = (
@@ -39,7 +40,7 @@ export default function HomeTalking({ topics }: { topics?: readonly LiveStory[] 
       <span className="min-w-0 flex-1">
         <Title className="m-0 font-display text-lg font-bold leading-tight text-[#115e59] min-[900px]:text-xl">What people are talking about</Title>
         {/* Its room is held while the count loads, so nothing under it moves. */}
-        <span className="block min-h-[20px] text-sm text-stone-700" data-testid="talking-line">{q.isPending ? '' : talkingLine(q.data)}</span>
+        <span className="block min-h-[40px] text-sm text-stone-700 min-[480px]:min-h-[20px]" data-testid="talking-line">{q.isPending ? '' : talkingLine(q.data)}</span>
       </span>
       <ChevronRight size={20} className="flex-none text-[#0f766e]" aria-hidden="true" />
     </>
@@ -48,7 +49,8 @@ export default function HomeTalking({ topics }: { topics?: readonly LiveStory[] 
   return (
     <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white" data-testid="home-talking">
       <Link to={SAY_PATH} className={banner}>{inside}</Link>
-      {topics && topics.length > 0 && (
+      {topics && waiting && <div className="min-h-[105px] border-t border-stone-200 min-[640px]:min-h-[49px]" aria-hidden="true" data-testid="home-talking-waiting" />}
+      {topics && !waiting && topics.length > 0 && (
         // Each cell draws its own line, so a last row that isn't full has no grey block.
         <ul className="grid list-none grid-cols-2 gap-px border-t border-stone-200 p-0 min-[640px]:grid-cols-3" aria-label="Topics" data-testid="home-talking-topics">
           {topics.map((t) => (

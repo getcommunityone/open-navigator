@@ -21,7 +21,7 @@ function draw(props: Partial<Parameters<typeof WeeklyBox>[0]> = {}, { available 
     <QueryClientProvider client={qc}><MemoryRouter><WeeklyBox town={town} placeId={town.id} {...props} /></MemoryRouter></QueryClientProvider>,
   )
 }
-const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''))
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]!.split(/<[^>]*>/).join(''))
 const signIn = () => {
   auth.isAuthenticated = true
   auth.user = { email: 'reader@example.org' }
@@ -70,10 +70,10 @@ describe('the weekly email beside the feed', () => {
   it('signed in says on or off and the address it goes to, with one button to change it', () => {
     signIn()
     const off = draw({}, { on: false })
-    expect(off.replace(/<[^>]+>/g, '')).toContain('Off. Turn it on and it goes to reader@example.org. You’ll also follow Testville.')
+    expect(off.split(/<[^>]*>/).join('')).toContain('Off. Turn it on and it goes to reader@example.org. You’ll also follow Testville.')
     expect(buttons(off)).toEqual(['Turn on'])
     const on = draw({}, { on: true })
-    expect(on.replace(/<[^>]+>/g, '')).toContain('On. It goes to reader@example.org.')
+    expect(on.split(/<[^>]*>/).join('')).toContain('On. It goes to reader@example.org.')
     expect(buttons(on)).toEqual(['Turn off'])
     expect(off + on).not.toContain('<input')
   })

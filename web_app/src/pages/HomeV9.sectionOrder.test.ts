@@ -16,7 +16,7 @@ const short = page.slice(page.indexOf("{shape === 'short' ? ("), page.indexOf("{
 
 describe('Home with no town known', () => {
   it('is the picture card, what people are talking about, and a row of quiet links', () => {
-    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)} />', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
+    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
     // The whole country's decisions have no other link this reader sees, so they are in the row beside Reels and Maps.
     inOrder(short, ['<Link to="/reels"', '<Link to={DATA_EXPLORER_ENTRY}', '<Link to={NATIONAL_HREF}'])
   })

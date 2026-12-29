@@ -203,7 +203,7 @@ export default function HomeV9() {
       {shape === 'short' ? (
         <>
           <div className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4">
-            <HomeTalking topics={talkingTopics(live)} />
+            <HomeTalking topics={talkingTopics(live)} waiting={catalogPending} />
           </div>
           {/* The third is this reader's one way to the whole country: they have no town, and the header offers them no National. */}
           <nav aria-label="More to explore" className="flex flex-wrap items-center justify-center gap-x-7 px-4 pt-2" data-testid="home-quiet-links">
