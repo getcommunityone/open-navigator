@@ -15,7 +15,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 
 | Address | Page |
 |---|---|
-| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" shows the ZIP or city box and, under it, [an example of a town's page](#the-example-before-a-town-is-chosen). A place we have no page for comes back here, says so and keeps the box. |
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, [Find your town](../guides/site-navigation.md#find-your-town-on-my-town) shows one box, Use my location and, under them, [a card that opens an example](#the-example-before-a-town-is-chosen) (#5601). A place we have no page for comes back here, says so and keeps the box. |
 | `/jurisdiction/:id` | Front Page |
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
@@ -119,9 +119,11 @@ decisions, on the card Home's feed uses, and beside them what is coming up. The 
 
 ### The example before a town is chosen
 
-`/your-town` with no town shows one real town's Just decided and Coming up under the box (`SampleTown`). `GET
-/api/editions/sample` picks the town, a line says whose page it is and links to it, and nothing is shown when that town has no
-decision to show. `/money-and-talk`, which asks for a town for another reason, has no example.
+Since 29 December 2026 ([#5601](https://github.com/getcommunityone/open-navigator/issues/5601)) `/your-town` with no town shows
+one small card under the box (`SampleTown`): it names a real town and opens that town's page. `GET /api/editions/sample` picks
+the town (Tuscaloosa today), and there is no card when it names none. The town's decisions and meetings, which were on this
+page from #5542, are only on the town's own page, so they no longer read like the reader's own. `/money-and-talk`, which asks for a
+town for another reason, has no example, and a town chosen there opens on its Government tab.
 
 ## Money and talk
 
@@ -211,6 +213,6 @@ naming private people are withheld), and "Public safety events" filtered from th
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
 ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
 it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
-meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+meetings), not the generic "Find your town"; the links into it use the same words and never promise a "Budget Watch" or a
 check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

@@ -89,8 +89,8 @@ export const GUIDES: Guide[] = [
         heading: 'Find your place',
         body: (
           <p>
-            Search by ZIP code or town name. We don't need your street address. Save a town
-            and My Town opens it next time. With two or more towns the menu says My Towns, and each town’s page has a row to move between them.
+            Search by city, county or ZIP code, or use your location. We don't need your street address. Looking doesn't keep a
+            town: press Make this my town on its page and My Town opens it next time. With two or more towns the menu says My Towns, and each town’s page has a row to move between them.
           </p>
         ),
       },
