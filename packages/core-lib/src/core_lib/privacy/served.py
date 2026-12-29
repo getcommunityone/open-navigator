@@ -65,16 +65,21 @@ def build_official_index(
     return ({k: frozenset(v) for k, v in by_place.items()}, {k: frozenset(v) for k, v in by_state.items()})
 
 
-async def load_officials(conn: Any) -> Officials:
-    """The index read from the serving database (an asyncpg connection). ``body_membership`` is newer than
-    ``person_government``: without it, local officials only. Raises when ``person_government`` can't be read."""
+async def read_officials(conn: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The rows ``build_official_index`` takes, from the serving database (an asyncpg connection). ``body_membership`` is
+    newer than ``person_government``: without it, local officials only. Raises when ``person_government`` can't be read."""
     officials = [dict(r) for r in await conn.fetch(OFFICIALS_SQL)]
     try:
         members = [dict(r) for r in await conn.fetch(MEMBERS_SQL)]
     except Exception as e:  # noqa: BLE001
         logger.warning("redaction: body_membership unavailable ({}); local officials only", e)
         members = []
-    return build_official_index(officials, members)
+    return officials, members
+
+
+async def load_officials(conn: Any) -> Officials:
+    """The index, for a job with nothing else to do meanwhile. The API builds it in a thread (``api.privacy_redaction``)."""
+    return build_official_index(*await read_officials(conn))
 
 
 def officials_for(
