@@ -46,15 +46,15 @@ def _get(params: dict[str, Any]) -> dict[str, Any]:
 
 def test_a_whole_name_beats_a_name_that_only_holds_the_words() -> None:
     (place,), params = sp._jurisdiction_branches("Springfield", *NO_FILTERS)
-    assert f"THEN {sp.WHOLE_NAME_SCORE} WHEN starts_with(" in place
+    assert f"THEN {sp.WHOLE_NAME_SCORE} WHEN" in place
     assert f"THEN {sp.NAME_START_SCORE} ELSE ts_rank(" in place
     assert params[0] == "Springfield"
 
 
 def test_a_name_being_typed_matches_by_its_start_and_leaves_out_census_areas() -> None:
     (place,), params = sp._jurisdiction_branches("tusca", *NO_FILTERS, name_starts=True)
-    assert params[:3] == ["tusca", "tusc:*", "tusca:*"]
-    assert "starts_with(" in place and "is_government OR jurisdiction_type <> 'town'" in place
+    assert params[0] == "tusca" and params[1].startswith("tusc:*") and params[2] == "tusca:*"
+    assert "starts_with(" in place and f"NOT {sp._NOT_ITS_OWN_PLACE}" in place
     assert "place_nickname" not in place
 
 
@@ -76,6 +76,57 @@ def test_the_longest_word_is_looked_up(typed: str, word: str) -> None:
 
 def test_the_word_looked_up_can_never_carry_query_syntax() -> None:
     assert sp.name_start_word("a'b:*&|!(cde)") == "cde"
+
+
+@pytest.mark.parametrize("typed,word", [("Saint L", "st"), ("mt vern", "mount"), ("ft w", "fort")])
+def test_a_short_form_is_looked_up_the_way_places_are_listed(typed: str, word: str) -> None:
+    assert sp.name_start_word(typed) == word
+
+
+def test_a_name_typed_without_its_accents_is_still_looked_up() -> None:
+    assert "caño:*" in sp.name_start_prefixes("canon").split(" | ")
+    assert "cano:*" in sp.name_start_prefixes("cañon").split(" | ")
+    assert sp.name_start_prefixes("wxyz") == "wxyz:*"
+
+
+@pytest.mark.parametrize("typed,read", [
+    ("Nashville TN", ("Nashville", "TN")), ("nashville, tennessee", ("nashville", "TN")),
+    ("Port Washington", ("Port", "WA")), ("Nashville", None), ("Tennessee", None), ("", None), (None, None),
+])
+def test_a_state_typed_after_the_name(typed, read) -> None:
+    assert sp.name_and_state(typed) == read
+
+
+def test_both_readings_of_a_name_ending_in_a_state_are_looked_for() -> None:
+    """"Port Washington" is a place in New York; "Nashville TN" is the Nashville in Tennessee."""
+    (place,), params = sp._jurisdiction_branches("Nashville TN", *NO_FILTERS, name_starts=True)
+    assert params[0] == "Nashville TN" and params[3:5] == ["Nashville", "TN"]
+    assert "OR (state_code = $5 AND starts_with(" in place
+
+
+def test_a_merged_city_counts_as_its_everyday_name_and_a_county_keeps_its_hyphen() -> None:
+    """"Nashville (Metro Nashville and Davidson County)" came after five small Nashvilles, so it was never offered."""
+    (place,), _ = sp._jurisdiction_branches("Nashville", *NO_FILTERS)
+    assert f"lower({sp._EVERYDAY_NAME})" in place
+    assert "jurisdiction_type IN ('city', 'town')" in sp._EVERYDAY_NAME
+
+
+@pytest.mark.parametrize("typed,listed", [
+    ("O’Fallon", "O'Fallon"), ("canon city", "Cañon City"), ("Saint Louis", "St. Louis"), ("ft worth", "Fort Worth"),
+    ("Mt. Vernon", "Mount Vernon"), ("winston salem", "Winston-Salem"),
+])
+def test_a_name_is_compared_in_plain_letters(typed: str, listed: str) -> None:
+    """The comparison is SQL, so it is worked out here with the same tables the SQL is built from."""
+    def plain(name: str) -> str:
+        table = {ord(c): (sp._NAME_TO[i] if i < len(sp._NAME_TO) else None) for i, c in enumerate(sp._NAME_FROM)}
+        out = " " + name.lower().translate(table)
+        for short, long in sp._SHORT_FORMS.items():
+            out = out.replace(f" {short} ", f" {long} ")
+        return out
+
+    assert plain(typed) == plain(listed)
+    sql = sp._plain_name_sql("x")
+    assert sp._NAME_FROM.replace("'", "''") in sql and all(f"' {s} ', ' {t} '" in sql for s, t in sp._SHORT_FORMS.items())
 
 
 def test_a_zip_replaces_the_words_and_keeps_its_order() -> None:
@@ -262,7 +313,7 @@ def test_a_late_organization_count_is_left_out_unless_the_whole_list_came_back(m
 def _place_rows(*rows: tuple[str, str]):
     class Conn:
         async def fetch(self, sql, ids):
-            column = "display_name" if "FROM jurisdictions" in sql else "county_name"
+            column = "county_name" if "jurisdiction_county_crosswalk" in sql else "display_name"
             return [{"geoid": g, column: name} for g, name in rows if g in ids]
 
     return Conn()
@@ -274,6 +325,33 @@ def test_a_township_and_a_city_say_which_county_they_are_in() -> None:
         "0100100002": "Sample County",
         "0100001": "Other County",
     }
+
+
+def test_a_city_comes_before_the_township_around_it_and_a_town_keeps_its_own_size() -> None:
+    """Illinois has 457 cities smaller than the township of their own name: five suggestions showed only the township."""
+    duckdb = pytest.importorskip("duckdb")
+    places = [
+        ("Sample", "town", "IL", 3400, 0), ("Sample", "city", "IL", 3000, 0), ("Sample", "city", "GA", 4900, 0),
+        ("Sample", "town", "NY", 9000, 0), ("Sample", "city", "NY", 500, 0), ("Sample", "town", "KS", 700, 0),
+    ]
+    con = duckdb.connect()
+    con.execute("CREATE TABLE r (name TEXT, type TEXT, state_code TEXT, population BIGINT, area_rank INT)")
+    con.executemany("INSERT INTO r VALUES (?, ?, ?, ?, ?)", places)
+    order = con.execute(f"SELECT type, state_code FROM r ORDER BY {sp._SIZE_AMONG_NAMESAKES} DESC NULLS LAST").fetchall()
+    assert order == [("town", "NY"), ("city", "GA"), ("city", "IL"), ("town", "IL"), ("town", "KS"), ("city", "NY")]
+
+
+def test_a_city_with_more_people_than_the_county_named_for_it_is_not_put_in_that_county() -> None:
+    """The crosswalk names one county a city: New York read "City in Kings County"."""
+    asked = []
+
+    class Conn:
+        async def fetch(self, sql, *_a):
+            asked.append(sql)
+            return []
+
+    asyncio.run(sp._place_counties(Conn(), ["0100001"]))
+    assert "p.population > c.population" in asked[0]
 
 
 def test_a_place_is_still_found_when_its_county_cannot_be_read() -> None:

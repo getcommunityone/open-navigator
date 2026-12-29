@@ -2383,8 +2383,8 @@ async def unified_search(
         # that scope. Conservative — only fires on a verified city — so surnames
         # like "Jordan Washington" stay plain text. See detect_place_in_query.
         auto_detected_place = False
-        # "auburn, a" is a name still being typed: the places leg reads what follows the comma itself (#5568).
-        if q and not state and not city and not jurisdiction_id and not (name_starts and ',' in q):
+        # A name still being typed ("auburn, a", "nashville tn") is read by the places leg itself (#5568).
+        if q and not state and not city and not jurisdiction_id and not name_starts:
             residual_q, detected_state, detected_city = await search_postgres.detect_place_in_query(q)
             if detected_state and detected_city:
                 state = detected_state

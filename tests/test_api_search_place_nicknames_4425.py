@@ -22,7 +22,7 @@ def test_words_also_match_a_nickname_when_the_table_is_served() -> None:
     assert "unnest(pn.nicknames) nick" in place
     assert "jurisdiction_id = ANY(ARRAY(SELECT pn.jurisdiction_id FROM place_nickname pn" in place
     assert "GREATEST(" in place and "as matched_nickname" in place
-    assert params[:2] == ["magic city", "AL"]
+    assert params[0] == "magic city" and params[-1] == "AL"
 
 
 def test_without_the_table_places_match_by_name_only() -> None:
