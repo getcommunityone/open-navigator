@@ -103,6 +103,24 @@ export function NearHomeResult({ data }: { data: NearHome }) {
             {census} <span className="text-sm text-gray-600">Full block code: {data.block_geoid}. We don’t save it.</span>
           </p>
         )}
+        {data.scope !== 'zip' && (data.block_geoid || data.block_group_geoid) && (
+          <p className="mt-2">
+            <Link
+              to="/reels"
+              state={{
+                nearBlock: {
+                  block: data.block_geoid ?? undefined,
+                  blockGroup: data.block_geoid ? undefined : (data.block_group_geoid ?? undefined),
+                  place: town?.jurisdiction_id ?? undefined,
+                  placeName: town?.name ?? undefined,
+                },
+              }}
+              className={linkStyle}
+            >
+              {data.block_geoid ? 'Watch Reels near your block' : 'Watch Reels for your neighborhood'}
+            </Link>
+          </p>
+        )}
         {town && (
           <p className="mt-2 text-gray-700">
             {town.name} makes the local decisions here.{' '}
