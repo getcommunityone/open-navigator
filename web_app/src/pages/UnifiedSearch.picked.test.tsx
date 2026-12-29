@@ -28,7 +28,7 @@ function page(at: string, answers: Record<string, unknown> = {}) {
   }
   const html = draw()
   const tabs = /data-testid="search-result-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
-  return { html, chips: [...tabs.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').trim()) }
+  return { html, chips: [...tabs.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1].split(/<[^>]*>/).join(' ').trim()) }
 }
 
 const list = (kind: string, total: number) => ({

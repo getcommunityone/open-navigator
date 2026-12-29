@@ -17,7 +17,7 @@ const draw = (node: ReactNode) =>
       <MemoryRouter>{node}</MemoryRouter>
     </QueryClientProvider>,
   )
-const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'")
+const plain = (html: string) => html.split(/<[^>]*>/).join('').replace(/&#x27;/g, "'")
 
 const town: RowResult = {
   title: 'Testville',
