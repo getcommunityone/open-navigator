@@ -91,7 +91,8 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
 
 - **Which towns:** the town kept with the account, then the places the person follows (oldest first), then the active
   town if it is neither. Each counts once. A town here is a city, a town or a county: a followed school district or state
-  isn't one. The rule is `myTowns()` in `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
+  isn't one (`GET /api/follows` says which kind each place is, in `place_type`). The rule is `myTowns()` in
+  `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
 - **The menu** says **My Town**, and **My Towns** with two or more, in the tabs, the phone bar and the account menu. It
   opens the reader's own town, from every page. A reader who has chosen no town stays on the town the page is about.
 - **The row** (`MyTownsRow`) is over every town page and weekly edition once there are two towns. Pressing one opens it on
@@ -101,7 +102,11 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
   town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
   no email.
 - **The picker** lists the same towns first, under **My towns**. Saved places follow, without repeating them.
-- Signed out, or with one town, there is no row, and nothing more is asked of the server.
+- **What is asked of the server:** signed out, nothing. Signed in, the header reads the person's follows
+  (`GET /api/follows`) once for the visit, to know how many towns there are. Pressing a town reads that town's record
+  once, for its county.
+- **Two towns with one name in one state** are told apart by their record ids. The account keeps the town's name only, so
+  the id stays in the browser that picked it (`account_town_id`). On another computer such a town opens by its name.
 
 ## Your town, right after sign-in
 
@@ -274,7 +279,8 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
 - **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
   town, Share and **Not for me**.
 - **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it
-  reads **My towns**. **National** plays the newest meetings everywhere.
+  reads **My towns**. A followed school district's clips play too, though it isn't counted as a town. **National** plays the
+  newest meetings everywhere.
 - Following a town from a clip turns on its weekly email. The card says so.
 
 ## Saved decisions, from the header
