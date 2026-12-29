@@ -132,6 +132,8 @@ OFFICE_TITLES = frozenset(
     attorney officer sergeant captain detective deputy trustee gov sen
     """.split()
 )
+# A title before a name ("Sen. Jane Doe") and a surname after one ("Maria Sen") (#5570).
+_TITLES_THAT_ARE_SURNAMES = frozenset({"sen"})
 _TWO_WORD_OFFICES = ("council member", "vice mayor", "vice chair", "board member", "city manager", "city attorney",
                      "city clerk", "county judge", "state senator", "state representative", "attorney general",
                      "police chief", "fire chief", "mayor pro")
@@ -179,8 +181,9 @@ _NOT_SURNAMES = frozenset(
 _BEFORE_A_PLACE = frozenset("camp fort ft lake mount mt point port saint san santa st".split())
 # Said for short, on a roster in full: "Bill Doe" is the council's William Doe.
 _SHORT_FOR = {
-    "art": ("arthur",), "bill": ("william",), "ed": ("edgar", "edmund", "edward", "edwin"), "fred": ("alfred", "frederick"),
-    "kelly": ("kelley",), "penny": ("penelope",), "ray": ("raymond",), "rich": ("richard",), "rose": ("rosemary",),
+    "art": ("arthur",), "bill": ("william",), "billy": ("william",), "ed": ("edgar", "edmund", "edward", "edwin"),
+    "fred": ("alfred", "frederick"), "kelly": ("kelley",), "penny": ("penelope",), "ray": ("raymond",), "rich": ("richard",),
+    "rose": ("rosemary",), "sally": ("sarah",), "ted": ("edward", "theodore"), "wally": ("wallace", "walter"),
 }
 _BEFORE_A_MONTH = frozenset("during each early every in last late mid next since the this through thru until".split())
 # Pairs that look like a person and are not: real towns whose first word is a first name (from ``public.jurisdictions``), a few
@@ -650,15 +653,17 @@ class NameRedactor:
             cs, ce = starts[k], starts[k] + len(t)
             pieces: list[str] = []
             cur = cs
+            touched = False
             for s, e, new in edits:
                 if e <= cs or s >= ce:
                     continue
+                touched = True  # the end of a name alone counts: "John" | "Doe of Elm Street" (#5570)
                 if s >= cs:
                     pieces.append(plain[cur:s])
                     pieces.append(new)
                 cur = max(cur, min(e, ce))
             pieces.append(plain[cur:ce])
-            out.append("".join(pieces).strip() if len(pieces) > 1 else t)
+            out.append("".join(pieces).strip() if touched else t)
         return out
 
     def removed_addresses(self, text: Optional[str]) -> list[str]:
@@ -764,7 +769,7 @@ class NameRedactor:
                 # A title after the cue: an office keeps the name; a courtesy title was handled above.
                 if toks[i].low.rstrip(".") in COURTESY_TITLES:
                     continue
-                if toks[i].low in OFFICE_TITLES or _two_word_office(toks, i):
+                if self._title_at(plain, toks, i) or _two_word_office(toks, i):
                     span = self._span(plain, toks, i + (2 if _two_word_office(toks, i) else 1), strong=True)
                     if span:
                         taken.update(range(span[0], span[1] + 1))
@@ -800,12 +805,53 @@ class NameRedactor:
         self, plain: str, toks: list[_Tok], span: tuple[int, int], officials: frozenset[str], taken: set[int]
     ) -> None:
         """Free the words after the first of a phrase that was kept, so a name inside it is still found: "Grant Maria Doe
-        Permit" isn't a person's name, and "Maria Doe" is (#5570). Only when the first word is easily something else than a
-        first name, and never for an official or a public figure."""
+        Permit" isn't a person's name, and "Maria Doe" is (#5570). Not when the phrase starts with a plain first name ("Jane
+        Mary Doe Medal"), and never for an official or a public figure."""
         a, b = span
-        if b > a and (toks[a].low in AMBIGUOUS_GIVEN or _WORD_ENDING.search(toks[a].low)):
-            if not self._public_person(plain, toks, a, b, officials):
-                taken.difference_update(range(a + 1, b + 1))
+        low = toks[a].low
+        plain_first_name = low in self.given and low not in AMBIGUOUS_GIVEN and not _WORD_ENDING.search(low)
+        if b > a and not plain_first_name and not self._public_person(plain, toks, a, b, officials):
+            taken.difference_update(range(a + 1, b + 1))
+
+    @staticmethod
+    def _title_at(plain: str, toks: list[_Tok], k: int) -> bool:
+        """Whether token ``k`` is an office's title. "Sen" is one in "Sen. Jane Doe", and a surname in "Maria Sen"."""
+        if toks[k].low not in OFFICE_TITLES:
+            return False
+        if toks[k].low not in _TITLES_THAT_ARE_SURNAMES:
+            return True
+        after = toks[k + 1] if k + 1 < len(toks) else None
+        if not after or plain[toks[k].end:after.start].strip() not in ("", ".") or after.low in STOPWORDS:
+            return False  # "my name is Sen, Maria Sen", "my name is Sen and"
+        if not k:
+            return True
+        before = toks[k - 1]
+        if plain[before.end:toks[k].start].strip() not in ("", ".") or not _is_cap(before.text):
+            return True
+        return is_ordinary(before.low) and before.low not in _NAMES_THAT_ARE_WORDS and before.low not in COURTESY_TITLES
+
+    def _another_person(self, plain: str, toks: list[_Tok], k: int) -> bool:
+        """Whether someone else's name starts at token ``k``, right after a name: "Maria Doe John Q. Smith is next", as
+        captions and lists run people together (#5570). Not when the capitals end in an entity's name."""
+        if k >= len(toks) or toks[k].low not in self.given or toks[k].low in AMBIGUOUS_GIVEN or not _is_cap(toks[k].text):
+            return False
+        n, last = k + 1, None
+        while n < len(toks) and plain[toks[n - 1].end:toks[n].start].strip() in ("", "."):
+            initial = len(toks[n].text) == 1
+            if not _is_cap(toks[n].text) or (toks[n].low in STOPWORDS and not initial) or _is_entity(toks[n].low):
+                break
+            if not initial and last is None:
+                last = n
+            if "\n" in plain[toks[n].end:toks[n].end + 1]:
+                n += 1
+                break
+            n += 1
+        if last is None or last > k + 2 or not _nameish(toks[last].low):
+            return False
+        low = _possessive(toks[last].low)[0]
+        if (is_ordinary(low) and last == k + 1) or low in _THING_WORDS | RESULT_WORDS | _NOT_SURNAMES:
+            return False  # "Jane A. Hills" is a person, and "Luke Doe Fletcher Operator License": Fletcher is nobody's first name here
+        return n >= len(toks) or not (_is_cap(toks[n].text) and _is_entity(toks[n].low))
 
     @staticmethod
     def _saint(plain: str, toks: list[_Tok], k: int) -> bool:
@@ -830,7 +876,10 @@ class NameRedactor:
         if last.text.isupper() and len(last.text) > 1 and (not toks[i].text.isupper() or len(last.text) < 3):
             return False  # "Mark HB 12", "HOPE VI"
         if i and toks[i - 1].low in _BEFORE_A_PLACE and _is_cap(toks[i - 1].text):
-            return False  # "Lake Ray Hubbard"
+            # "Lake Ray Hubbard", and not "Paving on Elm St. Mark Doe objected"
+            street = i > 1 and toks[i - 1].low == "st" and _is_cap(toks[i - 2].text) and toks[i - 2].low not in STOPWORDS
+            if not (street and not plain[toks[i - 2].end:toks[i - 1].start].strip()):
+                return False
         # "Motion to Grant Maria Doe a variance"
         if toks[i].low == "grant" and last.low in self.given and i + 2 < len(toks) and _is_cap(toks[i + 2].text):
             if plain[last.end:toks[i + 2].start].strip() in ("", "."):
@@ -865,7 +914,8 @@ class NameRedactor:
         if any(toks[k].low in _THING_WORDS | RESULT_WORDS or _is_entity(toks[k].low) for k in range(a, b + 1)):
             return
         if b > a:
-            self._shorten(plain, toks, span, officials, edits, taken, school=school, person=True)
+            if not self._shorten(plain, toks, span, officials, edits, taken, school=school, person=True):
+                self._look_again(plain, toks, span, officials, taken)
             return
         # "Michael Long": a surname no other rule takes, because it is a very common word.
         k = a + 2 if a + 2 < len(toks) and len(toks[a + 1].text) == 1 else a + 1  # "Michael J. Long"
@@ -925,6 +975,8 @@ class NameRedactor:
             if low in _SUFFIXES:
                 j += 1
                 continue
+            if j > i and "\n" in gap and self._another_person(plain, toks, j + 1):
+                break
             if j == i and self._saint(plain, toks, j + 1):
                 j += 2
                 break
@@ -949,6 +1001,8 @@ class NameRedactor:
             j += 1
         if j - i == 2 and self._fourth_name(plain, toks, i, j, officials):
             j += 1
+        elif j - i == 2 and toks[j - 1].low not in self.given and len(toks[j - 1].text) > 1 and self._another_person(plain, toks, j):
+            j -= 1  # "Maria Doe John Q. Smith is next"
         # Drop trailing generational suffixes from the span.
         while j > i and toks[j].low.rstrip(".") in _SUFFIXES:
             j -= 1
@@ -1076,7 +1130,7 @@ class NameRedactor:
         if courtesy and len(words) == 1 and any(o.split(" ")[-1] == words[0] for o in officials):
             return True
         # An office title right before the name: a public role.
-        if a >= 1 and (toks[a - 1].low in OFFICE_TITLES or (a >= 2 and _two_word_office(toks, a - 2))):
+        if a >= 1 and (self._title_at(plain, toks, a - 1) or (a >= 2 and _two_word_office(toks, a - 2))):
             gap = plain[toks[a - 1].end:toks[a].start]
             if gap.strip() in ("", "."):
                 return True
@@ -1093,7 +1147,8 @@ class NameRedactor:
         words = [toks[k].low for k in range(a, b + 1) if toks[k].low.rstrip(".") not in _SUFFIXES]
         words[-1] = _possessive(words[-1])[0]
         person = person or courtesy or bool(
-            _SAID_TO_BE_A_PERSON.match(plain, toks[b].end) or (a and toks[a - 1].low in _WHO_THEY_ARE)
+            _SAID_TO_BE_A_PERSON.match(plain, toks[b].end)
+            or (a and toks[a - 1].low in _WHO_THEY_ARE and not _SENTENCE_END.search(plain[toks[a - 1].end:toks[a].start + 1]))
         )
         # An entity's name ("John Smith Park", "Cheyenne Senior Center"), or a Title Case phrase that carries on past
         # the name ("Crawford Prevention Programs"): the next word is capitalised too.
@@ -1117,7 +1172,7 @@ class NameRedactor:
             # "Del Valle Drive-Thru Appeal": what comes before the result is a thing, so the name isn't a person's.
             matter = words[-1] not in _THING_WORDS and self._matter_at(plain, toks, nb, words=len(words))
             if gap.strip() == "" and not (matter and self._starts_alone(plain, toks, a)):
-                return True
+                return b == a or not self._another_person(plain, toks, nb)
         return False
 
     def _shorten(
@@ -1178,7 +1233,7 @@ def _nameish(low: str) -> bool:
         bool(re.fullmatch(r"[a-z][a-z'\-]*", w))
         and w not in STOPWORDS
         and w not in ROLE_WORDS
-        and w not in OFFICE_TITLES
+        and w not in OFFICE_TITLES - _TITLES_THAT_ARE_SURNAMES
         and w not in COURTESY_TITLES
         and (w in _NAMES_WITH_THAT_ENDING or not (_WORD_ENDING.search(w) and is_ordinary(w)))
     )

@@ -240,3 +240,71 @@ def test_the_list_is_built_only_from_a_database_on_this_machine(url: str) -> Non
     with pytest.raises(SystemExit):
         check_local(url)
     check_local("postgresql://u:p@localhost:5433/x")
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("Maria Sen asked about parking.", "Maria S. asked about parking."),
+        ("Mr. Sen asked about parking.", "Mr. S. asked about parking."),
+        ("I thank Maria Sen. John Quenby is next.", "I thank Maria S. John Q. is next."),
+        ("The council heard Sen. Maria Quenby speak.", "The council heard Sen. Maria Quenby speak."),
+        ("The council heard State Sen. Maria Quenby speak.", "The council heard State Sen. Maria Quenby speak."),
+    ],
+)
+def test_sen_is_a_surname_too_and_a_title_only_before_a_name(text: str, want: str) -> None:
+    assert REDACT(text) == want
+
+
+def test_sen_alone_after_a_cue_is_a_surname_at_a_school_board() -> None:
+    assert REDACT("my name is Sen, Ann Sen", school=True) == "my name is [name], [name]"
+    assert REDACT("my name is Sen and I live here", school=True) == "my name is [name] and I live here"
+
+
+@pytest.mark.parametrize("last", ["Fleming", "Harding", "Reilly", "Quenby"])
+def test_people_named_one_after_another_are_each_shortened(last: str) -> None:
+    initial = f"{last[0]}."
+    assert REDACT(f"Speakers\nMaria {last}\nJohn Quenby\n") == f"Speakers\nMaria {initial}\nJohn Q.\n"
+    assert REDACT(f"Speakers\nMaria Rose\nJohn Quenby\nAnn {last}\n") == f"Speakers\nMaria R.\nJohn Q.\nAnn {initial}\n"
+    assert REDACT(f"Thanks Maria {last} John Q. Quenby is next") == f"Thanks Maria {initial} John Q. is next"
+    assert REDACT(f"Thanks Maria {last} John Quenby Ann Delgado spoke") == f"Thanks Maria {initial} John Q. Ann D. spoke"
+    assert REDACT(f"Speakers:\nMaria {last}\nJohn Q. Quenby\nwere heard", school=True) == (
+        "Speakers:\n[name]\n[name]\nwere heard"
+    )
+
+
+def test_a_surname_that_is_a_word_is_read_after_a_middle_initial_on_its_own_line() -> None:
+    assert REDACT("Speakers\nMaria Fleming\nJane A. Hills\n") == "Speakers\nMaria F.\nJane H.\n"
+
+
+def test_a_name_broken_over_two_lines_is_still_one_name() -> None:
+    assert REDACT("The council thanked Maria\nQuenby for her work.") == "The council thanked Maria Q. for her work."
+    assert "Delgado" not in (REDACT("The council thanked Maria Elena\nDelgado for her work.") or "")
+
+
+@pytest.mark.parametrize("lead", ["Petitioner", "Grant", "Appellant"])
+def test_a_name_inside_a_kept_phrase_after_a_case_number_is_found(lead: str) -> None:
+    assert REDACT(f"ZBA 12-26 {lead} Maria Quenby Fence Variance") == f"ZBA 12-26 {lead} Maria Q. Fence Variance"
+
+
+@pytest.mark.parametrize(
+    ("short", "full"),
+    [("billy", "william"), ("bill", "william"), ("ted", "theodore"), ("sally", "sarah"), ("wally", "walter"), ("ed", "edward")],
+)
+def test_an_official_said_for_short_is_kept(short: str, full: str) -> None:
+    text = f"Motion by {short.title()} Quenby to approve."
+    assert default_redactor().redact(text, official_names={f"{full} quenby"}) == text
+
+
+def test_a_full_stop_ends_the_thought() -> None:
+    assert REDACT("Paving on Elm St. Mark Quenby objected.") == "Paving on Elm St. Mark Q. objected."
+    text = "The plan reaches every resident. Holly Springs approved the budget."
+    assert REDACT(text) == text
+
+
+@pytest.mark.parametrize("school", [False, True])
+def test_the_end_of_a_name_never_stays_in_the_next_caption(school: bool) -> None:
+    cues = ["next speaker is John", "Quenby of Elm Street", "thank you"]
+    out = default_redactor().redact_segments(cues, school=school)
+    assert "Quenby" not in " ".join(out)
+    assert out[1:] == ["of Elm Street", "thank you"]

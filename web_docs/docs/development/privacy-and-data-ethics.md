@@ -108,6 +108,10 @@ first name is, and to an initial when only the surname is given. A company whose
 When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
 still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
 
+Two people named one after the other, as in captions and lists with one name a line, are read as two ("Maria Doe John Q. Smith
+is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
+over two captions is removed from both.
+
 An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
 vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
 
