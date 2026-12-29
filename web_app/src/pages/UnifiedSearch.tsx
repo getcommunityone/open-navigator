@@ -21,7 +21,7 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts } from '../lib/searchTabCounts'
-import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, openView, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
 import ListingResults from '../components/search/ListingResults'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
@@ -879,16 +879,19 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading, isPlaceholderData: countsAreOld } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, place?.countyFips, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, place?.countyFips, countyOn, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!searchEnabled) return null
       // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
       // that way with the old limit=1 call, so the tabs and their real totals are unchanged.
       // Real per-sub-type org counts for the Filters' organization-type list (#1221).
       const extra: Record<string, unknown> = selectedTypes.includes('organizations') ? { facets: 'org_type' } : {}
+      // The order of a list doesn't change how many are in it, so sorting never counts again.
+      const counted = buildSearchParams()
+      delete counted.sort
       const data = await fetchTabCounts(
         async (params) => (await api.get('/search/', { params })).data,
-        buildSearchParams(),
+        counted,
         selectedTypes,
         extra,
       )
@@ -956,20 +959,24 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     }
     return label
   }
-  // Default to the first tab, in RESULT_TABS order (Decisions first), that has results (#4567). The headline counts
-  // only the tab shown, so it always matches the list under it.
-  const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : defaultTab(availableTabKeys, tabCounts)
+  /** The counts on hand are for these very words and filters, not the last search's. */
+  const countsCurrent = !!tabCountsData && !countsAreOld
+  const countsPending = isCountsLoading || countsAreOld
   // Unless the reader picked one list, every kind shows together, a few of each (#5277; on every search since #5568).
   // Local laws are browsed, not searched by word, so they keep their own list.
+  const { tab: effectiveTab, all: isAll, early: openedEarly } = openView({
+    requested: activeTab, selectedTypes, shownKeys: availableTabKeys, counts: tabCounts, countsCurrent,
+  })
   const searchedKeys = availableTabKeys.filter((k) => k !== 'legislation')
-  const isAll = searchedKeys.length > 1 && !availableTabKeys.includes(activeTab)
+  /** The kinds on the row of chips; only the picked one until these words' counts are in. */
+  const shownTabs = openedEarly ? RESULT_TABS.filter((t) => t.key === effectiveTab) : availableTabs
   /** The one list on screen; none in the All view. */
   const listTab = isAll ? '' : effectiveTab
   // Local laws are browsed, not searched by word, so they can still be open when no word matched.
   // A type whose count didn't come back keeps its tab (#4162), so a zero total with such a type is not "nothing found".
-  const nothingFound = !isLegTab && !isCountsLoading && tabCountsData?.total_results === 0 && !hasUncountedType(selectedTypes, countTotals)
+  const nothingFound = !isLegTab && !countsPending && tabCountsData?.total_results === 0 && !hasUncountedType(selectedTypes, countTotals)
   // The reader picked a kind that has no match: say so above what did match, rather than open another list in its place.
-  const missingKind = tabCountsData && !countsAreOld && !nothingFound && !availableTabKeys.includes(activeTab)
+  const missingKind = countsCurrent && !nothingFound && !availableTabKeys.includes(activeTab)
     ? RESULT_TABS.find((t) => t.key === activeTab && selectedTypes.includes(t.key))
     : undefined
   const placesHandoff = placesHandoffMode({
@@ -991,8 +998,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }
       // Org facet → exact org total, clamped server-side to the reachable candidate
-      // cap, for the pager (#1221). No extra cost: this call only starts once the
-      // tab-counts call (same facet) has returned, so the facet is already cached.
+      // cap, for the pager (#1221).
       if (effectiveTab === 'organizations') params.facets = 'org_type'
 
       // Trace the search data-load. Low-cardinality attributes only — query
@@ -1017,13 +1023,15 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     // separate query (legResults) and the search API has no 'legislation' type.
     // The All view asks for each kind itself, a few at a time.
     enabled: !!searchEnabled && !!effectiveTab && effectiveTab !== 'legislation' && !isAll,
-    // Keep the prior tab/page on screen while the next loads, so paging and
-    // tab-switching don't blank the list to a full-page spinner.
-    placeholderData: keepPreviousData,
+    // Paging, sorting and filtering keep the rows on screen while the next ones load. New words or another kind don't:
+    // the last list's rows and total must not stand under a new name (#5568).
+    placeholderData: (previous, before) =>
+      before?.queryKey[1] === activeQuery && before?.queryKey[2] === effectiveTab ? previous : undefined,
   })
 
-  // Local laws have their own list, so the last tab's rows and numbers must not stand under its name (#4267).
-  const searchResults = isLegTab ? NO_ROWS : isAll ? tabCountsData : wordResults
+  // Local laws have their own list, so the last tab's rows and numbers must not stand under its name (#4267). While a
+  // list loads the kinds stay in place, so the one just pressed keeps the keyboard's focus.
+  const searchResults = isLegTab ? NO_ROWS : isAll ? tabCountsData : wordResults ?? (isSearching ? NO_ROWS : undefined)
 
   // When the backend parses a "<city> <state>" query into an explicit place
   // scope (e.g. typing "atlanta georgia" -> state=GA, city=Atlanta), mirror that
@@ -1921,9 +1929,15 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
     : countyOn && countyTarget ? `In ${selectedCity} and all of ${countyTarget.label}, ${stateLabel}`
     : `In ${searchScopeLabel(selectedState, selectedCity)}`
 
-  /** The one list on screen came back with nothing in it (a kind whose count never came, such as Grants). */
-  const emptyList = !isLegTab && !isAll && !!searchResults && resultListState(searchResults, effectiveTab) === 'empty' &&
+  const noRows = !isLegTab && !isAll && !!searchResults && resultListState(searchResults, effectiveTab) === 'empty' &&
     !searchResults.results?.[effectiveTab as keyof SearchResponse['results']]?.length
+  /** The list is on its way; or the picked kind has nothing, and what did match is still being counted. */
+  const listPending = isSearching || (openedEarly && noRows && countsPending)
+  /** The one list on screen came back with nothing in it (a kind whose count never came, such as Grants). */
+  const emptyList = noRows && !listPending
+  /** How many the list holds: the count beside its kind, or the list's own total until that count is in. */
+  const listTotal = (countsCurrent ? countTotals : (searchResults?.type_totals as Record<string, number | undefined> | undefined))?.[effectiveTab]
+  const showResults = !nothingFound && !(isAll && countsAreOld) && searchResults?.total_results !== undefined && !!searchResults.pagination
   const nothing = (
     <NothingFound
       q={activeQuery}
@@ -2419,7 +2433,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
         {/* Also always show when the Legislation browse tab is active (#2894). */}
         {!idle && (searchEnabled || isLegTab) && (
           <div>
-            {(isSearching || isCountsLoading || (isAll && countsAreOld)) && <PanelSkeleton what="the search results" minHeight={160} />}
+            {!showResults && (isSearching || countsPending) && <PanelSkeleton what="the search results" minHeight={160} />}
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
@@ -2431,29 +2445,30 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             {nothingFound && nothing}
 
             {/* #646: a link to the Places browser the person chooses (never a redirect). */}
-            {!isCountsLoading && placesHandoff && (
+            {!countsPending && placesHandoff && (
               <PlacesHandoff mode={placesHandoff} q={activeQuery} state={selectedState} />
             )}
 
-            {!nothingFound && !(isAll && countsAreOld) && searchResults && searchResults.total_results !== undefined && searchResults.pagination && (
+            {showResults && searchResults && (
               <>
                 {/* Results Summary — headline is the ACTIVE tab's own count,
                     named for what it counts, never a sum across types, which
                     counts one meeting twice (#4567); the sub-line describes the
                     active tab's current page (pagination is per-tab). */}
                 <div className={isAll && !section ? undefined : 'mb-4'}>
-                  {tabCountsData && !emptyList && (
+                  {(tabCountsData || openedEarly) && !emptyList && (
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div>
-                  {/* `/search` names the words in its title; a page's own search section names them here. */}
-                  {(!isAll || section) && <h2 className="text-xl font-semibold text-gray-900">
+                  {/* `/search` names the words in its title; a page's own search section names them here. All keeps the
+                      heading for a screen reader, because its cards' headings are h3s. */}
+                  <h2 className={isAll && !section ? 'sr-only' : 'text-xl font-semibold text-gray-900'}>
                     {isAll ? 'Results' : totalLabel(
-                      countTotals?.[effectiveTab] ?? searchResults.total_results,
-                      typeof countTotals?.[effectiveTab] !== 'number',
+                      listTotal ?? searchResults.total_results,
+                      typeof listTotal !== 'number' || (listPending && listTotal === 0),
                       tabNoun(effectiveTab),
                     )}
                     {section && searchedWords ? ` for ${quoted(searchedWords)}` : ''}
-                  </h2>}
+                  </h2>
                   <SpellingCorrection
                     correctedQuery={searchResults.corrected_query}
                     correctedFrom={searchResults.corrected_from}
@@ -2669,18 +2684,20 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
                   )
                 })()}
                 <div>
-                {availableTabs.length > 1 && (
+                {(openedEarly || availableTabs.length > 1) && (
                   <SearchKindTabs
-                    tabs={[...(searchedKeys.length > 1 ? [{ key: 'all', label: 'All' }] : []), ...inAllOrder(availableTabs, (t) => t.key)]
+                    tabs={[...(openedEarly || searchedKeys.length > 1 ? [{ key: 'all', label: 'All' }] : []), ...inAllOrder(shownTabs, (t) => t.key)]
                       .map(({ key, label }) => ({
                         key,
                         label: tabLabel(key, label),
-                        count: key in tabCounts ? formatTabCount(tabCounts[key]) : undefined,
+                        // The last search's counts are not this one's: no number until these are in.
+                        count: countsCurrent && key in tabCounts ? formatTabCount(tabCounts[key]) : undefined,
                       }))}
                     activeKey={isAll ? 'all' : effectiveTab}
                     onSelect={(key) => selectTab(key === 'all' ? null : key)}
                   />
                 )}
+                {listPending && <PanelSkeleton what="the search results" minHeight={160} />}
                 {missingKind && (
                   <p role="status" className="mb-4 text-gray-700" data-testid="search-kind-missing">
                     No {tabNoun(missingKind.key)[1]} matched{searchedWords ? ` ${quoted(searchedWords)}` : ''}. Here is what did.
