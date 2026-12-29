@@ -13,6 +13,9 @@ reading is the same SQL fragment its ``public_<reading>_meetings`` count uses (`
 
 Each row is the meeting's place and date, and its title where the record has one. Newest meeting first. Nothing is
 estimated: a missing title or date is null. Counting a bar is not a trend (CLAUDE.md, Trends Are Shares).
+
+The lean marts hold no title. It comes from ``topic_transcript_link`` (``meeting_title_sql``), which every meeting tagged
+with a topic has a row in, and a person's name in one is shortened as everywhere else (#5585).
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api import topic_readings as readings
+from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import (
     DATA_CENTERS_TOPIC_ID,
@@ -52,6 +56,15 @@ V1_READING_SQL: dict[str, str] = {
     "split": PUBLIC_SPLIT_SQL,
     "silent": PUBLIC_SILENT_SQL,
 }
+
+
+def meeting_title_sql(video_id: str) -> str:
+    """The recording's title for a column holding a video id, or null. One recording has one title, whichever topic's
+    row it is read from."""
+    return (
+        "(SELECT x.event_title FROM topic_transcript_link x "
+        f"WHERE x.video_id = {video_id} AND x.event_title IS NOT NULL ORDER BY x.event_title LIMIT 1)"
+    )
 
 
 class ReadingMeeting(BaseModel):
@@ -94,18 +107,18 @@ def build_v1_sql(
     where.append(LEAN_COUNTED_SQL)
     where.append(f"({V1_READING_SQL[reading]})")
     if topic_id == DATA_CENTERS_TOPIC_ID:
-        table, title, date = "data_center_meeting_lean", "NULL::text", "l.meeting_date"
+        table = "data_center_meeting_lean"
     else:
         params.append(topic_id)
         where.append(f"l.topic_id = ${len(params)}")
-        table, title, date = "topic_meeting_lean", "l.event_title", "l.event_date"
+        table = "topic_meeting_lean"
     where_sql = " AND ".join(where)
     count_sql = f"SELECT count(*)::int FROM {table} l WHERE {where_sql}"
     n = len(params)
     list_sql = (
-        f"SELECT l.video_id, {title} AS title, {date}::date AS meeting_date, l.jurisdiction_name, l.state_code "
+        f"SELECT l.video_id, {meeting_title_sql('l.video_id')} AS title, l.meeting_date, l.jurisdiction_name, l.state_code "
         f"FROM {table} l WHERE {where_sql} "
-        f"ORDER BY {date} DESC NULLS LAST, l.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
+        f"ORDER BY l.meeting_date DESC NULLS LAST, l.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
     )
     return list_sql, count_sql, params + [limit, offset]
 
@@ -130,12 +143,11 @@ def build_v4_sql(
     count_sql = f"{ctes} SELECT count(*)::int FROM v4_stance s WHERE {where_sql}"
     n = len(params)
     list_sql = (
-        f"{ctes} SELECT s.video_id, m.title, m.meeting_date, s.jurisdiction_name, s.state_code "
+        f"{ctes} SELECT s.video_id, {meeting_title_sql('s.video_id')} AS title, m.meeting_date, "
+        "s.jurisdiction_name, s.state_code "
         "FROM v4_stance s "
         "LEFT JOIN LATERAL ("
-        "SELECT max(r.meeting_date) AS meeting_date, "
-        "(SELECT t.event_title FROM topic_meeting_lean t WHERE t.video_id = s.video_id AND t.topic_id = $1 "
-        "AND t.event_title IS NOT NULL ORDER BY t.event_title LIMIT 1) AS title "
+        "SELECT max(r.meeting_date) AS meeting_date "
         "FROM proposition_meeting_reading r WHERE r.video_id = s.video_id AND r.topic_id = $1"
         ") m ON TRUE "
         f"WHERE {where_sql} "
@@ -202,14 +214,15 @@ async def topic_meetings_by_reading(
         except asyncpg.exceptions.UndefinedTableError as e:
             # Not published here yet: an empty list with total 0, as caption-facts reads the lean counts as missing.
             logger.warning("meetings-by-reading: relation not published yet ({})", e)
-            return ReadingMeetingList(
+            empty = ReadingMeetingList(
                 reading=reading, reading_source="v1", side=side, state_code=state_code, city=city_clean
             )
+            return await redact_response(empty, SNIPPET_FIELDS)
         except Exception as exc:
             logger.exception("meetings-by-reading failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Meetings by reading are unavailable right now.") from exc
-        return ReadingMeetingList(
+        listed = ReadingMeetingList(
             topic_id=topic_id,
             reading=reading,
             reading_source="v4" if choice else "v1",
@@ -220,3 +233,4 @@ async def topic_meetings_by_reading(
             total=int(total or 0),
             items=[to_item(r) for r in rows],
         )
+        return await redact_response(listed, SNIPPET_FIELDS)

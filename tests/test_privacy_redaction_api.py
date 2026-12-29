@@ -45,6 +45,8 @@ HANDLERS: dict[str, list[str]] = {
     "trending_terms": ["trending_term_evidence"],
     "topics": ["list_topic_meetings", "topic_states", "list_topic_decisions"],
     "topic_outcomes": ["topic_outcomes"],
+    "topic_counted_meetings": ["topic_counted_meetings"],
+    "topic_reading_meetings": ["topic_meetings_by_reading"],
     "topic_upcoming": ["topic_upcoming"],
     "topic_companies": ["topic_companies"],
     "topic_organizations": ["topic_organizations"],
