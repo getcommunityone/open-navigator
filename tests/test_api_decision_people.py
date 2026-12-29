@@ -136,3 +136,27 @@ def test_official_title_slug_is_medium_and_roster_match_is_high() -> None:
     idx = OfficialIndex([{"full_name": "John Faile", "title": "Councilor", "jurisdiction": "Tuscaloosa Government", "state_code": "AL"}])
     q = person_for("john_faile_councilor_tuscaloosa", jurisdiction_name="Tuscaloosa", state_code="AL", school_board=False, officials=idx)
     assert q and (q["attribution_method"], q["attribution_tier"], q["attribution_confidence"]) == ("official_roster_match", "high", 0.9)
+
+
+def test_a_resident_written_last_name_first_is_still_first_l():
+    # Some records put the last name first (#5610): the first word alone would show the whole last name. Made-up people.
+    assert who("whitfield_karen_resident_tuscaloosa") == {"name": "Karen W.", "role": None, "kind": "resident"}
+    assert who("whitfield_karen_tuscaloosa")["name"] == "Karen W."
+    assert who("whitfield_karen_ann_resident_tuscaloosa")["name"] == "Karen W."
+
+
+def test_a_resident_is_left_out_when_nothing_says_which_word_is_the_first_name():
+    assert who("qwzx_vbnmq_resident_tuscaloosa") is None
+    assert who("karen_reverend_resident_tuscaloosa") is None
+
+
+def test_an_officials_name_is_not_touched_by_the_name_order_rule():
+    assert who("whitfield_karen_councilor_tuscaloosa")["name"] == "Whitfield Karen"
+    assert who("qwzx_vbnmq_councilor_tuscaloosa")["name"] == "Qwzx Vbnmq"
+
+
+def test_the_same_resident_written_both_ways_is_listed_once():
+    cv = {"dominant_view": {"view_label": "For", "held_by": ["whitfield_karen_resident_tuscaloosa"]},
+          "counter_views": [{"view_label": "Against", "held_by": ["karen_whitfield_resident_tuscaloosa"]}]}
+    out = decision_people(cv, jurisdiction_name="Tuscaloosa", state_code="AL", school_board=False)
+    assert [p["name"] for p in out["supported_by"] + out["opposed_by"]] == ["Karen W."]

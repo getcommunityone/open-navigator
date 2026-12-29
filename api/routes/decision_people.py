@@ -12,8 +12,10 @@ show, by the privacy rules (AGENTS.md, "Privacy and data ethics"):
   reliable: the official record's title, else the slug's own title word. A title heard only as a form of address
   ("chief_sky_unknown") stays in the name ("Chief Sky") with no role.
 - **Everyone else** is "First L." with no role, and only when a first and last name are on record (one word, or an
-  honorific and a surname such as "mrs_gonzalez", may be a surname and is left out). Anyone the slug calls a student, minor or child is never shown, and no one but officials
-  is shown for a school-board decision.
+  honorific and a surname such as "mrs_gonzalez", may be a surname and is left out). Some slugs are written last name
+  first: ``core_lib.privacy.name_order`` tells which word is the first name, and a name whose order it can't tell is left
+  out (#5610). Anyone the slug calls a student, minor or child is never shown, and no one but officials is shown for a
+  school-board decision.
 - A slug with no recoverable name, or with no role and no way to tell the place from the name, is left out. Nothing is
   guessed.
 """
@@ -24,6 +26,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Iterable, Literal, Optional
 
+from core_lib.privacy.name_order import first_and_last
 from pydantic import BaseModel
 
 Kind = Literal["official", "resident"]
@@ -302,12 +305,13 @@ def person_for(
     if school_board or p.lead in HONORIFICS:
         # No one but officials at a school board; an honorific and a surname is not a first name.
         return None
-    toks = [t for t in p.name_tokens if t not in ("sr", "jr")]
-    if len(toks) < 2:
-        return None  # one word may be a surname: without a first and last name there is no "First L." to show
+    order = first_and_last(p.name_tokens)
+    if order is None:
+        return None  # one word may be a surname, and so may the first of two when nothing says which is which
+    first, last = order
     # The slug holds a private resident's full name: the evidence says only that one was recorded (AGENTS.md, Privacy).
     return {
-        "name": f"{_title([toks[0]])} {toks[-1][0].upper()}.", "role": None, "kind": "resident",
+        "name": f"{_title([first])} {last[0].upper()}.", "role": None, "kind": "resident",
         **_held_by("ai_held_by_resident", "held_by names a first and last name (resident, name shortened)"),
     }
 
@@ -418,7 +422,8 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
     - Minors/students and honorific+surname without an official title return None.
     - Private residents and unknown-role speakers keep only first name + last
       initial (``rodry_r_resident``, ``kyle_d``), or the non-name role word
-      (``resident``) when only one name token precedes the role.
+      (``resident``) when only one name token precedes the role, or when the
+      words don't say which of them is the first name (#5610).
     """
     toks = [t for t in (slug or "").strip().lower().split("_") if t]
     while toks and toks[-1].isdigit():
@@ -453,14 +458,15 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
     role_tail = "_".join(role_ph) if role_ph and role_ph[0] not in role_noise else ""
 
     if role_at is not None:
-        if len(name_toks) >= 2:
-            base = f"{name_toks[0]}_{name_toks[-1][0]}"
+        order = first_and_last(name_toks)
+        if order:
+            base = f"{order[0]}_{order[1][0]}"
             return f"{base}_{role_tail}" if role_tail else base
         return role_tail or None
 
-    if len(name_toks) >= 2:
-        return f"{name_toks[0]}_{name_toks[1][0]}"
-    return None
+    # No role word: the place's name may follow, so only the first two words are read as the person's.
+    order = first_and_last(name_toks[:2])
+    return f"{order[0]}_{order[1][0]}" if order else None
 
 
 def redact_speaker_slugs(slugs: Iterable[str]) -> list[str]:

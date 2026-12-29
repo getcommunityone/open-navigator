@@ -105,6 +105,23 @@ real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not eve
 An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
 first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
 
+**Which word is the first name (#5610, 29 December 2026).** A decision's record names its speakers by an id written from their
+name, usually first name first but not always. "First L." made from the first word of "whitfield_karen" would show the whole last
+name. `core_lib.privacy.name_order` tells the order from the two words: a stored list says how much more often each word is a first
+name than a last name (single words carried by at least 4 people, no person in it; rebuilt with
+`python -m core_lib.privacy.name_order --write`). When the words don't settle it, no name is shown. On 48,382 two-word names of
+current officials, whose order is known, it kept 95.1% as they are, left out 4.7% and turned 0.3% round by mistake. With the same names
+written last name first it turned 88.0% round, left out 10.4% and missed 1.6%.
+
+**The people inside a decision's record (#5610).** Before a decision is served, `api/decision_voices.py` shortens the residents in
+its `human_element` and `competing_views`. A resident's id keeps the first name and an initial. An official's id stays. The id says
+exactly what the resident is called, so the same name in the text ("Whitfield said") is shortened too. At a school board no
+resident's id is served.
+
+**A sensitive detail never stands beside a name (#5610).** In a decision's record, a text about health, disability, age, faith,
+immigration, orientation, a criminal record or money troubles (`core_lib.privacy.sensitive`) reads "a resident" where a private
+name stood, and a resident's story of that kind loses its id. What was said stays.
+
 When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
 still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
 

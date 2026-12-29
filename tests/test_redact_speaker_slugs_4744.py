@@ -42,3 +42,16 @@ def test_redact_speaker_slugs_filters_none():
         "rodry_r_resident",
         "john_faile_councilor_tuscaloosa",
     ]
+
+
+def test_a_slug_written_last_name_first_keeps_the_first_name_only():
+    # #5610. Made-up people.
+    assert redact_speaker_slug("whitfield_karen_resident_tuscaloosa_01125") == "karen_w_resident"
+    assert redact_speaker_slug("whitfield_karen_tuscaloosa_01125") == "karen_w"
+    assert redact_speaker_slug("whitfield_karen") == "karen_w"
+
+
+def test_a_slug_whose_name_order_is_unknown_gives_no_name():
+    assert redact_speaker_slug("qwzx_vbnmq_resident_tuscaloosa") == "resident"
+    assert redact_speaker_slug("qwzx_vbnmq_tuscaloosa") is None
+    assert redact_speaker_slug("whitfield_karen_councilor_tuscaloosa") == "whitfield_karen_councilor_tuscaloosa"
