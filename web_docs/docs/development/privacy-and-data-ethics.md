@@ -112,6 +112,20 @@ Two people named one after the other, as in captions and lists with one name a l
 is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
 over two captions is removed from both.
 
+Some surnames are common words or end a place's name (#5574). They fall in two groups, set by what a first name before each one
+turned out to be in our own headlines, agenda items and meeting summaries:
+
+- **Mostly people:** Banks, Bridges, Day, Fields, Good, Hall, Law, Little, Long, Mills, Parks, Powers, Rivers, Short, Towers and
+  Waters. "Susan Hall" becomes "Susan H." unless the words around it say it is a place: "at Colton Hall", "the Mark Hall gym",
+  "Laurel Fields Irrigation", "Susan Quenby Day".
+- **Mostly places:** Bank, Bridge, Church, Court, Fair, Field, Justice, Lake, Lane, Mill, Park, Place, Plant, Point, Post, Power,
+  River, Store, Street and Way. "Tyler Lane closure" and "Grace Church requested a permit" stay. "Mary Lane" becomes "Mary L." after
+  "my name is" or "Mrs.", before a word like "spoke" or "asked", after a case number, or in a school board's text.
+
+A person listed in bold as a resident ("**Zork Quenby** (resident)") is shortened whatever the first name is. A case number that
+isn't a zoning board's shortens only a known first name: in our text the words after those numbers are nearly always a place or a
+subject ("Case 24-10 Highland Park").
+
 An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
 vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
 
