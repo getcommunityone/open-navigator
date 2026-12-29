@@ -73,18 +73,26 @@ export function buildZipChoices(results: any[]): { label: string; loc: LocationD
   return choices
 }
 
-// Resolve a 5-digit ZIP to its distinct real place choices. Nominatim's forward
-// ZIP lookup often omits the city, but reverse-geocoding the centroid recovers
-// it — so we merge both, then dedupe in buildZipChoices.
+// Is this geocoder answer in the ZIP that was asked about? The geocoder reads the
+// digits as plain text, so an unknown ZIP matches something else (#5486: 00000 gave
+// Belleville, IL). An answer with another postcode, or none, isn't used.
+function isInZip(result: { address?: { postcode?: string } } | null, zip: string): boolean {
+  return String(result?.address?.postcode ?? '').split(/\D+/).includes(zip)
+}
+
+// Resolve a 5-digit ZIP to its distinct real place choices; [] when no geocoder
+// answer carries that postcode. Nominatim's forward ZIP lookup often omits the
+// city, but reverse-geocoding the centroid recovers it — so we merge both, then
+// dedupe in buildZipChoices.
 export async function resolveZipToChoices(zip: string): Promise<{ label: string; loc: LocationData }[]> {
   const fwd = await api.get(`/geocode/search`, { params: { q: zip, limit: 10 } })
-  const fwdResults = Array.isArray(fwd.data) ? fwd.data : [fwd.data]
+  const fwdResults = (Array.isArray(fwd.data) ? fwd.data : [fwd.data]).filter((r) => isInZip(r, zip))
   let revResults: any[] = []
   const first = fwdResults.find((r) => r?.lat && r?.lon)
   if (first) {
     try {
       const rev = await api.get(`/geocode/reverse`, { params: { lat: first.lat, lon: first.lon } })
-      revResults = Array.isArray(rev.data) ? rev.data : [rev.data]
+      revResults = (Array.isArray(rev.data) ? rev.data : [rev.data]).filter((r) => isInZip(r, zip))
     } catch {
       /* reverse is best-effort */
     }
