@@ -433,3 +433,46 @@ def test_long_captions_with_no_full_stop_stay_quick():
     # The word about a home counts only when it is near the address.
     assert ADDRESS_MASK in (redact_person_names("a carport at 41 Examplewood and " + "more words " * 60) or "")
     assert ADDRESS_MASK not in (redact_person_names("a carport was next " + "more words " * 60 + "at 41 Examplewood") or "")
+
+
+# --- #5548: every name here is made up ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,served",
+    [
+        # Four words: three given names and a surname.
+        ("License Denied for Maria Elena Rosa Quillfeather", "License Denied for Maria Q."),
+        ("The board denied a license for Maria Elena Rosa Quillfeather due to past charges.", "The board denied a license for Maria Q. due to past charges."),
+        # A name, then what happened.
+        ("John Quillfeather Settlement Authorized", "John Q. Settlement Authorized"),
+        ("Settlement Approved in Mary Quillfeather Wrongful Death Lawsuit", "Settlement Approved in Mary Q. Wrongful Death Lawsuit"),
+        ("Approve John Quillfeather Settlement", "Approve John Q. Settlement"),
+        ("Boundary Agreement with Mary Quillfeather Approved", "Boundary Agreement with Mary Q. Approved"),
+    ],
+)
+def test_a_private_name_in_a_headline_is_shortened_whatever_follows_it(text: str, served: str) -> None:
+    assert default_redactor().redact(text) == served
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A place, a program or a firm keeps its name, with a result after it or not.
+        "John Quillfeather Park Approved",
+        "John Quillfeather Memorial Center Settlement Approved",
+        "Updated Ward Mary Quillfeather Adopted",
+        "Plat for the Mary Ellen Rose Quillfeather Preserve approved",
+        "Work on the Mary Ellen Rose Quillfeather and boat launch continues",
+        "Main Street Mary Quillfeather Deferred for Further Study",
+        "Mary Quillfeather Settlement House Approved",
+    ],
+)
+def test_a_longer_name_of_a_thing_is_not_taken_for_a_person(text: str) -> None:
+    assert default_redactor().redact(text) == text
+
+
+def test_an_official_with_four_names_keeps_them() -> None:
+    who = "Maria Elena Rosa Quillfeather"
+    assert default_redactor().redact(f"{who} Appointed Chair", official_names=["maria quillfeather"]) == f"{who} Appointed Chair"
+    assert default_redactor().redact(f"Mayor {who} Approved the plan") == f"Mayor {who} Approved the plan"

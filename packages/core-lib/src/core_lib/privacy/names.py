@@ -148,6 +148,20 @@ AMBIGUOUS_GIVEN = frozenset(
 )
 
 _SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
+# What a Title Case headline may start with, right before a name: "Approve Jane Doe Settlement" (#5548).
+_HEADLINE_VERBS = frozenset(
+    "appoint appoints approve approves authorize authorizes award awards deny denies grant grants hire hires reject rejects "
+    "settle settles sue sues table tables".split()
+)
+# What a Title Case headline says happened, right after a name: "Jane Doe Settlement Authorized" is about Jane Doe, not about
+# something called that (#5548). No word here may be part of a park's, street's, company's or program's name.
+RESULT_WORDS = frozenset(
+    """
+    adopted appeal appeals appealed approval approved authorized claim claims contested continued deferred delayed denial denied
+    dismissed granted lawsuit lawsuits litigation passed postponed postpones rejected rescinded revoked settled settlement
+    settles sued sues suit tabled terminated upheld variance variances vetoed withdrawn wrongful
+    """.split()
+)
 
 STREET_SUFFIX = (
     r"(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|place|pl|circle|cir|parkway|"
@@ -677,6 +691,11 @@ class NameRedactor:
             # After a weak cue or bare given name, the surname must look like one (capitalised).
             if (need_cap or not strong or case_locked) and not _is_cap(nxt.text):
                 break
+            # "Jane Doe Settlement Authorized": the third word says what happened, it isn't her surname (#5548).
+            if j > i and self._result_at(plain, toks, j + 1) and self._starts_alone(plain, toks, i):
+                break
+            j += 1
+        if j - i == 2 and self._fourth_name(plain, toks, i, j):
             j += 1
         # Drop trailing generational suffixes from the span.
         while j > i and toks[j].low.rstrip(".") in _SUFFIXES:
@@ -685,6 +704,52 @@ class NameRedactor:
         if not strong and not after_title and j == i and not _is_cap(first.text):
             return None
         return i, j
+
+    @staticmethod
+    def _starts_alone(plain: str, toks: list[_Tok], i: int) -> bool:
+        """Whether a name could start at token ``i`` of a headline: nothing capitalised runs into it ("Flood Camera Policy")
+        and no "the" introduces it ("the Sandy Creek Park"), as they do an entity's name (#5548)."""
+        gap = plain[toks[i - 1].end:toks[i].start] if i else plain[:toks[i].start]
+        if gap.strip():
+            return gap.strip()[-1] in ",;:.(–—\"“‘'"
+        if not i:
+            return True
+        before = toks[i - 1]
+        if before.low == "the":
+            return False
+        return not _is_cap(before.text) or before.low in STOPWORDS | RESULT_WORDS | _HEADLINE_VERBS
+
+    @staticmethod
+    def _result_at(plain: str, toks: list[_Tok], k: int) -> bool:
+        """Whether token ``k`` of a headline says what happened ("Settlement Authorized"), and doesn't start or end the name
+        of a thing ("Settlement House") (#5548)."""
+        if toks[k].low not in RESULT_WORDS or not _is_cap(toks[k].text):
+            return False
+        if k + 1 >= len(toks) or plain[toks[k].end:toks[k + 1].start].strip():
+            return True
+        after = toks[k + 1]
+        return not (_is_cap(after.text) and (_is_entity(after.low) or after.low == "house"))
+
+    def _fourth_name(self, plain: str, toks: list[_Tok], i: int, j: int) -> bool:
+        """Whether the word after a three-word name is its surname: "Maria Elena Rosa Delgado" (#5548).
+
+        Only when the words before it are given names too, and it ends the run of capitals. A longer run is a title or an
+        entity's name.
+        """
+        if j + 1 >= len(toks) or not self._starts_alone(plain, toks, i):
+            return False
+        if toks[i].low not in self.given or not any(toks[k].low in self.given for k in (i + 1, j)):
+            return False
+        last = toks[j + 1]
+        low = last.low.rstrip(".")
+        if plain[toks[j].end:last.start].strip() or not _is_cap(last.text) or not _nameish(last.low) or len(low) < 2:
+            return False
+        if _is_entity(low) or low in STOPWORDS or low in RESULT_WORDS or low in _SUFFIXES:
+            return False
+        if j + 2 >= len(toks) or plain[last.end:toks[j + 2].start].strip():
+            return True
+        after = toks[j + 2]
+        return not _is_cap(after.text) or after.low in STOPWORDS or after.low in RESULT_WORDS
 
     def _keep(self, plain: str, toks: list[_Tok], a: int, b: int, officials: frozenset[str], *, courtesy: bool = False) -> bool:
         words = [toks[k].low for k in range(a, b + 1) if toks[k].low.rstrip(".") not in _SUFFIXES]
@@ -712,7 +777,8 @@ class NameRedactor:
             nb += 1
         if nb < len(toks) and nb == b + 1 and _is_cap(toks[nb].text) and toks[nb].low not in STOPWORDS:
             gap = plain[toks[b].end:toks[nb].start]
-            if gap.strip() == "":
+            result = self._result_at(plain, toks, nb) and self._starts_alone(plain, toks, a)
+            if gap.strip() == "" and not result:
                 return True
         return False
 
