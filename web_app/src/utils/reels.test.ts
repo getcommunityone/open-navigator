@@ -1,45 +1,116 @@
 // Records here are test stand-ins.
 import { describe, expect, it } from 'vitest'
-import type { TopicMeeting } from '../api/topics'
+import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { clipWindow, reelCandidate, swipeAction, type Turn } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, nextOffset, reelFromClip, shownReels, swipeAction, voteTally } from './reels'
 
-const turn = (start_seconds: number, end_seconds: number | null, text: string | null = 'words'): Turn => ({ start_seconds, end_seconds, text })
+const clip: ReelClip = {
+  event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
+  headline: 'Council approves a test item', outcome: 'Approved', vote_yes: 4, vote_no: 0, jurisdiction_id: 'testville_1',
+  jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
+}
 
-describe('a reel’s clip', () => {
-  it('runs from the moment to the end of whole turns, within a minute', () => {
-    expect(clipWindow([turn(0, 30), turn(30, 50), turn(50, 200)], 10)).toEqual({ start: 10, end: 50 })
+describe('a served clip as a reel', () => {
+  it('maps the record, in whole seconds, with links to the meeting and the decision', () => {
+    expect(reelFromClip(clip)).toEqual({
+      id: 'd1', videoId: 'abcdefghijk', start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
+      voteYes: 4, voteNo: 0, jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL',
+      bodyName: 'City Council', date: '2026-01-02', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
+    })
+    expect(reelFromClip(clip)!.end - reelFromClip(clip)!.start).toBe(MAX_CLIP_SECONDS)
   })
-  it('cuts a long turn at a minute', () => {
-    expect(clipWindow([turn(0, 500)], 100)).toEqual({ start: 100, end: 160 })
+  it('keeps what the record lacks as null', () => {
+    const bare = { ...clip, outcome: null, vote_yes: null, vote_no: null, jurisdiction_id: null, jurisdiction_name: null, state_code: null, body_name: null, meeting_date: null }
+    expect(reelFromClip(bare)).toMatchObject({ outcome: null, voteYes: null, voteNo: null, jurisdictionId: null, townName: null, place: '', bodyName: null, date: null })
   })
-  it('is no clip without a recorded end, with held-back words, or when too short', () => {
-    expect(clipWindow([turn(0, null)], 10)).toBeNull()
-    expect(clipWindow([turn(0, 90, null)], 10)).toBeNull()
-    expect(clipWindow([turn(0, 20), turn(20, 90, null)], 10)).toBeNull()
-    expect(clipWindow([], 10)).toBeNull()
+  it('trims the government type from a town’s name only', () => {
+    const name = (jurisdiction_name: string) => reelFromClip({ ...clip, jurisdiction_name })!.townName
+    expect(['Testville town', 'Testville borough', 'Testville cdp', 'Testville City city', 'Test County'].map(name)).toEqual([
+      'Testville', 'Testville', 'Testville', 'Testville City', 'Test County',
+    ])
+  })
+  it('is no reel when too short or without a video id', () => {
+    expect(reelFromClip({ ...clip, end_seconds: 24.9 })).toBeNull()
+    expect(reelFromClip({ ...clip, video_id: 'openpublica:1' })).toBeNull()
+  })
+  it('has a tally only with both counts', () => {
+    expect(voteTally(4, 0)).toBe('4–0')
+    expect([voteTally(4, null), voteTally(null, 1), voteTally(null, null)]).toEqual([null, null, null])
+  })
+  it('interleaves lists and takes a clip once', () => {
+    const r = (id: string) => ({ ...reelFromClip(clip)!, id })
+    expect(interleave([[r('a'), r('b')], [r('c'), r('a'), r('d')]]).map((x) => x.id)).toEqual(['a', 'c', 'b', 'd'])
   })
   it('embeds the source video with its start and end', () => {
     expect(youtubeClipEmbedUrl('abcdefghijk', 10, 50)).toContain('/embed/abcdefghijk?autoplay=1&rel=0&playsinline=1&start=10&end=50')
   })
 })
 
-describe('which meetings can be a reel', () => {
-  const m = { video_id: 'abcdefghijk', meeting_url: '/meetings/5', excerpt: 'a <mark>topic</mark>', start_seconds: 9, title: 'Council', jurisdiction_name: 'Testville', state_code: 'AL' } as TopicMeeting
-  it('needs a moment, a passage, a YouTube recording and a meeting page', () => {
-    expect(reelCandidate(m, 's', 'S')).toMatchObject({ meetingId: 5, meetingUrl: '/meetings/5?t=9' })
-    for (const bad of [{ start_seconds: null }, { excerpt: null }, { video_id: 'openpublica:1' }, { meeting_url: null }]) {
-      expect(reelCandidate({ ...m, ...bad }, 's', 'S')).toBeNull()
+describe('the feed’s next page', () => {
+  it('asks for the next 12 until the total is reached', () => {
+    expect(nextOffset({ offset: 0, limit: 12, total: 30 })).toBe(12)
+    expect(nextOffset({ offset: 12, limit: 12, total: 30 })).toBe(24)
+  })
+  it('asks nothing after a short last page, a full last page, or an empty feed', () => {
+    expect(nextOffset({ offset: 24, limit: 12, total: 30 })).toBeUndefined()
+    expect(nextOffset({ offset: 12, limit: 12, total: 24 })).toBeUndefined()
+    expect(nextOffset({ offset: 0, limit: 12, total: 0 })).toBeUndefined()
+  })
+})
+
+describe('what the check does', () => {
+  const town = { jurisdictionId: 'testville_1', townName: 'Testville' }
+  it('follows the clip’s town for a signed-in reader', () => {
+    expect(followStep(town, true, new Set(['other_2']))).toEqual({ kind: 'follow', placeId: 'testville_1', townName: 'Testville' })
+  })
+  it('asks a signed-out reader to sign in, naming the town', () => {
+    expect(followStep(town, false, new Set())).toEqual({ kind: 'prompt', townName: 'Testville' })
+  })
+  it('only moves on when the town is already followed or the record names none', () => {
+    expect(followStep(town, true, new Set(['testville_1']))).toEqual({ kind: 'next' })
+    for (const signedIn of [true, false]) {
+      expect(followStep({ ...town, jurisdictionId: null }, signedIn, new Set())).toEqual({ kind: 'next' })
+      expect(followStep({ ...town, townName: null }, signedIn, new Set())).toEqual({ kind: 'next' })
     }
   })
-  it('never takes a school meeting', () => {
-    expect(reelCandidate({ ...m, jurisdiction_name: 'Testville School District' }, 's', 'S')).toBeNull()
-    expect(reelCandidate({ ...m, title: 'Board of Education' }, 's', 'S')).toBeNull()
+})
+
+describe('why there is no clip', () => {
+  const none = { followingTab: false, followsFailed: false, sources: 0, loaded: 0, failed: false }
+  it('says a load failed before saying every clip was skipped', () => {
+    expect(emptyReelsText({ ...none, loaded: 12, failed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, loaded: 12 })).toBe('You skipped every clip here.')
+  })
+  it('says the rest only when true', () => {
+    expect(emptyReelsText(none)).toBe('No clips to show yet.')
+    expect(emptyReelsText({ ...none, failed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Follow a town to fill this tab. Tap Follow on a clip under For you.')
+    expect(emptyReelsText({ ...none, followingTab: true, followsFailed: true })).toBe('Clips could not be loaded right now.')
+    expect(emptyReelsText({ ...none, followingTab: true, sources: 1 })).toBe('No clips yet from the towns and topics you follow.')
   })
 })
 
 describe('swipes', () => {
   it('right follows, left skips, up and down move, a nudge does nothing', () => {
     expect([swipeAction(120, 0), swipeAction(-120, 0), swipeAction(0, -120), swipeAction(0, 120), swipeAction(20, 20)]).toEqual(['follow', 'skip', 'next', 'previous', null])
+  })
+})
+
+describe('the clips Reels plays', () => {
+  const list = ['a', 'b', 'c'].map((id) => ({ ...reelFromClip(clip)!, id }))
+  const ids = (skipped: string[], linked: string | null) => shownReels(list, skipped, linked).map((r) => r.id)
+
+  it('leaves out the skipped ones and keeps the order', () => {
+    expect(ids([], null)).toEqual(['a', 'b', 'c'])
+    expect(ids(['b'], null)).toEqual(['a', 'c'])
+  })
+  it('puts a clip opened by its link first', () => {
+    expect(ids([], 'c')).toEqual(['c', 'a', 'b'])
+  })
+  it('plays a linked clip even if it was skipped earlier, and still leaves out the other skipped ones (#5487)', () => {
+    expect(ids(['c', 'a'], 'c')).toEqual(['c', 'b'])
+  })
+  it('changes nothing for a link to a clip that is not loaded', () => {
+    expect(ids(['b'], 'zzz')).toEqual(['a', 'c'])
   })
 })

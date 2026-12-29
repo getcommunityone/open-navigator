@@ -76,6 +76,8 @@ export const TAB_NOUNS: Record<string, readonly [string, string]> = {
   grant_opportunities: ['grant opportunity', 'grant opportunities'],
   news: ['news story', 'news stories'],
   newsletters: ['newsletter', 'newsletters'],
+  public_help: ['place to get help', 'places to get help'],
+  events: ['upcoming event', 'upcoming events'],
   jurisdictions: ['place', 'places'],
 }
 
@@ -161,6 +163,8 @@ export function sortOptionsForTab(tab: string): SortOption[] {
       { value: 'date_asc', label: 'Oldest first' },
     )
   }
+  // Events are all still to come, so the only date order that helps is the next one first (#5252).
+  if (tab === 'events') options.push({ value: 'date_asc', label: 'Soonest first' })
   if (tab === 'decisions') {
     options.push(
       { value: 'theme', label: 'Theme (A–Z)' },

@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import * as newsletter from '../../utils/newsletter'
 
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
+vi.mock('../../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
+vi.mock('../../hooks/useSearchSuggestions', () => ({ useSearchSuggestions: () => ({ panel: [], loading: false }) }))
 
 import HomeHero from './HomeHero'
 
@@ -14,14 +17,17 @@ describe('first-screen follow action (#5342)', () => {
     expect((newsletter as Record<string, unknown>).FOLLOW_UPDATES_LABEL).toBe('Get weekly updates')
   })
 
-  it('the top of home offers no subscribe and no email field: that is in Your Town (#5385)', () => {
+  it('the top of home offers the weekly email as one button, with no email field before it is pressed (#5484)', () => {
+    // #5385 kept the weekly email out of the top. The owner asked on 2026-12-28 for the prototypes' top, which has it.
     const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <HomeHero town={null} query="" />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <HomeHero town={null} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
     expect(html).toContain('What is your local government deciding?')
-    expect(html).not.toContain('Subscribe')
+    expect(html).toContain('Get your town’s weekly email')
     expect(html).not.toContain(newsletter.FOLLOW_UPDATES_LABEL)
     expect(html).not.toContain('type="email"')
   })

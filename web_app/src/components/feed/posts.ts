@@ -3,6 +3,7 @@
 import type { MeetingCard } from '../../api/meetings'
 import type { TopicMeeting } from '../../api/topics'
 import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
+import { decisionIdFromUrl } from '../../lib/savedDecisions'
 import { outcomeLabel } from '../../utils/decisionOutcome'
 import type { Dated } from '../../utils/feed'
 import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
@@ -27,6 +28,13 @@ export interface FeedPost extends Dated {
   startSeconds: number | null
   meetingUrl: string | null
   decisionUrl: string | null
+  /** The decision the card leads with (`event_decision_id`), which Save keeps; null when the card has none. */
+  decisionId: string | null
+  /** The place the card can follow (#5479): its id and its own name, both from the place table, never the card's
+   *  wording. Null when the API vouches for no place. */
+  placeId: string | null
+  townName: string | null
+  stateCode: string | null
 }
 
 const clean = (s?: string | null) => (s ?? '').trim()
@@ -79,6 +87,11 @@ export function meetingPost(m: MeetingCard): FeedPost {
     startSeconds,
     meetingUrl: url && startSeconds && url.startsWith('/') && !url.includes('?') ? `${url}?t=${startSeconds}` : url,
     decisionUrl: lead?.event_decision_id ? `/decisions/${encodeURIComponent(lead.event_decision_id)}` : null,
+    decisionId: lead?.event_decision_id || null,
+    // Only the record's own id is followed, under the place's own name: a town is never matched by its name.
+    placeId: (m.jurisdiction_place_name && m.jurisdiction_id) || null,
+    townName: (m.jurisdiction_id && placeName(m.jurisdiction_place_name, null)) || null,
+    stateCode: m.state_code || null,
   }
 }
 
@@ -101,6 +114,10 @@ export function topicPost(m: TopicMeeting, topicName: string): FeedPost | null {
     startSeconds: m.start_seconds ?? null,
     meetingUrl: meetingPageHref({ ...ref, startSeconds: m.start_seconds }) ?? null,
     decisionUrl: null,
+    decisionId: null,
+    placeId: null,
+    townName: null,
+    stateCode: null,
   }
 }
 
@@ -123,5 +140,9 @@ export function lensPost(c: ApiCard, index: number): FeedPost {
     startSeconds: startOf(url),
     meetingUrl: internal?.startsWith('/decisions/') ? null : internal,
     decisionUrl: internal?.startsWith('/decisions/') ? internal : null,
+    decisionId: decisionIdFromUrl(internal),
+    placeId: null,
+    townName: null,
+    stateCode: null,
   }
 }

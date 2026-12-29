@@ -284,6 +284,13 @@ first (the local database; production has none yet).
   section. `week_start` is serialized as an ISO date string.
 - A place with no editions returns `200` with an empty list and a `reason` of "no editions yet for this place". An
   unknown week returns `404`. Nothing is made up to fill either case.
+- `GET /api/editions/sample` names one real, published edition (its place and its week) for a reader who hasn't chosen
+  a place ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). Home's **See a sample** link opens
+  that edition's own page. The pick is a fixed rule, not a recommendation: among city and town editions of the four
+  newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week, then the most
+  meetings, then the place id. A school district's or a county's edition is never the sample: the link sits beside
+  "Get your town's weekly email". It serves no counts: the edition's own page counts late meetings too, and the two must not
+  differ. With no edition at all it returns `200` with null fields and a `reason` of "no editions yet".
 
 Projects 2 and 3 read these same routes.
 

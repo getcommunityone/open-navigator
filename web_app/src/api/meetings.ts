@@ -26,6 +26,11 @@ export interface MeetingCard extends HeadlineFields {
   meeting_id: number | null
   title: string | null
   jurisdiction: string | null
+  /** The id of the meeting's place, the one `/jurisdiction/:id` and a follow use (#5479). The API serves it only when
+   *  the place table holds the place and it is in the card's state; otherwise null. */
+  jurisdiction_id?: string | null
+  /** That place's own name: what a Follow button says, so it names what is followed. */
+  jurisdiction_place_name?: string | null
   city: string | null
   state_code: string | null
   state: string | null

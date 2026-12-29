@@ -1,0 +1,269 @@
+version: 2
+
+# #5432: the clips behind GET /api/reels. Built into gold, published to public (publish_public_serving).
+# event_decision is partitioned with a composite primary key, so the key into it is a relationships test
+# (the event_* family convention, see _schema_event_decision_place.yml).
+models:
+  - name: decision_clip
+    description: >
+      One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording
+      of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
+      row. School meetings, recordings that show students at an event, recordings that are
+      not meetings, and moments whose decision headline, outcome or statement has a youth word (student, youth, child, scout,
+      graduation and the like) are held out. The window is the whole discussion the analysis found, often longer than a minute.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, window_start_seconds]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "clip_end_seconds between window_start_seconds + 15 and window_start_seconds + 60"
+    columns:
+      - name: event_decision_id
+        description: "Primary key. The decision (event_decision.event_decision_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_decision')
+                field: event_decision_id
+      - name: event_meeting_id
+        description: "Foreign key to event_meeting.event_meeting_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id; null when no exact source key links the meeting."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: video_id
+        description: "The YouTube video id of the meeting recording."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: window_start_seconds
+        description: "Where the discussion of the decision starts in the recording."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: window_end_seconds
+        description: "Where it ends; at least 15 seconds after the start."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: clip_end_seconds
+        description: "Where playback stops: window_end_seconds, or 60 seconds after the start if that is sooner."
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: headline
+        description: "The decision's headline, as event_decision serves it."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: outcome
+        description: "The decision's result in the record's own word (Approved, Denied, Tabled); null when it gives none."
+        data_type: text
+      - name: vote_yes
+        description: "The recorded count of yes votes; null when the record gives none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: vote_no
+        description: "The recorded count of no votes; null when the record gives none."
+        data_type: integer
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: jurisdiction_name
+        description: "The government that met; null when unknown."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code; null when unknown."
+        data_type: text
+      - name: state
+        description: "Full state name; null when unknown."
+        data_type: text
+      - name: body_name
+        description: "The body that met, as the meeting names it; null when unnamed."
+        data_type: text
+      - name: meeting_date
+        description: "The meeting's date; null when the source gives no full date."
+        data_type: date
+      - name: meeting_clip_number
+        description: >
+          The clip's place among its meeting's clips, from 1, in playing order. The feed orders by it first, so the
+          newest meetings each show one clip before any shows a second.
+        data_type: integer
+        constraints: [{type: not_null}]
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+  - name: decision_clip_topic
+    description: >
+      One row per (decision clip, topic): the topics whose phrases the decision's own text holds
+      (int_decision_topic). Most clips have no topic.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [event_decision_id, topic_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_decision_id, topic_id]
+    columns:
+      - name: event_decision_id
+        description: "Foreign key to decision_clip.event_decision_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('decision_clip')
+            to_columns: [event_decision_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('decision_clip')
+                field: event_decision_id
+      - name: topic_id
+        description: "Foreign key to civicsearch_topic.topic_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+
+# One fixture per exclusion, so removing any one of them fails here whatever the warehouse holds today.
+unit_tests:
+  - name: decision_clip_holds_out_unsafe_moments_5432
+    description: >
+      Only clean moments of public meetings become clips: school names, types and recordings, youth words (in the
+      clip's own decision or another at the same moment), short windows and non-YouTube ids are held out; a repeat
+      keeps the lowest id; playback stops after 60 seconds; a meeting's clips are numbered without gaps.
+    model: decision_clip
+    given:
+      - input: ref('stg_decision_media_anchor')
+        rows:
+          - {analysis_id: 1, decision_id: 'keep1', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 1, decision_id: 'keep1_repeat', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 1, decision_id: 'youth_headline', window_start_seconds: 200, window_end_seconds: 300}
+          - {analysis_id: 1, decision_id: 'youth_outcome', window_start_seconds: 400, window_end_seconds: 500}
+          - {analysis_id: 1, decision_id: 'youth_statement', window_start_seconds: 500, window_end_seconds: 600}
+          - {analysis_id: 1, decision_id: 'clean_at_youth_moment', window_start_seconds: 600, window_end_seconds: 700}
+          - {analysis_id: 1, decision_id: 'youth_other_at_moment', window_start_seconds: 600, window_end_seconds: 605}
+          - {analysis_id: 1, decision_id: 'keep2', window_start_seconds: 800, window_end_seconds: 830}
+          - {analysis_id: 1, decision_id: 'too_short', window_start_seconds: 1000, window_end_seconds: 1010}
+          - {analysis_id: 2, decision_id: 'school_name', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 3, decision_id: 'school_body', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 4, decision_id: 'school_meeting_type_of_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 5, decision_id: 'school_linked_government', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 6, decision_id: 'school_board_recording', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 7, decision_id: 'school_board_body_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 8, decision_id: 'student_event_video', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 9, decision_id: 'not_a_meeting', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 10, decision_id: 'school_board_meeting_type', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 11, decision_id: 'not_youtube', window_start_seconds: 0, window_end_seconds: 100}
+      - input: ref('event_decision')
+        rows:
+          - {event_decision_id: 'keep1', analysis_id: 1, decision_id: 'keep1', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'keep1_repeat', analysis_id: 1, decision_id: 'keep1_repeat', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'youth_headline', analysis_id: 1, decision_id: 'youth_headline', headline: 'Recognizes a student', outcome: 'Approved'}
+          - {event_decision_id: 'youth_outcome', analysis_id: 1, decision_id: 'youth_outcome', headline: 'Repave Main Street', outcome: 'Presented to the youth council'}
+          - {event_decision_id: 'youth_statement', analysis_id: 1, decision_id: 'youth_statement', headline: 'Repave Main Street', outcome: 'Approved', decision_statement: 'Honors a high school team'}
+          - {event_decision_id: 'clean_at_youth_moment', analysis_id: 1, decision_id: 'clean_at_youth_moment', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'youth_other_at_moment', analysis_id: 1, decision_id: 'youth_other_at_moment', headline: 'Honors Boy Scouts', outcome: 'Approved'}
+          - {event_decision_id: 'keep2', analysis_id: 1, decision_id: 'keep2', headline: 'Minor subdivision in a school zone', outcome: 'Approved'}
+          - {event_decision_id: 'too_short', analysis_id: 1, decision_id: 'too_short', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_name', analysis_id: 2, decision_id: 'school_name', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_body', analysis_id: 3, decision_id: 'school_body', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_meeting_type_of_government', analysis_id: 4, decision_id: 'school_meeting_type_of_government', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_linked_government', analysis_id: 5, decision_id: 'school_linked_government', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_recording', analysis_id: 6, decision_id: 'school_board_recording', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_body_type', analysis_id: 7, decision_id: 'school_board_body_type', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'student_event_video', analysis_id: 8, decision_id: 'student_event_video', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'not_a_meeting', analysis_id: 9, decision_id: 'not_a_meeting', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'school_board_meeting_type', analysis_id: 10, decision_id: 'school_board_meeting_type', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', headline: 'Repave Main Street', outcome: 'Approved'}
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: 'video000001', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 2, video_id: 'video000002', jurisdiction_name: 'Springfield USD', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 3, video_id: 'video000003', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'Board of Education', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 4, video_id: 'video000004', jurisdiction_name: 'Springfield', jurisdiction_type: 'school_district', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 5, video_id: 'video000005', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 6, video_id: 'video000006', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 7, video_id: 'video000007', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 8, video_id: 'video000008', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 9, video_id: 'video000009', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 10, video_id: 'video000010', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 11, video_id: 'not-yout', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+      - input: ref('event_meeting_jurisdiction')
+        rows:
+          - {event_meeting_id: 5, jurisdiction_id: 'district'}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'district', name: 'Springfield', state_code: 'AL', state_name: 'Alabama', jurisdiction_type: 'school_district'}
+      - input: ref('int_school_board_recording')
+        rows:
+          - {video_id: 'video000006'}
+      - input: ref('meeting_body_type')
+        rows:
+          - {video_id: 'video000007', body_type: 'school_board'}
+      - input: ref('student_event_video')
+        rows:
+          - {video_id: 'video000008'}
+      - input: ref('int_not_a_meeting_recording')
+        rows:
+          - {video_id: 'video000009'}
+      - input: ref('event_meeting_type')
+        rows:
+          - {event_meeting_id: 10, meeting_type: 'School Board'}
+    expect:
+      rows:
+        - {event_decision_id: 'keep1', clip_end_seconds: 60, meeting_clip_number: 1}
+        - {event_decision_id: 'keep2', clip_end_seconds: 830, meeting_clip_number: 2}

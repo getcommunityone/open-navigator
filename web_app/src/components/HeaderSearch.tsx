@@ -1,12 +1,14 @@
 // The header's search box (owner's design, 2026-12-26): a type, the words, and a drop-down of types and suggestions. It
-// searches the reader's place when there is one, and the whole country otherwise.
-import { useState } from 'react'
+// searches the reader's place when there is one, and the whole country otherwise. On Home the same box is drawn in the
+// band at the top of the page instead of the header (#5484), so Home has one search box.
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
+import { typedZip } from '../utils/findMyTown'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import type { PanelOption } from '../utils/searchPanel'
 import type { SearchPlace } from '../utils/searchSection'
@@ -29,8 +31,68 @@ export type LookingFor = 'all' | (typeof LOOKING_FOR)[number]['id']
 const heading = 'text-sm font-bold text-stone-600'
 const chip = 'min-h-[40px] rounded-full border px-4 text-sm font-semibold'
 
-export default function HeaderSearch({ place }: { place: Partial<SearchPlace> }) {
+/**
+ * The ZIP to hand to the town lookup in place of a search, or null. A ZIP names a town, so it is handed over only by a box
+ * that takes one (`takesZip`) and only while the reader is looking for anything or for towns: "35401" under Meetings stays
+ * a search for those words.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function zipHandOff(query: string, kind: LookingFor, takesZip: boolean): string | null {
+  return takesZip && (kind === 'all' || kind === 'towns') ? typedZip(query) : null
+}
+
+/**
+ * What pressing Search (or Enter) does, in order, kept apart from the form so the order is tested:
+ * - `pick`: a suggestion is highlighted in the open drop-down, so that one opens;
+ * - `zip`: the words are a ZIP and this box hands ZIPs to the town lookup;
+ * - `focus`: nothing to search for (no words and no type), so the box takes the cursor and shows its suggestions;
+ * - `search`: the words, or the chosen type alone.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function submitAction(o: { query: string; kind: LookingFor; takesZip: boolean; highlighted: boolean }):
+  | { do: 'pick' }
+  | { do: 'zip'; zip: string }
+  | { do: 'focus' }
+  | { do: 'search'; words: string } {
+  if (o.highlighted) return { do: 'pick' }
+  const zip = zipHandOff(o.query, o.kind, o.takesZip)
+  if (zip) return { do: 'zip', zip }
+  const words = o.query.trim()
+  if (!words && o.kind === 'all') return { do: 'focus' }
+  return { do: 'search', words }
+}
+
+/** The topic a search starts on (#5252): the page's own, when a type that can be held to a topic is picked with no words typed. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function startTopic(words: string, kind: LookingFor, topicId?: number): number | null {
+  return !words && (kind === 'meetings' || kind === 'decisions') ? (topicId ?? null) : null
+}
+
+/** The words in the box before the reader types, in the header. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const HEADER_SEARCH_WORDS = 'Search meetings, officials, events…'
+
+export default function HeaderSearch({
+  place,
+  variant = 'header',
+  placeholder = HEADER_SEARCH_WORDS,
+  onZip,
+  onEdit,
+  topicId,
+}: {
+  place: Partial<SearchPlace>
+  /** The topic of the page the box is on, if it has one. */
+  topicId?: number
+  /** `hero`: the box in the band at the top of Home, styled there, with the word Search on its button. */
+  variant?: 'header' | 'hero'
+  placeholder?: string
+  /** A ZIP is a town, not words to search for: when set, a typed ZIP is handed over here and no search runs. */
+  onZip?: (zip: string) => void
+  /** The reader changed the words, so an answer shown for the old ones no longer fits. */
+  onEdit?: () => void
+}) {
   const navigate = useNavigate()
+  const box = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -68,6 +130,8 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
       else if (city) params.set('city', city)
     }
     for (const [key, value] of Object.entries(choice?.params ?? {})) params.set(key, value)
+    const topic = startTopic(words, kind, topicId)
+    if (topic) params.set('topic_id', String(topic))
     if (words) setRecent(addRecent({ label: words }))
     setQuery('')
     navigate(`/search?${params}`)
@@ -86,14 +150,18 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
   return (
     <form
       role="search"
-      className="sh-search"
+      className={variant === 'hero' ? 'hh-search' : 'sh-search'}
+      data-testid={variant === 'hero' ? 'home-hero-search' : undefined}
+      data-kind={kind}
       onSubmit={(e) => {
         e.preventDefault()
         const chosen = options[active]
-        if (expanded && chosen) return pick(chosen)
-        if (!query.trim() && !choice) return
+        const action = submitAction({ query, kind, takesZip: Boolean(onZip), highlighted: Boolean(expanded && chosen) })
+        if (action.do === 'pick') return pick(chosen!)
+        if (action.do === 'focus') return box.current?.focus()
         close()
-        searchFor(query.trim())
+        if (action.do === 'zip') return onZip?.(action.zip)
+        searchFor(action.words)
       }}
     >
       <select aria-label="Search by type" value={kind} onChange={(e) => setKind(e.target.value as LookingFor)}>
@@ -105,19 +173,22 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
         ))}
       </select>
       <input
+        ref={box}
         type="text"
         role="combobox"
-        aria-label={`Search ${where || 'the whole country'}`}
+        // In the band the words in the box say what it takes, so the name read aloud says them too.
+        aria-label={variant === 'hero' ? `${placeholder}. Searches ${where || 'the whole country'}` : `Search ${where || 'the whole country'}`}
         aria-expanded={expanded}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `search-preview-opt-${active}` : undefined}
         autoComplete="off"
-        placeholder="Search meetings, officials, events…"
+        placeholder={placeholder}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value)
           setOpen(true)
           setActive(-1)
+          onEdit?.()
         }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
@@ -130,8 +201,8 @@ export default function HeaderSearch({ place }: { place: Partial<SearchPlace> })
           setActive((prev) => (prev < 0 && step < 0 ? options.length - 1 : (prev + step + options.length) % options.length))
         }}
       />
-      <button type="submit" aria-label="Run search">
-        <MagnifyingGlassIcon aria-hidden="true" className="h-5 w-5" />
+      <button type="submit" aria-label={variant === 'hero' ? undefined : 'Run search'}>
+        {variant === 'hero' ? 'Search' : <MagnifyingGlassIcon aria-hidden="true" className="h-5 w-5" />}
       </button>
       {expanded && (
         <SearchPanel

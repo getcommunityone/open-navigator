@@ -11,8 +11,9 @@ vi.mock('../DocumentViewer', () => ({ default: () => null }))
 
 import UnifiedSearch from '../../pages/UnifiedSearch'
 import {
-  asksForSearch, jumpToSection, keepsScroll, sectionSearchHref, TOWN_LEFT_OUT, type SearchPlace,
+  asksForSearch, jumpToSection, sectionSearchHref, TOWN_LEFT_OUT, type SearchPlace,
 } from '../../utils/searchSection'
+import { scrollPlan } from '../../utils/scrollMemory'
 import SearchSection from './SearchSection'
 
 const town: SearchPlace = { stateCode: 'AL', city: 'Testville', label: 'Testville, Alabama' }
@@ -87,11 +88,16 @@ describe('the Search page (#5385)', () => {
 })
 
 describe('Back after searching (#5277)', () => {
-  it('leaves the scroll to the browser within a page that ends with search', () => {
-    expect(keepsScroll('/', '/', 'POP')).toBe(true)
-    expect(keepsScroll('/', '/', 'PUSH')).toBe(false)
-    expect(keepsScroll('/meetings/1', '/', 'POP')).toBe(false)
-    expect(keepsScroll('/about', '/about', 'POP')).toBe(false)
+  it('puts the reader back where they were on the page, and forward into the search again (#5496)', () => {
+    const home = { previousPath: '/', pathname: '/', returning: true }
+    // Back removes `#search`: the place they searched from, or the top if they had not scrolled.
+    expect(scrollPlan({ ...home, hash: '', saved: 1200 })).toEqual({ restore: 1200 })
+    expect(scrollPlan({ ...home, hash: '', saved: null })).toBe('top')
+    // Forward to the search again, or Back to it from a result: where they were in it.
+    expect(scrollPlan({ ...home, hash: '#search', saved: 5400 })).toEqual({ restore: 5400 })
+    expect(scrollPlan({ ...home, previousPath: '/meetings/1', hash: '#search', saved: 5400 })).toEqual({ restore: 5400 })
+    // The search itself (a link, not Back) is the section's own glide.
+    expect(scrollPlan({ ...home, returning: false, hash: '#search', saved: null })).toBe('keep')
   })
 
   it('stops the glide from pulling the reader back', () => {

@@ -321,11 +321,6 @@
   border-top: 3px solid var(--violet-ink);
 }
 
-.sb-card.is-soon {
-  border-style: dashed;
-  background: transparent;
-}
-
 .sb-card-top {
   display: flex;
   align-items: center;

@@ -3025,6 +3025,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sample Edition
+         * @description One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
+         *     the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among city and town
+         *     editions of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the
+         *     newer week, then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+         *
+         *     Example:
+         *         GET /api/editions/sample
+         */
+        get: operations["sample_edition_api_editions_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions/{jurisdiction_id}/{week_start}": {
         parameters: {
             query?: never;
@@ -4577,6 +4603,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meeting-quotes/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Quotes
+         * @description Quotes for Home's "What people say at meetings" row: for each of the newest topics with both sides on record,
+         *     the newest served quote from a public speaker for and the newest from one against, on the same question. The
+         *     speaker is not named. An empty list, with ``reason``, when there are none.
+         */
+        get: operations["home_quotes_api_meeting_quotes_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting/by-video/{video_id}": {
         parameters: {
             query?: never;
@@ -5986,6 +6034,28 @@ export interface paths {
          *     Lakebase (#3539). Otherwise it probes with ``SELECT 1``.
          */
         get: operations["api_ready_check_api_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reels
+         * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
+         *     comes first; with a topic or a place (or both), the newest meetings' clips. A topic or place with no clips is an
+         *     empty list; an unknown topic is 404.
+         */
+        get: operations["list_reels_api_reels_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12496,6 +12566,34 @@ export interface components {
              */
             reason?: string | null;
         };
+        /** EditionSampleResponse */
+        EditionSampleResponse: {
+            /**
+             * Display Name
+             * @description The place and its state, e.g. 'Sherborn, Massachusetts'.
+             */
+            display_name?: string | null;
+            /**
+             * Jurisdiction Id
+             * @description The sample edition's place; null when we hold no edition.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Reason
+             * @description Why there is no sample; null when there is one.
+             */
+            reason?: string | null;
+            /**
+             * Week End
+             * @description Sunday of that week, ISO date.
+             */
+            week_end?: string | null;
+            /**
+             * Week Start
+             * @description Monday of the sample edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start?: string | null;
+        };
         /** EditionSections */
         EditionSections: {
             /** Analysed Since */
@@ -13970,6 +14068,56 @@ export interface components {
              * @description Calendar year, as a string.
              */
             year: string;
+        };
+        /**
+         * HomeQuote
+         * @description One thing a public speaker said at a public meeting, as the read served it. The speaker is not named.
+         */
+        HomeQuote: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /** Meeting Date */
+            meeting_date: string;
+            /** Meeting Reading Side Id */
+            meeting_reading_side_id: string;
+            /** Proposition Slug */
+            proposition_slug: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /** Side Label */
+            side_label: string;
+            /**
+             * Speaker Group
+             * @constant
+             */
+            speaker_group: "public";
+            /** Start Seconds */
+            start_seconds: number;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * HomeQuotesResponse
+         * @description Home's quotes, in pairs: for each topic, one speaker for and one against. ``reason`` says why there are none.
+         */
+        HomeQuotesResponse: {
+            /** Items */
+            items: components["schemas"]["HomeQuote"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** InstanceOut */
         InstanceOut: {
@@ -15641,6 +15789,10 @@ export interface components {
             jump_url?: string | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             lead_decision?: components["schemas"]["LeadDecision"] | null;
             /** Meeting Id */
             meeting_id?: number | null;
@@ -19854,6 +20006,54 @@ export interface components {
             title?: string | null;
             /** Video Url */
             video_url: string;
+        };
+        /** ReelClip */
+        ReelClip: {
+            /** Body Name */
+            body_name?: string | null;
+            /** End Seconds */
+            end_seconds: number;
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Headline */
+            headline: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Start Seconds */
+            start_seconds: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /** ReelList */
+        ReelList: {
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
         };
         /** RefreshResponse */
         RefreshResponse: {
@@ -30756,6 +30956,26 @@ export interface operations {
             };
         };
     };
+    sample_edition_api_editions_sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionSampleResponse"];
+                };
+            };
+        };
+    };
     get_edition_api_editions__jurisdiction_id___week_start__get: {
         parameters: {
             query?: never;
@@ -33298,6 +33518,26 @@ export interface operations {
             };
         };
     };
+    home_quotes_api_meeting_quotes_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeQuotesResponse"];
+                };
+            };
+        };
+    };
     get_meeting_by_video_api_meeting_by_video__video_id__get: {
         parameters: {
             query?: never;
@@ -35676,6 +35916,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_reels_api_reels_get: {
+        parameters: {
+            query?: {
+                /** @description Optional topic slug (query_id) or numeric id. */
+                topic?: string | null;
+                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
+                place?: string | null;
+                /** @description Page size (1..60). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

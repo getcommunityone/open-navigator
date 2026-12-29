@@ -10,6 +10,7 @@ import { fetchDecisions, type DecisionSort } from '../api/decisions'
 import CardsSkeleton from './loading/CardsSkeleton'
 import { DISPUTED_DEFINITION, NO_DISPUTED_DECISIONS, defaultDecisionSort } from '../utils/decisionSort'
 import { StoryCard, toRenderCards, CONTESTED_LENS, DECISION_LENS } from './StoryLenses'
+import { cardEntry, toggleSaved, useSavedDecisions } from '../lib/savedDecisions'
 import StateSelect from './StateSelect'
 
 /**
@@ -106,7 +107,9 @@ export default function DecisionCardList({
   const [debouncedState, setDebouncedState] = useState(state ?? '')
   const [debouncedCity, setDebouncedCity] = useState(city ?? '')
 
-  // Session-local "saved" bookmarks, keyed like the homepage carousel.
+  // A decision's star keeps it on this device, in the list Reels and the Home cards share (#5475). A card with no
+  // decision page of ours keeps its star for this visit only.
+  const savedDecisions = useSavedDecisions()
   const [savedKeys, setSavedKeys] = useState<Set<string>>(() => new Set())
   const toggleSave = (key: string) =>
     setSavedKeys((prev) => {
@@ -383,13 +386,17 @@ export default function DecisionCardList({
           >
             {cards.map((card, i) => {
               const key = cardKey(card.url, i)
+              const entry = cardEntry(card)
               return (
                 <StoryCard
                   key={key}
                   card={card}
                   lens={decisionCardLens(sort)}
-                  saved={savedKeys.has(key)}
-                  onToggleSave={() => toggleSave(key)}
+                  saved={entry ? savedDecisions.some((d) => d.id === entry.id) : savedKeys.has(key)}
+                  onToggleSave={() => {
+                    if (entry) toggleSaved(entry)
+                    else toggleSave(key)
+                  }}
                   onOpen={() => card.url && navigate(card.url)}
                 />
               )

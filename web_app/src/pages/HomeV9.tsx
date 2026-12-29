@@ -1,9 +1,11 @@
 // CommunityOne Navigator home page: the feed.
-//   left    the reader's place and the topics they follow (above the feed on a phone);
-//   middle  "What is your local government deciding?" and search, then meeting cards: followed topics and places,
-//           else the country (or the place the address names);
+//   top     a picture band on every screen (#5484): "What is your local government deciding?", the one search box and
+//           the town's weekly email;
+//   left    the reader's place and the topics they follow;
+//   middle  meeting cards: followed topics and places, else the country (or the place the address names);
 //   right   topics to follow, where your taxes go, government spending and Maps (below the feed on a phone);
 //   below   #how-it-works (Our Impact, Our Mission) and #search.
+//   A phone stacks them in that order.
 // The map and Data Stories are on /maps. Every figure is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
 import { useEffect, useMemo } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -21,12 +23,13 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import HomeAbout from '../components/home/HomeAbout'
 import NeutralLineNote from '../components/NeutralLineNote'
 import SearchSection from '../components/search/SearchSection'
-import HomeHero, { homeTown } from '../components/home/HomeHero'
+import HomeHero, { heroSearchPlace, homeTown } from '../components/home/HomeHero'
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
-import { MapsCard, PlaceAndFollows, SuggestedTopics } from '../components/feed/FeedRails'
+import { FollowedTopics, MapsCard, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
+import HomeQuotes from '../components/home/HomeQuotes'
+import { holdingAt } from '../utils/scrollMemory'
 import ReelsStrip from '../components/reels/ReelsStrip'
-import { reelTopics } from '../components/reels/reelTopics'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
 import { addressPlace, feedScope, feedSources } from '../utils/feed'
@@ -43,17 +46,16 @@ const FONTS = `
 .v9 { overflow-x: clip; max-width: 100%; }
 .v9 .v9-main { box-sizing: border-box; max-width: 100%; }
 html { scroll-behavior: smooth; }
-/* A phone stacks: headline and search, place and follows, feed, then suggestions. */
-.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'left' 'feed' 'right'; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; align-items: start; }
-.v9 .v9-head { grid-area: head; min-width: 0; }
+/* Under the band a phone stacks: the reader's place and followed topics, the feed, then suggestions. */
+.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'left' 'feed' 'right'; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; align-items: start; }
 .v9 .v9-left { grid-area: left; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .v9 .v9-center { grid-area: feed; min-width: 0; }
 .v9 .v9-right { grid-area: right; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (min-width: 900px) {
-  .v9 .v9-feed { grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: 'left head' 'left feed' 'right feed'; grid-template-rows: auto auto 1fr; padding-left: 24px; padding-right: 24px; }
+  .v9 .v9-feed { grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: 'left feed' 'right feed'; grid-template-rows: auto 1fr; padding-left: 24px; padding-right: 24px; }
 }
 @media (min-width: 1200px) {
-  .v9 .v9-feed { grid-template-columns: 270px minmax(0, 1fr) 290px; grid-template-areas: 'left head right' 'left feed right'; grid-template-rows: auto 1fr; }
+  .v9 .v9-feed { grid-template-columns: 270px minmax(0, 1fr) 290px; grid-template-areas: 'left feed right'; grid-template-rows: auto; }
 }
 `
 
@@ -72,6 +74,8 @@ export default function HomeV9() {
   useEffect(() => {
     const id = window.location.hash.replace('#', '')
     if (!id) return
+    // Back, Forward or a reload: the reader is being put where they were in the section, not at its start (#5496).
+    if (holdingAt() != null) return
     let userMoved = false
     const stop = () => {
       userMoved = true
@@ -126,10 +130,6 @@ export default function HomeV9() {
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  const placeQuery = feedPlace
-    ? `?${new URLSearchParams({ state: feedPlace.stateCode, ...(feedPlace.city ? { city: feedPlace.city } : {}) })}`
-    : ''
-
   // An old link to the map or Data Stories, which are on /maps now.
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
@@ -143,20 +143,27 @@ export default function HomeV9() {
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
+      {/* The band: the question, the one search box (the header has none on this page) and the town's weekly email. */}
+      <HomeHero
+        town={town}
+        record={townRecord.data}
+        recordPending={Boolean(town) && townRecord.isPending}
+        place={heroSearchPlace(urlParams, location, town, townRecord.data)}
+      />
+      {/* What people say at meetings (#5492): a few quotes, one speaker for and one against per topic, at every width.
+          Its heading links to Reels (#5498), which replaced the row of clips a phone had here. */}
+      <HomeQuotes />
       <div className="v9-feed">
-        <div className="v9-head">
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-            <HomeHero compact town={null} query={placeQuery} topics={live.map((t) => ({ slug: t.id, title: t.title }))} />
-          </div>
-        </div>
         <aside className="v9-left" aria-label="Your place and follows">
-          <PlaceAndFollows town={town} reader={reader} titles={titles} />
+          <YourPlace town={town} reader={reader} />
+          <FollowedTopics reader={reader} titles={titles} />
         </aside>
         <div className="v9-center">
           {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} />}
         </div>
         <aside className="v9-right" aria-label="Suggestions">
-          <ReelsStrip topics={reelTopics(topics, live)} />
+          {/* The meeting clips card (#5487), from 1200px. */}
+          <ReelsStrip />
           <SuggestedTopics live={live} reader={reader} />
           <TaxBillCard />
           <MoneyMovesTeaser

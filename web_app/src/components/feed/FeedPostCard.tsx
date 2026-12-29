@@ -1,11 +1,14 @@
-// One meeting in the feed: who, where and when, what was decided, the recording, and what to do next.
+// One meeting in the feed: who, where and when, what was decided, the recording, and what to do next. The outcome with
+// its vote, Save and Follow for the card's town sit in one row above the picture (#5475, #5479).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { highlightSnippet } from '../../lib/highlight'
 import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
+import FollowTargetButton from '../FollowTargetButton'
 import { AiSummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
+import SaveDecisionButton from '../SaveDecisionButton'
 import type { FeedPost } from './posts'
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -41,7 +44,13 @@ function Share({ url, title }: { url: string; title: string }) {
   )
 }
 
-export default function FeedPostCard({ post: p }: { post: FeedPost }) {
+const NONE: ReadonlySet<string> = new Set()
+
+export default function FeedPostCard({ post: p, followed = NONE }: {
+  post: FeedPost
+  /** The ids of the places the reader follows, from the page's own list, so a card asks the server nothing. */
+  followed?: ReadonlySet<string>
+}) {
   const when = p.date ? formatRelativeDate(p.date) : ''
   const at = p.startSeconds ? formatTimestamp(p.startSeconds) : null
   const video = p.videoId && YT_ID.test(p.videoId) ? p.videoId : null
@@ -56,7 +65,6 @@ export default function FeedPostCard({ post: p }: { post: FeedPost }) {
             <p className="font-semibold text-stone-900">{[p.place, p.body].filter(Boolean).join(' · ')}</p>
             <p className="text-sm text-stone-600">{when}</p>
           </div>
-          {p.outcome && <span className="shrink-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800">{p.outcome}</span>}
         </div>
         <h3 className="font-display mt-3 text-xl font-bold leading-snug text-stone-900">
           {p.meetingUrl || p.decisionUrl ? <To url={(p.meetingUrl ?? p.decisionUrl)!} className="hover:underline">{p.headline}</To> : p.headline}
@@ -74,6 +82,34 @@ export default function FeedPostCard({ post: p }: { post: FeedPost }) {
           </div>
         )}
         {p.note && <p className="mt-2 text-sm text-stone-600">{p.note}</p>}
+        {(p.outcome || p.decisionId || p.placeId) && (
+          // One row when it fits: the outcome on the left, the buttons on the right. On a narrow card the buttons drop to
+          // a second line, and the weekly email line and a signed-out Follow's sign-in prompt each take their own line
+          // under them, so no button moves when the prompt opens. Following a town turns on its weekly email: the line
+          // says so before the click.
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2" data-testid="card-row">
+            {p.outcome && (
+              <span className="mr-auto line-clamp-1 min-w-0 rounded-full border border-stone-300 px-2.5 py-1 text-xs font-semibold text-stone-800" data-testid="card-outcome">
+                {p.outcome}
+              </span>
+            )}
+            {p.decisionId && <SaveDecisionButton entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
+            {p.placeId && p.townName && (
+              <span className="contents" data-testid="card-follow">
+                <FollowTargetButton
+                  targetType="place"
+                  targetId={p.placeId}
+                  name={p.townName}
+                  stateCode={p.stateCode}
+                  label={`Follow ${p.townName}`}
+                  following={followed.has(p.placeId)}
+                  showCount={false}
+                  inRow
+                />
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {video && p.meetingUrl && (
         <To url={p.meetingUrl} className="relative block" label={`Watch: ${p.headline}`}>

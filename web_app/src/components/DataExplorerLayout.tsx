@@ -1,5 +1,5 @@
 import { MATRIX_TAB_LABEL } from '../utils/matrixSuggest'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_MATRIX,
@@ -53,6 +53,14 @@ export default function DataExplorerLayout() {
             >
               Scorecard
             </NavLink>
+            {/* The Maps tab opens this page (#5505); the story cards it used to open are one press away, here. */}
+            <Link
+              to="/maps"
+              className={`${tabCls({ isActive: false })} shrink-0 whitespace-nowrap`}
+              data-testid="explorer-stories-link"
+            >
+              Data stories
+            </Link>
           </nav>
           {onScorecard && (
             <p className="mt-0.5 text-[10px] leading-snug text-slate-600 sm:text-[11px]" aria-live="polite">

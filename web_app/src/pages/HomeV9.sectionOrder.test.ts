@@ -2,16 +2,50 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { movedHomeSection } from '../utils/homeSections'
 
-// Home is the feed: headline and search, place and follows, meeting cards, suggestions, then How it works and Search.
+// Home is the feed: the band (headline, the one search box, the weekly email), what people say at meetings (its heading
+// links to Reels), the reader's place and followed topics, meeting cards, suggestions, then How it works and Search.
 const src = readFileSync(new URL('./HomeV9.tsx', import.meta.url), 'utf8')
 
 describe('home page order', () => {
-  it('runs headline, place and follows, feed, suggestions, How it works, then Search', () => {
+  it('runs the band, place, followed topics, feed, suggestions, How it works, then Search', () => {
     // Source order is the phone's order.
-    const marks = ['<HomeHero compact', '<PlaceAndFollows', '<Feed ', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
+    const marks = ['<HomeHero\n', '<HomeQuotes', '<YourPlace', '<FollowedTopics', '<Feed ', '<ReelsStrip />', '<SuggestedTopics', '<TaxBillCard', '<MapsCard', '<HomeAbout ', '<SearchSection']
     const at = marks.map((m) => src.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
+  })
+
+  it('draws the band first and full width, outside the columns, the same on every screen (#5484)', () => {
+    const band = src.indexOf('<HomeHero\n')
+    expect(band).toBeGreaterThan(-1)
+    expect(band).toBeLessThan(src.indexOf('<div className="v9-feed">'))
+    expect(src.indexOf('<main id="main-content"')).toBeLessThan(band)
+    expect(src.split('<HomeHero').length - 1).toBe(1)
+    // One layout for every width: nothing is drawn for a phone only, so nothing can be missing on one.
+    expect(src).not.toContain('useMediaQuery')
+    expect(src).not.toContain('v9-head')
+  })
+
+  it('draws the quotes row once, right under the band, outside the columns (#5492)', () => {
+    const quotes = src.indexOf('<HomeQuotes />')
+    expect(quotes).toBeGreaterThan(src.indexOf('<HomeHero\n'))
+    expect(quotes).toBeLessThan(src.indexOf('<div className="v9-feed">'))
+    expect(src.split('<HomeQuotes').length - 1).toBe(1)
+  })
+
+  it('has no row of clips between the quotes and the feed: the clips are one card in the right column (#5498)', () => {
+    expect(src.split('<ReelsStrip').length - 1).toBe(1)
+    expect(src).not.toContain('layout="row"')
+    expect(src.indexOf('<aside className="v9-right"')).toBeLessThan(src.indexOf('<ReelsStrip />'))
+    // Nothing is drawn between the quotes row and the columns, so the feed starts right under the quotes.
+    const between = src.slice(src.indexOf('<HomeQuotes />') + '<HomeQuotes />'.length, src.indexOf('<div className="v9-feed">'))
+    expect(between.trim()).toBe('')
+  })
+
+  it('draws the place card once, at the head of the left column', () => {
+    expect(src.split('<YourPlace ').length - 1).toBe(1)
+    expect(src.indexOf('<aside className="v9-left"')).toBeLessThan(src.indexOf('<YourPlace '))
+    expect(src.indexOf('<YourPlace ')).toBeLessThan(src.indexOf('<FollowedTopics'))
   })
 
   it('has no map and no Data Stories tiles: they are on /maps', () => {

@@ -22,8 +22,8 @@ export const PLAIN_NAMES = {
   issues: 'Issues being decided',
   /** Was Get help here. */
   help: 'Find local help',
-  /** Was Data Explorer. */
-  explore: 'Explore community data',
+  /** Was Data Explorer, then Explore community data. The Maps tab opens it, so it carries the tab's name (#5429, #5510). */
+  explore: 'Maps',
   /** Was Flock and license plate readers (tile and story titles); one company's name doesn't title the topic. */
   lpr: 'License plate cameras',
   /** Was Find my town, Pick your town: one name for the town lookup everywhere. */

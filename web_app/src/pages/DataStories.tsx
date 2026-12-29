@@ -44,7 +44,7 @@ const DC_CHARTS: ChartKey[] = ['positions', ...COUNT_CHARTS]
 /**
  * `/stories` (#1203): every data story, in the home Browse topics strip's order (Data centers first). A lead chart shows the
  * yearly share of recorded meetings for the chosen topic (the most discussed one by default, `?topic=<slug>`), and each live
- * card previews its own share and opens its story; a topic with no meetings yet reads "Coming soon". Shares follow the floor
+ * card previews its own share and opens its story; a topic with no meetings yet has no card (#5375). Shares follow the floor
  * of 20 recorded and 3 topic meetings (CLAUDE.md, "Trends Are Shares"). The place is the URL's `?state=&city=`.
  */
 export default function DataStories() {
@@ -80,10 +80,8 @@ export default function DataStories() {
   )
 
   const { topics, pending: catalogPending, failed: catalogFailed } = useTopicStories()
-  // Until the catalog answers (or when it fails) whether a topic is live is unknown: list only the stories known to be live
-  // (data centers) rather than calling every other topic "coming soon".
-  const cards = storyIndexCards(topics).filter((c) => topics || c.status === 'live')
-  const live = cards.filter((c) => c.status === 'live')
+  // Only stories that open (#5375). Until the catalog answers (or when it fails) that is data centers alone.
+  const live = storyIndexCards(topics).filter((c) => c.status === 'live' && c.story)
   // One caption-facts query per live card's slug, keyed like the home strip's so the two share the cache.
   const slugs = [...new Set(live.map(storyFactsSlug).filter((s): s is string => Boolean(s)))]
   const factsQ = useQueries({
@@ -197,22 +195,8 @@ export default function DataStories() {
       )}
 
       <ul className="sb-wrap sb-grid" data-testid="stories-index">
-        {cards.map((card) => {
-          const headingId = `story-card-${card.key}`
-          if (card.status !== 'live' || !card.story) {
-            return (
-              <li key={card.key} data-story-card={card.key} data-status="soon" className="sb-card-item">
-                <article className="sb-card is-soon" aria-labelledby={headingId}>
-                  <h2 className="sb-card-headline" id={headingId}>
-                    {card.title}
-                  </h2>
-                  <p className="sb-card-fact">{card.blurb}</p>
-                  <p className="sb-card-source">Coming soon</p>
-                </article>
-              </li>
-            )
-          }
-          const timeline = timelineFor(card.story)
+        {live.map((card) => {
+          const timeline = timelineFor(card.story!)
           return (
             <TopicPreviewCard
               key={card.key}
