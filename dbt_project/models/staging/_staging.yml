@@ -1716,6 +1716,11 @@ sources:
             description: "Open Publica meeting id (primary key)."
           - name: government_id
             description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_speaker_name
+        description: >
+          #2968: one row per named voice in an Open Publica transcript (meeting_id, speaker_number), written by
+          llm.openpublica.speaker_names.run. Full names, so private. A name a later run no longer stands behind stays
+          with is_current = false.
       - name: bronze_openpublica_transcript
         description: |
           Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
@@ -2849,6 +2854,8 @@ sources:
             description: "ok | not_found | skipped. Only 'ok' rows are coalesced downstream."
           - name: geocode_source
             description: "Provider/source of the coordinate (e.g. nominatim, census)."
+          - name: block_geoid
+            description: "15-digit 2020 Census block GEOID (state+county+tract+block); null until resolved."
           - name: geocoded_at
 
       - name: bronze_ballot_measures_ballotpedia
@@ -3237,6 +3244,33 @@ sources:
           - name: match_method
           - name: score
           - name: extracted_at
+          - name: loaded_at
+      - name: bronze_meeting_place
+        description: >
+          Places a meeting mentions (llm.mentions.referenced, #5463). PK (meeting_key, place_norm). A private home holds
+          its tract and no name or address.
+        loaded_at_field: loaded_at
+      - name: bronze_meeting_reference
+        description: >
+          Organizations and outside leaders a meeting talks about (llm.mentions.referenced, #4321). PK (meeting_key,
+          reference_kind, reference_norm); meeting_key is 'openpublica:<meeting_id>'. Full names: never served directly.
+        loaded_at_field: loaded_at
+        columns:
+          - name: meeting_key
+          - name: reference_kind
+          - name: reference_norm
+          - name: heard_name
+          - name: name
+          - name: type_code
+          - name: title
+          - name: organization_name
+          - name: meeting_role
+          - name: quote
+          - name: start_seconds
+          - name: reference_source
+          - name: confidence
+          - name: prompt_version
+          - name: is_current
           - name: loaded_at
       - name: bronze_meeting_speaker_capacity
         description: >

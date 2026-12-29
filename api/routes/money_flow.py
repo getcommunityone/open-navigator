@@ -26,12 +26,15 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from core_lib.privacy import is_school_board
+
 from api.place_scope import (
     COUNTY_OF_SQL,
     clean_place_id,
     place_by_id,
     shares_city_name,
 )
+from api.privacy_redaction import ensure_officials, redact_headline
 from api.routes.local_finance import (
     _CITY_SQL,
     _COUNTY_SQL,
@@ -244,7 +247,7 @@ def dedupe_spending_by_subject(rows: list[Any]) -> list[Any]:
 _SPENDING_SQL = f"""
     WITH cand AS (
         SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
-               votes_yes, votes_no, total_votes, jurisdiction_id, subject_key
+               votes_yes, votes_no, total_votes, jurisdiction_id, subject_key, state_code, jurisdiction_name
         FROM item_interestingness
         WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
           AND ($1::text IS NULL OR state_code = $1)
@@ -258,7 +261,9 @@ _SPENDING_SQL = f"""
     ),
     pub AS (
         -- Only the candidates' own items are looked up, in one join (#4485).
-        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount
+        -- The decision's sentence is read only for the privacy filter, never served (#5551).
+        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount, max(d.decision_statement) AS decision_statement,
+               max(d.jurisdiction_type) AS jurisdiction_type, max(d.c1_event_id) AS c1_event_id
         FROM cand c
         JOIN event_decision d ON d.event_decision_id = c.event_decision_id
         CROSS JOIN LATERAL jsonb_array_elements_text(
@@ -275,7 +280,8 @@ _SPENDING_SQL = f"""
           AND lower(coalesce(f.event_description, '')) !~ '{_NOT_APPROVED_ITEM_RE}'
         GROUP BY c.event_decision_id
     )
-    SELECT cand.*, pub.public_spend_amount
+    SELECT cand.*, pub.public_spend_amount, pub.decision_statement, pub.jurisdiction_type,
+           (SELECT m.body_name FROM event_meeting m WHERE m.c1_event_id = pub.c1_event_id LIMIT 1) AS body_name
     FROM cand LEFT JOIN pub ON pub.event_decision_id = cand.event_decision_id
     ORDER BY abs(cand.net_dollar_impact) DESC
 """
@@ -332,6 +338,8 @@ async def _spending(
 
     # A uniform item shape so decisions and contracts can be ranked together by
     # dollar magnitude before the Sankey is built.
+    # A decision's title is filtered as on its own page (#5551), before it is cut to fit the chart.
+    await ensure_officials()
     items: List[Dict[str, Any]] = []
     juris_ids = {r["jurisdiction_id"] for r in kept if r["jurisdiction_id"]}
     for r in kept:
@@ -344,7 +352,10 @@ async def _spending(
             sub_parts.append(f"{r['votes_yes']}–{r['votes_no']}")
         items.append({
             "amount": abs(float(r["public_spend_amount"])),
-            "title": r["title"] or "Untitled decision",
+            "title": redact_headline(
+                r["title"], r["decision_statement"], r["state_code"], r["jurisdiction_name"],
+                is_school_board(r["jurisdiction_name"], r["jurisdiction_type"], r["body_name"]),
+            ) or "Untitled decision",
             "subtitle": " · ".join(sub_parts) or None,
             "url": f"/decisions/{r['event_decision_id']}",
             "source_label": "decision",

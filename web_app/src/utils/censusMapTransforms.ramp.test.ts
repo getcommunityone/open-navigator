@@ -19,11 +19,11 @@ describe('census choropleth ramp (#2258)', () => {
     expect(luminance(colorFromT(0))).toBeLessThan(0.6)
     expect(luminance(colorFromT(1))).toBeLessThan(0.05)
   })
-  it('stays one blue hue (blue channel leads at every step)', () => {
+  it('stays one teal hue (green and blue lead together, red trails at every step)', () => {
     for (let i = 0; i <= 10; i++) {
       const [r, g, b] = (colorFromT(i / 10).match(/\d+/g) ?? []).map(Number)
-      expect(b!).toBeGreaterThan(g!)
-      expect(g!).toBeGreaterThan(r!)
+      expect(Math.abs(b! - g!)).toBeLessThanOrEqual(5)
+      expect(Math.min(g!, b!)).toBeGreaterThan(r! + 30)
     }
   })
   it('keeps the no-figure grey', () => {

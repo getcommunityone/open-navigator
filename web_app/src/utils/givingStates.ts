@@ -1,6 +1,7 @@
 /**
  * Where CommunityOne may ask for a gift (owner, 2026-12-17, #4339). Many states want a charity to register before it asks
- * their residents for money, so the ask shows only in the states listed here. Add a state only with the source that says
+ * their residents for money, so the ask shows only in the states listed here. The plain Donate link in the header and footer
+ * is the exception: elsewhere it opens our PayPal Giving Fund page (owner, 2026-12-29, #5572; useGiveHref). Add a state only with the source that says
  * we may ask there, recorded in web_docs/docs/development/nonprofit-law-and-neutrality.md.
  */
 export const ASK_STATES: readonly string[] = ['AL', 'IA', 'ID', 'MO', 'NE', 'SD', 'TX']

@@ -20,6 +20,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_policy import _state_code
 
@@ -29,7 +30,7 @@ tracer = trace.get_tracer(__name__)
 MAX_LIMIT = 100
 
 
-class DecisionStance(BaseModel):
+class DecisionStance(WithDecisionSentence):
     event_decision_id: str
     headline: str | None = None
     jurisdiction_name: str | None = None
@@ -88,7 +89,7 @@ def build_stance_query(
     count_params = list(params)
     params += [limit, offset]
     sql = f"""
-        SELECT s.event_decision_id, d.headline, d.jurisdiction_name, d.state_code, d.state,
+        SELECT s.event_decision_id, d.headline, d.decision_statement, d.jurisdiction_name, d.state_code, d.state,
                m.meeting_date, s.speakers_for, s.speakers_against, s.speakers_question, s.speakers_neutral,
                s.speakers_total
         FROM decision_public_stance s
@@ -119,6 +120,7 @@ def to_item(r: Any) -> DecisionStance:
     return DecisionStance(
         event_decision_id=str(r["event_decision_id"]),
         headline=r["headline"],
+        decision_statement=r["decision_statement"],
         jurisdiction_name=r["jurisdiction_name"],
         state_code=r["state_code"],
         state=r["state"],
@@ -155,15 +157,17 @@ async def list_decision_stance(
                 total = await conn.fetchval(count_sql, *count_params)
         except asyncpg.exceptions.UndefinedTableError as e:
             logger.warning("decision stance: relation not published yet ({})", e)
-            return DecisionStanceResponse(available=False, state_code=state_code, city=city, order=order)
+            return await redact_response(
+                DecisionStanceResponse(available=False, state_code=state_code, city=city, order=order), SNIPPET_FIELDS
+            )
         except Exception as exc:
             logger.exception("decision stance failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Public comment by decision is unavailable right now.") from exc
-        return DecisionStanceResponse(
+        return await redact_response(DecisionStanceResponse(
             available=True, state_code=state_code, city=city, order=order,
             total=int(total or 0), items=[to_item(r) for r in rows],
-        )
+        ), SNIPPET_FIELDS)
 
 
 @router.get("/{event_decision_id}", response_model=DecisionStanceOneResponse)
@@ -180,8 +184,10 @@ async def get_decision_stance(event_decision_id: str) -> DecisionStanceOneRespon
                 rows = await conn.fetch(sql, *params)
         except asyncpg.exceptions.UndefinedTableError as e:
             logger.warning("decision stance: relation not published yet ({})", e)
-            return DecisionStanceOneResponse(available=False)
+            return await redact_response(DecisionStanceOneResponse(available=False), SNIPPET_FIELDS)
         except Exception as exc:
             logger.exception("decision stance (one) failed")
             raise HTTPException(status_code=503, detail="Public comment for this decision is unavailable right now.") from exc
-        return DecisionStanceOneResponse(available=True, item=to_item(rows[0]) if rows else None)
+        return await redact_response(
+            DecisionStanceOneResponse(available=True, item=to_item(rows[0]) if rows else None), SNIPPET_FIELDS
+        )

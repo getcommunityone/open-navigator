@@ -409,7 +409,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-event_meeting_jurisdiction
   type: table
-  description: One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, or event_youtube_with_jurisdiction; no name matching).
+  description: 'One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, event_youtube_with_jurisdiction, or civic_event''s own jurisdiction_id where it agrees with the meeting''s state, name, kind and body, #5470; never a name lookup).'
 - name: topic_summary_link
   version: 1.0.0
   contractId: open-navigator-public-topic_summary_link
@@ -530,11 +530,21 @@ outputPorts:
   contractId: open-navigator-public-county_health_care_access
   type: table
   description: 'One row per U.S. county (county_fips): counts and rates per 100,000 residents (ACS population) of hospitals (HIFLD), health centers (HRSA FQHC and look-alike sites), dentists (CMS NPPES, taxonomy 1223*), mental health facilities and addiction treatment facilities (SAMHSA FindTreatment.gov), and health_care_access_index, the mean of the available measures'' percentile ranks (0-100) among counties.'
+- name: decision_clip
+  version: 1.0.0
+  contractId: open-navigator-public-decision_clip
+  type: table
+  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row.'
+- name: decision_clip_topic
+  version: 1.0.0
+  contractId: open-navigator-public-decision_clip_topic
+  type: table
+  description: 'One row per (decision clip, topic): the topics whose phrases the decision''s own text holds (int_decision_topic).'
 - name: public_service_link
   version: 1.0.0
   contractId: open-navigator-public-public_service_link
   type: table
-  description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+  description: 'How to use a common public service where a person lives (#2357, #5588), one row per (jurisdiction, service): the official page, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was read.'
 - name: resident_money_program
   version: 1.0.0
   contractId: open-navigator-public-resident_money_program
@@ -960,6 +970,16 @@ outputPorts:
   contractId: open-navigator-public-meeting_decision_item
   type: table
   description: Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model) with dollar amounts spoken in the item title or turns, place/road/project mentions, organization mentions (never private residents), and exact-match geocoded coordinates when available in event_place_geocoded.
+- name: meeting_place_tract
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_place_tract
+  type: table
+  description: One row per (meeting_key, place_norm).
+- name: meeting_entity_mention
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_entity_mention
+  type: table
+  description: One row per (meeting_key, reference_kind, reference_norm).
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading

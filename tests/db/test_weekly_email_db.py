@@ -106,7 +106,11 @@ INSERT INTO user_email_pref (user_id, all_off_at) VALUES (4, now());
 """
 
 EDITIONS = """
-CREATE TABLE jurisdictions (jurisdiction_id TEXT, name TEXT, display_name TEXT, state_name TEXT);
+CREATE TABLE jurisdictions (
+    jurisdiction_id TEXT, name TEXT, display_name TEXT, state_name TEXT, state_code TEXT, jurisdiction_type TEXT
+);
+CREATE TABLE event_decision (event_decision_id TEXT PRIMARY KEY, decision_statement TEXT);
+CREATE TABLE person_government (state_code TEXT, jurisdiction TEXT, full_name TEXT, office TEXT, is_current BOOLEAN);
 CREATE TABLE weekly_edition (
     jurisdiction_id TEXT, week_start DATE, edition_kind TEXT, display_name TEXT, meeting_count INT, decision_count INT,
     is_quiet BOOLEAN, PRIMARY KEY (jurisdiction_id, week_start)
@@ -114,12 +118,12 @@ CREATE TABLE weekly_edition (
 CREATE TABLE weekly_edition_item (
     weekly_edition_item_id TEXT PRIMARY KEY, jurisdiction_id TEXT, week_start DATE, section TEXT, rank_in_section INT,
     from_jurisdiction_id TEXT, title TEXT, summary TEXT, source_kind TEXT, source_id TEXT, source_url TEXT,
-    start_seconds INT, occurred_on DATE
+    start_seconds INT, occurred_on DATE, body_name TEXT, decision_count INT
 );
 INSERT INTO jurisdictions VALUES
-    ('test_place_a', 'Testville', 'Testville', 'Alabama'),
-    ('test_place_quiet', 'Quietville', NULL, 'Alabama'),
-    ('test_place_none', 'Nowhereton', NULL, 'Alabama');
+    ('test_place_a', 'Testville', 'Testville', 'Alabama', 'AL'),
+    ('test_place_quiet', 'Quietville', NULL, 'Alabama', 'AL'),
+    ('test_place_none', 'Nowhereton', NULL, 'Alabama', 'AL');
 INSERT INTO weekly_edition VALUES
     ('test_place_a', '2026-12-07', 'place', 'Testville, Alabama', 2, 4, false),
     ('test_place_quiet', '2026-12-07', 'place', 'Quietville, Alabama', 0, 0, true);
@@ -333,6 +337,28 @@ def _weeks(dbs) -> dict:
             await editions.close()
 
     return asyncio.run(go())
+
+
+# Every name and address here is made up (#5551).
+PRIVATE_LINES = """
+UPDATE weekly_edition_item SET title = 'Patio permit at 4127 Elmwood deferred two weeks' WHERE source_id = 'dec-1';
+UPDATE weekly_edition_item SET title = 'Rental license denied for Dana Quillfeather' WHERE source_id = 'dec-2';
+UPDATE weekly_edition_item SET title = 'Alex Thistlewood named to the test committee' WHERE source_id = 'dec-3';
+INSERT INTO event_decision VALUES
+    ('dec-1', 'The board deferred the patio permit for the home at 4127 Elmwood Drive for two weeks.');
+INSERT INTO person_government VALUES ('AL', 'Testville', 'Alex Thistlewood', 'government', true);
+"""
+
+
+def test_the_email_gives_no_private_name_or_home_address(dbs):
+    asyncio.run(_run(dbs[1], PRIVATE_LINES))
+    week = _weeks(dbs)["test_place_a"]
+    assert [d.title for d in week.decisions] == [
+        "Patio permit at (address removed) deferred two weeks",
+        "Rental license denied for Dana Q.",
+        "Alex Thistlewood named to the test committee",
+    ]
+    assert week.headline == "Patio permit at (address removed) deferred two weeks"
 
 
 def _send_one(dsn: str, user_id: int, weeks: dict, transport: FakeTransport):

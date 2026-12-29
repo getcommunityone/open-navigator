@@ -25,7 +25,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from api.privacy_redaction import ensure_officials, redact_text
+from api.privacy_redaction import ensure_officials, redact_headline
 from api.routes.governing_body import (
     LAYERS,
     Body,
@@ -40,6 +40,8 @@ router = APIRouter(prefix="/near-home", tags=["near-home"])
 tracer = trace.get_tracer(__name__)
 
 BLOCK_GROUPS = "Census Block Groups"
+# The layer is named for its census: blocks and tracts are redrawn every ten years.
+BLOCKS = "2020 Census Blocks"
 RADIUS_MILES = 1.0
 #: How many of each kind are listed: decisions newest first, places nearest first. ``counts`` holds how many there are.
 PER_KIND = 5
@@ -85,6 +87,8 @@ class NearHome(BaseModel):
     scope: Scope = "mile"
     radius_miles: float | None = None
     block_group_geoid: str | None = Field(None, description="The Census block group (12 digits): a few blocks, never the home.")
+    block_geoid: str | None = Field(None, description="The reader's Census block (15 digits), for this one answer. Never saved.")
+    tract_geoid: str | None = Field(None, description="The Census tract of that block (its first 11 digits).")
     governing: Body | None = Field(None, description="The city, town or county that governs there.")
     county: Body | None = None
     counts: dict[Kind, int] = {}
@@ -142,13 +146,14 @@ _MILE_ONLY: dict[Kind, str] = {
     # A decision's own place: an address, a building, a park or a crossing. A road, a neighborhood or a whole town is no
     # point. The place's address isn't returned: it can be someone's home.
     "decision": (
-        "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, "
+        "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, d.decision_statement, "
         "nullif(concat_ws(' · ', nullif(d.jurisdiction_name, ''), nullif(d.outcome, '')), '') AS detail, NULL::text AS phone, "
         "CASE WHEN m.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left(m.meeting_date, 10) END AS day, "
         "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, {dist} AS miles "
         "FROM event_place_geocoded h "
         "JOIN event_decision_place p ON p.place_id = h.place_id "
-        "JOIN event_decision d ON d.event_decision_id = p.event_decision_id "
+        # A place slug repeats across meetings: the place must be from the decision's own meeting (#5459).
+        "JOIN event_decision d ON d.event_decision_id = p.event_decision_id AND d.analysis_id = h.analysis_id "
         "LEFT JOIN event_meeting m ON m.c1_event_id = d.c1_event_id "
         "WHERE {where} AND nullif(d.headline, '') IS NOT NULL "
         "AND h.place_type IN ('street_address', 'facility', 'park', 'campus', 'intersection') "
@@ -175,7 +180,7 @@ def decision_name(row: Any) -> str:
     """A decision's headline as its own page shows it: private names shortened, street addresses masked (#1468)."""
     place = row["jurisdiction_name"]
     school = is_school_board(place, row["jurisdiction_type"])
-    return redact_text(row["name"], row["state_code"], place, school) or "Local decision"
+    return redact_headline(row["name"], row["decision_statement"], row["state_code"], place, school) or "Local decision"
 
 
 def mile_sql(kind: Kind) -> str:
@@ -256,7 +261,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
     """Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
     response.headers["Cache-Control"] = "no-store"
     with tracer.start_as_current_span("near-home") as span:
-        # Never the ZIP, the point or the block group.
+        # Never the ZIP, the point, the block or the block group.
         if body.zip is not None:
             span.set_attribute("near_home.scope", "zip")
             if not await zip_on_record(body.zip):
@@ -268,7 +273,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
         lat, lon = body.latitude, body.longitude
         span.set_attribute("near_home.scope", "mile")
         try:
-            geos = await census_point(lat, lon, (*LAYERS, BLOCK_GROUPS))
+            geos = await census_point(lat, lon, (*LAYERS, BLOCK_GROUPS, BLOCKS))
         except (httpx.HTTPError, ValueError, AttributeError, TypeError) as exc:
             # A web error's text holds the request's URL, and so the point: log and send only its type.
             logger.warning("near home: the Census lookup failed ({})", type(exc).__name__)
@@ -280,10 +285,13 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
         _basis, gov, county = pick_bodies(geos)
         ours = await lookup([str(r["GEOID"]) for r in (gov, county) if r])
         block = next((g for g in geos.get(BLOCK_GROUPS) or [] if g.get("GEOID")), None)
+        home_block = next((str(g["GEOID"]) for g in geos.get(BLOCKS) or [] if len(str(g.get("GEOID") or "")) == 15), None)
         answer = NearHome(
             matched=True,
             radius_miles=RADIUS_MILES,
             block_group_geoid=str(block["GEOID"]) if block else None,
+            block_geoid=home_block,
+            tract_geoid=home_block[:11] if home_block else None,
             governing=to_body(gov, ours),
             county=to_body(county, ours),
             left_out=LEFT_OUT_MILE,

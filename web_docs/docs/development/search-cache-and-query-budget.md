@@ -17,14 +17,15 @@ Each `/api/search` type runs one row query, plus one count query when it has one
 
 | Step | Before | Now |
 |---|---|---|
-| Typing in the box (`search-preview`) | 9 types, about 16 queries per pause | 4 types (meetings, decisions, leaders, bills), at most 8 |
+| Typing in the box (`search-preview`) | 9 types, about 16 queries per pause | 4 types (meetings, decisions, leaders, bills), at most 8; plus one short lookup of towns by name or ZIP (`search-towns`, #5568) |
 | Pressing search (`search-tab-counts`) | every selected type, rows **and** counts, up to about 30 | `counts_only=true`: counts only, about 15; plus one `limit=1` call for the few types with no count query |
-| The active tab (`unified-search`) | 1 row query + 1 count | unchanged |
+| One kind's list (`unified-search`) | 1 row query + 1 count | unchanged |
+| The All view (`unified-search-all`, #5568) | not there | 1 row query + 1 count for each card, asked for as the reader gets near it |
 | The same search again, from anyone, within 5 minutes | everything again | none: answered from the cache |
 
 - **Tab counts.** `counts_only=true` (#1225) skips every row search and snippet and returns the same real totals.
-  It leaves out a type it can't count that way: jurisdictions always, grants with no place, leaders with no query or
-  place, and any count that failed or timed out. For just those types the site makes one more `limit=1` call without
+  It leaves out a type it can't count that way: grants with no place, leaders with no query or
+  place, and any count that failed or timed out. Places are counted since #5568. For just those types the site makes one more `limit=1` call without
   `counts_only`, the form the old call used, so the tabs and their numbers stay the same. The nonprod site measured
   the change on 2026-12-16: 1.96 s for the old call, 0.17 s with `counts_only`. Code: `web_app/src/lib/searchTabCounts.ts`.
 - **A count that didn't come back keeps its tab (#4162).** If neither call totals a type that was asked for (its
@@ -33,12 +34,15 @@ Each `/api/search` type runs one row query, plus one count query when it has one
   timed out, the API names the type in `timed_out_types` and the page says "This search took too long" with a
   **Try again** button, never "No results found". Code: `web_app/src/lib/searchTabState.ts`; tests:
   `web_app/src/lib/searchTabState.test.ts` and `tests/test_api_search_timed_out_types_4162.py`.
+- **A late organization count is left out (#5568).** The list fetches 120 rows for a page of 20, and that length used to stand in
+  for the total ("120" for "New York", which has thousands). A full fetch is not a count, so the total stays out and the
+  answer isn't kept in the search cache.
 - **The headline never counts what is missing (#4267).** With a type left uncounted it says "At least 1,200 results", or
   just "Results" when nothing else was found, never "0 results" (`totalLabel`).
 - **The headline counts the tab shown, never a sum (#4567).** It is the active tab's own count, named for what it
   counts ("43 decisions", "124,105 transcript passages"). A sum across types counted the same meeting as a meeting and
-  as a transcript (254,119 for "data center"). The page opens on the first tab in display order, Decisions first, that
-  has results (`defaultTab`), not the largest tab. The `documents` tab is labelled "Transcript passages", which is what
+  as a transcript (254,119 for "data center"). The page opens on All, with no headline count (#5568); a search of
+  one kind opens that kind. The `documents` tab is labelled "Transcript passages", which is what
   its rows are.
 - **Typing preview.** Four types instead of nine. The dropdown's footer now reads "See all results", without a
   number: the total of four types would not match the total the full search shows.

@@ -108,8 +108,10 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
   relations tagged `building=data_center` or `telecom=data_center` into `bronze.bronze_osm_data_center_footprint` (1,739 outlines on
   2026-12-23). dbt `data_center_site_footprint` (one row per site; PK `data_center_site_id`, FK to `data_center_site`) picks the outline
   that contains the site's point (`contains_point`), else the nearest within 200 m (`nearest`, `match_meters`). It fills where USA
-  Structures has no match. 448 sites matched on 2026-12-23 (351 contain the point). Credit "© OpenStreetMap contributors" (ODbL)
-  wherever an outline shows. Drawing it on the site's satellite view is still to do.
+  Structures has no match. 448 sites matched on 2026-12-23 (351 contain the point). `GET /api/data-centers/site-points` sets
+  `has_structure` from both tables, `GET /api/data-centers/sites/{id}/structure` falls back to `data_center_site_footprint` when USA
+  Structures has no match, and `SiteBuildingDialog` draws the outline on the satellite and street views credited
+  "© OpenStreetMap contributors" (ODbL).
 - **Other point sets (#2564):** `python -m ingestion.structures.near_points --points <set>` is the general form: the
   same query and building table for any point set it names (`data_center_site`, `hospital`). Each set has its own
   candidate table (`bronze.bronze_hospital_structure_candidate` for HIFLD hospitals, keyed by `hifld_hospital_id`).
@@ -147,15 +149,15 @@ Structures); a source's own address shows as is.
 ## The site card and the building outline (#2663)
 
 `GET /api/data-centers/site-points` returns, per site, what the record knows: `county`, `status_as_of`,
-`capacity_mw_planned`, `capacity_mw_operational`, `source_count`, `coordinate_precision` and `has_structure` (a row in
-`data_center_site_structure`). `source_count` and `coordinate_precision` come from the registry record and are null for
+`capacity_mw_planned`, `capacity_mw_operational`, `source_count`, `coordinate_precision` and `has_structure` (a row in `data_center_site_structure` or `data_center_site_footprint`). `source_count` and `coordinate_precision` come from the registry record and are null for
 Epoch sites. The API selects NULL for them until `data_center_site` is rebuilt with those columns.
 
 The card (`SiteCard.tsx`) shows a field only when it is known, never a blank or a zero: county, "planned as of 30 Oct
 2026", capacity ("120 MW planned"), "Reported by N sources" (linked to the source profile) and "Location is
 approximate" when `coordinate_precision` is `approximate`.
 
-`GET /api/data-centers/sites/{data_center_site_id}/structure` returns the matched USA Structures outline (GeoJSON
+`GET /api/data-centers/sites/{data_center_site_id}/structure` returns the matched USA Structures outline, or the
+OpenStreetMap fallback from `data_center_site_footprint` when USA Structures has no match (GeoJSON
 `footprint`, `match_method`, `distance_m`, `square_feet`, `height_m`, `image_date`, `source_url`, `license`,
 `attribution`), or 404 when there is no match. "See the building" (#2815) opens a large popup that draws it on the
 satellite view or the street map, with the building's square feet and height (`buildingFactLines`) and one line: an

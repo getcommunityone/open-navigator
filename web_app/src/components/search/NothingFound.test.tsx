@@ -1,22 +1,34 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+
 import NothingFound from './NothingFound'
 
 const noop = () => {}
-const html = (p: Partial<Parameters<typeof NothingFound>[0]>) =>
-  renderToStaticMarkup(
-    <MemoryRouter>
-      <NothingFound q="bees" state="" city="" chips={[]} onWholeState={noop} onNationwide={noop} onClearAll={noop} {...p} />
-    </MemoryRouter>,
+const TOPIC = { topic_id: 1, name: 'Testing topic', query_id: 'testing-topic' }
+const TOWN = { label: 'Beesville, AL', icon: 'town', url: '/jurisdiction/beesville_01' }
+const html = (p: Partial<Parameters<typeof NothingFound>[0]>) => {
+  const qc = new QueryClient()
+  qc.setQueryData(['search-topics-offered'], [TOPIC])
+  qc.setQueryData(['search-towns', 'bees'], [TOWN])
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <NothingFound q="bees" state="" city="" chips={[]} onWholeState={noop} onNationwide={noop} onClearAll={noop} {...p} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+}
 
 describe('Nothing found (#4267)', () => {
   it('in a town: offers the state, the country, and the town’s own page', () => {
     const out = html({ state: 'AL', city: 'Tuscaloosa' })
     expect(out).toContain('Nothing found for “bees” in Tuscaloosa, AL')
     expect(out).toContain('Search all of Alabama')
-    expect(out).toContain('Search the whole country')
+    expect(out).toContain('Search the whole country for “bees”')
     expect(out).toContain('href="/your-town?state=AL&amp;city=Tuscaloosa"')
   })
 
@@ -32,9 +44,17 @@ describe('Nothing found (#4267)', () => {
     expect(html({ q: '', chips: [{ key: 'ein', label: 'EIN', remove: noop }] })).toContain('Try taking a filter off.')
   })
 
-  it('nationwide with no filter: still leads somewhere', () => {
+  it('leads on to the topics, to towns by that name and to choosing a town (#5568)', () => {
+    const next = html({ state: 'AL' }).split('data-testid="search-empty-next"')[1]
+    expect(next).toContain('Search the whole country for “bees”')
+    expect(next).toContain('href="/stories/testing-topic?state=AL"')
+    expect(next).toContain('href="/jurisdiction/beesville_01"')
+    expect(next).toMatch(/<button[^>]*>Choose a town<\/button>/)
+  })
+
+  it('nationwide with no filter: still leads somewhere, and offers no wider search', () => {
     const out = html({})
-    expect(out).not.toContain('<button')
+    expect(out).not.toContain('Search the whole country')
     expect(out).toContain('href="/browse-topics"')
     expect(out).toContain('href="/chat"')
   })

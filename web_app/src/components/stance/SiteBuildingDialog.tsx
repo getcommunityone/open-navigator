@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDataCenterSiteStructure } from '../../api/dataCenters'
 import { SITE_INK, type MapSite } from './siteMarkers'
-import { APPROXIMATE_LINE, OUTLINE_CREDIT, addressCreditLine, buildingFactLines, capacityLines, countyLine, isApproximate, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
+import { APPROXIMATE_LINE, addressCreditLine, buildingFactLines, capacityLines, countyLine, isApproximate, outlineCreditLine, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
 import { ESRI_ATTRIBUTION, ESRI_IMAGERY_URL, googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 import { OUTLINE_FILL, OUTLINE_STROKE } from './siteStreet'
 
@@ -81,7 +81,7 @@ export default function SiteBuildingDialog({ site, onClose }: { site: MapSite; o
           </div>
           <MapContainer center={[lat, lng]} zoom={18} maxZoom={19} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
             {view === 'satellite' ? <TileLayer key="sat" attribution={ESRI_ATTRIBUTION} url={ESRI_IMAGERY_URL} maxZoom={19} /> : <TileLayer key="osm" attribution={OSM_ATTRIBUTION} url={OSM_URL} maxZoom={19} />}
-            {structure?.footprint && <GeoJSON key={`${structure.data_center_site_id}-${view}`} data={structure.footprint as unknown as GeoJsonObject} style={OUTLINE_ON[view]} />}
+            {structure?.footprint && <GeoJSON key={`${structure.data_center_site_id}-${view}`} data={structure.footprint as unknown as GeoJsonObject} style={OUTLINE_ON[view]} attribution={structure.attribution ?? undefined} />}
             <Marker position={[lat, lng]} icon={PIN} />
             <Frame bounds={bounds} />
           </MapContainer>
@@ -100,7 +100,7 @@ export default function SiteBuildingDialog({ site, onClose }: { site: MapSite; o
               <h3>The building</h3>
               <p>{outlineLine(site.status, structure.match_method, structure.distance_m)}</p>
               {building.map((b) => <p key={b}>{b}</p>)}
-              <p className="stance-note">{OUTLINE_CREDIT}</p>
+              <p className="stance-note" data-outline-credit="">{outlineCreditLine(structure.attribution, structure.license)}</p>
             </div>
           )}
           {!site.hasStructure && (

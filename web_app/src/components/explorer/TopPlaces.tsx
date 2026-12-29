@@ -34,8 +34,8 @@ function PlaceRow({ place, side, topicId }: { place: RankingPlace; side: 'for' |
   const n = side === 'against' ? place.speakers_against : place.speakers_for
   return (
     <li className="py-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <Link to={evidenceHref(topicId, place)} className="min-w-0 text-[13px] font-semibold leading-tight text-slate-900 hover:underline">
+      <div className="flex items-center justify-between gap-2">
+        <Link to={evidenceHref(topicId, place)} className="inline-flex min-h-11 min-w-0 items-center text-[14px] font-semibold leading-tight text-slate-900 hover:underline xl:min-h-0">
           {place.jurisdiction_name}, {place.state_code}
         </Link>
         <span className="whitespace-nowrap text-[11px] tabular-nums text-slate-600">
@@ -86,7 +86,8 @@ export default function TopPlaces({ topic, stateCode }: { topic: MeetingTopic; s
   return (
     <ChartFrame
       titleAs="h3"
-      className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm"
+      className="rounded-xl border border-slate-200 bg-white p-4"
+      titleClassName="!font-sans !text-[15px]"
       title={title}
       caption={`All ${topic.label.toLowerCase()} questions, last ${data.window_months} months.`}
       titleSupport="Places with at least 10 speakers who took a side. Places with few speakers are scored closer to the national rate, so the order can differ from the percentages."

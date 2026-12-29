@@ -442,3 +442,14 @@ export async function fetchDataCenterCommentMetrics(params: {
     return res.data
   })
 }
+
+export type DataCenterCommentMeetings = Schemas['CommentMeetingsResponse']
+
+/** The meetings behind one concern or company of the comment metrics, most speakers first (#5567). */
+export async function fetchDataCenterCommentMeetings(o: { kind: 'concern' | 'company'; key: string; year: number; state?: string | null; limit?: number }): Promise<DataCenterCommentMeetings> {
+  const q: Record<string, string> = { [o.kind]: o.key, year: String(o.year) }
+  if (o.state) q.state = o.state
+  if (o.limit) q.limit = String(o.limit)
+  const res = await api.get<DataCenterCommentMeetings>('/data-centers/comment-meetings', { params: q })
+  return res.data
+}

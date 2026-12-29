@@ -90,6 +90,27 @@ pasted one, because it holds the publisher's own link. Pasted rows skip the feed
 person chose them for the topic, so `match_text` may be null), but pass `news_gate` like every row, and `GET /api/news`
 runs the private-name gate again when it serves them.
 
+## Websites we never show as news
+
+The seed `dbt_project/seeds/news_excluded_source.csv` lists websites whose stories are never served, whoever found them: a
+feed, or a person who pasted a results page (#5603). Two kinds:
+
+- `hate`: a hate site, such as a white-nationalist or neo-Nazi publisher (`AGENTS.md`, "Content safety").
+- `advocacy`: the outlet of a group that argues for one side of a question we cover, such as firearms or water fluoridation.
+  Both sides are listed alike (`AGENTS.md`, "Nonprofit and neutral"), and `note` names the side.
+
+A newspaper, station or independent newsroom is never listed for its opinions or its funding. The rule is about who publishes
+the story, not what the story says.
+
+A story is left out when its link is on the listed host or a subdomain of it, or when its publisher is the host or the listed
+name (a pasted story links to a search, so only the publisher's name can match). `news_story` leaves it out when it is rebuilt,
+and the API checks again when it serves `/api/news`, `/api/news/{id}`, News search and a place's public safety news. Nothing is
+deleted from bronze.
+
+**To add a website:** add a row to the seed and the same host and name to `EXCLUDED_SOURCES` in
+`packages/core-lib/src/core_lib/privacy/news_gate.py` (a test fails when they differ). Then run
+`dbt seed --select news_excluded_source` and `dbt run --select news_story`.
+
 ## The link is a search, never the article
 
 We don't hold a pasted story's article URL. Its `url` is a Google search for the exact headline, with

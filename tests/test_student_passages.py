@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from api import privacy_redaction as pr
 from api.student_events import not_student_event
 from core_lib.privacy.student_passages import (
@@ -89,3 +91,39 @@ def test_redact_payload_drops_a_withheld_passage_instead_of_restoring_it():
     payload = {"jurisdiction_name": "Hampton City Schools", "state_code": "VA", "evidence_passage": MARIA}
     pr.redact_payload(payload)
     assert payload["evidence_passage"] == ""
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Minutes of April 14 and June 3 approved",
+        "School Committee June 9, 2026",
+        "April Vacation Forgone",
+        "June School Board Meeting",
+        "The work is done in June, with funding.",
+        "The budget runs from July to June.",
+        "April, May and June totals",
+        "The 14th of April is a holiday.",
+        "August the 24th at the high school",
+        "April twenty-seventh board meeting",
+        "It passed in April of 2025.",
+        "Board meeting, Jan. 8, 2026",
+        "Board meeting, Jan 8, 2026",
+    ],
+)
+def test_a_month_is_not_a_child(said: str) -> None:
+    """#5551: April, June and August are given names too, and a school board's dates were served as "a student 9"."""
+    assert redact_school_given_names(said) == said
+
+
+@pytest.mark.parametrize(
+    "said, served",
+    [
+        ("April told us about the bus.", "A student told us about the bus."),
+        ("We heard from June and her mother.", "We heard from a student and her mother."),
+        ("Thank you, August.", "Thank you, a student."),
+        ("On June 9 June spoke first.", "On June 9 a student spoke first."),
+    ],
+)
+def test_a_child_named_after_a_month_is_still_hidden(said: str, served: str) -> None:
+    assert redact_school_given_names(said) == served

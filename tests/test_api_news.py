@@ -571,3 +571,74 @@ def test_detail_fallback_without_place_local_news_still_runs_gates(monkeypatch):
 def test_detail_returns_404_when_both_tables_are_missing(monkeypatch):
     r = _get_detail(monkeypatch, _NoLocalDetailConn(missing_news_story=True), "s1")
     assert r.status_code == 404
+
+
+def test_excluded_sources_match_the_dbt_seed():
+    import csv
+
+    with (_SEEDS / "news_excluded_source.csv").open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert {r["host"]: r["publisher_name"] for r in rows} == news_gate.EXCLUDED_SOURCES and len(rows) == len(news_gate.EXCLUDED_SOURCES)
+    assert {r["reason_kind"] for r in rows} == {"hate", "advocacy"}
+    assert all(r["host"] == r["host"].lower() and not r["host"].startswith("www.") and "/" not in r["host"] and r["note"] for r in rows)
+    # Both sides of a question are listed, never one side only (AGENTS.md, "Nonprofit and neutral").
+    sides: dict[str, set[str]] = {}
+    for r in rows:
+        if r["reason_kind"] == "advocacy":
+            question, side = r["note"].split(": ")
+            sides.setdefault(question, set()).add(side)
+    assert sides and all(len(v) == 2 for v in sides.values()), sides
+
+
+@pytest.mark.parametrize(
+    ("url", "publisher"),
+    [
+        ("https://www.amren.com/news/2026/12/a-story/", None),
+        ("http://AMREN.com:443/news", ""),
+        ("https://news.vdare.com/posts/1", "Someone"),
+        ("https://www.google.com/search?q=headline", "American Renaissance"),
+        ("https://www.google.com/search?q=headline", "Daily Stormer"),
+        ("https://example.org/a", "www.amren.com"),
+        ("https://bearingarms.com/a", "bearingarms.com"),
+        ("https://www.everytown.org/press/", "Everytown for Gun Safety"),
+    ],
+)
+def test_a_hate_site_or_one_sides_outlet_is_excluded(url, publisher):
+    assert news_gate.is_excluded_source(url, publisher)
+    kept, withheld = news_routes.apply_gates([_row(url=url, publisher=publisher)])
+    assert kept == [] and withheld == 1
+
+
+@pytest.mark.parametrize(
+    ("url", "publisher"),
+    [
+        ("https://www.al.com/news/amren.com-story", "AL.com"),
+        ("https://notamren.com/a", None),
+        ("https://amren.com.example.org/a", None),
+        ("https://bradynews.example/a", "Brady Standard-Herald"),
+        ("https://www.renaissance-times.example/a", "Renaissance Times"),
+        ("https://www.google.com/search?q=amren.com", "The Montgomery Advertiser"),
+    ],
+)
+def test_other_publishers_are_not_excluded(url, publisher):
+    assert not news_gate.is_excluded_source(url, publisher)
+    assert len(news_routes.apply_gates([_row(url=url, publisher=publisher)])[0]) == 1
+
+
+def test_detail_page_of_an_excluded_source_is_not_found(monkeypatch):
+    """#5603: a story the list leaves out for its publisher can't be read at /news/:id either."""
+    r = _get_detail(monkeypatch, _DetailConn(story=_detail_row(url="https://www.amren.com/news/a", publisher="amren.com")))
+    assert r.status_code == 404
+
+
+def test_public_safety_news_leaves_an_excluded_source_out():
+    """#5603: a place's public safety news has its own gates; the publisher list holds there too, and isn't counted as a name."""
+    from api.routes.place_public_safety import _filter_public_safety_news
+
+    kept, withheld = _filter_public_safety_news(
+        [
+            _row(news_item_id="a", url="https://www.amren.com/news/a", publisher="amren.com"),
+            _row(news_item_id="b", url="https://news.example/b", title="Council approves a second fire station"),
+        ]
+    )
+    assert [i.news_item_id for i in kept] == ["b"] and withheld == 0

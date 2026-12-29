@@ -476,15 +476,31 @@ def local_issue(
 
 # --- get_service (#2294, step 3) -------------------------------------------------------------------------------------
 
-GET_SERVICE_VERSION = "1.1.0"
-# The owner-approved services (#2357). public_service_link holds a row per place and service.
-PUBLIC_SERVICES: tuple[str, ...] = ("311", "boat_registration")
+GET_SERVICE_VERSION = "1.2.0"
+# The services we hold official links for (#2357, #5588), the same list as the API's. public_service_link holds a row per place and
+# service.
+PUBLIC_SERVICES: tuple[str, ...] = (
+    "311",
+    "boat_registration",
+    "local_code",
+    "permits",
+    "business_license",
+    "trash",
+    "short_term_rental",
+    "property_tax",
+)
 # Care services (#2897): where to check a wait or book a visit, from /api/help/care-links. Links only, never live numbers.
 CARE_SERVICES: dict[str, str] = {"emergency_room": "er", "urgent_care": "urgent", "doctor": "clinic"}
 SERVICES: tuple[str, ...] = PUBLIC_SERVICES + tuple(CARE_SERVICES)
 SERVICE_LABELS = {
     "311": "a 311 or city service request line",
     "boat_registration": "boat registration",
+    "local_code": "the local code of ordinances",
+    "permits": "building and other permits",
+    "business_license": "business licenses",
+    "trash": "trash and garbage collection",
+    "short_term_rental": "short-term rentals",
+    "property_tax": "property tax",
     "emergency_room": "emergency room waits",
     "urgent_care": "urgent care waits",
     "doctor": "doctor's or clinic appointments",
@@ -586,7 +602,10 @@ def get_service(ctx, place: str, service: str) -> dict[str, Any]:
         checked_date=r.get("checked_date"),
         notes=r.get("notes"),
     )
-    notes = ["Steps and fees are the official page's own words; it is the authority. We never file or pay for you."]
+    if out["steps"] or out["documents"] or out["fees"]:
+        notes = ["Steps and fees are the official page's own words; it is the authority. We never file or pay for you."]
+    else:
+        notes = ["We hold no steps or fees for this one: open the official page. We never file or pay for you."]
     if r.get("scope") == "state":
         notes.insert(0, f"This is a {where.state or 'state'} service, the same for every place in the state.")
     if r.get("stale"):

@@ -34,6 +34,8 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
+from api.batch_jobs.meeting_places import MeetingPlacesStatus, read_status
+from api.routes.search_postgres import get_db_pool
 from core_lib.redact import redact_secrets
 
 from api.batch_jobs.cohorts import COHORT_NAMES, JURISDICTION_COHORTS
@@ -2722,6 +2724,18 @@ async def llm_budget_route() -> BudgetResponse:
     except Exception as exc:
         logger.exception("batch-jobs llm budget failed")
         raise HTTPException(status_code=500, detail=f"Batch jobs budget failed: {exc}") from exc
+
+
+@router.get("/meeting-places", response_model=MeetingPlacesStatus, dependencies=[Depends(require_admin)])
+async def meeting_places_route() -> MeetingPlacesStatus:
+    """Meetings read, places found, places with a tract and model cost for the meeting-places job (admin, #5463)."""
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return await read_status(conn)
+    except Exception as exc:
+        logger.warning("batch-jobs meeting places failed ({})", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Meeting places status is unavailable.") from None
 
 
 @router.get("/failed-videos", response_model=FailedVideosListResponse)

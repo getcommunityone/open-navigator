@@ -82,15 +82,15 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'your-town',
-    title: 'How to use Your town',
+    title: 'How to use My Town',
     summary: 'One place for a town’s meetings, government, money and help, with a weekly newsletter.',
     sections: [
       {
         heading: 'Find your place',
         body: (
           <p>
-            Search by ZIP code or town name. We don't need your street address. Save a town
-            and Your town opens it next time.
+            Search by city, county or ZIP code, or use your location. We don't need your street address. Looking doesn't keep a
+            town: press Make this my town on its page and My Town opens it next time. With two or more towns the menu says My Towns, and each town’s page has a row to move between them.
           </p>
         ),
       },

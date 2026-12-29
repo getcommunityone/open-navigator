@@ -12,7 +12,7 @@ vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} }))
 
 import { confirmNewsletter, subscribeByEmail } from '../api/newsletter'
 import { confirmToken, NewsletterConfirmView } from '../pages/NewsletterConfirm'
-import NewsletterSignup, { ConfirmSubscribeView, SignupFormView, signupError, SubscribedView, type SignupFormViewProps } from './NewsletterSignup'
+import NewsletterSignup, { BriefSubscribed, ConfirmSubscribeView, SignupFormView, signupError, SubscribeButton, SubscribedView, type SignupFormViewProps } from './NewsletterSignup'
 
 const noop = () => {}
 const view = (o: Partial<SignupFormViewProps> = {}): SignupFormViewProps => ({
@@ -37,6 +37,66 @@ describe('before the reader taps Subscribe', () => {
       expect(html).toContain('aria-label="Subscribe to Our Town Weekly for Testville"')
       expect(html).not.toContain('Continue with')
     }
+  })
+})
+
+describe('after a press on another button for the same email (#5542)', () => {
+  const asked = <NewsletterSignup jurisdictionId="t_1" placeName="Testville" asked />
+
+  it('opens at the next step, with no second Subscribe button', () => {
+    expect(draw(asked, true)).toContain('type="email"')
+    vi.stubGlobal('window', { location: { href: 'http://localhost/' } })
+    expect(draw(asked, false)).toContain('data-testid="newsletter-sign-in"')
+    // #5593: the prompt says that signing in follows the town and turns the email on.
+    expect(draw(asked, false).split('<button')[0]).toContain('Signing in follows Testville and turns on its weekly email.')
+    vi.unstubAllGlobals()
+    auth.isAuthenticated = true
+    // Signed in, it still asks before it turns the email on.
+    expect(draw(asked, true)).toContain('data-testid="newsletter-confirm"')
+    expect(post).not.toHaveBeenCalled()
+  })
+})
+
+describe('the button with its own words (the top of home, #5484)', () => {
+  it('says them, for every reader, and still asks for no email address before the tap', () => {
+    for (const [signedIn, available] of [[false, true], [false, false], [true, true]] as const) {
+      auth.isAuthenticated = signedIn
+      const html = draw(<NewsletterSignup jurisdictionId="t_1" placeName="Testville" buttonLabel="Get Testville’s weekly email" brief />, available)
+      expect(html).toContain('>Get Testville’s weekly email</button>')
+      // The name read aloud holds the words shown (WCAG 2.5.3).
+      expect(html).toContain('aria-label="Get Testville’s weekly email"')
+      expect(html).not.toContain('>Subscribe<')
+      expect(html).not.toContain('type="email"')
+    }
+  })
+
+  it('without them the button still says Subscribe', () => {
+    const html = draw(<SubscribeButton placeName="Testville" onClick={noop} />)
+    expect(html).toContain('>Subscribe</button>')
+    expect(html).toContain('aria-label="Subscribe to Our Town Weekly for Testville"')
+  })
+})
+
+describe('a reader who already gets the email, where one line is asked for (#5484)', () => {
+  it('is told so in one sentence, with no switch', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" />)
+    expect(html).toContain('You get Our Town Weekly for Testville by email on Mondays.')
+    expect(html).toContain('role="status"')
+    expect(html).not.toContain('<a ')
+    expect(html).not.toContain('role="switch"')
+  })
+
+  it('a signed-in reader is sent to Settings to change it', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" settings />)
+    expect(html).toContain('href="/settings?section=account&amp;tab=following"')
+    expect(html).toContain('Change in Settings')
+  })
+
+  it('is told nothing will come when they have stopped all email', () => {
+    const html = draw(<BriefSubscribed placeName="Testville" settings allOff />)
+    expect(html).toContain('You stopped all email from us, so nothing will be sent.')
+    expect(html).toContain('Turn it back on in Settings')
+    expect(html).not.toContain('You get Our Town Weekly')
   })
 })
 
@@ -66,6 +126,10 @@ describe('the form', () => {
     const html = draw(<SignupFormView {...view()} />)
     expect(html).toMatch(/aria-hidden="true"[^>]*><label[^>]*>Leave this empty/)
     expect(html).toContain('tabindex="-1"')
+  })
+  it('puts its button under the field in a narrow box (#5566)', () => {
+    expect(draw(<SignupFormView {...view()} />)).toContain('sm:flex-row')
+    expect(draw(<SignupFormView {...view({ stacked: true })} />)).not.toContain('sm:flex-row')
   })
   it('ties an error to the field and says what to do', () => {
     const html = draw(<SignupFormView {...view({ error: signupError({ response: { status: 422 } }) })} />)

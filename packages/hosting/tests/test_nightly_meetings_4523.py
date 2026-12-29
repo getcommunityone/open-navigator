@@ -18,7 +18,7 @@ KEY_GUARDED = {
     "event_documents": "video_id",
     "meeting_browse": "event_meeting_id",
 }
-SHRINK_GUARDED = {"recent_transcribed_meeting"}
+SHRINK_GUARDED = {"recent_transcribed_meeting", "event_meeting_jurisdiction"}
 # Incremental appends: they never delete a meeting, so they need no extra hook.
 APPEND_ONLY = {
     "bronze_meetings_from_ai",
@@ -91,6 +91,10 @@ def test_guard_runs_after_the_sync_hook() -> None:
 
 def test_recent_list_has_the_shrink_guard() -> None:
     assert "guard_no_shrink()" in model_sql("recent_transcribed_meeting")
+
+
+def test_meeting_links_carry_the_shrink_guard() -> None:
+    assert "guard_no_shrink()" in model_sql("event_meeting_jurisdiction")
 
 
 def test_night_run_builds_the_selector_before_publishing() -> None:

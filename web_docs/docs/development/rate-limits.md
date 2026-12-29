@@ -182,7 +182,7 @@ reads only served tables, and its answer is the same for every visitor until the
 |---|---|
 | `/api/legislation` | the list and `/facets` |
 | `/api/benchmark/` | `/{metric}` |
-| `/api/editions` | the list and `/{jurisdiction_id}/{week_start}` |
+| `/api/editions` | the list, `/sample` and `/{jurisdiction_id}/{week_start}` |
 | `/api/officials/` | `/contacts`, `/county-contacts` |
 | `/api/local-finance` | the summary, `/property-tax-rate`, `/sales-tax-rate`, `/combined` |
 | `/api/organizations/` | `/{master_org_id}` and its `/funding` |
@@ -207,6 +207,8 @@ reads only served tables, and its answer is the same for every visitor until the
 |---|---|
 | `/api/stats` | `/api/stats/search` takes free text |
 | `/api/search/special-district-functions` | `/api/search` and `/api/search/suggest` take free text |
+| `/api/meeting-quotes/home` | Home's quotes (#5492), the same for every visitor until the next publish |
+| `/api/meeting-quotes` | One topic's quotes (#5567), by topic, state and number of quotes: the same for every visitor until the next publish |
 | `/api/homeless-resources/shelter-points` | `/api/homeless-resources` takes the visitor's latitude and longitude |
 | `/api/policy-question/` | the list only; `/{id}`, `/instances` and `/meetings` depend on today's date |
 

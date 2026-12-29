@@ -73,7 +73,7 @@ describe('Filters in use (#4267, #5123)', () => {
   })
 
   it('a filter that can’t search on its own still leaves something to do', () => {
-    for (const search of ['?sort=date_desc', '?document_type=minutes', '?types=none']) expect(page(search)).toContain('search-start')
+    for (const search of ['?sort=date_desc', '?document_type=minutes', '?types=none']) expect(page(search)).toContain('search-browse')
   })
 
   it('shows none when nothing is filtered', () => {
@@ -93,7 +93,7 @@ describe('Filters in use (#4267, #5123)', () => {
   })
 
   it('offers searches before a search, and not over results', () => {
-    expect(page('')).toContain('data-testid="search-start"')
-    expect(page('?q=zoning')).not.toContain('data-testid="search-start"')
+    expect(page('')).toContain('data-testid="search-browse"')
+    expect(page('?q=zoning')).not.toContain('data-testid="search-browse"')
   })
 })

@@ -35,6 +35,7 @@ EXCEPTIONS = {
     "tests/test_brand_name.py": DECISION,
     "web_app/src/components/SiteHeader.tsx": DECISION,
     "web_app/src/components/SiteHeader.test.tsx": DECISION,
+    "web_docs/docs/development/brand-kit.md": DECISION,
     "web_docs/docs/development/brand-name.md": DECISION,
     "web_docs/docs/development/seo-brand-disambiguation.md": DECISION,
     "web_docs/docs/development/site-look-and-navigation.md": DECISION,

@@ -20,6 +20,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.privacy_redaction import LEGISLATION_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/event-bill", tags=["bill"])
@@ -99,8 +100,9 @@ async def get_bill_reference(event_bill_id: str) -> BillReferenceDetail:
             extracted = data.get("extracted_at")
             data["extracted_at"] = extracted.isoformat() if extracted is not None else None
 
-            logger.info("📜 Bill reference detail {} -> {}", event_bill_id, data.get("official_number"))
-            return BillReferenceDetail(**data)
+            logger.info("📜 Bill reference detail {}", event_bill_id)
+            # A title such as "Rezoning at <address>" is meeting text: the same filter as a decision's (#5551).
+            return await redact_response(BillReferenceDetail(**data), LEGISLATION_FIELDS)
 
         except HTTPException:
             raise
