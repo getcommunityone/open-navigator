@@ -51,7 +51,8 @@ import SmallScreenTopics from '../components/explorer/SmallScreenTopics'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
 import { CameraMapView } from '../components/explorer/CameraLocations'
-import { MEETING_PARAM, meetingTopic } from '../utils/meetingTopics'
+import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
+import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
   type DrilldownView,
   type StageTapPreview,
@@ -473,6 +474,15 @@ export default function CensusDrilldownMapPage() {
     next.set('cameras', '1')
     setSearchParams(next)
   }, [searchParams, setSearchParams])
+  // #5508: one switch names the two kinds of map. It uses the same two moves as the topic list and the measure list.
+  const onPickKind = useCallback(
+    (kind: MapKind) => {
+      if (kind === 'government') onPickMeeting(MEETING_TOPICS[0].slug, null)
+      else onMetricChange(metricSlug)
+    },
+    [onPickMeeting, onMetricChange, metricSlug],
+  )
+  const kindSwitch = <MapKindSwitch kind={mapKindOf(searchParams)} onPick={onPickKind} />
   const meetingGroup = (health?: { measures: ReactNode; active: boolean }) => (
     <MeetingTopicsGroup
       health={health}
@@ -1259,25 +1269,24 @@ export default function CensusDrilldownMapPage() {
 
   if (meeting || cameras) {
     return (
-      <div className="mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="hidden xl:block">
-          <CensusMetricBrowserPanel
-            metrics={selectableMetrics}
-            metricSlug=""
-            metricFullHelp={metricFullHelp}
-            onPick={onMetricChange}
-            onCollapse={() => onMetricChange(metricSlug)}
-            extra={meetingGroup}
-          />
-        </div>
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2 xl:hidden">
-            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            <button type="button" className="text-sm font-medium text-indigo-700 underline" onClick={() => onMetricChange(metricSlug)}>
-              Census measures
-            </button>
+      <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
+        {kindSwitch}
+        <div className="grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="hidden xl:block">
+            <CensusMetricBrowserPanel
+              metrics={selectableMetrics}
+              metricSlug=""
+              metricFullHelp={metricFullHelp}
+              onPick={onMetricChange}
+              onCollapse={() => onMetricChange(metricSlug)}
+              extra={meetingGroup}
+            />
           </div>
-          {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+          <div className="min-w-0 space-y-2">
+            {/* Below xl the rail is hidden, so the topics, their questions and the cameras open from here (#5300). */}
+            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
+            {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+          </div>
         </div>
       </div>
     )
@@ -1285,7 +1294,7 @@ export default function CensusDrilldownMapPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-      <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
+      {kindSwitch}
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">No map data available.</p>

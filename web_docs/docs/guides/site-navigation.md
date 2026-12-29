@@ -224,8 +224,13 @@ beside the account button at the top, opens the list ([#5500](https://github.com
 **Maps**, at the top of every page and in the bar at the bottom of a phone, opens the map itself
 ([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
 
-- The list beside the map holds meeting topics (data centers, license plate readers and more) and Census measures
-  (income, rent and more). Pick one to draw it. Pick a state on the map to open it.
+- A switch over the map names its two kinds: **Local government** (what came up in public meetings, and the camera
+  locations) and **Community data** (Census measures such as income and rent). The button for the kind on screen is
+  filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
+- On a computer, the list beside the map holds both kinds. Pick one to draw it. On a phone or tablet, the meeting
+  topics open from "Meeting topics and camera locations" under **Local government**, and the Census measures from
+  the list under **Community data**.
+- Pick a state on the map to open it.
 - **Data stories**, in the row of tabs over the map, opens the page of story cards and the other national maps.
 - Back returns you to the page you came from.
 
