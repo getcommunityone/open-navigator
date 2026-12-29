@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_jurisdiction_page_link
+    description: >
+      The links our survey of government websites saved (scrapers.discovery.survey_meeting_sources), typed, with the
+      host of the link and of the page it was on (#5588). One row per (jurisdiction_id, kind, url).
+    columns:
+      - name: jurisdiction_id
+        description: "The government whose site was read."
+        data_tests: [not_null]
+      - name: kind
+        description: "What the link is about (scrapers.discovery.page_links.KINDS): code, zoning, permits, trash and so on."
+        data_tests: [not_null]
+      - name: url
+        description: "The link's address, as it was on the page."
+        data_tests: [not_null]
+      - name: link_text
+        description: "The link's words on the page; null when it had none."
+      - name: found_on
+        description: "The page the link was on."
+        data_tests: [not_null]
+      - name: read_date
+        description: "The day we read that page."
+        data_tests: [not_null]
+      - name: url_host
+        description: "The host of url, lower case, without www; null when url is not an http(s) address."
+      - name: found_on_host
+        description: "The host of found_on, the same way."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, kind, url]

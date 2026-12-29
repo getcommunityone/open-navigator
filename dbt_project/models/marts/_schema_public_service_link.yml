@@ -3,17 +3,23 @@ version: 2
 models:
   - name: public_service_link
     description: >
-      How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the
-      official portal, the steps and documents in the page's own words, the fee wording and phone, the official page
-      read and the date it was checked. Services: 311 (a city's service request line or portal) and
-      boat_registration (a state service, carried on every city, town and county of the state, scope 'state').
-      From the public_service_link_curated seed. Read by the MCP tool get_service (#2294). A place with no row has
-      no checked source: say so and point to the government's own site, never guess a link.
+      How to use a common public service where a person lives (#2357, #5588), one row per (jurisdiction, service): the
+      official page, the steps and documents in the page's own words, the fee wording and phone, the official page
+      read and the date it was read. Services: 311 (a city's service request line or portal), boat_registration (a
+      state service, carried on every city, town and county of the state, scope 'state'), local_code (the government's
+      codified ordinances), permits, business_license, trash, short_term_rental and property_tax. Most rows come from
+      the public_service_link_curated seed, read by hand. local_code rows also come from links our survey found on the
+      government's own page (int_public_service_link__found): those have a link and no steps, documents, fees or phone.
+      A hand-checked row always wins. Read by the MCP tool get_service (#2294). A place with no row has no checked
+      source: say so and point to the government's own site, never guess a link.
     config:
       materialized: table
       contract:
         enforced: true
       tags: ['marts', 'help']
+      indexes:
+        - columns: [jurisdiction_id]
+          type: btree
     constraints:
       - type: primary_key
         columns: [public_service_link_id]
@@ -40,16 +46,19 @@ models:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
       - name: service
-        description: "311 or boat_registration."
+        description: >
+          311, boat_registration, local_code, permits, business_license, trash, short_term_rental or property_tax.
         data_type: text
         constraints:
           - type: not_null
         tests:
           - accepted_values:
               arguments:
-                values: ['311', 'boat_registration']
+                values: ['311', 'boat_registration', 'local_code', 'permits', 'business_license', 'trash', 'short_term_rental', 'property_tax']
       - name: service_name
-        description: "The service's own name (\"BOS:311\", \"Huntsville Connect\")."
+        description: >
+          The service's own name ("BOS:311", "Huntsville Connect"); on a found row, the link's own label on the
+          government's page, null when the label doesn't say what the page is.
         data_type: text
       - name: scope
         description: "local (the place's own service) or state (the state's service, carried on the place)."
@@ -61,10 +70,12 @@ models:
               arguments:
                 values: ['local', 'state']
       - name: portal_url
-        description: "The official page where the person acts (form, app or portal); null when none was checked."
+        description: >
+          The official page for the service (form, app, portal or, for local_code, the code itself, at a code publisher
+          where the government keeps it there); null when none was checked.
         data_type: text
       - name: steps
-        description: "Steps in the official page's own words."
+        description: "Steps in the official page's own words; null on a found row."
         data_type: text[]
       - name: documents
         description: "What the page says to bring or provide."
@@ -76,12 +87,12 @@ models:
         description: "The official phone number the page gives."
         data_type: text
       - name: source_url
-        description: "The official page the row was read from."
+        description: "The official page the row was read from; on a found row, the government's page the link was on."
         data_type: text
         constraints:
           - type: not_null
       - name: checked_date
-        description: "When the row was read from the official page."
+        description: "When source_url was read."
         data_type: date
         constraints:
           - type: not_null
@@ -90,7 +101,7 @@ models:
         data_type: text
       - name: state_code
         data_type: text
-        description: "2-letter state code of the row, from the public_service_link_curated seed."
+        description: "2-letter state code of the row."
         constraints:
           - type: not_null
       - name: state
