@@ -3,9 +3,9 @@ pr: 5411
 branch: fix/5410-enrich-gt990-hardening
 title: "fix(scrapers): harden gt990 enricher async I/O, XML parsing, and UTC timestamps"
 author: BlueHopper6
-reviewed_at: 2026-12-26
+reviewed_at: 2026-12-29
 reviewer: github-actions
-head_sha: 81266a49bdfc49390af7102b459471b42ee71351
+head_sha: 391524809e2f028903b2b52a701138185dec9abb
 verdict: approve
 ---
 
@@ -24,7 +24,7 @@ Automated review (#648) for PR #5411 on `fix/5410-enrich-gt990-hardening`. Heuri
 
 ## CI Status
 
-See the PR checks on `81266a49bdfc`.
+See the PR checks on `391524809e2f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
