@@ -36,9 +36,19 @@ export function inAllOrder<T>(items: readonly T[], typeOf: (item: T) => string):
   return [...items].sort((a, b) => at(a) - at(b))
 }
 
-const plain = (name: string) => name.toLowerCase().replace(/-/g, ' ').replace(/[.,']/g, '').trim()
+/** A place name in plain letters, as the API compares them: "O’Fallon", "Cañon City", "Ft Worth", "Saint Louis". */
+const plain = (name: string) =>
+  name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/-/g, ' ').replace(/[.,'’‘`]/g, '').trim()
+    .replace(/\bsaint /g, 'st ').replace(/\bmt /g, 'mount ').replace(/\bft /g, 'fort ')
 
-/** Whether the words are the place's whole name, its nickname or a ZIP in it, so it leads the results. */
+/** The everyday part of a merged city's name: "Nashville (Metro Nashville and Davidson County)", "Lexington-Fayette urban county". */
+const everyday = (title: string, type: unknown) =>
+  type === 'city' || type === 'town' ? title.split(/ \(|[/-]/)[0] : title.split(' (')[0]
+
+/**
+ * Whether the words are the place's whole name ("Nashville", "Nashville TN"), its nickname or a ZIP in it, so it leads the
+ * results.
+ */
 export function namesAPlace(
   place: { title: string; metadata?: Record<string, unknown> | null } | undefined,
   query: string,
@@ -46,5 +56,9 @@ export function namesAPlace(
   if (!place) return false
   if (place.metadata?.zip_code) return true
   const words = plain(query)
-  return words !== '' && [place.title, place.metadata?.nickname].some((n) => typeof n === 'string' && plain(n) === words)
+  if (words === '') return false
+  const { nickname, state_code, state, type } = place.metadata ?? {}
+  const names = [place.title, everyday(place.title, type)]
+  const inState = names.flatMap((n) => [state_code, state].filter(Boolean).map((s) => `${n} ${s}`))
+  return [...names, ...inState, nickname].some((n) => typeof n === 'string' && plain(n) === words)
 }

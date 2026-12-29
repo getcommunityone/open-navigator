@@ -26,3 +26,13 @@ it('leads with towns only when the words are a place’s whole name, its nicknam
   expect(namesAPlace({ title: 'Testville', metadata: { zip_code: '00001' } }, '00001')).toBe(true)
   expect(namesAPlace(undefined, 'testville')).toBe(false)
 })
+
+it('knows a place by its everyday name, however it is typed', () => {
+  const merged = { title: 'Testville (Metro Testville and Sample County)', metadata: { type: 'city', state_code: 'TN', state: 'Tennessee' } }
+  for (const words of ['Testville', 'testville tn', 'Testville, Tennessee']) expect(namesAPlace(merged, words)).toBe(true)
+  expect(namesAPlace(merged, 'testville al')).toBe(false)
+  expect(namesAPlace({ title: 'Testing-Fayette urban county', metadata: { type: 'city' } }, 'testing')).toBe(true)
+  expect(namesAPlace({ title: 'Testing-Dade County', metadata: { type: 'county' } }, 'testing')).toBe(false)
+  for (const [typed, listed] of [['O’Test', "O'Test"], ['canon city', 'Cañon City'], ['saint test', 'St. Test'], ['ft test', 'Fort Test']])
+    expect(namesAPlace({ title: listed }, typed)).toBe(true)
+})

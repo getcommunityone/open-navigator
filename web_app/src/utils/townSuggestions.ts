@@ -20,17 +20,23 @@ export interface PlaceRow {
     county?: string | null
     state?: string | null
     state_code?: string | null
-    /** False for a Census area with no government of its own. */
+    /** False for a community or a Census area with no government of its own. */
     is_government?: boolean | null
+    /** The Census's code for what an incorporated place is. */
+    lsad?: string | null
   } | null
 }
 
 // The Census calls the governing parts of a county towns in these states and townships in the others.
 const TOWN_STATES = new Set(['CT', 'MA', 'ME', 'NH', 'NY', 'RI', 'VT', 'WI'])
 
-/** "City", "Town", "Township", "County"… for a place type. */
-export function placeKind(type: string | null | undefined, stateCode: string | null | undefined): string {
+// What the Census calls an incorporated place that isn't a city; our data files them all as "city".
+const LSAD_KINDS: Record<string, string> = { '21': 'Borough', '35': 'Township', '37': 'Municipality', '43': 'Town', '47': 'Village' }
+
+/** "City", "Village", "Town", "Township", "County"… for a place type. */
+export function placeKind(type: string | null | undefined, stateCode: string | null | undefined, lsad?: string | null): string {
   if (type === 'town') return TOWN_STATES.has(stateCode ?? '') ? 'Town' : 'Township'
+  if (type === 'city') return LSAD_KINDS[lsad ?? ''] ?? 'City'
   if (!type) return 'Place'
   return type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ')
 }
@@ -42,7 +48,9 @@ export function placeLine(row: PlaceRow): string {
   // Neither a county nor a city that is its own county (Washington, DC) is inside itself.
   const county = m.type === 'county' || m.county === state ? '' : m.county
   const inside = [county, state].filter(Boolean).join(', ')
-  const kind = m.type === 'town' && m.is_government === false ? 'Census area' : placeKind(m.type, m.state_code)
+  // Kendall, FL has 78,000 people and no city government: it is a community, never a "City".
+  const kind = m.is_government !== false || (m.type !== 'town' && m.type !== 'city') ? placeKind(m.type, m.state_code, m.lsad)
+    : m.type === 'town' ? 'Census area' : 'Community'
   return `${kind}${inside ? ` in ${inside}` : ''}`
 }
 
@@ -50,8 +58,10 @@ export function townsFromSearch(rows: readonly PlaceRow[]): PanelOption[] {
   return rows.flatMap((r) => {
     const m = r.metadata
     if (!m?.jurisdiction_id) return []
+    // "Nashville (Metro Nashville and Davidson County)" is cut off on a phone before its state, so the everyday name shows.
+    const name = r.title.split(' (')[0]
     return [{
-      label: m.state_code ? `${r.title}, ${m.state_code}` : r.title,
+      label: m.state_code ? `${name}, ${m.state_code}` : name,
       detail: placeLine(r),
       icon: 'town' as const,
       url: townPath(m.jurisdiction_id),

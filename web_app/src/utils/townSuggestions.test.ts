@@ -17,6 +17,7 @@ describe('towns by name', () => {
         results: {
           jurisdictions: [
             { title: 'Testville', metadata: { jurisdiction_id: 'testville_01', type: 'city', county: 'Sample County', state: 'Alabama', state_code: 'AL' } },
+            { title: 'Testing (Metro Testing and Sample County)', metadata: { jurisdiction_id: 'testing_02', type: 'city', state_code: 'TN' } },
             { title: 'No page', metadata: {} },
           ],
         },
@@ -24,6 +25,7 @@ describe('towns by name', () => {
     })
     expect(await fetchTowns(' testv ')).toEqual([
       { label: 'Testville, AL', detail: 'City in Sample County, Alabama', icon: 'town', url: '/jurisdiction/testville_01', kind: 'Town' },
+      { label: 'Testing, TN', detail: 'City in Tennessee', icon: 'town', url: '/jurisdiction/testing_02', kind: 'Town' },
     ])
     const [path, { params }] = get.mock.calls[0]
     expect(path).toBe('/search/')
@@ -35,6 +37,10 @@ describe('towns by name', () => {
     expect(placeLine({ title: 'A', metadata: { type: 'town', state_code: 'MI', state: 'Michigan' } })).toBe('Township in Michigan')
     // An area the Census drew, with no government, is not called a township.
     expect(placeLine({ title: 'A CCD', metadata: { type: 'town', state_code: 'AL', is_government: false } })).toBe('Census area in Alabama')
+    // A village and a borough are not cities, and neither is a community with no government (Kendall, FL).
+    expect(placeLine({ title: 'A', metadata: { type: 'city', lsad: '47', state: 'Ohio' } })).toBe('Village in Ohio')
+    expect(placeLine({ title: 'A', metadata: { type: 'city', lsad: '43', state: 'Iowa', is_government: true } })).toBe('Town in Iowa')
+    expect(placeLine({ title: 'A', metadata: { type: 'city', lsad: '57', state: 'Florida', is_government: false } })).toBe('Community in Florida')
     // Nothing is "in" itself.
     expect(placeLine({ title: 'A', metadata: { type: 'city', county: 'Same Name', state: 'Same Name' } })).toBe('City in Same Name')
     expect(placeLine({ title: 'A County', metadata: { type: 'county', county: 'A County', state_code: 'AL' } })).toBe('County in Alabama')

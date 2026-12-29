@@ -11,6 +11,7 @@ import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { outcomeLabel } from '../../utils/decisionOutcome'
 import { isWebUrl } from '../../utils/localEvents'
 import { townPath } from '../../utils/townPaths'
+import { namesAPlace } from '../../utils/resultGroups'
 import { placeLine } from '../../utils/townSuggestions'
 import FollowTargetButton from '../FollowTargetButton'
 import { useReaderFollows } from '../feed/useReaderFollows'
@@ -49,7 +50,8 @@ function metaLine(kind: string, r: RowResult): string {
   if (kind === 'events') return [day(m.date), r.subtitle].filter(Boolean).join(' · ')
   if (kind === 'news') return [m.source ?? r.subtitle, day(m.date)].filter(Boolean).join(' · ')
   if (!MEETING_KINDS.has(kind)) return r.subtitle ?? ''
-  const place = [m.jurisdiction, m.state_code].filter(Boolean).join(', ') || r.subtitle
+  // A record whose town isn't known names the body that met; its subtitle repeats the date and the outcome.
+  const place = [m.jurisdiction ?? m.meeting_name, m.state_code].filter(Boolean).join(', ') || r.subtitle
   const what = kind === 'meeting_documents' ? DOCUMENT_NAMES[String(m.document_type).toLowerCase()] : null
   const outcome = kind === 'decisions' ? outcomeLabel(m.outcome) : null
   return [what, place, day(m.meeting_date ?? m.date ?? m.event_date), outcome].filter(Boolean).join(' · ')
@@ -146,10 +148,12 @@ export function ResultRows({ kind, results, query, onOpenDocument }: {
   )
 }
 
-/** Whether a place sends a weekly email, so Follow can be offered: a city, a county, or a town with a government. */
+/** Whether Follow can be offered: a city, a county, a town or a community, but not a Census area or a second row for the
+ * government of the same name, which holds the meetings (`stands_in`). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function canFollowPlace(m: RowResult['metadata']): boolean {
   if (!m?.jurisdiction_id) return false
+  if (m.stands_in) return false
   return m.type === 'city' || m.type === 'county' || (m.type === 'town' && m.is_government !== false)
 }
 
@@ -166,6 +170,10 @@ export function TownRows({ results, query }: { results: readonly RowResult[]; qu
           : m.zip_code ? <>In ZIP code <mark className="rounded bg-yellow-200 px-0.5 text-gray-900">{m.zip_code}</mark></>
           : null
         const district = m.type === 'special_district'
+        // "Canon City" finds Cañon City, and "saint louis" St. Louis: the whole name is the match, however it was typed.
+        const title = !m.zip_code && !m.nickname && namesAPlace(r, query)
+          ? <><mark className="rounded bg-yellow-200 px-0.5 text-gray-900">{r.title}</mark>{name.slice(r.title.length)}</>
+          : markWords(name, query)
         const people = Number(m.population) > 0 ? `${Number(m.population).toLocaleString()} people` : null
         return (
           <li key={m.jurisdiction_id ?? `${r.title}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" data-testid="search-place">
@@ -173,8 +181,8 @@ export function TownRows({ results, query }: { results: readonly RowResult[]; qu
             <div className="min-w-[min(100%,14rem)] flex-1">
               {/* A special district has no page yet (#2880): its name is plain words. */}
               {district || !m.jurisdiction_id
-                ? <span className="font-semibold text-gray-900">{markWords(name, query)}</span>
-                : <Link to={townPath(m.jurisdiction_id)} className={`${titleClass} text-lg`}>{markWords(name, query)}</Link>}
+                ? <span className="font-semibold text-gray-900">{title}</span>
+                : <Link to={townPath(m.jurisdiction_id)} className={`${titleClass} text-lg`}>{title}</Link>}
               <p className="text-sm text-gray-600">{[district ? r.subtitle : placeLine(r), people].filter(Boolean).join(' · ')}</p>
               {why && <p className="text-sm text-gray-700">{why}</p>}
               {district && m.website && isWebUrl(m.website) && (

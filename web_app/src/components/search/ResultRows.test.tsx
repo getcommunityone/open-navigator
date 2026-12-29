@@ -52,6 +52,11 @@ describe('a town in the results', () => {
     expect(canFollowPlace({ jurisdiction_id: 'x', type: 'town', is_government: false })).toBe(false)
     expect(canFollowPlace({ jurisdiction_id: 'x', type: 'special_district' })).toBe(false)
     expect(canFollowPlace({ type: 'city' })).toBe(false)
+    // A second row for the town of the same name: the town holds the meetings.
+    expect(canFollowPlace({ jurisdiction_id: 'x', type: 'city', is_government: false, stands_in: true })).toBe(false)
+  })
+  it('marks the whole name when it was typed another way', () => {
+    expect(draw(<TownRows results={[{ ...town, title: 'Cañon Test' }]} query="canon test" />)).toMatch(/<mark[^>]*>Cañon Test<\/mark>, AL/)
   })
 })
 
@@ -81,6 +86,17 @@ describe('the other kinds', () => {
     expect(html).toContain('href="/decisions/7"')
     expect(html).toMatch(/<mark[^>]*>bees<\/mark>/)
     expect(plain(html)).toContain('Testville, AL · Mar 4, 2026 · Approved')
+  })
+  it('names the body that met when the town is not known, and says the date and outcome once', () => {
+    const html = draw(
+      <ResultRows
+        kind="decisions"
+        query="bees"
+        results={[{ title: 'Hive permit', url: '/decisions/7', subtitle: 'Land Use • Approved • Testville Council (2026-03-04)', metadata: { jurisdiction: null, meeting_name: 'Testville Council', meeting_date: '2026-03-04', outcome: 'Approved' } }]}
+      />,
+    )
+    expect(plain(html)).toContain('Testville Council · Mar 4, 2026 · Approved')
+    expect(plain(html)).not.toContain('2026-03-04')
   })
   it('never makes the title a way out of the site: an outside page is its own link that says so (#4912)', () => {
     const html = draw(<ResultRows kind="news" query="bees" results={[{ title: 'Bees move in', url: 'https://news.example/bees' }]} />)
