@@ -8,6 +8,7 @@ import type { LocalEvent } from '../../api/localEvents'
 
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: vi.fn() }) }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, user: null, login: vi.fn() }) }))
+vi.mock('../SaveDecisionButton', () => ({ default: ({ entry }: { entry: { place: string } }) => <i data-saves-place={entry.place} /> }))
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 
 import { leadMeetings } from '../../pages/town/TownFrontPage'
@@ -15,7 +16,7 @@ import YourTown from '../../pages/town/YourTown'
 import { justDecided, justDecidedTitle, nextUp, nextUpFirst, type ComingUpItem } from '../../utils/townFront'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import type { PlaceIdentity } from '../../api/places'
-import { townPost } from '../feed/posts'
+import { meetingPost, townPost } from '../feed/posts'
 import JustDecided from './JustDecided'
 import LatestMeetingsList from './LatestMeetingsList'
 import NextUp from './NextUp'
@@ -124,6 +125,15 @@ describe('a meeting on its own town\'s page', () => {
   it('names the public body, not the town again, and offers no second Follow', () => {
     const p = townPost(meeting(1, { decision_statement: 'The board approved a new path.' }))
     expect(p).toMatchObject({ place: '', body: 'Testville Parks Board', sentence: 'The board approved a new path.', summary: null, placeId: null, townName: null })
+  })
+
+  it('saves a decision with its town, though the card leaves the town out', () => {
+    const p = townPost(meeting(1, {}))
+    expect(p.place).toBe('')
+    expect(p.savedPlace).toBe(meetingPost(meeting(1, {})).place)
+    expect(p.savedPlace).toMatch(/Testville/)
+    // What Save is given on the drawn card.
+    expect(draw(<JustDecided meetings={[meeting(1, {})]} decided today={TODAY} />)).toContain(`data-saves-place="${p.savedPlace}"`)
   })
 
   it('never titles a held item "Approve"', () => {

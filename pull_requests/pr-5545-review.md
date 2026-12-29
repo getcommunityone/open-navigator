@@ -48,6 +48,11 @@ None open. Fixed on this head:
 - A canceled meeting could lead the page.
 - With no recorded meetings and something coming up, the main column was blank.
 
+Found by a second reading of the seven changes together, and fixed:
+
+- A decision saved from a town's own page was kept without its town, because the card there leaves the name out. In Saved
+  decisions a reader of two or three towns couldn't tell them apart. The town is now saved with it, with a test.
+
 ### 🔵 Nit (Minor)
 
 - A few ordinary rezonings are left off the cards, because the address filter hides those addresses too. They are in the list below.

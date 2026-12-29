@@ -13,6 +13,8 @@ import type { ApiCard } from '../StoryLenses'
 export interface FeedPost extends Dated {
   /** The government's name, with its state. */
   place: string
+  /** The same, for the list of saved decisions, when the card itself leaves it out (a town's own page). */
+  savedPlace?: string
   body: string | null
   headline: string
   /** An AI summary from the record, shown labelled. */
@@ -111,6 +113,7 @@ export function townPost(m: MeetingCard): FeedPost {
     ...post,
     headline,
     place: '',
+    savedPlace: post.place,
     body: name && !headline.toLowerCase().includes(name.toLowerCase()) ? name : post.body,
     sentence: clean(lead?.decision_statement) || null,
     summary: lead?.decision_statement ? null : post.summary,

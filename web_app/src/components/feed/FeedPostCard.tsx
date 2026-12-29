@@ -121,7 +121,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
             Details
           </To>
         )}
-        {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
+        {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.savedPlace ?? p.place, date: p.date ?? null }} />}
         {/* With no page of ours, what is shared is the government's own page for the meeting. */}
         {(url ?? p.meetingUrl) && <Share url={(url ?? p.meetingUrl)!} title={p.headline} />}
         {p.summary && (
