@@ -375,3 +375,47 @@ def test_school_board_rows_serve_no_name_at_all(no_officials) -> None:
     pr.redact_payload(payload)
     assert payload["items"][0]["excerpt"] == "Thank you, [name]. Next speaker is [name]."
     assert payload["items"][1]["evidence"] == "my name is [name]"
+
+
+class _Lead(BaseModel):
+    decision_headline: str
+    decision_statement: str
+    outcome: str = "Deferred"
+
+
+def test_a_headline_never_shows_the_address_its_sentence_hides(no_officials) -> None:
+    """#5543. The street is made up."""
+    said = {
+        "decision_headline": f"Patio permit at {HOUSE} Elmwood deferred two weeks",
+        "decision_statement": f"The permit for {HOUSE} Elmwood Road was deferred for two weeks.",
+        "outcome": "Deferred",
+    }
+    for row in (dict(said), _Lead(**said)):
+        served = asyncio.run(pr.redact_response({"items": [{"state_code": "AL", "lead_decision": row}]}))
+        lead = served["items"][0]["lead_decision"]
+        lead = lead if isinstance(lead, dict) else lead.model_dump()
+        assert lead == {
+            "decision_headline": "Patio permit at (address removed) deferred two weeks",
+            "decision_statement": "The permit for (address removed) was deferred for two weeks.",
+            "outcome": "Deferred",
+        }
+
+
+def test_a_business_keeps_its_address_in_both(no_officials) -> None:
+    row = {
+        "decision_headline": f"{HOUSE} Elmwood Road pharmacy approved",
+        "decision_statement": f"The council approved a pharmacy at {HOUSE} Elmwood Road.",
+    }
+    assert asyncio.run(pr.redact_response(dict(row))) == row
+
+
+def test_a_search_result_title_never_shows_the_address_its_description_hides(no_officials) -> None:
+    from api.routes.search import convert_pg_result
+    from api.routes.search_postgres import SearchResult as PgResult
+
+    out = convert_pg_result(PgResult(
+        result_type="decision", title=f"Patio permit at {HOUSE} Elmwood deferred", subtitle="Testville",
+        description=f"The permit for {HOUSE} Elmwood Road was deferred.", url="/decisions/1", score=1.0,
+        metadata={"state_code": "AL", "jurisdiction": "Testville"},
+    ))
+    assert HOUSE not in out.title and HOUSE not in out.description
