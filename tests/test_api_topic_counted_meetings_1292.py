@@ -18,8 +18,9 @@ from api.routes import topics
 
 
 class _Conn:
-    def __init__(self, topic_id=7, rows=None, total=0, missing=None):
+    def __init__(self, topic_id=7, rows=None, total=0, missing=None, names=None):
         self.topic_id = topic_id
+        self.names = names or []  # the names topic_meeting files the asked governments under
         self.rows = rows or []
         self.total = total
         self.missing = missing  # the relation name to raise UndefinedTableError for
@@ -34,6 +35,8 @@ class _Conn:
         if "civicsearch_topic" in sql:
             return [{"topic_id": self.topic_id, "query_id": "t", "keyword_stats": None, "source": "curated"}] if self.topic_id else []
         self._check(sql)
+        if "FROM matched g" in sql:
+            return [{"jurisdiction_name": n} for n in self.names]
         return self.rows
 
     async def fetchval(self, sql: str, *params: Any):
@@ -143,6 +146,52 @@ def test_a_private_name_in_a_title_is_shortened(monkeypatch):
     row = {**ROW, "title": "Public hearing: Mr. Johnathan Pemberton of 4127 Elmwood Street"}
     title = _get(monkeypatch, _Conn(rows=[row], total=1)).json()["items"][0]["title"]
     assert "Pemberton" not in title and "4127" not in title
+
+
+def test_an_unsafe_or_student_title_is_left_out_and_the_meeting_still_counts(monkeypatch):
+    rows = [{**ROW, "title": "Free porn videos"}, {**ROW, "video_id": "vid-2", "title": "Honors Night 2026"}]
+    d = _get(monkeypatch, _Conn(rows=rows, total=2)).json()
+    assert [i["title"] for i in d["items"]] == [None, None]
+    assert d["total"] == 2
+
+
+def test_named_governments_narrow_the_count_and_the_list_alike(monkeypatch):
+    # #5597: the county open on the explorer's map.
+    conn = _Conn(rows=[ROW], total=1, names=["Testville", "Test County"])
+    r = _get(monkeypatch, conn, params={"state": "zz", "limit": 10, "jurisdiction_ids": "testville_1, test_2,testville_1"})
+    assert r.status_code == 200
+    assert r.json()["total"] == 1 and r.json()["state_code"] == "ZZ"
+    match = next(c for c in conn.calls if "FROM matched g" in c[0])
+    assert match[1] == (7, "ZZ", ["testville_1", "test_2"])
+    names = ["Testville", "Test County"]
+    assert next(c for c in conn.calls if c[0] == tcm.PLACES_COUNT_SQL)[1] == (7, "ZZ", names)
+    assert next(c for c in conn.calls if c[0] == tcm.PLACES_LIST_SQL)[1] == (7, "ZZ", 10, 0, names)
+    assert not any(c[0] in (tcm.COUNT_SQL, tcm.LIST_SQL) for c in conn.calls)
+
+
+def test_governments_with_no_meeting_on_the_topic_list_nothing(monkeypatch):
+    conn = _Conn(total=0)
+    d = _get(monkeypatch, conn, params={"state": "ZZ", "jurisdiction_ids": "testville_1"}).json()
+    assert d["available"] is True and d["total"] == 0 and d["items"] == []
+    # No name matched, so none is asked for: never the whole state.
+    assert next(c for c in conn.calls if c[0] == tcm.PLACES_COUNT_SQL)[1] == (7, "ZZ", [])
+
+
+def test_the_named_governments_are_matched_as_the_map_matches_them():
+    # /places' recorded_places and this list must agree on which government a name is, or the two numbers part.
+    from api.routes.jurisdiction_match import jurisdiction_match_ctes
+
+    match = jurisdiction_match_ctes(state_sql="$2", topic_sql="$1")
+    assert match in topics._places_grouped_sql(True, prefer_topic=True)
+    assert match in tcm._place_names_sql(True)
+    for sql, n in ((tcm.PLACES_COUNT_SQL, 3), (tcm.PLACES_LIST_SQL, 5), (tcm.PLACES_LIST_NO_TITLE_SQL, 5)):
+        assert "m.state_code IS NOT NULL" in sql and f"AND m.jurisdiction_name = ANY(${n}::text[])" in sql
+
+
+def test_named_governments_need_a_state_and_are_never_cut_short(monkeypatch):
+    assert _get(monkeypatch, _Conn(), params={"jurisdiction_ids": "testville_1"}).status_code == 422
+    many = ",".join(f"t_{i}" for i in range(tcm.MAX_PLACE_IDS + 1))
+    assert _get(monkeypatch, _Conn(), params={"state": "ZZ", "jurisdiction_ids": many}).status_code == 422
 
 
 def test_limit_is_capped(monkeypatch):

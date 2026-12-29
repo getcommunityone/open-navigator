@@ -51,7 +51,19 @@ def test_the_check_catches_the_column_that_broke_the_lists() -> None:
     assert unknown_columns(broken) == ["topic_meeting_lean.event_title"]
 
 
-@pytest.mark.parametrize("sql", [tcm.COUNT_SQL, tcm.LIST_SQL, tcm.LIST_NO_TITLE_SQL])
+@pytest.mark.parametrize(
+    "sql",
+    [
+        tcm.COUNT_SQL,
+        tcm.LIST_SQL,
+        tcm.LIST_NO_TITLE_SQL,
+        tcm.PLACES_COUNT_SQL,
+        tcm.PLACES_LIST_SQL,
+        tcm.PLACES_LIST_NO_TITLE_SQL,
+        # The names' own read; the government match after it is the map's (test_api_topic_counted_meetings_1292.py).
+        tcm._place_names_sql(True).split("),")[0],
+    ],
+)
 def test_counted_meetings_reads_real_columns(sql: str) -> None:
     assert unknown_columns(sql) == []
 

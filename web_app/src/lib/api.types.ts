@@ -6149,8 +6149,8 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
-         *     no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
+         *     Census area, or known topic with no clips is an empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -7088,7 +7088,8 @@ export interface paths {
         };
         /**
          * Topic Counted Meetings
-         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``.
+         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``, or, for named
+         *     governments, the meetings the map counts for them.
          */
         get: operations["topic_counted_meetings_api_topics__topic__counted_meetings_get"];
         put?: never;
@@ -10619,7 +10620,7 @@ export interface components {
             topic_id?: number | null;
             /**
              * Total
-             * @description Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable.
+             * @description Meetings in scope: caption-facts' meetings for the nation or the state, or the sum of the named governments' `recorded_places` meetings. Null when unavailable.
              */
             total?: number | null;
         };
@@ -38233,6 +38234,8 @@ export interface operations {
             query?: {
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
+                /** @description Optional, with `state`: comma-separated jurisdiction_ids (a county's `recorded_places` rows from /api/topics/{id}/places), at most 300. `total` is then the sum of their `meetings`. */
+                jurisdiction_ids?: string | null;
                 limit?: number;
                 offset?: number;
             };
