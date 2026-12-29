@@ -182,6 +182,18 @@ The weekly email is a button in the band at the top of home
 Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
 `/near-home`.)
 
+## What people say at meetings, on home
+
+Under the band at the top, Home shows a few things public speakers said at public meetings, in their own words
+([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)).
+
+- Each card shows the topic, which side the speaker took (for example "Wants the cameras" or "Against the cameras"),
+  the quote, the place and the date. It says "A public speaker". The speaker is never named.
+- **Hear it at m:ss** opens our page for that meeting, at that moment in the recording.
+- For each topic there is one speaker for and one against, so the row never shows one side alone.
+- The quotes come from meetings across the country, not only the reader's town, and the row says so.
+- An AI sorted the quotes by side, and captions can mishear. The recording is the record.
+
 ## Meeting clips on home
 
 Home shows short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)).

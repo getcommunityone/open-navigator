@@ -201,6 +201,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/homeless-resources/shelter-points",
         "/api/homeless-resources/shelter-states",
         "/api/search/special-district-functions",
+        # #5492: Home's quotes, the same for every visitor until the next publish. Exact: nothing else under the prefix.
+        "/api/meeting-quotes/home",
     ),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
@@ -600,6 +602,10 @@ app.include_router(decision_stance_routes.router, prefix="/api")
 from api.routes import reels as reels_routes
 
 app.include_router(reels_routes.router, prefix="/api")
+# Quotes for Home's "What people say at meetings" row (#5492).
+from api.routes import meeting_quotes as meeting_quotes_routes
+
+app.include_router(meeting_quotes_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
