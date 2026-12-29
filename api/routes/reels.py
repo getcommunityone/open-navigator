@@ -1,18 +1,18 @@
 """Ready-to-play clips for the Reels page (#5432, #5580).
 
-``GET /api/reels?topic=&place=&theme=&block=&block_group=&tract=&fallback=&limit=&offset=``
+``GET /api/reels?topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
 
 Reads ``public.decision_clip`` (one row per decision with a playable YouTube moment), ``public.decision_clip_topic``
 when a topic is asked, and ``public.meeting_place_tract`` when a Census block (15 digits), block group (12 digits), or
 tract (11 digits) is asked. All are dbt models: nothing is derived here. Private-home rows are always excluded from
 playable clips (``NOT mpt.is_private_home``), and GEOIDs are never logged or attached to trace spans. Listings that
 hold unsafe words are left out of the items and the total (``api.content_safety``), and headlines pass through name
-redaction (#1468).
+redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``).
 """
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
+from api.reel_search import search_clips
 from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
@@ -45,6 +46,8 @@ _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome"
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
 # Within one topic, place, theme, or Census area: the newest meetings' clips.
 _FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+# Within one meeting: as it happened, like the Topic map's timeline.
+_MEETING_ORDER = "c.window_start_seconds, c.event_decision_id"
 #: The decision's own theme, from its latest reading. The Topic map counts themes with the same join, so the counts match.
 THEME_JOIN = """ JOIN LATERAL (
         SELECT e.primary_theme FROM event_decision e
@@ -58,8 +61,13 @@ def _queries(
     theme: str | None = None,
     geo_scope: _CensusScope | None = None,
     geo_id: str | None = None,
+    *,
+    state: str | None = None,
+    meeting: int | None = None,
+    newest: bool = False,
 ) -> tuple[str, str, list[int | str]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
+    ``newest`` asks for the newest meetings first with no filter, as a search does.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
@@ -75,6 +83,12 @@ def _queries(
         params.append(theme)
         source += THEME_JOIN
         where.append(f"d.primary_theme = ${len(params)}::text")
+    if state is not None:
+        params.append(state)
+        where.append(f"c.state_code = ${len(params)}::text")
+    if meeting is not None:
+        params.append(meeting)
+        where.append(f"c.event_meeting_id = ${len(params)}::int")
     if geo_scope is not None and geo_id is not None:
         col = _GEO_COLUMNS[geo_scope]
         params.append(geo_id)
@@ -83,7 +97,7 @@ def _queries(
             f"WHERE mpt.event_decision_id = c.event_decision_id AND NOT mpt.is_private_home AND mpt.{col} = ${len(params)}::text)"
         )
     body = f"FROM {source} WHERE {' AND '.join(where)}"
-    order = _FILTERED_ORDER if params else _ALL_ORDER
+    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if params or newest else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
@@ -147,6 +161,9 @@ class ReelClip(WithDecisionSentence):
     #: Null when the record has no count; never 0 in its place.
     vote_yes: int | None = None
     vote_no: int | None = None
+    #: With ``q``: the headline or the decision's sentence that has the words, ``<mark>`` around them. Null without ``q``, and
+    #: when only the place, the body or the state has them.
+    matched_text: str | None = None
 
 
 class ReelList(BaseModel):
@@ -157,6 +174,11 @@ class ReelList(BaseModel):
     topic: str | None = None
     #: The ``place`` filter as asked; null when no place was asked.
     place: str | None = None
+    #: The ``theme``, ``state``, ``meeting`` and ``q`` filters as asked; null when not asked.
+    theme: str | None = None
+    state: str | None = None
+    meeting: int | None = None
+    q: str | None = None
     #: The geographic level that matched when a Census filter was asked (``block``, ``block_group``, ``tract``, or ``place``).
     matched_scope: GeoScope | None = None
     limit: int
@@ -193,6 +215,16 @@ async def list_reels(
     theme: str | None = Query(
         None, min_length=1, max_length=120, description="Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use."
     ),
+    state: str | None = Query(None, pattern="^[A-Z]{2}$", description="Optional state, two capital letters, e.g. AL."),
+    meeting: int | None = Query(
+        None, ge=1, le=2_147_483_647, description="Optional event_meeting_id: that meeting's clips, in the order they happened."
+    ),
+    q: str | None = Query(
+        None,
+        min_length=2,
+        max_length=80,
+        description="Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name.",
+    ),
     block: str | None = Query(
         None, pattern=r"^\d{15}$", description="Optional 15-digit 2020 Census block GEOID."
     ),
@@ -210,8 +242,9 @@ async def list_reels(
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> ReelList:
     """Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-    comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
-    Census area, or known topic with no clips is an empty list; an unknown topic is 404."""
+    comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
+    meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
+    is 404."""
     geo_count = sum(x is not None for x in (block, block_group, tract))
     if geo_count > 1:
         raise HTTPException(status_code=422, detail="Pass at most one of block, block_group, or tract.")
@@ -224,6 +257,10 @@ async def list_reels(
         span.set_attribute("reels.topic", ref)
         span.set_attribute("reels.place", place or "")
         span.set_attribute("reels.theme", theme or "")
+        span.set_attribute("reels.state", state or "")
+        span.set_attribute("reels.meeting", meeting or 0)
+        # That there was a search, not its words. (The request's own span has the address, as for every search here.)
+        span.set_attribute("reels.search", q is not None)
         # Never attach Census GEOIDs to spans or logs (reader privacy).
         span.set_attribute("reels.geo_scope", requested_scope or "")
         span.set_attribute("reels.fallback", fallback)
@@ -243,21 +280,24 @@ async def list_reels(
                     if found is None:
                         raise HTTPException(status_code=404, detail="Unknown topic.")
                     slug, topic_id = found["query_id"], found["topic_id"]
+                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None}
+                # A search reads every clip the other filters leave, and pages and counts what matches.
+                page = (limit, offset) if q is None else (None, 0)
                 with tracer.start_as_current_span("reels-list.query"):
                     if len(steps) == 1:
                         label, census_scope, geoid, step_place = steps[0]
-                        count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid)
-                        total = int(await conn.fetchval(count_sql, *params) or 0)
-                        rows = await conn.fetch(items_sql, *params, limit, offset)
-                        if label is not None and total > 0:
+                        count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
+                        total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
+                        rows = await conn.fetch(items_sql, *params, *page)
+                        if label is not None and (total > 0 or rows):
                             matched_scope = label
                     else:
                         for label, census_scope, geoid, step_place in steps:
-                            count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid)
+                            count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
                             step_total = int(await conn.fetchval(count_sql, *params) or 0)
                             if step_total > 0:
                                 total = step_total
-                                rows = await conn.fetch(items_sql, *params, limit, offset)
+                                rows = await conn.fetch(items_sql, *params, *page)
                                 matched_scope = label
                                 break
         except HTTPException:
@@ -274,16 +314,23 @@ async def list_reels(
         if dropped:
             logger.warning("reels: Python filter dropped {} row(s) after SQL safe_sql() (topic={})", dropped, slug)
         total = max(int(total or 0) - dropped, 0)
+        items = [_clip(r) for r in safe]
+        if q is not None:
+            items, total = await search_clips(items, q, limit, offset)
         if total == 0:
             matched_scope = None
         span.set_attribute("reels.total", total)
         span.set_attribute("reels.matched_scope", matched_scope or "")
         return await redact_response(
             ReelList(
-                items=[_clip(r) for r in safe],
+                items=items,
                 total=total,
                 topic=slug,
                 place=place,
+                theme=theme,
+                state=state,
+                meeting=meeting,
+                q=q,
                 matched_scope=matched_scope,
                 limit=limit,
                 offset=offset,

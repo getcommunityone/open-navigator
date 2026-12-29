@@ -94,9 +94,11 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "end_seconds": 72.5, "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
+                "matched_text": None,
             }
         ],
-        "total": 9, "topic": None, "place": None, "matched_scope": None, "limit": 12, "offset": 0,
+        "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
+        "matched_scope": None, "limit": 12, "offset": 0,
     }  # fmt: skip
 
 

@@ -162,7 +162,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
             {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
           </p>
           <p className="hidden px-4 py-2 text-center text-xs leading-snug text-stone-200 md:block">
-            {town ? `Following ${town} turns on its weekly email · ` : ''}Up and down arrow keys change the clip
+            {town && <>Following {town} turns on its weekly email<br /></>}
+            Up and down arrow keys change the clip · Space plays it · M opens the Topic map
           </p>
         </div>
       </article>

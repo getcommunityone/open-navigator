@@ -40,13 +40,18 @@ clips in order, so the feed can show one clip from each meeting before a second 
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
 | `place` | A government's `jurisdiction_id`, the same id a place follow uses. A place with no clips returns an empty list |
 | `theme` | A theme as `GET /api/reels/overview` lists it ("Zoning and Land Use"). It is the decision's own theme from the AI read, not a followed topic |
+| `state` | Two capital letters, such as `AL` |
+| `meeting` | An `event_meeting_id`: that meeting's clips |
+| `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
 Each item has `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and `meeting_date`. The
-answer also gives `total` and repeats `topic` and `place`, so a label on the page can match the filter.
+answer also gives `total` and repeats every filter, so a label on the page can match it. With `q`, an item also has
+`matched_text`: the headline or the decision's sentence with `<mark>` around the words, or null when only the place, the
+body or the state has them.
 
-With no topic and no place, the order is each meeting's first clip, newest meeting first, then each meeting's second clip.
-With a topic, a place or a theme, it is newest meeting first.
+With no filter, the order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
+is newest meeting first. A meeting's clips come in the order they happened.
 
 ## What is left out
 
@@ -104,9 +109,53 @@ it.
 | Swipe left | Not for me, in Details | Skips the clip for this visit |
 | Swipe up, down arrow key | Next | The next clip |
 | Swipe down, up arrow key | Prev | The clip before |
-| Tap on the picture | Play | Plays the clip |
+| Tap on the picture, Space | Play | Plays the clip |
+| M | Map | Opens the Topic map, and closes it |
 
-A swipe starts above or below the video, not on the player.
+A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
+button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
+
+### One choice at a time
+
+A topic, a place, a state, a meeting or searched words can become the list
+([#5589](https://github.com/getcommunityone/open-navigator/issues/5589), 29 December 2026). The choice is in the address, so
+a reload or a shared link gives the same clips and the same label.
+
+| Choice | Address | Where it is made |
+|---|---|---|
+| Topic | `/reels?theme=Zoning+and+Land+Use` | Topic map, All towns, Topics |
+| Place | `/reels?place=<jurisdiction id>` | Topic map, All towns, Map: in the list of places |
+| State | `/reels?state=AL` | Topic map, All towns, Map: press a state, or choose it in the **State** menu |
+| Meeting | `/reels?meeting=<event_meeting_id>` | Topic map, One meeting |
+| Words | `/reels?q=water+main` | Search reels |
+
+- **Play all N** starts the list. A single clip has no such button.
+- **One bar takes the tabs' place** while a choice is on. It names the choice and its count ("Zoning and land use, 411
+  clips"), with a button to choose another and **Clear**.
+- **Clear and the browser's Back** return to the list and the clip the reader left. Each list keeps its place while the
+  page is open.
+- **The last clip** is followed by "That's all N clips", with Prev and Clear.
+- **One count:** the button, the bar, the card's "N of M" and the Topic map come from the same rows, so they show the same
+  number. `tests/test_api_reels_choice_5589.py` checks theme, place, state and meeting.
+- **A state here is a choice, not the reader's town.** The header, its search and Home's link keep the reader's own town, and
+  a town picked in the header is saved without changing this address (`stateIsAFilter` in `utils/headerPlace.ts`). An older
+  address with a town in it (`?state=AL&city=Tuscaloosa`) opens the tabs, not the state.
+- **Clips near the reader's block** ([#5580](https://github.com/getcommunityone/open-navigator/issues/5580)) come from
+  `/near-home` in the browser's history step, never in the address. Opening the map or the search, and clearing a choice made
+  there, come back to those clips. **Show all**, **National** and **My town** leave them.
+- A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
+
+### Search reels
+
+The magnifier beside the tabs opens it in the card's place. Before a word is typed it lists the main feed. A result shows
+its still, headline, place and date with the words marked, and plays at its own number in the list.
+
+- **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
+  name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
+- **Every word has to be there.** Five letters or more match anywhere ("zoning" finds "rezoning"), fewer only where a word
+  starts ("rent" doesn't find "current"), and a single letter only on its own.
+- **Closing it**, there or with the browser's Back, returns the keyboard to the button that opened it.
+- **No result** says `No clips for "..."` and links to the site's own search with the same words.
 
 ### The Topic map
 
@@ -116,7 +165,7 @@ browser's Back closes it. The video stops while it is open.
 
 | Tab | One meeting | All towns |
 |---|---|---|
-| **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Choosing one opens its newest meeting |
+| **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Pressing a state narrows the list to it; a state without clips can't be pressed. A place opens its newest meeting, or plays all its clips |
 | **Officials** | The offices the record names on these decisions (mayor, council member, city manager), each with its moments, and the person where our list of the town's officials has them. When no person is confirmed: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
@@ -165,9 +214,10 @@ With no town and no follow it has a **Choose your town** button. These names rep
 addresses are the same, so old links work.
 
 Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
-`useReels`, and `map/` for the Topic map), `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`,
-`myReelSources`, `playOrder`), `web_app/src/utils/reelMap.ts`, `api/routes/reels.py`, `api/routes/reel_map.py`,
-`api/reel_map_rules.py`,
+`ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, and `map/` for the Topic map),
+`web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`, `myReelSources`, `playOrder`),
+`web_app/src/utils/reelChoice.ts` (`readChoice`, `choiceLabel`, `placeIn`, `reelKey`), `web_app/src/utils/reelMap.ts`,
+`api/routes/reels.py`, `api/reel_search.py`, `api/routes/reel_map.py`, `api/reel_map_rules.py`,
 `web_app/src/components/PhoneNav.css` (the hidden phone header).
 
 ## Known limits (local warehouse, 28 December 2026)
@@ -185,6 +235,11 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
   of the 15 places, and two people on it are named (29 December 2026). A list for a town puts its names in.
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
 - **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
+- **A search reads every clip.** The name and address filter takes about a millisecond a clip, so each API process keeps the
+  words it has filtered (`api/reel_search.py`) until it reads the list of officials again, each hour. The first search on a
+  word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325
+  clips, and 0.5 to 1.9 seconds when the machine was busiest (local, 29 December 2026). Many more clips will need an index over the filtered words.
+- **A small state is hard to tap on a phone's map.** The State menu beside it makes the same choice.
 - **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said
   (the player's own captions show when YouTube has them).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.
