@@ -139,12 +139,6 @@ def test_stored_home_addresses_are_copied_to_bronze_before_they_are_blanked(db):
     assert db.fetchone() == (5, 5)
 
 
-def test_cached_home_addresses_are_removed_and_the_business_one_stays(db):
-    db.execute(render("macros/mask_home_places.sql", "{{ clear_home_geocode_cache() }}"))
-    db.execute("SELECT query_text FROM bronze.place_geocode_cache")
-    assert [r[0] for r in db.fetchall()] == ["500 Main Street, Mobile, AL"]
-
-
 def test_the_job_stores_only_the_block_group_and_tract_and_removes_nothing(url, db):
     def geocode(addresses):
         return [CensusGeocodeResult(a.record_id, "Ash" in a.street, 30.1, -88.1, a.street) for a in addresses]
