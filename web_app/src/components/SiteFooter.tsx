@@ -8,6 +8,7 @@ import { docsUrl } from '../utils/docsLinks'
 import { EXPLORE_LINKS } from './footerLinks'
 import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
+import { useGiveHref } from '../hooks/useGiveHref'
 
 const MUTED = '#78716c'
 const ICON = '#57534e'
@@ -101,6 +102,7 @@ const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
   const { pathname } = useLocation()
+  const giveHref = useGiveHref()
   return (
     <footer
       data-site-footer
@@ -226,6 +228,18 @@ export default function SiteFooter() {
             >
               Partners
             </Link>
+            {/* #5564: only where we may ask for a gift (useGiveHref). */}
+            {giveHref && (
+              <a
+                href={giveHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="footer-donate-link"
+                style={{ fontSize: 13, fontWeight: 600, color: ICON, textDecoration: 'underline', textUnderlineOffset: 3 }}
+              >
+                Donate
+              </a>
+            )}
             {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"
