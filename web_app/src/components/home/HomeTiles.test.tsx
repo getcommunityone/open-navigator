@@ -45,7 +45,8 @@ describe('the tiles', () => {
 
   it('say when the weekly email’s picture is an AI illustration, and don’t when it is the town’s own photo', () => {
     // The credit names the one tile it is about: the Reels tile beside it is a real meeting (#5552).
-    expect(draw().replace(/<[^>]+>/g, '')).toContain('Weekly email picture: AI illustration, CC0')
+    expect(draw()).toContain('Weekly email picture: <a')
+    expect(draw()).toMatch(/>AI illustration<\/a>/)
     expect(draw()).not.toContain('Pictures:')
     const photo = { image_url: 'https://example.org/testville.jpg' } as NonNullable<View['photo']>
     const own = draw({ photo })
