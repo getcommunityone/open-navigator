@@ -85,8 +85,58 @@ shows **See a sample: [place]**, which opens one real edition's own page (`/this
   read as being about the sample.
 - A reader with a town keeps **See this week's edition** for that town.
 
-Not built yet, and why: the prototypes' row of quotes, **Heard at local meetings** (we serve no general list of quotes
-that has passed the privacy rules).
+### What people say at meetings (#5492)
+
+All three prototypes, after their update on 28 December 2026, show a row of quotes under the headline. Home now has it
+([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)): **What people say at meetings**, under the
+band and before the clips, at every width. Up to six cards scroll sideways inside the row.
+
+A card shows the topic, which side the speaker took in the question's own words ("Wants the cameras", "Against the
+cameras"), the quote in quotation marks, "A public speaker", the place, the meeting date and one link, **Hear it at
+m:ss**, which opens our own meeting page at that second.
+
+What was decided, and why:
+
+- **The speaker is never named.** A card says "A public speaker" and nothing more. The API answer carries no name and no
+  speaker label. This is stricter than the rule for residents ("First L."): Home is the first page a visitor sees, and a
+  name adds nothing to the quote there.
+- **Public speakers only, under the strictest name filter.** The quotes come from `meeting_reading_side.quote_served`.
+  dbt has already dropped a turn flagged for a possible minor or student, an illness or a personal case. Home takes only
+  a public speaker's quote that passed the resident allowlist with nothing cut (`quote_name_filter = 'kept'`): every
+  capitalised word in it is provably a place, a body or a plain word. The row says "Speakers aren't named", not "no one
+  is named", because a quote may still hold the name of a place or a body.
+- **No officials' quotes yet.** An official's quote goes through a looser filter: it keeps officials' names and a
+  resident's shortened name ("First L."), and no served column says which official quotes hold none. An independent
+  review of this change caught that. Until dbt serves such a column, Home quotes public speakers only.
+- **Balanced by rule, not by hand.** For each question, the newest quote from a speaker for and the newest from a
+  speaker against make a pair. A question with one side on record is not shown. Each topic gives its newest pair, and
+  the three newest topics are shown. Inside a pair the newer quote comes first, so neither side leads by rule. If a
+  quote fails a check in Python, its pair goes with it.
+- **Each card says which side, in the question's own words.** The labels are `topic_question.for_label` and
+  `against_label`, the ones the topic pages use, so "for" and "against" are never shown without what they are for or
+  against. Both sides get the same plain chip, with no colour. A question without both labels is not shown.
+- **Public meetings of cities, towns and counties only**, never a school district.
+- **A recording that opens at the quote.** Only a YouTube recording with a start second. Open Publica and Facebook
+  copies are left out: their pages can't open at a second, and Open Publica's dates are not trusted.
+- **A meeting date we hold**, from `event_meeting` (meetings read by AI) or `place_transcribed_meeting` (not yet read).
+- **Content safety.** A quote with an unsafe word is left out in the query and again in Python. Spoken quotes get a
+  longer word list than listings do (`_SPEECH_TERMS` in `api/content_safety.py`): strong language, slurs, threats and
+  the hardest subjects. Some of those words come up in ordinary civic talk; the quote is still left out, because Home
+  needs only a few quotes.
+- **Quotes of 40 to 160 characters**, so a card holds the whole quote. Nothing is cut short.
+- **No count on the row.** It says "From meetings we've read · National" and shows no number that another page could
+  contradict.
+- The line under the cards reads "For each topic, one speaker for and one against, sorted by AI. Speakers aren't named.
+  Captions can mishear, so check the recording."
+- With no quotes or a failed load, nothing is drawn. While the answer loads, the row's room is held.
+
+Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home`, `HOME_SQL`, `servable`, `balanced`),
+`web_app/src/components/home/HomeQuotes.tsx` (`HomeQuotesView`, `quotesQuery`). Tests:
+`tests/test_api_meeting_quotes_5492.py`, `web_app/src/components/home/HomeQuotes.test.tsx`,
+`web_app/src/api/meetingQuotes.test.ts`.
+
+Not built yet: officials' quotes (see above), and a page that lists more quotes than Home's six. The row has no "See
+all" link until there is one.
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 

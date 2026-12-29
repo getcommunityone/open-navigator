@@ -4583,6 +4583,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meeting-quotes/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Quotes
+         * @description Quotes for Home's "What people say at meetings" row: for each of the newest topics with both sides on record,
+         *     the newest served quote from a public speaker for and the newest from one against, on the same question. The
+         *     speaker is not named. An empty list, with ``reason``, when there are none.
+         */
+        get: operations["home_quotes_api_meeting_quotes_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting/by-video/{video_id}": {
         parameters: {
             query?: never;
@@ -14006,6 +14028,56 @@ export interface components {
              * @description Calendar year, as a string.
              */
             year: string;
+        };
+        /**
+         * HomeQuote
+         * @description One thing a public speaker said at a public meeting, as the read served it. The speaker is not named.
+         */
+        HomeQuote: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /** Meeting Date */
+            meeting_date: string;
+            /** Meeting Reading Side Id */
+            meeting_reading_side_id: string;
+            /** Proposition Slug */
+            proposition_slug: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /** Side Label */
+            side_label: string;
+            /**
+             * Speaker Group
+             * @constant
+             */
+            speaker_group: "public";
+            /** Start Seconds */
+            start_seconds: number;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * HomeQuotesResponse
+         * @description Home's quotes, in pairs: for each topic, one speaker for and one against. ``reason`` says why there are none.
+         */
+        HomeQuotesResponse: {
+            /** Items */
+            items: components["schemas"]["HomeQuote"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** InstanceOut */
         InstanceOut: {
@@ -33306,6 +33378,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_quotes_api_meeting_quotes_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeQuotesResponse"];
                 };
             };
         };

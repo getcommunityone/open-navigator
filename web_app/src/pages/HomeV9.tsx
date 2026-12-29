@@ -27,6 +27,7 @@ import HomeHero, { heroSearchPlace, homeTown } from '../components/home/HomeHero
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
 import { FollowedTopics, MapsCard, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
+import HomeQuotes from '../components/home/HomeQuotes'
 import ReelsStrip from '../components/reels/ReelsStrip'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
@@ -146,6 +147,8 @@ export default function HomeV9() {
         recordPending={Boolean(town) && townRecord.isPending}
         place={heroSearchPlace(urlParams, location, town, townRecord.data)}
       />
+      {/* What people say at meetings (#5492): a few quotes, one speaker for and one against per topic, at every width. */}
+      <HomeQuotes />
       {/* Below 1200px the meeting clips are one row under the band (#5487); from 1200px they are in the right column. */}
       <ReelsStrip layout="row" />
       <div className="v9-feed">
