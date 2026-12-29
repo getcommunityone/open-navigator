@@ -36,7 +36,7 @@ import HomeTiles from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
-import { addressPlace, feedScope, feedSources } from '../utils/feed'
+import { addressPlace, feedScope, feedSources, ownCounts } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -189,7 +189,7 @@ export default function HomeV9() {
       )}
       <div className="v9-feed">
         <div className="v9-center">
-          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} towns={towns.length} sources={sources.length} />}
+          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} own={ownCounts(sources)} />}
         </div>
         <aside className="v9-rail" aria-label="My towns, topics and taxes">
           <MyTownsCard towns={towns} reader={reader} />

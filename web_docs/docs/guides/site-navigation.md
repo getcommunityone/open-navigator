@@ -21,7 +21,8 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 - Home is one page ([#5385](https://github.com/getcommunityone/open-navigator/issues/5385)). Why:
   [Top navigation decision](../development/top-navigation-decision.md). Home opens on "What is your local
-  government deciding?", one search box and the town's weekly email (#5484).
+  government deciding?", one search box and the town's weekly email (#5484). For a signed-in reader with a town it opens
+  on their feed ([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)).
 - The pages `/your-town`, `/stories`, `/search` and `/how-it-works` still exist and are linked from the footer.
 - **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
@@ -194,8 +195,8 @@ county" turns that one into a name box. Both use the same lookup (`useTownFinder
   and the county. When no city is known, it says so and asks for the city's name.
 - A state alone opens the list of that state's places.
 
-A reader with a saved town sees that town's name on the weekly email button in the band, and a **Your place** card with
-its links. National, a whole state, or a drilled map never count as a town.
+A reader with a saved town sees that town's name on the weekly email button, that town's photo when we hold one, and a **My
+Town** card with its links. National, a whole state, or a drilled map never count as a town.
 
 ## What's near my home
 
@@ -229,12 +230,12 @@ The weekly email is a button in the band at the top of home
 
 - With no town chosen it reads **Get your town's weekly email** and opens the town picker. It never asks for an email
   address before a town is known.
-  Beside it, **See a sample: [place]** opens one real edition, so a reader can see what the email is before choosing a
-  town ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). The link names the place it is from.
-  It isn't shown when we have no edition to open.
 - With a town it reads **Get [town]'s weekly email** and is the same `NewsletterSignup` as the town page: no email field
-  until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line. **See this
-  week's edition** opens the town's latest edition.
+  until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line.
+- The **Weekly email** picture tile lower down opens the town's latest edition. With no town, or a town with no edition yet,
+  it opens a sample and names the place the sample is from
+  ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). With no edition to open there is no tile.
+- A signed-in reader with a town has the sign-up beside the feed (under it on a phone), because their Home opens on the feed.
 - A whole state and National show the first button. A town we hold no record of shows none.
 
 Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
@@ -242,31 +243,38 @@ Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` 
 
 ## What people say at meetings, on home
 
-Under the band at the top, Home shows a few things public speakers said at public meetings, in their own words
-([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)).
+Home shows a few things public speakers said at public meetings, in their own words
+([#5492](https://github.com/getcommunityone/open-navigator/issues/5492),
+[#5532](https://github.com/getcommunityone/open-navigator/issues/5532)).
 
-- Each card shows the topic, which side the speaker took (for example "Wants the cameras" or "Against the cameras"),
-  the quote, the place and the date. It says "A public speaker". The speaker is never named.
-- **Hear it at m:ss** opens our page for that meeting, at that moment in the recording.
-- For each topic there is one speaker for and one against, so the row never shows one side alone.
+- One card is one topic, with two speakers: one for and one against. Both are always on screen together. There are three
+  topics on a wide screen and two on a phone.
+- Each quote has a picture from that meeting's recording, which side the speaker took (for example "Wants the cameras" or
+  "Against the cameras"), the place and the date. The speaker is never named, and the picture isn't of the speaker.
+- Press a quote to open our page for that meeting, at that moment in the recording.
 - The quotes come from meetings across the country, not only the reader's town, and the row says so.
 - An AI sorted the quotes by side, and captions can mishear. The recording is the record.
-- **Watch Reels (N) →**, beside the heading, opens **Reels**. N is the number of clips we have
-  ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
 
-## Meeting clips on home
+## Reels, Maps and the weekly email, on home
 
-Home links to short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487),
-[#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
+Three picture tiles open **Reels**, the **map** and a **weekly email** edition
+([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)). The number on the Reels tile is how many clips we have.
 
-- **Watch Reels (N) →** in the heading of **What people say at meetings** opens **Reels**, on every screen size. It
-  is part of that row, so it shows when the row does: not while the quotes load, and not when we have no quotes to show.
-- On a wide screen (from 1200 px) there is also a card in the right column, with three clips. A clip opens **Reels** at
-  that clip, and **See all (N)** opens Reels.
-- N is the number of clips we have. The link and the card always show the same number.
-- The clips come from meetings across the country, not only the reader's town, and the card says so.
-- A phone no longer shows a row of clips on Home: the list of decisions starts sooner. Reels is one tap away, in the
-  bar at the bottom of the screen.
+## Home's list of meetings
+
+- **Two tabs.** **My town** lists the newest meetings of the reader's own towns and of the towns and topics they follow. With
+  two or more it reads **My towns**, and with topics alone **My topics**: the same words as on Reels. **National** has four filters:
+  Meetings with decisions, Latest meetings, Disputed decisions, and Minutes compared with our video summary. The line under
+  the tabs names the places and topics in the list.
+- A reader with no town yet sees National. Pressing **My town** opens the town picker.
+- **A card** shows a picture from the recording with the headline, the place and date, and the outcome with its vote. Press
+  the picture or **Watch** to open our page for the meeting. Under it are **Details** (the decision), **Save**, **Share**,
+  **Summary** (written by AI, and marked so) and **Follow [town]**.
+- When we have no page of our own for a meeting, the button says **View the source** and opens the government's site.
+- **Reels** has a strip of four clips after the third card, from different places. **See all (N)** shows the same number as the
+  Reels tile.
+- Beside the list, or under it on a phone: the reader's towns, the topics they follow, topics to follow, Where your taxes go
+  and Government spending.
 
 ## Reels
 
@@ -312,15 +320,14 @@ beside the account button at the top, opens the list ([#5500](https://github.com
 
 ## The feed's filters on a phone
 
-On a phone the buttons over Home's list of decisions (For you, Latest meetings, Disputed decisions, Minutes compared
-with our video summary) are one line. Swipe the line sideways to reach the rest
+On a phone National's four filters are one line. Swipe the line sideways to reach the rest
 ([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)).
 
 ## Our mission, under the header on Home
 
 On Home, a pale strip under the header reads "A nonprofit, nonpartisan navigator for your local government." and ends
 with an **Our mission** link ([#5516](https://github.com/getcommunityone/open-navigator/issues/5516)). It scrolls away
-with the page; the header stays. The link opens the About page at what we aim to do, the same place as **Our mission** in
+with the page; the header stays. A signed-in reader with a town has an **Our mission** link beside the feed instead (#5532). The link opens the About page at what we aim to do, the same place as **Our mission** in
 the footer. The footer carries the same line and link on every page.
 
 ## Back returns you to your place
@@ -359,17 +366,21 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header and, on a
 phone, a bar at the bottom. The menu is **Home, Reels, My Town, Maps** at every width (final design of 27 December
 2026, [top navigation decision](../development/top-navigation-decision.md)). This section was checked in a local
-browser at 390, 700 and 1440 px on 28 December 2026
-([#5501](https://github.com/getcommunityone/open-navigator/issues/5501)).
+browser at 320, 390, 768, 1200 and 1440 px on 29 December 2026
+([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)).
 
 From the top of the page, at every width:
 
 1. **The top row:** the C1 mark, the search box, and the account button.
-   - Home's search box is in the band below the header (#5484), so Home's top row has the site's name beside the mark
-     and no search box.
-   - **Saved** (#5500) is beside the account button on Home at every width, and on other pages from 1024 px.
-   - The account button is a person icon below 640 px and reads "Register/Login" from 640 px.
-2. **The location button** ("Choose your town", or the reader's place).
+   - Home's search box is in the picture card below the header (#5484), so Home's top row has the site's name beside the mark
+     and no search box. A signed-in reader with a town has no picture card: their Home keeps the search box in the header
+     (#5532).
+   - **Saved** (#5500) is beside the account button on Home's picture-card page at every width, and elsewhere from 1024 px.
+   - The account button reads "Sign in" on Home on a phone, and "Sign in / Register" from 640 px.
+2. **The location button** ("Choose your town", or the reader's place). On a phone, Home with the picture card leaves it
+   out, so its header is one row. The town is changed with **Change town** over the feed, in the **My Town** card or in the account menu.
+
+From 1360 px wide all of it is one row: the name, the four tabs, the search box, the location button, Saved and the account.
 
 On Home the tag line strip, with the **Our mission** link, comes next, under the header (#5516). On a phone the tag line
 takes two lines.
@@ -381,14 +392,14 @@ Where the menu is:
   `bottom: var(--phone-nav-height)`. The location button has its own row under the top row. A story hides the bar,
   because it has its own. Reels hides the top row and the location button's row instead (#5520).
 - **From 768 px:** the same four are tabs in a second row of the header, with the location button at the right end of
-  that row.
+  that row. **From 1360 px** they are in the first row and there is no second (#5532).
 
 Also:
 
 - The header publishes its real height as `--site-header-h` on `<html>`. In-page jumps use it for
-  `scroll-margin-top`, so a section lands just under the header whatever its height. Measured: 133 to 137 px on a
-  390 px phone, 115 to 120 px at 700 px, 117 to 122 px at 1440 px (Home is the shorter of each pair: it has no search
-  box).
+  `scroll-margin-top`, so a section lands just under the header whatever its height. Measured on Home on
+  29 December 2026: with the picture card 61 px at 320 and 390 px wide, 97 px at 768 and 1200 px, 65 px at 1440 px; on a
+  signed-in reader's feed, which has the search box, 102 px, 104 px and 65 px.
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
 - The account menu leads with six page links, in two columns: Home and Reels, My Town and Maps, How it works and

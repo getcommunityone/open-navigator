@@ -40,7 +40,7 @@ function Share({ url, title }: { url: string; title: string }) {
     }
   }
   return (
-    <button type="button" className={action} onClick={() => void share()}>
+    <button type="button" className={action} aria-label={copied ? undefined : `Share: ${title}`} onClick={() => void share()}>
       <Share2 size={16} aria-hidden="true" />
       {copied ? 'Link copied' : 'Share'}
     </button>

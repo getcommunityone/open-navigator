@@ -16,10 +16,13 @@ describe('one search box on home', () => {
     expect(hero).not.toContain('<input')
   })
 
-  it('the header leaves its box out on home only', () => {
+  it('the header leaves its box out only where home draws it: both read one answer (#5532)', () => {
     expect(header).toContain("const onHome = location.pathname === '/'")
-    expect(header).toContain('{onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}')
+    expect(header).toContain('const searchOnPage = !useHomeOpensOnFeed() && onHome')
+    expect(header).toContain('{searchOnPage ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}')
     expect(header.split('<HeaderSearch ').length - 1).toBe(1)
+    expect(home).toContain('const feedFirst = useHomeOpensOnFeed()')
+    expect(home).toMatch(/\{feedFirst \? \(\s*<h1 className="sr-only">[^<]+<\/h1>\s*\) : \(\s*<>[\s\S]*?<HomeHero\n/)
   })
 
   it('home draws no ZIP box of its own: the band’s box takes a ZIP', () => {

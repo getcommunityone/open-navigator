@@ -19,8 +19,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 /* ------------------------------------------------------------------ mocks */
 
+const auth = vi.hoisted(() => ({ signedIn: false }))
 vi.mock('../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn(), isLoading: false }),
+  useAuth: () => ({ user: auth.signedIn ? { full_name: 'Test Reader', email: 'reader@example.org' } : null, isAuthenticated: auth.signedIn, login: vi.fn(), logout: vi.fn(), isLoading: false }),
 }))
 
 const saved = vi.hoisted(() => ({ location: null as object | null }))
@@ -251,6 +252,19 @@ describe('the search box on home (#5484)', () => {
     for (const path of ['/?state=AL&city=Testville', '/?scope=national', '/#how-it-works']) {
       expect(/<header[\s\S]*?<\/header>/.exec(render(path))![0], path).not.toContain('class="sh-search"')
     }
+  })
+
+  it('is in the header on home for a signed-in reader with a town: their home opens on the feed, with no picture card (#5532)', async () => {
+    SiteHeaderLazy = (await import('./SiteHeader')).default
+    const header = () => /<header[\s\S]*?<\/header>/.exec(render('/'))![0]
+    saved.location = { state: 'AL', city: 'Testville', county: '' }
+    expect(header(), 'a town, signed out').not.toContain('class="sh-search"')
+    auth.signedIn = true
+    expect(header(), 'a town, signed in').toContain('class="sh-search"')
+    expect(header()).toContain('class="sh-top"')
+    saved.location = null
+    expect(header(), 'signed in, no town').not.toContain('class="sh-search"')
+    auth.signedIn = false
   })
 })
 

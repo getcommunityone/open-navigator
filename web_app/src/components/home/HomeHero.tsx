@@ -129,7 +129,7 @@ const HERO_CSS = `
 /* The room the button takes, held while a town's record loads, so the feed below doesn't move when it comes. */
 .home-hero .hh-weekly-wait { min-height: 46px; margin-top: 12px; }
 .home-hero .hh-credit { position: absolute; right: 12px; bottom: 6px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
-.home-hero .hh-credit p { margin: 0; font-size: inherit; }
+.home-hero .hh-credit p { margin: 0; max-width: none; font-size: inherit; color: inherit; }
 .home-hero .hh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (min-width: 640px) {
   .home-hero .hh-title { font-size: 40px; }
@@ -192,15 +192,16 @@ function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId
 
 /**
  * The top of home (`/`), the same for every reader (#5484, #5532, from the prototypes of 2026-12-28): a picture card with the
- * question, the one search box, and the town's weekly email. The picture is the reader's own town when we hold a photo of it. The box is the header's own, drawn here instead of there, and it takes a ZIP
- * as well: a ZIP is looked up the way "Find your town" does.
+ * question, the one search box, and the town's weekly email. The picture is the
+ * reader's own town when we hold a photo of it. The box is the header's own, drawn here instead of there, and it takes a
+ * ZIP as well: a ZIP is looked up the way "Find your town" does.
  */
 export default function HomeHero({
   town,
   record,
   recordPending = false,
   place = {},
-  photo = null,
+  photo,
 }: {
   town: HomeTown | null
   /** The town's record once it has loaded, for a town the address names without an id. */
@@ -209,8 +210,8 @@ export default function HomeHero({
   recordPending?: boolean
   /** What the box searches: the reader's town, a state, or the whole country (`heroSearchPlace`). */
   place?: Partial<SearchPlace>
-  /** The town's own photo; null when there is none or no town, undefined while it is looked up. */
-  photo?: PlacePhoto | null
+  /** The town's own photo; null when there is none or no town, undefined while it is looked up. No default: one would hide it. */
+  photo: PlacePhoto | null | undefined
 }) {
   const id = useId()
   const finder = useTownFinder()

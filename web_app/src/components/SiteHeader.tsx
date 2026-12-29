@@ -101,6 +101,7 @@ const HEADER_CSS = `
 .site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
 .site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-header .sh-profile-avatar[data-initial]::before { content: attr(data-initial); }
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-bell { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; color: #44403c; }
 .site-header .sh-bell:hover { background: ${TEAL_TINT}; }
@@ -647,7 +648,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 {user.avatar_url ? (
                   <img src={user.avatar_url} className="sh-profile-avatar" alt="" referrerPolicy="no-referrer" />
                 ) : (
-                  <span className="sh-profile-avatar" aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>
+                  // The letter is drawn by the stylesheet: as text it would be part of the button's words, which its label doesn't say (WCAG 2.5.3).
+                  <span className="sh-profile-avatar" aria-hidden="true" data-initial={userName.charAt(0).toUpperCase()} />
                 )}
               </button>
               {showLoginMenu && (

@@ -6,8 +6,9 @@ import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
 import { fetchTopicMeetings } from '../../api/topics'
 import { recentMeetingsParams, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
-import { feedScopeLabel, feedTab, feedView, feedViewHref, mergeFeed, mineLabel, shownView, type FeedScope, type FeedView } from '../../utils/feed'
+import { feedScopeLabel, feedTab, feedView, feedViewHref, mergeFeed, shownView, type FeedScope, type FeedView } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
+import { reelsTabLabel } from '../../utils/reels'
 import { widenedNote } from '../../utils/homeWindow'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { PLAIN_NAMES } from '../../utils/plainNames'
@@ -87,12 +88,12 @@ const tab = (on: boolean) =>
   `inline-flex min-h-[44px] items-center justify-center rounded-full px-3 text-[15px] font-bold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${on ? 'bg-[#115e59] text-white' : 'text-stone-900 hover:bg-white'}`
 
 /** Whose meetings: the reader's own, or everyone's. With no town yet, the first one opens the town picker. */
-function Tabs({ at, towns, sources }: { at: 'mine' | 'national' | null; towns: number; sources: number }) {
-  const mine = mineLabel(towns, sources)
+function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: { places: number; topics: number } }) {
+  const mine = reelsTabLabel(own.places, own.topics)
   const press = (id: string) => () => tracer.startSpan('feed.tab', { attributes: { 'feed.tab': id } }).end()
   return (
     <nav aria-label="Whose meetings" data-testid="feed-tabs" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f0efea] p-1">
-      {sources > 0 ? (
+      {own.places + own.topics > 0 ? (
         <Link to="/" className={tab(at === 'mine')} aria-current={at === 'mine' ? 'true' : undefined} onClick={press('mine')}>{mine}</Link>
       ) : (
         <button type="button" className={`${tab(false)} border-0 bg-transparent`} onClick={() => { press('pick')(); window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT)) }}>{mine}</button>
@@ -234,13 +235,14 @@ function LensFeed({ id, scope, highlights }: { id: 'contested' | 'flags'; scope:
   )
 }
 
-export default function Feed({ scope, params, highlights, towns = 0, sources = 0 }: {
+const NO_SOURCES = { places: 0, topics: 0 }
+
+export default function Feed({ scope, params, highlights, own = NO_SOURCES }: {
   scope: FeedScope
   params: URLSearchParams
   highlights: MeetingHighlightsData
-  /** How many towns are the reader's (the menu's own count), and how many towns, places and topics their tab lists. */
-  towns?: number
-  sources?: number
+  /** How many places and topics the reader's own tab lists. */
+  own?: { places: number; topics: number }
 }) {
   const at = feedTab(scope)
   const { signedIn } = useReaderFollows()
@@ -254,7 +256,7 @@ export default function Feed({ scope, params, highlights, towns = 0, sources = 0
   useEffect(() => showChosenFilter(filters.current), [view])
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
-      <Tabs at={at} towns={towns} sources={sources} />
+      <Tabs at={at} own={own} />
       {at !== 'mine' && <nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>
         {filtersShown.map((p) => (
           <Link

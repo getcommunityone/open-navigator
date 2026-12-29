@@ -152,14 +152,11 @@ describe('a Reels clip', () => {
 })
 
 describe('a Home decision card', () => {
-  it('shows the outcome with its vote and Save in one row above the picture', () => {
+  it('has Save in the row under the picture, after Details', () => {
     const html = draw(<FeedPostCard post={post} />)
-    const row = html.indexOf('data-testid="card-row"')
-    expect(row).toBeGreaterThan(-1)
-    expect(html.indexOf('Approved 4–1')).toBeGreaterThan(row)
-    expect(html.indexOf('Approved 4–1')).toBeLessThan(html.indexOf('aria-label="Save: Test decision"'))
-    expect(html.indexOf('aria-label="Save: Test decision"')).toBeLessThan(html.indexOf('data-testid="picture"'))
-    expect(html.split('Approved 4–1')).toHaveLength(2)
+    const at = ['data-testid="card-picture"', 'data-testid="card-row"', 'aria-label="Details: Test decision"', 'aria-label="Save: Test decision"'].map((m) => html.indexOf(m))
+    expect(at).not.toContain(-1)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
   // #5502: the press goes through the card's own Save, with exactly what the card gives it.
@@ -179,7 +176,7 @@ describe('a Home decision card', () => {
   it('has no Save on a card with no decision', () => {
     const html = draw(<FeedPostCard post={{ ...post, outcome: null, decisionUrl: null, decisionId: null }} />)
     expect(html).not.toContain('data-testid="save-decision"')
-    expect(html).not.toContain('data-testid="card-row"')
+    expect(html).not.toContain('>Details<')
   })
 })
 

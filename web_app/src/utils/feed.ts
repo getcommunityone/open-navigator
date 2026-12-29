@@ -96,10 +96,10 @@ export function feedTab(scope: FeedScope): 'mine' | 'national' | null {
   return scope.place ? null : 'national'
 }
 
-/** What the reader's own tab is called: the menu's words when they have a town, "Following" for topics alone. */
-export function mineLabel(towns: number, sources: number): string {
-  if (towns > 1) return 'My towns'
-  return towns === 0 && sources > 0 ? 'Following' : 'My town'
+/** How many places and topics the reader's own tab lists: it goes by the same words as the tab on Reels (`reelsTabLabel`). */
+export function ownCounts(sources: readonly FeedSource[]): { places: number; topics: number } {
+  const places = sources.filter((s) => s.kind === 'place').length
+  return { places, topics: sources.length - places }
 }
 
 /** The filter in effect: the page's own address (no `?feed=`) is one of the filters too, so one is always marked. */

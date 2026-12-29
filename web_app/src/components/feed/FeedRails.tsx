@@ -28,7 +28,7 @@ export function MyTownsCard({ towns, reader }: { towns: readonly MyTown[]; reade
   if (towns.length === 0 && others.length === 0) return null
   const switchFor = (id: string | undefined, name: string | null) =>
     id && places.some((p) => p.target_id === id) ? (
-      <FollowTargetButton targetType="place" targetId={id} name={name} showCount={false} compact following emailSwitch={false} />
+      <FollowTargetButton targetType="place" targetId={id} name={name} showCount={false} following emailSwitch={false} />
     ) : null
   const row = 'flex flex-wrap items-center justify-between gap-x-2'
   return (
@@ -100,7 +100,7 @@ export function FollowedTopics({ reader, titles }: { reader: ReaderFollows; titl
               <li key={t.target_id}>
                 <Link to={`/stories/${encodeURIComponent(t.target_id)}`} className={link}>{name}</Link>
                 <div>
-                  <FollowTargetButton targetType="topic" targetId={t.target_id} name={name} showCount={false} compact following />
+                  <FollowTargetButton targetType="topic" targetId={t.target_id} name={name} showCount={false} following />
                 </div>
               </li>
             )
@@ -130,7 +130,7 @@ export function SuggestedTopics({ live, reader }: { live: readonly LiveStory[]; 
             {suggested.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/stories/${encodeURIComponent(s.id)}`} className={link}>{s.title}</Link>
-                <FollowTargetButton targetType="topic" targetId={s.id} name={s.title} showCount={false} compact following={false} emailSwitch={false} />
+                <FollowTargetButton targetType="topic" targetId={s.id} name={s.title} showCount={false} following={false} emailSwitch={false} />
               </li>
             ))}
           </ul>
