@@ -21,7 +21,7 @@ vi.mock('../FollowTargetButton', () => ({
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
 import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
-import Feed, { FEED_SHOWN } from './Feed'
+import Feed, { FEED_SHOWN, FILTER_ROW, filterScrollLeft } from './Feed'
 import type { FeedPost } from './posts'
 
 const sources: FeedSource[] = [{ kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }]
@@ -129,5 +129,80 @@ describe('Back returns the reader to the feed as they left it (#5496)', () => {
     expect(html).not.toContain('Meeting number 11')
     expect(limits).toEqual([10, 30])
     expect(keptEntryValue(entryValueId('new-visit', '/', FEED_SHOWN))).toBe(10)
+  })
+})
+
+describe('the row of filters (#5500)', () => {
+  const nav = (query: string) => /<nav aria-label="Feed filter"[\s\S]*?<\/nav>/.exec(draw(query).html)![0]
+
+  it('is one line that scrolls sideways inside itself on a phone, and wraps as before from 640 px', () => {
+    const row = nav('')
+    expect(row).toContain(`class="${FILTER_ROW}"`)
+    // One line: no wrap until 640 px, and the scrolling stays inside the row.
+    expect(FILTER_ROW).toContain('overflow-x-auto')
+    expect(FILTER_ROW).toContain('min-[640px]:flex-wrap')
+    expect(FILTER_ROW).toContain('min-[640px]:overflow-visible')
+    expect(FILTER_ROW.split(' ')).not.toContain('flex-wrap')
+    // Nothing hides it at any width.
+    expect(FILTER_ROW).not.toMatch(/hidden/)
+  })
+
+  it('keeps every filter whole on its line: none shrinks or breaks, and each is a 44 px target', () => {
+    const chips = [...nav('').matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1])
+    expect(chips).toHaveLength(4)
+    for (const c of chips) {
+      expect(c).toContain('shrink-0')
+      expect(c).toContain('whitespace-nowrap')
+      expect(c).toContain('min-h-[44px]')
+    }
+  })
+
+  it('still lists the four filters in order, as links, with the chosen one marked', () => {
+    const row = nav('feed=flags')
+    const links = [...row.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1], /aria-current="true"/.test(m[1])])
+    expect(links).toEqual([
+      ['For you', '/', false],
+      ['Latest meetings', '/?feed=latest', false],
+      ['Disputed decisions', '/?feed=contested', false],
+      ['Minutes compared with our video summary', '/?feed=flags', true],
+    ])
+  })
+})
+
+describe('filterScrollLeft: the chosen filter is brought into view when the page opens (#5500)', () => {
+  // A 351 px row that starts 12 px from the edge of a phone screen.
+  const row = { left: 12, right: 363, scrollLeft: 0 }
+
+  it('leaves the row alone when the whole button is already in view', () => {
+    expect(filterScrollLeft({ left: 16, right: 98 }, row)).toBeNull()
+    expect(filterScrollLeft({ left: 106, right: 242 }, row)).toBeNull()
+  })
+
+  it('scrolls to a button cut off by the edge, leaving a little room before it', () => {
+    // "Disputed decisions", cut off at the right edge.
+    expect(filterScrollLeft({ left: 250, right: 405 }, row)).toBe(222)
+    // The last filter, wholly past the edge.
+    expect(filterScrollLeft({ left: 414, right: 727 }, row)).toBe(386)
+  })
+
+  it('counts from where the row is already scrolled', () => {
+    // The row is scrolled 300 px; the first filter is off to the left.
+    expect(filterScrollLeft({ left: -284, right: -202 }, { ...row, scrollLeft: 300 })).toBe(0)
+    expect(filterScrollLeft({ left: -50, right: 86 }, { ...row, scrollLeft: 300 })).toBe(222)
+  })
+
+  it('never asks for a place before the start of the row', () => {
+    expect(filterScrollLeft({ left: 10, right: 92 }, row)).toBe(0)
+  })
+})
+
+describe('the feed brings the chosen filter into view itself', () => {
+  it('reads the row and the chosen button, and only moves the row sideways', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('./Feed.tsx', import.meta.url), 'utf8')
+    expect(src).toContain(`row?.querySelector<HTMLElement>('[aria-current="true"]')`)
+    expect(src).toContain('if (to != null) row.scrollLeft = to')
+    // Never scrollIntoView: that could move the page up or down under the reader.
+    expect(src).not.toContain('scrollIntoView')
   })
 })

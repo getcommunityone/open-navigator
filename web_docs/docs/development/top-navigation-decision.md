@@ -48,6 +48,34 @@ side cards, How it works and the search section below are unchanged.
   for (the first five in our catalogue), and **Suggested topics to follow** is still in the right column.
 - **`/#town`** opens the band's weekly email block.
 
+### Saved in the header, and the feed's filters on one line on a phone (#5500)
+
+Two more differences from the prototypes as updated on 28 December 2026
+([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)):
+
+- **Saved is one tap away.** Every feed card and reel has a Save button, but the saved list was only inside the account
+  menu. The header now has a **Saved** link beside the account button, as two of the three prototypes do. It opens the
+  saved list (`/settings?section=saved`, `SAVED_PATH`) in the same tab, signed in or out: the list is kept on the
+  device.
+  - From 640 px it is a bookmark and the word "Saved", on every page.
+  - Below 640 px it is the bookmark alone, a 44 px target named "Saved decisions". It is drawn where the header has
+    no search box, which is Home. On other pages a phone's header needs that room for the search box, and **Saved
+    decisions** is still in the account menu.
+  - On a phone's Home the account button is 44 px too, and the row has 2 px of padding where it had 5 px, so the
+    header is 1 px taller, not 7 px.
+  - A signed-in reader on a phone narrower than 360 px has the bell, Saved and the profile button; the site's name
+    beside the logo gives way there so nothing overlaps.
+- **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
+  inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
+  from 1,355). The page itself never scrolls sideways. From 640 px the buttons wrap as before.
+  - A button is never squeezed or broken over two lines, and each stays a 44 px target.
+  - When the page opens on a filter that is cut off by the edge of the row (the last one, from its link), the row is
+    scrolled to it. A filter already in view leaves the row where the reader left it. Only the row moves, never the
+    page.
+
+Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
+`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`).
+
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
 The three prototypes were updated again on 28 December 2026. None of them shows a row of clips on Home any more: one

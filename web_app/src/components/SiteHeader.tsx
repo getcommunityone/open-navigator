@@ -1,5 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
-import { MapPin, ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
+import { Bookmark, MapPin, ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -83,6 +83,9 @@ const HEADER_CSS = `
 .site-header .sh-account-login { gap: 6px; min-height: 36px; padding: 0 14px; background: ${INK}; }
 .site-header .sh-account-login:hover { background: #292524; }
 .site-header .sh-account-icon { display: none; }
+/* Saved (#5500): the reader's saved decisions, one tap away, beside the account button. */
+.site-header .sh-saved { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 36px; padding: 0 12px; border: 1.5px solid #a8a29e; border-radius: 10px; background: #fff; color: ${INK}; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.site-header .sh-saved:hover { border-color: ${TEAL_DARK}; background: ${TEAL_TINT}; }
 .site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
 .site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -169,6 +172,19 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
+  /* Saved on a phone (#5500): the bookmark alone, a 44 px target. It is drawn where the header has no search box
+     (Home); on other pages the search box needs the room, and Saved decisions is in the account menu. */
+  .site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }
+  .site-header .sh-saved-label { display: none; }
+  .site-header .sh-top:not(.sh-top-home) .sh-saved { display: none; }
+  /* With Saved, the 44 px buttons set the row's height: less padding keeps the row as short as it was. The account
+     button beside it is the same size there. */
+  .site-header .sh-top-home { padding-top: 2px; padding-bottom: 2px; }
+  .site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }
+}
+/* A signed-in reader on a very narrow phone has the bell, Saved and the profile button: the site's name gives way. */
+@media (max-width: 359px) {
+  .site-header .sh-top-home:has(.sh-bell) .sh-brand-text { display: none; }
 }
 `
 
@@ -543,6 +559,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} />}
 
         <div className="sh-actions">
+          {/* Saved (#5500): the list is kept on the device, so the link is there signed in or out. The name holds the
+              word shown, so voice control can say it (WCAG 2.5.3). */}
+          <Link to={SAVED_PATH} className="sh-saved" data-testid="header-saved-link" aria-label="Saved decisions">
+            <Bookmark size={18} aria-hidden="true" />
+            <span className="sh-saved-label">Saved</span>
+          </Link>
           {authLoading ? (
             <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: TEAL, animation: 'spin 0.8s linear infinite' }} />
           ) : isAuthenticated && user ? (

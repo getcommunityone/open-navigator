@@ -1,6 +1,6 @@
 // The home feed: pills, then one column of meeting cards. "For you" lists the followed topics and places when the reader
 // follows any; otherwise the country, or the place the address names.
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
@@ -26,7 +26,29 @@ export const FEED_SHOWN = 'feed-shown'
 const MOST = 60
 
 const chip = (on: boolean) =>
-  `inline-flex min-h-[44px] items-center rounded-full border px-4 text-[15px] font-semibold ${on ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-stone-400 bg-white text-stone-900'}`
+  `inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[15px] font-semibold ${on ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-stone-400 bg-white text-stone-900'}`
+
+/**
+ * The row of filters (#5500). Below 640 px it is one line that scrolls sideways inside itself, so the first card starts
+ * sooner; from 640 px the buttons wrap as before. The padding keeps a button's focus ring inside the scrolling box,
+ * which would cut it off, and the margin takes the same room back.
+ */
+export const FILTER_ROW =
+  '-mx-1 -mt-1 mb-2 flex items-center gap-2 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] min-[640px]:flex-wrap min-[640px]:overflow-visible'
+
+/**
+ * Where to scroll the row so the chosen filter is in view, with a little room before it and never past the start. Null
+ * when the whole button is already in view: the row then stays where the reader left it. Pure.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function filterScrollLeft(
+  chip: { left: number; right: number },
+  row: { left: number; right: number; scrollLeft: number },
+  pad = 16,
+): number | null {
+  if (chip.left >= row.left && chip.right <= row.right) return null
+  return Math.max(0, Math.round(chip.left - row.left + row.scrollLeft - pad))
+}
 
 const PILLS: { id: FeedView; label: string }[] = [
   { id: 'foryou', label: 'For you' },
@@ -170,9 +192,19 @@ export default function Feed({ scope, params, highlights }: {
   const label = feedScopeLabel(scope)
   const following = scope.mode === 'following'
   const what = following ? 'Following' : view === 'foryou' && !scope.place ? 'Meetings with decisions' : PILLS.find((p) => p.id === view)!.label
+  const filters = useRef<HTMLElement>(null)
+  // On a phone the chosen filter can be past the edge of the row (the last one, opened by its link): bring it into view.
+  useEffect(() => {
+    const row = filters.current
+    const on = row?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (!row || !on || row.scrollWidth <= row.clientWidth) return
+    const box = row.getBoundingClientRect()
+    const to = filterScrollLeft(on.getBoundingClientRect(), { left: box.left, right: box.right, scrollLeft: row.scrollLeft })
+    if (to != null) row.scrollLeft = to
+  }, [view])
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
-      <nav aria-label="Feed filter" className="mb-3 flex flex-wrap items-center gap-2">
+      <nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>
         {PILLS.map((p) => (
           <Link
             key={p.id}
