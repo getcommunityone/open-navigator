@@ -206,6 +206,12 @@ _STREET_NAME_WORD = (
     rf"(?:(?!{STREET_SUFFIX}\b)[A-Za-z0-9.'’\-]+|{STREET_SUFFIX}(?=\s+{STREET_SUFFIX}\b))"
 )
 _NUM_ADDR = rf"{_HOUSE_NUM}(?:\s+{_STREET_NAME_WORD}){{0,4}}\s+{STREET_SUFFIX}\b"
+# A full date before a name that ends in a street word is no address: "5-26-26 Example County Fiscal Court Meeting" (#5551).
+_FULL_DATE = re.compile(
+    r"\b(?:\d{1,2}([-/.])\d{1,2}\1(?:(?:19|20)\d\d|\d\d)|(?:19|20)\d\d([-/.])\d{1,2}\2\d{1,2}"
+    r"|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:\s*,\s*|\s+)(?:19|20)\d\d)\b",
+    re.I,
+)
 # "I live at 412 Elm", "my address is 412 Elm Street": the number and up to four words (or up to the suffix).
 _ADDR_PERSONAL = re.compile(
     rf"(\b(?:i\s+live\s+(?:over\s+)?at|i\s+live\s+on|i\s+reside\s+at|i'm\s+at|i\s+am\s+at|my\s+address\s+is|"
@@ -499,6 +505,16 @@ class _Tok:
         return _norm(self.text)
 
 
+def _after_date(plain: str, start: int, end: int, dates: list[tuple[int, int]]) -> Optional[int]:
+    """Where an address really starts when its number is part of a date: after the date if a house number follows
+    ("5-26-26 412 Example Street"), else nowhere (None)."""
+    for a, b in dates:
+        if a <= start < b:
+            rest = re.match(r"\W*(?=\d)", plain[b:end])
+            return b + rest.end() if rest else None
+    return start
+
+
 @dataclass
 class NameRedactor:
     """Shortens names in served text. Officials are passed per call, so one instance serves every jurisdiction."""
@@ -567,8 +583,12 @@ class NameRedactor:
 
     def _address_edits(self, plain: str) -> list[tuple[int, int, str]]:
         edits: list[tuple[int, int, str]] = []
+        dates = [m.span() for m in _FULL_DATE.finditer(plain)]
         for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_AFTER_NAME_NO_SUFFIX, _ADDR_BARE, _ADDR_NO_STREET_WORD):
             for m in rx.finditer(plain):
+                start = _after_date(plain, m.start(2), m.end(2), dates)
+                if start is None:
+                    continue
                 if rx is _ADDR_NO_STREET_WORD and not _home_without_street_word(
                     plain, m.start(2), m.end(2), opens=not m.group(1)
                 ):
@@ -595,8 +615,8 @@ class NameRedactor:
                 public_place = notice or named_place
                 if maybe_business and _business_address(plain, m.start(2), m.end(2), public_place=public_place):
                     continue
-                if not _overlaps(edits, m.start(2), m.end(2)):
-                    edits.append((m.start(2), m.end(2), ADDRESS_MASK))
+                if not _overlaps(edits, start, m.end(2)):
+                    edits.append((start, m.end(2), ADDRESS_MASK))
         return edits
 
     def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:

@@ -65,6 +65,7 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)". The mask ends at the street suffix, so the words and punctuation after the address stay in the quote (#4621). Older stored text that says `[address]` is shown the same way |
 | A street address with no such words before it, a numbered street included ("4127 88th Street demolition ordered") | "(address removed)" (#2607, #5543) |
+| A full date before a name that ends in a street word ("5-26-26 Example County Fiscal Court Meeting"); a house number after the date is still an address | kept (#5551) |
 | An address said without its street word, in a sentence about a home ("Short-term rental at 41 Example Hollow"): with capitals, after "at" or "for" or at the start, and never a count, time or route ("tabled for 60 Days", "Highway 69 North") | "(address removed)" (#5543) |
 | An address taken out of one field of a record (a decision's sentence) and still in another (its headline), also when it is said shorter there | "(address removed)" in both, unless that field is about a business (`hide_same_addresses`, #5543). An answer that shows a headline without its sentence still reads the sentence for this check and never serves it (`WithDecisionSentence`) |
 | An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
@@ -104,6 +105,17 @@ word is missing from these lists, add it there with a test (#5548).
   the meeting comparison and document gaps, `/api/decision/*`, `/api/decisions`, `/api/lenses`, `/api/chat/meetings`,
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
+- **Copies of a record's words** (#5551): the weekly edition (`/api/editions/{id}/{week}`), the weekly email and the topic
+  alerts by email, text and bell (`core_lib.notify`), the money lens (`/api/money-flow`), local legislation on its page
+  and in search, and past weekly editions in search. Text is filtered before it is cut to fit or its matched words are
+  marked. The API and the emails share one module, `core_lib.privacy.served`, so a decision reads the same on its page and
+  in an inbox. When the officials can't be read, an email shortens every name. A legislation number that is a street address
+  is left out.
+- **A school board is known by any of three things** (#5551): the place's name, its type (`school_district`) or the
+  meeting's body. Each of those copies passes all three it has, so a name there is "[name]" wherever the title shows.
+- **Titles of meetings still to come** are shown on the site as the agenda or notice has them (`/api/topic-upcoming`, a
+  town's Coming up list): the addresses in them are where a meeting or a service is. The same title in an alert or an email
+  is filtered, because those can't be taken back, so a meeting place may read "(address removed)" there.
 - **The text search engines and link previews read.** The title, description, body text and list of recent meetings that
   `api/seo_detail.py` writes into a meeting, committee, decision or legislation page are built from the record after the same
   step (`private_row`, #5547), so a page never tells a search engine more than it tells a reader.

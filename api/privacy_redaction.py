@@ -2,7 +2,7 @@
 
 Every endpoint that returns verbatim meeting text (transcript excerpts, public-comment quotes, search snippets,
 decision statements, agenda passages) passes its response through ``redact_response`` before returning it. The
-rewrite itself is ``core_lib.privacy.NameRedactor``: a probable private person's full name becomes "First L.", a
+rewrite itself is ``core_lib.privacy.NameRedactor`` (shared with the emails through ``core_lib.privacy.served``, #5551): a probable private person's full name becomes "First L.", a
 home address after "I live at" / "of <number> <street>" becomes "(address removed)" (a business's is kept, #4420), and ``<mark>`` highlighting survives.
 
 Officials keep their names. They are loaded once an hour from the served tables: ``person_government`` (local
@@ -20,23 +20,37 @@ too, so a decision's headline never shows the address its own sentence hides.
 from __future__ import annotations
 
 import asyncio
-import re
 import time
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from core_lib.privacy import (
-    ADDRESS_MASK,
-    default_redactor,
-    is_school_board,
-    mask_addresses,
-    official_name_key,
-    place_key,
-    shorten_full_name,
-)
-from core_lib.privacy.student_passages import redact_school_given_names
+from core_lib.privacy import is_school_board, shorten_full_name
+from core_lib.privacy import served as shared
+from core_lib.privacy.names import ADDRESS_MASK
+from core_lib.privacy.served import build_official_index, hide_same_addresses, read_officials
+
+__all__ = [
+    "DECISION_JSON_FIELDS",
+    "LEGISLATION_FIELDS",
+    "NAME_FIELDS",
+    "SNIPPET_FIELDS",
+    "TEXT_FIELDS",
+    "OfficialsSnapshot",
+    "WithDecisionSentence",
+    "build_official_index",
+    "current_officials_snapshot",
+    "ensure_officials",
+    "hide_same_addresses",
+    "officials_for",
+    "officials_loaded",
+    "redact_headline",
+    "redact_payload",
+    "redact_response",
+    "redact_text",
+    "shorten_name",
+]
 
 # Response fields that carry verbatim meeting text.
 TEXT_FIELDS: frozenset[str] = frozenset(
@@ -77,6 +91,9 @@ DECISION_JSON_FIELDS: frozenset[str] = frozenset(
     {"human_element", "competing_views", "smart_brevity", "meeting_record", "headline_decisions"}
 )
 
+# Local legislation (event_bill): the note on why it matters, and a number that is sometimes a street address (#5551).
+LEGISLATION_FIELDS: frozenset[str] = SNIPPET_FIELDS | {"relevance", "official_number"}
+
 _STATE_KEYS = ("state_code", "state")
 _JURIS_KEYS = ("jurisdiction_name", "jurisdiction", "decision_jurisdiction", "match_place")
 
@@ -86,41 +103,6 @@ _LOAD_TIMEOUT_S = 5.0
 
 _cache: dict[str, Any] = {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}}
 _lock = asyncio.Lock()
-
-OFFICIALS_SQL = """
-select state_code, jurisdiction, full_name, office from person_government
-where full_name is not null and coalesce(is_current, true)
-"""
-MEMBERS_SQL = """
-select j.state_code, j.name as jurisdiction, b.member_name as full_name
-from body_membership b join jurisdictions j on j.jurisdiction_id = b.jurisdiction_id
-where b.member_name is not null and coalesce(b.is_current, true)
-"""
-
-
-def build_official_index(
-    official_rows: Iterable[Any], member_rows: Iterable[Any] = ()
-) -> tuple[dict[str, frozenset[str]], dict[str, frozenset[str]]]:
-    """({place_key: name keys}, {state_code: name keys of state-level officials})."""
-    by_place: dict[str, set[str]] = {}
-    by_state: dict[str, set[str]] = {}
-    for r in official_rows:
-        key = official_name_key(r["full_name"] or "")
-        if not key:
-            continue
-        if (r.get("office") if isinstance(r, dict) else r["office"]) == "government":
-            pk = place_key(r["state_code"], r["jurisdiction"])
-            if pk:
-                by_place.setdefault(pk, set()).add(key)
-        elif r["state_code"]:
-            by_state.setdefault(str(r["state_code"]).upper(), set()).add(key)
-    for r in member_rows:
-        key = official_name_key(r["full_name"] or "")
-        pk = place_key(r["state_code"], r["jurisdiction"])
-        if key and pk:
-            by_place.setdefault(pk, set()).add(key)
-    return ({k: frozenset(v) for k, v in by_place.items()}, {k: frozenset(v) for k, v in by_state.items()})
-
 
 async def _read_officials() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     # Its own short-lived connection, not the shared pool: an hourly read, and never a pool tied to another loop.
@@ -133,15 +115,9 @@ async def _read_officials() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]
         raise RuntimeError("no database configured")
     conn = await asyncpg.connect(DATABASE_URL, server_settings={"search_path": DATA_SEARCH_PATH})
     try:
-        officials = [dict(r) for r in await conn.fetch(OFFICIALS_SQL)]
-        try:
-            members = [dict(r) for r in await conn.fetch(MEMBERS_SQL)]
-        except Exception as e:  # body_membership is newer than person_government
-            logger.warning("redaction: body_membership unavailable ({}); local officials only", e)
-            members = []
+        return await read_officials(conn)
     finally:
         await conn.close()
-    return officials, members
 
 
 async def _load() -> None:
@@ -189,7 +165,7 @@ async def _refresh() -> None:
             _cache.update(at=time.monotonic(), ok=False)
 
 
-OfficialsSnapshot = tuple[dict[str, frozenset[str]], dict[str, frozenset[str]]]
+OfficialsSnapshot = shared.Officials
 
 
 def officials_for(
@@ -198,14 +174,7 @@ def officials_for(
     _officials: Optional[OfficialsSnapshot] = None,
 ) -> frozenset[str]:
     """Name keys kept as said for text from this place: its government's officials and its state's."""
-    by_place, by_state = _officials if _officials is not None else (_cache["by_place"], _cache["by_state"])
-    out: set[str] = set()
-    if state_code:
-        out |= by_state.get(str(state_code).upper(), frozenset())
-        pk = place_key(state_code, jurisdiction)
-        if pk:
-            out |= by_place.get(pk, frozenset())
-    return frozenset(out)
+    return shared.officials_for(state_code, jurisdiction, _officials if _officials is not None else current_officials_snapshot())
 
 
 def redact_text(
@@ -216,24 +185,9 @@ def redact_text(
     *,
     _officials: Optional[OfficialsSnapshot] = None,
 ) -> Optional[str]:
-    """One served string. ``school`` (default: the jurisdiction's name says school board) masks every private name
-    as ``[name]``, because a resident at a school board may be a student. A school passage also loses each standalone
-    given first name ("a student"), and comes back as "" when a religion word shares a sentence with a removed name
-    (#2021)."""
-    if not text or not isinstance(text, str):
-        return text
-    if school is None:
-        school = is_school_board(jurisdiction)
-    by_place = _officials[0] if _officials is not None else _cache["by_place"]
-    officials = officials_for(state_code, jurisdiction, _officials=_officials)
-    out = default_redactor().redact(text, official_names=officials, school=school)
-    if school and out:
-        # Only this government's own officials keep a bare first name; a state-level official's does not.
-        pk = place_key(state_code, jurisdiction) if state_code else None
-        keep = {k.split(" ", 1)[0] for k in by_place.get(pk, ())} if pk else set()
-        place_words = re.findall(r"[A-Za-z]+", jurisdiction or "")
-        out = redact_school_given_names(out, keep=keep, place_words=place_words) or ""
-    return out
+    """One served string (``core_lib.privacy.served.redact_text``), with the officials this API has loaded."""
+    snapshot = _officials if _officials is not None else current_officials_snapshot()
+    return shared.redact_text(text, state_code, jurisdiction, school, officials=snapshot)
 
 
 def shorten_name(
@@ -253,7 +207,7 @@ def shorten_name(
 
 
 Ctx = tuple[Optional[str], Optional[str], bool]
-_SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name")
+_SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name", "meeting_name")
 
 
 def _redact_value(
@@ -308,25 +262,16 @@ def redact_headline(
     headline: Optional[str], sentence: Optional[str], state_code: Optional[str], jurisdiction: Optional[str], school: bool = False
 ) -> Optional[str]:
     """A decision's headline as its own page serves it, for a route that doesn't use ``redact_response``."""
-    said = {k: v for k, v in (("headline", headline), ("sentence", sentence)) if v}
-    served = {k: redact_text(v, state_code, jurisdiction, school) or v for k, v in said.items()}
-    return {**served, **hide_same_addresses(said, served)}.get("headline")
+    return shared.redact_headline(headline, sentence, state_code, jurisdiction, school, officials=current_officials_snapshot())
 
 
-def hide_same_addresses(said: dict[str, str], served: dict[str, str]) -> dict[str, str]:
-    """The fields of one object that still show an address the filter took out of another of its fields, without it.
-
-    ``said``: the object's text fields before redaction; ``served``: after it.
-    """
-    if len(served) < 2 or not any(ADDRESS_MASK in v for v in served.values()):
-        return {}
-    gone: set[str] = set()
-    for k, v in said.items():
-        if ADDRESS_MASK in served[k]:
-            gone.update(default_redactor().removed_addresses(v))
-    if not gone:
-        return {}
-    return {k: new for k, v in served.items() if (new := mask_addresses(v, gone) or v) != v}
+def _compared(said: dict[str, str], served: dict[str, str]) -> dict[str, Optional[str]]:
+    """What changes once one object's fields are read together: an address goes from all of them (#5543), and a piece of
+    legislation's number that was an address goes altogether, since what is left is no number (#5551)."""
+    out: dict[str, Optional[str]] = dict(hide_same_addresses(said, served))
+    if ADDRESS_MASK in (out.get("official_number") or served.get("official_number") or ""):
+        out["official_number"] = None
+    return out
 
 
 def redact_payload(
@@ -373,7 +318,7 @@ def redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
-        for name, new in hide_same_addresses(said, served).items():
+        for name, new in _compared(said, served).items():
             setattr(payload, name, new)
         return payload
     if isinstance(payload, dict):
@@ -390,7 +335,7 @@ def redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
                     _deep=deep, _officials=_officials,
                 )
-        payload.update(hide_same_addresses(said, served))
+        payload.update(_compared(said, served))
         return payload
     return payload
 

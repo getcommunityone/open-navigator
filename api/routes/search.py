@@ -358,8 +358,8 @@ class SearchResult:
 
 
 # Result types whose title/description quote meeting text (transcript snippets, AI summaries, decision statements,
-# agenda/minutes): names in them are shortened to "First L." (#1468). People, places, organizations, bills and grants
-# are not meeting text.
+# agenda/minutes): names in them are shortened to "First L." (#1468). People, places, organizations and grants are not
+# meeting text. Local legislation and past weekly editions are filtered where they are read, before their text is cut (#5551).
 _MEETING_TEXT_TYPES = frozenset({"meeting", "document", "meeting_document", "decision", "topic", "news"})
 
 

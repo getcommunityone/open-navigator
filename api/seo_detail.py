@@ -33,7 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
-from api.privacy_redaction import ADDRESS_MASK, SNIPPET_FIELDS, ensure_officials, officials_loaded, redact_response
+from api.privacy_redaction import SNIPPET_FIELDS, ensure_officials, officials_loaded, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
@@ -623,8 +623,6 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
     for k in LABEL_FIELDS:
         if k in served and served[k] != row[k]:
             served[k] = None
-    if ADDRESS_MASK in (served.get("official_number") or ""):
-        served["official_number"] = None  # not a number, and the title already says "(address removed)"
     out.update({k: v for k, v in served.items() if k in row})
     if has_pairs:
         out["decision_headlines"] = [served[f"headline {n}"] for n in range(len(pairs))]

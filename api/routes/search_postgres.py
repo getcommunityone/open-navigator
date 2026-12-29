@@ -3503,7 +3503,8 @@ async def search_bills_pg(
                 city,
                 c1_event_id,
                 analysis_id,
-                extracted_at
+                extracted_at,
+                (SELECT m.body_name FROM event_meeting m WHERE m.c1_event_id = event_bill.c1_event_id LIMIT 1) AS body_name
             FROM event_bill
             WHERE {where_sql}
             ORDER BY {order_by}, event_bill_id DESC
@@ -3515,8 +3516,11 @@ async def search_bills_pg(
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
 
+            # "Rezoning at <address>" is meeting text: filtered as on its own page (#5551), before it is cut to fit.
+            from api.privacy_redaction import LEGISLATION_FIELDS, redact_response
+
             results = []
-            for row in rows:
+            for row in await redact_response([dict(r) for r in rows], LEGISLATION_FIELDS):
                 # Format title
                 bill_title = row['title'] or 'Untitled legislation'
                 number = row['official_number']
@@ -4857,8 +4861,9 @@ def newsletter_matches_sql(
 
     With words: one row per (place, week) whose own lines match, from ``public.weekly_edition_item`` through its text
     index. A line counts only in the edition of the place it comes from (``from_jurisdiction_id = jurisdiction_id``), so
-    a city's line isn't found twice, once more in its county's roll-up. ``snippet`` is the best line (title and summary)
-    with the words in ``<mark>``. With no words: the newest editions in scope that had a meeting. ``state`` and ``city``
+    a city's line isn't found twice, once more in its county's roll-up. The best line comes back as its title and summary,
+    with what the privacy filter needs to read them (``newsletter_snippets``): the body and place it is about and, for a
+    decision, its sentence. With no words: the newest editions in scope that had a meeting. ``state`` and ``city``
     scope through ``jurisdictions``; ``dates`` keep ``week_start``. ``count_only`` gives one row, ``n``: every edition
     in scope, with no cap. ``cap`` is how many editions the list returns, best first.
     """
@@ -4899,25 +4904,24 @@ def newsletter_matches_sql(
         cap_p = _p(max(int(cap), 1))
         sql = f"""
             WITH hit AS (
-                SELECT i.jurisdiction_id, i.week_start,
-                       rtrim(coalesce(i.title, ''), '. ') || CASE WHEN i.summary IS NULL THEN '' ELSE '. ' || i.summary END AS line,
+                SELECT i.jurisdiction_id, i.week_start, i.weekly_edition_item_id,
                        ts_rank({NEWSLETTER_LINE_TSV}, {tsq}) AS rank
                 FROM weekly_edition_item i
                 JOIN jurisdictions j ON j.jurisdiction_id = i.jurisdiction_id
                 WHERE {" AND ".join(where)}
             ), best AS (
                 SELECT jurisdiction_id, week_start, count(*) AS matching_lines, max(rank) AS rank,
-                       (array_agg(line ORDER BY rank DESC, line))[1] AS line
+                       (array_agg(weekly_edition_item_id ORDER BY rank DESC, weekly_edition_item_id))[1] AS item_id
                 FROM hit
                 GROUP BY jurisdiction_id, week_start
                 ORDER BY max(rank) DESC, week_start DESC, jurisdiction_id
                 LIMIT {cap_p}::int
             )
             SELECT b.jurisdiction_id, b.week_start, b.matching_lines, e.display_name, j.name AS jurisdiction_name,
-                   j.state_code,
-                   ts_headline('english', b.line, {tsq},
-                               'MaxFragments=1, MinWords=5, MaxWords=40, StartSel=<mark>, StopSel=</mark>') AS snippet
+                   j.state_code, j.jurisdiction_type, i.title, i.summary, i.body_name, d.decision_statement
             FROM best b
+            JOIN weekly_edition_item i ON i.weekly_edition_item_id = b.item_id
+            LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id
             JOIN weekly_edition e ON e.jurisdiction_id = b.jurisdiction_id AND e.week_start = b.week_start
             JOIN jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
             ORDER BY b.rank DESC, b.week_start DESC, b.jurisdiction_id
@@ -4934,7 +4938,7 @@ def newsletter_matches_sql(
         cap_p = _p(max(int(cap), 1))
         sql = f"""
             SELECT e.jurisdiction_id, e.week_start, NULL::bigint AS matching_lines, e.display_name,
-                   j.name AS jurisdiction_name, j.state_code, NULL::text AS snippet
+                   j.name AS jurisdiction_name, j.state_code
             FROM weekly_edition e
             JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id
             WHERE {" AND ".join(where)}
@@ -4961,6 +4965,29 @@ async def newsletter_matches(
         logger.warning(f"public.weekly_edition_item not found, skipping newsletter search: {e}")
         return []
     return [dict(r) for r in rows]
+
+
+NEWSLETTER_SNIPPET_SQL = """
+    SELECT ts_headline('english', t.line, plainto_tsquery('english', $1::text),
+                       'MaxFragments=1, MinWords=5, MaxWords=40, StartSel=<mark>, StopSel=</mark>') AS snippet
+    FROM unnest($2::text[]) WITH ORDINALITY AS t (line, n)
+    ORDER BY t.n
+"""
+
+
+async def newsletter_snippets(query: str | None, rows: list[dict]) -> list[dict]:
+    """``rows`` of ``newsletter_matches`` with ``snippet``: the best line, the words in ``<mark>``. The line goes through
+    the edition's own privacy filter first (#5551), as a whole: cut and marked text would hide an address from it."""
+    from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+
+    if not (query and query.strip()) or not rows:
+        return rows
+    rows = await redact_response([dict(r) for r in rows], SNIPPET_FIELDS)
+    lines = [". ".join(p for p in ((r["title"] or "").rstrip(". "), r["summary"]) if p) for r in rows]
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        marked = await conn.fetch(NEWSLETTER_SNIPPET_SQL, query.strip(), lines)
+    return [{**r, "snippet": m["snippet"]} for r, m in zip(rows, marked, strict=True)]
 
 
 async def count_newsletter_matches(
@@ -5018,10 +5045,12 @@ async def search_newsletters_pg(
     """Past Our Town Weekly editions as search results (``result_type='newsletter'``, #4415)."""
     try:
         # Enough rows for the page asked for, so every page the count promises has its editions.
-        rows = await newsletter_matches(query, state, city, dates, cap=max(offset, 0) + max(limit, 0))
+        start = max(offset, 0)
+        rows = await newsletter_matches(query, state, city, dates, cap=start + max(limit, 0))
+        rows = await newsletter_snippets(query, rows[start : start + limit])
     except Exception as e:  # noqa: BLE001 - one search leg failing must not fail the whole search
         logger.error(f"PostgreSQL newsletter search error: {e}")
         return []
-    results = [newsletter_result(r) for r in rows[max(offset, 0): max(offset, 0) + limit]]
+    results = [newsletter_result(r) for r in rows]
     logger.info(f"PostgreSQL newsletter search: {len(results)} results")
     return results

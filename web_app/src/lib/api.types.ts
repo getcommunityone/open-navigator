@@ -12563,12 +12563,12 @@ export interface components {
             subject?: string | null;
             /**
              * Summary
-             * @description Copied from the source record; may hold <mark> around matched words.
+             * @description Copied from the source record, filtered the same way; may hold <mark> around matched words.
              */
             summary?: string | null;
             /**
              * Title
-             * @description Copied from the source record.
+             * @description Copied from the source record; private names are shortened and home addresses removed (#5551).
              */
             title?: string | null;
             /** Votes No */

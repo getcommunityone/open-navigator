@@ -3,7 +3,8 @@
 
 Our Town Weekly (#4213), one edition per government per week, read from the served dbt models ``weekly_edition`` and
 ``weekly_edition_item`` (#3511; design: web_docs/docs/development/weekly-edition-design.md). Every line is copied from a
-record and links to it; nothing here writes text or fills a gap. A place with no editions answers 200 with an empty list
+record and links to it, through the same privacy filter as the record's own page (#5551); nothing here writes text or
+fills a gap. A place with no editions answers 200 with an empty list
 and a ``reason``; an unknown week answers 404 (CLAUDE.md, No Fabricated Data). ``week_start`` is always an ISO date
 string. Projects 2 (the weekly email) and 3 (embeds) read these same routes.
 
@@ -23,6 +24,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/editions", tags=["editions"])
@@ -70,13 +72,17 @@ class EditionSampleResponse(BaseModel):
     reason: str | None = Field(None, description="Why there is no sample; null when there is one.")
 
 
-class EditionLine(BaseModel):
+class EditionLine(WithDecisionSentence):
     weekly_edition_item_id: str
     rank_in_section: int
     from_jurisdiction_id: str = Field(..., description="The government the line is about (in a roll-up, a member place).")
     from_name: str | None = Field(None, description="That government's name and state, e.g. 'Northport, Alabama'.")
-    title: str | None = Field(None, description="Copied from the source record.")
-    summary: str | None = Field(None, description="Copied from the source record; may hold <mark> around matched words.")
+    title: str | None = Field(
+        None, description="Copied from the source record; private names are shortened and home addresses removed (#5551)."
+    )
+    summary: str | None = Field(
+        None, description="Copied from the source record, filtered the same way; may hold <mark> around matched words."
+    )
     source_kind: Literal["decision", "meeting", "topic", "upcoming"]
     source_id: str
     source_url: str = Field(..., description="The recording or agenda link.")
@@ -93,6 +99,11 @@ class EditionLine(BaseModel):
     subject: str | None = Field(
         None, description="Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing."
     )
+    # The government the line is about, for the privacy filter: its officials keep their names, and at a school board
+    # every private name goes. Never served.
+    state_code: str | None = Field(None, exclude=True)
+    jurisdiction_name: str | None = Field(None, exclude=True)
+    jurisdiction_type: str | None = Field(None, exclude=True)
 
 
 class EditionSections(BaseModel):
@@ -219,7 +230,8 @@ _BASE_LINES_SQL = (
     "SELECT i.weekly_edition_item_id, i.section, i.rank_in_section, i.from_jurisdiction_id, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, i.title, i.summary, i.source_kind, "
     "i.source_id, i.source_url, i.start_seconds, i.occurred_on, i.body_name, i.outcome, i.votes_yes, i.votes_no, "
-    "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject "
+    "i.decision_count, i.meeting_count, i.start_time, i.location, d.primary_theme AS subject, "
+    "d.decision_statement, j.state_code, j.name AS jurisdiction_name, j.jurisdiction_type "
     "FROM weekly_edition_item i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
     "WHERE i.jurisdiction_id = $1 AND i.week_start = $2"
@@ -251,7 +263,8 @@ LINES_SQL = (
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name, "
     "i.title, i.summary, i.source_kind, i.source_id, i.source_url, i.start_seconds, i.occurred_on, "
     "i.body_name, i.outcome, i.votes_yes, i.votes_no, i.decision_count, i.meeting_count, "
-    "NULL::text AS start_time, NULL::text AS location, NULL::text AS subject "
+    "NULL::text AS start_time, NULL::text AS location, NULL::text AS subject, "
+    "NULL::text AS decision_statement, j.state_code, j.name AS jurisdiction_name, j.jurisdiction_type "
     "FROM late i LEFT JOIN jurisdictions j ON j.jurisdiction_id = i.from_jurisdiction_id "
     "ORDER BY section, rank_in_section"
 )
@@ -513,7 +526,7 @@ async def get_edition(
     if row is None:
         raise HTTPException(status_code=404, detail="No edition for this place and week")
     summary = summary_from_row(row)
-    return EditionDetailResponse(
+    detail = EditionDetailResponse(
         **summary.model_dump(),
         jurisdiction_id=jurisdiction_id,
         display_name=row["display_name"],
@@ -523,3 +536,4 @@ async def get_edition(
         last_meeting_week_start=_iso(row.get("last_meeting_week_start")) if row["is_quiet"] else None,
         sections=sections_from_rows(lines),
     )
+    return await redact_response(detail, SNIPPET_FIELDS)
