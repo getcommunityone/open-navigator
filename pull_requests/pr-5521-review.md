@@ -1,55 +1,30 @@
 ---
 pr: 5521
+issue: 5518
 branch: fix/5518-first-read-keeps-token
 title: "fix(web_app): a server problem on page load no longer signs the person out"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: fe8091040ec8d09caa1bcf6a5380e7fa214aaa44
-verdict: approve
+reviewer: claude-code (self-review)
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): a server problem on page load no longer signs the person out
+# PR Review: a server problem on page load no longer signs the person out
 
 ## Summary
-
-Automated review (#648) for PR #5521 on `fix/5518-first-read-keeps-token`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/contexts/AuthContext.tsx`
-- `web_app/src/lib/authRefresh.test.ts`
-- `web_app/src/lib/authRefresh.ts`
-- `web_docs/docs/guides/site-navigation.md`
-
-## CI Status
-
-See the PR checks on `fe8091040ec8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Closes #5518. One rule for every read of the account: only a 401 or 403 removes the sign-in token.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
+None. A token the server rejects is still removed, both here and in `lib/api.ts`, and signing out by hand is unchanged.
+### 🟡 Should fix
 None.
+### 🔵 Nits
+- After a failed first read, the token is kept while the page looks signed out. The one place that uses the token directly, `LocationContext`, also checks `isAuthenticated`, so nothing acts on a half-signed-in state.
+- The test that `AuthContext` uses the rule reads its source text, as it did before.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Tests
+`authRefresh.test.ts`, `accountTown.test.ts` and `api.test.ts`: 53 passed. The type check is clean.
 
 ## Verdict
-
-**approve**
+approve-with-nits
