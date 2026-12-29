@@ -49,7 +49,8 @@ steps, documents, fees or phone.
 
 A link is kept only when all of this holds:
 
-- **It was on the government's own page.** A site that refused us (403, 429 or a bot check) gives no row.
+- **It was on the government's own page.** A site that refused us (403, 429 or a bot check) gives no row. A page that says
+  "One moment, please..." and reloads itself is a bot check too, and we don't wait it out in a browser.
 - **It leads to the government's own website or, for `local_code`, to a known code publisher:** Municode Library, eCode360,
   American Legal, Code Publishing, `municipal.codes`, Municipal Code Online, or the University of Tennessee's municipal
   code library. The whole host has to match, so a look-alike such as `ecode360.com.example.net` is left out.
@@ -58,6 +59,17 @@ A link is kept only when all of this holds:
 - **It is the general page.** The words of the link must all be ones a general page uses. "Building Permits" is kept.
   "Raffle Permit", "Special Event Permits", "Bulky Item Pickup Permit", dated news, recycling events, files and copies in
   another language are not. For the code, the publisher's front page wins over a section.
+- **It is the whole code (`local_code`).** A publisher's other books are left out: zoning, a development code, a charter
+  alone, meeting papers, and laws passed but not yet in the code. So is a link to one law ("Read the ordinance"). A page
+  on the government's own site counts when its label or its address says it is the code ("Ordinances" that leads to
+  `/147/Code-of-Ordinances`).
+
+The address is served as it was on the government's page, with two parts cut:
+
+- **What follows a person or a visit:** a mailing's code for one inbox, an ad click, a session or bot-check number, and a
+  `name@` before the site's name.
+- **Municode's pointer to one chapter** (`?nodeId=...`). About 60 of the links called "Municipal Code" opened at a chapter
+  on animals, taxis or zoning. They now open at the front of the same code.
 
 **We link to the law and never copy or sum it up.** The code publishers' sites refuse automated reads (Municode Library,
 eCode360, American Legal and `municipal.codes` each answered 403 on 29 December 2026), so we don't open them. What we
@@ -80,11 +92,23 @@ How the `local_code` check went, in full:
 - **Couldn't be checked: 13.** Five sites refused or sent us on to a publisher that did, four didn't answer, and four
   weren't opened because the limit was 100 pages.
 
+A second reader then changed the rules listed here and checked 89 other rows the same day, most of them links to a
+government's own page, where a mistake is likelier. All 100 rows of the first check are still served, two of them now at
+the front of the code.
+
+- **Right: 67 of the 70 that could be checked.** All 16 links to a publisher, and 51 of 54 pages on a government's own
+  site.
+- **Not right: 3.** Southampton County, VA: our survey had put the address together wrong, and such addresses are now left
+  out (51 of 53 without it, 96%). Crystal, MN: the page is gone. Box Elder County, UT: its "County Code" link opens the
+  land use code.
+- **Couldn't be checked: 19.** Fifteen sites refused or showed a bot check, or their robots.txt says no, and four didn't
+  answer.
+
 ## Coverage (29 December 2026)
 
 | Service | Cities | Towns | Counties | How |
 |---|---|---|---|---|
-| `local_code` | 3,673 of 19,474 | 666 of 16,203 | 335 of 3,146 | 4,672 found, on pages read 10 to 18 December 2026; Tuscaloosa and Auburn by hand |
+| `local_code` | 3,699 of 19,474 | 677 of 16,203 | 332 of 3,146 | 4,706 found, on pages read 10 to 18 December 2026 (3,558 at a publisher, 1,148 on the government's own site); Tuscaloosa and Auburn by hand |
 | `permits` | 5 (Tuscaloosa, Auburn, Phenix City, Birmingham, Stillwater) | 0 | 0 | by hand |
 | `business_license`, `trash`, `short_term_rental` | 2 each (Tuscaloosa, Auburn) | 0 | 0 | by hand |
 | `property_tax` | every place in Alabama, from the state's list | | | by hand |
