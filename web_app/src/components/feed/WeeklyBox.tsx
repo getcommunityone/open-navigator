@@ -64,7 +64,7 @@ export function WeeklySwitchView({ townName, email, on, allOff, followed, busy, 
 function WeeklySwitch({ townName, placeId }: { townName: string; placeId: string }) {
   const { user } = useAuth()
   const current = useFollowNotify('place', placeId, { enabled: true })
-  const subscribe = useSubscribeWeekly(placeId)
+  const subscribe = useSubscribeWeekly(placeId, townName)
   const { prefs } = useEmailPrefs()
   const { follows } = useReaderFollows()
   if (current.on === null) {

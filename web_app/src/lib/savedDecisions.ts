@@ -67,9 +67,27 @@ export function isSaved(id: string): boolean {
 export function toggleSaved(entry: SavedEntry, now: Date = new Date()): boolean {
   const list = listSaved()
   const on = !list.some((d) => d.id === entry.id)
-  const next = on
-    ? [{ id: entry.id, headline: entry.headline, place: entry.place, date: entry.date, saved_at: now.toISOString() }, ...list].slice(0, MAX_SAVED)
-    : list.filter((d) => d.id !== entry.id)
+  keep(
+    on
+      ? [{ id: entry.id, headline: entry.headline, place: entry.place, date: entry.date, saved_at: now.toISOString() }, ...list].slice(0, MAX_SAVED)
+      : list.filter((d) => d.id !== entry.id),
+  )
+  return on
+}
+
+/** Undo of a Remove (#5593): the entry goes back where it was, with the time it was first saved. */
+export function restoreSaved(entry: SavedDecision, index: number): void {
+  const list = listSaved()
+  if (list.some((d) => d.id === entry.id)) return
+  keep([...list.slice(0, index), entry, ...list.slice(index)].slice(0, MAX_SAVED))
+}
+
+/** False once the browser has refused storage: the list then lasts only while the page is open. */
+export function savedOnDevice(): boolean {
+  return kept === null
+}
+
+function keep(next: SavedDecision[]): void {
   try {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify(next))
     kept = null
@@ -78,7 +96,6 @@ export function toggleSaved(entry: SavedEntry, now: Date = new Date()): boolean 
     kept = next
   }
   watchers.forEach((tell) => tell())
-  return on
 }
 
 /** The id in one of our own decision links (`/decisions/:id`), or null. */

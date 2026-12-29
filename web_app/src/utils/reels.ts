@@ -129,7 +129,7 @@ export function nextOffset({ offset, limit, total }: { offset: number; limit: nu
   return offset + limit < total ? offset + limit : undefined
 }
 
-export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; townName: string } | { kind: 'next' }
+export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; placeId: string; townName: string } | { kind: 'next' }
 
 /**
  * What Follow on a clip (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
@@ -138,7 +138,7 @@ export type FollowStep = { kind: 'follow'; placeId: string; townName: string } |
 export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
   const { jurisdictionId: placeId, townName } = reel
   if (!placeId || !townName) return { kind: 'next' }
-  if (!signedIn) return { kind: 'prompt', townName }
+  if (!signedIn) return { kind: 'prompt', placeId, townName }
   return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
 }
 

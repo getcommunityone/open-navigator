@@ -3,6 +3,7 @@
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import NationalDataStories from '../components/home/NationalDataStories'
 import NeutralLineNote from '../components/NeutralLineNote'
+import Notice from '../components/Notice'
 import SiteFooter from '../components/SiteFooter'
 import SiteHeader from '../components/SiteHeader'
 
@@ -19,6 +20,7 @@ export default function MapsPage() {
         <NeutralLineNote className="mx-auto max-w-[60em] px-4 pb-8 text-center text-xs text-[#57534e]" />
       </main>
       <SiteFooter />
+      <Notice />
     </div>
   )
 }

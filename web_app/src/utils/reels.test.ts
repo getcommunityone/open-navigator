@@ -100,7 +100,7 @@ describe('what the check does', () => {
     expect(followStep(town, true, new Set(['other_2']))).toEqual({ kind: 'follow', placeId: 'testville_1', townName: 'Testville' })
   })
   it('asks a signed-out reader to sign in, naming the town', () => {
-    expect(followStep(town, false, new Set())).toEqual({ kind: 'prompt', townName: 'Testville' })
+    expect(followStep(town, false, new Set())).toEqual({ kind: 'prompt', placeId: 'testville_1', townName: 'Testville' })
   })
   it('only moves on when the town is already followed or the record names none', () => {
     expect(followStep(town, true, new Set(['testville_1']))).toEqual({ kind: 'next' })
