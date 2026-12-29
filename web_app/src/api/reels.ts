@@ -20,9 +20,32 @@ export interface ReelQuery {
   meeting?: number
   /** Words, 2 to 80 characters: every one is in the clips that come back. */
   q?: string
+  /** A 15-digit 2020 Census block GEOID. */
+  block?: string
+  /** A 12-digit Census block group GEOID. */
+  block_group?: string
+  /** An 11-digit Census tract GEOID. */
+  tract?: string
+  /** Widen through parent Census areas (and place, if given) when narrower levels have no clips. */
+  fallback?: boolean
 }
 
-export async function fetchReels({ limit, offset, topic, place, theme, state, meeting, q }: ReelQuery = {}): Promise<ReelList> {
-  const { data } = await api.get<ReelList>('/reels', { params: { limit, offset, topic, place, theme, state, meeting, q } })
+export async function fetchReels({
+  limit,
+  offset,
+  topic,
+  place,
+  theme,
+  state,
+  meeting,
+  q,
+  block,
+  block_group,
+  tract,
+  fallback,
+}: ReelQuery = {}): Promise<ReelList> {
+  const { data } = await api.get<ReelList>('/reels', {
+    params: { limit, offset, topic, place, theme, state, meeting, q, block, block_group, tract, fallback },
+  })
   return data
 }

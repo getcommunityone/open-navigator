@@ -5,7 +5,7 @@
 // plays next, and Prev goes back to the clip the reader was on. One choice at a time (#5589: `?theme=`, `?place=`, `?state=`,
 // `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
@@ -29,7 +29,7 @@ import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, playOrder, positionLabel, reelsTabLabel, shownReels, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
@@ -56,6 +56,7 @@ const CHANGE: Partial<Record<ReelChoice['kind'], string>> = { theme: 'Topics', p
 interface ReelsState {
   search?: boolean
   from?: string
+  nearBlock?: NearBlockFilter
 }
 
 const tab = (on: boolean) =>
@@ -63,11 +64,16 @@ const tab = (on: boolean) =>
 
 export default function ReelsPage() {
   const [params, setParams] = useSearchParams()
+  const routerLocation = useRouterLocation()
   const navigate = useNavigate()
-  const location = useLocation()
-  const { search: searching = false, from = '/reels' } = (location.state ?? {}) as ReelsState
+  const { search: searching = false, from = '/reels' } = (routerLocation.state ?? {}) as ReelsState
   const choice = readChoice(params)
   const followingTab = !choice && params.get('tab') === 'following'
+  // The reader's block comes from /near-home in the history step alone, never the address (#5580). Each step made here hands
+  // it on, so the map, the search and Clear come back to the same clips.
+  const nearHome = useMemo(() => parseNearBlockState(routerLocation.state), [routerLocation.state])
+  const nearBlock = choice || followingTab ? null : nearHome
+  const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
@@ -93,7 +99,7 @@ export default function ReelsPage() {
 
   // Each list keeps the clip the reader was on while the page is open, so leaving a choice returns to it.
   // Another town picked in the header is another list.
-  const listKey = choice ? choiceKey(choice) : followingTab ? `following:${own.towns.map((t) => t.id)}` : 'national'
+  const listKey = choice ? choiceKey(choice) : followingTab ? `following:${own.towns.map((t) => t.id)}` : nearBlock ? `near:${nearBlock.block ?? nearBlock.blockGroup}` : 'national'
   const [places, setPlaces] = useState<Record<string, ListPlace>>({})
   const place = places[listKey] ?? LIST_START
   const keep = (next: Partial<ListPlace>, key = listKey) => setPlaces((all) => ({ ...all, [key]: { ...(all[key] ?? LIST_START), ...next } }))
@@ -107,7 +113,12 @@ export default function ReelsPage() {
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
   const waiting = reader.pending || own.pending
-  const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? (waiting ? [] : sources) : null, choice)
+  const { reels, total, matchedScope, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(
+    followingTab ? (waiting ? [] : sources) : null,
+    choice,
+    nearBlock,
+  )
+  const scopeNote = nearBlock ? nearBlockBanner(matchedScope, nearBlock) : null
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
   const shown = useMemo(() => playOrder(reels, place.picked, skipped, linked), [reels, place.picked, skipped, linked])
@@ -208,14 +219,14 @@ export default function ReelsPage() {
     setParams((p) => {
       p.set('map', to)
       return p
-    }, { replace: Boolean(mapTab), state: { from } })
+    }, { replace: Boolean(mapTab), state: kept })
   }
   const closeMap = () => {
     if (mapOpenedHere.current) return navigate(-1)
     setParams((p) => {
       p.delete('map')
       return p
-    }, { replace: true, state: { from } })
+    }, { replace: true, state: kept })
   }
   const unskip = (id: string) => {
     if (skipped.includes(id)) keepSkipped(skipped.filter((x) => x !== id))
@@ -253,14 +264,14 @@ export default function ReelsPage() {
     setPlayingIn(to ? key : 'tabs')
     // The map or the search was a step of its own: the choice takes its place, so Back goes to the clips the reader left.
     const overlay = searching || (mapTab !== null && mapOpenedHere.current)
-    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels', { replace: overlay, state: to ? { from: tabAddress() } : null })
+    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
   const clear = () => {
     setNotice('')
     setPrompt(null)
     setPlayingIn(null)
-    navigate(from)
+    navigate(from, { state: nearHome && { nearBlock: nearHome } })
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
   // The search is a step in the browser's history too, so a phone's Back closes it.
@@ -268,7 +279,7 @@ export default function ReelsPage() {
     setPlayingIn(null)
     setNotice('')
     setPrompt(null)
-    navigate(`/reels${location.search}`, { state: { search: true, from } })
+    navigate(`/reels${routerLocation.search}`, { state: { ...kept, search: true } })
   }
   const closeSearch = () => navigate(-1)
   // Closed there or with the browser's Back, the field goes: the keyboard returns to the button that opened the search.
@@ -348,11 +359,19 @@ export default function ReelsPage() {
             ) : (
               <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
                 <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
-                <Link to="/reels" className={tab(!followingTab)} aria-current={followingTab ? undefined : 'true'}>National</Link>
+                <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
                 <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
                   <Search size={22} aria-hidden="true" />
                 </button>
               </nav>
+            )}
+            {scopeNote && (
+              <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
+                {scopeNote}{' '}
+                <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
+                  Show all
+                </Link>
+              </p>
             )}
             <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
             {prompt && (

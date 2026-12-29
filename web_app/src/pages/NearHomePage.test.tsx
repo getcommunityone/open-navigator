@@ -65,6 +65,9 @@ describe('NearHomePage', () => {
     const out = html(<NearHomeResult data={answer({})} />)
     expect(out).toContain('Your census tract is 70.02, and your block is 1053.')
     expect(out).toContain('990010070021053')
+    expect(out).toContain('href="/reels"')
+    expect(out).toContain('Watch Reels near your block')
+    expect(out).not.toContain('/reels?')
     expect(html(<NearHomeResult data={answer({ block_geoid: null, tract_geoid: null })} />)).not.toContain('census tract')
   })
 

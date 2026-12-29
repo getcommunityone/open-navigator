@@ -1,5 +1,6 @@
 // @vitest-environment node
 // One choice at a time on Reels (#5589). Every record and count here is a test stand-in.
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -95,6 +96,21 @@ describe('the bar in the tabs’ place', () => {
     const html = await page('/reels?state=AL&city=Testville', [clip()], 2325)
     expect(html).toContain('>National<')
     expect(html).not.toContain('reel-filter-bar')
+  })
+  it('takes the place of the clips near the reader’s block, and hands the block on to come back to (#5580)', async () => {
+    vi.mocked(fetchReels).mockResolvedValue({ items: [clip()], total: 411, limit: 12, offset: 0 })
+    const qc = new QueryClient()
+    await qc.prefetchInfiniteQuery(choiceFeed({ kind: 'theme', value: 'Parks' }))
+    const at = { pathname: '/reels', search: '?theme=Parks', state: { from: '/reels', nearBlock: { block: '011250101001002' } } }
+    const html = renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[at]}><ReelsPage /></MemoryRouter></QueryClientProvider>)
+    expect(words(html)).toContain('Parks, 411 clips')
+    expect(html).not.toContain('Show all')
+    expect(html).not.toContain('011250101001002')
+    // Every step the page makes carries it: the map (opened and closed), the search, a choice and Clear.
+    const source = readFileSync(new URL('./ReelsPage.tsx', import.meta.url), 'utf8')
+    expect(source.match(/state: kept \}/g)).toHaveLength(2)
+    expect(source.match(/\{ \.\.\.kept, /g)).toHaveLength(2)
+    expect(source).toContain('navigate(from, { state: nearHome && { nearBlock: nearHome } })')
   })
   it('has one button that opens the search, beside the tabs or on the bar, for the keyboard to return to', async () => {
     for (const url of ['/reels', '/reels?q=park']) expect((await page(url, [clip()], 3)).match(/id="reels-search-button"/g)).toHaveLength(1)

@@ -165,6 +165,19 @@ def test_unsafe_clips_and_unsafe_sentences_are_never_found(monkeypatch) -> None:
     assert [i["event_decision_id"] for i in body["items"]] == ["good"] and body["total"] == 1
 
 
+def test_a_choice_and_a_census_area_go_together(monkeypatch) -> None:
+    """The Census filters of #5580 and the choices of #5589 are one query, each value bound to its own number."""
+    conn = _Conn([_row()], total=2)
+    body = _get(monkeypatch, conn, state="AL", block="011250101001002").json()
+    (count_sql, count_params), (_, params) = conn.calls
+    assert "c.state_code = $1::text" in count_sql and "mpt.block_geoid = $2::text" in count_sql
+    assert count_params == ("AL", "011250101001002") and params == ("AL", "011250101001002", 12, 0)
+    assert (body["state"], body["matched_scope"], body["total"]) == ("AL", "block", 2)
+    rows = [_row("d1"), _row("d2", headline="Budget approved")]
+    assert _search(monkeypatch, rows, "budget", tract="01125010100")[1]["matched_scope"] == "tract"
+    assert _search(monkeypatch, rows, "zebra", tract="01125010100")[1]["matched_scope"] is None
+
+
 def test_words_with_no_letters_or_digits_find_nothing(monkeypatch) -> None:
     _, body = _search(monkeypatch, [_row()], "!!")
     assert (body["items"], body["total"]) == ([], 0)
