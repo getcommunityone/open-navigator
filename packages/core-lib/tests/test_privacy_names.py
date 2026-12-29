@@ -433,3 +433,116 @@ def test_long_captions_with_no_full_stop_stay_quick():
     # The word about a home counts only when it is near the address.
     assert ADDRESS_MASK in (redact_person_names("a carport at 41 Examplewood and " + "more words " * 60) or "")
     assert ADDRESS_MASK not in (redact_person_names("a carport was next " + "more words " * 60 + "at 41 Examplewood") or "")
+
+
+
+
+# --- #5548: every name here is made up ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,served",
+    [
+        # Four words: three given names and a surname.
+        ("License Denied for Maria Elena Rosa Quillfeather", "License Denied for Maria Q."),
+        ("The board denied a license for Maria Elena Rosa Quillfeather due to past charges.", "The board denied a license for Maria Q. due to past charges."),
+        # A name, then what happened.
+        ("John Quillfeather Settlement Authorized", "John Q. Settlement Authorized"),
+        ("Settlement Approved in Mary Quillfeather Wrongful Death Lawsuit", "Settlement Approved in Mary Q. Wrongful Death Lawsuit"),
+        ("Approve John Quillfeather Settlement", "Approve John Q. Settlement"),
+        ("Boundary Agreement with Mary Quillfeather Approved", "Boundary Agreement with Mary Q. Approved"),
+    ],
+)
+def test_a_private_name_in_a_headline_is_shortened_whatever_follows_it(text: str, served: str) -> None:
+    assert default_redactor().redact(text) == served
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A place, a program or a firm keeps its name, with a result after it or not.
+        "John Quillfeather Park Approved",
+        "John Quillfeather Memorial Center Settlement Approved",
+        "Updated Ward Mary Quillfeather Adopted",
+        "Plat for the Mary Ellen Rose Quillfeather Preserve approved",
+        "Work on the Mary Ellen Rose Quillfeather and boat launch continues",
+        "Main Street Mary Quillfeather Deferred for Further Study",
+        "Mary Quillfeather Settlement House Approved",
+    ],
+)
+def test_a_longer_name_of_a_thing_is_not_taken_for_a_person(text: str) -> None:
+    assert default_redactor().redact(text) == text
+
+
+def test_an_official_with_four_names_keeps_them() -> None:
+    who = "Maria Elena Rosa Quillfeather"
+    assert default_redactor().redact(f"{who} Appointed Chair", official_names=["maria quillfeather"]) == f"{who} Appointed Chair"
+    assert default_redactor().redact(f"Mayor {who} Approved the plan") == f"Mayor {who} Approved the plan"
+
+
+@pytest.mark.parametrize(
+    "text,served",
+    [
+        # Said in capitals before the name: a verb, or what the person is.
+        ("Applicant Maria Elena Rosa Quillfeather was denied a license.", "Applicant Maria Q. was denied a license."),
+        ("Resolution Commending Maria Elena Rosa Quillfeather on her retirement", "Resolution Commending Maria Q. on her retirement"),
+        ("Resolution Honoring John Quillfeather Adopted", "Resolution Honoring John Q. Adopted"),
+        ("Council Considers John Quillfeather Lawsuit Settlement", "Council Considers John Q. Lawsuit Settlement"),
+        ("The board denied a license for Maria Elena Rosa Quillfeather Jr. this week.", "The board denied a license for Maria Q. Jr. this week."),
+        # What the matter is, between the name and the result.
+        ("John Quillfeather Operator License Denied", "John Q. Operator License Denied"),
+        ("John Quillfeather Height Variance Approved", "John Q. Height Variance Approved"),
+        ("John Quillfeather Contract Approved", "John Q. Contract Approved"),
+        # A middle initial.
+        ("The board denied a variance for John A. Quillfeather at the corner", "The board denied a variance for John Q. at the corner"),
+        ("An easement from John A Quillfeather and Mary B Quillfeather", "An easement from John Q. and Mary Q."),
+        ("my name is john b quillfeather and i live here", "my name is John Q. and i live here"),
+    ],
+)
+def test_a_private_name_is_shortened_with_what_is_around_it(text: str, served: str) -> None:
+    assert default_redactor().redact(text) == served
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The word after the three is no surname: a firm, an area, a medal, an agreement.
+        "Council hires Jane Mary Quillfeather PLLC for legal services",
+        "Zoning Map Amendments for Glen Quillfeather Focus Area",
+        "Sandy Beach Boat Launch amenities",
+        "Jane Mary Quillfeather Medal of Honor Highway",
+        "Contract with Thomas P. Quillfeather and Associates, LLC",
+        # The second word is a thing, so nobody is named.
+        "Austin Lease Agreement Approved",
+        "Savannah Stormwater Contract Authorized",
+        "Hamilton Appeal Continued",
+        "Del Valle Drive-Thru Appeal",
+        "San Francisco Budget and Finance Committee Meeting",
+        # A letter that isn't a middle initial, and things named for a person.
+        "Interviews for Ward I Vacancy",
+        "City of San Antonio B Session",
+        "Agreement with Sherry L. Quillfeather Trust",
+        "Work on James I. Quillfeather Jr. Parkway East",
+        "my name is john a resident of ward two",
+    ],
+)
+def test_what_only_looks_like_a_name_is_left_alone(text: str) -> None:
+    assert default_redactor().redact(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mary Ellen Quillfeather Appointment Approved",
+        "Mary Ellen Quillfeather Resignation",
+        "Mary Ellen Quillfeather Appointment Hearing Set",
+        "Resolution Honoring Mary E. Quillfeather Adopted",
+        "Mary E. Quillfeather was thanked for her work",
+    ],
+)
+def test_an_official_keeps_a_middle_name_or_initial(text: str) -> None:
+    assert default_redactor().redact(text, official_names=["mary quillfeather"]) == text
+
+
+def test_a_title_with_only_a_suffix_after_it_is_no_name() -> None:
+    assert default_redactor().redact("the council. Mr. Jr. moves to speak") == "the council. Mr. Jr. moves to speak"

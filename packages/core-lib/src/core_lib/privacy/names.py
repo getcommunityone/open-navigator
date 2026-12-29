@@ -148,6 +148,49 @@ AMBIGUOUS_GIVEN = frozenset(
 )
 
 _SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
+# What a headline may say in capitals right before a person's name: "Approve Jane Doe Settlement", "Resolution Honoring Jane
+# Doe", "Applicant Jane Doe" (#5548).
+_BEFORE_A_NAME = frozenset(
+    """
+    accept accepts adopt adopts advance advances appoint appointing appoints approve approves approving authorize authorizes
+    authorizing award awards back backs commend commending commends congratulate congratulates congratulating consider considering
+    considers decline declines delay delays deny denies denying discuss discusses discussing fire fires grant granting grants hear
+    hears hire hires hiring honor honoring honors name names naming ok oks postpone postpones promote promotes promoting
+    recognize recognizes recognizing reject rejects rejecting remember remembering remembers review reviews settle settles
+    settling sue sues suing table tables thank thanking thanks uphold upholds
+    appellant applicant claimant defendant employee owner petitioner plaintiff resident
+    """.split()
+)
+# What a Title Case headline says happened, right after a name: "Jane Doe Settlement Authorized" is about Jane Doe, not about
+# something called that (#5548). No word here may be part of a park's, street's, company's or program's name.
+RESULT_WORDS = frozenset(
+    """
+    adopted appeal appeals appealed approval approved authorized claim claims contested continued deferred delayed denial denied
+    dismissed granted lawsuit lawsuits litigation passed postponed postpones rejected rescinded revoked settled settlement
+    settles sued sues suit tabled terminated upheld variance variances vetoed withdrawn wrongful
+    """.split()
+)
+# What a matter before a council is about, between the name and the result: "Jane Doe Operator License Granted" (#5548).
+_MATTER_WORDS = frozenset(
+    "discharge employment fence height injury licence license licenses operator operator's permit permits setback termination".split()
+)
+# "Jane Doe and Associates", "Doe & Sons": a firm, not a person.
+_FIRM_AFTER = re.compile(r"\s+(?:&|and)\s+(?:Associates|Sons|Partners|Company|Co)\b")
+# Ordinary words of a headline that are nobody's surname: "Mary Ellen Doe Appointment" names Mary Ellen Doe, and "Austin Lease
+# Agreement" names no one (#5548). Taken from the commonest words of our own headlines. Leave out words that are surnames too
+# (Bond, Levy, Price).
+_THING_WORDS = _MATTER_WORDS | frozenset(
+    """
+    accountability agreement agreements amendment amendments annexation application applications appointment appointments
+    area areas assessment audit ave bid bids blvd budget ceasefire ceremony condominiums consent contract contracts demands
+    discussion drainage drive-thru easement election elections equipment evaluation event events expansion extension facilities
+    facility fee fees focus full hearing hearings hwy improvement improvements interview launch lease leases loan maintenance
+    medal modification nomination order ordinance ordinances petition petitions policies policy position presentation
+    proclamation proposal proposals ramp rate rates rd reappointment recognition redevelopment removal renewal renovation repair
+    replacement report reports request requests resignation resolution resolutions retirement review revision rezoning salary
+    sewer sidewalk site sites stormwater suspension tax taxes townhomes traffic update updates wastewater zone zoning
+    """.split()
+)
 
 STREET_SUFFIX = (
     r"(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|place|pl|circle|cir|parkway|"
@@ -583,7 +626,7 @@ class NameRedactor:
             i = tok_at(m.end())
             if i is None or i in taken:
                 continue
-            span = self._span(plain, toks, i, strong=True, after_title=True)
+            span = self._span(plain, toks, i, strong=True, after_title=True, officials=officials)
             if not span:
                 continue
             a, b = span
@@ -617,7 +660,7 @@ class NameRedactor:
                     if span:
                         taken.update(range(span[0], span[1] + 1))
                     continue
-                span = self._span(plain, toks, i, strong=strong, need_cap=cased and not strong)
+                span = self._span(plain, toks, i, strong=strong, need_cap=cased and not strong, officials=officials)
                 if span:
                     self._shorten(plain, toks, span, officials, edits, taken, school=school, cued=True)
 
@@ -627,7 +670,7 @@ class NameRedactor:
                 continue
             if t.low in STOPWORDS or t.low in ROLE_WORDS:
                 continue
-            span = self._span(plain, toks, i, strong=False, need_cap=True)
+            span = self._span(plain, toks, i, strong=False, need_cap=True, officials=officials)
             if span and span[1] > span[0]:
                 self._shorten(plain, toks, span, officials, edits, taken, school=school)
         return edits
@@ -642,6 +685,7 @@ class NameRedactor:
         strong: bool,
         need_cap: bool = False,
         after_title: bool = False,
+        officials: frozenset[str] = frozenset(),
     ) -> Optional[tuple[int, int]]:
         """(first, last) token index of the name starting at token ``i``, or None when it isn't a name."""
         if i >= len(toks):
@@ -669,6 +713,9 @@ class NameRedactor:
             if low in _SUFFIXES:
                 j += 1
                 continue
+            if j == i and self._middle_initial(plain, toks, j + 1, spoken=strong and not case_locked):
+                j += 2
+                break
             if not _nameish(nxt.low) or len(nxt.low) < 2 or _is_entity(low):
                 break
             # "JOHN STANDS": an all-capitals word after a normal one is shouting or a heading, not a surname.
@@ -677,6 +724,13 @@ class NameRedactor:
             # After a weak cue or bare given name, the surname must look like one (capitalised).
             if (need_cap or not strong or case_locked) and not _is_cap(nxt.text):
                 break
+            # "Jane Doe Settlement Authorized": the third word says what happened, it isn't her surname. "Hamilton Appeal
+            # Continued": neither is the second (#5548).
+            matter = self._matter_at(plain, toks, j + 1, words=2) if j > i else self._result_at(plain, toks, j + 1)
+            if matter and self._starts_alone(plain, toks, i):
+                break
+            j += 1
+        if j - i == 2 and self._fourth_name(plain, toks, i, j, officials):
             j += 1
         # Drop trailing generational suffixes from the span.
         while j > i and toks[j].low.rstrip(".") in _SUFFIXES:
@@ -686,8 +740,104 @@ class NameRedactor:
             return None
         return i, j
 
+    @staticmethod
+    def _middle_initial(plain: str, toks: list[_Tok], k: int, *, spoken: bool) -> bool:
+        """Whether token ``k`` is a middle initial with a surname after it: "Jane A. Doe", "Jane A Doe" (#5548). ``spoken``:
+        lower-case captions after "my name is", where "a" and "i" are words ("my name is jane i live here")."""
+        if k + 1 >= len(toks) or len(toks[k].text) != 1 or toks[k - 1].low == "ward":  # "Ward I Vacancy"
+            return False
+        last = toks[k + 1]
+        low = last.low.rstrip(".")
+        if plain[toks[k].end:last.start].strip() not in ("", ".") or len(low) < 2:
+            return False
+        if spoken:
+            if toks[k].low in ("a", "i"):
+                return False
+        elif not (_is_cap(toks[k - 1].text) and _is_cap(toks[k].text) and _is_cap(last.text)):
+            return False
+        elif last.text.isupper() and not toks[k - 1].text.isupper():
+            return False
+        return _nameish(last.low) and not _is_entity(low) and low not in _SUFFIXES | _THING_WORDS | RESULT_WORDS
+
+    @staticmethod
+    def _starts_alone(plain: str, toks: list[_Tok], i: int) -> bool:
+        """Whether a name could start at token ``i`` of a headline: nothing capitalised runs into it ("Flood Camera Policy")
+        and no "the" introduces it ("the Sandy Creek Park"), as they do an entity's name (#5548)."""
+        gap = plain[toks[i - 1].end:toks[i].start] if i else plain[:toks[i].start]
+        if gap.strip():
+            return gap.strip()[-1] in ",;:.(–—\"“‘'"
+        if not i:
+            return True
+        before = toks[i - 1]
+        if before.low == "the":
+            return False
+        return not _is_cap(before.text) or before.low in STOPWORDS | RESULT_WORDS | _BEFORE_A_NAME
+
+    @staticmethod
+    def _result_at(plain: str, toks: list[_Tok], k: int) -> bool:
+        """Whether token ``k`` of a headline says what happened ("Settlement Authorized"), and doesn't start or end the name
+        of a thing ("Settlement House") (#5548)."""
+        if toks[k].low not in RESULT_WORDS or not _is_cap(toks[k].text):
+            return False
+        if k + 1 >= len(toks) or plain[toks[k].end:toks[k + 1].start].strip():
+            return True
+        after = toks[k + 1]
+        return not (_is_cap(after.text) and (_is_entity(after.low) or after.low == "house"))
+
+    @classmethod
+    def _matter_at(cls, plain: str, toks: list[_Tok], k: int, *, words: int) -> bool:
+        """Whether what is said from token ``k`` is a matter about the person named before it, in ``words`` words:
+        "Settlement Authorized", "Operator License Granted", "Contract Approved" (#5548)."""
+        n = k
+        while n < len(toks) and n - k < 3 and (n == k or not plain[toks[n - 1].end:toks[n].start].strip()):
+            if cls._result_at(plain, toks, n):
+                return True
+            if toks[n].low not in _MATTER_WORDS or not _is_cap(toks[n].text):
+                break
+            n += 1
+        # After three words, "JC IDA Intergovernmental Agreement" looks the same as a person's.
+        if words > 2 or toks[k].low not in _THING_WORDS or not _is_cap(toks[k].text):
+            return False
+        # A longer run of capitals ("Sandy Springs Zoning Ordinance") is a title, not a person's matter.
+        if k + 1 >= len(toks) or plain[toks[k].end:toks[k + 1].start].strip():
+            return True
+        return not _is_cap(toks[k + 1].text) or toks[k + 1].low in STOPWORDS
+
+    def _fourth_name(self, plain: str, toks: list[_Tok], i: int, j: int, officials: frozenset[str]) -> bool:
+        """Whether the word after a three-word name is its surname: "Maria Elena Rosa Delgado" (#5548).
+
+        Only when the words before it are given names too, and it ends the run of capitals. A longer run is a title or an
+        entity's name. An official's three words are the whole name.
+        """
+        if j + 1 >= len(toks) or not self._starts_alone(plain, toks, i):
+            return False
+        if toks[i].low not in self.given or not any(toks[k].low in self.given for k in (i + 1, j)):
+            return False
+        if f"{toks[i].low} {toks[j].low}" in officials | self.public_figures:
+            return False
+        if any(toks[k].low in _THING_WORDS for k in (i + 1, j, j + 1)):
+            return False
+        # "Jane Mary Doe PLLC" is a firm.
+        if toks[j + 1].text.isupper() and not toks[i].text.isupper():
+            return False
+        last = toks[j + 1]
+        low = last.low.rstrip(".")
+        if plain[toks[j].end:last.start].strip() or not _is_cap(last.text) or not _nameish(last.low) or len(low) < 2:
+            return False
+        if _is_entity(low) or low in STOPWORDS or low in RESULT_WORDS or low in _SUFFIXES:
+            return False
+        k = j + 2
+        while k < len(toks) and toks[k].low in _SUFFIXES and not plain[toks[k - 1].end:toks[k].start].strip(" ,"):
+            k += 1
+        if k >= len(toks) or plain[toks[k - 1].end:toks[k].start].strip():
+            return True
+        after = toks[k]
+        return not _is_cap(after.text) or after.low in STOPWORDS or after.low in RESULT_WORDS
+
     def _keep(self, plain: str, toks: list[_Tok], a: int, b: int, officials: frozenset[str], *, courtesy: bool = False) -> bool:
         words = [toks[k].low for k in range(a, b + 1) if toks[k].low.rstrip(".") not in _SUFFIXES]
+        if not words:
+            return True  # "Dr. Sr": a title and a suffix, no name.
         full = " ".join(words)
         key = f"{words[0]} {words[-1]}" if len(words) >= 2 else None
         # Public figures on the reviewed allow-list.
@@ -707,12 +857,21 @@ class NameRedactor:
                 return True
         # An entity's name ("John Smith Park", "Cheyenne Senior Center"), or a Title Case phrase that carries on past
         # the name ("Crawford Prevention Programs"): the next word is capitalised too.
+        if b > a and _FIRM_AFTER.match(plain, toks[b].end):
+            return True
+        if b > a and toks[a + 1].low in _THING_WORDS and _is_cap(toks[a + 1].text):
+            return True  # "Austin Lease Agreement Approved" names no one.
         nb = b + 1
         while nb < len(toks) and toks[nb].low.rstrip(".") in _SUFFIXES:
             nb += 1
+        if nb > b + 1 and nb < len(toks) and _is_cap(toks[nb].text) and _is_entity(toks[nb].low):
+            if plain[toks[nb - 1].end:toks[nb].start].strip() in ("", "."):
+                return True  # "James Doe Jr. Parkway"
         if nb < len(toks) and nb == b + 1 and _is_cap(toks[nb].text) and toks[nb].low not in STOPWORDS:
             gap = plain[toks[b].end:toks[nb].start]
-            if gap.strip() == "":
+            # "Del Valle Drive-Thru Appeal": what comes before the result is a thing, so the name isn't a person's.
+            matter = words[-1] not in _THING_WORDS and self._matter_at(plain, toks, nb, words=len(words))
+            if gap.strip() == "" and not (matter and self._starts_alone(plain, toks, a)):
                 return True
         return False
 
