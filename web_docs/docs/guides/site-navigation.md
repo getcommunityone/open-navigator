@@ -137,7 +137,9 @@ What is kept with the account:
   browser and leave the account's town alone.
 - When the account can't keep the town (the server refuses, or the connection drops), the picker stays open and says
   "We could not keep your town with your account. It is set on this browser. Please try again.", and the next visit
-  asks again. A re-read of the account after a save signs nobody out for a server problem: only a 401 or 403 does.
+  asks again.
+- Reading the account, on page load or after a save, signs nobody out for a server problem or a dropped connection: only
+  a 401 or 403 does (#5518). Until a read works the page looks signed out, and the next visit tries again.
 - In the welcome, the keyboard starts on **Keep**, or on the ZIP box, never on Close.
 - On another phone or computer, the site opens on the account's town when that browser has none of its own. A browser's
   own pick wins there. The account keeps the town's name, not its record id, so a town whose name repeats within its
