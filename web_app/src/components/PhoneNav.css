@@ -86,6 +86,14 @@ body:has(.story-bottombar) .phone-nav {
   body:has([data-reels]) {
     background: #0c0a09;
   }
+  /* The clip has the whole screen (#5520): no search box or town button above it. Home, one tap away in the bar, has both. */
+  body:has([data-reels]) .site-header .sh-top,
+  body:has([data-reels]) .site-header .sh-place-change {
+    display: none;
+  }
+  body:has([data-reels]) .site-header {
+    border-bottom: 0;
+  }
   body:has([data-reels]) .phone-nav {
     border-top-color: #292524;
     background: #0c0a09;

@@ -48,6 +48,8 @@ export function useReels(following: readonly ReelSource[] | null) {
     return {
       reels: interleave([pages.flatMap((p) => p.items.flatMap((c) => reelFromClip(c) ?? []))]),
       pending: feed.isPending || feed.isFetchingNextPage,
+      /** The feed's own count, the number on Home's Watch Reels link. */
+      total: pages[0]?.total ?? null,
       failed: feed.isError,
       moreFailed: feed.isFetchNextPageError,
       hasMore: feed.hasNextPage,
@@ -60,6 +62,7 @@ export function useReels(following: readonly ReelSource[] | null) {
   return {
     reels: pending ? [] : interleave(lists.map((q) => q.data ?? [])),
     pending,
+    total: null,
     failed: lists.some((q) => q.isError),
     moreFailed: false,
     hasMore: false,

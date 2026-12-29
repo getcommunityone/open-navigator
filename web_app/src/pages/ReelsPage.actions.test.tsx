@@ -29,6 +29,7 @@ vi.mock('../lib/follows', () => ({ followTarget: vi.fn(), reportSubscribe: vi.fn
 vi.mock('../components/FollowTargetButton', () => ({ SIGN_IN_PROVIDERS: [], SignInToFollow: () => null }))
 vi.mock('../components/feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login: () => {} }) }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
 vi.mock('../hooks/useOfferedProviders', () => ({ useOfferedProviders: () => [] }))
 vi.mock('../components/SiteHeader', () => ({ default: () => null }))
 vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))

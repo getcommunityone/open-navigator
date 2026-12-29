@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchReels, type ReelClip } from '../api/reels'
+import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
 import { feedQuery, followQuery, type ReelSource } from '../components/reels/useReels'
 import { reelFromClip } from '../utils/reels'
@@ -16,6 +17,8 @@ const reader = vi.hoisted(() => ({ signedIn: false, follows: [] as unknown[], pe
 vi.mock('../api/reels', () => ({ fetchReels: vi.fn() }))
 vi.mock('../components/feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login: () => {} }) }))
+const saved = vi.hoisted(() => ({ location: null as unknown }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => saved }))
 vi.mock('../hooks/useOfferedProviders', () => ({ useOfferedProviders: () => [] }))
 vi.mock('../components/SiteHeader', () => ({ default: () => null }))
 vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
@@ -49,6 +52,7 @@ async function following(follows: ReelSource[], items: ReelClip[] = []) {
 
 beforeEach(() => {
   Object.assign(reader, { signedIn: false, follows: [], pending: false, failed: false })
+  saved.location = null
   vi.mocked(fetchReels).mockReset()
 })
 
@@ -57,16 +61,18 @@ describe('/reels', () => {
     expect(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')).toContain('path="/reels"')
     expect(routeMeta('/reels').page).toBe('Reels')
   })
-  it('shows a served clip with its place, body and a headline that opens the decision', async () => {
-    vi.mocked(fetchReels).mockResolvedValue(list([clip]))
+  it('shows a served clip with its place, body, its number in the list and a headline that opens the decision', async () => {
+    vi.mocked(fetchReels).mockResolvedValue({ ...list([clip]), total: 2325 })
     const qc = new QueryClient()
     await qc.prefetchInfiniteQuery(feedQuery)
     const html = wrap(qc, '/reels', <ReelsPage />)
     expect(fetchReels).toHaveBeenCalledWith({ limit: 12, offset: 0 })
     expect(html).toContain('Testville, AL')
     expect(html).toContain('City Council')
-    expect(html).toMatch(/href="\/decisions\/d1"[^>]*>AI summary: Council approves a test item</)
-    expect(html).toContain('href="/meetings/5?t=10"')
+    expect(html).toMatch(/<h2[^>]*><a[^>]*href="\/decisions\/d1"[^>]*>Council approves a test item<\/a><\/h2>/)
+    // The headline is ours, and the card says so.
+    expect(html).toContain('City Council · AI summary')
+    expect(html).toContain('>1 of 2,325<')
   })
   it('shows the outcome, with a tally only when both counts are recorded', () => {
     expect(draw()).toContain('aria-label="Outcome: Approved, 4 to 1"')
@@ -82,8 +88,8 @@ describe('/reels', () => {
   })
   it('follows the clip’s town, and says that turns its weekly email on', () => {
     const html = draw()
-    expect(html).toContain('aria-label="Skip: not interested"')
     expect(html).toContain('aria-label="Follow Testville"')
+    expect(html).toContain('Following Testville turns on its weekly email')
     expect(html).toContain('right to follow Testville (turns on its weekly email)')
   })
   it('has no follow button, and a shorter hint, for a clip with no town id', () => {
@@ -91,14 +97,16 @@ describe('/reels', () => {
     expect(html).not.toContain('Follow Testville')
     expect(html).toContain('Swipe left to skip · up for next')
   })
-  it('asks a signed-out or unfollowing reader to follow a town on the Following tab', async () => {
-    const words = 'Follow a town to fill this tab. Tap Follow on a clip under For you.'
+  it('asks a reader with no town and no follows to choose a town on the My town tab, with a button', async () => {
+    const words = 'Choose your town, or follow one, to fill this tab.'
     expect(wrap(new QueryClient(), '/reels?tab=following', <ReelsPage />)).toContain(words)
-    expect(await following([])).toContain(words)
+    const html = await following([])
+    expect(html).toContain(words)
+    expect(html).toContain('>Choose your town</button>')
   })
   it('says so when the followed towns and topics have no clips', async () => {
     const html = await following([{ target_type: 'place', target_id: 'testville_1' }, { target_type: 'topic', target_id: 'test-topic' }])
-    expect(html).toContain('No clips yet from the towns and topics you follow.')
+    expect(html).toContain('No clips yet from your towns and topics.')
     expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12 })
     expect(fetchReels).toHaveBeenCalledWith({ topic: 'test-topic', limit: 12 })
   })
@@ -107,5 +115,78 @@ describe('/reels', () => {
     await expect(followQuery({ target_type: 'topic', target_id: 'gone' }).queryFn()).resolves.toEqual([])
     vi.mocked(fetchReels).mockRejectedValue({ response: { status: 503 } })
     await expect(followQuery({ target_type: 'topic', target_id: 'gone' }).queryFn()).rejects.toBeTruthy()
+  })
+})
+
+describe('the full card (#5520)', () => {
+  it('fills the card with the recording’s still before Play, and covers nothing once the player shows', () => {
+    expect(draw()).toContain('data-testid="reel-still"')
+    const playing = draw({}, true)
+    expect(playing).not.toContain('reel-still')
+    expect(playing).not.toContain('Play clip from')
+  })
+  it('has Previous, Details and Next, and Previous is off on the first clip', () => {
+    const html = draw()
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Prev: the clip before"/)
+    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Details<\/button>/)
+    expect(html).toContain('aria-label="Next clip"')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Next clip"/)
+  })
+  it('shows no number for a list with no total', () => {
+    expect(draw()).not.toContain('reel-position')
+  })
+  it('leaves out what the record lacks', () => {
+    const html = draw({ body_name: null, jurisdiction_name: null, state_code: null })
+    expect(html).not.toMatch(/null|undefined/)
+    expect(html).toContain('>AI summary</p>')
+  })
+  it('has the whole phone screen: no search box or town button above it there', () => {
+    const css = readFileSync(new URL('../components/PhoneNav.css', import.meta.url), 'utf8')
+    const phone = css.slice(css.lastIndexOf('@media (max-width: 767px)'))
+    expect(phone).toMatch(/body:has\(\[data-reels\]\) \.site-header \.sh-top,\s*body:has\(\[data-reels\]\) \.site-header \.sh-place-change \{\s*display: none;/)
+  })
+})
+
+describe('Details on a clip (#5520)', () => {
+  const sheet = (over: Partial<ReelClip> = {}) =>
+    wrap(new QueryClient(), '/reels', <ReelDetails reel={reelFromClip({ ...clip, meeting_date: '2026-01-02', ...over })!} onClose={() => {}} onSkip={() => {}} />)
+  it('holds the rest of the record: the meeting from this moment, the decision, the town, the vote and the length', () => {
+    const html = sheet()
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('href="/meetings/5?t=10"')
+    expect(html).toContain('href="/decisions/d1"')
+    expect(html).toMatch(/href="\/jurisdiction\/testville_1"[^>]*>More from Testville/)
+    expect(html).toContain('City Council · Approved 4–1')
+    expect(html).toContain('This clip is 40 seconds, from')
+    expect(html).toContain('AI summary of what the meeting decided.')
+  })
+  it('keeps Share and skipping, and says we take no position', () => {
+    const html = sheet()
+    expect(html).toContain('Share</button>')
+    expect(html).toContain('Not for me</button>')
+    expect(html).toContain('data-neutral-line')
+  })
+  it('has no town link, and no empty words, for a clip whose record names no town', () => {
+    const html = sheet({ jurisdiction_id: null, body_name: null, outcome: null })
+    expect(html).not.toContain('More from')
+    expect(html).not.toMatch(/null|undefined/)
+  })
+})
+
+describe('My town and National (#5520)', () => {
+  const tabs = (html: string) => Array.from(html.matchAll(/<a[^>]*href="(\/reels[^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => [m[1], m[2]])
+  it('names the tab for one town, two or more, or only topics; the addresses are the ones it always had', async () => {
+    expect(tabs(await following([]))).toEqual([['/reels?tab=following', 'My town'], ['/reels', 'National']])
+    expect(tabs(await following([{ target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'b_1' }]))[0]![1]).toBe('My towns')
+    expect(tabs(await following([{ target_type: 'topic', target_id: 'test-topic' }]))[0]![1]).toBe('My topics')
+  })
+  it('plays the reader’s own town with no follow and no sign-in', async () => {
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+    vi.mocked(fetchReels).mockResolvedValue(list([clip]))
+    const qc = new QueryClient()
+    await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
+    const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
+    expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12 })
+    expect(html).toContain('Council approves a test item')
   })
 })

@@ -248,6 +248,20 @@ Home links to short clips of meeting decisions ([#5487](https://github.com/getco
 - A phone no longer shows a row of clips on Home: the list of decisions starts sooner. Reels is one tap away, in the
   bar at the bottom of the screen.
 
+## Reels
+
+Each clip fills one card ([#5520](https://github.com/getcommunityone/open-navigator/issues/5520),
+[Reels](../development/reels-design.md)).
+
+- On a phone the card has the whole screen above the bottom bar, with no search box and no town button on this page.
+- The card shows the outcome and vote, the place and date, the headline, the public body and which clip this is ("3 of
+  2,325"). **Play** starts the recording at the moment the decision was discussed.
+- **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
+  town, Share and **Not for me**.
+- **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it
+  reads **My towns**. **National** plays the newest meetings everywhere.
+- Following a town from a clip turns on its weekly email. The card says so.
+
 ## Saved decisions, from the header
 
 A reader can save a decision from a card on Home, from a reel or from a list of decisions. **Saved**, the bookmark
@@ -344,7 +358,7 @@ Where the menu is:
 - **Below 768 px:** a bar fixed to the bottom of the screen (`PhoneNav.tsx`, #4138, #5385). Its height is
   `--phone-nav-height` on `<html>` (`0px` on wider screens): anything else pinned to the bottom sits above it with
   `bottom: var(--phone-nav-height)`. The location button has its own row under the top row. A story hides the bar,
-  because it has its own.
+  because it has its own. Reels hides the top row and the location button's row instead (#5520).
 - **From 768 px:** the same four are tabs in a second row of the header, with the location button at the right end of
   that row.
 

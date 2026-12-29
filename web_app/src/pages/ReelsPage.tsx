@@ -1,9 +1,11 @@
-// Reels (`/reels`): short clips of meeting decisions, one at a time. "For you" is the newest meetings; "Following" the
-// places and topics the reader follows. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569),
-// the same one the feed lists. Save keeps the decision on this device (#5475).
+// Reels (`/reels`): short clips of meeting decisions, one full card at a time (#5520). "National" is the newest meetings
+// everywhere; "My town" is the reader's own town with the places and topics they follow, and reads "My towns" with two or
+// more. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569), the same one the feed lists. Save
+// keeps the decision on this device (#5475).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
@@ -13,13 +15,16 @@ import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelStage from '../components/reels/ReelStage'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
+import { useLocation as useSavedTown } from '../contexts/LocationContext'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
-import { emptyReelsText, followStep, shownReels, type Swipe } from '../utils/reels'
+import { homeTown } from '../components/home/HomeHero'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { emptyReelsText, followStep, myReelSources, positionLabel, reelsTabLabel, shownReels, type Swipe } from '../utils/reels'
 
 const SKIPPED_KEY = 'reels-skipped'
 
@@ -34,13 +39,28 @@ function readSkipped(): string[] {
 }
 
 const tab = (on: boolean) =>
-  `inline-flex min-h-[44px] items-center px-4 text-[15px] font-bold ${on ? 'border-b-2 border-white text-white' : 'text-stone-400'}`
+  `inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-4 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#292524]'}`
+
+/** The reader's own town, as the header names it, with its record's id: the same request Home makes for it. */
+function useOwnTown() {
+  const { location } = useSavedTown()
+  const town = homeTown(new URLSearchParams(), location)
+  const record = useQuery({
+    queryKey: town?.id ? ['place', 'by-id', town.id] : ['place', 'by-name', town?.stateCode, town?.name],
+    queryFn: () => fetchPlace(town!.id ? { jurisdictionId: town!.id } : { state: town!.stateCode, city: town!.name }),
+    enabled: Boolean(town),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  return { id: town ? (town.id ?? record.data?.jurisdiction_id ?? null) : null, pending: Boolean(town && !town.id && record.isPending) }
+}
 
 export default function ReelsPage() {
   useDocumentTitle('Reels')
   const [params] = useSearchParams()
   const followingTab = params.get('tab') === 'following'
   const reader = useReaderFollows()
+  const own = useOwnTown()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   // A town followed on this visit counts at once, before the reader's follows are read again.
@@ -49,12 +69,13 @@ export default function ReelsPage() {
     () => new Set([...reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id), ...justFollowed]),
     [reader.follows, justFollowed],
   )
-  // A town followed from this tab joins "Following" on the next visit to it, so the clips don't reorder under the reader.
+  // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
-    () => reader.follows.filter((f) => (f.target_type === 'place' || f.target_type === 'topic') && !followedHere.includes(f.target_id)),
-    [reader.follows, followedHere],
+    () => myReelSources(own.id, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
+    [own.id, reader.follows, followedHere],
   )
+  const mine = reelsTabLabel(sources.filter((s) => s.target_type === 'place').length, sources.filter((s) => s.target_type === 'topic').length)
 
   const [index, setIndex] = useState(0)
   const [skipped, setSkipped] = useState(readSkipped)
@@ -62,11 +83,14 @@ export default function ReelsPage() {
   const [prompt, setPrompt] = useState<string | null>(null)
   const [notice, setNotice] = useState<React.ReactNode>('')
 
-  const { reels, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
+  const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
   const shown = useMemo(() => shownReels(reels, skipped, linked), [reels, skipped, linked])
-  const reel = shown[Math.min(index, shown.length - 1)]
+  const at = Math.min(index, shown.length - 1)
+  const reel = shown[at]
+  // Counted with the skipped clips in, so the numbers don't jump back when one is skipped.
+  const position = reel ? positionLabel(shownReels(reels, [], linked).indexOf(reel) + 1, total) : null
 
   // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
   // at the last loaded clip.
@@ -152,22 +176,30 @@ export default function ReelsPage() {
   let empty: React.ReactNode = null
   if (!reel) {
     empty =
-      pending || (followingTab && reader.pending) ? (
+      pending || (followingTab && (reader.pending || own.pending)) ? (
         <PanelSkeleton what="the clips" minHeight={320} />
       ) : (
-        emptyReelsText({ followingTab, followsFailed: reader.failed, sources: sources.length, loaded: reels.length, failed })
+        <>
+          <p>{emptyReelsText({ followingTab, followsFailed: reader.failed, sources: sources.length, loaded: reels.length, failed })}</p>
+          {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
+          {followingTab && !own.id && !reader.failed && (
+            <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
+              Choose your town
+            </button>
+          )}
+        </>
       )
   }
 
   return (
-    <div className="bg-stone-950" data-reels>
+    <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6" data-reels>
       <SiteHeader />
       <AuthErrorBanner />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-md flex-col focus:outline-none" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 520 }}>
+      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[465px] flex-col bg-stone-950 focus:outline-none md:rounded-b-2xl" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 440 }}>
         <h1 className="sr-only">Reels</h1>
-        <nav aria-label="Which clips" className="flex shrink-0 justify-center gap-2">
-          <Link to="/reels" className={tab(!followingTab)} aria-current={followingTab ? undefined : 'true'}>For you</Link>
-          <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>Following</Link>
+        <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
+          <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
+          <Link to="/reels" className={tab(!followingTab)} aria-current={followingTab ? undefined : 'true'}>National</Link>
         </nav>
         <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
         {prompt && (
@@ -177,13 +209,15 @@ export default function ReelsPage() {
         )}
         <div className="min-h-0 flex-1">
           {reel ? (
-            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} />
+            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} />
           ) : (
             <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
           )}
         </div>
       </main>
-      <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400" />
+      <footer>
+        <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400 md:mx-auto md:max-w-[465px] md:bg-transparent md:text-stone-600" />
+      </footer>
     </div>
   )
 }

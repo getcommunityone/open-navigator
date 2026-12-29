@@ -173,6 +173,20 @@ title can't disagree ([#5510](https://github.com/getcommunityone/open-navigator/
 Code: `web_app/src/utils/plainNames.ts`, `web_app/src/data/seo/routes.json`, `web_app/index.html`,
 `web_app/src/pages/MapsPage.tsx`.
 
+### Reels has the whole phone screen, with My town and National (#5520)
+
+Owner, 28 December 2026: "reels is missing tons of features - still far off from prototypes". We now rebuild one whole
+screen at a time to one prototype, with our real data and the old features kept. Reels follows the ChatGPT prototype.
+
+- Below 768 px, `/reels` hides the header's top row and the location button's row. No prototype shows them there, and
+  they took the top 100 px of the card. The bottom bar stays. The account menu is one tap away, on Home.
+- The tabs read **My town** (**My towns** with two or more) and **National**, in place of "Following" and "For you". The
+  words say where the clips come from. The addresses haven't changed.
+- **My town** starts with the reader's own town, followed or not: choosing a town is enough to fill it.
+- Next, Previous and Details are buttons, because a swipe can't be seen. Skip moved into Details as **Not for me**.
+
+The card: [Reels](reels-design.md).
+
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
 The three prototypes were updated again on 28 December 2026. None of them shows a row of clips on Home any more: one
@@ -542,6 +556,6 @@ the bar behind its own controls. The topic chip row on story pages is unchanged.
 - The header search has a type on the left and a drop-down of types and suggested topics. It replaces both the "I'm
   looking for" picker and the plain search box.
 - A location button ("Tuscaloosa, AL | Change" or "Choose your town") is in the header of every page.
-- Reels has a dark footer on a phone.
+- Reels has a dark footer on a phone, and no header there (#5520).
 
 The values are in the [brand kit](brand-kit.md).
