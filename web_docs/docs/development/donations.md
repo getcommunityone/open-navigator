@@ -21,6 +21,10 @@ The Donate card on the About page shows only to a reader whose saved town is in 
 `web_app/src/utils/givingStates.ts`. Why these states, and how to add one:
 [Where we may ask for gifts](./nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts).
 
+**The plain Donate link shows to everyone (owner, 29 December 2026, #5572).** The link in the header, the account menu and the
+footer opens our Zeffy form for a reader whose saved town is in one of those states, and our PayPal Giving Fund page for
+everyone else. One hook decides: `useGiveHref`.
+
 ## What the reader sees
 
 After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), a small

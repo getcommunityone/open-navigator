@@ -254,15 +254,15 @@ describe('the menu (#5385)', () => {
     expect(html).not.toContain('sh-btn-solid')
   })
 
-  it('Donate is in the header only when the reader\'s town is in a state where we may ask (#5564, #4339)', async () => {
+  it('Donate is in the header for everyone: our own form where we may ask, PayPal elsewhere (#5564, #5572)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    const { ZEFFY_FORM_URL } = await import('./actions/DollarAsk')
+    const { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } = await import('./actions/DollarAsk')
     const link = () => /<a [^>]*data-testid="header-donate-link"[^>]*>/.exec(render('/'))?.[0]
-    expect(link()).toBeUndefined()
+    expect(link()).toContain(`href="${PAYPAL_DONATE_URL}"`)
     try {
       saved.location = { state: 'GA', city: 'Exampleton' }
-      expect(link()).toBeUndefined()
+      expect(link()).toContain(`href="${PAYPAL_DONATE_URL}"`)
       saved.location = { state: 'AL', city: 'Exampleton' }
       expect(link()).toContain(`href="${ZEFFY_FORM_URL}"`)
       expect(link()).toContain('rel="noopener noreferrer"')
