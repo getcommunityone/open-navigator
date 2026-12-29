@@ -37,6 +37,8 @@ describe('searchAfterPick', () => {
   })
   it('clears the carried place on home', () => {
     expect(searchAfterPick('/', sp('state=MA&city=Boston'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('')
+    // The filter the last list had is not the new town's (#5566).
+    expect(searchAfterPick('/', sp('scope=national&feed=split&topic=housing-and-zoning&town=t_1'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('')
   })
 })
 

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SAVED_NOTE, listSaved, toggleSaved } from '../lib/savedDecisions'
@@ -27,7 +28,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const draw = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
+const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
 
 /** The element tree a component draws, kept so a test can press a real button's handler (there is no DOM here). */
 function treeOf(component: () => ReactNode): ReactNode {
@@ -61,8 +62,8 @@ const reel: Reel = {
 const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />
 
 const post: FeedPost = {
-  key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
-  excerptLabel: null, outcome: 'Approved 4–1', note: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
+  key: 'm5', date: '2026-01-02', place: 'Testville, AL', placeUrl: null, body: 'City Council', topic: null, headline: 'Test decision', sentence: null, excerpt: null,
+  excerptLabel: null, outcome: 'Approved', vote: '4–1 vote', note: null, subject: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
   decisionUrl: '/decisions/d1', decisionId: 'd1', placeId: null, townName: null, stateCode: null,
 }
 

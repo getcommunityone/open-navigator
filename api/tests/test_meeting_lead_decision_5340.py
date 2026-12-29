@@ -20,7 +20,7 @@ class _Conn:
     def __init__(self, rows):
         self.rows = rows
 
-    async def fetch(self, sql, ids):
+    async def fetch(self, sql, ids, themes=None):
         assert sql == _LEAD_DECISION_SQL
         return [r for r in self.rows if r["event_meeting_id"] in ids]
 

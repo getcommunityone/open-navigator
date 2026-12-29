@@ -125,6 +125,10 @@ describe('the form', () => {
     expect(html).toMatch(/aria-hidden="true"[^>]*><label[^>]*>Leave this empty/)
     expect(html).toContain('tabindex="-1"')
   })
+  it('puts its button under the field in a narrow box (#5566)', () => {
+    expect(draw(<SignupFormView {...view()} />)).toContain('sm:flex-row')
+    expect(draw(<SignupFormView {...view({ stacked: true })} />)).not.toContain('sm:flex-row')
+  })
   it('ties an error to the field and says what to do', () => {
     const html = draw(<SignupFormView {...view({ error: signupError({ response: { status: 422 } }) })} />)
     expect(html).toContain('role="alert"')
