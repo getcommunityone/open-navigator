@@ -93,8 +93,8 @@ and how votes went. So nothing was rebuilt; the tab now points at it
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.
 - **Home's Maps card** ("Open Maps") opens the same page.
-- **Data stories**, a link in the explorer's row of tabs (`data-testid="explorer-stories-link"`), opens `/maps`. That
-  page keeps its address and everything on it: the story cards, and the links to Compare communities, the decisions
+- **Data stories**, a link in the explorer's row of tabs (`data-testid="explorer-stories-link"`), opens `/maps`
+  (named "Data stories and more maps" since #5510). That page keeps its address and everything on it: the story cards, and the links to Compare communities, the decisions
   map, State bills by topic and All places. `/#national`, `/#data-stories` and `/?story=` still open it.
 - On a 390 px phone the map starts 354 px down the first screen, and the four tabs fit on one line.
 - The prototypes' two-way switch came next, in
@@ -132,6 +132,28 @@ lone link, "Census measures". All three prototypes put a two-way switch at the t
 
 Code: `web_app/src/components/explorer/MapKindSwitch.tsx`, `web_app/src/pages/CensusDrilldownMapPage.tsx`
 (`onPickKind`).
+
+### The page the Maps tab opens is named Maps (#5510)
+
+After #5505 the Maps tab opened a page headed "Explore community data", and the "Data stories" link on that page
+opened a page headed "Maps". `web_app/src/utils/plainNames.ts` has the rule this broke: a page, its link and its
+title can't disagree ([#5510](https://github.com/getcommunityone/open-navigator/issues/5510)).
+
+- **The map explorer is named "Maps"** (`PLAIN_NAMES.explore`): its heading, its browser title, the account menu item,
+  the footer link and the Page not found card.
+- **The page at `/maps` is named "Data stories and more maps"**, for what it holds: the story cards, and the links to
+  Compare communities, the decisions map, State bills by topic and All places. No two pages share the title "Maps".
+  The name is the browser title and a heading for screen readers. On screen the page leads with its first section's
+  own heading, "Data Stories", the words on the link that opens it: two headings stacked there said nearly the same
+  thing.
+- **No address changed.** `/maps`, `/stories` and `/data-explorer/…` open what they opened before.
+- The link list for search engines in `web_app/index.html` is typed by hand. A test now checks that it names the
+  explorer as `routes.json` and `PLAIN_NAMES.explore` do.
+- **Not done here:** `/maps` and `/stories` ("All data stories") both list the stories. Folding one into the other is
+  a larger change to the site's pages, and two other pull requests are open on those pages (#5378, #5427).
+
+Code: `web_app/src/utils/plainNames.ts`, `web_app/src/data/seo/routes.json`, `web_app/index.html`,
+`web_app/src/pages/MapsPage.tsx`.
 
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 

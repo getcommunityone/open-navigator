@@ -27,7 +27,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
   **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
 - `/#town`, `/#national`, `/#how-it-works`, `/#impact`, `/#search` and `/#places` are all on home.
-- **Explore community data** (the Data explorer) lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
+- **Maps** (the map explorer, named "Explore community data" before [#5510](https://github.com/getcommunityone/open-navigator/issues/5510)) also has an item in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
@@ -51,7 +51,7 @@ there. Addresses, API fields, lens ids and analytics event names keep the old wo
 | Public comments | Who spoke up |
 | Issues being decided | Policy questions |
 | Find local help | Get help here |
-| Explore community data | Data Explorer |
+| Maps (the map explorer) | Data Explorer, then Explore community data |
 | License plate cameras (tile and story titles) | Flock and license plate readers |
 | Find your town (button) | Find my town |
 | All places | Places |
@@ -231,7 +231,10 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   topics open from "Meeting topics and camera locations" under **Local government**, and the Census measures from
   the list under **Community data**.
 - Pick a state on the map to open it.
-- **Data stories**, in the row of tabs over the map, opens the page of story cards and the other national maps.
+- The page is named **Maps**, like the tab that opens it: in its heading, its browser title, the account menu and the
+  footer ([#5510](https://github.com/getcommunityone/open-navigator/issues/5510)).
+- **Data stories**, in the row of tabs over the map, opens the page of story cards and the other national maps. Its
+  browser title is "Data stories and more maps", and it opens on the heading "Data Stories".
 - Back returns you to the page you came from.
 
 ## The feed's filters on a phone

@@ -16,7 +16,13 @@ import MapsPage from './MapsPage'
 describe('/maps', () => {
   it('is a route of the app, with its own page title', () => {
     expect(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')).toContain('<Route path="/maps" element={<MapsPage />} />')
-    expect(routeMeta('/maps').page).toBe('Maps')
+    expect(routeMeta('/maps').page).toBe('Data stories and more maps')
+  })
+
+  // #5510: the Maps tab opens the map explorer, so that page is the one named Maps. No two pages share the title.
+  it('leaves the name Maps to the page the Maps tab opens', () => {
+    expect(routeMeta('/data-explorer/map/us/2024/median_household_income').page).toBe('Maps')
+    expect(routeMeta('/maps').title).not.toBe(routeMeta('/data-explorer/map/us/2024/median_household_income').title)
   })
 
   it('holds the data map, the Data Stories and the other national maps', () => {
@@ -27,7 +33,9 @@ describe('/maps', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(html).toContain('>Maps</h1>')
+    // Named for screen readers; on screen the first section's own "Data Stories" heading leads the page.
+    expect(html).toContain('<h1 class="sr-only">Data stories and more maps</h1>')
+    expect(html).not.toContain('>Maps</h1>')
     expect(html).toContain('Data map')
     expect(html).toContain('Data Stories')
     expect(html).toContain('href="/decisions-map"')
