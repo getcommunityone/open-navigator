@@ -108,6 +108,7 @@ function developersTechnicalItems() {
       label: 'AI and LLMs',
       items: [
         'development/ai-overview',
+        'development/evals',
         'development/context-engineering',
         'development/transcript-analysis-cost',
         'development/jev-transcript-screening',
