@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ZEFFY_FORM_URL } from '../components/actions/DollarAsk'
+import { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from '../components/actions/DollarAsk'
 import { ASK_STATES } from '../utils/givingStates'
 
 const saved = vi.hoisted(() => ({ state: null as string | null }))
@@ -9,22 +9,22 @@ import { useGiveHref } from './useGiveHref'
 
 afterEach(() => { saved.state = null })
 
-describe('where Donate shows (#5564)', () => {
-  it('in every state we may ask in, and it is our own form', () => {
+describe('where Donate goes (#5564, #5572)', () => {
+  it('to our own form in every state we may ask in', () => {
     for (const state of ASK_STATES) {
       saved.state = state
       expect(useGiveHref()).toBe(ZEFFY_FORM_URL)
     }
   })
-  it('nowhere in a state that is not on the list', () => {
+  it('to PayPal Giving Fund in any other state, never to our own form', () => {
     for (const state of ['GA', 'CA', 'NY', 'FL']) {
       saved.state = state
-      expect(useGiveHref()).toBeNull()
+      expect(useGiveHref()).toBe(PAYPAL_DONATE_URL)
     }
   })
-  it('nowhere when no town is known', () => {
-    expect(useGiveHref()).toBeNull()
+  it('to PayPal Giving Fund when no town is known', () => {
+    expect(useGiveHref()).toBe(PAYPAL_DONATE_URL)
     saved.state = ''
-    expect(useGiveHref()).toBeNull()
+    expect(useGiveHref()).toBe(PAYPAL_DONATE_URL)
   })
 })
