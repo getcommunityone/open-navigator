@@ -204,7 +204,8 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
     expect(html).toContain('Spoke for: no public speaker took that side in the meetings read')
     expect(html).not.toContain('tie for highest')
     expect(html).not.toContain('0.0% to 0.0%')
-    expect(html).toContain('10% to 30% of recorded meetings')
+    // The key runs over the came-up shares it shades by, and says what they are a share of (#5538).
+    expect(html).toMatch(/data-testid="census-legend"[\s\S]*<span>10%<\/span>[\s\S]*<span>30%<\/span>[\s\S]*Darker is a larger share of recorded meetings\./)
     expect(html).toMatch(/data-measure="for"[^>]*><span[^>]*>0<\/span><span[^>]*>spoke for<\/span>/)
   })
 

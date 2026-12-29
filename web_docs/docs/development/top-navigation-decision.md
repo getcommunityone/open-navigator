@@ -210,6 +210,59 @@ title can't disagree ([#5510](https://github.com/getcommunityone/open-navigator/
 Code: `web_app/src/utils/plainNames.ts`, `web_app/src/data/seo/routes.json`, `web_app/index.html`,
 `web_app/src/pages/MapsPage.tsx`.
 
+### The Maps page in the new design, with the places listed in order (#5538)
+
+The third whole screen rebuilt to one prototype (after Reels and Home), this time Claude's Maps. Our maps held more
+than the prototype did, so every feature was kept and the page round them was laid out again
+([#5538](https://github.com/getcommunityone/open-navigator/issues/5538)).
+
+- **State, County and Year are labelled pickers at every width.** They were icon buttons in a strip that showed only
+  from 1280 px, so a phone or tablet couldn't change the year. **More map options** opens the rest in words (Numbers,
+  View, Color). The strip and the panel that slid over the map are gone.
+- **The places are listed in order beside the map** (`RankedPlaces`), as the prototype does: states, then the open
+  state's counties, then a county's cities and towns or ZIP codes. Eight show, then all. Pressing one opens it. A reader
+  who can't find a state on a map, or can't use one, reads the same figures there.
+- **The list and the rank are one sum** (`ranksOf` and `rankedPlaces` in `utils/rankedPlaces.ts`), so the fifth row is
+  always "#5". The rank was worked out four times on the page before. A county's towns and ZIP codes are ranked among
+  themselves; they were ranked in the whole state, which no list on the page showed. The title says which way the list
+  runs.
+- **Town and ZIP code figures say the year they are from** (`utils/censusFigureYear.ts`). We hold town figures for 2009
+  to 2012 and 2022 only (Minnesota also has 2014 to 2021), and ZIP code figures from 2019. The page used to fill a gap with each town's own newest figure,
+  so a "2024" map mixed 2022 and 2012. Now every place shows one year, the newest we hold up to the one picked (else the
+  first after it), and the title, list and card name that year, with a line under
+  the map. The missing years are
+  [#5541](https://github.com/getcommunityone/open-navigator/issues/5541).
+- **"Change from last year" is off where we have no year before**, with the reason next to it. ZIP code figures can
+  be compared too now; before, that view printed their dollars as percents.
+- **"Compared with the average of the states" says what it is.** The page used to call it the national benchmark, but it is
+  an average of the states weighted by population, not the published U.S. figure: for 2022 home values the two are
+  $324,967 and $281,900. It is off for counts, where an average of the states means nothing.
+- **The bar tells loading, failed and missing outlines apart.** It used to say "we don't have" the outlines while they
+  were still loading.
+- **Connecticut and Alaska.** Since 2022 the Census gives Connecticut by planning region, which our county outlines don't
+  have. The list has the nine regions and the bar says so. Alaska's two newest census areas are listed the same way.
+- **Two counties with one name** ("Baltimore city", "Baltimore County") go by the Census's full names.
+- **Puerto Rico is in the list and can't be pressed.** It counts in "of 52", but the map has no shape for it. The note
+  under the list says so, and the State picker leaves it out.
+- **Figures in the list are written in full** ("$104,828"), since the short form gives many places the same number. A
+  figure the Census caps is shown as "$250,000+", not as the $250,001 in the file.
+- **One title, one key, one bar.** The title names the highest and the lowest place. The key is one teal scale that
+  says what darker means and which color is "no figure". The dark bar says where the reader is and what to do next.
+  Both kinds of map use the same three, through the same components.
+- **Each kind of map has its own list.** Topics and camera locations show under Local government, Census measures under
+  Community data. This replaces the last line under #5508 ("still holds both kinds"): the switch already says which
+  kind is on screen, and the mixed list put the other kind's choices in the reader's way.
+- **With a state open, the states round it are plain.** They were colored on the national scale while the key described
+  the open state's counties.
+- **"In 2015 dollars" no longer shows over a 2024 figure.** Our price index stops at 2015
+  ([#5540](https://github.com/getcommunityone/open-navigator/issues/5540)), so real dollars can be picked only for the
+  years it covers. The card starts on published dollars, the ones the map and the list show.
+- On a 360 px phone the map starts 430 px down and the whole country is on the first screen. The pickers sit under the
+  map there, so they don't push it down.
+
+Code: `web_app/src/pages/CensusDrilldownMapPage.tsx`, `web_app/src/components/explorer/` (`MapPickers`, `MapStatusBar`,
+`RankedPlaces`, `ExplorerMapLayout`), `web_app/src/components/CensusMapLegends.tsx`, `web_app/src/utils/rankedPlaces.ts`.
+
 ### Reels has the whole phone screen, with My town and National (#5520)
 
 Owner, 28 December 2026: "reels is missing tons of features - still far off from prototypes". We now rebuild one whole
