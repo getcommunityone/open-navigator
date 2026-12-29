@@ -1,7 +1,11 @@
 // Release review v1.0.0-rc.1 (2026-12-18): the footer links Take action, and names the About section (now Our mission) Our aims.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+
+const saved = vi.hoisted(() => ({ state: null as string | null }))
+vi.mock('../contexts/LocationContext', () => ({ useSavedState: () => saved.state }))
+
 import SiteFooter from './SiteFooter'
 
 const html = renderToStaticMarkup(
@@ -27,4 +31,16 @@ it('names the place list All places and folds Topics into Data stories (#4588)',
 
 it('links For researchers to /research, a sitemap route (#4762)', () => {
   expect(html).toMatch(/<a[^>]*href="\/research"[^>]*>For researchers<\/a>/)
+})
+
+it('has Donate only when the reader\'s town is in a state where we may ask (#5564, #4339)', () => {
+  expect(html).not.toContain('footer-donate-link')
+  saved.state = 'AL'
+  const alabama = renderToStaticMarkup(
+    <MemoryRouter>
+      <SiteFooter />
+    </MemoryRouter>,
+  )
+  saved.state = null
+  expect(alabama).toMatch(/data-testid="footer-donate-link"[^>]*>Donate<\/a>/)
 })
