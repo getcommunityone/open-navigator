@@ -5,7 +5,7 @@ title: "feat(web_app): Donate shows in every state, through PayPal outside the s
 author: jcbowyer
 reviewed_at: 2026-12-29
 reviewer: claude
-head_sha: 43e64788d71342d94f42ed2580a309b0d4cd5013
+head_sha: f8d66c65f2ecc398609500b7ddbf9eab74b07a5a
 verdict: approve-with-nits
 ---
 
@@ -26,7 +26,7 @@ data or route change. `ASK_STATES` and the $1 a year card don't change.
 
 ## CI Status
 
-All required checks were green on `43e64788d`. The checks run again on the commit that adds this file.
+The checks run on the commit that adds this file.
 
 ## Findings
 
