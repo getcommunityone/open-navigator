@@ -25,7 +25,7 @@ import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
 import { homeTown } from '../components/home/HomeHero'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, positionLabel, reelsTabLabel, shownReels, withPicked, type PickedReel, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, playOrder, positionLabel, reelsTabLabel, shownReels, type PickedReel, type Reel, type Swipe } from '../utils/reels'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
 const TopicMap = lazy(() => import('../components/reels/map/TopicMap'))
@@ -95,7 +95,7 @@ export default function ReelsPage() {
   const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? (waiting ? [] : sources) : null)
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
-  const shown = useMemo(() => shownReels(withPicked(reels, picked), skipped, linked), [reels, picked, skipped, linked])
+  const shown = useMemo(() => playOrder(reels, picked, skipped, linked), [reels, picked, skipped, linked])
   const at = Math.min(index, shown.length - 1)
   const reel = shown[at]
   // Counted with the skipped clips in, so the numbers don't jump back when one is skipped.
@@ -196,7 +196,7 @@ export default function ReelsPage() {
     const nextSkipped = skipped.filter((id) => id !== chosen.id)
     setPicked(nextPicked)
     if (nextSkipped.length < skipped.length) keepSkipped(nextSkipped)
-    setIndex(shownReels(withPicked(reels, nextPicked), nextSkipped, linked).findIndex((r) => r.id === chosen.id))
+    setIndex(playOrder(reels, nextPicked, nextSkipped, linked).findIndex((r) => r.id === chosen.id))
     // The button that opened the map went with its card: the keyboard starts again at the page.
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }

@@ -32,7 +32,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
 }) {
   const titleId = useId()
   const wide = useMediaQuery('(min-width: 1024px)')
-  const { panel, onKeyDown } = useSheet(onClose)
+  const { panel } = useSheet(onClose)
   const [all, setAll] = useState(false)
   const [meetingId, setMeetingId] = useState(reel.meetingId)
   const { data, isPending, isError, refetch } = useQuery({
@@ -63,6 +63,8 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
         onTown={(id) => {
           setMeetingId(id)
           setAll(false)
+          // The row pressed goes with its list: the keyboard stays in the map.
+          panel.current?.focus()
         }}
         {...row}
       />
@@ -76,7 +78,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay }: {
   else shown = <PlacesTab key={meetingId} data={data} town={town} {...row} />
 
   return (
-    <div className="fixed inset-0 z-[70] flex justify-center bg-black/70 md:items-center md:p-6" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[70] flex justify-center bg-black/70 md:items-center md:p-6" onClick={onClose}>
       <div
         ref={panel}
         role="dialog"

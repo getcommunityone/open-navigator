@@ -6073,7 +6073,7 @@ export interface paths {
         };
         /**
          * Reels Meeting
-         * @description One meeting's clips with their themes, checked addresses and named officials. 404 when it has no clip.
+         * @description One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip.
          */
         get: operations["reels_meeting_api_reels_meetings__event_meeting_id__get"];
         put?: never;
@@ -15705,9 +15705,9 @@ export interface components {
         /** MapOfficial */
         MapOfficial: {
             /** Name */
-            name: string;
+            name?: string | null;
             /** Role */
-            role?: string | null;
+            role: string;
         };
         /** MarkedRead */
         MarkedRead: {

@@ -108,6 +108,14 @@ export function withPicked(reels: readonly Reel[], picked: readonly PickedReel[]
   return out
 }
 
+/**
+ * The clips in the order they play: the linked one first, then each moment chosen in the Topic map after the clip it was
+ * chosen from. Skipped clips are taken out last, so skipping a clip never moves the moments chosen from it.
+ */
+export function playOrder(reels: readonly Reel[], picked: readonly PickedReel[], skipped: readonly string[], linked: string | null): Reel[] {
+  return withPicked(shownReels(reels, [], linked), picked).filter((r) => r.id === linked || !skipped.includes(r.id))
+}
+
 /** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
 export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
   return offset + limit < total ? offset + limit : undefined

@@ -25,10 +25,10 @@ describe('moments by place', () => {
 })
 
 describe('moments by official', () => {
-  it('lists each person once with their moments, most named first', () => {
-    const [ann, bo] = [{ name: 'Ann Test', role: 'Mayor' }, { name: 'Bo Test', role: 'Councilmember' }]
-    const people = byOfficial([m('a', { officials: [bo] }), m('b', { officials: [ann, bo] }), m('c')])
-    expect(people.map((p) => [p.name, p.role, p.moments.length])).toEqual([['Bo Test', 'Councilmember', 2], ['Ann Test', 'Mayor', 1]])
+  it('lists each once with their moments: confirmed people first, then offices, most named first', () => {
+    const [ann, mayor, member] = [{ name: 'Ann Test', role: 'Council member' }, { name: null, role: 'Mayor' }, { role: 'Council member' }]
+    const people = byOfficial([m('a', { officials: [mayor, member] }), m('b', { officials: [ann, member] }), m('c')])
+    expect(people.map((p) => [p.name, p.role, p.moments.length])).toEqual([['Ann Test', 'Council member', 1], [null, 'Council member', 2], [null, 'Mayor', 1]])
   })
   it('makes initials from the first and last name', () => {
     expect(['Ann B. Test', 'Test', 'Bo Test Jr.', 'Ángel Óscar', ''].map(initials)).toEqual(['AT', 'T', 'BT', 'ÁÓ', ''])

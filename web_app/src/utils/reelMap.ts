@@ -1,6 +1,6 @@
 // The Topic map of Reels (#5525), kept pure so it is tested: which tab is open, and one meeting's clips by place, official
 // and theme. Everything is counted from the clips themselves; nothing is estimated and no vote is worked out.
-import type { MapOfficial, Moment } from '../api/reelMap'
+import type { Moment } from '../api/reelMap'
 import { themeLabel } from '../lib/themeLabel'
 
 export const MAP_TABS = ['map', 'officials', 'topics', 'timeline'] as const
@@ -50,22 +50,27 @@ export function byPlace(all: readonly Moment[]): PlacedMoments {
   return { pins: [...pins.values()], unmapped, others }
 }
 
-export interface OfficialMoments extends MapOfficial {
+export interface OfficialMoments {
+  /** The person when the town's list confirms the name, else null: the office alone. */
+  name: string | null
+  role: string
   moments: Moment[]
 }
 
-/** The officials the clips name, the one named most first. */
+/** The officials the clips' records name: people we can confirm first, then the offices, the one with most clips first. */
 export function byOfficial(all: readonly Moment[]): OfficialMoments[] {
   const people = new Map<string, OfficialMoments>()
   for (const m of all) {
-    for (const { name, role } of m.officials ?? []) {
-      const key = `${name}|${role ?? ''}`
+    for (const { name = null, role } of m.officials ?? []) {
+      const key = `${name ?? ''}|${role}`
       const person = people.get(key) ?? { name, role, moments: [] }
       person.moments.push(m)
       people.set(key, person)
     }
   }
-  return [...people.values()].sort((a, b) => b.moments.length - a.moments.length || a.name.localeCompare(b.name))
+  return [...people.values()].sort(
+    (a, b) => Number(!a.name) - Number(!b.name) || b.moments.length - a.moments.length || (a.name ?? a.role).localeCompare(b.name ?? b.role),
+  )
 }
 
 export interface ThemeMoments {

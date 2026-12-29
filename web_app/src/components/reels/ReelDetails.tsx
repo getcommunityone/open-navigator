@@ -16,7 +16,7 @@ const action = 'inline-flex min-h-[44px] flex-1 items-center justify-center gap-
 export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onClose: () => void; onSkip: () => void }) {
   const titleId = useId()
   const [copied, setCopied] = useState(false)
-  const { panel, onKeyDown } = useSheet(onClose)
+  const { panel } = useSheet(onClose)
   const share = () => {
     const url = new URL(reel.decisionUrl, window.location.origin).toString()
     // A closed share sheet or a refused clipboard shares nothing, and nothing is claimed.
@@ -26,7 +26,7 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose} onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose}>
       <div
         ref={panel}
         role="dialog"

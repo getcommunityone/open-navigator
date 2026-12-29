@@ -116,8 +116,8 @@ browser's Back closes it. The video stops while it is open.
 
 | Tab | One meeting | All towns |
 |---|---|---|
-| **Map** | The businesses and public places the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Choosing one opens its newest meeting |
-| **Officials** | The officials the clips name, each with their moments. When none is named: the town's officials today, and a line saying they may not have been there | A list of places to choose from |
+| **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Choosing one opens its newest meeting |
+| **Officials** | The offices the record names on these decisions (mayor, council member, city manager), each with its moments, and the person where our list of the town's officials has them. When no person is confirmed: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
 
@@ -127,23 +127,29 @@ clip's time. From 1,024 px the timeline stays in view on the left and the other 
 
 What it doesn't claim:
 
-- **Names are roles, not votes.** The record doesn't say how each person voted, and the tab says so.
-- **A name has to be confirmed.** The AI read takes names from captions, which mishear them. A name is shown only when the
-  town's roster has it, or when the same name and office are on at least two of the town's clips. The office must be an
-  elected one or the head of a government's department. Residents are never listed.
-- **No address that could be a home.** The API puts the address in a sentence with the headline and runs the site's privacy
-  filter over it ([names and addresses in quoted text](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text)).
-  If the filter would mask it, the clip has no place: a demolition order or a variance loses its address, "outdoor
-  seating for a bar" keeps it. The headline and the map can't disagree.
-- **A pin has to be in its town.** The address passed the checks of `decision_place_label` (#508), and its coordinates lie
+- **Officials are who came up, not votes.** The record doesn't say how each person voted, and the tab says so. The names
+  come from the reading of the whole decision, not only the clip's 60 seconds, so the tab says "on these decisions".
+- **An office always, a name only when our list has it.** The AI read takes names from captions, which mishear them: one
+  county's clips hold several different "mayors", some of them on many decisions. So a clip shows the office, and a
+  person only when the office and the name both match one current official on the town's list, in the list's spelling
+  (`officials_on_record` in `api/reel_map_rules.py`). A first version also took a name heard on two decisions; the
+  repeated names were often wrong, so it was dropped. Someone recorded without an office is never listed, even with an
+  official's surname, and neither is a child.
+- **No address that could be a home.** A road or a crossing can be shown. An address with a house number is shown only when
+  the headline is about a business or public building on that site, nothing in it points next door or to a home, the
+  site's privacy filter would keep it
+  ([names and addresses in quoted text](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text)), and
+  the address lookup found it inside the town (`may_show`). What the rules can't read counts as a house number. If the
+  headline's own address is masked, the clip has no place.
+- **A pin has to be in its town.** The place passed the checks of `decision_place_label` (#508), and its coordinates lie
   within twice the radius of a circle with the town's area. The address lookup can match the same street in the next
-  town, five miles away. Such an address is listed without a pin.
+  town, five miles away. Such a road is listed without a pin.
   [#5528](https://github.com/getcommunityone/open-navigator/issues/5528) covers the same check in the data.
 
 | API | What it answers |
 |---|---|
 | `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `themes` with their number of clips, and `towns` with theirs and their newest meeting |
-| `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`), the town's `roster` when no clip names an official, and the town's meetings with clips (300 at most). No clip: 404 |
+| `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`, whose `name` is null for an office alone), the town's `roster` when no clip has a confirmed name, and the town's meetings with clips (300 at most). No clip: 404 |
 
 ### The two tabs
 
@@ -158,7 +164,8 @@ addresses are the same, so old links work.
 
 Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
 `useReels`, and `map/` for the Topic map), `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`,
-`myReelSources`, `withPicked`), `web_app/src/utils/reelMap.ts`, `api/routes/reels.py`, `api/routes/reel_map.py`,
+`myReelSources`, `playOrder`), `web_app/src/utils/reelMap.ts`, `api/routes/reels.py`, `api/routes/reel_map.py`,
+`api/reel_map_rules.py`,
 `web_app/src/components/PhoneNav.css` (the hidden phone header).
 
 ## Known limits (local warehouse, 28 December 2026)
@@ -168,8 +175,10 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 - **The newest clips have no town to follow.** The 109 clips since October 2026 are from Atlanta and Tuscaloosa, whose
   meetings aren't linked to a place yet: [#5470](https://github.com/getcommunityone/open-navigator/issues/5470).
 - **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
-- **Very few meetings have a pin:** 5 of 2,325 clips, each in its own meeting, in three places (29 December 2026). 60
+- **Very few meetings have a pin:** 5 of 2,325 clips, each in its own meeting, in three places (29 December 2026). 53
   clips name a road or place we may show. Every other meeting's Map tab shows the town.
+- **Few officials have a name:** 1,237 clips, in 466 of the 709 meetings, name an office. We hold a list of officials for 4
+  of the 15 places, and two people on it are named (29 December 2026). A list for a town puts its names in.
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
 - **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
 - **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said

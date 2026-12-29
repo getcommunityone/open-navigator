@@ -6,73 +6,49 @@ Both read the clips ``GET /api/reels`` serves (``public.decision_clip``), with t
 What is added per clip:
 
 - ``theme``: the reading's own theme of the decision (``event_decision.primary_theme``).
-- ``place``: only an address that passed the place checks (``public.decision_place_label``, #508) and that the site's
-  own privacy filter would leave in a sentence with the headline: a business or a public place, never a property that
-  could be a home. No coordinates, no pin. Coordinates outside the town are dropped too: the address lookup can match
-  the same street in the next town (#5528). ``meeting.latitude`` and ``longitude`` are the town's own point, and the page
-  says so when it draws it.
-- ``officials``: public officials the record names on the decision, never a resident (AGENTS.md, "Privacy and data
-  ethics"). The names come from an AI reading of captions, which mishears names, so one is kept only when the town's
-  roster has it, or when the same name and office are on at least ``MIN_DECISIONS`` of the town's clips.
+- ``place``: a road, or the address of a business or public building, that passed the place checks
+  (``public.decision_place_label``, #508) and ``may_show`` in ``api/reel_map_rules.py``: never a property that could be a
+  home. No coordinates, no pin. ``meeting.latitude`` and ``longitude`` are the town's own point, and the page says so when
+  it draws it.
+- ``officials``: the offices the record names on the decision (mayor, council member, city manager), never a resident.
+  ``name`` is set only when the office and the name both match one official on the town's roster: the reading takes
+  names from captions and mishears them.
 
-When no clip of a meeting names an official, ``roster`` lists the town's current ones, and the page says that is what
-they are.
+When no clip of a meeting has a confirmed name, ``roster`` lists the town's current officials, and the page says that is
+what they are.
 """
 
 from __future__ import annotations
 
 import json
-import math
-from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
-from core_lib.privacy.names import ADDRESS_MASK
 from fastapi import APIRouter, HTTPException, Path
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe
-from api.privacy_redaction import SNIPPET_FIELDS, redact_response, redact_text
-from api.routes.decision_people import (
-    OfficialIndex,
-    decision_people,
-    is_school_board,
-    load_officials,
-)
+from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.reel_map_rules import in_town, may_show, officials_on_record
 from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
-#: How many of a town's clips must name the same person with the same office before the name is shown.
-MIN_DECISIONS = 2
-#: Offices shown: elected members and the heads who speak for a government. "Staff", "Police" and "Officer" are left out:
-#: the reading uses them for anyone who works there, and the names it gives with them are the least reliable.
-SHOWN_OFFICES = frozenset({
-    "Mayor", "Deputy Mayor", "Council President", "Councilmember", "Council Member", "Councilor", "Councilman",
-    "Councilwoman", "Alderman", "Select Board Member", "Commissioner", "Supervisor", "Chair", "Vice Chair",
-    "City Manager", "City Administrator", "Town Administrator", "County Administrator", "City Attorney",
-    "County Attorney", "City Clerk", "Town Clerk", "County Clerk", "Police Chief", "Fire Chief", "Sheriff",
-})  # fmt: skip
-#: Words the reading leaves on the end of a name when it means a job ("Tracy Miller Assistant").
-_NOT_IN_A_NAME = frozenset({
-    "assistant", "deputy", "interim", "former", "acting", "finance", "communications", "development", "planning",
-    "parks", "executive", "division", "facilities", "committee", "department", "senior", "water", "highway", "tax",
-})  # fmt: skip
 ROSTER_LIMIT = 24
 #: Above any town's count today (180), so a town's older meetings, where most mapped addresses are, can be chosen.
 TOWN_MEETINGS_LIMIT = 300
 
 _MEETING_SQL = f"""
-    SELECT {_COLUMNS}, d.primary_theme, d.jurisdiction_type, d.competing_views::text AS competing_views,
+    SELECT {_COLUMNS}, d.primary_theme, d.competing_views::text AS competing_views,
            s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
            j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
     FROM decision_clip c
     LEFT JOIN LATERAL (
-        SELECT e.primary_theme, e.jurisdiction_type, e.competing_views FROM event_decision e
+        SELECT e.primary_theme, e.competing_views FROM event_decision e
         WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
     ) d ON true
     LEFT JOIN decision_speakers s ON s.event_decision_id = c.event_decision_id
@@ -80,17 +56,6 @@ _MEETING_SQL = f"""
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
     WHERE c.event_meeting_id = $1::int AND {_SAFE}
     ORDER BY c.window_start_seconds, c.event_decision_id
-"""
-_TOWN_NAMES_SQL = f"""
-    SELECT c.event_decision_id, c.headline, d.jurisdiction_type, d.competing_views::text AS competing_views,
-           s.speaker_ids::text AS speaker_ids
-    FROM decision_clip c
-    JOIN LATERAL (
-        SELECT e.jurisdiction_type, e.competing_views FROM event_decision e
-        WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
-    ) d ON true
-    LEFT JOIN decision_speakers s ON s.event_decision_id = c.event_decision_id
-    WHERE c.jurisdiction_name = $1::text AND c.state_code = $2::text AND {_SAFE}
 """
 _TOWN_MEETINGS_SQL = f"""
     SELECT c.event_meeting_id, c.meeting_date, min(c.body_name) AS body_name, count(*) AS moments
@@ -133,8 +98,9 @@ class MomentPlace(BaseModel):
 
 
 class MapOfficial(BaseModel):
-    name: str
-    role: str | None = None
+    #: The person, as the town's roster spells it; null when only the office is certain.
+    name: str | None = None
+    role: str
 
 
 class Moment(ReelClip):
@@ -169,7 +135,7 @@ class MeetingMap(BaseModel):
     meeting: MapMeeting
     #: The meeting's clips, in the order they happened.
     moments: list[Moment]
-    #: The town's current officials, only when no moment names one; empty when we hold no roster for the town.
+    #: The town's current officials, only when no moment has a confirmed name; empty when we hold no roster for the town.
     roster: list[MapOfficial]
     #: The town's meetings that have clips, newest first.
     town_meetings: list[TownMeeting]
@@ -213,80 +179,6 @@ def _json(raw: Any) -> Any:
         return json.loads(raw)
     except ValueError:
         return None
-
-
-def named_officials(
-    row: Any,
-    jurisdiction_name: str | None,
-    state_code: str | None,
-    officials: OfficialIndex | None,
-) -> list[dict[str, Any]]:
-    """The officials one decision's record names, each once, with an office we show and a first and last name."""
-    people = decision_people(
-        _json(row["competing_views"]),
-        speakers=_json(row["speaker_ids"]),
-        jurisdiction_name=jurisdiction_name,
-        state_code=state_code,
-        school_board=is_school_board(
-            row["headline"], jurisdiction_type=row["jurisdiction_type"]
-        ),
-        officials=officials,
-    )
-    out: list[dict[str, Any]] = []
-    for p in (*people["supported_by"], *people["opposed_by"], *people["spoke_on_it"]):
-        on_roster = p.get("attribution_tier") == "high"
-        words = str(p["name"]).split()
-        if p["kind"] != "official" or (
-            not on_roster and p.get("role") not in SHOWN_OFFICES
-        ):
-            continue
-        if not on_roster and (
-            len(words) < 2 or any(w.lower() in _NOT_IN_A_NAME for w in words)
-        ):
-            continue
-        out.append({"name": p["name"], "role": p.get("role"), "on_roster": on_roster})
-    return out
-
-
-def confirmed(
-    names: Iterable[tuple[str, dict[str, Any]]],
-) -> set[tuple[str, str | None]]:
-    """(name, office) pairs to show: on the town's roster, or on at least ``MIN_DECISIONS`` different decisions."""
-    seen: dict[tuple[str, str | None], set[str]] = {}
-    keep: set[tuple[str, str | None]] = set()
-    for decision_id, p in names:
-        key = (p["name"], p["role"])
-        seen.setdefault(key, set()).add(decision_id)
-        if p["on_roster"] or len(seen[key]) >= MIN_DECISIONS:
-            keep.add(key)
-    return keep
-
-
-def in_town(row: Any) -> bool:
-    """Whether the coordinates are near enough to the town's own point to be in it: within twice the radius of a circle
-    of the town's area. False when we can't check, so a doubtful address is listed without a pin."""
-    needed = ("latitude", "longitude", "town_latitude", "town_longitude", "town_area")
-    if any(row[k] is None for k in needed):
-        return False
-    lat, lon, town_lat, town_lon, area = (float(row[k]) for k in needed)
-    miles_per_degree = 69.0
-    north = (lat - town_lat) * miles_per_degree
-    east = (lon - town_lon) * miles_per_degree * math.cos(math.radians(town_lat))
-    return math.hypot(north, east) <= 2 * math.sqrt(area / math.pi)
-
-
-def may_show(row: Any) -> bool:
-    """Whether the privacy filter would leave this address beside this headline (privacy-and-data-ethics.md, "Names and
-    addresses in quoted meeting text"). A demolition order or a variance could be about somebody's home, so its address
-    goes; "outdoor seating for a bar at ..." keeps it. When the headline's own address is masked, so is this one."""
-    street = str(row["place_label"]).split(",")[0]
-    sentence = redact_text(
-        f"{row['headline']} at {street}",
-        row["state_code"],
-        row["jurisdiction_name"],
-        school=False,
-    )
-    return ADDRESS_MASK not in (sentence or ADDRESS_MASK)
 
 
 def _place(row: Any) -> MomentPlace | None:
@@ -354,7 +246,7 @@ async def reels_overview() -> ReelsOverview:
 async def reels_meeting(
     event_meeting_id: int = Path(..., ge=1, le=2_147_483_647),
 ) -> MeetingMap:
-    """One meeting's clips with their themes, checked addresses and named officials. 404 when it has no clip."""
+    """One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip."""
     with tracer.start_as_current_span("reels-meeting") as span:
         span.set_attribute("reels.meeting", event_meeting_id)
         try:
@@ -371,30 +263,20 @@ async def reels_meeting(
                     )
                 head = rows[0]
                 town, state_code = head["jurisdiction_name"], head["state_code"]
-                officials = await load_officials(conn, [(state_code, town)])
-                named = [
-                    (r["event_decision_id"], p)
-                    for r in rows
-                    for p in named_officials(r, town, state_code, officials)
-                ]
-                show: set[tuple[str, str | None]] = set()
-                if named:
-                    # A name heard once in one meeting may be a mishearing: look for it on the town's other clips.
-                    town_rows = await conn.fetch(_TOWN_NAMES_SQL, town, state_code)
-                    show = confirmed(
-                        (r["event_decision_id"], p)
-                        for r in town_rows
-                        for p in named_officials(r, town, state_code, officials)
+                roster = (
+                    await conn.fetch(_ROSTER_SQL, head["jurisdiction_id"])
+                    if head["jurisdiction_id"]
+                    else []
+                )
+                named = {
+                    r["event_decision_id"]: officials_on_record(
+                        _json(r["competing_views"]),
+                        _json(r["speaker_ids"]),
+                        town,
+                        roster,
                     )
-                by_decision: dict[str, list[MapOfficial]] = {}
-                for decision_id, p in named:
-                    if (p["name"], p["role"]) in show:
-                        by_decision.setdefault(decision_id, []).append(
-                            MapOfficial(name=p["name"], role=p["role"])
-                        )
-                roster = []
-                if not by_decision and head["jurisdiction_id"]:
-                    roster = await conn.fetch(_ROSTER_SQL, head["jurisdiction_id"])
+                    for r in rows
+                }
                 meetings = (
                     await conn.fetch(_TOWN_MEETINGS_SQL, town, state_code)
                     if town and state_code
@@ -406,7 +288,8 @@ async def reels_meeting(
             raise _unavailable(span, exc, "meeting") from exc
 
         span.set_attribute("reels.moments", len(rows))
-        span.set_attribute("reels.officials", len(show))
+        if any(name for people in named.values() for name, _ in people):
+            roster = []
         # A person on the roster twice (two titles) is listed once, with the first.
         by_name = {r["full_name"]: r["title"] for r in reversed(roster)}
         answer = MeetingMap(
@@ -427,7 +310,10 @@ async def reels_meeting(
                     **_clip(r).model_dump(),
                     theme=r["primary_theme"],
                     place=_place(r),
-                    officials=by_decision.get(r["event_decision_id"], []),
+                    officials=[
+                        MapOfficial(name=name, role=role)
+                        for name, role in named[r["event_decision_id"]]
+                    ],
                 )
                 for r in rows
             ],

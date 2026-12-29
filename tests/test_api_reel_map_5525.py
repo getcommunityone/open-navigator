@@ -13,6 +13,7 @@ from fastapi import FastAPI
 
 from api import privacy_redaction
 from api.content_safety import safe_sql
+from api.reel_map_rules import may_show, office_of, officials_on_record
 from api.routes import reel_map, reels
 
 SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
@@ -28,7 +29,7 @@ def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
         "window_start_seconds": 12.5, "clip_end_seconds": 72.5, "headline": "Council approves sidewalk repairs",
         "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "body_name": "City Council",
         "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_2500000", "outcome": "Approved", "vote_yes": 5,
-        "vote_no": 0, "primary_theme": "Transportation and Mobility", "jurisdiction_type": "city", "competing_views": None,
+        "vote_no": 0, "primary_theme": "Transportation and Mobility", "competing_views": None,
         "speaker_ids": None, "place_label": None, "latitude": None, "longitude": None, **TOWN, **over,
     }  # fmt: skip
 
@@ -53,7 +54,7 @@ class _Conn:
         ):
             if word in sql:
                 return list(self.answers.get(key, []))
-        return list(self.answers.get("town_names", []))
+        raise AssertionError(f"a query the test does not know: {sql[:80]}")
 
     async def fetchval(self, sql: str, *params: Any) -> int:
         self.calls.append((sql, params))
@@ -74,11 +75,7 @@ def _no_officials_load(monkeypatch: pytest.MonkeyPatch) -> None:
     async def loaded() -> None:
         return None
 
-    async def no_index(*_: Any) -> None:
-        return None
-
     monkeypatch.setattr(privacy_redaction, "ensure_officials", loaded)
-    monkeypatch.setattr(reel_map, "load_officials", no_index)
 
 
 def _get(monkeypatch: pytest.MonkeyPatch, conn: _Conn, path: str) -> httpx.Response:
@@ -99,17 +96,16 @@ def _get(monkeypatch: pytest.MonkeyPatch, conn: _Conn, path: str) -> httpx.Respo
     return asyncio.run(go())
 
 
-def _names(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`decision_people` answers with these people for a row whose `competing_views` lists them."""
+ROSTER = [
+    {"full_name": "Jim Testrell", "title": "Mayor"},
+    {"full_name": "Ana B. Sample", "title": "City Councilor"},
+    {"full_name": "Leo Sample", "title": "City Councilor"},
+    {"full_name": "Kit Example", "title": "Community Planning Commission Member"},
+]
 
-    def people(views: Any, **_: Any) -> dict[str, list[dict[str, Any]]]:
-        return {"supported_by": views or [], "opposed_by": [], "spoke_on_it": []}
 
-    monkeypatch.setattr(reel_map, "decision_people", people)
-
-
-def _official(name: str, role: str | None, tier: str = "medium", kind: str = "official") -> dict[str, Any]:
-    return {"name": name, "role": role, "kind": kind, "attribution_tier": tier}
+def _views(*held_by: str, against: tuple[str, ...] = ()) -> str:
+    return json.dumps({"dominant_view": {"held_by": list(held_by)}, "counter_views": [{"held_by": list(against)}]})
 
 
 def test_a_meeting_serves_its_moments_with_theme_and_place(monkeypatch) -> None:
@@ -139,10 +135,10 @@ def test_a_meeting_serves_its_moments_with_theme_and_place(monkeypatch) -> None:
         ({"town_area": None}, False),
     ],
 )
-def test_an_address_is_pinned_only_inside_its_town(monkeypatch, over, pinned) -> None:
-    row = _row(**{"headline": BAR, "place_label": "1 Test St, Testville, MA", "latitude": 42.58, "longitude": -71.09, **over})
+def test_a_road_is_pinned_only_inside_its_town(monkeypatch, over, pinned) -> None:
+    row = _row(**{"place_label": "Test Street, Testville, MA", "latitude": 42.58, "longitude": -71.09, **over})
     place = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7").json()["moments"][0]["place"]
-    assert place["label"] == "1 Test St, Testville, MA"
+    assert place["label"] == "Test Street, Testville, MA"
     assert (place["latitude"] is not None, place["longitude"] is not None) == (pinned, pinned)
 
 
@@ -155,6 +151,13 @@ def test_an_address_is_pinned_only_inside_its_town(monkeypatch, over, pinned) ->
         ("Demolition order for 1 Test Street", False),
         ("Variance for a fence approved", False),
         ("Resident of 1 Test Street asks about noise", False),
+        # A bank, a school and a church that are somewhere else.
+        ("Demolition approved for blighted property next to the school", False),
+        ("Lien placed on property over unpaid bank loan", False),
+        ("Special permit approved for in-law suite near the church", False),
+        ("Demolition order approved for a fire-damaged home", False),
+        # Nothing says what is at the address.
+        ("Special permit approved", False),
     ],
 )
 def test_an_address_that_could_be_a_home_is_never_served(monkeypatch, headline, shown) -> None:
@@ -164,34 +167,87 @@ def test_an_address_that_could_be_a_home_is_never_served(monkeypatch, headline, 
     assert ("1 Test Street" in r.text) == shown
 
 
-def test_a_name_needs_the_roster_or_a_second_decision(monkeypatch) -> None:
-    _names(monkeypatch)
-    once, twice = _official("Ann Misheard", "Mayor"), _official("Bo Testman", "Councilmember")
-    listed = _official("Cy Rostered", "Mayor", tier="high")
-    here = _row(competing_views=json.dumps([once, twice, listed]))
-    conn = _Conn(meeting=[here], town_names=[here, _row("d2", competing_views=json.dumps([twice]))], roster=[{"full_name": "Di Today", "title": "Mayor"}])
-    body = _get(monkeypatch, conn, "meetings/7").json()
-    assert [p["name"] for p in body["moments"][0]["officials"]] == ["Bo Testman", "Cy Rostered"]
-    # A clip names someone, so the town's roster isn't offered in their place.
-    assert body["roster"] == []
+@pytest.mark.parametrize(
+    "label",
+    [
+        "12 Elm Street", "12 Broadway", "45 Elm Grove", "12 Elm Commons", "Twelve Elm Street", "Unit 2, 12 Elm Street",
+        "Lot 5, 12 Elm Street", "The Smith Property, 12 Elm Street", "The Smith Residence", "Elm Street 12",
+    ],
+)  # fmt: skip
+def test_a_house_number_in_any_form_is_not_a_road(label) -> None:
+    home = {"latitude": 42.58, "longitude": -71.09, "headline": "Special permit approved"}
+    assert not may_show(_row(place_label=f"{label}, Testville, MA", **home))
 
 
-def test_residents_staff_and_half_names_are_never_listed(monkeypatch) -> None:
-    _names(monkeypatch)
-    people = [
-        _official("Rae Resident", None, kind="resident"), _official("Sam Staffer", "Staff"), _official("Smith", "Mayor"),
-        _official("Tracy Test Assistant", "City Manager"),
-    ]  # fmt: skip
-    row = _row(competing_views=json.dumps(people))
-    conn = _Conn(meeting=[row], town_names=[row, {**row, "event_decision_id": "d2"}])
+@pytest.mark.parametrize(
+    "label",
+    ["Main Street", "9th Avenue", "South 316th Street and 20th Avenue South", "Highway 136", "State Route 9", "I-5", "West Third Avenue"],
+)  # fmt: skip
+def test_a_road_is_shown_with_or_without_a_pin(label) -> None:
+    assert may_show(_row(place_label=f"{label}, Testville, MA"))
+
+
+def test_a_business_address_the_lookup_did_not_find_in_town_is_left_out(monkeypatch) -> None:
+    # It may be misheard, and a wrong number can be somebody's home.
+    for nowhere in ({}, {"latitude": 42.5076, "longitude": -71.09}):
+        row = _row(headline=BAR, place_label="1 Test Street, Testville, MA", **nowhere)
+        r = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7")
+        assert r.json()["moments"][0]["place"] is None and "1 Test Street" not in r.text
+
+
+def test_a_name_is_shown_only_when_office_and_name_match_the_roster(monkeypatch) -> None:
+    views = _views("jim_testrel_mayor_testville", "councilmember_ana_sample_testville", against=("lunch_later_council_member",))
+    conn = _Conn(meeting=[_row(competing_views=views), _row("d2", competing_views=views)], roster=ROSTER)
     r = _get(monkeypatch, conn, "meetings/7")
-    assert r.json()["moments"][0]["officials"] == []
-    assert not any(name in r.text for name in ("Resident", "Staffer", "Assistant"))
+    # The roster's spelling, not the one heard. A misheard name repeated on two clips is still only an office.
+    assert r.json()["moments"][1]["officials"] == [
+        {"name": "Jim Testrell", "role": "Mayor"}, {"name": "Ana B. Sample", "role": "Council member"},
+        {"name": None, "role": "Council member"},
+    ]  # fmt: skip
+    assert "Lunch" not in r.text and "Testrel " not in r.text
+    # Somebody is named, so the town's roster isn't offered in their place.
+    assert r.json()["roster"] == []
 
 
-def test_the_roster_stands_in_only_when_no_clip_names_an_official(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        # A resident is never the official who shares the surname, and an office with another title isn't either.
+        ("testrell_resident", []),
+        ("mrs_testrell", []),
+        ("jim_testrell_resident", []),
+        ("jim_testrell_testville", []),
+        ("testrell_police_chief", [(None, "Police chief")]),
+        ("testrell_council_member", [(None, "Council member")]),
+        # One surname, one mayor.
+        ("testrell_mayor", [("Jim Testrell", "Mayor")]),
+        # Two members share this surname.
+        ("sample_council_member", [(None, "Council member")]),
+        ("leo_sample_council_member", [("Leo Sample", "Council member")]),
+        # Not the office itself, staff, and a child.
+        ("sam_other_assistant_city_manager", []),
+        ("jim_testrell_former_mayor", []),
+        ("sam_other_staff", []),
+        ("student_mayor_jim_testrell", []),
+        # The office with no name at all.
+        ("mayor_testville", [(None, "Mayor")]),
+    ],
+)
+def test_who_the_record_names(slug, expected) -> None:
+    assert officials_on_record({"dominant_view": {"held_by": [slug]}}, None, "Testville", ROSTER) == expected
+
+
+def test_a_record_with_no_views_or_odd_ones_names_no_one() -> None:
+    for views, speakers in ((None, None), ([], "x"), ({"dominant_view": None, "counter_views": "x"}, None)):
+        assert officials_on_record(views, speakers, "Testville", ROSTER) == []
+    assert office_of("") is None
+    assert officials_on_record(None, ["jim_testrell_mayor", "jim_testrell_mayor"], None, ROSTER) == [("Jim Testrell", "Mayor")]
+
+
+def test_the_roster_stands_in_when_no_clip_has_a_confirmed_name(monkeypatch) -> None:
     roster = [{"full_name": "Di Today", "title": "Mayor"}, {"full_name": "Di Today", "title": "Councilor"}, {"full_name": "Ed Today", "title": "Councilor"}]
-    body = _get(monkeypatch, _Conn(meeting=[_row()], roster=roster), "meetings/7").json()
+    body = _get(monkeypatch, _Conn(meeting=[_row(competing_views=_views("and_snake_mayor"))], roster=roster), "meetings/7").json()
+    assert body["moments"][0]["officials"] == [{"name": None, "role": "Mayor"}]
     assert body["roster"] == [{"name": "Di Today", "role": "Mayor"}, {"name": "Ed Today", "role": "Councilor"}]
 
 

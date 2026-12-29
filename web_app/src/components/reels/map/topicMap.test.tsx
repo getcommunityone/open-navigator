@@ -83,17 +83,26 @@ it('frames the street map with a title and a key, and lists an address it can’
   expect(html.slice(html.indexOf('Named, but not on the map'))).toContain('9 Far Rd')
 })
 
-it('shows named officials as roles with their moments, never as votes', () => {
-  const html = wrap(<OfficialsTab data={{ ...data, moments: [m('a', 10, { officials: [{ name: 'Ann Test', role: 'Mayor' }] })] }} town="Testville" {...row} />)
+it('lists officials by office, names a person only when the town’s list has them, and never shows votes', () => {
+  const officials = [{ name: 'Ann Test', role: 'Mayor' }, { name: null, role: 'Council member' }]
+  const html = wrap(<OfficialsTab data={{ ...data, moments: [m('a', 10, { officials })] }} town="Testville" {...row} />)
   expect(html).toContain('Ann Test')
+  expect(html).toContain('aria-label="Decisions that name the office: Council member"')
+  expect(html).toContain('only when our list of Testville’s officials has them')
   expect(html).toContain('not how anyone voted')
-  expect(html).toContain('it can mishear one')
+  expect(html).not.toContain('named in these clips')
 })
 
-it('labels the roster as today’s officials when no clip names one, and says when we have none', () => {
-  const roster = wrap(<OfficialsTab data={{ ...data, roster: [{ name: 'Bo Test', role: 'Councilmember' }] }} town="Testville" {...row} />)
-  expect(roster).toContain('Testville’s officials today')
-  expect(roster).toContain('they may not have been at this meeting')
+it('labels the roster as today’s officials, and says so when nothing could be confirmed', () => {
+  const roster = [{ name: 'Bo Test', role: 'Councilmember' }]
+  const alone = wrap(<OfficialsTab data={{ ...data, roster }} town="Testville" {...row} />)
+  expect(alone).toContain('Testville’s officials today')
+  expect(alone).toContain('They may not have been at this meeting')
+  expect(alone).toContain('couldn’t confirm which officials took part')
+  // Offices without a confirmed name come first, then the town's list.
+  const both = wrap(<OfficialsTab data={{ ...data, roster, moments: [m('a', 10, { officials: [{ name: null, role: 'Mayor' }] })] }} town="Testville" {...row} />)
+  expect(both.indexOf('Officials the record names')).toBeLessThan(both.indexOf('officials today'))
+  expect(both).not.toContain('couldn’t confirm')
   expect(wrap(<OfficialsTab data={data} town="Testville" {...row} />)).toContain('we have no list of Testville’s officials yet')
 })
 
