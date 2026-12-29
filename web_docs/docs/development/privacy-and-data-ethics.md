@@ -327,7 +327,7 @@ in served data stay "First L." unless the person claims their comment and choose
   service in an obituary is held.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
-  and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
+  and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed
   without the address it is about. If a
   reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
   people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it

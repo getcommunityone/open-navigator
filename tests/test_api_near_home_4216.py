@@ -29,6 +29,7 @@ MATCH = {
     "Incorporated Places": [{"GEOID": "9900100", "NAME": "Testville city", "FUNCSTAT": "A"}],
     "Counties": [{"GEOID": "99001", "NAME": "Test County", "FUNCSTAT": "A"}],
     "Census Block Groups": [{"GEOID": "990010001001"}],
+    "2020 Census Blocks": [{"GEOID": "990010001001053"}],
 }
 
 
@@ -100,6 +101,7 @@ def test_a_point_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> Non
     assert r.headers["cache-control"] == "no-store"
     assert body["matched"] and body["scope"] == "mile" and body["radius_miles"] == 1.0
     assert body["block_group_geoid"] == "990010001001"
+    assert body["block_geoid"] == "990010001001053" and body["tract_geoid"] == "99001000100"  # #5562
     assert body["governing"]["jurisdiction_id"] == "testville_9900100" and body["county"]["name"] == "Test County"
     assert body["counts"] == {"decision": 1, "data_center": 0, "health": 9, "food": 0, "shelter": 0, "jobs": 0}
     assert [(i["kind"], i["id"], i["distance_miles"]) for i in body["items"]] == [("decision", "d1", 0.2), ("health", "c1", 0.2)]
@@ -132,7 +134,7 @@ def test_the_point_reaches_no_log_span_or_error(monkeypatch, caplog) -> None:
     assert r.status_code == 200 and seen == [(str(LAT), str(LON))]
     said = " ".join([*lines, *(rec.getMessage() for rec in caplog.records), *(s.to_json() for s in spans.get_finished_spans())])
     assert "near home: health could not be read" in said and "near_home.scope" in said
-    for secret in (str(LAT), str(LON), "990010001001"):
+    for secret in (str(LAT), str(LON), "990010001001", "99001000100"):
         assert secret not in said
 
 
@@ -154,6 +156,7 @@ def test_a_zip_is_never_called_within_a_mile(monkeypatch) -> None:
     body = ask(monkeypatch, conn, body={"zip": "99999"}).json()
     assert body["matched"] and body["scope"] == "zip" and body["radius_miles"] is None
     assert body["items"][0]["distance_miles"] is None and "decision" not in body["counts"]
+    assert body["block_geoid"] is None and body["tract_geoid"] is None
     assert all(args == ("99999",) for _, args in conn.calls)
 
 

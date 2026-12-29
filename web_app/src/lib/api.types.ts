@@ -16640,6 +16640,11 @@ export interface components {
         /** NearHome */
         NearHome: {
             /**
+             * Block Geoid
+             * @description The reader's Census block (15 digits), for this one answer. Never saved.
+             */
+            block_geoid?: string | null;
+            /**
              * Block Group Geoid
              * @description The Census block group (12 digits): a few blocks, never the home.
              */
@@ -16674,6 +16679,11 @@ export interface components {
              * @enum {string}
              */
             scope: "mile" | "zip" | "neighborhood";
+            /**
+             * Tract Geoid
+             * @description The Census tract of that block (its first 11 digits).
+             */
+            tract_geoid?: string | null;
             /**
              * Unavailable
              * @description Kinds that couldn't be read just now. Not the same as none.
