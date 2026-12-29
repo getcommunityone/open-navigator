@@ -8,6 +8,7 @@
     place_letters(name)      a place's name as letters only, without its type word: "St. Louis County" -> "stlouis",
                              so it can be looked for in an address (saint, mount and fort read as st, mt and ft).
     link_label(text)         a link's words: lower case, "&" as "and", without "(opens in a new tab)".
+    link_name(text)          a link's words as a reader sees them, without "(opens in a new tab)", arrows and icons.
     without_tracking(url)    the address without the parts that follow a person or a visit (a mailing's code for one
                              inbox, an ad click, a session or bot-check number) and without a "name@" before the host.
                              Every other part stays as it was.
@@ -43,11 +44,22 @@ replace(replace(replace(
 {% macro link_label(text) -%}
 btrim(regexp_replace(
     regexp_replace(
-        replace(lower(coalesce({{ text }}, '')), '&', ' and '),
+        replace(replace(lower(coalesce({{ text }}, '')), '&', ' and '), '_', ' '),
         '\(?\m(link )?opens? (in|a|external)\M.*$|\(external[^)]*\)?', ' ', 'g'
     ),
     '[^a-z0-9]+', ' ', 'g'
 ))
+{%- endmacro %}
+
+
+{% macro link_name(text) -%}
+nullif(regexp_replace(
+    regexp_replace(
+        {{ text }},
+        '\s*\(?\m(link )?opens?[ _](in|a|external)(\M|_).*$|\s*\((external|exit)[^)]*\)', '', 'gi'
+    ),
+    '^[^[:alnum:]]+|[^[:alnum:])]+$', '', 'g'
+), '')
 {%- endmacro %}
 
 

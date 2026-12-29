@@ -3,8 +3,9 @@
 /*
 intermediate.int_public_service_link__found (#5588): the best link our survey found for each (government, service).
 Grain: one row per (jurisdiction_id, service). No link is guessed: every row is a link that was on the government's own
-page (found_on) on the day we read it, without the parts that follow a person or a visit (a mailing's code for one inbox,
-an ad click, a session number).
+page (found_on) on the day we read it. Two parts of an address are cut. One follows a person or a visit (a mailing's code
+for one inbox, an ad click, a session number). The other is Municode's pointer to one chapter (nodeId): the link says
+"Municipal Code", so it opens at the front of that same code, not at the chapter on animals.
 
 A link is kept only when it leads to
   - the government's own website; or
@@ -12,8 +13,10 @@ A link is kept only when it leads to
     no state (American Legal, municipal.codes, Municipal Code Online) or only a number (ecode360), the page the link
     was on must also be the government's own.
 Best first, for local_code: the publisher's front page for the place, a page inside it that the link calls the code, a
-page on the government's own site that the link calls the code. For the other services the shortest label is the most
-general page ("Permits" before "Building Permits"); page_links.py has already left out the special ones.
+page on the government's own site that the link calls the code, a page there that the link calls ordinances and the
+address calls the code. A publisher's other books (zoning, development, meeting papers, laws not yet in the code) are
+left out. For the other services the shortest label is the most general page ("Permits" before "Building Permits");
+page_links.py has already left out the special ones.
 A village and a town of the same name often share a website in our records. When two governments get the same address,
 the city or town keeps it over the county, and two cities or towns both lose it: we can't tell whose it is.
 */
@@ -131,15 +134,25 @@ address as (
             when url_host = 'mtas.tennessee.edu'
                 then path ~ '^/code/municipal-code-[a-z-]+$'
             when url_host = 'library.municode.com'
-                then path ~* '^/[a-z]{2}/[^/]+(/codes/[^/]+)?$' and path !~* 'zoning|land_|parking' and query = ''
+                then path ~* '^/[a-z]{2}/[^/]+(/codes/[^/]+)?$' and query = ''
             when url_host = 'codepublishing.com'
                 then path ~* '^/[a-z]{2}/[^/]+$' and query = ''
             when url_host = 'codelibrary.amlegal.com'
                 then path ~ '^/codes/[^/]+(/latest(/overview|/[^/]+/0-0-0-1)?)?$' and path !~ '_(min|zon|res|pol)'
             when url_host = 'ecode360.com'
-                then path ~ '^/[A-Za-z]{2}[0-9]{4}(/home)?$' and query in ('', 'needHash=true')
+                then path ~ '^/[A-Za-z]{2}[0-9]{4}(/home|/index)?$'
             else false
-        end                                                                 as is_front_page
+        end                                                                 as is_front_page,
+        -- one of the publisher's other books: zoning, a development code, a charter alone, meeting papers ("munidocs"),
+        -- laws passed but not yet in the code ("ordinances", eCode360's "laws")
+        case url_host
+            when 'library.municode.com'
+                then path !~* '^/[a-z]{2}/[^/]+(/codes(/[^/]+)?|/code_of_ordinances)?$'
+                     or path ~* '/codes/(?!compilation)[^/]*(zoning|land_|development|subdivision|parking|building|design|charter$)'
+            when 'ecode360.com'
+                then path !~ '^/([0-9]+|[A-Za-z]{2}[0-9]{4}(/home|/index)?)$'
+            else false
+        end                                                                 as is_another_book
     from own
 ),
 
@@ -147,6 +160,7 @@ checked as (
     select
         address.*,
         case
+            when is_another_book then false
             when url_host = 'ecode360.com'
                 -- XX1234: two letters of the place's name and a number; a number alone is a page inside a code
                 then page_is_own
@@ -161,10 +175,15 @@ checked as (
                  and (jurisdiction_type = 'county' or address_place !~* 'county|parish' or address_place ~* 'city'
                       or full_letters ~ 'county|parish')
         end                                                                 as names_the_place,
-        page_is_own and coalesce({{ host_is_on('url_host', 'found_on_host') }}, false)  as is_own_site,
-        -- every word is one a code's front page uses, and one of them says code or ordinances
-        label_rest ~ '^((a|the|our|of|and|s|view|read|see|online|current|official|search|browse|city|town|village|borough|township|county|parish|municipal|charter|codified|revised|general|codes?|codebook|book|ordinances?|laws|library|ecode|ecode360|municode)( |$))+$'
-            and label_rest ~ '\m(codes?|codebook|codified|ordinances?|ecode|ecode360|municode)\M'      as label_is_code
+        -- not a page there that only passes the reader on to another address ("intermediate.asp?link=https://...")
+        -- nor an address our survey put together wrong until December 2026, the same folders twice ("/hall/hall/code.php")
+        page_is_own and coalesce({{ host_is_on('url_host', 'found_on_host') }}, false)
+            and query !~* 'https?(:|%3a)' and path !~ '^(/.+)\1/'           as is_own_site,
+        -- every word is one a code's front page uses, and one of them says code or ordinances; "read the ordinance" is
+        -- one law
+        label_rest ~ '^((a|the|our|of|and|s|view|read|see|online|current|official|search|browse|city|town|village|borough|township|county|parish|municipal|muni|charter|codified|revised|general|codes?|codebook|book|ordinances?|laws|library|ecode|ecode360|municode)( |$))+$'
+            and label_rest ~ '\m(codes?|codebook|codified|ordinances?|ecode|ecode360|municode)\M'
+            and label_rest !~ '^((a|the|our|view|read|see) )+ordinance$'    as label_is_code
     from address
 ),
 
@@ -175,12 +194,20 @@ ranked as (
             when service <> 'local_code' then case when is_own_site then 1 end
             when names_the_place and is_front_page then 1
             when names_the_place and label_is_code then 2
-            -- an own page must say whose code it is, not only "Code" (often code enforcement)
+            -- an own page must say whose code it is, not only "Code" (often code enforcement). /2026/03/ is a dated post;
+            -- /2001/ alone is a page number.
             when is_own_site and label_is_code
-                 and label ~ '\m(codes?|codebook|codified)\M'
-                 and label ~ '\m(ordinances?|municipal|city|town|village|borough|township|county|parish|codified|revised|charter|book)\M'
-                 and path !~* 'enforce|ethic|epay|under-construction|/news|calendar|agenda|minutes|update|amend|zoning|/(19|20)[0-9]{2}/' then 3
-        end                                                                 as fit
+                 and path !~* 'enforce|ethic|epay|under-construction|/news|calendar|agenda|minutes|update|amend|zoning|/(19|20)[0-9]{2}/[0-9]{1,2}/'
+                then case
+                    when label ~ '\m(codes?|codebook|codified)\M'
+                         and label ~ '\m(ordinances?|municipal|city|town|village|borough|township|county|parish|codified|revised|charter|book)\M' then 3
+                    -- "Ordinances" -> /147/Code-of-Ordinances
+                    when path ~* 'codes?[-_]?of[-_]?ordinance|(municipal|city|town|village|county|borough|township)[-_]?codes?([-_/.]|$)' then 4
+                end
+        end                                                                 as fit,
+        -- without Municode's pointer to one chapter, so the link opens at the front of the code
+        case when url_host = 'library.municode.com' then split_part(url, '?', 1) else url end           as portal_url,
+        case when url_host = 'library.municode.com' then '' else query end                              as portal_query
     from checked
 ),
 
@@ -191,7 +218,7 @@ best as (
     order by
         jurisdiction_id, service, fit, label_is_code desc,
         case when service <> 'local_code' then array_length(string_to_array(label, ' '), 1) end,
-        length(url), url
+        length(portal_url), portal_url, url
 ),
 
 claimed as (
@@ -200,15 +227,15 @@ claimed as (
         count(*) filter (where jurisdiction_type <> 'county') over same_address     as cities_and_towns,
         count(*) over same_address                                                  as governments
     from best
-    window same_address as (partition by service, url_host, lower(path), query)
+    window same_address as (partition by service, url_host, lower(path), portal_query)
 )
 
 select
     jurisdiction_id::text                                                   as jurisdiction_id,
     service::text                                                           as service,
     -- the link's own label, when it says what the page is ("Municipal Code"); null for "here" or a bare address
-    case when service <> 'local_code' or label_is_code then link_text end::text as service_name,
-    url::text                                                               as portal_url,
+    case when service <> 'local_code' or label_is_code then {{ link_name('link_text') }} end::text as service_name,
+    portal_url::text                                                        as portal_url,
     found_on::text                                                          as source_url,
     read_date::date                                                         as checked_date,
     state_code::text                                                        as state_code

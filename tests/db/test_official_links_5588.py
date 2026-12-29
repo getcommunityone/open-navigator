@@ -132,7 +132,7 @@ def test_a_look_alike_host_is_not_kept(cur, url):
     ("https://ecode360.com/OT1234", "Municipal Code"),
     (SITE + "code", "Code"),  # often code enforcement
     (SITE + "code-enforcement/code", "Municipal Code"),
-    (SITE + "2026/03/04/code-amendments", "Municipal Code"),
+    (SITE + "2026/03/04/municipal-code", "Municipal Code"),
 ])
 def test_another_places_code_or_an_unclear_page_is_not_kept(cur, url, text):
     _link(cur, url, text)
@@ -143,6 +143,51 @@ def test_another_places_code_or_an_unclear_page_is_not_kept(cur, url, text):
 def test_a_link_from_a_page_that_is_not_the_governments_is_not_kept(cur):
     _link(cur, "https://ecode360.com/TE1234", on="https://chamber.example.net/")
     assert _found(cur) == {}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("url", [
+    "https://library.municode.com/zz/testville/munidocs/munidocs?nodeId=agendas",  # meeting papers
+    "https://library.municode.com/zz/testville/ordinances/code_of_ordinances",  # laws not yet in the code
+    "https://library.municode.com/zz/testville/codes/zoning,_partition_and_subdivision_ordinance",
+    "https://library.municode.com/zz/testville/codes/unified_development_code",
+    "https://library.municode.com/zz/testville/codes/charter",
+    "https://ecode360.com/TE1234/laws",
+])
+def test_another_book_at_the_publisher_is_not_the_code(cur, url):
+    _link(cur, url, "City Ordinances")
+    assert _found(cur) == {}
+
+
+@pytest.mark.db
+def test_a_place_with_land_in_its_name_keeps_its_code(cur):
+    """"land_" once meant a land development code, and Highland Park lost its own."""
+    _places(cur, ("highland_park_1", "Highland Park", "city", "ZZ", "https://highlandpark.gov/"))
+    url = "https://library.municode.com/zz/highland_park/codes/code_of_ordinances"
+    _link(cur, url, "here", jid="highland_park_1", on="https://highlandpark.gov/")
+    assert _found(cur) == {("highland_park_1", "local_code"): url}
+
+
+@pytest.mark.db
+def test_a_municode_link_to_a_chapter_opens_at_the_front_of_the_code(cur):
+    _link(cur, MUNICODE + "?nodeId=COOR_CH6AN", "Municipal Code")
+    assert _row(cur) == ("Municipal Code", MUNICODE, SITE)
+
+
+@pytest.mark.db
+def test_a_link_to_one_law_is_not_the_code(cur):
+    _link(cur, MUNICODE + "?nodeId=CH2AD_DIV16", "read the ordinance")
+    _link(cur, MUNICODE + "?nodeId=CH9NOISE", "Noise rules")
+    assert _found(cur) == {}
+
+
+@pytest.mark.db
+def test_the_front_page_wins_over_a_section(cur):
+    section = "https://ecode360.com/12345678"
+    _link(cur, section, "Code of Ordinances")
+    assert _found(cur)["testville_1", "local_code"] == section  # still the place's own code, when it is all we have
+    _link(cur, "https://ecode360.com/TE1234", "here")
+    assert _found(cur)["testville_1", "local_code"] == "https://ecode360.com/TE1234"
 
 
 @pytest.mark.db
@@ -162,12 +207,43 @@ def test_what_follows_a_person_or_a_visit_is_cut_from_the_address(cur, read, ser
 
 
 @pytest.mark.db
-def test_the_front_page_wins_over_a_section(cur):
-    section = MUNICODE + "?nodeId=CH7BU"
-    _link(cur, section, "Code of Ordinances")
-    assert _found(cur)["testville_1", "local_code"] == section  # still the place's own code, when it is all we have
-    _link(cur, MUNICODE, "here")
-    assert _found(cur)["testville_1", "local_code"] == MUNICODE
+def test_a_page_that_passes_the_reader_on_elsewhere_is_not_kept(cur):
+    _link(cur, SITE + "intermediate.asp?link=https://example.net/testville/code")
+    assert _found(cur) == {}
+
+
+@pytest.mark.db
+def test_an_address_our_survey_put_together_wrong_is_not_kept(cur):
+    _link(cur, SITE + "hall/clerk/hall/clerk/city_code.php", on=SITE + "hall/clerk/agendas.php")
+    assert _found(cur) == {}
+    _link(cur, SITE + "codes/codes", on=SITE)  # a page may have its folder's name
+    assert _found(cur)["testville_1", "local_code"] == SITE + "codes/codes"
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("path,text,kept", [
+    ("2001/City-Charter-Code-of-Ordinances", "City Charter & Code of Ordinances", True),  # a page number, not a year
+    ("147/Code-of-Ordinances", "Ordinances", True),  # the address says it is the code
+    ("147/Ordinances", "Ordinances", False),  # may be a list of new laws
+    ("code-enforcement/city-code", "Ordinances", False),
+])
+def test_an_own_page_counts_when_its_label_or_its_address_says_it_is_the_code(cur, path, text, kept):
+    _link(cur, SITE + path, text)
+    assert (_found(cur) == {("testville_1", "local_code"): SITE + path}) is kept
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("text,name", [
+    ("Municipal Code (opens in a new tab)", "Municipal Code"),
+    ("\u00a7 Village Code \u2192", "Village Code"),
+    ("Code of Ordinances (Municode)", "Code of Ordinances (Municode)"),
+    ("Municipal Code open_in_new", "Municipal Code"),
+    ("Charter/Muni Code", "Charter/Muni Code"),
+    ("here", None),
+])
+def test_the_name_is_the_links_own_words_without_arrows(cur, text, name):
+    _link(cur, MUNICODE, text)
+    assert _row(cur)[0] == name
 
 
 @pytest.mark.db
