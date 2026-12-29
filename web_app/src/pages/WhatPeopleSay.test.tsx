@@ -70,7 +70,7 @@ const part = (html: string, id: string) => {
   expect(from, id).toBeGreaterThan(-1)
   return html.slice(from)
 }
-const text = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
+const text = (html: string) => html.split(/<[^>]*>/).join('').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
 
 describe('/what-people-say (#5567)', () => {
   const html = draw(all)
