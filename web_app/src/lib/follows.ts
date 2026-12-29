@@ -22,7 +22,7 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import api from './api'
 import { emailPrefsKey, fetchEmailPrefs, type EmailPrefs } from './emailPrefs'
-import { showNotice, type NoticeContent } from './notice'
+import { clearNotice, showNotice, type NoticeContent } from './notice'
 import { siteAlertsKey } from './siteAlerts'
 import { track, type FollowKind } from './analytics'
 import { SUBSCRIPTIONS_PATH } from '../utils/headerPlace'
@@ -405,6 +405,7 @@ export function useFollowNotify(
       qc.invalidateQueries({ queryKey: ['follows', 'list'] })
       qc.invalidateQueries({ queryKey: siteAlertsKey }) // what the reader is alerted to changed (#4295)
       reportNotify(state)
+      clearNotice() // "Its weekly email is on" would now be untrue (#5593)
     },
   })
   // With the page's own value (Settings' list): this switch's own click wins, then that value, which is refetched after every
@@ -446,6 +447,7 @@ export function useSubscribeWeekly(jurisdictionId: string, name?: string | null)
       reportSubscribe(follow)
       if (notify) reportNotify(notify)
       if (follow.created) void sayFollowed(qc, { type: 'place', id: jurisdictionId, name }, follow)
+      else clearNotice() // "Its weekly email is off" would now be untrue
     },
   })
 }

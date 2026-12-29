@@ -1,6 +1,8 @@
 // Follow and unfollow, the message each shows, and its Undo (#5593). The server here is a stand-in that keeps follows the way
 // `api/routes/follows.py` does: a new follow starts with its email on. Every town and topic is made up for the test.
-import { QueryClient } from '@tanstack/react-query'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const server = vi.hoisted(() => ({ follows: new Map<string, boolean>(), allOff: false, down: new Set<string>(), lost: new Set<string>(), sent: [] as string[] }))
@@ -52,7 +54,7 @@ vi.mock('./api', () => {
   }
 })
 
-import { followKeys, pressFollow, pressUnfollow, type FollowTarget } from './follows'
+import { followKeys, pressFollow, pressUnfollow, useFollowNotify, useSubscribeWeekly, type FollowTarget } from './follows'
 import { clearNotice, currentNotice, undoNotice } from './notice'
 
 const town: FollowTarget = { type: 'place', id: 'testville_1', name: 'Testville', stateCode: 'AL' }
@@ -118,6 +120,32 @@ describe('Follow', () => {
     server.down.add('POST')
     await expect(pressFollow(qc, town)).rejects.toThrow()
     expect(ga.events).toHaveLength(2)
+  })
+})
+
+describe('the message never says something about the email that the reader has just changed', () => {
+  /** What a hook gives a component, to press. */
+  const hook = <T,>(use: () => T): T => {
+    let given: T | undefined
+    const Reader = () => ((given = use()), null)
+    renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Reader)))
+    return given!
+  }
+
+  it('“is on” goes when they turn it off at the switch', async () => {
+    await pressFollow(qc, town)
+    hook(() => useFollowNotify('place', town.id, { enabled: true })).set(false)
+    await vi.waitFor(() => expect(currentNotice()).toBeNull())
+    expect(server.follows.get(TOWN)).toBe(false)
+  })
+
+  it('“is off” goes when they turn it on', async () => {
+    server.follows.set(TOWN, false)
+    await pressFollow(qc, town)
+    expect(said()).toContain('is off')
+    hook(() => useSubscribeWeekly(town.id, town.name)).mutate()
+    await vi.waitFor(() => expect(currentNotice()).toBeNull())
+    expect(server.follows.get(TOWN)).toBe(true)
   })
 })
 
