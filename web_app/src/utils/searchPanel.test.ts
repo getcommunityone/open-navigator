@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { searchPanel } from './searchPanel'
+import { optionKey, searchPanel, stepOption, type PanelOption } from './searchPanel'
 
 const questions = [
   { question_id: 'a', canonical_text: 'Should we allow short-term rentals?', discussion_meeting_count: 5 },
@@ -30,5 +30,34 @@ describe('searchPanel', () => {
       ['Matches', ['Bike board']],
     ])
     expect(groups[1].options[0].words).toBe('bike lanes')
+  })
+
+  it('puts the matching towns first while typing, and none on an empty box (#5568)', () => {
+    const towns: PanelOption[] = [{ label: 'Testville, AL', icon: 'town', url: '/jurisdiction/testville_01' }]
+    expect(labels(searchPanel({ query: 'testv', recent, questions, towns }))).toEqual([
+      ['Towns', ['Testville, AL']],
+      [undefined, ['Search all results for “testv”']],
+    ])
+    expect(labels(searchPanel({ query: 'testv', recent, questions, towns: [] }))[0][0]).toBeUndefined()
+    expect(labels(searchPanel({ query: '', recent, questions, towns })).map(([title]) => title)).not.toContain('Towns')
+  })
+})
+
+describe('the highlighted suggestion (#5568)', () => {
+  const words: PanelOption = { label: 'Search all results for “testv”', icon: 'search', words: 'testv' }
+  const town: PanelOption = { label: 'Testville, AL', icon: 'town', url: '/jurisdiction/testville_01' }
+
+  it('goes down and up, round the ends', () => {
+    const list = [town, words]
+    expect(stepOption(list, null, 1)).toBe(optionKey(town))
+    expect(stepOption(list, null, -1)).toBe(optionKey(words))
+    expect(stepOption(list, optionKey(town), 1)).toBe(optionKey(words))
+    expect(stepOption(list, optionKey(words), 1)).toBe(optionKey(town))
+    expect(stepOption([], null, 1)).toBeNull()
+  })
+
+  it('stays on what was highlighted when the towns arrive on top', () => {
+    const active = stepOption([words], null, 1)
+    expect([town, words].findIndex((o) => optionKey(o) === active)).toBe(1)
   })
 })

@@ -1,11 +1,12 @@
 // What a search box offers as the reader types, for the header's box and the search page's (one source, so they agree).
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { PREVIEW_TYPES } from '../lib/searchTabCounts'
 import { TOWN_LEFT_OUT } from '../utils/searchSection'
 import { expandStateName } from '../utils/formatters'
-import { searchPanel, type PanelQuestion, type PanelResult } from '../utils/searchPanel'
+import { searchPanel, type PanelOption, type PanelQuestion, type PanelResult } from '../utils/searchPanel'
+import { fetchTowns, mayNameTown } from '../utils/townSuggestions'
 import type { Recent } from '../utils/recentSearches'
 
 const WAIT_MS = 300
@@ -14,6 +15,12 @@ export interface SuggestionScope {
   stateCode?: string
   city?: string
   countyFips?: string
+}
+
+/** The towns to keep on screen while the next ones load: those whose name still starts with what is typed. */
+export function stillMatching(towns: PanelOption[] | undefined, typed: string): PanelOption[] {
+  const words = typed.trim().toLowerCase()
+  return (towns ?? []).filter((t) => t.label.toLowerCase().startsWith(words))
 }
 
 export function useSearchSuggestions({ query, open, scope, recent, fullText = false, types }: {
@@ -25,6 +32,7 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
   /** One type the reader chose; without it the preview asks for its usual four. */
   types?: readonly string[]
 }) {
+  const onlyTowns = types?.length === 1 && types[0] === 'jurisdictions'
   const { stateCode, city, countyFips } = scope
   const [debounced, setDebounced] = useState(query)
   useEffect(() => {
@@ -48,8 +56,18 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
       if (fullText) params.full_text = 'true'
       return (await api.get('/search/', { params })).data
     },
-    enabled: open && debounced.trim().length >= 2,
+    // Towns have their own list below.
+    enabled: open && debounced.trim().length >= 2 && !onlyTowns,
     staleTime: 5000,
+  })
+  // Towns are looked for everywhere, whatever place the reader is in: typing a town's name is how they get to it (#5568).
+  const townsAsked = open && (!types || onlyTowns) && mayNameTown(debounced)
+  const towns = useQuery<PanelOption[]>({
+    queryKey: ['search-towns', debounced.trim().toLowerCase()],
+    queryFn: () => fetchTowns(debounced),
+    enabled: townsAsked,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   })
   const all = useQuery<PanelQuestion[]>({
     queryKey: ['search-start-questions'],
@@ -72,13 +90,19 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
     enabled: open && Boolean(stateCode),
   })
 
-  const loading = query.trim().length >= 2 && (query !== debounced || preview.isFetching)
-  const results = loading ? undefined : preview.data?.results
+  const typing = query.trim().length >= 2
+  const loading = typing && (query !== debounced || preview.isFetching || (townsAsked && towns.isFetching))
+  const townsReady = query === debounced && !towns.isPlaceholderData
+  const offered = useMemo(
+    () => (!typing || !townsAsked ? undefined : townsReady ? towns.data : stillMatching(towns.data, query)),
+    [typing, townsAsked, townsReady, towns.data, query],
+  )
+  const results = query !== debounced || preview.isFetching ? undefined : preview.data?.results
   const top = stateCode ? (inState.data ?? []) : all.data
   const where = stateCode ? expandStateName(stateCode) || stateCode : 'National'
   const panel = useMemo(
-    () => searchPanel({ query, recent, questions: all.data ?? [], top, where, results }),
-    [query, recent, all.data, top, where, results],
+    () => searchPanel({ query, recent, questions: all.data ?? [], top, where, results, towns: offered }),
+    [query, recent, all.data, top, where, results, offered],
   )
   return { panel, loading }
 }

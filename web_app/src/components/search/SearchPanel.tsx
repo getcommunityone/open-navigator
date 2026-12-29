@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
-import { ClockIcon, DocumentTextIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { useEffect, type ReactNode } from 'react'
+import { ClockIcon, DocumentTextIcon, MagnifyingGlassIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import type { PanelGroup, PanelOption } from '../../utils/searchPanel'
 
-const ICONS = { recent: ClockIcon, search: MagnifyingGlassIcon, result: DocumentTextIcon, visit: DocumentTextIcon }
+const ICONS = { recent: ClockIcon, search: MagnifyingGlassIcon, result: DocumentTextIcon, visit: DocumentTextIcon, town: MapPinIcon }
 
 const initials = (label: string) =>
   label.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
@@ -17,6 +17,10 @@ export default function SearchPanel({ groups, active, loading, onPick, onClear, 
   onPick: (option: PanelOption) => void
   onClear: () => void
 }) {
+  // The highlighted row stays in view when the list is longer than the drop-down.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(`search-preview-opt-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
   let next = 0
   return (
     <div
@@ -59,13 +63,14 @@ export default function SearchPanel({ groups, active, loading, onPick, onClear, 
                   <span className="line-clamp-2 text-center text-xs font-medium text-gray-900">{option.label}</span>
                 </button>
               ) : (
-                <button key={index} {...shared} className={`flex min-h-[44px] w-full items-center gap-3 px-4 py-1.5 text-left ${lit}`}>
+                <button key={index} {...shared} data-testid={option.icon === 'town' ? 'search-suggest-town' : undefined} className={`flex min-h-[44px] w-full items-center gap-3 px-4 py-1.5 text-left ${lit}`}>
                   <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-gray-500" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-gray-900">{option.label}</span>
                     {option.detail && <span className="block truncate text-xs text-gray-600">{option.detail}</span>}
                   </span>
-                  {option.kind && <span className="shrink-0 text-xs text-gray-500">{option.kind}</span>}
+                  {/* Under the Towns heading its own line already says city, town or county. */}
+                  {option.kind && option.icon !== 'town' && <span className="shrink-0 text-xs text-gray-500">{option.kind}</span>}
                 </button>
               )
             })}

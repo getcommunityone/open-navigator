@@ -18,3 +18,33 @@ export function grouped<T>(items: readonly T[], typeOf: (item: T) => string): { 
     items: g.types.flatMap((t) => items.filter((i) => typeOf(i) === t)),
   })).filter((g) => g.items.length > 0)
 }
+
+/**
+ * The kinds of result in the order the All view and the tabs show them (#5568): what people search for most first, long
+ * reference lists last.
+ */
+export const ALL_ORDER: readonly string[] = [
+  'decisions', 'meetings', 'topics', 'leaders', 'jurisdictions', 'documents', 'meeting_documents', 'bills', 'legislation', 'news',
+  'events', 'public_help', 'organizations', 'questions', 'newsletters', 'grants', 'grant_opportunities', 'causes', 'persons',
+]
+
+export function inAllOrder<T>(items: readonly T[], typeOf: (item: T) => string): T[] {
+  const at = (item: T) => {
+    const i = ALL_ORDER.indexOf(typeOf(item))
+    return i < 0 ? ALL_ORDER.length : i
+  }
+  return [...items].sort((a, b) => at(a) - at(b))
+}
+
+const plain = (name: string) => name.toLowerCase().replace(/-/g, ' ').replace(/[.,']/g, '').trim()
+
+/** Whether the words are the place's whole name, its nickname or a ZIP in it, so it leads the results. */
+export function namesAPlace(
+  place: { title: string; metadata?: Record<string, unknown> | null } | undefined,
+  query: string,
+): boolean {
+  if (!place) return false
+  if (place.metadata?.zip_code) return true
+  const words = plain(query)
+  return words !== '' && [place.title, place.metadata?.nickname].some((n) => typeof n === 'string' && plain(n) === words)
+}

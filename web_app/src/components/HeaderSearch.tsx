@@ -10,7 +10,7 @@ import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
 import { typedZip } from '../utils/findMyTown'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
-import type { PanelOption } from '../utils/searchPanel'
+import { optionKey, stepOption, type PanelOption } from '../utils/searchPanel'
 import type { SearchPlace } from '../utils/searchSection'
 import SearchPanel from './search/SearchPanel'
 
@@ -70,7 +70,7 @@ export function startTopic(words: string, kind: LookingFor, topicId?: number): n
 
 /** The words in the box before the reader types, in the header. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const HEADER_SEARCH_WORDS = 'Search meetings, officials, events…'
+export const HEADER_SEARCH_WORDS = 'Search towns, meetings, officials…'
 
 export default function HeaderSearch({
   place,
@@ -95,7 +95,7 @@ export default function HeaderSearch({
   const box = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(-1)
+  const [highlighted, setHighlighted] = useState<string | null>(null)
   const [recent, setRecent] = useState(readRecent)
   const [kind, setKind] = useState<LookingFor>('all')
   const choice = LOOKING_FOR.find((o) => o.id === kind)
@@ -112,6 +112,7 @@ export default function HeaderSearch({
   // Before typing, the suggestions are the topic chips below; only what was searched before stays as rows.
   const groups = typing ? panel : panel.filter((g) => !g.title?.startsWith('Try searching'))
   const options = groups.flatMap((group) => group.options)
+  const active = options.findIndex((o) => optionKey(o) === highlighted)
   const expanded = open
   // The topics we have stories for, from our own catalogue; none until it loads.
   const suggested = live.slice(0, 5).map((s) => s.title)
@@ -119,7 +120,7 @@ export default function HeaderSearch({
 
   const close = () => {
     setOpen(false)
-    setActive(-1)
+    setHighlighted(null)
   }
   const searchFor = (words: string) => {
     const params = new URLSearchParams(words ? { q: words } : {})
@@ -129,7 +130,9 @@ export default function HeaderSearch({
       if (countyFips) params.set('county_fips', countyFips)
       else if (city) params.set('city', city)
     }
-    for (const [key, value] of Object.entries(choice?.params ?? {})) params.set(key, value)
+    // With words the chosen type is the list that opens, beside every other kind that matched (#5568); without words it is
+    // the only kind asked for.
+    for (const [key, value] of Object.entries(choice?.params ?? {})) params.set(words && key === 'types' ? 'tab' : key, value)
     const topic = startTopic(words, kind, topicId)
     if (topic) params.set('topic_id', String(topic))
     if (words) setRecent(addRecent({ label: words }))
@@ -187,7 +190,7 @@ export default function HeaderSearch({
         onChange={(e) => {
           setQuery(e.target.value)
           setOpen(true)
-          setActive(-1)
+          setHighlighted(null)
           onEdit?.()
         }}
         onFocus={() => setOpen(true)}
@@ -197,8 +200,7 @@ export default function HeaderSearch({
           if (e.key === 'Escape') return close()
           if (!expanded || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
           e.preventDefault()
-          const step = e.key === 'ArrowDown' ? 1 : -1
-          setActive((prev) => (prev < 0 && step < 0 ? options.length - 1 : (prev + step + options.length) % options.length))
+          setHighlighted(stepOption(options, highlighted, e.key === 'ArrowDown' ? 1 : -1))
         }}
       />
       <button type="submit" aria-label={variant === 'hero' ? undefined : 'Run search'}>
@@ -207,7 +209,8 @@ export default function HeaderSearch({
       {expanded && (
         <SearchPanel
           groups={groups}
-          header={
+          // Once the reader types, what matches comes first; the type stays in the drop-down beside the words.
+          header={!typing && (
             <div className="px-4 pb-3 pt-1">
               <div className="flex items-center justify-between">
                 <span className={heading}>Search by type</span>
@@ -229,7 +232,7 @@ export default function HeaderSearch({
                 ))}
               </div>
             </div>
-          }
+          )}
           footer={
             !typing && suggested.length > 0 && (
               <div className="border-t border-stone-200 px-4 pb-2 pt-3">
