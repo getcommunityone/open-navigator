@@ -4,82 +4,68 @@ branch: feat/5538-maps-page
 title: "feat(maps): the Maps page in the new design, with the places listed in order"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: 4d8a924b6708f7e12a7538daf98469fecd14b22a
-verdict: request-changes
+reviewer: claude
+head_sha: 739cf71c9d8285c85a14f7604f9116e0b4e393c9
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(maps): the Maps page in the new design, with the places listed in order
+# PR Review: the Maps page in the new design (#5538)
 
 ## Summary
 
-Automated review (#648) for PR #5539 on `feat/5538-maps-page`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Maps is rebuilt on the Claude prototype: labelled pickers at every width, the places listed in order beside the map, and one
+title, key and bar. An independent reviewer read it twice. The first reading found eleven faults, the second found four
+more and one half-done fix. All are fixed. The most serious were older faults that the list made visible: a town map
+marked "2024" mixed figures from 2022 and 2012, and ZIP code dollars were printed as percents.
 
-## Scope of Change
+## What the independent review found, and what changed
 
-- `pull_requests/assets/5539/computer.png`
-- `pull_requests/assets/5539/phone.png`
-- `web_app/src/components/CensusDrilldownStage.tsx`
-- `web_app/src/components/CensusMapLeftRail.tsx`
-- `web_app/src/components/CensusMapLegends.test.tsx`
-- `web_app/src/components/CensusMapLegends.tsx`
-- `web_app/src/components/CensusMetricBrowserPanel.tsx`
-- `web_app/src/components/DataExplorerLayout.tsx`
-- `web_app/src/components/KpiSparkline.tsx`
-- `web_app/src/components/explorer/CameraLocations.tsx`
-- `web_app/src/components/explorer/ExplorerMapLayout.tsx`
-- `web_app/src/components/explorer/MapKindSwitch.tsx`
-- `web_app/src/components/explorer/MapPickers.test.tsx`
-- `web_app/src/components/explorer/MapPickers.tsx`
-- `web_app/src/components/explorer/MapStatusBar.tsx`
-- `web_app/src/components/explorer/MeetingFigures.tsx`
-- `web_app/src/components/explorer/MeetingTopicView.test.tsx`
-- `web_app/src/components/explorer/MeetingTopicView.tsx`
-- `web_app/src/components/explorer/MeetingTopicsGroup.tsx`
-- `web_app/src/components/explorer/MeetingTrend.tsx`
-- `web_app/src/components/explorer/RankedPlaces.test.tsx`
-- `web_app/src/components/explorer/RankedPlaces.tsx`
-- `web_app/src/components/explorer/SmallScreenTopics.tsx`
-- `web_app/src/components/explorer/TopPlaces.tsx`
-- `web_app/src/pages/CensusDrilldownMapPage.source.test.ts`
-- `web_app/src/pages/CensusDrilldownMapPage.tsx`
-- `web_app/src/utils/censusDataDictionary.ts`
-- `web_app/src/utils/censusMapTransforms.ramp.test.ts`
-- `web_app/src/utils/censusMapTransforms.ts`
-- `web_app/src/utils/rankedPlaces.test.ts`
-- `web_app/src/utils/rankedPlaces.ts`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/top-navigation-decision.md`
-- `web_docs/docs/guides/site-navigation.md`
+| Found | Now |
+|---|---|
+| ZIP code dollars showed as percents when compared with the U.S. | ZIP codes go through the same three kinds of number as every other place |
+| Town maps mixed years: each town showed its own newest figure under the year picked | Every place shows one year we hold, and the title, list and card name it |
+| A town's rank was statewide, while the list showed one county | Both are ranked inside the county |
+| The card took inflation off by default, the list didn't | Both show the figure as published. "Real" is a choice |
+| A ZIP code picked in the list didn't change the card | It does, and it is left behind with the ZIP code view |
+| A link into a county opened with no card, and one into a state's towns with no list or key | All three are there |
+| Connecticut's planning regions and two Alaska areas have figures and no outline | They are listed, and the bar explains Connecticut. The second reading found that note in other states while outlines loaded; it is for Connecticut only |
+| Puerto Rico was in the State picker, and the map doesn't draw it | It is offered only when already open |
+| Two counties with one name ("Richmond") couldn't be told apart | Full names in the picker, list, card and on the map |
+| The key for meeting topics used another range than the map | One range |
+| Small **Clear pin** button, no focus ring on the map card | 44 px, and a visible ring |
+| Inflation came off a town's figure with the year picked, not the year it is from | One function gives the year for the strip, the card and its changes |
 
-## CI Status
+## 🔴 Blocking
 
-See the PR checks on `4d8a924b6708`.
+None. The automatic review's "possible hard-coded financial figure" is the expected values in `rankedPlaces.test.ts`. No
+figure is written into the page.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## 🟡 Should fix
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+None in this change. Two gaps in the data have issues: town figures stop at 2022 for most states (#5541), and the price index
+has no years from 2016 (#5540). The page says so where it matters.
 
-## Strengths
+## 🟢 Nits
 
-- (blocked on scan findings below)
+- The browser's Back button leaves the page rather than going back up a level, as before.
+- The round ⓘ buttons are 18 px on a phone.
+- `CensusDrilldownMapPage.tsx` still has `@ts-nocheck`, and an unused `enterLocalAtCountyCentroid`. Its source tests
+  stand in for the type check on the parts changed here.
+- Analysis keeps two axe findings it had before (`nested-interactive`, `target-size`).
+- With an older year picked, the card can still say "peaked in 2024".
 
-## Findings
+## Checks run
 
-### 🔴 Blocking (Critical)
+- Related vitest files and the seven guard tests: 0 failed. Scoped `tsc`: no errors. eslint: only the errors these files had before.
+- Local browser: a walk through every control, then each case the two readings named (Maryland towns and ZIP codes in 2024,
+  2015 and 2012, Connecticut, Alaska, Puerto Rico, Virginia, Missouri, Minnesota, Alabama with no county). No page errors.
+- 320, 390, 768, 1200 and 1440 px, six views each: no sideways scroll, one main heading, one key per map. axe finds nothing on the map views.
 
-- Possible hard-coded financial figure in a served path (No Fabricated Data).
+## Rules
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**request-changes**
+- **No fabricated data:** every figure comes from the Census files or the API. A place with none says "No figure".
+- **Charts:** the map and the list are in `ChartFrame`. The title says what the figures show, and falls back to a plain description.
+- **Our numbers match:** one sum gives the rank, the list and the title, with a test.
+- **Trends:** "Change from last year" is off where there is no year before.
+- **Neutrality and privacy:** Census measures for places. No person is shown, and nothing new is stored or sent.
+- **Docs:** the navigation guide, the site map and the header decision page are updated.
