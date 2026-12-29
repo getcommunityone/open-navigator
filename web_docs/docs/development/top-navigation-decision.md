@@ -97,11 +97,37 @@ and how votes went. So nothing was rebuilt; the tab now points at it
   page keeps its address and everything on it: the story cards, and the links to Compare communities, the decisions
   map, State bills by topic and All places. `/#national`, `/#data-stories` and `/?story=` still open it.
 - On a 390 px phone the map starts 354 px down the first screen, and the four tabs fit on one line.
-- **Not done here:** the prototypes' two-way switch as its own control. The explorer's list holds both kinds already
-  (topics first, then Census groups); on a phone a topic's map has a "Census measures" link back.
+- The prototypes' two-way switch came next, in
+  [#5508](https://github.com/getcommunityone/open-navigator/issues/5508): see the section below.
 
 Code: `web_app/src/components/SiteHeader.tsx` (`sectionHref`), `web_app/src/components/feed/FeedRails.tsx`
 (`MapsCard`), `web_app/src/components/DataExplorerLayout.tsx`.
+
+### A switch names the two kinds of map (#5508)
+
+The map page draws two kinds of map: what local governments talked about in their meetings (the meeting topics and
+the camera locations) and Census measures about the community. Before this, nothing on the page said so. On a phone
+the way into the meeting maps was a closed list named "Meeting topics and camera locations", and the way back was a
+lone link, "Census measures". All three prototypes put a two-way switch at the top of Maps, so ours now has one
+([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
+
+- **One switch, two buttons: "Local government" and "Community data".** It is the first row of the map view, in the
+  same place for both kinds and at every width. The button for the kind on screen is marked pressed.
+- **It adds no new address.** The kind is read from the address the page already uses: `meeting=<topic>` or
+  `cameras=1` means local government, and neither means community data (`mapKindOf`).
+- **It uses the page's two existing moves.** "Local government" opens the first meeting topic, Data centers.
+  "Community data" goes back to the Census measure, as the "Census measures" link did. Pressing the pressed button
+  does nothing.
+- **Below 1280 px** the "Census measures" link is gone, and the list of topics shows under "Local government" only,
+  where its topics belong. Every topic, every question and the camera locations still open from it. On a computer the
+  list beside the map is unchanged and still holds both kinds.
+- **What it costs.** On a 390 px phone the buttons are 44 px tall, and the map starts 360 px down on a Census map
+  (354 before) and 353 px down on a topic map (331 before). On a computer the switch is 36 px tall.
+- **Not done here:** carrying a state the reader has opened from one kind of map to the other. The two kinds keep
+  that state in different places, so the switch opens the national map of the other kind.
+
+Code: `web_app/src/components/explorer/MapKindSwitch.tsx`, `web_app/src/pages/CensusDrilldownMapPage.tsx`
+(`onPickKind`).
 
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
