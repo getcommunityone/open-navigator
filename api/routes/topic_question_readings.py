@@ -362,6 +362,16 @@ class ReadArea(ReadCounts, ReadReasons):
     )
 
 
+class QuestionSides(BaseModel):
+    """#5567: one question's meetings by which side the residents who spoke took. The three add up to
+    ``sided_by_question``, and for the question asked they are the totals' own numbers."""
+
+    public_for: int = Field(0, description="Meetings where the public took only the for side.")
+    public_against: int = Field(0, description="Meetings where the public took only the against side.")
+    public_both: int = Field(0, description="Meetings where the public took both sides.")
+    governments: int = Field(0, description="Local governments with at least one of these meetings.")
+
+
 class TopicQuestionReadings(ReadReasons):
     topic_id: int | None = None
     topic_slug: str
@@ -384,6 +394,10 @@ class TopicQuestionReadings(ReadReasons):
         default_factory=dict,
         description="#3400: per question slug, the meetings in scope where residents took a side (for, against or both). "
         "A question with none leaves the home map's Question menu.",
+    )
+    sides_by_question: dict[str, QuestionSides] = Field(
+        default_factory=dict,
+        description="#5567: sided_by_question split by side, with the governments it comes from.",
     )
     totals: ReadCounts = ReadCounts()
     unplaced: ReadCounts = ReadCounts()
@@ -409,7 +423,13 @@ _SIDED_SQL = """
            sum(meetings_public_for + meetings_public_against + meetings_public_mixed)::int AS sided,
            -- #3346: how divided the public is on the question: meetings where both sides spoke, plus the smaller of the
            -- one-sided counts (15 for and 0 against is not divided at all).
-           (sum(meetings_public_mixed) + least(sum(meetings_public_for), sum(meetings_public_against)))::int AS divided
+           (sum(meetings_public_mixed) + least(sum(meetings_public_for), sum(meetings_public_against)))::int AS divided,
+           sum(meetings_public_for)::int AS public_for,
+           sum(meetings_public_against)::int AS public_against,
+           sum(meetings_public_mixed)::int AS public_both,
+           count(DISTINCT jurisdiction_id) FILTER (
+               WHERE meetings_public_for + meetings_public_against + meetings_public_mixed > 0
+           )::int AS governments
     FROM topic_place_reading
     WHERE topic_id = $1 AND proposition_slug <> 'all' AND ($2::text IS NULL OR state_code = $2::text)
     GROUP BY proposition_slug
@@ -421,7 +441,13 @@ _SIDED_WINDOW_SQL = """
            count(*) FILTER (WHERE public_side IN ('for', 'against', 'mixed'))::int AS sided,
            (count(*) FILTER (WHERE public_side = 'mixed')
             + least(count(*) FILTER (WHERE public_side = 'for'),
-                    count(*) FILTER (WHERE public_side = 'against')))::int AS divided
+                    count(*) FILTER (WHERE public_side = 'against')))::int AS divided,
+           count(*) FILTER (WHERE public_side = 'for')::int AS public_for,
+           count(*) FILTER (WHERE public_side = 'against')::int AS public_against,
+           count(*) FILTER (WHERE public_side = 'mixed')::int AS public_both,
+           count(DISTINCT jurisdiction_id) FILTER (
+               WHERE public_side IN ('for', 'against', 'mixed')
+           )::int AS governments
     FROM topic_meeting_reading
     WHERE topic_id = $1 AND proposition_slug <> 'all'
       AND ($2::text IS NULL OR state_code = $2::text)
@@ -1300,6 +1326,12 @@ async def _topic_question_readings_uncached(
                     r["proposition_slug"]: int(r.get("divided") or 0)
                     for r in sided_rows
                 }
+                sides = {
+                    r["proposition_slug"]: QuestionSides(
+                        **{f: int(r.get(f) or 0) for f in QuestionSides.model_fields}
+                    )
+                    for r in sided_rows
+                }
                 chosen, reason = pick_question(asked, slugs, sided, divided)
                 if since_date is not None:
                     rows = [
@@ -1557,6 +1589,7 @@ async def _topic_question_readings_uncached(
             sides_comparable=chosen != ALL,
             questions=questions,
             sided_by_question={q.slug: sided.get(q.slug, 0) for q in questions},
+            sides_by_question={q.slug: sides.get(q.slug, QuestionSides()) for q in questions},
             totals=totals,
             unplaced=sum_counts(unplaced),
             areas=areas,

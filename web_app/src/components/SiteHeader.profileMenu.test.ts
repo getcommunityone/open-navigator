@@ -21,6 +21,7 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
     expect(body).toContain('navigate(DATA_EXPLORER_ENTRY)')
     expect(body).toContain('PLAIN_NAMES.explore')
     expect(body).not.toContain('Explore Now')
+    expect(body).toContain("navigate('/what-people-say')")
   })
 
   it('includes the Data explorer section in both signed-in and signed-out account dropdowns', () => {
