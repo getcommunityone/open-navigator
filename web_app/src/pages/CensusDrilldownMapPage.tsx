@@ -172,19 +172,22 @@ export default function CensusDrilldownMapPage() {
     rank: { rank: number; total: number } | null
     lngLat: { lng: number; lat: number } | null
   } | null>(null)
-  const [pinnedZcta, setPinnedZcta] = useState<{
+  const [zctaPin, setPinnedZcta] = useState<{
     zcta: string
     value: number | null
     rank: { rank: number; total: number } | null
     lngLat: { lng: number; lat: number } | null
   } | null>(null)
-  const [pinnedPlace, setPinnedPlace] = useState<{
+  const [placePin, setPinnedPlace] = useState<{
     geoid: string
     name: string
     value: number | null
     rank: { rank: number; total: number } | null
     lngLat: { lng: number; lat: number } | null
   } | null>(null)
+  // A picked ZIP code or town belongs to the view it was picked in: every way out of that view leaves it behind (#5538).
+  const pinnedZcta = view === 'zip' ? zctaPin : null
+  const pinnedPlace = view === 'place' ? placePin : null
   const [hoverInfo, setHoverInfo] = useState<{
     kind: 'state' | 'county' | 'zip' | 'place'
     id: string
@@ -486,9 +489,10 @@ export default function CensusDrilldownMapPage() {
   }, [placeTrends, placesGeoJson, metricSlug])
   const placeYear = nearestYear(placeYears, displayVintage)
   const zctaYear = zctaMetricsPayload?.figureYear ?? null
-  const figureYear = (view === 'place' ? placeYear : view === 'zip' ? zctaYear : null) ?? displayVintage
+  const yearOf = (kind: string | undefined) => (kind === 'place' ? placeYear : kind === 'zip' ? zctaYear : null) ?? displayVintage
+  const figureYear = yearOf(view)
   // A change needs the year before, which ZIP codes don't have here and towns have for some years only.
-  const hasYearBefore = view === 'zip' ? false : view === 'place' ? placeYears.includes(String(Number(placeYear) - 1)) : vintages.indexOf(displayVintage) > 0
+  const hasYearBefore = view === 'zip' ? false : view === 'place' ? !placeYear || placeYears.includes(String(Number(placeYear) - 1)) : vintages.indexOf(displayVintage) > 0
   const valueMode: CensusValueMode = askedMode === 'yoy' && !hasYearBefore ? 'raw' : askedMode
 
   // ── display values per state (current vintage, current valueMode) ─────────
@@ -1017,7 +1021,8 @@ export default function CensusDrilldownMapPage() {
   const mapList = useMemo(() => {
     const direction = censusMetricRankDirection(metricSlug)
     const order = lowestFirst(direction) ? 'lowest first' : 'highest first'
-    const inCounty = (values: Record<string, number | null>, ids: Set<string> | null) => (ids ? onlyIn(values, ids) : {})
+    // With a county open, nothing is listed until we know which places are in it. With none open, the map draws the whole state.
+    const inCounty = (values: Record<string, number | null>, ids: Set<string> | null) => (ids || !selectedCountyGeoid ? onlyIn(values, ids) : {})
     if (view === 'nation') {
       const places = rankedPlaces(stateDisplayById, (fips) => (fips === PUERTO_RICO ? 'Puerto Rico' : STATE_CODE_TO_NAME[FIPS2_TO_USPS[fips] ?? '']), direction)
       return { level: 'state', places, title: `States, ${order}`, noun: '' }
@@ -1032,7 +1037,7 @@ export default function CensusDrilldownMapPage() {
     const regions = selectedStateFips === '09' && places.some((p) => !countyFeatureById[p.id])
     const noun = regions ? 'planning regions' : { '02': 'boroughs and census areas', '22': 'parishes', '24': 'counties and Baltimore city', '29': 'counties and St. Louis city', '51': 'counties and cities', '72': 'municipios' }[selectedStateFips ?? ''] ?? 'counties'
     return { level: 'county', places, title: `${stateName} ${noun}, ${order}`, noun }
-  }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, countyNameById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, stateName])
+  }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, countyNameById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, selectedCountyGeoid, stateName])
   const stateOptions = useMemo(
     () => Object.entries(FIPS2_TO_USPS)
       .flatMap(([value, usps]) => (STATE_CODE_TO_NAME[usps] && (value !== PUERTO_RICO || selectedStateFips === PUERTO_RICO) ? [{ value, label: STATE_CODE_TO_NAME[usps] }] : []))
@@ -1095,7 +1100,8 @@ export default function CensusDrilldownMapPage() {
   const press = touchUi ? 'Tap' : 'Pick'
   const again = touchUi ? ', then tap it again to open it' : ' to open it'
   const statusLevel = { nation: 'Nation', state: 'State', county: 'County', zip: 'ZIP codes', place: 'Cities and towns', local: 'Street view' }[view]
-  const regionsOnly = view !== 'nation' && mapList.level === 'county' && mapList.places.length > 0 && mapList.places.every((p) => !countyFeatureById[p.id])
+  // Connecticut only, and only once its county outlines are here: before that, no county of any state has one.
+  const regionsOnly = selectedStateFips === '09' && (view === 'state' || view === 'county') && Object.keys(countyFeatureById).length > 0 && mapList.places.length > 0 && mapList.places.every((p) => !countyFeatureById[p.id])
   const statusText =
     regionsOnly
       ? `${stateName}: since 2022 the Census has given figures by planning region, not by county. They are in the list. Pick a year up to 2021 to see the counties.`
@@ -1153,7 +1159,7 @@ export default function CensusDrilldownMapPage() {
     const cpiByYear = cpi.data?.by_year
     const cpiLatestYear = cpi.data?.latest_year
     if (isDollarMetric(metricSlug) && valueMode === 'raw' && inflationMode === 'real' && cpiByYear && cpiLatestYear != null) {
-      return deflate(v, displayVintage, cpiLatestYear, cpiByYear) ?? v
+      return deflate(v, yearOf(tapPreview?.info.kind), cpiLatestYear, cpiByYear) ?? v
     }
     return v
   })()
@@ -1326,8 +1332,12 @@ export default function CensusDrilldownMapPage() {
     where: view === 'nation' ? 'by state' : view === 'zip' ? 'by ZIP code' : view === 'place' ? 'by city and town' : 'by county',
   })
   const [shade, bubble] = { nation: [stateChoroExtent, stateBubbleExtent], place: [placeChoroExtent, placeBubbleExtent], zip: [zctaChoroExtent, zctaBubbleExtent] }[view] ?? [countyChoroExtent, countyBubbleExtent]
-  // What the key and the scale are about: the figures of the areas that are drawn.
-  const drawnFigures = mapList.places.filter((p) => (mapList.level === 'state' ? p.id !== PUERTO_RICO : mapList.level === 'county' ? countyFeatureById[p.id] : true)).map((p) => p.value)
+  // What the key and the scale are about: the figures of the areas that are drawn. While a county's outline loads, the map
+  // draws the whole state's towns or ZIP codes, so this doesn't wait for the list.
+  const drawnFigures =
+    view === 'place' || view === 'zip'
+      ? Object.values(view === 'zip' ? onlyIn(zctaDisplayByZcta, zctaIdsInCounty) : onlyIn(placeDisplayByGeoid, placeIdsInCounty)).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+      : mapList.places.filter((p) => (mapList.level === 'state' ? p.id !== PUERTO_RICO : countyFeatureById[p.id])).map((p) => p.value)
   const mapNote = [
     view === 'place' || view === 'zip' ? otherYearNote(view === 'zip' ? 'ZIP code' : 'City and town', figureYear, displayVintage) : null,
     askedMode !== valueMode ? 'There are no figures for the year before, so this shows the figure itself and not its change.' : null,
@@ -1551,6 +1561,7 @@ export default function CensusDrilldownMapPage() {
                   selectedPlaceGeoid={pinnedPlace?.geoid ?? null}
                   stateDisplayById={stateDisplayById}
                   countyDisplayByGeoid={countyDisplayByGeoid}
+                  countyNameById={countyNameById}
                   zctaDisplayByZcta={zctaDisplayByZcta}
                   placeDisplayByGeoid={placeDisplayByGeoid}
                   placeIdsInCounty={placeIdsInCounty}
@@ -1681,10 +1692,9 @@ export default function CensusDrilldownMapPage() {
               // and sparkline read ``metricSlug`` live, so without re-resolving
               // here the headline number/rank would keep showing the PREVIOUS
               // metric (e.g. a $111K home value under a "Median gross rent"
-              // label). Re-look-up both from the live per-metric maps by id;
-              // fall back to the captured value only when the region is absent
-              // from the current map (``undefined`` key) — not on a genuine
-              // ``null`` no-data, which should render as "—".
+              // label). Re-look-up both from the live per-metric maps by id. A
+              // place that isn't in the map for this year has no figure ("—"):
+              // the captured one is another year's (#5538).
               const liveValue = !showingBase
                 ? undefined
                 : showingBase.kind === 'state'
@@ -1710,13 +1720,13 @@ export default function CensusDrilldownMapPage() {
               const showing = showingBase
                 ? {
                     ...showingBase,
-                    value: liveValue !== undefined ? liveValue : showingBase.value,
-                    rank: liveRank !== undefined ? liveRank : showingBase.rank,
+                    value: liveValue ?? null,
+                    rank: liveRank ?? null,
                   }
                 : null
               const idle = !showing
               // Towns and ZIP codes can be from another year than the one picked, and the card says which.
-              const cardYear = (showing?.kind === 'place' ? placeYear : showing?.kind === 'zip' ? zctaYear : null) ?? displayVintage
+              const cardYear = yearOf(showing?.kind)
               const accent = isPinned
                 ? 'border-teal-700'
                 : 'border-slate-200'
@@ -1787,14 +1797,14 @@ export default function CensusDrilldownMapPage() {
               const yoyPctEff =
                 realMode && prev1y && trendSeries
                   ? pctChangeBetween(
-                      deflate(rawCurrent, displayVintage, cpiLatestYear, cpiByYear),
+                      deflate(rawCurrent, cardYear, cpiLatestYear, cpiByYear),
                       deflate(trendCell(trendSeries, prev1y), prev1y, cpiLatestYear, cpiByYear),
                     )
                   : yoyPct
               const fiveYrPctEff =
                 realMode && prev5y && trendSeries
                   ? pctChangeBetween(
-                      deflate(rawCurrent, displayVintage, cpiLatestYear, cpiByYear),
+                      deflate(rawCurrent, cardYear, cpiLatestYear, cpiByYear),
                       deflate(trendCell(trendSeries, prev5y), prev5y, cpiLatestYear, cpiByYear),
                     )
                   : fiveYrPct

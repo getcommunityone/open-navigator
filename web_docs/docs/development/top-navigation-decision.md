@@ -190,9 +190,10 @@ than the prototype did, so every feature was kept and the page round them was la
   themselves; they were ranked in the whole state, which no list on the page showed. The title says which way the list
   runs.
 - **Town and ZIP code figures say the year they are from** (`utils/censusFigureYear.ts`). We hold town figures for 2009
-  to 2012 and 2022 only, and ZIP code figures from 2019. The page used to fill a gap with each town's own newest figure,
+  to 2012 and 2022 only (Minnesota also has 2014 to 2021), and ZIP code figures from 2019. The page used to fill a gap with each town's own newest figure,
   so a "2024" map mixed 2022 and 2012. Now every place shows one year, the newest we hold up to the one picked (else the
-  first after it), and the title, key, list and card name that year. The missing years are
+  first after it), and the title, list and card name that year, with a line under
+  the map. The missing years are
   [#5541](https://github.com/getcommunityone/open-navigator/issues/5541).
 - **"Change from last year" is off where we have no year before**, with the reason next to it. ZIP code figures are also
   compared with the U.S. now; before, that view printed their dollars as percents.

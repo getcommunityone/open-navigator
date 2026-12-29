@@ -30,6 +30,21 @@ describe('the Maps page (#5538)', () => {
     expect(page).toContain('{measureWords(metricLabel, valueMode)}, {cardYear}')
   })
 
+  it('leaves a picked town or ZIP code behind with the view it was picked in', () => {
+    expect(page).toContain("const pinnedZcta = view === 'zip' ? zctaPin : null")
+    expect(page).toContain("const pinnedPlace = view === 'place' ? placePin : null")
+    expect(page).toContain('value: liveValue ?? null,')
+  })
+
+  it('takes inflation off with the year a figure is from', () => {
+    expect(page).not.toMatch(/deflate\([^)]*displayVintage/)
+    expect(page.match(/deflate\(rawCurrent, cardYear,/g)).toHaveLength(2)
+  })
+
+  it('speaks of planning regions for Connecticut only', () => {
+    expect(page).toMatch(/const regionsOnly = selectedStateFips === '09' && \(view === 'state' \|\| view === 'county'\) && Object\.keys\(countyFeatureById\)\.length > 0/)
+  })
+
   it('puts ZIP code figures through the same three kinds of number as every other place', () => {
     expect(page).toContain('out[zcta] = displayValueForMode(valueMode,')
   })

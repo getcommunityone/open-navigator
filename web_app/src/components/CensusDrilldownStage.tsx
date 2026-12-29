@@ -63,6 +63,8 @@ interface StageProps {
   stateDisplayById: Record<string, number | null>
   /** Display value keyed by 5-digit county GEOID. */
   countyDisplayByGeoid: Record<string, number | null>
+  /** Names that tell apart two counties sharing one ("Richmond city", "Richmond County"). Else the outline's own name. */
+  countyNameById?: Record<string, string>
   /** Display value keyed by 5-digit ZCTA. Empty when metrics not yet ingested — layer falls back to neutral fill. */
   zctaDisplayByZcta?: Record<string, number | null>
   /** Display value keyed by 7-digit place GEOID. */
@@ -225,6 +227,7 @@ export default function CensusDrilldownStage({
   selectedZcta = null,
   stateDisplayById,
   countyDisplayByGeoid,
+  countyNameById = {},
   zctaDisplayByZcta = {},
   placeDisplayByGeoid = {},
   placeIdsInCounty = null,
@@ -710,7 +713,7 @@ export default function CensusDrilldownStage({
           <g className="counties-layer">
             {countiesInState.map((f) => {
               const gid = geoid5(f.id as string | number)
-              const name = (f.properties as { name?: string })?.name ?? gid
+              const name = countyNameById[gid] ?? (f.properties as { name?: string })?.name ?? gid
               const isPinned = gid === pinnedCountyGeoid
               const d = path(f as never) ?? ''
               const rank = countyRankByGeoid?.[gid] ?? null
