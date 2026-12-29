@@ -60,6 +60,9 @@ _CHALLENGE_MARKERS = (
     ("siteground", ("sgcaptcha", "/.well-known/captcha/", "robot challenge")),
     ("captcha", ("g-recaptcha", "h-captcha", "hcaptcha.com/1/api.js", "please verify you are a human")),
     ("ddos_guard", ("ddos-guard",)),
+    # A waiting page that reloads itself after a few seconds. Left out, it reads as a page with few links, and the
+    # browser that then opens it would wait the check out (#5588).
+    ("one_moment", ("<title>one moment, please",)),
 )
 
 

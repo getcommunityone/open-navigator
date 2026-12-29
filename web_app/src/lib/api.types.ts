@@ -6149,8 +6149,8 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
-         *     no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
+         *     Census area, or known topic with no clips is an empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -36543,7 +36543,7 @@ export interface operations {
             query: {
                 /** @description A city, town or county jurisdiction_id. */
                 jurisdiction_id: string;
-                /** @description 311 or boat_registration; omit for all. */
+                /** @description One of: 311, boat_registration, local_code, permits, business_license, trash, short_term_rental, property_tax. Omit for all. */
                 service?: string | null;
             };
             header?: never;
