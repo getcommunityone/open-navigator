@@ -301,3 +301,11 @@ describe('Your Town on another town’s page (#5385)', () => {
     expect(phoneBar).not.toContain('href="/maps"')
   })
 })
+
+describe('the search box on a story page (#5252)', () => {
+  it('keeps the place the story is told for, and the whole country without one', async () => {
+    SiteHeaderLazy = (await import('./SiteHeader')).default
+    expect(render('/stories/guns?state=AL&city=Testville')).toContain('aria-label="Search Testville"')
+    expect(render('/stories/guns')).toContain('aria-label="Search the whole country"')
+  })
+})

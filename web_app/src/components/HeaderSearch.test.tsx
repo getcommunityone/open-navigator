@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
 vi.mock('../hooks/useSearchSuggestions', () => ({ useSearchSuggestions: () => ({ panel: [], loading: false }) }))
 
-import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, submitAction, zipHandOff } from './HeaderSearch'
+import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, startTopic, submitAction, zipHandOff } from './HeaderSearch'
 
 const draw = (props: Partial<Parameters<typeof HeaderSearch>[0]> = {}) =>
   renderToStaticMarkup(
@@ -97,5 +97,15 @@ describe('a ZIP in the box', () => {
   })
   it('is not read out of words, a year or a longer number', () => {
     for (const words of ['zoning', '2026', '354011', 'budget 35401', '']) expect(zipHandOff(words, 'all', true)).toBeNull()
+  })
+})
+
+describe('a search from a topic’s page (#5252)', () => {
+  it('starts on that topic for meetings and decisions, and never adds it to words the reader typed', () => {
+    expect(startTopic('', 'meetings', 100018)).toBe(100018)
+    expect(startTopic('', 'decisions', 100018)).toBe(100018)
+    expect(startTopic('zoning', 'meetings', 100018)).toBeNull()
+    expect(startTopic('', 'officials', 100018)).toBeNull()
+    expect(startTopic('', 'meetings')).toBeNull()
   })
 })

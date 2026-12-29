@@ -62,6 +62,12 @@ export function submitAction(o: { query: string; kind: LookingFor; takesZip: boo
   return { do: 'search', words }
 }
 
+/** The topic a search starts on (#5252): the page's own, when a type that can be held to a topic is picked with no words typed. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function startTopic(words: string, kind: LookingFor, topicId?: number): number | null {
+  return !words && (kind === 'meetings' || kind === 'decisions') ? (topicId ?? null) : null
+}
+
 /** The words in the box before the reader types, in the header. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const HEADER_SEARCH_WORDS = 'Search meetings, officials, events…'
@@ -72,8 +78,11 @@ export default function HeaderSearch({
   placeholder = HEADER_SEARCH_WORDS,
   onZip,
   onEdit,
+  topicId,
 }: {
   place: Partial<SearchPlace>
+  /** The topic of the page the box is on, if it has one. */
+  topicId?: number
   /** `hero`: the box in the band at the top of Home, styled there, with the word Search on its button. */
   variant?: 'header' | 'hero'
   placeholder?: string
@@ -121,6 +130,8 @@ export default function HeaderSearch({
       else if (city) params.set('city', city)
     }
     for (const [key, value] of Object.entries(choice?.params ?? {})) params.set(key, value)
+    const topic = startTopic(words, kind, topicId)
+    if (topic) params.set('topic_id', String(topic))
     if (words) setRecent(addRecent({ label: words }))
     setQuery('')
     navigate(`/search?${params}`)

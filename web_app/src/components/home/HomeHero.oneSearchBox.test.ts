@@ -18,7 +18,7 @@ describe('one search box on home', () => {
 
   it('the header leaves its box out on home only', () => {
     expect(header).toContain("const onHome = location.pathname === '/'")
-    expect(header).toContain('{onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} />}')
+    expect(header).toContain('{onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}')
     expect(header.split('<HeaderSearch ').length - 1).toBe(1)
   })
 

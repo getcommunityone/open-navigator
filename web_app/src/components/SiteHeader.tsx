@@ -370,6 +370,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
   const carried = carriedQuery()
   const homeHref = `/${carried || (searchParams.get('scope') === 'national' ? '?scope=national' : '')}`
+  // On a topic's page a search with no words of its own starts on that topic (#5252).
+  const pageTopicId = topicStories.topics?.find((t) => t.query_id === storyRoute?.params.storyId)?.topic_id
   const searchHref = (term: string) => {
     const params = new URLSearchParams(searchStartQuery(placeState))
     if (term) params.set('q', term)
@@ -428,9 +430,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   })
   const nav = { current: currentSection, href: sectionHref, go: goSection }
   // The box searches what is being read: the country from National, the reader's place from Your Town and elsewhere.
+  // A story opened for a place names that place, so its search keeps it (#5252).
   const headerPlaceNow = placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null
   const searchPlace =
-    currentSection === 'maps' && !pageTown
+    currentSection === 'maps' && !pageTown && !storyRoute
       ? {}
       : pageTown
         ? townSearchPlace({ stateCode: pageTown.stateCode, name: pageTown.city! }, pagePlaceQuery.data)
@@ -561,7 +564,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </Link>
 
         {/* Home draws this box in the band at the top of the page, so Home has one search box (#5484). */}
-        {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} />}
+        {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
 
         <div className="sh-actions">
           {/* Saved (#5500): the list is kept on the device, so the link is there signed in or out. The name holds the
