@@ -11,6 +11,7 @@ vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], 
 // Test values only: none of this is served.
 const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   id: `d${n}`,
+  meetingId: n,
   videoId: `vid0000000${n}`.slice(0, 11),
   start: 10,
   end: 40,

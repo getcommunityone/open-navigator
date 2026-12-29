@@ -38,7 +38,7 @@ const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
     </QueryClientProvider>,
   )
 const draw = (over: Partial<ReelClip> = {}, playing = false) =>
-  wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} />)
+  wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />)
 
 /** The Following tab with the given follows, each already answered with `items`. */
 async function following(follows: ReelSource[], items: ReelClip[] = []) {
@@ -54,6 +54,15 @@ beforeEach(() => {
   Object.assign(reader, { signedIn: false, follows: [], pending: false, failed: false })
   saved.location = null
   vi.mocked(fetchReels).mockReset()
+})
+
+describe('the Topic map’s buttons (#5525)', () => {
+  it('offers Map, Officials, Topics and Timeline on every card, still or playing', () => {
+    for (const html of [draw(), draw({}, true)]) {
+      const row = html.slice(html.indexOf('reel-map-buttons'), html.indexOf('Prev: the clip before'))
+      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics', 'Timeline'])
+    }
+  })
 })
 
 describe('/reels', () => {
