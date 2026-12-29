@@ -5,7 +5,7 @@ title: "fix(privacy): a decision's headline no longer shows the home address its
 author: jcbowyer
 reviewed_at: 2026-12-29
 reviewer: claude
-head_sha: e122f93fa5c08b4df2f4074476f2532615cf48ce
+head_sha: 2c4eab9169d16e35d6d24f90891ec37370e688c4
 verdict: approve-with-nits
 ---
 
@@ -53,7 +53,8 @@ full stops took seconds. It now looks at most 300 characters each way, with a te
 
 - Run on 2,113 headlines from our own records: 806 hide an address, up from 712. Six still show one their sentence hides, and all six are
   shops, offices or a church. It was 40.
-- Run on 60,000 transcript passages, 23,075 document passages and 3,627 meeting summaries: 200 addresses newly hidden, read through by eye.
+- Run on 60,000 transcript passages, 23,075 document passages and 3,627 meeting summaries: 198 addresses newly hidden.
+  Reading them found two agenda list numbers taken for addresses ("39 Appeal of…"); the rule now leaves those alone, with a test.
 - 743 tests in every file that touches the filter, then 354 again after the last change.
 
 ## Verdict
