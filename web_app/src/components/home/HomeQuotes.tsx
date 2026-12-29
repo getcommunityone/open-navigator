@@ -73,9 +73,8 @@ function QuoteRow({ q }: { q: HomeQuote }) {
 }
 
 const BOX = 'mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4'
-/** Three across on a computer, two on a tablet, one on a phone. Below 900 px the third topic is left out: the feed starts sooner. */
-const GRID = 'mt-3 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))] min-[900px]:mt-4 min-[900px]:gap-4'
-const LATER = 'max-[899px]:hidden'
+/** Three across on a computer, two on a tablet, one on a phone, and every topic on each of them (#5566). */
+const GRID = 'mt-2 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))] min-[900px]:mt-3 min-[900px]:gap-4'
 /** How many topics are drawn at the most. */
 const TOPICS = 3
 
@@ -87,10 +86,10 @@ export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
-        <div className="h-[72px] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa]" />
+        <div className="h-[48px]" />
         <div className={GRID}>
           {Array.from({ length: TOPICS }, (_, i) => (
-            <div key={i} className={`h-[250px] rounded-2xl border border-stone-200 bg-white ${i > 1 ? LATER : ''}`} />
+            <div key={i} className="h-[250px] rounded-2xl border border-stone-200 bg-white" />
           ))}
         </div>
       </div>
@@ -100,16 +99,11 @@ export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[
   if (pairs.length === 0) return null
   return (
     <section id="quotes" className={`${BOX} scroll-mt-[var(--site-header-h,104px)]`} aria-labelledby="home-quotes-h" data-testid="home-quotes">
-      <div className="flex items-center gap-3 rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2.5 min-[900px]:px-6 min-[900px]:py-3">
-        <span className="h-6 font-display text-5xl font-black leading-none text-[#115e59]" aria-hidden="true">“</span>
-        <div className="min-w-0">
-          <h2 id="home-quotes-h" className="font-display text-xl font-bold leading-tight text-[#115e59] min-[900px]:text-2xl">What people say at meetings</h2>
-          <p className="m-0 text-sm font-semibold text-[#115e59]">{QUOTES_SCOPE}</p>
-        </div>
-      </div>
+      <h2 id="home-quotes-h" className="m-0 font-display text-xl font-bold leading-tight text-stone-900 min-[900px]:text-2xl">What people say at meetings</h2>
+      <p className="m-0 text-sm font-semibold text-stone-600">{QUOTES_SCOPE}</p>
       <ul className={GRID} aria-label="Topics">
-        {pairs.map((qs, i) => (
-          <li key={qs[0]!.proposition_slug} className={`rounded-2xl border border-stone-200 bg-white p-2 pt-3 ${i > 1 ? LATER : ''}`} data-testid="home-quote-topic">
+        {pairs.map((qs) => (
+          <li key={qs[0]!.proposition_slug} className="rounded-2xl border border-stone-200 bg-white p-2 pt-3" data-testid="home-quote-topic">
             <h3 className="px-2 text-sm font-bold text-teal-800">{qs[0]!.topic_name}</h3>
             <ul className="mt-1 list-none space-y-1 p-0">
               {qs.map((q) => <QuoteRow key={q.meeting_reading_side_id} q={q} />)}

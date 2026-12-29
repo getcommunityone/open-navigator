@@ -1,15 +1,20 @@
-// The cards beside the feed (#5532), under it on a phone: my towns, the town's weekly email, the topics the reader follows
-// and topics to follow. The follow buttons are the site's own (#3569), so a follow here is the same as on a town's page.
+// The cards beside the feed (#5532, #5566), under it on a phone: my towns, the ways into the rest of the site, the topics the
+// reader follows and topics to follow. The follow buttons are the site's own (#3569), so a follow here is the same as on a
+// town's page. The next meetings and the weekly email are cards of their own (NextMeetings, WeeklyBox).
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Bookmark, Clapperboard, Landmark, Map as MapIcon, MessageSquareQuote, Users } from 'lucide-react'
+import { useLocation as useSavedTown } from '../../contexts/LocationContext'
 import type { LiveStory } from '../../utils/storyNav'
 import { SAVED_PATH } from '../../lib/savedDecisions'
 import { myTownsLabel, type MyTown } from '../../utils/myTowns'
-import { newsletterTitle } from '../../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 import { townPath } from '../../utils/townPaths'
-import { possessive, type HomeTown } from '../home/HomeHero'
+import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
 import FollowTargetButton from '../FollowTargetButton'
-import NewsletterSignup from '../NewsletterSignup'
+import { TALKING_HREF } from '../home/HomeTalking'
+import MoneyGameModal from '../MoneyGameModal'
 import { townHref } from '../place/MyTownsRow'
 import InlineSkeleton from '../loading/InlineSkeleton'
 import type { ReaderFollows } from './useReaderFollows'
@@ -51,33 +56,47 @@ export function MyTownsCard({ towns, reader }: { towns: readonly MyTown[]; reade
           </li>
         ))}
       </ul>
-      <div className="mt-1 flex flex-wrap gap-x-5 border-t border-stone-200 pt-1">
+      <div className="mt-1 border-t border-stone-200 pt-1">
         <button type="button" className={link} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>Change town</button>
-        <Link to={SAVED_PATH} className={link}>Saved decisions</Link>
       </div>
     </section>
   )
 }
 
-/** The town's weekly email, for a reader whose Home has no picture card to carry it. */
-export function WeeklyEmailCard({ town, placeId }: { town: HomeTown; placeId: string | undefined }) {
-  if (!placeId) return null
-  return (
-    <section id="town" className="scroll-mt-[var(--site-header-h,104px)] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] p-4" aria-labelledby="feed-weekly-h" data-testid="home-weekly">
-      <h2 id="feed-weekly-h" className={heading}>{newsletterTitle(town.name)}</h2>
-      <p className="mb-3 mt-1 text-sm text-stone-700">Votes and meeting highlights for {town.name}. One email a week, on Mondays.</p>
-      <NewsletterSignup key={placeId} jurisdictionId={placeId} placeName={town.name} buttonLabel={`Get ${possessive(town.name)} weekly email`} showEditionLink={false} brief />
-    </section>
-  )
-}
+const shortcut = 'flex min-h-[44px] w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2 text-left text-[15px] font-semibold text-stone-900 no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700'
 
-/** For a reader whose Home opens on the feed: what the first screen shows everyone else. */
-export function RailLinks() {
+/** The rest of the site a reader comes to Home for (#5566), each on its own line. `townId`: the reader's town, for its officials. */
+export function Shortcuts({ townId }: { townId?: string }) {
+  const { location } = useSavedTown()
+  const [taxes, setTaxes] = useState(false)
+  const line = (icon: ReactNode, words: string) => (
+    <>
+      <span className="flex-none text-[#0f766e]" aria-hidden="true">{icon}</span>
+      {words}
+    </>
+  )
   return (
-    <nav aria-label="More on this page" className="flex flex-wrap gap-x-5 px-1">
-      <a href="#quotes" className={link}>What people say at meetings</a>
-      <Link to="/about#impact" className={link}>Our mission</Link>
-    </nav>
+    <section className={card} aria-labelledby="feed-shortcuts-h" data-testid="home-shortcuts">
+      <h2 id="feed-shortcuts-h" className={heading}>Explore</h2>
+      <ul className="m-0 mt-1 list-none p-0">
+        <li>{TALKING_HREF.startsWith('#') ? <a href={TALKING_HREF} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</a> : <Link to={TALKING_HREF} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</Link>}</li>
+        <li><Link to="/reels" className={shortcut}>{line(<Clapperboard size={18} />, 'Reels')}</Link></li>
+        <li><button type="button" className={shortcut} onClick={() => setTaxes(true)}>{line(<Landmark size={18} />, PLAIN_NAMES.taxes)}</button></li>
+        <li><Link to={DATA_EXPLORER_ENTRY} className={shortcut}>{line(<MapIcon size={18} />, 'Maps')}</Link></li>
+        <li><Link to={townId ? townPath(townId, 'government') : '/people'} className={shortcut}>{line(<Users size={18} />, 'Officials and their votes')}</Link></li>
+        <li><Link to={SAVED_PATH} className={shortcut}>{line(<Bookmark size={18} />, 'Saved decisions')}</Link></li>
+      </ul>
+      {/* The real calculator, which asks for a place when none is known. */}
+      <MoneyGameModal
+        open={taxes}
+        onClose={() => setTaxes(false)}
+        stateCode={location?.state}
+        city={location?.city || undefined}
+        county={location?.county || undefined}
+        requestedLabel={location?.city || location?.county || location?.state || undefined}
+        initialStage="estimate"
+      />
+    </section>
   )
 }
 
@@ -130,7 +149,7 @@ export function SuggestedTopics({ live, reader }: { live: readonly LiveStory[]; 
             {suggested.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 <Link to={`/stories/${encodeURIComponent(s.id)}`} className={link}>{s.title}</Link>
-                <FollowTargetButton targetType="topic" targetId={s.id} name={s.title} showCount={false} following={false} emailSwitch={false} />
+                <FollowTargetButton targetType="topic" targetId={s.id} name={s.title} showCount={false} following={false} emailSwitch={false} quiet />
               </li>
             ))}
           </ul>

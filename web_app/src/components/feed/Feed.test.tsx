@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The feed lists what the reader follows. Every record here is a test stand-in.
+// The feed: whose decisions, which topic, and what is between the cards. Every record here is a test stand-in.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -18,71 +18,104 @@ vi.mock('../FollowTargetButton', () => ({
   ),
 }))
 
-import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
 import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
-import Feed, { FEED_SHOWN, FILTER_ROW, filterScrollLeft, showChosenFilter, type FilterRowBox } from './Feed'
+import Feed, { feedAsks, FEED_SHOWN, FILTER_ROW, filterScrollLeft, showChosenFilter, topicButtons, whyTown, type FilterRowBox } from './Feed'
 import type { FeedPost } from './posts'
 
-const sources: FeedSource[] = [{ kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }]
-const followed = {
-  video_id: 'abcdefghijk',
-  title: 'Followed meeting',
-  date: '2026-01-02',
-  city: 'Testville',
-  state_code: 'AL',
-  excerpt: 'the <mark>data center</mark> vote',
-  start_seconds: 90,
-}
+const TOPICS = ['Housing and zoning', 'Public safety', 'Taxes and spending', 'Health and social services', 'Schools and education', 'Streets and transit', 'Jobs']
+  .map((label) => ({ slug: label.toLowerCase().replace(/ /g, '-'), label }))
+const town: FeedSource = { kind: 'place', jurisdictionId: 'testville_0100001', name: 'Testville, AL', followed: true }
+const other: FeedSource = { kind: 'place', jurisdictionId: 'otherton_0100002', name: 'Otherton, AL', followed: true }
+const topicSource: FeedSource = { kind: 'topic', slug: 'data-centers', topicId: 7, name: 'Data centers' }
 
-const post: FeedPost = { key: 'f', date: followed.date, place: 'Testville, AL', body: null, headline: followed.title, summary: null, excerpt: followed.excerpt, excerptLabel: 'Data centers', outcome: null, note: null, videoId: followed.video_id, startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90', decisionUrl: null, decisionId: null, placeId: null, townName: null, stateCode: null }
+const post: FeedPost = {
+  key: 'f', date: '2026-01-02', place: 'Testville, AL', placeUrl: null, body: null, topic: null, headline: 'Test decision', sentence: null, excerpt: 'the <mark>data center</mark> vote',
+  excerptLabel: 'Data centers', outcome: null, vote: null, note: null, videoId: 'abcdefghijk', startSeconds: 90, meetingUrl: '/meetings/video/abcdefghijk?t=90',
+  decisionUrl: null, decisionId: null, subject: null, placeId: null, townName: null, stateCode: null,
+}
+const PLACE_KEY = ['place', town.jurisdictionId, { decided: true }]
+const NATIONAL_KEY = ['all', null, 'places', { decided: true }]
 
 afterEach(() => {
   reader.value = null
 })
 
-function draw(query: string, posts: FeedPost[] = [post], from: FeedSource[] = sources, notice: string | null = null) {
+interface Drawn { from?: FeedSource[]; notice?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; key?: string; limit?: number }
+
+/** The feed with these lists already loaded: `lists` pairs a list's key (after `feed`, before its length) with its cards. */
+function draw(query: string, { from = [town], notice = null, lists = [[PLACE_KEY, [post]]], afterFirst, key = 'k', limit = 6 }: Drawn = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['feed', 'topic', 7, 10], posts)
+  for (const [k, posts] of lists) qc.setQueryData(['feed', ...k, limit], posts)
+  qc.setQueryData(['decision-topics', 'national'], TOPICS)
+  for (const s of from) if (s.kind === 'place') qc.setQueryData(['decision-topics', { jurisdictionId: s.jurisdictionId }], TOPICS.slice(0, 3))
   const params = new URLSearchParams(query)
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <Feed scope={feedScope(params, from)} params={params} own={{ label: 'My town', list: from.length > 0 }} notice={notice} highlights={{ lensById: {}, lensesPending: true } as unknown as MeetingHighlightsData} />
+      <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
+        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0 }} notice={notice} afterFirst={afterFirst} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  return { html, keys: qc.getQueryCache().getAll().map((q) => q.queryKey.slice(0, 2).join(':')).filter((k) => k !== 'reels:strip') }
+  return { html, limits: qc.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'feed').map((q) => q.queryKey[q.queryKey.length - 1]) }
 }
+const nav = (html: string, id: string) => new RegExp(`<nav [^>]*data-testid="${id}"[\\s\\S]*?</nav>`).exec(html)?.[0] ?? ''
+const chosen = (html: string) => [...html.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[1]!.includes('aria-current="true"')).map((m) => m[2])
+const hrefOf = (html: string, words: string) => [...html.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[2] === words).map((m) => /href="([^"]+)"/.exec(m[1]!)![1]!.replace(/&amp;/g, '&'))[0]
 
-describe('the feed filtered to followed topics', () => {
-  it('names the topic, lists only its meetings with the matched words and the moment, and asks for no national list', () => {
-    const { html, keys } = draw('')
-    expect(html).toContain('Newest meetings · Data centers')
-    expect(html).toContain('Followed meeting')
-    expect(html).toContain('<mark')
+describe('the reader’s own towns (#5532, #5566)', () => {
+  it('opens on their decisions, and the heading names the town in effect', () => {
+    const { html } = draw('')
+    expect(html).toContain('data-testid="feed-scope">Recent decisions · Testville, AL</h2>')
+    expect(html).toContain('Test decision')
     expect(html).toContain('Watch at 1:30')
-    expect(keys).toEqual(['feed:topic'])
+    expect(chosen(nav(html, 'feed-tabs'))).toEqual(['My town'])
+    // Every meeting, decided or not, is the town's own list.
+    expect(hrefOf(html, 'All meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
-  it('leaves the follows for National’s Latest filter, and the label says National', () => {
-    const { html, keys } = draw('feed=latest')
-    expect(html).toContain('Latest meetings · National')
-    expect(html).not.toContain('Followed meeting')
-    expect(keys).toContain('feed:all')
+  it('has a button for each town with two or more, and none with one', () => {
+    expect(nav(draw('').html, 'feed-towns')).toBe('')
+    const two = draw('', { from: [town, other], lists: [[PLACE_KEY, [post]], [['place', other.jurisdictionId, { decided: true }], []]] }).html
+    const row = nav(two, 'feed-towns')
+    expect([...row.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['All my towns', 'Testville, AL', 'Otherton, AL'])
+    expect(chosen(row)).toEqual(['All my towns'])
+    expect(hrefOf(row, 'Otherton, AL')).toBe('/?town=otherton_0100002')
+    expect(two).toContain('Recent decisions · Testville, AL · Otherton, AL</h2>')
   })
-})
 
-describe('the two tabs: whose meetings (#5532)', () => {
-  const tabs = (query: string, from?: FeedSource[]) => /<nav aria-label="Whose meetings"[\s\S]*?<\/nav>/.exec(draw(query, [post], from).html)![0]
-  const town: FeedSource = { kind: 'place', jurisdictionId: 'testville_0100001', name: 'Testville, AL' }
-  const chosen = (html: string) => [...html.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[1].includes('aria-current="true"')).map((m) => m[2])
+  it('narrowed to one town, asks for that town alone, and the heading and the button say so', () => {
+    const { html, limits } = draw('town=testville_0100001', { from: [town, other] })
+    expect(html).toContain('Recent decisions · Testville, AL</h2>')
+    expect(chosen(nav(html, 'feed-towns'))).toEqual(['Testville, AL'])
+    expect(limits).toEqual([6])
+  })
 
-  it('opens on the reader’s own, with no filters of National’s over it', () => {
-    const { html } = draw('', [post], [town])
-    expect(chosen(tabs('', [town]))).toEqual(['My town'])
-    expect(html).not.toContain('aria-label="Feed filter"')
-    expect(html).toContain('Newest meetings · Testville, AL')
+  it('says on each card why it is there', () => {
+    expect(whyTown(town, 1)).toBe('Because you follow Testville')
+    expect(whyTown({ ...town, followed: false }, 2)).toBe('Because Testville is your town')
+    // The one town they picked: the heading already says it.
+    expect(whyTown({ ...town, followed: false }, 1)).toBeNull()
+  })
+
+  it('holds a followed topic to those towns, and asks across the country only for a reader with no town', () => {
+    const asks = (query: string, from: FeedSource[]) => feedAsks(feedScope(new URLSearchParams(query), from), query.includes('split') ? 'split' : 'decided', null, from).asks.map((a) => a.key)
+    expect(asks('', [town, topicSource])).toEqual([['place', 'testville_0100001', { decided: true }], ['topic', 7, { city: 'Testville', stateCode: 'AL' }]])
+    expect(asks('', [topicSource])).toEqual([['topic', 7, null]])
+    // A topic's meetings aren't sorted by their votes.
+    expect(asks('feed=split', [town, topicSource])).toEqual([['place', 'testville_0100001', { split: true }]])
+  })
+
+  it('with no decision on record, shows the newest recorded meetings and says so', () => {
+    const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], [{ ...post, headline: 'City council' }]]] })
+    expect(html).toContain('We have no decisions on record for Testville, AL yet. These are its newest recorded meetings.')
+    expect(html).toContain('City council')
+  })
+
+  it('with nothing on record at all, says so and offers the whole country', () => {
+    const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]] })
+    expect(html).toContain('No decisions on record for Testville, AL yet.')
+    expect(hrefOf(html, 'See the whole U.S.')).toBe('/?scope=national')
   })
 
   it('goes by the menu’s count of towns and the words Reels uses, so a followed school district is no second town', async () => {
@@ -94,56 +127,112 @@ describe('the two tabs: whose meetings (#5532)', () => {
     expect(page).toContain('list: sources.length > 0 || own.pending || reader.pending')
   })
 
-  it('says why, over the list, when a reader with a town is shown the whole country', () => {
-    expect(draw('', [post], [], 'We have no recorded meetings for Nowhere, AL yet.').html).toMatch(/<p role="status"[^>]*data-testid="feed-notice">We have no recorded meetings for Nowhere, AL yet\.<\/p>/)
-    expect(draw('', [post], []).html).not.toContain('data-testid="feed-notice"')
-  })
-
-  it('opens National on the meetings with decisions, and shows its filters', () => {
-    const { html } = draw('feed=decided', [post], [town])
-    expect(chosen(tabs('feed=decided', [town]))).toEqual(['National'])
-    expect(tabs('', [town])).toContain('href="/?feed=decided"')
-    expect(html).toContain('aria-label="Feed filter"')
-    expect(html).toContain('Meetings with decisions · National')
-  })
-
-  it('with no town yet, the first tab is a button that opens the town picker, never a link to an empty list', () => {
-    const html = tabs('', [])
-    expect(html).toMatch(/<button type="button"[^>]*>My town<\/button>/)
-    expect(chosen(html)).toEqual(['National'])
-  })
-
-  it('marks neither for a place the address names, and offers the way back to the whole country', () => {
-    const { html } = draw('state=AL&city=Exampleton', [post], [town])
-    expect(chosen(tabs('state=AL&city=Exampleton', [town]))).toEqual([])
-    expect(html).toContain('Latest meetings · Exampleton, AL')
-    expect(html).toContain('Show all of the U.S.')
-    expect(html).not.toContain('>Meetings with decisions</a>')
-  })
-
   it('gives a signed-out reader on a phone the way to change the town: Home’s header has no town button there', () => {
-    expect(draw('', [post], [town]).html).toMatch(/<button [^>]*class="min-\[768px\]:hidden[^"]*"[^>]*>Change town<\/button>/)
+    expect(draw('').html).toMatch(/<button [^>]*class="min-\[768px\]:hidden[^"]*"[^>]*>\s*Change town\s*<\/button>/)
     reader.value = { signedIn: true, follows: [], pending: false, failed: false }
-    expect(draw('', [post], [town]).html).not.toContain('>Change town</button>')
+    expect(draw('').html).not.toContain('Change town')
   })
 })
 
-describe('the Reels strip in the feed (#5532)', () => {
-  const posts = (n: number): FeedPost[] => Array.from({ length: n }, (_, i) => ({ ...post, key: `p${i}`, headline: `Meeting number ${i + 1}` }))
+describe('National, and a place in the address', () => {
+  const national = (query = 'scope=national', from: FeedSource[] = []) => draw(query, { from, lists: [[NATIONAL_KEY, [post]]] }).html
 
-  it('comes after the third card, or after the last of fewer, and once', () => {
-    const at = (html: string, n: number) => html.indexOf(`Meeting number ${n}<`)
-    const five = draw('', posts(5)).html
+  it('is labelled National, each place’s newest first, and says so', () => {
+    const html = national()
+    expect(chosen(nav(html, 'feed-tabs'))).toEqual(['National'])
+    expect(html).toContain('Recent decisions · National</h2>')
+    expect(html).toContain('Each place’s newest first, so one busy town doesn’t fill the list.')
+    expect(hrefOf(nav(draw('').html, 'feed-tabs'), 'National')).toBe('/?scope=national')
+  })
+
+  it('with no town yet, the first tab is a button that opens the town picker, never a link to an empty list', () => {
+    expect(nav(national(), 'feed-tabs')).toMatch(/<button type="button"[^>]*>My town<\/button>/)
+  })
+
+  it('says why, over the list, when a reader with a town is shown the whole country', () => {
+    const notice = 'We have no recorded meetings for Nowhere, AL yet.'
+    expect(draw('', { from: [], notice, lists: [[NATIONAL_KEY, [post]]] }).html).toMatch(/<p role="status"[^>]*data-testid="feed-notice">We have no recorded meetings for Nowhere, AL yet\.<\/p>/)
+    expect(national()).not.toContain('data-testid="feed-notice"')
+  })
+
+  it('marks neither tab for a place the address names, and offers the way back to the whole country', () => {
+    const { html } = draw('state=AL&city=Exampleton', { lists: [[['all', { stateCode: 'AL', city: 'Exampleton' }, 'recent', { decided: true }], [post]]] })
+    expect(chosen(nav(html, 'feed-tabs'))).toEqual([])
+    expect(html).toContain('Recent decisions · Exampleton, AL')
+    expect(hrefOf(html, 'Show all of the U.S.')).toBe('/?scope=national')
+  })
+})
+
+describe('the topic buttons (#5566)', () => {
+  const all = { mode: 'all', place: null } as const
+
+  it('come from the one short list, as links that keep the scope, with the chosen one marked', () => {
+    const row = nav(draw('scope=national&topic=public-safety', { from: [], lists: [[['all', null, 'places', { topic: 'public-safety' }], [post]]] }).html, 'feed-topics')
+    expect([...row.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['All', 'Split votes', ...TOPICS.map((t) => t.label), 'Latest meetings', 'Minutes compared with our video summary'])
+    expect(chosen(row)).toEqual(['Public safety'])
+    expect(hrefOf(row, 'Housing and zoning')).toBe('/?scope=national&topic=housing-and-zoning')
+    expect(hrefOf(row, 'Split votes')).toBe('/?scope=national&feed=split')
+    expect(hrefOf(row, 'All')).toBe('/?scope=national')
+  })
+
+  it('names the topic over the list', () => {
+    const { html } = draw('scope=national&topic=public-safety', { from: [], lists: [[['all', null, 'places', { topic: 'public-safety' }], [post]]] })
+    expect(html).toContain('The latest on public safety · National</h2>')
+  })
+
+  it('shows a town only the topics it has decisions on, and none of National’s other lists', () => {
+    const row = nav(draw('').html, 'feed-topics')
+    expect([...row.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['All', 'Split votes', 'Housing and zoning', 'Public safety', 'Taxes and spending'])
+  })
+
+  it('on a computer shows five topics and puts the rest under "More topics"; the chosen one is always in sight', () => {
+    const { first, rest } = topicButtons(TOPICS, all, true)
+    expect(first).toHaveLength(7)
+    expect(rest.map((b) => b.id)).toEqual(['streets-and-transit', 'jobs', 'followed', 'latest', 'flags'])
+    const row = nav(draw('scope=national&feed=latest', { from: [], lists: [[['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
+    const classOf = (label: string) => [...row.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[2] === label)[0]![1]
+    expect(classOf('Jobs')).toContain('min-[640px]:hidden')
+    expect(classOf('Latest meetings')).not.toContain('min-[640px]:hidden')
+    expect(row).toMatch(/<button [^>]*aria-expanded="false"[^>]*>More topics<\/button>/)
+  })
+
+  it('offers "Topics you follow" across the country only to a reader who follows one', () => {
+    expect(topicButtons(TOPICS, all, false).rest.map((b) => b.id)).not.toContain('followed')
+  })
+})
+
+describe('what is between the cards', () => {
+  const posts = (n: number): FeedPost[] => Array.from({ length: n }, (_, i) => ({ ...post, key: `p${i}`, headline: `Meeting number ${i + 1}` }))
+  const at = (html: string, n: number) => html.indexOf(`Meeting number ${n}<`)
+
+  it('is, on a computer, the talking banner after the second card and Reels after the third, or the last of fewer', () => {
+    const five = draw('', { lists: [[PLACE_KEY, posts(5)]] }).html
+    const reels = five.indexOf('data-testid="feed-reels"'), talking = five.indexOf('data-testid="home-talking"')
     expect(five.split('data-testid="feed-reels"').length - 1).toBe(1)
-    expect(five.indexOf('data-testid="feed-reels"')).toBeGreaterThan(at(five, 3))
-    expect(five.indexOf('data-testid="feed-reels"')).toBeLessThan(at(five, 4))
-    const two = draw('', posts(2)).html
-    expect(two.indexOf('data-testid="feed-reels"')).toBeGreaterThan(at(two, 2))
+    expect([at(five, 2), talking, at(five, 3), reels, at(five, 4)]).toEqual([at(five, 2), talking, at(five, 3), reels, at(five, 4)].sort((a, b) => a - b))
+    const one = draw('', { lists: [[PLACE_KEY, posts(1)]] }).html
+    expect(one.indexOf('data-testid="feed-reels"')).toBeGreaterThan(at(one, 1))
+  })
+
+  it('is, on a phone, the weekly email and the next meeting right after the first decision, then Reels', () => {
+    const html = draw('', { lists: [[PLACE_KEY, posts(4)]], afterFirst: <p>WEEKLY AND NEXT</p> }).html
+    const order = [at(html, 1), html.indexOf('WEEKLY AND NEXT'), html.indexOf('data-testid="feed-reels"'), at(html, 2)]
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(order).not.toContain(-1)
+  })
+
+  it('keeps the weekly email and the next meeting on a phone when the list is empty', () => {
+    expect(draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]], afterFirst: <p>WEEKLY AND NEXT</p> }).html).toContain('WEEKLY AND NEXT')
+  })
+
+  it('ends with one plain line on AI, linked to how it works', () => {
+    expect(draw('').html).toMatch(/AI helped write these summaries and can make mistakes\. <a [^>]*href="\/how-it-works\/ai"[^>]*>How it works<\/a>/)
   })
 })
 
 describe('a card’s Follow, told what the reader follows from the page’s own list (#5479)', () => {
-  const town = (key: string, placeId: string, townName: string): FeedPost => ({ ...post, key, placeId, townName, stateCode: 'AL' })
+  const card = (key: string, placeId: string, townName: string): FeedPost => ({ ...post, key, placeId, townName, stateCode: 'AL' })
+  const national = (posts: FeedPost[]) => draw('scope=national', { from: [], lists: [[NATIONAL_KEY, posts]] }).html
 
   it('is told a followed place is followed, and another is not; a followed topic is not a place', () => {
     reader.value = {
@@ -155,13 +244,13 @@ describe('a card’s Follow, told what the reader follows from the page’s own 
       pending: false,
       failed: false,
     }
-    const { html } = draw('', [town('a', 'testville_0100001', 'Testville'), town('b', 'otherville_0100002', 'Otherville')])
+    const html = national([card('a', 'testville_0100001', 'Testville'), card('b', 'otherville_0100002', 'Otherville')])
     expect(html).toContain('data-target="place:testville_0100001" data-following="true"')
     expect(html).toContain('data-target="place:otherville_0100002" data-following="false"')
   })
 
   it('signed out, no card is told it is followed', () => {
-    const { html } = draw('', [town('a', 'testville_0100001', 'Testville')])
+    const html = national([card('a', 'testville_0100001', 'Testville')])
     expect(html).toContain('data-target="place:testville_0100001" data-following="false"')
   })
 })
@@ -169,44 +258,30 @@ describe('a card’s Follow, told what the reader follows from the page’s own 
 describe('Back returns the reader to the feed as they left it (#5496)', () => {
   const posts = (n: number): FeedPost[] => Array.from({ length: n }, (_, i) => ({ ...post, key: `p${i}`, headline: `Meeting number ${i + 1}` }))
 
-  function back(key: string, loaded: Record<number, FeedPost[]>) {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    for (const [limit, list] of Object.entries(loaded)) qc.setQueryData(['feed', 'topic', 7, Number(limit)], list)
-    const params = new URLSearchParams('')
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
-          <Feed scope={feedScope(params, sources)} params={params} highlights={{ lensById: {}, lensesPending: true } as unknown as MeetingHighlightsData} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    return { html, limits: qc.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'feed').map((q) => q.queryKey[3]) }
-  }
+  const back = (key: string, limit: number) => draw('', { key, limit, lists: [[PLACE_KEY, posts(limit)]] })
 
   it('shows the cards "Show more" had loaded on that visit, so the card they opened is there', () => {
     keepEntryValue(entryValueId('visited', '/', FEED_SHOWN), 30)
-    const { html, limits } = back('visited', { 30: posts(30) })
+    const { html, limits } = back('visited', 30)
     expect(html.match(/<article /g)).toHaveLength(30)
     expect(html).toContain('Meeting number 30')
     expect(limits).toEqual([30])
     expect(html).toContain('Show more')
   })
 
-  it('starts a new visit with the first ten, and keeps that count for the visit as it is drawn', () => {
-    const { html, limits } = back('new-visit', { 10: posts(10), 30: posts(30) })
-    expect(html.match(/<article /g)).toHaveLength(10)
-    expect(html).not.toContain('Meeting number 11')
-    expect(limits).toEqual([10, 30])
-    expect(keptEntryValue(entryValueId('new-visit', '/', FEED_SHOWN))).toBe(10)
+  it('starts a new visit with the first six, and keeps that count for the visit as it is drawn', () => {
+    const { html, limits } = back('new-visit', 6)
+    expect(html.match(/<article /g)).toHaveLength(6)
+    expect(limits).toEqual([6])
+    expect(keptEntryValue(entryValueId('new-visit', '/', FEED_SHOWN))).toBe(6)
   })
 })
 
 describe('the row of filters (#5500)', () => {
-  const nav = (query: string) => /<nav aria-label="Feed filter"[\s\S]*?<\/nav>/.exec(draw(query).html)![0]
+  const row = (query: string) => nav(draw(query, { from: [], lists: [[NATIONAL_KEY, [post]], [['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
 
   it('is one line that scrolls sideways inside itself on a phone, and wraps as before from 640 px', () => {
-    const row = nav('feed=latest')
-    expect(row).toContain(`class="${FILTER_ROW}"`)
+    expect(row('feed=latest')).toContain(`class="${FILTER_ROW}"`)
     // One line: no wrap until 640 px, and the scrolling stays inside the row.
     expect(FILTER_ROW).toContain('overflow-x-auto')
     expect(FILTER_ROW).toContain('min-[640px]:flex-wrap')
@@ -216,25 +291,14 @@ describe('the row of filters (#5500)', () => {
     expect(FILTER_ROW).not.toMatch(/hidden/)
   })
 
-  it('keeps every filter whole on its line: none shrinks or breaks, and each is a 44 px target', () => {
-    const chips = [...nav('feed=latest').matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1])
-    expect(chips).toHaveLength(4)
+  it('keeps every button whole on its line: none shrinks or breaks, and each is a 44 px target', () => {
+    const chips = [...row('feed=latest').matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1])
+    expect(chips.length).toBeGreaterThan(8)
     for (const c of chips) {
       expect(c).toContain('shrink-0')
       expect(c).toContain('whitespace-nowrap')
       expect(c).toContain('min-h-[44px]')
     }
-  })
-
-  it('still lists the four filters in order, as links, with the chosen one marked', () => {
-    const row = nav('feed=flags')
-    const links = [...row.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1], /aria-current="true"/.test(m[1])])
-    expect(links).toEqual([
-      ['Meetings with decisions', '/?feed=decided', false],
-      ['Latest meetings', '/?feed=latest', false],
-      ['Disputed decisions', '/?feed=contested', false],
-      ['Minutes compared with our video summary', '/?feed=flags', true],
-    ])
   })
 })
 
@@ -322,8 +386,8 @@ describe('the feed brings the chosen filter into view itself', () => {
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('./Feed.tsx', import.meta.url), 'utf8')
     // The row is the <nav> itself, and the feed asks again whenever the filter changes.
-    expect(src).toContain('<nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>')
-    expect(src).toContain('useEffect(() => showChosenFilter(filters.current), [view])')
+    expect(src).toContain('<nav ref={filters} aria-label="Topics" data-testid="feed-topics" className={FILTER_ROW}>')
+    expect(src).toContain('useEffect(() => showChosenFilter(filters.current), [chosen, count])')
     expect(src).toContain('if (to != null) row.scrollLeft = to')
     // Never scrollIntoView: that could move the page up or down under the reader.
     expect(src).not.toContain('scrollIntoView')

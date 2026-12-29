@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MeetingCard } from '../../api/meetings'
 import type { TopicMeeting } from '../../api/topics'
-import { meetingPost, outcomeChip, topicPost } from './posts'
+import { bodyName, meetingPost, outcomeBadge, ownPost, plainHeadline, plainMeetingTitle, topicPost, voteText } from './posts'
 
 const meeting: MeetingCard = {
   meeting_id: 5,
@@ -20,15 +20,54 @@ const meeting: MeetingCard = {
 }
 
 describe('feed posts', () => {
-  it('shows an outcome only from the record', () => {
-    expect(outcomeChip('Approved', 5, 0)).toBe('Approved 5–0')
-    expect(outcomeChip(null, null, null)).toBeNull()
-    expect(outcomeChip(null, 0, 0)).toBeNull()
+  it('shows a result and a vote only from the record', () => {
+    expect(outcomeBadge('approved')).toBe('Approved')
+    expect(outcomeBadge('Denied (motion to approve failed)')).toBe('Denied')
+    expect(outcomeBadge('Tabled')).toBe('On hold')
+    expect(outcomeBadge(null)).toBeNull()
+    expect(voteText(5, 0)).toBe('5–0 vote')
+    expect(voteText(null, null)).toBeNull()
+    expect(voteText(0, 0)).toBeNull()
+    expect(voteText(5, null)).toBeNull()
+  })
+
+  it('never cuts a long or a mixed result into another one, and gives no badge where there is no result', () => {
+    expect(outcomeBadge('Approved in part; denied in part')).toBeNull()
+    expect(outcomeBadge('A long account of what was said before the item was sent back to staff')).toBeNull()
+    for (const gap of ['Not reached in transcript', 'Not stated', 'Unknown', 'N/A']) expect(outcomeBadge(gap), gap).toBeNull()
+  })
+
+  it('reads as a plain sentence, never as a file name', () => {
+    expect(plainMeetingTitle('12.22.26 City Council Meeting.mp4')).toBe('City Council Meeting')
+    expect(plainMeetingTitle('Zoning_Board_2026-12-01')).toBe('Zoning Board')
+    expect(plainMeetingTitle('20261222.mp4')).toBe('')
+    expect(plainHeadline('Demolition ordered at (address removed)')).toBe('Demolition ordered')
+  })
+
+  it('names the public body once, without its town', () => {
+    expect(bodyName({ title: 'Testville Zoning Board of Adjustment', body_type_label: 'Zoning board' }, 'Testville, AL')).toBe('Zoning Board of Adjustment')
+    expect(bodyName({ title: 'December 1, 2026', body_type_label: 'City council' }, 'Testville, AL')).toBe('City council')
+  })
+
+  it('carries the topic, the moment, the result and the sentence of the decision the card leads with (#5566)', () => {
+    const p = meetingPost({
+      ...meeting, jurisdiction_id: 'testville_0100001', jurisdiction_place_name: 'Testville',
+      lead_decision: { event_decision_id: 'd1', decision_headline: 'Test decision', decision_statement: 'The council approved it.', topic_label: 'Housing and zoning', primary_theme: 'Zoning', start_seconds: 446, outcome: 'Approved', yes: 4, no: 2 },
+    })
+    expect(p).toMatchObject({
+      topic: 'Housing and zoning', sentence: 'The council approved it.', outcome: 'Approved', vote: '4–2 vote',
+      startSeconds: 446, meetingUrl: '/meetings/5?t=446', placeUrl: '/jurisdiction/testville_0100001',
+    })
+  })
+
+  it('says why in the reader’s own list, where the town needs no Follow', () => {
+    const p = ownPost(meetingPost({ ...meeting, jurisdiction_id: 'testville_0100001', jurisdiction_place_name: 'Testville' }), 'Because you follow Testville')
+    expect(p).toMatchObject({ why: 'Because you follow Testville', placeId: null, townName: null })
   })
 
   it('leads an analyzed meeting with its decision, and invents no timestamp', () => {
     const p = meetingPost({ ...meeting, lead_decision: { event_decision_id: 'd1', decision_headline: 'Test decision' } })
-    expect(p).toMatchObject({ headline: 'Test decision', place: 'Testville, AL', summary: null, startSeconds: null, meetingUrl: '/meetings/5', decisionUrl: '/decisions/d1', decisionId: 'd1' })
+    expect(p).toMatchObject({ headline: 'Test decision', place: 'Testville, AL', sentence: null, topic: null, startSeconds: null, meetingUrl: '/meetings/5', decisionUrl: '/decisions/d1', decisionId: 'd1' })
   })
 
   it('lets a card follow its town only by the record’s own id (#5479)', () => {
@@ -49,6 +88,7 @@ describe('feed posts', () => {
     expect(topicPost(t, 'Data centers')).toBeNull()
     expect(topicPost({ ...t, excerpt: 'a <mark>data center</mark>' }, 'Data centers')).toMatchObject({
       excerptLabel: 'Data centers',
+      why: 'Because you follow Data centers',
       startSeconds: 90,
       meetingUrl: '/meetings/video/abcdefghijk?t=90',
     })

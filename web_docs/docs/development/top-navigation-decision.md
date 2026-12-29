@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: Home opens with a picture card (the headline, one search box, the town's weekly email), or on the feed for a signed-in reader with a town; the map and Data Stories are on Maps; the tabs are Home, Reels, My Town and Maps.
+description: Home is a short page until a town is known, then opens on decisions (see Home, decisions first); the map and Data Stories are on Maps; the tabs are Home, Reels, My Town and Maps.
 ---
 
 # Top navigation decision
@@ -8,6 +8,10 @@ description: Home opens with a picture card (the headline, one search box, the t
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+**Home changed on 29 December 2026:** what it shows, and to whom, is now in [Home, decisions first](./home-decisions-first.md)
+([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
+Home's parts or their order, that page stands.
 
 ## Home follows the ChatGPT prototype: 29 December 2026 (#5532)
 

@@ -182,6 +182,8 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
     const c = (loc.city ?? '').trim()
     if (c) next.set('city', c)
   }
+  // A picked town opens on its own decisions, not on the filter the last list had (#5566).
+  if (pathname === '/') for (const key of ['feed', 'topic', 'town']) next.delete(key)
   next.delete('page')
   next.delete(MAP_STATE_PARAM)
   if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')

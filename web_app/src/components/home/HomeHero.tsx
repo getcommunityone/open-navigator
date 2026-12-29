@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { PlacePhoto } from '../../api/placePhoto'
 import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
@@ -6,7 +7,6 @@ import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { headerPlace } from '../../utils/headerPlace'
 import { searchScopeLabel, townSearchPlace, type SearchPlace } from '../../utils/searchSection'
 import HeaderSearch from '../HeaderSearch'
-import NewsletterSignup from '../NewsletterSignup'
 import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import { PictureCredit } from '../StoryPicture'
 import { TownAnswerView, townProblem, useTownFinder, type TownPhase } from './FindMyTown'
@@ -49,13 +49,7 @@ export function homeTown(
 export const HERO_SEARCH_WORDS = 'Town, ZIP, topic or decision'
 /** The button before a town is known. It opens the town picker: no email address is asked for until a town is. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const WEEKLY_NO_TOWN = 'Get your town’s weekly email'
-
-/** "Tuscaloosa’s", "Athens’". */
-// eslint-disable-next-line react-refresh/only-export-components
-export function possessive(name: string): string {
-  return /s$/i.test(name) ? `${name}’` : `${name}’s`
-}
+export const WEEKLY_NO_TOWN = 'Get weekly email'
 
 /**
  * The record the weekly email is for: the saved place's own id, else the one place the address's state and name fit, when
@@ -115,19 +109,19 @@ const HERO_CSS = `
 .home-hero .hh-search > [role="listbox"] { top: 100%; }
 .home-hero .hh-panel { box-sizing: border-box; max-width: 700px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; color: ${INK}; }
 .home-hero .hh-panel > div:first-child { margin-top: 0; }
+/* Over the feed the band is the question and the box alone, so the first decision is on the first screen (#5566). */
+.home-hero[data-compact] .hh-in { padding-top: 14px; padding-bottom: 26px; }
+.home-hero[data-compact] .hh-title { max-width: none; font-size: 24px; }
+.home-hero[data-compact] .hh-search { margin-top: 12px; }
 .home-hero .hh-panel [data-testid="zip-split-questions"] button { min-height: 44px; }
 .home-hero .hh-weekly { max-width: 700px; margin-top: 12px; scroll-margin-top: var(--site-header-h, 104px); }
-/* One bright button, before the click (#5532). The site's own sign-up draws it for a town, so both are styled here. */
-.home-hero .hh-weekly-btn, .home-hero .hh-weekly [data-testid="newsletter-subscribe"] { min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #99f6e4; color: #134e4a; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
-.home-hero .hh-weekly-btn:hover, .home-hero .hh-weekly [data-testid="newsletter-subscribe"]:hover { background: #5eead4; }
+.home-hero .hh-weekly-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.home-hero .hh-weekly-btn { min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #99f6e4; color: #134e4a; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-weekly-btn:hover { background: #5eead4; }
+.home-hero .hh-sample { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .home-hero .hh-weekly-btn:focus-visible, .home-hero .hh-search > button:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 .home-hero .hh-note { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: #f5f5f4; }
-/* The sign-up opens into a form, a question or a sentence, each written for white. Closed, it is the button alone. */
-.home-hero .hh-weekly.hh-panel:has([data-testid="newsletter-subscribe"]) { padding: 0; background: none; }
 .home-hero .hh-byname { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; color: #115e59; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.home-hero .hh-town-anchor { scroll-margin-top: var(--site-header-h, 104px); }
-/* The room the button takes, held while a town's record loads, so the feed below doesn't move when it comes. */
-.home-hero .hh-weekly-wait { min-height: 46px; margin-top: 12px; }
 .home-hero .hh-credit { position: absolute; right: 12px; bottom: 6px; margin: 0; font-size: 11px; line-height: 1.2; color: #e7e5e4; }
 .home-hero .hh-credit p { margin: 0; max-width: none; font-size: inherit; color: inherit; }
 .home-hero .hh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -144,6 +138,8 @@ const HERO_CSS = `
   .home-hero .hh-in { padding: 38px 40px 44px; }
   .home-hero .hh-title { font-size: 46px; max-width: 12em; }
   .home-hero .hh-sub { max-width: 32em; }
+  .home-hero[data-compact] .hh-in { padding: 20px 40px 30px; }
+  .home-hero[data-compact] .hh-title { font-size: 32px; }
 }
 `
 
@@ -157,61 +153,52 @@ export function heroZipProblem(phase: TownPhase, zip: string): string | null {
   return townProblem(phase, true)
 }
 
-/** The weekly email, for the reader's town when we know it, and the way to choose a town when we don't. */
-function HeroWeekly({ town, placeId, pending }: { town: HomeTown | null; placeId: string | undefined; pending: boolean }) {
-  if (!town) {
-    return (
-      <div id="town" className="hh-weekly" data-testid="home-weekly">
+/** The weekly email before a town is known: the button asks for the town first, and a real edition shows what comes. */
+function HeroWeekly({ sample, onWeekly }: { sample: string | null; onWeekly?: () => void }) {
+  return (
+    <div id="town" className="hh-weekly" data-testid="home-weekly">
+      <div className="hh-weekly-row">
         <button
           type="button"
           className="hh-weekly-btn"
           data-testid="home-weekly-pick-town"
-          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}
+          onClick={() => {
+            onWeekly?.()
+            window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))
+          }}
         >
           {WEEKLY_NO_TOWN}
         </button>
-        <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
+        {sample && <Link to={sample} className="hh-sample" data-testid="home-weekly-sample">See a sample</Link>}
       </div>
-    )
-  }
-  // A town we hold no record of has no weekly email to offer; its page and its meetings are in the place card below.
-  if (!placeId) return <div id="town" className={pending ? 'hh-town-anchor hh-weekly-wait' : 'hh-town-anchor'} data-testid="home-weekly" />
-  return (
-    <div id="town" className="hh-weekly hh-panel" data-testid="home-weekly">
-      <NewsletterSignup
-        key={placeId}
-        jurisdictionId={placeId}
-        placeName={town.name}
-        buttonLabel={`Get ${possessive(town.name)} weekly email`}
-        showEditionLink={false}
-        brief
-      />
+      <p className="hh-note">Choose your town first. One email a week, on Mondays.</p>
     </div>
   )
 }
 
 /**
- * The top of home (`/`), the same for every reader (#5484, #5532, from the prototypes of 2026-12-28): a picture card with the
- * question, the one search box, and the town's weekly email. The picture is the
- * reader's own town when we hold a photo of it. The box is the header's own, drawn here instead of there, and it takes a
- * ZIP as well: a ZIP is looked up the way "Find your town" does.
+ * The top of home (`/`) (#5484, #5532, #5566, from the prototypes of 2026-12-28): a picture card with the question and the one
+ * search box. Before a town is known it also has a line on who we are and the weekly email; over a feed it is a low band, as
+ * the weekly email has its own box there. The picture is the reader's own town when we hold a photo of it. The box is the
+ * header's own, drawn here instead of there, and it takes a ZIP as well: a ZIP is looked up the way "Find your town" does.
  */
 export default function HomeHero({
-  town,
-  record,
-  recordPending = false,
+  overFeed = false,
   place = {},
   photo,
+  sample = null,
+  onWeekly,
 }: {
-  town: HomeTown | null
-  /** The town's record once it has loaded, for a town the address names without an id. */
-  record?: { jurisdiction_id: string; jurisdiction_type?: string | null } | null
-  /** That record is still loading, so the weekly email's room is held for it. */
-  recordPending?: boolean
+  /** The feed is under it (a town, a state or National is chosen), so the band is low. */
+  overFeed?: boolean
   /** What the box searches: the reader's town, a state, or the whole country (`heroSearchPlace`). */
   place?: Partial<SearchPlace>
   /** The town's own photo; null when there is none or no town, undefined while it is looked up. No default: one would hide it. */
   photo: PlacePhoto | null | undefined
+  /** The address of a real weekly edition; null until the API has named one. */
+  sample?: string | null
+  /** The weekly email's button was pressed: once a town is picked, the page goes to that town's box. */
+  onWeekly?: () => void
 }) {
   const id = useId()
   const finder = useTownFinder()
@@ -225,7 +212,7 @@ export default function HomeHero({
 
   return (
     <div className="home-hero-wrap">
-    <section className="home-hero" aria-labelledby="home-search-hero-h" data-testid="home-hero">
+    <section className="home-hero" aria-labelledby="home-search-hero-h" data-testid="home-hero" data-compact={overFeed || undefined}>
       <style>{HERO_CSS}</style>
       <div className="hh-pic" aria-hidden="true">
         {own ? (
@@ -248,9 +235,11 @@ export default function HomeHero({
         <h1 id="home-search-hero-h" className="hh-title font-display">
           What is your local government deciding?
         </h1>
-        <p className="hh-sub">
-          Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
-        </p>
+        {!overFeed && (
+          <p className="hh-sub">
+            Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
+          </p>
+        )}
 
         <HeaderSearch
           variant="hero"
@@ -282,7 +271,7 @@ export default function HomeHero({
           </div>
         )}
 
-        <HeroWeekly town={town} placeId={town ? weeklyPlaceId(town, record) : undefined} pending={recordPending} />
+        {!overFeed && <HeroWeekly sample={sample} onWeekly={onWeekly} />}
       </div>
       {own ? (
         <div className="hh-credit"><PlacePhotoCredit photo={own} /></div>

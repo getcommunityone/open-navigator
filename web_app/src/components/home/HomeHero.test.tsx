@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The band at the top of home (#5484): the question, one search box and the town's weekly email. Every place is a test stand-in.
+// The top of home (#5484, #5566): the question, one search box and, before a town is known, the weekly email. Every place is a test stand-in.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,20 +13,13 @@ vi.mock('../HeaderSearch', () => ({
     <form role="search" data-variant={p.variant} data-words={p.placeholder} data-zip={typeof p.onZip} data-edit={typeof p.onEdit} data-city={p.place.city ?? ''} data-state={p.place.stateCode ?? ''} />
   ),
 }))
-vi.mock('../NewsletterSignup', () => ({
-  default: (p: { jurisdictionId: string; placeName: string; buttonLabel?: string; brief?: boolean; showEditionLink?: boolean }) => (
-    <button data-signup={p.jurisdictionId} data-brief={String(p.brief)} data-edition-link={String(p.showEditionLink)}>
-      {p.buttonLabel ?? 'Subscribe'}
-    </button>
-  ),
-}))
 vi.mock('./FindMyTown', async (actual) => ({
   ...(await actual<typeof import('./FindMyTown')>()),
   useTownFinder: () => finder.current,
 }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
-import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, WEEKLY_NO_TOWN } from './HomeHero'
+import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, WEEKLY_NO_TOWN, weeklyPlaceId } from './HomeHero'
 
 type Props = Parameters<typeof HomeHero>[0]
 const draw = (props: Omit<Props, 'photo'> & Partial<Pick<Props, 'photo'>>) =>
@@ -43,7 +36,7 @@ beforeEach(() => {
 })
 
 describe('the top of home with no town chosen', () => {
-  const html = draw({ town: null })
+  const html = draw({})
 
   it('leads with the question and says who runs the site', () => {
     expect(html).toMatch(/<h1[^>]*>What is your local government deciding\?<\/h1>/)
@@ -63,10 +56,14 @@ describe('the top of home with no town chosen', () => {
   it('offers the weekly email as one button that asks for a town, never for an email address', () => {
     expect(html).toContain('data-testid="home-weekly-pick-town"')
     expect(html).toContain(`>${WEEKLY_NO_TOWN}</button>`)
-    expect(WEEKLY_NO_TOWN).toBe('Get your town’s weekly email')
+    expect(WEEKLY_NO_TOWN).toBe('Get weekly email')
     expect(html).toContain('Choose your town first. One email a week, on Mondays.')
-    expect(html).not.toContain('data-signup=')
     expect(html).not.toContain('type="email"')
+  })
+
+  it('offers a real edition as a sample once the API has named one, and no link until then', () => {
+    expect(html).not.toContain('See a sample')
+    expect(draw({ sample: '/this-week/testville_0100001/2026-12-21' })).toMatch(/<a [^>]*href="\/this-week\/testville_0100001\/2026-12-21"[^>]*>See a sample<\/a>/)
   })
 
   it('shows our own city hall picture with its credit, and lets the browser choose the file by screen', () => {
@@ -95,7 +92,7 @@ describe('the picture behind the question (#5532)', () => {
   }
 
   it('is the reader’s own town when we hold its photo, with that photo’s credit', () => {
-    const html = draw({ town, photo })
+    const html = draw({ photo })
     expect(html).toContain('src="https://example.org/testville.jpg"')
     expect(html).toContain('Test Photographer')
     expect(html).not.toContain('data-story-picture="city-hall"')
@@ -103,59 +100,40 @@ describe('the picture behind the question (#5532)', () => {
   })
 
   it('is our own picture when the town has no photo', () => {
-    expect(draw({ town, photo: null })).toContain('data-story-picture="city-hall"')
+    expect(draw({ photo: null })).toContain('data-story-picture="city-hall"')
   })
 
   it('is neither while the photo is looked up, so one picture never replaces another in front of the reader', () => {
-    const html = draw({ town, photo: undefined })
+    const html = draw({ photo: undefined })
     expect(html).toContain('<div class="hh-pic" aria-hidden="true"></div>')
     expect(html).not.toContain('AI illustration')
   })
 })
 
-describe('the top of home with a town', () => {
-  it('names the town on the button, which is the site’s own weekly email sign-up', () => {
-    const html = draw({ town, place: { stateCode: 'AL', city: 'Testville' } })
-    expect(html).toContain('data-signup="testville_0100001"')
-    expect(html).toContain('>Get Testville’s weekly email</button>')
-    expect(html).toContain('data-brief="true"')
-    // Its edition is the weekly email tile's (HomeTiles.test.tsx).
-    expect(html).toContain('data-edition-link="false"')
-    expect(html).not.toContain('data-testid="home-weekly-pick-town"')
-    expect(html).not.toContain('type="email"')
+describe('the top of home over a feed (#5566)', () => {
+  const html = draw({ overFeed: true, place: { stateCode: 'AL', city: 'Testville' } })
+
+  it('is the question and the one search box, held to the town', () => {
+    expect(html).toMatch(/<h1[^>]*>\s*What is your local government deciding\?\s*<\/h1>/)
+    expect(html.split('role="search"').length - 1).toBe(1)
     expect(html).toContain('data-city="Testville"')
+    expect(html).toContain('data-compact="true"')
   })
 
-  it('uses the record’s id for a town the address names, when it is a city or a town', () => {
-    const named = { stateCode: 'AL', name: 'Testville' }
-    expect(draw({ town: named, record: { jurisdiction_id: 'testville_0100001', jurisdiction_type: 'city' } })).toContain('data-signup="testville_0100001"')
-    expect(draw({ town: named, record: { jurisdiction_id: 'testtown_0100002', jurisdiction_type: 'town' } })).toContain('data-signup="testtown_0100002"')
-  })
-
-  it('offers no sign-up for a town we hold no record of, or while its record loads', () => {
-    for (const record of [undefined, null, { jurisdiction_id: 'c_01001', jurisdiction_type: 'county' }]) {
-      const html = draw({ town: { stateCode: 'AL', name: 'Nowhere' }, record })
-      expect(html).not.toContain('data-signup=')
-      expect(html).not.toContain('data-testid="home-weekly-pick-town"')
-      expect(html).toContain('id="town"')
-    }
-  })
-
-  it('holds the button’s room while a named town’s record loads, and lets it go once we know there is none', () => {
-    const named = { stateCode: 'AL', name: 'Nowhere' }
-    expect(draw({ town: named, recordPending: true })).toContain('class="hh-town-anchor hh-weekly-wait"')
-    expect(draw({ town: named, record: null })).toContain('class="hh-town-anchor"')
+  it('leaves the weekly email and its #town anchor to the box beside the feed, so the page has one of each', () => {
+    expect(html).not.toContain('data-testid="home-weekly"')
+    expect(html).not.toContain('id="town"')
   })
 })
 
 describe('a ZIP typed in the box', () => {
   it('shows nothing under the box until one is looked up', () => {
-    expect(draw({ town: null })).not.toContain('data-testid="home-hero-zip"')
+    expect(draw({})).not.toContain('data-testid="home-hero-zip"')
   })
 
   it('says it is looking', () => {
     finder.current = { ...finder.current, phase: { step: 'looking' } }
-    expect(draw({ town: null })).toMatch(/data-testid="home-hero-zip"[\s\S]*role="status"[^>]*>Finding the town for ZIP code/)
+    expect(draw({})).toMatch(/data-testid="home-hero-zip"[\s\S]*role="status"[^>]*>Finding the town for ZIP code/)
   })
 
   it('offers the towns a ZIP can be in, as "Find your town" does', () => {
@@ -164,7 +142,7 @@ describe('a ZIP typed in the box', () => {
       ...finder.current,
       phase: { step: 'answer', answer: { kind: 'choose', zip: '00001', choices: [{ label: 'Testville, AL', loc: loc('Testville') }, { label: 'Otherton, AL', loc: loc('Otherton') }] } },
     }
-    const html = draw({ town: null })
+    const html = draw({})
     expect(html).toContain('data-testid="home-hero-zip"')
     expect(html).toContain('ZIP code 00001 can cover more than one place. Which one is home?')
     expect(html).toContain('>Testville, AL</button>')
@@ -179,19 +157,19 @@ describe('a ZIP typed in the box', () => {
     ]
     for (const phase of phases) {
       finder.current = { ...finder.current, phase }
-      expect(draw({ town: null })).toMatch(/<button type="button" class="hh-byname" data-testid="home-hero-by-name">Find your town by city or county<\/button>/)
+      expect(draw({})).toMatch(/<button type="button" class="hh-byname" data-testid="home-hero-by-name">Find your town by city or county<\/button>/)
     }
     finder.current = { ...finder.current, phase: { step: 'looking' } }
-    expect(draw({ town: null })).not.toContain('data-testid="home-hero-by-name"')
+    expect(draw({})).not.toContain('data-testid="home-hero-by-name"')
   })
 
   it('says so when a ZIP is not found or the lookup failed, without telling the reader to type a name here', () => {
     finder.current = { ...finder.current, phase: { step: 'answer', answer: { kind: 'none' } } }
-    const none = draw({ town: null })
+    const none = draw({})
     expect(none).toMatch(/role="alert"[^>]*>We couldn’t find ZIP code \./)
     expect(none).not.toContain('Try your city and state instead')
     finder.current = { ...finder.current, phase: { step: 'failed' } }
-    expect(draw({ town: null })).toMatch(/role="alert"[^>]*>We couldn’t look that up right now\. Please try again\./)
+    expect(draw({})).toMatch(/role="alert"[^>]*>We couldn’t look that up right now\. Please try again\./)
   })
 
   it('names the ZIP that was not found', () => {
@@ -222,17 +200,8 @@ describe('what the box searches', () => {
     expect(heroSearchPlace(q('state=ZZ'), null, null, null)).toEqual({})
   })
   it('reaches the box', () => {
-    expect(draw({ town: null, place: heroSearchPlace(q('state=AL'), null, null, null) })).toContain('data-state="AL"')
+    expect(draw({ place: heroSearchPlace(q('state=AL'), null, null, null) })).toContain('data-state="AL"')
   })
-})
-
-describe('the words on the button', () => {
-  it.each([
-    ['Testville', 'Testville’s'],
-    ['Test County', 'Test County’s'],
-    ['Athens', 'Athens’'],
-    ['ST. LOUIS', 'ST. LOUIS’'],
-  ])('%s -> %s', (name, want) => expect(possessive(name)).toBe(want))
 })
 
 describe('which record the weekly email is for', () => {

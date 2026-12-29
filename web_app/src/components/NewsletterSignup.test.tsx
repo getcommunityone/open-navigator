@@ -125,6 +125,14 @@ describe('the form', () => {
     expect(html).toMatch(/aria-hidden="true"[^>]*><label[^>]*>Leave this empty/)
     expect(html).toContain('tabindex="-1"')
   })
+  it('takes the focus when a press opened it, and not when it stands on the page in a narrow box (#5566)', () => {
+    const opened = draw(<SignupFormView {...view()} />), inPage = draw(<SignupFormView {...view({ inPage: true })} />)
+    expect(opened).toMatch(/autofocus/i)
+    expect(opened).toContain('sm:flex-row')
+    expect(inPage).not.toMatch(/autofocus/i)
+    expect(draw(<SignupFormView {...view({ inPage: true, takeFocus: true })} />)).toMatch(/autofocus/i)
+    expect(inPage).not.toContain('sm:flex-row')
+  })
   it('ties an error to the field and says what to do', () => {
     const html = draw(<SignupFormView {...view({ error: signupError({ response: { status: 422 } }) })} />)
     expect(html).toContain('role="alert"')

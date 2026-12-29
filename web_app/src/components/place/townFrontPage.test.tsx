@@ -113,7 +113,7 @@ describe('the decisions that lead the page', () => {
   it('puts what was decided in sight under the picture, with whose words they are', () => {
     const html = draw(<JustDecided meetings={[meeting(1, { decision_statement: 'The board approved a new path.' })]} decided today={TODAY} of="Testville" />)
     expect(html).toContain('Just decided in Testville</h2>')
-    expect(html).toMatch(/data-testid="card-sentence"[^>]*>The board approved a new path\.</)
+    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*AI summary.*The board approved a new path\.<\/p>/)
     expect(html).toContain('AI wrote these sentences')
     expect(html).toContain('Details has the source.')
     expect(html).toContain(NEUTRAL_LINE)
@@ -124,7 +124,7 @@ describe('the decisions that lead the page', () => {
 describe('a meeting on its own town\'s page', () => {
   it('names the public body, not the town again, and offers no second Follow', () => {
     const p = townPost(meeting(1, { decision_statement: 'The board approved a new path.' }))
-    expect(p).toMatchObject({ place: '', body: 'Testville Parks Board', sentence: 'The board approved a new path.', summary: null, placeId: null, townName: null })
+    expect(p).toMatchObject({ place: '', body: 'Testville Parks Board', sentence: 'The board approved a new path.', placeId: null, townName: null })
   })
 
   it('saves a decision with its town, though the card leaves the town out', () => {

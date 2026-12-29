@@ -64,10 +64,11 @@ export async function runTownLookup(
 
 /**
  * The lookup behind the box, shared with the search box at the top of Home (#5484), so a ZIP typed in either one is
- * answered the same way: one town opens that town's page, and a split ZIP asks which side is home.
+ * answered the same way: one town opens that town's page, and a split ZIP asks which side is home. `onFound` takes the town
+ * in place of opening its page: the weekly email box beside the feed stays where it is and asks its next question (#5566).
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useTownFinder() {
+export function useTownFinder(onFound?: (loc: LocationData) => void) {
   const navigate = useNavigate()
   const pickPlace = usePlacePick()
   const [phase, setPhase] = useState<TownPhase>({ step: 'idle' })
@@ -84,6 +85,11 @@ export function useTownFinder() {
 
   const open = (loc: LocationData) => {
     track('select_content', { content_type: 'find_my_town', item_id: loc.city ? 'city' : loc.county ? 'county' : 'state' })
+    if (onFound) {
+      setPhase({ step: 'idle' })
+      onFound(loc)
+      return
+    }
     pickPlace(loc)
     navigate(townDoor(loc))
   }
