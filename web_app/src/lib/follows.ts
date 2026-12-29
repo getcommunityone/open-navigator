@@ -193,8 +193,12 @@ export function runFollowChange<T>(qc: QueryClient, t: FollowTarget, change: () 
   return mutation.execute(undefined)
 }
 
-/** An Undo the server refused: read what is true now, show it on the buttons, and say it. */
-async function undoFailed(qc: QueryClient, t: FollowTarget): Promise<void> {
+/**
+ * An Undo that met an error: read what is true now and show it on the buttons. The server can have done the work and only
+ * its answer been lost, so it says "couldn't" only when what is true isn't what Undo was for. `wanted`: the follow with its
+ * email on or off, or null for no follow.
+ */
+async function undoFailed(qc: QueryClient, t: FollowTarget, wanted: boolean | null): Promise<void> {
   const item = await fetchMyFollows(t.type, t.id).then((f) => f[0] ?? null, () => undefined)
   if (item === undefined) {
     void qc.invalidateQueries({ queryKey: ['follows'] })
@@ -205,6 +209,8 @@ async function undoFailed(qc: QueryClient, t: FollowTarget): Promise<void> {
   if (t.type !== 'leader') qc.setQueryData(followKeys.notify(t.type, t.id), item?.notify ?? false)
   void qc.invalidateQueries({ queryKey: ['follows', 'list'] })
   void qc.invalidateQueries({ queryKey: followKeys.count(t.type, t.id) })
+  void qc.invalidateQueries({ queryKey: siteAlertsKey })
+  if ((item?.notify ?? null) === wanted) return
   const allOff = qc.getQueryData<EmailPrefs>(emailPrefsKey)?.all_off === true
   showNotice(
     item
@@ -218,28 +224,36 @@ const undoFollow = (qc: QueryClient, t: FollowTarget) => () =>
     try {
       await applyFollow(qc, await unfollowTarget(t.type, t.id))
     } catch {
-      await undoFailed(qc, t)
+      await undoFailed(qc, t, null)
     }
   })
 
 /** Follow again with the email as it was. If the email can't be put back, the follow doesn't stay either (#5593). */
 const undoUnfollow = (qc: QueryClient, t: FollowTarget, email: boolean) => () =>
   runFollowChange(qc, t, async () => {
+    const putEmailBack = async () => {
+      if (t.type === 'leader') return
+      try {
+        await setFollowNotify(t.type, t.id, email)
+      } catch (e) {
+        await unfollowTarget(t.type, t.id)
+        throw e
+      }
+    }
     try {
-      let state = await followTarget(t.type, t.id)
+      let state = await followTarget(t.type, t.id).catch(async (lost: unknown) => {
+        // The answer can be lost after the server stored the follow, and a new follow has its email on.
+        if (!email) await putEmailBack()
+        throw lost
+      })
       // Not `created`: followed again somewhere else since, with the setting chosen there.
       if (t.type !== 'leader' && state.created && emailOn(state) !== email) {
-        try {
-          await setFollowNotify(t.type, t.id, email)
-        } catch (e) {
-          await unfollowTarget(t.type, t.id)
-          throw e
-        }
+        await putEmailBack()
         state = { ...state, ...(t.type === 'topic' ? { topic_alerts: email } : { weekly_email: email }) }
       }
       await applyFollow(qc, state)
     } catch {
-      await undoFailed(qc, t)
+      await undoFailed(qc, t, email)
     }
   })
 

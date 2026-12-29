@@ -114,7 +114,9 @@ it inside its own panel.
 - **Undo of an unfollow** follows again with the weekly email (or alerts) as it was: on if it was on, off if it was off.
   The setting is read from the server just before the unfollow. If it can't be read, there is no Undo. If the email can't
   be turned back off, the follow is taken out again, so no email comes that the reader had stopped.
-- **If an Undo fails,** the message says so and says what is true now, and the button shows the same.
+- **If an Undo fails,** the message says so and says what is true now, and the button shows the same. An answer that is lost
+  on the way back isn't a failure by itself: the follow is read again, an email the reader had off is turned off, and the
+  message says "We couldn't undo that" only when the follow or its email isn't as Undo should have left it.
 - **What Undo can't put back:** the follow is a new row, so its date is new and it is first in the Settings list. Turning
   an email back off adds a row to `email_unsubscribe_event`, as the switch does.
 - Undo sends nothing to GA.

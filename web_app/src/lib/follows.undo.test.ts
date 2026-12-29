@@ -3,7 +3,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const server = vi.hoisted(() => ({ follows: new Map<string, boolean>(), allOff: false, down: new Set<string>(), sent: [] as string[] }))
+const server = vi.hoisted(() => ({ follows: new Map<string, boolean>(), allOff: false, down: new Set<string>(), lost: new Set<string>(), sent: [] as string[] }))
 const ga = vi.hoisted(() => ({ events: [] as string[] }))
 vi.mock('./analytics', () => ({ track: (name: string) => ga.events.push(name) }))
 vi.mock('./api', () => {
@@ -11,6 +11,11 @@ vi.mock('./api', () => {
   const ask = (method: string) => {
     server.sent.push(method)
     if (server.down.has(method)) throw new Error(`${method} refused`)
+  }
+  /** The server did the work and its answer never came back. */
+  const answer = <T,>(method: string, body: T): T => {
+    if (server.lost.has(method)) throw new Error(`${method} timed out`)
+    return body
   }
   const state = (t: string, id: string, created: boolean) => {
     const on = server.follows.get(key(t, id))
@@ -29,10 +34,11 @@ vi.mock('./api', () => {
         const k = key(b.target_type, b.target_id)
         const created = !server.follows.has(k)
         if (created) server.follows.set(k, b.target_type !== 'leader')
-        return state(b.target_type, b.target_id, created)
+        return answer('POST', state(b.target_type, b.target_id, created))
       },
       put: async (_: string, b: { target_type: string; target_uid: string; on: boolean }) => {
         ask('PUT')
+        if (!server.follows.has(key(b.target_type, b.target_uid))) throw new Error('404')
         server.follows.set(key(b.target_type, b.target_uid), b.on)
         return { data: { ...b, changed: true } }
       },
@@ -40,7 +46,7 @@ vi.mock('./api', () => {
         ask('DELETE')
         const q = new URLSearchParams(url.split('?')[1])
         server.follows.delete(key(q.get('target_type')!, q.get('target_id')!))
-        return state(q.get('target_type')!, q.get('target_id')!, false)
+        return answer('DELETE', state(q.get('target_type')!, q.get('target_id')!, false))
       },
     },
   }
@@ -64,6 +70,7 @@ beforeEach(() => {
   Object.assign(server, { allOff: false })
   server.follows.clear()
   server.down.clear()
+  server.lost.clear()
   server.sent.length = 0
   ga.events.length = 0
 })
@@ -215,6 +222,39 @@ describe('an Undo the server refuses', () => {
     server.down.add('POST').add('GET')
     await undo()
     expect(said()).toBe('We couldn’t undo that. Check whether you follow Testville in Settings.')
+  })
+})
+
+describe('an Undo the server did, whose answer was lost', () => {
+  for (const on of [true, false]) {
+    it(`of an unfollow: the weekly email is ${on ? 'on' : 'off'} as it was, and nothing says it failed`, async () => {
+      server.follows.set(TOWN, on)
+      await pressUnfollow(qc, town)
+      server.lost.add('POST')
+      await undo()
+      expect(server.follows.get(TOWN)).toBe(on)
+      expect(shows(town)).toEqual({ following: true, email: on })
+      expect(currentNotice()).toBeNull()
+    })
+  }
+
+  it('of an unfollow, when the email can’t be turned off either: no follow is left with it on', async () => {
+    server.follows.set(TOWN, false)
+    await pressUnfollow(qc, town)
+    server.lost.add('POST')
+    server.down.add('PUT')
+    await undo()
+    expect(server.follows.size).toBe(0)
+    expect(said()).toBe('We couldn’t undo that. You don’t follow Testville.')
+  })
+
+  it('of a follow: it is out, and nothing says it failed', async () => {
+    await pressFollow(qc, town)
+    server.lost.add('DELETE')
+    await undo()
+    expect(server.follows.size).toBe(0)
+    expect(shows(town)).toEqual({ following: false, email: false })
+    expect(currentNotice()).toBeNull()
   })
 })
 
