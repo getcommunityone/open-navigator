@@ -35,7 +35,7 @@ describe('the map key (#5538)', () => {
     const one = key({ figures: [30], min: 0, max: 1 })
     expect(one).not.toMatch(/linear-gradient|Darker|or less|or more/)
     // The one place is drawn in the colour the map gives it.
-    expect(one).toMatch(new RegExp(`background:${colorFromT(1).replace(/[()]/g, '\\$&')}`))
+    expect(one).toContain(`background:${colorFromT(1)}`)
     expect(one).toContain('the only figure on this map')
     expect(key({ figures: [30, 30], min: 27, max: 33 })).toContain('in every place with a figure')
   })
