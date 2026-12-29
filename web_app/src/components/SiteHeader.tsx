@@ -8,6 +8,7 @@ import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { keepsWithAccount, markTownAsked, townAsked, townLabel, townStep } from '../contexts/accountTown'
+import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
@@ -77,7 +78,15 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px 5px; position: relative; z-index: 46; background: #fff; }
+/* The parts are written in the order of the one row (#5532): name, tabs, search, town, account. From 1360 px they are that
+   row, as in the prototypes; narrower, the search box needs the width, so the tabs and the town have a row of their
+   own. On a phone the tabs are the bar at the bottom of the screen (PhoneNav.css). */
+.site-header .sh-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'brand search search actions' 'nav nav place place'; align-items: center; column-gap: 16px; row-gap: 5px; max-width: 1280px; margin: 0 auto; padding: 10px 20px 0; position: relative; z-index: 46; background: #fff; }
+.site-header .sh-brand { grid-area: brand; }
+.site-header .phone-nav { grid-area: nav; }
+.site-header .sh-search, .site-header .sh-search-gap { grid-area: search; }
+.site-header .sh-place-change { grid-area: place; justify-self: end; }
+.site-header .sh-actions { grid-area: actions; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
@@ -92,6 +101,7 @@ const HEADER_CSS = `
 .site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
 .site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-header .sh-profile-avatar[data-initial]::before { content: attr(data-initial); }
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-bell { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; color: #44403c; }
 .site-header .sh-bell:hover { background: ${TEAL_TINT}; }
@@ -115,7 +125,7 @@ const HEADER_CSS = `
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 1023px) {
-  .site-header .sh-top { gap: 10px; padding-left: 12px; padding-right: 12px; }
+  .site-header .sh-top { column-gap: 10px; padding-left: 12px; padding-right: 12px; }
   .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
 }
 /* A story with its own bar (#1764, #4774): while ScopeBar marks itself data-story-bar (it carries the place and topic
@@ -132,8 +142,7 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-profile-name { display: none; }
 }
 /* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
-.site-header .sh-search { position: relative; display: flex; align-items: center; flex: 1 1 0; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
-.site-header .sh-search-gap { flex: 1 1 0; min-width: 0; }
+.site-header .sh-search { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
 .site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
 .site-header .sh-search select { flex: none; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 999px 0 0 999px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
@@ -145,15 +154,24 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-search { position: static; }
   .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }
 }
-/* The location button: beside the tabs on desktop, its own slim row on a phone. */
-.site-header .sh-row2 { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; }
-.site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 36px; margin: 0 20px 4px auto; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+/* The location button: beside the tabs on desktop, its own slim row on a phone (Home's header has none there, #5532). */
+.site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 36px; margin: 0 0 4px; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .site-header .sh-place-change:hover { background: ${TEAL_TINT}; }
 .site-header .sh-place-name { overflow: hidden; text-overflow: ellipsis; }
 .site-header .sh-place-action { padding-left: 8px; border-left: 1px solid ${TEAL_BORDER}; text-decoration: underline; }
 body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (max-width: 767px) {
-  .site-header .sh-place-change { margin: 0 auto 6px 12px; }
+  .site-header .sh-top { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand search actions' 'place place place'; }
+  .site-header .phone-nav { grid-area: auto; }
+  .site-header .sh-place-change { justify-self: start; margin: 0 0 6px; }
+  /* One row on Home: the town's name is in the place card, with Change town, which is in the account menu too. */
+  .site-header .sh-top-home { grid-template-areas: 'brand search actions'; }
+  .site-header .sh-top-home .sh-place-change { display: none; }
+}
+@media (min-width: 1360px) {
+  .site-header .sh-top { grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-areas: 'brand nav search place actions'; max-width: 1400px; padding-top: 0; }
+  .site-header .sh-place-change { margin: 0; }
+  .site-header .sh-trend { max-width: 1400px; }
 }
 /* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
    Two columns as wide as their names, and a name never breaks (#5512). */
@@ -164,7 +182,7 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
    above the bottom of the screen and the phone's bar, and scrolls inside itself (#5512). 68px: the menu's lowest top (60) and 8 px of room (#5516). */
 .site-header .sh-dd-menu { max-height: calc(100dvh - 68px - var(--phone-nav-height, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
-  .site-header .sh-top { gap: 8px; }
+  .site-header .sh-top { column-gap: 8px; }
   .site-header .sh-brand-text { display: none; }
   /* Home's search box is in the band below (#5484), so the header has room for the site's name there. */
   .site-header .sh-top-home .sh-brand-text { display: block; }
@@ -176,8 +194,15 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
   .site-header .sh-saved-label { display: none; }
   /* With Saved, the 44 px buttons set the row's height, so there is little padding under them. Above them there is room
      from the edge of the screen (#5516). The account button beside Saved is the same size there. */
-  .site-header .sh-top-home { padding-top: 8px; padding-bottom: 2px; }
+  .site-header .sh-top-home { padding-top: 8px; padding-bottom: 8px; }
   .site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }
+}
+/* Home's header has room for the words on most phones (#5532): "Sign in", with "Register" from 640 px. */
+.site-header .sh-account-short { display: none; }
+@media (min-width: 360px) and (max-width: ${PHONE_BREAKPOINT - 1}px) {
+  .site-header .sh-top-home .sh-account-login { width: auto; padding: 0 14px; }
+  .site-header .sh-top-home .sh-account-short, .site-header .sh-top-home .sh-account-caret { display: inline; }
+  .site-header .sh-top-home .sh-account-icon { display: none; }
 }
 /* Saved beside a search box (#5500): only from 1024 px, where the box keeps its width. Narrower than that the box
    needs the room (at 640 px the link left 73 px to type in), and Saved decisions is in the account menu. Home's
@@ -403,6 +428,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
 
   // Feed, My Town and Maps are pages; How it works and Search are sections under the feed (#5385).
   const onHome = location.pathname === '/'
+  // Home's own picture card has the search box; a reader whose Home opens on the feed has it here (#5532).
+  const searchOnPage = !useHomeOpensOnFeed() && onHome
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
     : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
@@ -556,7 +583,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       {/* The nonprofit line is not in the header (#5516): Home draws it in a pale strip right under it (MissionStrip). */}
-      <div className={onHome ? 'sh-top sh-top-home' : 'sh-top'}>
+      <div className={searchOnPage ? 'sh-top sh-top-home' : 'sh-top'}>
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}
           {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
@@ -578,8 +605,18 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </div>
         </Link>
 
-        {/* Home draws this box in the band at the top of the page, so Home has one search box (#5484). */}
-        {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
+        {/* Inside the header so desktop shows it as top tabs; on a phone the CSS pins it to the bottom. */}
+        <PhoneNav {...nav} />
+
+        {/* Home draws this box in the picture card at the top of the page, so Home has one search box (#5484). */}
+        {searchOnPage ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
+
+        {/* Owner, 2026-12-26: an obvious way to change location, on every page and every screen. */}
+        <button type="button" className="sh-place-change" data-testid="header-change-location" onClick={openPicker}>
+          <MapPin size={16} aria-hidden="true" />
+          <span className="sh-place-name">{placeLabel || 'Choose your town'}</span>
+          {placeLabel && <span className="sh-place-action">Change</span>}
+        </button>
 
         <div className="sh-actions">
           {/* Saved (#5500): the list is kept on the device, so the link is there signed in or out. The name holds the
@@ -611,7 +648,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 {user.avatar_url ? (
                   <img src={user.avatar_url} className="sh-profile-avatar" alt="" referrerPolicy="no-referrer" />
                 ) : (
-                  <span className="sh-profile-avatar" aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>
+                  // The letter is drawn by the stylesheet: as text it would be part of the button's words, which its label doesn't say (WCAG 2.5.3).
+                  <span className="sh-profile-avatar" aria-hidden="true" data-initial={userName.charAt(0).toUpperCase()} />
                 )}
               </button>
               {showLoginMenu && (
@@ -628,11 +666,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               <button
                 type="button"
                 className="sh-btn sh-btn-solid sh-account-login"
-                aria-label="Register/Login"
+                aria-label="Sign in / Register"
                 aria-expanded={showLoginMenu}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
               >
-                <span className="sh-account-label">Register/Login</span>
+                <span className="sh-account-label">Sign in / Register</span>
+                <span className="sh-account-short" aria-hidden="true">Sign in</span>
                 <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>
@@ -697,17 +736,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </div>
         </div>
       )}
-
-      {/* Inside the header so desktop shows it as top tabs; on a phone the CSS pins it to the bottom. */}
-      <div className="sh-row2">
-        <PhoneNav {...nav} />
-        {/* Owner, 2026-12-26: an obvious way to change location, on every page and every screen. */}
-        <button type="button" className="sh-place-change" data-testid="header-change-location" onClick={openPicker}>
-          <MapPin size={16} aria-hidden="true" />
-          <span className="sh-place-name">{placeLabel || 'Choose your town'}</span>
-          {placeLabel && <span className="sh-place-action">Change</span>}
-        </button>
-      </div>
 
       <LocationPickerDialog
         open={pickerOpen}

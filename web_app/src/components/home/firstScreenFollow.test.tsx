@@ -22,7 +22,7 @@ describe('first-screen follow action (#5342)', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <HomeHero town={null} />
+          <HomeHero photo={null} town={null} />
         </MemoryRouter>
       </QueryClientProvider>,
     )

@@ -19,8 +19,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 /* ------------------------------------------------------------------ mocks */
 
+const auth = vi.hoisted(() => ({ signedIn: false }))
 vi.mock('../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn(), isLoading: false }),
+  useAuth: () => ({ user: auth.signedIn ? { full_name: 'Test Reader', email: 'reader@example.org' } : null, isAuthenticated: auth.signedIn, login: vi.fn(), logout: vi.fn(), isLoading: false }),
 }))
 
 const saved = vi.hoisted(() => ({ location: null as object | null }))
@@ -143,7 +144,7 @@ describe('the menu (#5385)', () => {
       expect(html.slice(html.indexOf('</style>') + '</style>'.length)).toMatch(/^<div class="sh-top[ "]/)
     }
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
-    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 5px')
+    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 0')
   })
 
   it('Saved is one tap away in the header, signed out too, and opens the saved list in the same tab (#5500)', async () => {
@@ -161,7 +162,7 @@ describe('the menu (#5385)', () => {
       // Beside the account button, and before it.
       const actions = /<div class="sh-actions">[\s\S]*$/.exec(header)![0]
       expect(actions.indexOf('header-saved-link')).toBeGreaterThan(-1)
-      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Register/Login"'))
+      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Sign in / Register"'))
     }
     expect(SAVED_PATH).toBe('/settings?section=saved')
   })
@@ -175,7 +176,7 @@ describe('the menu (#5385)', () => {
     expect(phone).toContain('.site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }')
     expect(phone).toContain('.site-header .sh-saved-label { display: none; }')
     // Little padding under the 44 px buttons, room above them, and the account button matches.
-    expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 2px; }')
+    expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 8px; }')
     expect(phone).toContain('.site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }')
   })
 
@@ -251,6 +252,19 @@ describe('the search box on home (#5484)', () => {
     for (const path of ['/?state=AL&city=Testville', '/?scope=national', '/#how-it-works']) {
       expect(/<header[\s\S]*?<\/header>/.exec(render(path))![0], path).not.toContain('class="sh-search"')
     }
+  })
+
+  it('is in the header on home for a signed-in reader with a town: their home opens on the feed, with no picture card (#5532)', async () => {
+    SiteHeaderLazy = (await import('./SiteHeader')).default
+    const header = () => /<header[\s\S]*?<\/header>/.exec(render('/'))![0]
+    saved.location = { state: 'AL', city: 'Testville', county: '' }
+    expect(header(), 'a town, signed out').not.toContain('class="sh-search"')
+    auth.signedIn = true
+    expect(header(), 'a town, signed in').toContain('class="sh-search"')
+    expect(header()).toContain('class="sh-top"')
+    saved.location = null
+    expect(header(), 'signed in, no town').not.toContain('class="sh-search"')
+    auth.signedIn = false
   })
 })
 

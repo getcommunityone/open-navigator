@@ -24,8 +24,11 @@ export interface PlaceSource {
 
 export type FeedSource = TopicSource | PlaceSource
 
-/** The pills over the feed. `?feed=` names one; absent, "For you". */
-export const FEED_VIEWS = ['foryou', 'latest', 'contested', 'flags'] as const
+/**
+ * What the feed lists (`?feed=`). Absent (`foryou`): the reader's own towns and what they follow, or, with none, the same as
+ * `decided`. The other four are the National tab's filters.
+ */
+export const FEED_VIEWS = ['foryou', 'decided', 'latest', 'contested', 'flags'] as const
 export type FeedView = (typeof FEED_VIEWS)[number]
 export const FEED_PARAM = 'feed'
 
@@ -46,27 +49,38 @@ export function addressPlace(params: URLSearchParams): FeedPlace | null {
   return { stateCode, city: (params.get('city') ?? '').trim() || null }
 }
 
-/** The topics and places the reader follows that the feed can list. A leader has no meeting list of their own. */
+/** One of the reader's own towns, with its record's id: the active one, or the one kept with the account (#5524). */
+export interface OwnTown {
+  id: string
+  label: string
+}
+
+/**
+ * What the My town tab lists: the reader's own towns, then the topics and places they follow, each once. Reels plays the same
+ * towns under the same tab. A leader has no meeting list of their own. `titles` names a topic by its slug and a town by its
+ * id ("Atlanta, GA").
+ */
 export function feedSources(
   follows: readonly FollowItem[],
   topics: readonly TopicSummary[],
   titles: ReadonlyMap<string, string>,
+  own: readonly OwnTown[] = [],
 ): FeedSource[] {
-  const out: FeedSource[] = []
+  const out: FeedSource[] = own.map((t) => ({ kind: 'place', jurisdictionId: t.id, name: t.label }))
   for (const f of follows) {
     if (f.target_type === 'topic') {
       const topic = topics.find((t) => t.query_id === f.target_id && (t.status === undefined || t.status === 'active'))
       if (topic) out.push({ kind: 'topic', slug: f.target_id, topicId: topic.topic_id, name: titles.get(f.target_id) ?? topic.name })
-    } else if (f.target_type === 'place') {
-      out.push({ kind: 'place', jurisdictionId: f.target_id, name: f.label ?? 'A place you follow' })
+    } else if (f.target_type === 'place' && !own.some((t) => t.id === f.target_id)) {
+      out.push({ kind: 'place', jurisdictionId: f.target_id, name: titles.get(f.target_id) ?? f.label ?? 'A place you follow' })
     }
   }
   return out
 }
 
 /**
- * What the feed is filtered to. A place or "National" in the address is the reader's explicit filter and wins; else "For
- * you" lists the follows; every other pill, and a reader who follows nothing, sees the whole country.
+ * What the feed is filtered to. A place or "National" in the address is the reader's explicit filter and wins; else the
+ * page opens on the reader's towns and follows; the National tab, and a reader with neither, see the whole country.
  */
 export function feedScope(params: URLSearchParams, sources: FeedSource[]): FeedScope {
   const place = addressPlace(params)
@@ -76,7 +90,31 @@ export function feedScope(params: URLSearchParams, sources: FeedSource[]): FeedS
   return { mode: 'all', place: null }
 }
 
-/** The address of a pill, keeping the place (and National) the feed already carries. */
+/** Which tab the feed is on: the reader's own, National, or neither for a place the address names. */
+export function feedTab(scope: FeedScope): 'mine' | 'national' | null {
+  if (scope.mode === 'following') return 'mine'
+  return scope.place ? null : 'national'
+}
+
+/**
+ * Why a reader who has a town is looking at the whole country on Home's plain address: the town's record couldn't be read, or
+ * we hold none. Null when their own list is shown, or when they asked for National.
+ */
+export function nationalInstead(params: URLSearchParams, scope: FeedScope, town: { name: string; stateCode: string } | null, failed: boolean): string | null {
+  if (!town || scope.mode !== 'all' || scope.place || feedView(params) !== 'foryou' || params.get('scope') === 'national') return null
+  const name = `${town.name}, ${town.stateCode}`
+  return failed ? `Meetings for ${name} could not be loaded right now. These are from the whole country.` : `We have no recorded meetings for ${name} yet. These are from the whole country.`
+}
+
+/** The filter in effect: the page's own address (no `?feed=`) is one of the filters too, so one is always marked. */
+export function shownView(view: FeedView, scope: FeedScope): Exclude<FeedView, 'foryou'> | 'foryou' {
+  if (scope.mode === 'following') return 'foryou'
+  // A place's list is simply its newest meetings; nationally the page opens on the meetings with decisions (#5343).
+  if (scope.place) return view === 'foryou' || view === 'decided' ? 'latest' : view
+  return view === 'foryou' ? 'decided' : view
+}
+
+/** The address of a filter, keeping the place (and National) the feed already carries. */
 export function feedViewHref(params: URLSearchParams, view: FeedView): string {
   const next = new URLSearchParams()
   for (const key of ['state', 'city', 'scope']) {
@@ -90,7 +128,7 @@ export function feedViewHref(params: URLSearchParams, view: FeedView): string {
 
 /** The words that name the filter in effect. */
 export function feedScopeLabel(scope: FeedScope): string {
-  if (scope.mode === 'following') return scope.sources.map((s) => s.name).join(', ')
+  if (scope.mode === 'following') return scope.sources.map((s) => s.name).join(' · ')
   if (!scope.place) return 'National'
   return scope.place.city ? `${scope.place.city}, ${scope.place.stateCode}` : scope.place.stateCode
 }

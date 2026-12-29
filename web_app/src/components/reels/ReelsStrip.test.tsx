@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import ReelsStrip, { ReelsStripView, STRIP_CLIPS, STRIP_SCOPE, WatchReelsLink, WatchReelsLinkView, clipOutcome, reelsAllLabel, reelsWatchLabel, stripQuery, stripState } from './ReelsStrip'
+import ReelsStrip, { ReelsStripView, STRIP_ASKS, STRIP_CLIPS, STRIP_SCOPE, clipOutcome, reelsAllLabel, stripQuery, stripState, variedClips } from './ReelsStrip'
 import { fetchReels, type ReelClip } from '../../api/reels'
+import HomeTiles from '../home/HomeTiles'
 import type { Reel } from '../../utils/reels'
 
-vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], total: 0, limit: 8, offset: 0 })) }))
+vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], total: 0, limit: 40, offset: 0 })) }))
 
 // Test values only: none of this is served.
 const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
@@ -30,17 +31,10 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   ...over,
 })
 
-const draw = (reels: Reel[], total = 2325) =>
+const draw = (reels: Reel[], total = 2325, pending = false) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <ReelsStripView reels={reels} total={total} />
-    </MemoryRouter>,
-  )
-
-const link = (total: number, pending = false) =>
-  renderToStaticMarkup(
-    <MemoryRouter>
-      <WatchReelsLinkView total={total} pending={pending} />
+      <ReelsStripView reels={reels} total={total} pending={pending} />
     </MemoryRouter>,
   )
 
@@ -53,17 +47,25 @@ describe('reelsAllLabel', () => {
     expect(reelsAllLabel(2325)).toBe('See all (2,325)')
     expect(reelsAllLabel(17)).toBe('See all (17)')
   })
-})
-
-describe('reelsWatchLabel (#5498)', () => {
-  it('shows the count the API gave, with a thousands comma', () => {
-    expect(reelsWatchLabel(2325)).toBe('Watch Reels (2,325)')
-    expect(reelsWatchLabel(17)).toBe('Watch Reels (17)')
-  })
 
   it('shows no number it was not given: never a zero, never a guess', () => {
-    expect(reelsWatchLabel(null)).toBe('Watch Reels')
-    expect(reelsWatchLabel(0)).toBe('Watch Reels')
+    expect(reelsAllLabel(null)).toBe('See all')
+    expect(reelsAllLabel(0)).toBe('See all')
+  })
+})
+
+describe('variedClips: one long meeting can fill the newest page by itself (#5532)', () => {
+  const at = (n: number, place: string) => reel(n, { place })
+
+  it('takes the newest clip of each place first, in the order given', () => {
+    const clips = [at(1, 'A'), at(2, 'A'), at(3, 'B'), at(4, 'A'), at(5, 'C'), at(6, 'D'), at(7, 'E')]
+    expect(variedClips(clips).map((r) => r.id)).toEqual(['d1', 'd3', 'd5', 'd6'])
+  })
+
+  it('fills up with the other clips when there are too few places', () => {
+    expect(variedClips([at(1, 'A'), at(2, 'A'), at(3, 'B'), at(4, 'A')]).map((r) => r.id)).toEqual(['d1', 'd3', 'd2', 'd4'])
+    expect(variedClips([at(1, 'A')]).map((r) => r.id)).toEqual(['d1'])
+    expect(variedClips([])).toEqual([])
   })
 })
 
@@ -79,53 +81,31 @@ describe('clipOutcome', () => {
   })
 })
 
-describe('the link to Reels in the quotes heading (#5498)', () => {
-  const html = link(2325)
+describe('the strip of clips in the feed (#5487, #5532)', () => {
+  const html = draw(Array.from({ length: 4 }, (_, i) => reel(i + 1)))
 
-  it('opens Reels in the same tab, with the real count', () => {
-    expect(html).toMatch(/<a[^>]*href="\/reels"/)
-    expect(html).toContain('data-testid="home-reels-watch"')
-    expect(html).toContain('Watch Reels (2,325)')
-    expect(html).not.toContain('target="_blank"')
-  })
-
-  it('is drawn at every width, and a finger can hit it (44 px)', () => {
-    expect(classOf(html, 'home-reels-watch')).toContain('min-h-[44px]')
-    expect(classOf(html, 'home-reels-watch')).not.toMatch(/hidden/)
-  })
-
-  it('shows no number while the count loads, and keeps its place so the heading does not jump', () => {
-    const waiting = link(0, true)
-    expect(waiting).toContain('data-testid="home-reels-watch"')
-    expect(waiting).toContain('Watch Reels')
-    expect(waiting).not.toMatch(/\(\d/)
-  })
-
-  it('is not drawn when we hold no clip or the load failed: no link to an empty page', () => {
-    expect(link(0)).toBe('')
-  })
-})
-
-describe('the clips card in the right column (#5487)', () => {
-  const html = draw(Array.from({ length: 8 }, (_, i) => reel(i + 1)))
-
-  it('is drawn from 1200px only, with three clips and the link to all', () => {
-    expect(html).toMatch(/<section class="hidden [^"]*min-\[1200px\]:block[^"]*"[^>]*data-testid="home-reels-column"/)
-    expect(html.split('href="/reels?reel=').length - 1).toBe(3)
+  it('is drawn at every width, with its clips and the link to all of them', () => {
+    expect(classOf(html, 'home-reels-strip')).not.toBe('')
+    expect(classOf(html, 'home-reels-strip')).not.toMatch(/hidden/)
+    expect(html.split('href="/reels?reel=').length - 1).toBe(4)
     expect(html).toMatch(/<a[^>]*data-testid="home-reels-all"[^>]*href="\/reels"|<a[^>]*href="\/reels"[^>]*data-testid="home-reels-all"/)
     expect(html).toContain('See all (2,325)')
+    expect(html).not.toContain('target="_blank"')
+    // A finger can hit it (44 px).
+    expect(classOf(html, 'home-reels-all')).toContain('min-h-[44px]')
   })
 
   it('names the national scope beside its count', () => {
+    expect(STRIP_SCOPE).toContain('National')
     expect(html).toContain(STRIP_SCOPE)
   })
 
   it('draws every clip as one link to that clip on Reels, with its still picture and place, named for a screen reader', () => {
     expect(html).toContain('href="/reels?reel=d3"')
     expect(html).toContain('https://i.ytimg.com/vi/vid00000001/hqdefault.jpg')
-    expect(html).toContain('Testville, AL')
-    expect(html).toContain('aria-label="Clip: AI summary: Council votes on test item 3, Approved 4–1, Testville, AL"')
-    expect(html.split('loading="lazy"').length - 1).toBe(3)
+    // The words on the clip come first in its name (WCAG 2.5.3).
+    expect(html).toContain('aria-label="Testville, AL, Clip: AI summary: Council votes on test item 3, Approved 4–1"')
+    expect(html.split('loading="lazy"').length - 1).toBe(4)
   })
 
   it('leaves out an outcome and a place the record lacks', () => {
@@ -135,17 +115,15 @@ describe('the clips card in the right column (#5487)', () => {
     expect(bare).toContain('aria-label="Clip: AI summary: Council votes on test item 1"')
   })
 
+  it('keeps its room while the clips load, with no number, so the cards under it don’t move', () => {
+    const waiting = draw([], 0, true)
+    expect(waiting.split('aspect-[3/4]').length - 1).toBe(STRIP_CLIPS)
+    expect(waiting).toContain('See all')
+    expect(waiting).not.toMatch(/\(\d/)
+  })
+
   it('draws nothing with no clip: no heading, no empty box, no count', () => {
     expect(draw([], 0)).toBe('')
-  })
-})
-
-describe('Home has no row of clips (#5498)', () => {
-  it('the strip has one drawing, the column card: nothing is drawn below 1200px', () => {
-    const html = draw([reel(1), reel(2)])
-    expect(html).not.toContain('home-reels-row')
-    expect(html).not.toContain('min-[1200px]:hidden')
-    expect(html.split('<section').length - 1).toBe(1)
   })
 })
 
@@ -156,61 +134,54 @@ describe('the request', () => {
     headline: `Council votes on test item ${n}`, outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
     jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   })
-  const page = (client: QueryClient, what: 'card' | 'link') =>
+  const page = (client: QueryClient) =>
     renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <MemoryRouter>{what === 'card' ? <ReelsStrip /> : <WatchReelsLink />}</MemoryRouter>
+        <MemoryRouter>
+          <ReelsStrip />
+          <HomeTiles town={null} placeId={undefined} photo={null} />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
   const filled = (items: ReelClip[], total: number) => {
     const client = new QueryClient()
-    client.setQueryData(stripQuery.queryKey, { items, total, limit: STRIP_CLIPS, offset: 0 })
+    client.setQueryData(stripQuery.queryKey, { items, total, limit: STRIP_ASKS, offset: 0 })
     return client
   }
 
-  it('asks for the three clips the card shows', async () => {
+  it('asks for more clips than it shows, to choose them from different places', async () => {
     await stripQuery.queryFn()
-    expect(fetchReels).toHaveBeenCalledWith({ limit: 3 })
-    expect(STRIP_CLIPS).toBe(3)
+    expect(fetchReels).toHaveBeenCalledWith({ limit: STRIP_ASKS })
+    expect(STRIP_ASKS).toBeGreaterThan(STRIP_CLIPS)
   })
 
-  it('the card and the link read one answer, so their counts are the same number (#5103)', () => {
+  it('the strip and the Reels tile read one answer, so their counts are the same number (#5103)', () => {
     const client = filled([clip(1), clip(2), clip(3)], 2325)
-    const card = page(client, 'card')
-    const watch = page(client, 'link')
-    expect(card.split('href="/reels?reel=').length - 1).toBe(3)
-    expect(card).toContain('See all (2,325)')
-    expect(watch).toContain('Watch Reels (2,325)')
-    expect(card).toContain('Testville, AL')
+    const html = page(client)
+    expect(html.split('href="/reels?reel=').length - 1).toBe(3)
+    expect(html).toContain('See all (2,325)')
+    expect(html).toContain('2,325 clips from public meetings')
     // One key, so one request for the two of them.
-    expect(client.getQueryCache().getAll()).toHaveLength(1)
+    expect(client.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'reels')).toHaveLength(1)
   })
 
-  it('draws no card when the answer has no clip, or none that can be played', () => {
-    expect(page(filled([], 0), 'card')).toBe('')
-    expect(page(filled([{ ...clip(1), end_seconds: 12 }], 1), 'card')).toBe('')
+  it('draws neither when the answer has no clip', () => {
+    const html = page(filled([], 0))
+    expect(html).not.toContain('home-reels-strip')
+    expect(html).not.toContain('home-tile-reels')
   })
 
-  it('draws no link when the answer has no clip', () => {
-    expect(page(filled([], 0), 'link')).toBe('')
+  it('draws no strip when none of the clips can be played', () => {
+    expect(page(filled([{ ...clip(1), end_seconds: 12 }], 1))).not.toContain('home-reels-strip')
   })
 
-  it('after a failed request there is no answer: a total of 0 and no clip, so no link and no card', () => {
+  it('after a failed request there is no answer: a total of 0 and no clip, so no strip', () => {
     // A request that has ended with no answer, as a failed load leaves it.
     const failed = stripState(undefined, false)
     expect(failed).toEqual({ reels: [], total: 0, pending: false })
-    expect(link(failed.total, failed.pending)).toBe('')
-    expect(draw(failed.reels, failed.total)).toBe('')
-    // The same call with an answer draws both: the checks above are not passing on a missing feature.
-    const loaded = stripState({ items: [clip(1)], total: 17, limit: 3, offset: 0 }, false)
-    expect(link(loaded.total, loaded.pending)).toContain('Watch Reels (17)')
+    expect(draw(failed.reels, failed.total, failed.pending)).toBe('')
+    // The same call with an answer draws it: the check above is not passing on a missing feature.
+    const loaded = stripState({ items: [clip(1)], total: 17, limit: STRIP_ASKS, offset: 0 }, false)
     expect(draw(loaded.reels, loaded.total)).toContain('See all (17)')
-  })
-
-  it('while the answer is on its way: no card, and the link without a number', () => {
-    expect(page(new QueryClient(), 'card')).toBe('')
-    const watch = page(new QueryClient(), 'link')
-    expect(watch).toContain('data-testid="home-reels-watch"')
-    expect(watch).not.toMatch(/\(\d/)
   })
 })
