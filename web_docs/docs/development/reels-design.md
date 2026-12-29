@@ -238,7 +238,7 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 - **A search reads every clip.** The name and address filter takes about a millisecond a clip, so each API process keeps the
   words it has filtered (`api/reel_search.py`) until it reads the list of officials again, each hour. The first search on a
   word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325
-  clips, on a busy machine (local, 29 December 2026). Many more clips will need an index over the filtered words.
+  clips, and 0.5 to 1.9 seconds when the machine was busiest (local, 29 December 2026). Many more clips will need an index over the filtered words.
 - **A small state is hard to tap on a phone's map.** The State menu beside it makes the same choice.
 - **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said
   (the player's own captions show when YouTube has them).
