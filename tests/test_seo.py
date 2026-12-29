@@ -100,6 +100,7 @@ def no_warehouse(monkeypatch):
 
     monkeypatch.setattr(seo_detail, "ensure_officials", no_officials)
     monkeypatch.setattr(seo_detail, "_officials_load", None)
+    monkeypatch.setattr(seo_detail, "officials_loaded", lambda: True)
     monkeypatch.setattr(seo_detail, "_fetch_detail", down)
     monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
     seo_detail._detail_cache.clear()
@@ -1036,7 +1037,7 @@ def test_a_page_never_gives_search_engines_a_private_name_or_a_home_address(monk
     m = _page(monkeypatch, kind, rid, dict(_ROWS[kind]))
     whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs], m.jsonld])
     assert "Quillfeather" not in whole and "Elmwood" not in whole and "4127" not in whole
-    assert "(address removed)" in whole
+    assert ("(address removed)" in whole) == (kind != "bodies")  # a committee's page lists that meeting by its date
 
 
 def test_an_official_keeps_the_name_and_the_page_says_the_rest(monkeypatch):
@@ -1061,6 +1062,64 @@ def test_a_number_that_is_a_street_address_is_left_out(monkeypatch):
     assert m.title.startswith("Notice of Intent for (address removed)")
     numbered = _page(monkeypatch, "bills", "b-1", dict(_ROWS["bills"]))
     assert numbered.title.startswith("2026-14: ")
+
+
+def test_the_outcome_is_filtered_too(monkeypatch):
+    row = {**_ROWS["decisions"], "outcome": "Contract talks with Dana Quillfeather opened"}
+    m = _page(monkeypatch, "decisions", "d-1", row)
+    assert "Contract talks with Dana Q. opened" in m.body_html_extra
+
+
+def test_an_address_one_decision_hides_goes_from_the_whole_meeting_page(monkeypatch):
+    row = {
+        **_ROWS["meetings"],
+        "headline_summary": "Work at 4127 Elmwood was approved.",
+        "decision_pairs": [
+            ["4127 Elmwood alterations approved", "The board approved a deck for the home at 4127 Elmwood Drive."],
+            ["Plan approval for 4127 Elmwood", ""],
+        ],
+    }
+    m = _page(monkeypatch, "meetings", "4242", row)
+    whole = json.dumps([m.title, m.description, m.body_html_extra])
+    assert "4127" not in whole and "Elmwood" not in whole
+
+
+def test_a_label_the_filter_would_change_is_replaced_by_the_plain_one(monkeypatch):
+    """A few committee names and meeting titles are really a video's title, with a resident's name in it."""
+    row = {**_ROWS["bodies"], "body_name": "Dana Quillfeather Questions for Council"}
+    m = _page(monkeypatch, "bodies", "al-x", row)
+    whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs]])
+    assert "Dana" not in whole and "Quillfeather" not in whole and "4127" not in whole
+    assert m.title.startswith("Governing body")
+    assert "Governing body meeting, Oct 13, 2026" in m.body_html_extra
+
+
+@pytest.mark.parametrize("title", ["Regular meeting, June 9, 2026", "Board meeting - Jan. 8, 2026", "April Board Meeting"])
+def test_a_school_boards_meeting_titles_keep_their_dates(monkeypatch, title):
+    from api import privacy_redaction as pr
+
+    monkeypatch.setattr(pr, "ensure_officials", lambda: asyncio.sleep(0))
+    row = {"meeting_title": title, "body_name": "Board of Education", "state_code": "AL", "jurisdiction_name": "Exampleton"}
+    assert asyncio.run(seo_detail.private_row(row))["meeting_title"] == title
+
+
+def test_a_page_built_without_the_officials_is_not_kept(monkeypatch):
+    """The load failed: the page is right to show, but the next visit builds it again (#5547)."""
+    built = []
+
+    async def fetch(kind, rid, path):
+        built.append(path)
+        return seo.RouteMeta("A decision", "About it.", f"https://www.communityone.com{path}")
+
+    held = {"yes": False}
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    monkeypatch.setattr(seo_detail, "officials_loaded", lambda: held["yes"])
+    first = asyncio.run(seo_detail.detail_meta("/decisions/d-77"))
+    assert first.provisional
+    held["yes"] = True
+    second = asyncio.run(seo_detail.detail_meta("/decisions/d-77"))
+    asyncio.run(seo_detail.detail_meta("/decisions/d-77"))
+    assert not second.provisional and built == ["/decisions/d-77"] * 2
 
 
 def test_a_slow_first_load_of_the_officials_pauses_nothing(monkeypatch):

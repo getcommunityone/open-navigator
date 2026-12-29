@@ -292,6 +292,8 @@ class RouteMeta:
     jsonld: list[dict[str, Any]] = field(default_factory=list)
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
+    # Built without the list of officials, so their names are shortened too: right to show, but not to keep (#5547).
+    provisional: bool = False
     # og:url / twitter:url when the shared link is not the canonical page (a story scoped to a city, #1939); else the
     # canonical is used.
     og_url: str = ""
@@ -653,7 +655,7 @@ async def render_spa(
     if detail is not None:
         meta = detail
     degraded = (is_story and stories is None) or (
-        detail is None and seo_detail.is_detail_path(norm)
+        seo_detail.is_detail_path(norm) and (detail is None or detail.provisional)
     )
     qs = urlencode(query, doseq=True)
     meta.rendered_for = path + (f"?{qs}" if qs else "")

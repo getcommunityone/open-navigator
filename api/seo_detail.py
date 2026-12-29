@@ -33,7 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
-from api.privacy_redaction import ADDRESS_MASK, SNIPPET_FIELDS, ensure_officials, redact_response
+from api.privacy_redaction import ADDRESS_MASK, SNIPPET_FIELDS, ensure_officials, officials_loaded, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
@@ -595,29 +595,39 @@ def community_meta(row: Mapping[str, Any]) -> RouteMeta:
 
 
 # The row fields a page's text is built from that hold a record's own words. A few legislation numbers are a street address.
-PRIVATE_FIELDS = SNIPPET_FIELDS | {"meeting_title", "official_number"}
+PRIVATE_FIELDS = SNIPPET_FIELDS | {"outcome", "official_number"}
+# A committee's name and a meeting's title. A few are really a video's title, with a resident's name in it.
+LABEL_FIELDS = ("body_name", "meeting_name", "meeting_title")
 
 
 async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
     """``row`` with its record's words as the API serves them (#5547): private names shortened, home addresses removed,
-    with the officials of the row's own place kept. A meeting's ``decision_pairs`` (each headline with its sentence, so
-    an address the sentence hides goes from the headline too, #5543) become its ``decision_headlines``."""
+    with the officials of the row's own place kept.
+
+    The words are filtered as one object, so an address one of them hides goes from all of them (#5543): a meeting's
+    summary and each of its ``decision_pairs`` (headline and sentence), which become its ``decision_headlines``.
+
+    A committee's name or a meeting's title that the filter would change is left out, and the page says "Governing body" or
+    "Meeting" with the date instead. It is a label, not a sentence: with words taken out it would only read wrong."""
     out = dict(row)
-    if "decision_pairs" in out:
-        pairs = out.pop("decision_pairs") or []
-        out["decisions"] = [{"headline": h, "decision_statement": s} for h, s in pairs]
-    if out.get("meeting_name") and "body_name" not in out:
-        out["body_name"] = out["meeting_name"]  # a school board's meeting: every private name goes
-    await redact_response(
-        out,
-        PRIVATE_FIELDS,
-        state_code=out.get("state_code"),
-        jurisdiction=out.get("jurisdiction_name") or out.get("city"),
-    )
-    if ADDRESS_MASK in (out.get("official_number") or ""):
-        out["official_number"] = None  # not a number, and the title already says "(address removed)"
-    if "decisions" in out:
-        out["decision_headlines"] = [d["headline"] for d in out.pop("decisions")]
+    pairs = out.pop("decision_pairs", None) or []
+    has_pairs = "decision_pairs" in row
+    words = {k: out[k] for k in (*PRIVATE_FIELDS, *LABEL_FIELDS) if isinstance(out.get(k), str)}
+    for n, (headline, sentence) in enumerate(pairs):
+        words[f"headline {n}"], words[f"sentence {n}"] = headline, sentence
+    place = {k: out.get(k) for k in ("state_code", "jurisdiction_type", "meeting_title")}
+    place["body_name"] = out.get("body_name") or out.get("meeting_name")  # a school board's: every private name goes
+    place["jurisdiction_name"] = out.get("jurisdiction_name") or out.get("city")
+    # deep_fields: every string under "words" is filtered, whatever its key, and compared with the others.
+    served = (await redact_response({**place, "words": words}, frozenset(), deep_fields=frozenset({"words"})))["words"]
+    for k in LABEL_FIELDS:
+        if k in served and served[k] != row[k]:
+            served[k] = None
+    if ADDRESS_MASK in (served.get("official_number") or ""):
+        served["official_number"] = None  # not a number, and the title already says "(address removed)"
+    out.update({k: v for k, v in served.items() if k in row})
+    if has_pairs:
+        out["decision_headlines"] = [served[f"headline {n}"] for n in range(len(pairs))]
     return out
 
 
@@ -625,7 +635,7 @@ _officials_load: asyncio.Task[None] | None = None
 
 
 async def _officials_ready() -> bool:
-    """Whether the officials the filter keeps are loaded. Only the first load takes time (later ones run in the background),
+    """Whether the load of the officials the filter keeps is over. Only the first load takes time (later ones run in the background),
     and it can outlast a page's short wait: that page keeps the default text and the load goes on for the next one."""
     global _officials_load
     if _officials_load is None or _officials_load.done() or _officials_load.get_loop() is not asyncio.get_running_loop():
@@ -653,7 +663,7 @@ async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
                 return not_found_meta(path)
             place = {k: row[k] for k in ("state_code", "jurisdiction_name", "body_name")}
             meetings = [await private_row({**place, **dict(r)}) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
-            return body_meta(dict(row), meetings)
+            return body_meta(await private_row(row), meetings)
         if kind == "community":
             row = await conn.fetchrow(COMMUNITY_SQL, rid)
             return community_meta(dict(row)) if row else not_found_meta(path)
@@ -690,7 +700,8 @@ async def detail_meta(path: str) -> RouteMeta | None:
         return hit[1]
     if now < _detail_state["retry_at"]:
         return None
-    if parsed[0] in ("meetings", "bodies", "decisions", "bills") and not await _officials_ready():
+    filtered = parsed[0] in ("meetings", "bodies", "decisions", "bills")
+    if filtered and not await _officials_ready():
         return None  # the list is still loading: the warehouse hasn't failed, so nothing is paused
     try:
         meta = await asyncio.wait_for(
@@ -706,6 +717,9 @@ async def detail_meta(path: str) -> RouteMeta | None:
             _detail_state["fails"] = 0
         return None
     _detail_state["fails"] = 0
+    if filtered and not officials_loaded():
+        meta.provisional = True  # the load failed: the next visit builds the page again
+        return meta
     _detail_cache[path] = (time.monotonic(), meta)
     while len(_detail_cache) > DETAIL_CACHE_MAX:
         _detail_cache.popitem(last=False)

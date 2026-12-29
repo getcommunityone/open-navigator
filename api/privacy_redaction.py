@@ -122,7 +122,7 @@ def build_official_index(
     return ({k: frozenset(v) for k, v in by_place.items()}, {k: frozenset(v) for k, v in by_state.items()})
 
 
-async def _load() -> None:
+async def _read_officials() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     # Its own short-lived connection, not the shared pool: an hourly read, and never a pool tied to another loop.
     import asyncpg
 
@@ -141,10 +141,21 @@ async def _load() -> None:
             members = []
     finally:
         await conn.close()
+    return officials, members
+
+
+async def _load() -> None:
+    # The time limit is for the database only: once the rows are here, a busy machine must not throw them away.
+    officials, members = await asyncio.wait_for(_read_officials(), timeout=_LOAD_TIMEOUT_S)
     # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
     by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
     _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state)
     logger.info("redaction: {:,} governments and {:,} states of officials loaded", len(by_place), len(by_state))
+
+
+def officials_loaded() -> bool:
+    """Whether we hold a list at all. Without one every official's name is shortened too."""
+    return bool(_cache["by_place"] or _cache["by_state"])
 
 
 def _fresh() -> bool:
@@ -161,7 +172,7 @@ async def ensure_officials() -> None:
     global _refreshing
     if _fresh():
         return
-    if not (_cache["by_place"] or _cache["by_state"]):
+    if not officials_loaded():
         await _refresh()
     elif _refreshing is None or _refreshing.done() or _refreshing.get_loop() is not asyncio.get_running_loop():
         _refreshing = asyncio.create_task(_refresh())
@@ -172,9 +183,9 @@ async def _refresh() -> None:
         if _fresh():
             return
         try:
-            await asyncio.wait_for(_load(), timeout=_LOAD_TIMEOUT_S)
+            await _load()
         except Exception as e:
-            logger.warning("redaction: officials not loaded ({}); every name is shortened", e)
+            logger.warning("redaction: officials not loaded ({}); keeping what we have", e or type(e).__name__)
             _cache.update(at=time.monotonic(), ok=False)
 
 
