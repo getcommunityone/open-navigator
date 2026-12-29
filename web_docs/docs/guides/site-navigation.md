@@ -258,6 +258,10 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
   clip this is ("3 of 2,325"). **Play** starts the recording at the moment the decision was discussed.
 - **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
   town, Share and **Not for me**.
+- **Map**, **Officials**, **Topics** and **Timeline** open the Topic map
+  ([#5525](https://github.com/getcommunityone/open-navigator/issues/5525)): this meeting's clips by address, by the
+  officials they name, by topic and in order, or the same for **All towns**. Pressing a moment plays it in Reels, and
+  **Prev** goes back to the clip the reader was on.
 - **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it
   reads **My towns**. **National** plays the newest meetings everywhere.
 - Following a town from a clip turns on its weekly email. The card says so.

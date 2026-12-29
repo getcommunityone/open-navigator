@@ -1,6 +1,6 @@
 """Ready-to-play clips for the Reels page (#5432).
 
-``GET /api/reels?topic=&place=&limit=&offset=``
+``GET /api/reels?topic=&place=&theme=&limit=&offset=``
 
 Reads ``public.decision_clip`` (one row per decision with a playable YouTube moment) and, when a topic is asked,
 ``public.decision_clip_topic``. Both are dbt models: nothing is derived here. Listings that hold unsafe words are left
@@ -30,9 +30,14 @@ _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome"
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
 # Within one topic or place: the newest meetings' clips.
 _FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+#: The decision's own theme, from its latest reading. The Topic map counts themes with the same join, so the counts match.
+THEME_JOIN = """ JOIN LATERAL (
+        SELECT e.primary_theme FROM event_decision e
+        WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
+    ) d ON true"""
 
 
-def _queries(topic_id: int | None, place: str | None) -> tuple[str, str, list[int | str]]:
+def _queries(topic_id: int | None, place: str | None, theme: str | None = None) -> tuple[str, str, list[int | str]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
@@ -45,6 +50,10 @@ def _queries(topic_id: int | None, place: str | None) -> tuple[str, str, list[in
     if place is not None:
         params.append(place)
         where.append(f"c.jurisdiction_id = ${len(params)}::text")
+    if theme is not None:
+        params.append(theme)
+        source += THEME_JOIN
+        where.append(f"d.primary_theme = ${len(params)}::text")
     body = f"FROM {source} WHERE {' AND '.join(where)}"
     order = _FILTERED_ORDER if params else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
@@ -111,16 +120,20 @@ async def list_reels(
     place: str | None = Query(
         None, min_length=1, max_length=120, description="Optional jurisdiction_id of one place, e.g. mobile_0150000."
     ),
+    theme: str | None = Query(
+        None, min_length=1, max_length=120, description="Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use."
+    ),
     limit: int = Query(12, ge=1, le=60, description="Page size (1..60)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> ReelList:
     """Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-    comes first; with a topic or a place (or both), the newest meetings' clips. A topic or place with no clips is an
-    empty list; an unknown topic is 404."""
+    comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
+    no clips is an empty list; an unknown topic is 404."""
     ref = (topic or "").strip()
     with tracer.start_as_current_span("reels-list") as span:
         span.set_attribute("reels.topic", ref)
         span.set_attribute("reels.place", place or "")
+        span.set_attribute("reels.theme", theme or "")
         span.set_attribute("reels.limit", limit)
         span.set_attribute("reels.offset", offset)
         slug: str | None = None
@@ -134,7 +147,7 @@ async def list_reels(
                     if found is None:
                         raise HTTPException(status_code=404, detail="Unknown topic.")
                     slug, topic_id = found["query_id"], found["topic_id"]
-                count_sql, items_sql, params = _queries(topic_id, place)
+                count_sql, items_sql, params = _queries(topic_id, place, theme)
                 with tracer.start_as_current_span("reels-list.query"):
                     total = await conn.fetchval(count_sql, *params)
                     rows = await conn.fetch(items_sql, *params, limit, offset)

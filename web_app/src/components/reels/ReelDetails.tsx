@@ -1,5 +1,5 @@
 // "Details" on a reel (#5520): the rest of the record in a sheet over the card, so the reader keeps their place in Reels.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, EyeOff, Share2, X } from 'lucide-react'
 import { formatTimestamp } from '../../lib/timestamp'
@@ -8,6 +8,7 @@ import { CLIP_DATE, voteTally, type Reel } from '../../utils/reels'
 import { formatDateOnly } from '../../lib/dates'
 import { townPath } from '../../utils/townPaths'
 import NeutralLineNote from '../NeutralLineNote'
+import { useSheet } from './useSheet'
 
 const row = 'flex min-h-[44px] items-center justify-between gap-3 border-t border-stone-200 py-2 text-[15px] font-semibold text-teal-900 hover:underline'
 const action = 'inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-900 hover:bg-stone-50'
@@ -15,29 +16,7 @@ const action = 'inline-flex min-h-[44px] flex-1 items-center justify-center gap-
 export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onClose: () => void; onSkip: () => void }) {
   const titleId = useId()
   const [copied, setCopied] = useState(false)
-  const panel = useRef<HTMLDivElement>(null)
-  // The keyboard starts on Close and goes back to the Details button when the sheet shuts.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    panel.current?.querySelector<HTMLElement>('button')?.focus()
-    return () => opener?.focus()
-  }, [])
-  const keys = (e: KeyboardEvent) => {
-    // The page moves between clips on the arrow keys; in the sheet they scroll it.
-    e.stopPropagation()
-    if (e.key === 'Escape') return onClose()
-    if (e.key !== 'Tab' || !panel.current) return
-    const stops = Array.from(panel.current.querySelectorAll<HTMLElement>('a[href], button'))
-    const first = stops[0]
-    const last = stops[stops.length - 1]
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
-      e.preventDefault()
-      last?.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first?.focus()
-    }
-  }
+  const { panel, onKeyDown } = useSheet(onClose)
   const share = () => {
     const url = new URL(reel.decisionUrl, window.location.origin).toString()
     // A closed share sheet or a refused clipboard shares nothing, and nothing is claimed.
@@ -47,7 +26,7 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose} onKeyDown={keys}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose} onKeyDown={onKeyDown}>
       <div
         ref={panel}
         role="dialog"

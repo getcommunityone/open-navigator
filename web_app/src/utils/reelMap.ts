@@ -1,0 +1,111 @@
+// The Topic map of Reels (#5525), kept pure so it is tested: which tab is open, and one meeting's clips by place, official
+// and theme. Everything is counted from the clips themselves; nothing is estimated and no vote is worked out.
+import type { MapOfficial, Moment } from '../api/reelMap'
+import { themeLabel } from '../lib/themeLabel'
+
+export const MAP_TABS = ['map', 'officials', 'topics', 'timeline'] as const
+export type MapTab = (typeof MAP_TABS)[number]
+export const MAP_TAB_LABEL: Record<MapTab, string> = { map: 'Map', officials: 'Officials', topics: 'Topics', timeline: 'Timeline' }
+
+/** The open tab from `?map=`; null when the map is closed. An unknown value opens the first tab. */
+export function readMapTab(value: string | null): MapTab | null {
+  if (value === null) return null
+  return MAP_TABS.find((t) => t === value) ?? 'map'
+}
+
+export const moments = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'moment' : 'moments'}`
+
+export interface MapPin {
+  /** The number on the pin and on its row. */
+  n: number
+  label: string
+  latitude: number
+  longitude: number
+  moments: Moment[]
+}
+export interface PlacedMoments {
+  /** One pin for each address with coordinates, in the order it came up. */
+  pins: MapPin[]
+  /** Addresses the record names that we can't put on the map. */
+  unmapped: Moment[]
+  /** Clips with no address on record. */
+  others: Moment[]
+}
+
+export function byPlace(all: readonly Moment[]): PlacedMoments {
+  const pins = new Map<string, MapPin>()
+  const unmapped: Moment[] = []
+  const others: Moment[] = []
+  for (const m of all) {
+    if (!m.place) others.push(m)
+    else if (m.place.latitude == null || m.place.longitude == null) unmapped.push(m)
+    else {
+      // "20 Elm St" and "20 Elm Street" are one point, so they share a pin.
+      const key = `${m.place.latitude.toFixed(5)},${m.place.longitude.toFixed(5)}`
+      const pin = pins.get(key)
+      if (pin) pin.moments.push(m)
+      else pins.set(key, { n: pins.size + 1, label: m.place.label, latitude: m.place.latitude, longitude: m.place.longitude, moments: [m] })
+    }
+  }
+  return { pins: [...pins.values()], unmapped, others }
+}
+
+export interface OfficialMoments extends MapOfficial {
+  moments: Moment[]
+}
+
+/** The officials the clips name, the one named most first. */
+export function byOfficial(all: readonly Moment[]): OfficialMoments[] {
+  const people = new Map<string, OfficialMoments>()
+  for (const m of all) {
+    for (const { name, role } of m.officials ?? []) {
+      const key = `${name}|${role ?? ''}`
+      const person = people.get(key) ?? { name, role, moments: [] }
+      person.moments.push(m)
+      people.set(key, person)
+    }
+  }
+  return [...people.values()].sort((a, b) => b.moments.length - a.moments.length || a.name.localeCompare(b.name))
+}
+
+export interface ThemeMoments {
+  /** The theme as the record has it, which the API filters by. */
+  theme: string
+  label: string
+  moments: Moment[]
+}
+
+/** The meeting's themes, the one with most clips first. A clip with no theme on record is in none. */
+export function byTheme(all: readonly Moment[]): ThemeMoments[] {
+  const themes = new Map<string, ThemeMoments>()
+  for (const m of all) {
+    const label = themeLabel(m.theme)
+    if (!label || !m.theme) continue
+    const t = themes.get(m.theme) ?? { theme: m.theme, label, moments: [] }
+    t.moments.push(m)
+    themes.set(m.theme, t)
+  }
+  return [...themes.values()].sort((a, b) => b.moments.length - a.moments.length || a.label.localeCompare(b.label))
+}
+
+/** What the theme circles show: the one theme with the most clips, or a plain count when two or more tie. */
+export function themesTitle(counts: readonly { label: string; count: number }[], total: number): string {
+  const [first, second] = counts
+  if (!first) return 'No topics on record'
+  if (!second) return `${first.label}: ${moments(first.count)}`
+  if (first.count === second.count) return `${counts.length} topics in ${moments(total)}`
+  return `${first.label} has the most: ${first.count.toLocaleString('en-US')} of ${moments(total)}`
+}
+
+/** A circle's width in pixels: its area follows the count, between a size that takes a finger and one that fits a phone. */
+export function bubbleSize(count: number, most: number, min = 48, max = 104): number {
+  if (count <= 0 || most <= 0) return min
+  return Math.round(Math.max(min, max * Math.sqrt(count / most)))
+}
+
+/** "WM" for Walt Maddox. */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w) && !/^(jr|sr|dr|mr|mrs|ms)\.?$/i.test(w))
+  const [first, last] = [words[0], words.length > 1 ? words[words.length - 1] : undefined]
+  return `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase()
+}
