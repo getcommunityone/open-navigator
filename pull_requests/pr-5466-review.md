@@ -3,9 +3,9 @@ pr: 5466
 branch: feat/5463-meeting-places
 title: "feat(llm): places, organizations and public figures for every transcript, by census tract"
 author: jcbowyer
-reviewed_at: 2026-12-28
+reviewed_at: 2026-12-29
 reviewer: github-actions
-head_sha: 83d6bb35132d24dbf3f64ad038e1445ac97d480d
+head_sha: f42ed3a5642382b730e09c77b860be7e42064382
 verdict: approve
 ---
 
@@ -54,7 +54,7 @@ Automated review (#648) for PR #5466 on `feat/5463-meeting-places`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `83d6bb35132d`.
+See the PR checks on `f42ed3a56423`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
