@@ -54,11 +54,11 @@ const click = { stopPropagation: () => {} }
 const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
 
 const reel: Reel = {
-  id: 'd1', videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
+  id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
   jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL', bodyName: null, date: '2026-01-02',
   meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
 }
-const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} />
+const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />
 
 const post: FeedPost = {
   key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
@@ -132,7 +132,7 @@ describe('a Reels clip', () => {
 
   it('follows from the button and stays on the clip', () => {
     const asked: unknown[][] = []
-    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a) }))
+    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a), onMap: () => {} }))
     handler(tree, 'Follow Testville')!(click)
     handler(tree, 'Next clip')!(click)
     expect(asked).toEqual([['follow', true], ['next']])
