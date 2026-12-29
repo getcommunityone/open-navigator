@@ -477,7 +477,7 @@ def local_issue(
 # --- get_service (#2294, step 3) -------------------------------------------------------------------------------------
 
 GET_SERVICE_VERSION = "1.2.0"
-# The owner-approved services (#2357, #5588), the same list as the API's. public_service_link holds a row per place and
+# The services we hold official links for (#2357, #5588), the same list as the API's. public_service_link holds a row per place and
 # service.
 PUBLIC_SERVICES: tuple[str, ...] = (
     "311",
