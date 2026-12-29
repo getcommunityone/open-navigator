@@ -91,6 +91,14 @@ describe('the bar in the tabs’ place', () => {
     expect(nav).toMatch(/>My town<.*>National<.*aria-label="Search reels"/)
     expect(html).not.toContain('reel-filter-bar')
   })
+  it('keeps the tabs when the address has the reader’s own town, as a pick in the header wrote it', async () => {
+    const html = await page('/reels?state=AL&city=Testville', [clip()], 2325)
+    expect(html).toContain('>National<')
+    expect(html).not.toContain('reel-filter-bar')
+  })
+  it('has one button that opens the search, beside the tabs or on the bar, for the keyboard to return to', async () => {
+    for (const url of ['/reels', '/reels?q=park']) expect((await page(url, [clip()], 3)).match(/id="reels-search-button"/g)).toHaveLength(1)
+  })
   it('keeps what every card has', async () => {
     const html = await page('/reels?place=testville_1', [clip({ outcome: 'Approved' })], COUNT.place)
     for (const kept of ['Outcome: Approved', '>Save<', 'Follow Testville', 'turns on its weekly email', 'Next clip', '>Timeline<', 'data-neutral-line']) expect(html).toContain(kept)

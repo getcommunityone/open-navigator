@@ -116,6 +116,15 @@ it('shows every town’s counts from the overview', () => {
   expect(towns('timeline')).toContain('All meetings · 1,200 moments')
 })
 
+it('loads on a dark ground: no white panel flashes in the sheet (#5589)', () => {
+  const loading = [wrap(<AllTowns tab="map" onTown={() => {}} onChoose={() => {}} {...row} />), towns('map'), towns('timeline'), wrap(<TopicMap reel={reelFromClip(data.moments[0]!)!} tab="topics" onTab={() => {}} onClose={() => {}} onPlay={() => {}} onChoose={() => {}} />)]
+  for (const html of loading) {
+    const panels = html.match(/<div class="ld-box[^"]*"/g) ?? []
+    expect(panels.length).toBeGreaterThan(0)
+    for (const panel of panels) expect(panel).toContain('[--ld-surface:#16211f]')
+  }
+})
+
 it('closes the map with the browser’s Back, and stops the video under it', () => {
   const page = readFileSync(new URL('../../../pages/ReelsPage.tsx', import.meta.url), 'utf8')
   expect(page).toContain("params.get('map')")

@@ -112,8 +112,8 @@ it.
 | Tap on the picture, Space | Play | Plays the clip |
 | M | Map | Opens the Topic map, and closes it |
 
-A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, and Space
-on a button presses that button. On a computer a line under the card names the keys.
+A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
+button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
 
 ### One choice at a time
 
@@ -151,6 +151,7 @@ its still, headline, place and date with the words marked, and plays at its own 
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
 - **Every word has to be there.** Five letters or more match anywhere ("zoning" finds "rezoning"), fewer only where a word
   starts ("rent" doesn't find "current"), and a single letter only on its own.
+- **Closing it**, there or with the browser's Back, returns the keyboard to the button that opened it.
 - **No result** says `No clips for "..."` and links to the site's own search with the same words.
 
 ### The Topic map

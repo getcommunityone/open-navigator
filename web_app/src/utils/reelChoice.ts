@@ -12,9 +12,12 @@ export type ReelChoice = { kind: 'theme' | 'place' | 'state' | 'meeting' | 'q'; 
 export const SEARCH_MIN = 2
 export const SEARCH_MAX = 80
 
+/** The largest meeting id the API takes. */
+const MEETING_MAX = 2_147_483_647
+
 const VALID: Record<ReelChoice['kind'], (v: string) => boolean> = {
   q: (v) => v.length >= SEARCH_MIN && v.length <= SEARCH_MAX,
-  meeting: (v) => /^[1-9]\d{0,9}$/.test(v),
+  meeting: (v) => /^[1-9]\d{0,9}$/.test(v) && Number(v) <= MEETING_MAX,
   place: (v) => v.length > 0 && v.length <= 120,
   state: (v) => /^[A-Z]{2}$/.test(v),
   theme: (v) => v.length > 0 && v.length <= 120,
@@ -27,10 +30,10 @@ const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
  */
 export function readChoice(params: URLSearchParams): ReelChoice | null {
   for (const kind of KINDS) {
+    if (kind === 'state' && params.has('city')) continue
     const value = params.get(kind)?.trim() ?? ''
     if (VALID[kind](value)) return { kind, value }
   }
-    if (kind === 'state' && params.has('city')) continue
   return null
 }
 
@@ -81,17 +84,17 @@ export function markWords(text: string, q: string): string {
   return text.replace(new RegExp(pattern, 'giu'), (found) => `<mark>${found}</mark>`)
 }
 
-type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & { target: unknown }
+type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & { target: unknown; repeat?: boolean }
 const inside = (target: unknown, selector: string) => Boolean((target as Element | null)?.closest?.(selector))
 
 /**
- * What a key does on Reels: the arrows change the clip, M opens or closes the Topic map, Space plays. Nothing where the
- * keyboard belongs to a field, and a button or a link in focus keeps Space: it presses it.
+ * What a key does on Reels: the arrows change the clip, M opens or closes the Topic map (once, however long it is held),
+ * Space plays. Nothing where the keyboard belongs to a field, and a button in focus keeps Space: it presses it.
  */
 export function reelKey(e: KeyPress): 'next' | 'previous' | 'map' | 'play' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || inside(e.target, 'input, textarea, select, [contenteditable="true"]')) return null
   if (e.key === 'ArrowDown') return 'next'
   if (e.key === 'ArrowUp') return 'previous'
-  if (e.key.toLowerCase() === 'm') return 'map'
-  return e.key === ' ' && !inside(e.target, 'a, button, summary, [role="button"]') ? 'play' : null
+  if (e.key.toLowerCase() === 'm') return e.repeat ? null : 'map'
+  return e.key === ' ' && !inside(e.target, 'button, summary, [role="button"]') ? 'play' : null
 }

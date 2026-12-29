@@ -14,6 +14,7 @@ import LoadError from '../../loading/LoadError'
 import PanelSkeleton from '../../loading/PanelSkeleton'
 import { busyProps } from '../../loading/words'
 import PlayAll from '../PlayAll'
+import { DARK_LOADING } from './mapColors'
 import { MomentList, type RowProps } from './MomentRow'
 import ThemeBubbles from './ThemeBubbles'
 import TownsMap from './TownsMap'
@@ -62,7 +63,7 @@ function ClipPages({ theme, label, ...row }: RowProps & { theme?: string; label:
     staleTime: STALE,
     retry: 1,
   })
-  if (q.isPending) return <PanelSkeleton what="the clips" minHeight={240} />
+  if (q.isPending) return <PanelSkeleton className={DARK_LOADING} what="the clips" minHeight={240} />
   if (!q.data) return <LoadError className="!text-stone-200" what="the clips" onRetry={() => void q.refetch()} />
   return (
     <>
@@ -94,7 +95,7 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row 
     requestAnimationFrame(() => list.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }
   const { data, isPending, refetch } = useQuery({ queryKey: ['reels', 'overview'], queryFn: fetchReelsOverview, staleTime: STALE, retry: 1 })
-  if (isPending) return <PanelSkeleton what="the towns" minHeight={320} />
+  if (isPending) return <PanelSkeleton className={DARK_LOADING} what="the towns" minHeight={320} />
   if (!data) return <LoadError className="!text-stone-200" what="the towns" onRetry={() => void refetch()} />
   if (data.total === 0) return <p className="text-[15px] text-stone-200">No clips to show yet.</p>
   if (tab === 'officials') {

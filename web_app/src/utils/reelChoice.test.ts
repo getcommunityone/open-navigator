@@ -79,10 +79,15 @@ describe('the keys (#5589)', () => {
       for (const key of ['m', ' ', 'ArrowDown']) expect(press(key, field)).toBeNull()
     }
   })
-  it('leaves Space to a button or a link in focus, and M to the browser’s own shortcuts', () => {
+  it('leaves Space to a button in focus, and M to the browser’s own shortcuts', () => {
     expect(press(' ', 'button')).toBeNull()
-    expect(press(' ', 'a')).toBeNull()
+    // Space doesn't press a link: after a press on "National" it still plays the clip.
+    expect(press(' ', 'a')).toBe('play')
     expect(press('m', 'button')).toBe('map')
     expect(press('m', 'main', { ctrlKey: true })).toBeNull()
+  })
+  it('opens the map once, however long M is held', () => {
+    expect(press('m', 'main', { repeat: true })).toBeNull()
+    expect(press('ArrowDown', 'main', { repeat: true })).toBe('next')
   })
 })

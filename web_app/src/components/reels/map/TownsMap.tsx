@@ -9,7 +9,7 @@ import PanelSkeleton from '../../loading/PanelSkeleton'
 import { fetchTopo, STATES_ALBERS_TOPO } from '../../../lib/dotMatrix'
 import type { TownCount } from '../../../api/reelMap'
 import { moments, type StateClips } from '../../../utils/reelMap'
-import { DARK_FRAME, STATE_NONE, STATE_PICKED, STATE_WITH_CLIPS } from './mapColors'
+import { DARK_FRAME, DARK_LOADING, STATE_NONE, STATE_PICKED, STATE_WITH_CLIPS } from './mapColors'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function townsTitle(towns: readonly Pick<TownCount, 'state'>[]): string {
@@ -61,7 +61,7 @@ export default function TownsMap({ towns, states, picked, onPick }: {
       {isError ? (
         <p className="py-6 text-[15px] text-stone-200">The map could not be loaded. The places are listed below.</p>
       ) : !shapes ? (
-        <PanelSkeleton what="the map" minHeight={200} />
+        <PanelSkeleton className={DARK_LOADING} what="the map" minHeight={200} />
       ) : (
         <svg viewBox="0 0 975 610" className="my-2 block w-full" role="group" aria-label="Map of the United States. Press a state with clips to see its places.">
           {shapes.map((s) => {

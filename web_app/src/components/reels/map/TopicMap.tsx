@@ -17,6 +17,7 @@ import PanelSkeleton from '../../loading/PanelSkeleton'
 import PlayAll from '../PlayAll'
 import { useSheet } from '../useSheet'
 import AllTowns from './AllTowns'
+import { DARK_LOADING } from './mapColors'
 import OfficialsTab from './OfficialsTab'
 import PlacesTab from './PlacesTab'
 import { TAB_ICON } from './tabIcons'
@@ -92,7 +93,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
         {...row}
       />
     )
-  } else if (isPending) shown = <PanelSkeleton what="this meeting" minHeight={320} />
+  } else if (isPending) shown = <PanelSkeleton className={DARK_LOADING} what="this meeting" minHeight={320} />
   else if (isError) shown = <LoadError className="!text-stone-200" what="this meeting’s clips" onRetry={() => void refetch()} />
   else if (!data) shown = <p className="text-[15px] text-stone-200">There are no clips from this meeting.</p>
   else if (open === 'officials') shown = <OfficialsTab data={data} town={town} {...row} />

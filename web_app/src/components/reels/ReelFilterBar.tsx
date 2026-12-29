@@ -4,7 +4,7 @@ import { clipCount } from '../../utils/reelChoice'
 
 const button = 'inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-lg px-3 text-[15px] font-bold'
 
-export default function ReelFilterBar({ kind, name, total, change, onChange, onClear }: {
+export default function ReelFilterBar({ kind, name, total, change, changeId, onChange, onClear }: {
   /** "Topic", "Place", "State", "Meeting" or "Search". */
   kind: string
   /** Null until the clips that name it are here. */
@@ -12,6 +12,8 @@ export default function ReelFilterBar({ kind, name, total, change, onChange, onC
   total: number | null
   /** The button that opens where another one is chosen: "Topics", "Map" or "Search". Null leaves it out. */
   change?: string | null
+  /** That button's id, for a page that gives it the keyboard. */
+  changeId?: string
   onChange?: () => void
   onClear: () => void
 }) {
@@ -25,7 +27,7 @@ export default function ReelFilterBar({ kind, name, total, change, onChange, onC
           {total !== null && clipCount(total)}
         </span>
       </p>
-      {change && <button type="button" onClick={onChange} className={`${button} border border-white/40 text-white hover:bg-[#292524]`}>{change}</button>}
+      {change && <button type="button" id={changeId} onClick={onChange} className={`${button} border border-white/40 text-white hover:bg-[#292524]`}>{change}</button>}
       <button type="button" onClick={onClear} aria-label="Clear: back to the clips you left" className={`${button} bg-white text-stone-900 hover:bg-stone-200`}>
         Clear<X size={16} aria-hidden="true" />
       </button>

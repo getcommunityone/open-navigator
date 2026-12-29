@@ -47,6 +47,7 @@ function readSkipped(): string[] {
   }
 }
 
+/** The button that opens the search: the magnifier beside the tabs, or "Search" on the bar. */
 const SEARCH_BUTTON = 'reels-search-button'
 /** The button on the bar that opens where another choice is made. A meeting is chosen in its own map, on the card. */
 const CHANGE: Partial<Record<ReelChoice['kind'], string>> = { theme: 'Topics', place: 'Map', state: 'Map', q: 'Search' }
@@ -269,10 +270,13 @@ export default function ReelsPage() {
     setPrompt(null)
     navigate(`/reels${location.search}`, { state: { search: true, from } })
   }
-  const closeSearch = () => {
-    navigate(-1)
-    requestAnimationFrame(() => document.getElementById(SEARCH_BUTTON)?.focus())
-  }
+  const closeSearch = () => navigate(-1)
+  // Closed there or with the browser's Back, the field goes: the keyboard returns to the button that opened the search.
+  const wasSearching = useRef(searching)
+  useEffect(() => {
+    if (wasSearching.current && !searching && document.activeElement === document.body) document.getElementById(SEARCH_BUTTON)?.focus()
+    wasSearching.current = searching
+  }, [searching])
   const saved = (on: boolean) => {
     setPrompt(null)
     setNotice(
@@ -337,6 +341,7 @@ export default function ReelsPage() {
                 {...label}
                 total={total}
                 change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
+                changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
                 onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
                 onClear={clear}
               />
