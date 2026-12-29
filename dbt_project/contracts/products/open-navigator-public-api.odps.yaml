@@ -409,7 +409,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-event_meeting_jurisdiction
   type: table
-  description: One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, or event_youtube_with_jurisdiction; no name matching).
+  description: 'One row per event_meeting_id matched to a row in jurisdictions via exact source keys only (event_meeting_document, int_recorded_meeting, event_youtube_with_jurisdiction, or civic_event''s own jurisdiction_id where it agrees with the meeting''s state, name, kind and body, #5470; never a name lookup).'
 - name: topic_summary_link
   version: 1.0.0
   contractId: open-navigator-public-topic_summary_link
