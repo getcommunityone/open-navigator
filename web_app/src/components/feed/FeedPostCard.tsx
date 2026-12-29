@@ -102,6 +102,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           </div>
         </div>
       </div>
+      {p.sentence && <p className="m-0 px-4 pt-3 text-[15px] leading-snug text-stone-800" data-testid="card-sentence">{p.sentence}</p>}
       {(p.excerpt || p.note) && (
         <div className="px-4 pt-3">
           {p.excerpt && p.excerptLabel && <p className="m-0 text-xs font-semibold text-stone-600">Mentions · {p.excerptLabel}</p>}
@@ -120,7 +121,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
             Details
           </To>
         )}
-        {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
+        {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.savedPlace ?? p.place, date: p.date ?? null }} />}
         {/* With no page of ours, what is shared is the government's own page for the meeting. */}
         {(url ?? p.meetingUrl) && <Share url={(url ?? p.meetingUrl)!} title={p.headline} />}
         {p.summary && (

@@ -174,12 +174,12 @@ Local news, government and community.
   - ✅ Follow this community
   - ✅ Save this place *(added)*
 - 🟡 **Front page**
-  - ✅ Top stories: the week's top decisions, with pills for earlier weeks (#4396)
-  - ✅ Latest local news: the newest three headlines, beside the top stories, when we hold some (#4219)
+  - ✅ Just decided: the town's two newest decisions, each with a sentence on what was decided (#5542). A county keeps Top stories, with pills for earlier weeks (#4396)
+  - ✅ Latest local news: the newest three headlines, under what is coming up, when we hold some (#4219)
   - ✅ Latest meetings
   - ⬜ Around T-Town
   - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
-  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page shows the weekly edition's few
+  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page lists meetings and events together, by date (#5542)
   - ✅ Where your taxes go: on the home page today
   - ✅ Related data stories: on the town's front page, each opened on the town's state and city
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
