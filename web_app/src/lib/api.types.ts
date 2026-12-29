@@ -16649,6 +16649,8 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
             /** Theme */
             theme?: string | null;
             /** Video Id */
@@ -20500,6 +20502,10 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Video Id */
             video_id: string;
             /** Vote No */
