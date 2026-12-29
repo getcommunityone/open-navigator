@@ -399,6 +399,9 @@ def test_counts_times_and_routes_near_a_home_word_are_kept():
         "Fence and garage work starts at 10 Central time.",
         "Nuisance lien authorized for Highway 69 North Property",
         "Rezoning approved for 12 Luxury Townhomes with a garage",
+        # An agenda's own numbering opens a line too.
+        "39 Appeal of the board's decision on a fence permit",
+        "Total: 2 Group: Fence Permit 88",
         # No word about a home: a name after a number could be anything.
         "Plan approved for 41 Examplewood",
         "The data center was approved in 2025 Demolition is next.",

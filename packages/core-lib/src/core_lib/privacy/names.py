@@ -212,11 +212,17 @@ _HOME_MATTER = re.compile(
 )
 
 
-def _home_without_street_word(plain: str, start: int, end: int) -> bool:
-    """Whether ``plain[start:end]``, a number and a name, is a home's address and not a count, a time or a route."""
+def _home_without_street_word(plain: str, start: int, end: int, opens: bool) -> bool:
+    """Whether ``plain[start:end]``, a number and a name, is a home's address and not a count, a time or a route.
+
+    ``opens``: it opens its sentence, where an agenda's own numbering stands too ("39 Appeal of ..."), so the word about a
+    home has to follow at once ("12 Brookfield demolition").
+    """
     next_word = re.match(r"\s+[A-Za-z\-]+", plain[end:])
     if _COUNTED.search(plain[start:end] + (next_word.group(0) if next_word else "")):
         return False
+    if opens:
+        return bool(_HOME_MATTER.search(re.match(r"(?:\s+[A-Za-z\-]+){0,3}", plain[end:end + 60]).group(0)))
     # The sentence around it, at most 300 characters each way: captions can run for pages with no full stop.
     before = re.split(_SENTENCE_END, plain[max(0, start - 300):start])[-1]
     after = re.split(_SENTENCE_END, plain[end:end + 300], maxsplit=1)[0]
@@ -520,7 +526,9 @@ class NameRedactor:
         edits: list[tuple[int, int, str]] = []
         for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_AFTER_NAME_NO_SUFFIX, _ADDR_BARE, _ADDR_NO_STREET_WORD):
             for m in rx.finditer(plain):
-                if rx is _ADDR_NO_STREET_WORD and not _home_without_street_word(plain, m.start(2), m.end(2)):
+                if rx is _ADDR_NO_STREET_WORD and not _home_without_street_word(
+                    plain, m.start(2), m.end(2), opens=not m.group(1)
+                ):
                     continue
                 # A business's or public place's address stays (#4420); one after "I live at" or a name never does.
                 # "Mike Smith, 96 Maple Street" is a person's; "Main Street Grill, 45 Broad Street" is the business's.
