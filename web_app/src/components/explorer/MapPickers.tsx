@@ -107,6 +107,20 @@ interface Props {
   children?: ReactNode
 }
 
+/** What "More map options" opens. */
+export function MapOptions(p: Pick<Props, 'numbers' | 'onNumbers' | 'noChange' | 'noCompare' | 'view' | 'onView' | 'scale' | 'onScale'>) {
+  const off: { id: CensusValueMode; why: string }[] = []
+  if (p.noChange) off.push({ id: 'yoy', why: p.noChange })
+  if (p.noCompare) off.push({ id: 'vs_natl', why: p.noCompare })
+  return (
+    <>
+      <Choices label="Numbers" help={CENSUS_MAP_UI_HELP.mapValue} value={p.numbers} choices={NUMBERS} onPick={p.onNumbers} off={off} />
+      <Choices label="View" help={`${CENSUS_MAP_UI_HELP.vizFilled}\n\n${CENSUS_MAP_UI_HELP.vizBubble}`} value={p.view} choices={VIEWS} onPick={p.onView} />
+      <Choices label="Color" help={CENSUS_MAP_UI_HELP.scale} value={p.scale} choices={CENSUS_SCALES} onPick={p.onScale} />
+    </>
+  )
+}
+
 /** State, County and Year in plain sight, and the rest behind "More map options" (#5538). The icon buttons these replace
  *  showed only on a wide computer screen, so a phone could not change the year. */
 export default function MapPickers(p: Props) {
@@ -132,13 +146,7 @@ export default function MapPickers(p: Props) {
         {p.children}
       </div>
       <div id={optionsId} hidden={!open} className={open ? 'space-y-2 border-t border-slate-200 py-3' : ''}>
-        {open ? (
-          <>
-            <Choices label="Numbers" help={CENSUS_MAP_UI_HELP.mapValue} value={p.numbers} choices={NUMBERS} onPick={p.onNumbers} off={[...(p.noChange ? [{ id: 'yoy' as const, why: p.noChange }] : []), ...(p.noCompare ? [{ id: 'vs_natl' as const, why: p.noCompare }] : [])]} />
-            <Choices label="View" help={`${CENSUS_MAP_UI_HELP.vizFilled}\n\n${CENSUS_MAP_UI_HELP.vizBubble}`} value={p.view} choices={VIEWS} onPick={p.onView} />
-            <Choices label="Color" help={CENSUS_MAP_UI_HELP.scale} value={p.scale} choices={CENSUS_SCALES} onPick={p.onScale} />
-          </>
-        ) : null}
+        {open ? <MapOptions {...p} /> : null}
       </div>
     </div>
   )
