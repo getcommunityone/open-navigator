@@ -21,7 +21,7 @@ export default function SampleTown() {
         <h2 id="find-town-example" className="m-0 text-xl font-bold text-gray-900">
           Explore an example
         </h2>
-        <p className="mt-1 text-base text-gray-900">{label} · Recorded council decisions and meetings.</p>
+        <p className="mt-1 text-base text-gray-900">{label} · Recorded decisions and meetings.</p>
       </div>
       <Link
         to={townPath(id)}

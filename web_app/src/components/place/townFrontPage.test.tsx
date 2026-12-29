@@ -239,7 +239,8 @@ describe('the example on /your-town (#5601)', () => {
   it('is one small card that names a real town and opens its page', () => {
     const html = draw(<SampleTown />, [sample])
     expect(html).toContain('data-testid="find-town-example"')
-    expect(html).toContain('Testville, Alabama')
+    // The server may name a town run by a board, so the card doesn't call its decisions a council's.
+    expect(html).toContain('Testville, Alabama · Recorded decisions and meetings.')
     expect(html.match(/<a /g)).toHaveLength(1)
     expect(html).toContain('href="/jurisdiction/testville_0100001"')
     expect(html).toContain('aria-label="Browse example: Testville, Alabama"')
