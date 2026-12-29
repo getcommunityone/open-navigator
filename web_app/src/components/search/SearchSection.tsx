@@ -24,7 +24,7 @@ function useJumpToSearch(ref: React.RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const last = before.current
     before.current = { hash, jump: searchJump }
-    // Back and Forward within the page: the browser puts the reader where they were.
+    // Back and Forward within the page: ScrollToTop puts the reader where they were (#5496).
     if (last && navType === 'POP') return
     if (hash !== SEARCH_HASH || searchOwn) return
     // A place picked in the header remounts the page; that is no request to move.

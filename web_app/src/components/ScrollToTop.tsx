@@ -1,42 +1,75 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
-import { keepsScroll } from '../utils/searchSection'
+import { documentReturned, entryId, holdPlace, scrollMemory, scrollPlan, stopHolding } from '../utils/scrollMemory'
+
+const sessionStore = () => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
 
 /**
- * ScrollToTop scrolls the window to the top whenever the route pathname
- * changes. This guarantees that navigating to a new page (e.g. arriving at the
- * home page from anywhere) starts at the top instead of preserving the previous
- * scroll position.
+ * ScrollToTop decides where the window is after every change of address (`scrollPlan`, #5496):
  *
- * Exception: when the destination URL carries a hash (e.g. `/#impact`,
- * `/explore#explore-build`), the page owns an in-page anchor scroll, so we skip
- * the reset and let that behavior win.
+ * - A link to another page starts at the top. The jump uses `behavior: 'instant'` to override the global
+ *   `html { scroll-behavior: smooth }` rule: a smooth animation is interrupted as the new page loads and often never
+ *   reaches the top.
+ * - Back, Forward or a reload puts the reader where they were on that page, and holds them there while the page fills
+ *   in. The browser's own attempt ran while the page was still short and left the reader near the top, so the app
+ *   remembers each entry's place itself and `history.scrollRestoration` is `manual`. Back out of home's search (#5277)
+ *   is one case of this.
+ * - A change within the same page (a filter, a feed pill) stays where it is.
+ * - A link to an address with a hash (`/#impact`, `/explore#explore-build`) is the page's own anchor scroll, and
+ *   `/stories/*` lands itself (`useStoryScreens`, #991, #1367): both are left alone.
  *
- * Exception: `/stories/*` owns its own landing (`useStoryScreens` scrolls to the
- * Overview hold, often ~1300px on the pinned desktop layout). Resetting to y=0
- * here races that land and can leave the reader mid-story (#991, #1367).
- *
- * Exception: Back or Forward within a page that ends with search (#5277). The first search adds `#search` to the
- * address; going back removes it, and the browser puts the reader where they were.
- *
- * The reset uses `behavior: 'instant'` to override the global
- * `html { scroll-behavior: smooth }` rule — a smooth animation on every route
- * change gets interrupted as the new page's content loads and frequently never
- * reaches the top. An instant jump lands at the top immediately.
+ * Mounted once, in `main.tsx`.
  */
 export default function ScrollToTop() {
-  const { pathname, hash } = useLocation()
-
+  const { pathname, search, hash, key } = useLocation()
   const navType = useNavigationType()
-  const lastPath = useRef<string | null>(null)
+  const memory = useRef(scrollMemory(typeof window === 'undefined' ? null : sessionStore())).current
+  const last = useRef<{ key: string; pathname: string } | null>(null)
+  // The entry that scroll events are saved under. Set as the new page is drawn, before the browser can report the
+  // scroll the old page's removal caused.
+  const current = useRef<string | null>(null)
+
+  useLayoutEffect(() => {
+    if (last.current?.key === key) return // React runs an effect twice in development
+    const previousPath = last.current?.pathname ?? null
+    last.current = { key, pathname }
+    const id = entryId(key, pathname, search)
+    current.current = id
+    stopHolding()
+    const returning = navType === 'POP' && (previousPath !== null || documentReturned())
+    const plan = scrollPlan({ previousPath, pathname, hash, returning, saved: memory.recall(id) })
+    if (plan === 'top') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+      memory.remember(id, 0)
+    } else if (plan === 'keep') {
+      memory.remember(id, window.scrollY)
+    } else {
+      holdPlace(plan.restore)
+    }
+    memory.flush()
+  }, [key, pathname, search, hash, navType, memory])
 
   useEffect(() => {
-    const previous = lastPath.current
-    lastPath.current = pathname
-    if (hash || keepsScroll(previous, pathname, navType)) return
-    if (pathname.startsWith('/stories/') || pathname === '/stories') return
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
-  }, [pathname, hash, navType])
+    const before = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    const onScroll = () => {
+      if (current.current) memory.remember(current.current, window.scrollY)
+    }
+    const onHide = () => memory.flush()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', onHide)
+      window.history.scrollRestoration = before
+    }
+  }, [memory])
 
   return null
 }

@@ -204,6 +204,28 @@ Home shows short clips of meeting decisions ([#5487](https://github.com/getcommu
 - A clip opens **Reels** at that clip. **See all (N)** opens Reels; N is the number of clips we have.
 - The clips come from meetings across the country, not only the reader's town, and both the row and the card say so.
 
+## Back returns you to your place
+
+Press Back, and you are where you were on the page you left, not at its top (#5496). Open the fourth card in Home's feed,
+read the meeting, press Back, and the fourth card is in front of you again. Forward works the same way, and so does a
+reload.
+
+- **A link opens a new page at the top.** A change within a page (a feed pill, a filter) leaves you where you are.
+- **"Show more" is remembered for that visit.** If you loaded 30 cards on Home, Back shows 30, so the card you opened is
+  still there. A reload, or a link to Home, starts again with the first 10.
+- **The page lets go as soon as you move.** A page that is still loading is too short to scroll back to your place, so
+  the app waits for it, for up to 6 seconds. If you scroll, touch, click or press a key first, it stops and leaves you
+  where you put yourself. A page that never grows long enough is left at the top.
+- **Two kinds of page place themselves** and are left alone: a link to a section of a page (an address ending in
+  `#search`, say) and a data story, which opens on its own screen.
+
+How it works: `web_app/src/components/ScrollToTop.tsx` is mounted once and decides each change of address with
+`scrollPlan` (`web_app/src/utils/scrollMemory.ts`). Places are kept by the router's history entry, in the browser tab's
+`sessionStorage` under `c1:scroll` (the newest 50), and `history.scrollRestoration` is `manual`: the browser's own
+attempt ran while the page was still short and left the reader near the top (3,480 pixels down before, 283 after, on a
+phone-sized screen). The feed's count uses `useEntryState` (`web_app/src/hooks/useEntryState.ts`), which lasts as long
+as the page is open. Nothing is sent to the server.
+
 ## Phone layout (no menu)
 
 There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov
