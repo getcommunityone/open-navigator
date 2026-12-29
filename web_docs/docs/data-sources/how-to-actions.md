@@ -6,7 +6,7 @@ description: Standard table for resident "How Do I" actions, directions, and ele
 
 # How Do I actions by jurisdiction and body
 
-The warehouse table `public.how_to_action` records resident "How Do I" actions, directions, and electronic submissions for each jurisdiction and governing body — separately from `public_service_link` (which stays focused on `311` and state `boat_registration`). Issue: [#4989](https://github.com/getcommunityone/open-navigator/issues/4989).
+The warehouse table `public.how_to_action` records resident "How Do I" actions, directions, and electronic submissions for each jurisdiction and governing body — separately from `public_service_link` (one official page per place and service, [Public service links](./public-services.md)). Issue: [#4989](https://github.com/getcommunityone/open-navigator/issues/4989).
 
 ## Grain and keys
 

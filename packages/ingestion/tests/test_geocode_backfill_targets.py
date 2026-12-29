@@ -233,5 +233,110 @@ def test_nominatim_real_miss_is_cached_as_not_found(monkeypatch):
     assert (ok, processed) == (1, 2)
     by_key = {w["geocode_key"]: w for w in written}
     assert by_key["place 0"]["geocode_status"] == "ok"
+    assert by_key["place 0"]["block_geoid"] is None
     assert by_key["place 1"]["geocode_status"] == "not_found"
     assert by_key["place 1"]["latitude"] is None  # no guessed centroid
+
+
+def test_nominatim_with_block_lookup_populates_block_and_survives_lookup_error(monkeypatch):
+    written = _capture_upserts(monkeypatch)
+    hits = {
+        "Place 0": {"latitude": 33.2, "longitude": -87.5},
+        "Place 1": {"latitude": 33.3, "longitude": -87.6},
+    }
+    monkeypatch.setattr(bp, "_nominatim_geocode", lambda q, **k: hits.get(q))
+
+    def _lookup(lat: float, lon: float) -> str | None:
+        if lat == 33.2:
+            return "011250101001002"
+        raise OSError("census hiccup")
+
+    ok, processed = asyncio.run(
+        bp.run_nominatim(
+            [_nominatim_target(0), _nominatim_target(1)],
+            delay_s=0,
+            block_lookup=_lookup,
+        )
+    )
+    assert (ok, processed) == (2, 2)
+    by_key = {w["geocode_key"]: w for w in written}
+    assert by_key["place 0"]["block_geoid"] == "011250101001002"
+    # A transient Census block lookup error keeps the valid Nominatim lat/lon.
+    assert by_key["place 1"]["geocode_status"] == "ok"
+    assert by_key["place 1"]["latitude"] == 33.3
+    assert by_key["place 1"]["block_geoid"] is None
+
+
+def test_run_census_requests_geographies_and_stores_block_geoid(monkeypatch):
+    from ingestion.geocode.census_batch import CensusGeocodeResult
+
+    written = _capture_upserts(monkeypatch)
+    seen_flags: list[bool] = []
+
+    class _FakeGeocoder:
+        def __init__(self, *, include_geographies: bool = False, **_k):
+            seen_flags.append(include_geographies)
+
+        def geocode_batch(self, addresses):
+            return [
+                CensusGeocodeResult(
+                    record_id=addresses[0].record_id,
+                    matched=True,
+                    latitude=33.2,
+                    longitude=-87.5,
+                    matched_address="100 MAIN ST",
+                    block_geoid="011250101001002",
+                )
+            ]
+
+    monkeypatch.setattr(bp, "CensusBatchGeocoder", _FakeGeocoder)
+    target = bp.GeocodeTarget(
+        geocode_key="100 main st, tuscaloosa, al",
+        query_text="100 Main St, Tuscaloosa, AL",
+        place_type="street_address",
+        street_address="100 Main St",
+        city="Tuscaloosa",
+        state_code="AL",
+    )
+    ok, processed = asyncio.run(bp.run_census([target]))
+    assert (ok, processed) == (1, 1)
+    assert seen_flags == [True]
+    assert written[0]["block_geoid"] == "011250101001002"
+
+
+def test_build_block_backfill_query_and_backfill_blocks(monkeypatch):
+    sql, params = bp.build_block_backfill_query(limit=25)
+    assert "geocode_status = 'ok'" in sql and "block_geoid IS NULL" in sql
+    assert params == {"limit": 25}
+
+    updates: list[dict[str, object]] = []
+
+    class _Result:
+        def mappings(self):
+            return [
+                {"geocode_key": "k1", "latitude": 33.2, "longitude": -87.5},
+                {"geocode_key": "k2", "latitude": 33.3, "longitude": -87.6},
+            ]
+
+    class _Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def execute(self, stmt, params=None):
+            if stmt is bp._UPDATE_BLOCK_SQL:
+                updates.extend(params)
+                return None
+            return _Result()
+
+    monkeypatch.setattr(bp, "async_session", lambda: _Session())
+    ok, processed = asyncio.run(
+        bp.backfill_blocks(
+            limit=10,
+            block_lookup=lambda lat, _lon: "011250101001002" if lat == 33.2 else None,
+        )
+    )
+    assert (ok, processed) == (1, 2)
+    assert updates == [{"geocode_key": "k1", "block_geoid": "011250101001002"}]

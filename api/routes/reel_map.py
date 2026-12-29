@@ -1,0 +1,338 @@
+"""The Topic map of Reels (#5525): one meeting's clips by time, theme, place and official, and the same across all towns.
+
+``GET /api/reels/meetings/{event_meeting_id}`` and ``GET /api/reels/overview``.
+
+Both read the clips ``GET /api/reels`` serves (``public.decision_clip``), with the same safety filter, so the counts match.
+What is added per clip:
+
+- ``theme``: the reading's own theme of the decision (``event_decision.primary_theme``).
+- ``place``: a road, or the address of a business or public building, that passed the place checks
+  (``public.decision_place_label``, #508) and ``may_show`` in ``api/reel_map_rules.py``: never a property that could be a
+  home. No coordinates, no pin. ``meeting.latitude`` and ``longitude`` are the town's own point, and the page says so when
+  it draws it.
+- ``officials``: the offices the record names on the decision (mayor, council member, city manager), never a resident.
+  ``name`` is set only when the office and the name both match one official on the town's roster: the reading takes
+  names from captions and mishears them.
+
+When no clip of a meeting has a confirmed name, ``roster`` lists the town's current officials, and the page says that is
+what they are.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Path
+from loguru import logger
+from opentelemetry import trace
+from pydantic import BaseModel, Field
+
+from api.content_safety import is_unsafe
+from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.reel_map_rules import in_town, may_show, officials_on_record
+from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip
+from api.routes.search_postgres import get_db_pool
+
+router = APIRouter(prefix="/reels", tags=["reels"])
+tracer = trace.get_tracer(__name__)
+
+ROSTER_LIMIT = 24
+#: Above any town's count today (180), so a town's older meetings, where most mapped addresses are, can be chosen.
+TOWN_MEETINGS_LIMIT = 300
+
+_MEETING_SQL = f"""
+    SELECT {_COLUMNS}, d.primary_theme, d.competing_views::text AS competing_views,
+           s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
+           j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
+    FROM decision_clip c
+    LEFT JOIN LATERAL (
+        SELECT e.primary_theme, e.competing_views FROM event_decision e
+        WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
+    ) d ON true
+    LEFT JOIN decision_speakers s ON s.event_decision_id = c.event_decision_id
+    LEFT JOIN decision_place_label p ON p.event_decision_id = c.event_decision_id
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+    WHERE c.event_meeting_id = $1::int AND {_SAFE}
+    ORDER BY c.window_start_seconds, c.event_decision_id
+"""
+_TOWN_MEETINGS_SQL = f"""
+    SELECT c.event_meeting_id, c.meeting_date, min(c.body_name) AS body_name, count(*) AS moments
+    FROM decision_clip c
+    WHERE c.jurisdiction_name = $1::text AND c.state_code = $2::text AND {_SAFE}
+    GROUP BY c.event_meeting_id, c.meeting_date
+    ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC
+    LIMIT {TOWN_MEETINGS_LIMIT}
+"""
+#: The people who sit on the town's governing body and its mayor, not its boards and staff.
+_ROSTER_SQL = f"""
+    SELECT full_name, title FROM person_government
+    WHERE jurisdiction_id = $1::text AND office IN ('government', 'county') AND coalesce(is_current, true)
+      AND title ~* '^(mayor|vice mayor|deputy mayor|(city |town |county )?council|alder|(county )?commissioner|select|(county )?supervisor)'
+    ORDER BY (title ~* '^mayor$') DESC, (title ~* 'president|chair') DESC, (title ~* 'mayor') DESC, full_name
+    LIMIT {ROSTER_LIMIT}
+"""
+_THEMES_SQL = f"""
+    SELECT d.primary_theme AS theme, count(*) AS moments
+    FROM decision_clip c{THEME_JOIN}
+    WHERE d.primary_theme IS NOT NULL AND {_SAFE}
+    GROUP BY 1 ORDER BY 2 DESC, 1
+"""
+_TOWNS_SQL = f"""
+    SELECT c.jurisdiction_name, c.state_code, min(c.state) AS state, max(c.jurisdiction_id) AS jurisdiction_id,
+           count(*) AS moments, count(DISTINCT c.event_meeting_id) AS meetings, max(c.meeting_date) AS latest_date,
+           (array_agg(c.event_meeting_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC))[1] AS latest_meeting_id
+    FROM decision_clip c
+    WHERE {_SAFE}
+    GROUP BY c.jurisdiction_name, c.state_code
+    ORDER BY max(c.meeting_date) DESC NULLS LAST, count(*) DESC, c.jurisdiction_name
+"""
+
+
+class MomentPlace(BaseModel):
+    label: str
+    #: Null when the address has no coordinates in the town: it is listed, not drawn.
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class MapOfficial(BaseModel):
+    #: The person, as the town's roster spells it; null when only the office is certain.
+    name: str | None = None
+    role: str
+
+
+class Moment(ReelClip):
+    theme: str | None = None
+    place: MomentPlace | None = None
+    officials: list[MapOfficial] = Field(default_factory=list)
+
+
+class MapMeeting(BaseModel):
+    event_meeting_id: int
+    jurisdiction_id: str | None = None
+    jurisdiction_name: str | None = None
+    state_code: str | None = None
+    state: str | None = None
+    body_name: str | None = None
+    # Bare ISO date string (YYYY-MM-DD) or None.
+    meeting_date: str | None = None
+    video_id: str
+    #: The town's own point, for a map of where the town is. Never the place of a decision.
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class TownMeeting(BaseModel):
+    event_meeting_id: int
+    meeting_date: str | None = None
+    body_name: str | None = None
+    moments: int
+
+
+class MeetingMap(BaseModel):
+    meeting: MapMeeting
+    #: The meeting's clips, in the order they happened.
+    moments: list[Moment]
+    #: The town's current officials, only when no moment has a confirmed name; empty when we hold no roster for the town.
+    roster: list[MapOfficial]
+    #: The town's meetings that have clips, newest first.
+    town_meetings: list[TownMeeting]
+
+
+class ThemeCount(BaseModel):
+    theme: str
+    moments: int
+
+
+class TownCount(BaseModel):
+    jurisdiction_name: str | None = None
+    state_code: str | None = None
+    state: str | None = None
+    jurisdiction_id: str | None = None
+    moments: int
+    meetings: int
+    latest_meeting_id: int
+    latest_date: str | None = None
+
+
+class ReelsOverview(BaseModel):
+    #: Every clip that can be played: the ``total`` of ``GET /api/reels``.
+    total: int
+    themes: list[ThemeCount]
+    towns: list[TownCount]
+
+
+def _iso(d: date | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def _number(x: Any) -> float | None:
+    return None if x is None else float(x)
+
+
+def _json(raw: Any) -> Any:
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def _place(row: Any) -> MomentPlace | None:
+    if not row["place_label"] or not may_show(row):
+        return None
+    lat, lon = row["latitude"], row["longitude"]
+    both = in_town(row)
+    return MomentPlace(
+        label=row["place_label"],
+        latitude=float(lat) if both else None,
+        longitude=float(lon) if both else None,
+    )
+
+
+def _is_safe(r: Any) -> bool:
+    return not is_unsafe(
+        r["headline"], r["body_name"], r["jurisdiction_name"], r["outcome"]
+    )
+
+
+def _unavailable(span: Any, exc: Exception, what: str) -> HTTPException:
+    logger.exception("reels topic map: {} failed", what)
+    span.record_exception(exc)
+    # A failed query is not "nothing here" (#816).
+    return HTTPException(
+        status_code=503, detail="The topic map is unavailable right now."
+    )
+
+
+@router.get("/overview", response_model=ReelsOverview)
+async def reels_overview() -> ReelsOverview:
+    """Every playable clip counted by theme and by town, newest town first."""
+    with tracer.start_as_current_span("reels-overview") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                total = await conn.fetchval(
+                    f"SELECT count(*) FROM decision_clip c WHERE {_SAFE}"
+                )
+                themes = await conn.fetch(_THEMES_SQL)
+                towns = await conn.fetch(_TOWNS_SQL)
+        except Exception as exc:
+            raise _unavailable(span, exc, "overview") from exc
+        span.set_attribute("reels.towns", len(towns))
+        return ReelsOverview(
+            total=int(total or 0),
+            themes=[ThemeCount(theme=r["theme"], moments=r["moments"]) for r in themes],
+            towns=[
+                TownCount(
+                    jurisdiction_name=r["jurisdiction_name"],
+                    state_code=r["state_code"],
+                    state=r["state"],
+                    jurisdiction_id=r["jurisdiction_id"],
+                    moments=r["moments"],
+                    meetings=r["meetings"],
+                    latest_meeting_id=r["latest_meeting_id"],
+                    latest_date=_iso(r["latest_date"]),
+                )
+                for r in towns
+            ],
+        )
+
+
+@router.get("/meetings/{event_meeting_id}", response_model=MeetingMap)
+async def reels_meeting(
+    event_meeting_id: int = Path(..., ge=1, le=2_147_483_647),
+) -> MeetingMap:
+    """One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip."""
+    with tracer.start_as_current_span("reels-meeting") as span:
+        span.set_attribute("reels.meeting", event_meeting_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = [
+                    r
+                    for r in await conn.fetch(_MEETING_SQL, event_meeting_id)
+                    if _is_safe(r)
+                ]
+                if not rows:
+                    raise HTTPException(
+                        status_code=404, detail="No clips from this meeting."
+                    )
+                head = rows[0]
+                town, state_code = head["jurisdiction_name"], head["state_code"]
+                roster = (
+                    await conn.fetch(_ROSTER_SQL, head["jurisdiction_id"])
+                    if head["jurisdiction_id"]
+                    else []
+                )
+                named = {
+                    r["event_decision_id"]: officials_on_record(
+                        _json(r["competing_views"]),
+                        _json(r["speaker_ids"]),
+                        town,
+                        roster,
+                    )
+                    for r in rows
+                }
+                meetings = (
+                    await conn.fetch(_TOWN_MEETINGS_SQL, town, state_code)
+                    if town and state_code
+                    else []
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise _unavailable(span, exc, "meeting") from exc
+
+        span.set_attribute("reels.moments", len(rows))
+        if any(name for people in named.values() for name, _ in people):
+            roster = []
+        # A person on the roster twice (two titles) is listed once, with the first.
+        by_name = {r["full_name"]: r["title"] for r in reversed(roster)}
+        answer = MeetingMap(
+            meeting=MapMeeting(
+                event_meeting_id=event_meeting_id,
+                jurisdiction_id=head["jurisdiction_id"],
+                jurisdiction_name=town,
+                state_code=state_code,
+                state=head["state"],
+                body_name=head["body_name"],
+                meeting_date=_iso(head["meeting_date"]),
+                video_id=head["video_id"],
+                latitude=_number(head["town_latitude"]),
+                longitude=_number(head["town_longitude"]),
+            ),
+            moments=[
+                Moment(
+                    **_clip(r).model_dump(),
+                    # model_dump leaves out what is never served; the filter still needs it.
+                    decision_statement=r["decision_statement"],
+                    theme=r["primary_theme"],
+                    place=_place(r),
+                    officials=[
+                        MapOfficial(name=name, role=role)
+                        for name, role in named[r["event_decision_id"]]
+                    ],
+                )
+                for r in rows
+            ],
+            roster=[
+                MapOfficial(name=r["full_name"], role=by_name[r["full_name"]])
+                for r in roster
+                if by_name.get(r["full_name"]) == r["title"]
+            ],
+            town_meetings=[
+                TownMeeting(
+                    event_meeting_id=r["event_meeting_id"],
+                    meeting_date=_iso(r["meeting_date"]),
+                    body_name=r["body_name"],
+                    moments=r["moments"],
+                )
+                for r in meetings
+                if not is_unsafe(r["body_name"])
+            ],
+        )
+        return await redact_response(answer, SNIPPET_FIELDS | {"outcome"})

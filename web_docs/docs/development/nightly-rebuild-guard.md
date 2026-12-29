@@ -187,7 +187,7 @@ list incremental needs new code in a model the site depends on, and untagging th
 other selection.
 
 **What runs:** `/nightly-crawl` step 4 builds `--selector nightly_meetings` after `nightly_safe`. The selector names
-`int_event_documents__meta` (the list `event_documents` finds new transcripts in, #5067) and these eight models one by one,
+`int_event_documents__meta` (the list `event_documents` finds new transcripts in, #5067) and these nine models one by one,
 with no parents:
 
 | Model | Check |
@@ -195,6 +195,7 @@ with no parents:
 | `events_text_search`, `event_documents` | `guard_no_lost_keys('video_id', snapshot=true)`: no transcript it had may go, unless its bronze transcript row still exists (excluded, tombstoned, text changed, place out of scope), its channel is gated as junk, or (for `event_documents`) it is an Open Publica transcript (`openpublica:<meeting_id>`) whose YouTube recording now has an eligible, ungated transcript (>=100 bytes, not `excluded:` or `tombstone:`) in `bronze_event_youtube_transcript` (#5404) |
 | `meeting_browse` | `guard_no_lost_keys('event_meeting_id')`: no meeting it had may go, unless its transcript left `event_documents` |
 | `recent_transcribed_meeting` | `guard_no_shrink()`: rows leave on purpose (age, or analysis done), so only the 80% floor |
+| `event_meeting_jurisdiction` | `guard_no_shrink()`. Built here, after `event_meeting`, so a meeting added that night gets its government (#5470) |
 | `bronze_meetings_from_ai`, `bronze_decisions_from_ai`, `event_meeting`, `event_decision` | none needed: incremental appends; `trim_to_best_model` never empties a meeting |
 
 **How the check works:** the hooks run inside the model's own transaction (`dbt_project/macros/guard_no_lost_keys.sql`).

@@ -6,7 +6,7 @@ sidebar_label: Privacy Policy
 # Privacy Policy
 
 **Effective Date:** April 28, 2026
-**Last Updated:** December 17, 2026
+**Last Updated:** December 28, 2026
 
 :::info[Your Privacy Matters]
 CommunityOne Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
@@ -40,6 +40,8 @@ When you use certain features of the Service, we may collect:
 - Email address (if you create an account)
 - Username or display name
 - OAuth tokens from third-party authentication (HuggingFace, Google, GitHub)
+- Your town (its state, county, city and school board), if you pick one while signed in or choose to keep it when you
+  sign in, so the site opens on it on any phone or computer. Never your ZIP code, street address or exact location
 
 **Mobile number (only if you turn on text alerts):**
 - Your US mobile number, when you agreed to get texts, and which wording you agreed to
@@ -48,7 +50,8 @@ When you use certain features of the Service, we may collect:
 **Your ZIP code or location (only when you look something up with it):**
 - We never ask for your street address to look something up
 - We use your ZIP code or location to find your city, town or county, or what is near you. We don't save it to your account, our
-  database or our logs
+  database or our logs. The town it finds stays in your browser; it is kept with your account only as described under
+  "Optional Account Information"
 - If you press "Use my location" on "Who governs where I live?" or "What's near my home?", we send that point to the U.S.
   Census Bureau to find which town and county it is in. The town picker and the map search use OpenStreetMap. Neither gets
   your name or account from us
@@ -484,7 +487,7 @@ For questions about this Privacy Policy or privacy practices:
 ## 17. Effective Date & Version
 
 - **Effective Date:** April 28, 2026
-- **Last Updated:** December 17, 2026
+- **Last Updated:** December 28, 2026
 - **Version:** 1.2
 
 ---

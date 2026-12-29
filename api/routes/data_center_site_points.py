@@ -56,10 +56,10 @@ class SitePoint(BaseModel):
 
 
 class SiteStructure(BaseModel):
-    """One site's matched building outline (#2557, #2663): USA Structures, CC BY 4.0."""
+    """One site's matched building outline (#2557, #2663, #2642): USA Structures (CC BY 4.0), else OpenStreetMap (ODbL)."""
 
     data_center_site_id: str
-    match_method: str  # 'contains_point' | 'nearest_large'
+    match_method: str  # 'contains_point' | 'nearest_large' | 'nearest'
     distance_m: float | None = None
     square_feet: float | None = None
     height_m: float | None = None
@@ -79,18 +79,18 @@ class SitePoints(BaseModel):
 
 _NEW_COLUMNS = ("source_count", "coordinate_precision", "address_approximate", "address_source")  # last two: #3482
 _SCHEMA_TTL_S = 60.0
-_schema_cache: dict[str, object] = {"at": 0.0, "cols": frozenset(), "structure": False}
+_schema_cache: dict[str, object] = {"at": 0.0, "cols": frozenset(), "structure": False, "footprint": False}
 
 
-async def _schema_flags(conn) -> tuple[frozenset[str], bool]:
-    """Which of the newer data_center_site columns exist, and whether the structure table does (cached for a minute).
+async def _schema_flags(conn) -> tuple[frozenset[str], bool, bool]:
+    """Which newer data_center_site columns exist, and whether structure/footprint tables exist (cached for a minute).
 
     The live public view gets source_count / coordinate_precision on the next rebuild of data_center_site, so until then
     the query selects NULL for them instead of failing the whole layer.
     """
     now = time.monotonic()
     if now - float(_schema_cache["at"]) < _SCHEMA_TTL_S:
-        return _schema_cache["cols"], bool(_schema_cache["structure"])  # type: ignore[return-value]
+        return _schema_cache["cols"], bool(_schema_cache["structure"]), bool(_schema_cache["footprint"])  # type: ignore[return-value]
     rows = await conn.fetch(
         "SELECT a.attname FROM pg_attribute a WHERE a.attrelid = to_regclass('data_center_site') "
         "AND a.attname = ANY($1::text[]) AND NOT a.attisdropped",
@@ -98,18 +98,29 @@ async def _schema_flags(conn) -> tuple[frozenset[str], bool]:
     )
     cols = frozenset(r["attname"] for r in rows)
     structure = bool(await conn.fetchval("SELECT to_regclass('data_center_site_structure') IS NOT NULL"))
-    _schema_cache.update(at=now, cols=cols, structure=structure)
-    return cols, structure
+    footprint = bool(await conn.fetchval("SELECT to_regclass('data_center_site_footprint') IS NOT NULL"))
+    _schema_cache.update(at=now, cols=cols, structure=structure, footprint=footprint)
+    return cols, structure, footprint
 
 
-def _points_sql(cols: frozenset[str], structure: bool) -> str:
+def _points_sql(cols: frozenset[str], structure: bool, footprint: bool = False) -> str:
     """$1 state (or null)."""
     extra = ", ".join(f"s.{c}" if c in cols else f"NULL AS {c}" for c in _NEW_COLUMNS)
-    has = (
-        "EXISTS (SELECT 1 FROM data_center_site_structure x WHERE x.data_center_site_id = s.data_center_site_id)"
-        if structure
-        else "FALSE"
-    )
+    exists_parts: list[str] = []
+    if structure:
+        exists_parts.append(
+            "EXISTS (SELECT 1 FROM data_center_site_structure x WHERE x.data_center_site_id = s.data_center_site_id)"
+        )
+    if footprint:
+        exists_parts.append(
+            "EXISTS (SELECT 1 FROM data_center_site_footprint f WHERE f.data_center_site_id = s.data_center_site_id)"
+        )
+    if len(exists_parts) == 2:
+        has = f"({exists_parts[0]} OR {exists_parts[1]})"
+    elif len(exists_parts) == 1:
+        has = exists_parts[0]
+    else:
+        has = "FALSE"
     return f"""
     SELECT s.data_center_site_id, s.site_name, s.status, s.latitude, s.longitude, s.operator, s.state_code,
            s.source_name, s.license, s.city, s.address, s.source_url,
@@ -130,6 +141,15 @@ _STRUCTURE_SQL = """
     WHERE data_center_site_id = $1::text
 """
 
+_FOOTPRINT_SQL = """
+    SELECT data_center_site_id, match_method, match_meters AS distance_m,
+           NULL::double precision AS square_feet, NULL::double precision AS height_m,
+           NULL::date AS image_date, geometry_geojson AS footprint_geojson,
+           source_url, license, attribution
+    FROM data_center_site_footprint
+    WHERE data_center_site_id = $1::text
+"""
+
 
 def _iso(v: object) -> str | None:
     if v is None:
@@ -147,8 +167,8 @@ async def data_center_site_points(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                cols, structure = await _schema_flags(conn)
-                rows = await conn.fetch(_points_sql(cols, structure), state_code)
+                cols, structure, footprint = await _schema_flags(conn)
+                rows = await conn.fetch(_points_sql(cols, structure, footprint), state_code)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("data center site points: relation not published yet ({})", e)
             return SitePoints(state_code=state_code)
@@ -188,14 +208,20 @@ async def data_center_site_points(
 
 @router.get("/sites/{data_center_site_id}/structure", response_model=SiteStructure)
 async def data_center_site_structure(data_center_site_id: str) -> SiteStructure:
-    """The building outline matched to one site; 404 when there is no match (or the table isn't published yet)."""
+    """The building outline matched to one site (USA Structures, else OpenStreetMap); 404 when none."""
     with tracer.start_as_current_span("data-centers.site-structure"):
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_STRUCTURE_SQL, data_center_site_id)
-        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
-            raise HTTPException(status_code=404, detail="No building outline for this site.") from None
+                try:
+                    rows = await conn.fetch(_STRUCTURE_SQL, data_center_site_id)
+                except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+                    rows = []
+                if not rows:
+                    try:
+                        rows = await conn.fetch(_FOOTPRINT_SQL, data_center_site_id)
+                    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+                        rows = []
         except Exception as exc:
             logger.exception("data center site structure failed")
             raise HTTPException(status_code=503, detail="The building outline is unavailable right now.") from exc

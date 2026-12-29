@@ -8,7 +8,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { extractKeywords, findBestMatch, findItemStart, isConfidentMatch } from '../lib/transcriptMatch'
+import { extractKeywords, findBestMatch, isConfidentMatch, itemMoment } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
@@ -56,6 +56,8 @@ interface MeetingPlayerProps {
    * Watch button (#5367), so both give the same time, or neither does.
    */
   targetIsItem?: boolean
+  /** Where `decision_clip` starts that item, checked against the words the way the Watch button does (#5569). */
+  clipStart?: number | null
   /**
    * Seconds to start the recording at, from a citation's deep link (`/meetings/:id?t=…`, CORE-2.1 #240).
    * The player seeks there once it's ready.
@@ -81,6 +83,7 @@ export default function MeetingPlayer({
   caption,
   targetText,
   targetIsItem = false,
+  clipStart,
   startAt,
   belowVideo,
   transcriptKind = 'captions',
@@ -88,6 +91,7 @@ export default function MeetingPlayer({
 }: MeetingPlayerProps) {
   const playerRef = useRef<ReactPlayer>(null)
   const activeCueRef = useRef<HTMLButtonElement>(null)
+  const cueListRef = useRef<HTMLDivElement>(null)
   const [playedSeconds, setPlayedSeconds] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [query, setQuery] = useState('')
@@ -131,11 +135,19 @@ export default function MeetingPlayer({
   // by IDF-weighted keyword matching against the page's target text.
   const match = useMemo(() => {
     if (!targetText || cues.length === 0) return null
-    if (targetIsItem) return findItemStart(cues, targetText)
+    if (targetIsItem) return itemMoment(cues, targetText, clipStart)
     const keywords = extractKeywords(targetText)
     const m = findBestMatch(cues, keywords)
     return isConfidentMatch(m, keywords.length) ? m : null
-  }, [cues, targetText, targetIsItem])
+  }, [cues, targetText, targetIsItem, clipStart])
+
+  // A decision's page opens its recording and transcript where the item is taken up, not at 0:00 (#5569).
+  const openAt = startAt != null && startAt >= 0 ? startAt : targetIsItem ? (match?.startSeconds ?? null) : null
+  useEffect(() => {
+    const list = cueListRef.current
+    const row = targetIsItem && match ? list?.querySelector<HTMLElement>(`[data-cue="${match.windowIndices[0]}"]`) : null
+    if (list && row) list.scrollTop = row.offsetTop - list.offsetTop
+  }, [match, targetIsItem])
 
   const highlightSet = useMemo(
     () => new Set(match?.windowIndices ?? []),
@@ -200,11 +212,11 @@ export default function MeetingPlayer({
           controls
           playing={playing}
           onReady={() => {
-            // A deep link starts the recording at the cited moment, once.
-            if (startAt != null && startAt >= 0 && !startedAtRef.current) {
+            // A deep link starts the recording at the cited moment, once; a decision's page, at its item.
+            if (openAt != null && !startedAtRef.current) {
               startedAtRef.current = true
-              playerRef.current?.seekTo(startAt, 'seconds')
-              setPlayedSeconds(startAt)
+              playerRef.current?.seekTo(openAt, 'seconds')
+              setPlayedSeconds(openAt)
             }
           }}
           onPlay={() => setPlaying(true)}
@@ -220,7 +232,7 @@ export default function MeetingPlayer({
       {startAt != null && startAt >= 0 && (
         <button
           onClick={() => seekTo(startAt)}
-          className="mt-3 inline-flex items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 ring-1 ring-inset ring-teal-200 transition-colors hover:bg-teal-100"
+          className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 ring-1 ring-inset ring-teal-200 transition-colors hover:bg-teal-100"
         >
           <PlayIcon className="h-4 w-4" />
           Starting at the cited moment
@@ -235,7 +247,7 @@ export default function MeetingPlayer({
             setQuery('')
             seekTo(match.startSeconds)
           }}
-          className="mt-3 inline-flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200 transition-colors hover:bg-amber-100"
+          className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200 transition-colors hover:bg-amber-100"
         >
           <MapPinIcon className="h-4 w-4" />
           Jump to where this was discussed
@@ -277,11 +289,11 @@ export default function MeetingPlayer({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the transcript…"
-              className="w-full rounded-md border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              className="min-h-[44px] w-full rounded-md border border-gray-200 py-2 pl-9 pr-3 text-sm focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
             />
           </div>
 
-          <div className="max-h-96 overflow-y-auto rounded-md border border-gray-100 divide-y divide-gray-50">
+          <div ref={cueListRef} className="max-h-96 overflow-y-auto rounded-md border border-gray-100 divide-y divide-gray-50">
             {visibleCues.length === 0 ? (
               <div className="p-4 text-sm text-gray-500">No cues match “{query}”.</div>
             ) : (
@@ -291,9 +303,10 @@ export default function MeetingPlayer({
                 return (
                   <button
                     key={idx}
+                    data-cue={idx}
                     ref={isActive ? activeCueRef : undefined}
                     onClick={() => seekTo(cue.start)}
-                    className={`group flex w-full items-start gap-3 px-3 py-2 text-left transition-colors ${
+                    className={`group flex min-h-[44px] w-full items-start gap-3 px-3 py-2 text-left transition-colors ${
                       isActive
                         ? 'bg-blue-50'
                         : isMatch
@@ -329,7 +342,7 @@ export default function MeetingPlayer({
           href={`https://www.youtube.com/watch?v=${videoId}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 hover:underline"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 hover:underline"
         >
           <VideoCameraIcon className="h-4 w-4" />
           Open on YouTube →

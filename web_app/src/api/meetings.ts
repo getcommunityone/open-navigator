@@ -2,15 +2,45 @@
 // cards linked to topics/questions through transcripts; each card drills into its
 // own decisions via fetchDecisions({ meetingId }).
 import api from '../lib/api'
+import type { components } from '../lib/api.types'
 import type { HeadlineFields } from '../components/HeadlineSummary'
 
-export type MeetingSort = 'recent' | 'interesting' | 'decisions'
+/** `places` (#5566): the newest meeting of every place, newest first, so two busy towns don't fill the country's list. */
+export type MeetingSort = 'recent' | 'places' | 'interesting' | 'decisions'
+
+/** The lead decision GET /api/meetings returns for an analyzed meeting (only the fields a card shows). */
+export interface LeadDecision {
+  event_decision_id?: string | null
+  decision_headline: string
+  /** What was decided, in a sentence. Home addresses are already removed. */
+  decision_statement?: string | null
+  outcome?: string | null
+  yes?: number | null
+  no?: number | null
+  /** The subject our reading gave it, as recorded ("Zoning and Land Use"). */
+  primary_theme?: string | null
+  /** The topic of the short list that subject belongs to ("Housing and zoning", #5566); null when it belongs to none. */
+  topic_label?: string | null
+  /** The second in the meeting's recording where the decision comes up; null when we don't hold it. */
+  start_seconds?: number | null
+}
 
 export interface MeetingCard extends HeadlineFields {
+  /** The governing body's name ('City Council'); null when unknown. */
+  body_type_label?: string | null
+  /** The analysis summary of an analyzed meeting; null when absent. */
+  meeting_summary?: string | null
+  /** Lead decision of an analyzed meeting; null when absent. */
+  lead_decision?: LeadDecision | null
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
   meeting_id: number | null
   title: string | null
   jurisdiction: string | null
+  /** The id of the meeting's place, the one `/jurisdiction/:id` and a follow use (#5479). The API serves it only when
+   *  the place table holds the place and it is in the card's state; otherwise null. */
+  jurisdiction_id?: string | null
+  /** That place's own name: what a Follow button says, so it names what is followed. */
+  jurisdiction_place_name?: string | null
   city: string | null
   state_code: string | null
   state: string | null
@@ -61,6 +91,12 @@ export interface MeetingListParams {
   city?: string
   /** One government, by its exact id (#4204); the state and city are then ignored. */
   jurisdictionId?: string
+  /** A topic of the short list, by its slug (`fetchDecisionTopics`): meetings with a decision on it, which the card leads with. */
+  topic?: string
+  /** Only meetings with a decision a card can lead with. */
+  decided?: boolean
+  /** Only meetings where a No vote is on record for a decision, which the card leads with. */
+  split?: boolean
   /** Free-text filter over meeting title / jurisdiction. */
   q?: string
   sort?: MeetingSort
@@ -86,6 +122,9 @@ export async function fetchMeetings(params: MeetingListParams = {}): Promise<Mee
       state: params.state,
       city: params.city,
       jurisdiction_id: params.jurisdictionId,
+      topic: params.topic || undefined,
+      decided: params.decided || undefined,
+      split: params.split || undefined,
       q: params.q,
       sort: params.sort,
       include_openpublica: params.includeOpenpublica || undefined,
@@ -113,5 +152,28 @@ export interface MeetingBodiesResponse {
 /** A place's governing bodies with meeting counts, for the "Body" dropdown (#2823). */
 export async function fetchMeetingBodies(state: string, city: string): Promise<MeetingBodiesResponse> {
   const res = await api.get<MeetingBodiesResponse>('/meetings/bodies', { params: { state, city } })
+  return res.data
+}
+
+/** A topic of the short list decisions are shown under (#5566, api/decision_topics.py): the only place the list lives. */
+export type DecisionTopic = components['schemas']['MeetingTopic']
+
+/** The topics decisions in this scope belong to, in the list's own order. It is no ranking. */
+export async function fetchDecisionTopics(scope: { jurisdictionId?: string; state?: string; city?: string } = {}): Promise<DecisionTopic[]> {
+  const res = await api.get<components['schemas']['MeetingTopicsResponse']>('/meetings/topics', {
+    params: { jurisdiction_id: scope.jurisdictionId, state: scope.state, city: scope.city },
+  })
+  return res.data.topics
+}
+
+/** One public meeting that is still to come (#5566). */
+export type NextMeeting = components['schemas']['NextMeeting']
+export type NextMeetings = components['schemas']['NextMeetings']
+
+/** The next public meetings, soonest first: one place's, with the number its page shows, or a few across a state or the country. */
+export async function fetchNextMeetings(o: { limit: number; jurisdictionId?: string; stateCode?: string }): Promise<NextMeetings> {
+  const res = await api.get<NextMeetings>('/meetings/upcoming', {
+    params: { limit: o.limit, jurisdiction_id: o.jurisdictionId, state_code: o.stateCode },
+  })
   return res.data
 }

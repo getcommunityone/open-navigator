@@ -19,7 +19,9 @@ for photo-quality pictures, made with Gemini, on December 17, 2026. They replace
   [#4788](https://github.com/getcommunityone/open-navigator/issues/4788)). "AI illustration" links to
   [Where the pictures come from](#where-the-pictures-come-from) and "CC0" to the licence. Small tiles have no room on the
   picture, so a page of tiles, and a question's page, carries one line instead (`PictureNote`): "Pictures: AI illustrations,
-  CC0, via Google Gemini", with the same links. This replaced the line "Pictures are illustrations made with AI, not photos
+  CC0, via Google Gemini", with the same links. When only one tile's picture is ours, the line names that tile (Home: "Weekly
+  email picture: AI illustration, CC0, via Google Gemini"), so a real photo beside it isn't taken for a drawing
+  ([#5552](https://github.com/getcommunityone/open-navigator/issues/5552)). This replaced the line "Pictures are illustrations made with AI, not photos
   of real places." on December 19, 2026, at the owner's request.
 - **Never a real place or person.** The prompt asks for an ordinary small town, with no people, words, logos, flags, and no
   religious or political symbols. Look at each new picture before it goes in.

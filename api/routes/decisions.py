@@ -29,8 +29,9 @@ from api.meeting_type import (
 )
 from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
+from api.record_place import record_place
 from api.routes.search_postgres import get_db_pool
-from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, redact_response
 
 router = APIRouter(prefix="/decision", tags=["decision"])
 
@@ -87,6 +88,14 @@ class DecisionDetail(BaseModel):
     meeting_name: Optional[str] = None
     meeting_date: Optional[str] = None
     meeting_video_id: Optional[str] = None
+    # The top of the page (#5569): the meeting's own page, the town's page and what a follow of it is called. The town
+    # is null unless it passes the check the meeting cards use (api/record_place.py).
+    event_meeting_id: Optional[int] = None
+    jurisdiction_id: Optional[str] = None
+    jurisdiction_place_name: Optional[str] = None
+    # Where decision_clip starts the discussion in the recording, in seconds; null when it holds no clip of this decision
+    # (school meetings and moments about minors never have one). It can be wrong: the page checks it against the words.
+    clip_start_seconds: Optional[float] = None
     # Normalized label of the meeting's stored meeting_type; None when blank/UNKNOWN (#797).
     meeting_type: Optional[str] = None
     source_ai_model: Optional[str] = None
@@ -168,6 +177,11 @@ _MEETING_RECORD_SQL = """
     FROM public.meeting_document md
     WHERE md.event_meeting_id = $1
     ORDER BY md.doc_kind
+"""
+
+# Where the recording takes the decision up (#5569): one row per decision with a clip, unique by its key.
+_CLIP_START_SQL = """
+    SELECT window_start_seconds FROM decision_clip WHERE event_decision_id = $1
 """
 
 # JSONB columns asyncpg hands back as raw JSON text (no codec on the pool).
@@ -292,6 +306,7 @@ _MAP_SQL = """
         ON edp.event_decision_id = d.event_decision_id
     JOIN event_place_geocoded g
         ON g.place_id = edp.place_id
+        AND g.analysis_id = d.analysis_id  -- a slug repeats across meetings (#5459)
     LEFT JOIN event_meeting m
         ON m.c1_event_id = d.c1_event_id
     LEFT JOIN event_meeting_jurisdiction emj
@@ -521,6 +536,16 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                             "meeting_record lookup failed for {}: {}", event_decision_id, mr_err
                         )
 
+                town_id, town_name, town_state = await record_place(
+                    conn, analysis_id, state_code=row["state_code"], jurisdiction=row["jurisdiction_name"], city=row["city"],
+                    body_name=row["meeting_name"],
+                )
+                clip_rows: list = []
+                try:
+                    clip_rows = await conn.fetch(_CLIP_START_SQL, event_decision_id)
+                except Exception as cl_err:  # noqa: BLE001 — decision_clip not published: no clip
+                    logger.warning("clip lookup failed for {}: {}", event_decision_id, cl_err)
+
                 prov_row = None
                 if row["meeting_video_id"]:
                     try:
@@ -538,7 +563,12 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                 video_id=row["meeting_video_id"],
             )
             data["meeting_type"] = meeting_type_label(data.get("meeting_type"))
-            data.pop("analysis_id", None)  # internal join key, not part of the response shape
+            # analysis_id is the meeting's id (event_meeting.event_meeting_id, #2691); it is served under that name.
+            data["event_meeting_id"] = data.pop("analysis_id", None)
+            data["jurisdiction_id"], data["jurisdiction_place_name"] = town_id, town_name
+            # 1,466 decisions give no state (2026-12-29); the town's own state says which town it is.
+            data["state_code"] = data.get("state_code") or town_state
+            data["clip_start_seconds"] = float(clip_rows[0]["window_start_seconds"]) if clip_rows else None
             for field in _JSON_FIELDS:
                 data[field] = _parse_json(data.get(field))
             # "Why it matters" / "The big picture" never state a goal or judgement in our voice (release review rc.1).
@@ -614,7 +644,7 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
 # body/jurisdiction), not by any video platform. Powers the decision page's
 # "Related decisions" rail.
 # ---------------------------------------------------------------------------
-class RelatedDecision(BaseModel):
+class RelatedDecision(WithDecisionSentence):
     event_decision_id: str
     headline: Optional[str] = None
     jurisdiction_name: Optional[str] = None
@@ -633,6 +663,7 @@ _RELATED_SQL = """
     SELECT
         e.event_decision_id,
         e.headline,
+        e.decision_statement,
         e.jurisdiction_name,
         e.state_code,
         e.primary_theme,
@@ -676,6 +707,7 @@ async def get_related_decisions(
             RelatedDecision(
                 event_decision_id=r["event_decision_id"],
                 headline=r["headline"],
+                decision_statement=r["decision_statement"],
                 jurisdiction_name=r["jurisdiction_name"],
                 state_code=r["state_code"],
                 primary_theme=r["primary_theme"],
@@ -696,7 +728,7 @@ async def get_related_decisions(
 # Ordered by meeting date; each row carries its outcome (so delays/continuances
 # show as steps) and the for/against view labels for an optional positions view.
 # ---------------------------------------------------------------------------
-class DecisionThreadItem(BaseModel):
+class DecisionThreadItem(WithDecisionSentence):
     event_decision_id: str
     headline: Optional[str] = None
     outcome: Optional[str] = None
@@ -720,6 +752,7 @@ _THREAD_SQL = """
     SELECT
         d.event_decision_id,
         d.headline,
+        d.decision_statement,
         d.outcome,
         d.primary_theme,
         d.competing_views,
@@ -789,6 +822,7 @@ async def get_decision_thread(event_decision_id: str) -> List[DecisionThreadItem
                 DecisionThreadItem(
                     event_decision_id=r["event_decision_id"],
                     headline=r["headline"],
+                    decision_statement=r["decision_statement"],
                     outcome=r["outcome"],
                     primary_theme=r["primary_theme"],
                     meeting_name=r["meeting_name"],

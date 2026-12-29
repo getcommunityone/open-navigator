@@ -351,13 +351,15 @@ def test_stage_timing_follows_the_data_centers_cohort(monkeypatch: pytest.Monkey
     with _mock_conn(cur) as conn:
         report = pipeline_stage_report(conn, cohort="data_centers")
     calls = _timing_calls(cur)
-    # videos, transcripts, light and full analyses and reports: every stage's pace is read over the cohort's videos
-    assert len(calls) == 6
+    # videos, transcripts, transcripts_diarized, light and full analyses and reports: every stage's pace is scoped
+    assert len(calls) == 7
     for sql, params in calls:
         assert params is not None and list(params[0]) == ["county_01001"] and params[2] is None, sql
         assert sql.count("%s") == 4
     tx_sql = next(sql for sql, _ in calls if "bronze_event_youtube_transcript" in sql)
     assert "t.video_id IN (SELECT y.video_id FROM bronze.bronze_event_youtube y" in tx_sql
+    diar_sql = next(sql for sql, _ in calls if "bronze_meeting_pass2_turn" in sql)
+    assert "public.meeting_reading" in diar_sql
     assert report["scope"] == "data_centers"
 
 

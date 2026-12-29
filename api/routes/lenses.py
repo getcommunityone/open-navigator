@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from api.meeting_type import meeting_type_label
 from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
 
 
 # #4442: threshold flags are served only when backed by a government's own sourced limit in
@@ -56,7 +56,7 @@ class LensStat(BaseModel):
     tone: Optional[str] = None  # plain | green | amber | red | blue | purple
 
 
-class LensCard(BaseModel):
+class LensCard(WithDecisionSentence):
     """One civic decision rendered as a story card within a lens."""
     headline: str
     stats: List[LensStat]
@@ -371,6 +371,7 @@ def _speaker_slugs(row: Any) -> List[str]:
 def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:
     return LensCard(
         headline=_headline(row),
+        decision_statement=row["summary"],
         stats=stats,
         jurisdiction=_jurisdiction_label(row),
         date=_iso_date(row["occurred_at"]),

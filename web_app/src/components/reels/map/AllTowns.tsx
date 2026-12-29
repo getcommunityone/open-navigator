@@ -1,0 +1,174 @@
+// "All towns" in the Topic map (#5525): the same tabs over every clip we can play. Choosing a place opens its newest
+// meeting on the same tab. "Play all" makes a topic, a place or a state the list Reels plays (#5589).
+import { useRef, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { ChevronRight } from 'lucide-react'
+import { fetchReelsOverview, type TownCount } from '../../../api/reelMap'
+import { fetchReels } from '../../../api/reels'
+import { formatDateOnly } from '../../../lib/dates'
+import { themeLabel } from '../../../lib/themeLabel'
+import { CLIP_DATE, nextOffset } from '../../../utils/reels'
+import { byState, moments, type MapTab } from '../../../utils/reelMap'
+import type { ReelChoice } from '../../../utils/reelChoice'
+import LoadError from '../../loading/LoadError'
+import PanelSkeleton from '../../loading/PanelSkeleton'
+import { busyProps } from '../../loading/words'
+import PlayAll from '../PlayAll'
+import { DARK_LOADING } from './mapColors'
+import { MomentList, type RowProps } from './MomentRow'
+import ThemeBubbles from './ThemeBubbles'
+import TownsMap from './TownsMap'
+
+const PAGE = 24
+/** Topics drawn before "Show all": three rows on a phone, so a chosen topic's clips are near. */
+const TOPICS = 9
+const STALE = 10 * 60_000
+const title = 'text-base font-bold text-white'
+const more = 'mt-3 min-h-[44px] w-full rounded-full border border-teal-300 px-4 text-[15px] font-bold text-teal-200 hover:bg-[#16211f]'
+
+type Choose = (choice: ReelChoice) => void
+
+function TownList({ towns, onTown, onChoose }: { towns: readonly TownCount[]; onTown: (meetingId: number) => void; onChoose?: Choose }) {
+  return (
+    <ul aria-label="Places with clips" className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+      {towns.map((t) => (
+        <li key={`${t.jurisdiction_name}|${t.state_code}`} className="flex items-center rounded-lg border border-[#2c3a38] bg-[#16211f]">
+          <button type="button" onClick={() => onTown(t.latest_meeting_id)} data-testid="map-town" className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#1d2b29]">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-white">{townName(t)}</span>
+              <span className="block text-[13px] text-stone-300">
+                {moments(t.moments)}{t.latest_date ? ` · newest ${formatDateOnly(t.latest_date, CLIP_DATE)}` : ''}
+              </span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-teal-300" />
+          </button>
+          {onChoose && t.jurisdiction_id && (
+            <PlayAll count={t.moments} of={townName(t)} onPress={() => onChoose({ kind: 'place', value: t.jurisdiction_id! })} className="mr-2" />
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const townName = (t: TownCount) => [t.jurisdiction_name, t.state_code].filter(Boolean).join(', ')
+
+/** Clips a page at a time: every town's, or one theme's. */
+function ClipPages({ theme, label, ...row }: RowProps & { theme?: string; label: string }) {
+  const q = useInfiniteQuery({
+    queryKey: ['reels', 'map-list', theme ?? null],
+    queryFn: ({ pageParam }: { pageParam: number }) => fetchReels({ theme, limit: PAGE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    staleTime: STALE,
+    retry: 1,
+  })
+  if (q.isPending) return <PanelSkeleton className={DARK_LOADING} what="the clips" minHeight={240} />
+  if (!q.data) return <LoadError className="!text-stone-200" what="the clips" onRetry={() => void q.refetch()} />
+  return (
+    <>
+      <MomentList clips={q.data.pages.flatMap((p) => p.items)} label={label} showPlace still {...row} />
+      {q.isFetchNextPageError && <p role="status" className="mt-3 text-sm text-stone-200">The next clips could not be loaded. Please try again.</p>}
+      {q.hasNextPage && (
+        <button type="button" onClick={() => void q.fetchNextPage()} {...busyProps(q.isFetchingNextPage, more)}>
+          Show more
+        </button>
+      )}
+    </>
+  )
+}
+
+export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row }: RowProps & {
+  tab: MapTab
+  onTown: (meetingId: number) => void
+  onChoose: Choose
+  /** What Reels plays now: the map opens on it. */
+  choice?: ReelChoice | null
+}) {
+  const [picked, setPicked] = useState(choice?.kind === 'theme' ? choice.value : null)
+  const [inState, setInState] = useState(choice?.kind === 'state' ? choice.value : null)
+  const [every, setEvery] = useState(false)
+  const list = useRef<HTMLHeadingElement>(null)
+  const pick = (theme: string) => {
+    setPicked(theme)
+    // The topic's clips are under the circles, off a phone's screen: go to them.
+    requestAnimationFrame(() => list.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  const { data, isPending, refetch } = useQuery({ queryKey: ['reels', 'overview'], queryFn: fetchReelsOverview, staleTime: STALE, retry: 1 })
+  if (isPending) return <PanelSkeleton className={DARK_LOADING} what="the towns" minHeight={320} />
+  if (!data) return <LoadError className="!text-stone-200" what="the towns" onRetry={() => void refetch()} />
+  if (data.total === 0) return <p className="text-[15px] text-stone-200">No clips to show yet.</p>
+  if (tab === 'officials') {
+    return (
+      <>
+        <h3 className={title}>Whose officials?</h3>
+        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with clips.</p>
+        <TownList towns={data.towns} onTown={onTown} />
+      </>
+    )
+  }
+  if (tab === 'topics') {
+    const themes = data.themes.flatMap((t) => {
+      const label = themeLabel(t.theme)
+      return label ? [{ theme: t.theme, label, count: t.moments }] : []
+    })
+    const open = themes.find((t) => t.theme === picked)
+    // A topic chosen before may be one of the small ones: it is drawn too.
+    const first = themes.slice(0, TOPICS)
+    const drawn = every || (open && !first.includes(open)) ? themes : first
+    return (
+      <>
+        <ThemeBubbles themes={drawn} total={data.total} picked={open?.theme ?? null} onPick={pick} />
+        {drawn.length < themes.length && (
+          <button type="button" onClick={() => setEvery(true)} className={more}>
+            Show all {themes.length} topics
+          </button>
+        )}
+        {open ? (
+          <>
+            <div className="mb-2 mt-5 flex items-center justify-between gap-3">
+              <h4 ref={list} className="scroll-mt-4 text-[15px] font-bold text-white">{open.label}: newest first</h4>
+              <PlayAll count={open.count} of={open.label} onPress={() => onChoose({ kind: 'theme', value: open.theme })} />
+            </div>
+            <ClipPages key={open.theme} theme={open.theme} label={`Clips on ${open.label}`} {...row} />
+          </>
+        ) : (
+          <p className="mt-3 text-center text-[15px] text-stone-200">Press a topic to see its clips.</p>
+        )}
+      </>
+    )
+  }
+  if (tab === 'timeline') {
+    return (
+      <>
+        <h3 className={title}>All meetings · {moments(data.total)}</h3>
+        <p className="mb-3 mt-1 text-[13px] text-stone-300">The first clip of each meeting, newest meeting first, then their other clips.</p>
+        <ClipPages label="All meetings" {...row} />
+      </>
+    )
+  }
+  const states = byState(data.towns)
+  const open = states.find((s) => s.code === inState)
+  return (
+    <>
+      <TownsMap towns={data.towns} states={states} picked={open?.code ?? null} onPick={setInState} />
+      <div className="mb-3 mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h3 className={title} aria-live="polite">{open ? `Places in ${open.name}` : 'Choose a place'}</h3>
+        <span className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="State"
+            value={open?.code ?? ''}
+            onChange={(e) => setInState(e.target.value || null)}
+            data-testid="map-state-menu"
+            className="min-h-[44px] rounded-lg border border-[#44524f] bg-[#16211f] px-3 text-[15px] font-semibold text-white"
+          >
+            <option value="">All states</option>
+            {states.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+          </select>
+          {open && <PlayAll count={open.count} of={open.name} onPress={() => onChoose({ kind: 'state', value: open.code })} />}
+        </span>
+      </div>
+      <TownList towns={open ? data.towns.filter((t) => t.state_code === open.code) : data.towns} onTown={onTown} onChoose={onChoose} />
+    </>
+  )
+}

@@ -14,7 +14,7 @@ const item = (over: Partial<NearItem>): NearItem => ({
   distance_miles: 0.4, source_url: 'https://example.org', ...over,
 })
 const answer = (over: Partial<NearHome>): NearHome => ({
-  matched: true, scope: 'mile', radius_miles: 1, block_group_geoid: '990010001001',
+  matched: true, scope: 'mile', radius_miles: 1, block_group_geoid: '990010001001', block_geoid: '990010070021053', tract_geoid: '99001007002',
   governing: { jurisdiction_id: 'testville_1', name: 'Testville', geoid: '9900100' }, county: null,
   counts: { decision: 12, food: 1, shelter: 0, health: 0, jobs: 0, data_center: 0 },
   items: [item({ kind: 'decision', id: 'd 1', name: 'Rezoning approved', detail: 'Testville · Approved', phone: null, day: '2026-01-02', source_url: null }), item({})],
@@ -59,6 +59,16 @@ describe('NearHomePage', () => {
     expect(out).toContain('We have no shelters, hospitals or health centers, job centers or data centers on record within a mile.')
     expect(out).toContain('Meetings are left out.')
     expect(out).not.toContain('990010001001')
+  })
+
+  it('tells the reader their census tract and block (#5562)', () => {
+    const out = html(<NearHomeResult data={answer({})} />)
+    expect(out).toContain('Your census tract is 70.02, and your block is 1053.')
+    expect(out).toContain('990010070021053')
+    expect(out).toContain('href="/reels"')
+    expect(out).toContain('Watch Reels near your block')
+    expect(out).not.toContain('/reels?')
+    expect(html(<NearHomeResult data={answer({ block_geoid: null, tract_geoid: null })} />)).not.toContain('census tract')
   })
 
   it('a ZIP answer never says within a mile', () => {

@@ -15,7 +15,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 
 | Address | Page |
 |---|---|
-| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" shows the home page's ZIP or city box. A place we have no page for comes back here, says so and keeps the box. |
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, [Find your town](../guides/site-navigation.md#find-your-town-on-my-town) shows one box, Use my location and, under them, [a card that opens an example](#the-example-before-a-town-is-chosen) (#5601). A place we have no page for comes back here, says so and keeps the box. |
 | `/jurisdiction/:id` | Front Page |
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
@@ -33,13 +33,16 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date, the name, the tabs, then Get Our Town Weekly and Save. It looks the place up
-once, with `GET /api/places/lookup`, and each page reads that place from it.
+photo with its credit, the date and the name, one line under the photo with the weekly email, Make this my town and Save, then
+the tabs. It looks the place up once, with `GET /api/places/lookup`, and each page reads that place from it.
 
-- **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): "Get Our Town Weekly" opens the box at the end of
-  the page. Follow is offered there (signed in, the button reads "Get Our Town Weekly"; signed out while the server can't
-  send email it stays "Follow", since no email can be promised), with "Alerts on a topic instead? Set up alerts" under
-  it. Save is a bookmark, not a subscription, and stays in the masthead.
+- **The line under the photo** ([#5542](https://github.com/getcommunityone/open-navigator/issues/5542), `WeeklyStrip`): "One
+  email a week about [town]" with **Get weekly updates**, then **Make this my town** and **Save**. It is on every tab. On a
+  phone the photo is 190 pixels high and the tagline is left out, so the first story starts on the first screen.
+- **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): **Get weekly updates** opens the box on the Front
+  Page at its next step (#5542): the email field, the question to confirm for a signed-in reader, or sign-in while the server
+  can't send email. A reader who scrolls to the box finds one **Subscribe** button and no email field, since no address is
+  asked for before a tap (#5385). "Alerts on a topic instead? Set up alerts" is under it. Save is a bookmark, not a subscription.
 - **The header names the town** on its pages and on its weekly edition (`/jurisdiction/:id`, `/this-week/:id`), from the
   same place lookup, never the reader's saved town or "Find your town" over it.
 
@@ -62,12 +65,12 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 | Page | Section | Source | Left out when |
 |---|---|---|---|
-| Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| Front Page | Just decided: two cards ([rules](#what-the-front-page-leads-with), #5542) | `GET /api/meetings?jurisdiction_id=&sort=recent`, the same list as the Meetings tab and Home's feed | The town has no recorded meeting. With meetings but no decision, the cards are its two newest, headed "Latest meetings" |
+| | Counties only: Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The county has no edition with meetings |
 | | What a Top stories card says (#5093): a "Public meeting" or "News" tag, the title, the meeting's full name and date, the outcome on a coloured chip (approved green, on hold amber, denied red, anything else grey) with its vote, and the meeting's decisions by outcome. The title is the decision's own, without its official verb and form words, by fixed rules (`plainDecisionTitle.ts`), because "Approve…" can sit on an item that was held. Held, deferred, tabled, postponed, continued and laid over all read "On hold" (`decisionOutcome.ts`). Votes on the agenda and minutes aren't counted | `GET /api/meeting/by-video/{video_id}`, `GET /api/meeting/{id}`, `GET /api/decision/{id}` | A meeting with no decision read shows its own name as the title |
-| | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
-| | Coming up | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), dated today or later, each with its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
-| | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
-| | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
+| | Week pills over Top stories, on a county's page (#4395). A town's earlier weeks are linked from the weekly email box | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
+| | Coming up: public meetings and events in one list by date, each marked as one or the other (#5542) | The town's posted meetings, `GET /api/places/{id}/upcoming-meetings` (the Meetings tab's list), and its events, `GET /api/places/{id}/events` (the Events tab's list), dated today or later. A meeting shows its time ("Time not posted" when the notice gives none) and room. A county edition keeps its agenda items, each naming its place. A failed load says the meetings coming up could not be loaded, with Try again; it is not shown as none left (#4620) | None are left |
+| | Other meetings: the latest ones not already on a card ("Latest meetings" on a county's page) | `GET /api/meetings?jurisdiction_id=` | None recorded, or all are on the cards |
 | | Animal shelter in the town's meetings: the newest three meetings of this government whose captions or meeting minutes and agendas use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time, or "Open the minutes" / "Open the agenda" for a document with no "Watch at"), linked to the topic's story (#4632, #4636). When a meeting has both minutes and an agenda on the same day, the minutes are shown. The ⓘ says these are phrase matches in automatic captions or printed documents; residents show as "First L." and home addresses are removed | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=&include_documents=true`, from `topic_transcript_link` and `topic_document_link` | None of the town's own meetings or documents match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
@@ -93,6 +96,34 @@ held none from a place of worship.
 
 A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
 its government.
+
+### What the Front Page leads with
+
+Since 29 December 2026 ([#5542](https://github.com/getcommunityone/open-navigator/issues/5542)) a town's page opens on its newest
+decisions, on the card Home's feed uses, and beside them what is coming up. The rules are in
+`web_app/src/utils/townFront.ts` and tested in `web_app/src/components/place/townFrontPage.test.tsx`.
+
+- **Which decisions** (`justDecided`): the two newest meetings whose lead decision has a result. A briefing with no result and
+  a vote that only runs the meeting (the agenda, the minutes) don't lead.
+- **Never a private person** (`aboutPrivatePerson`): a decision whose headline or sentence has a resident's shortened name
+  ("First L.", "Mr. L.") or a removed address stays in the record and off the cards, also when the page falls back to the newest
+  meetings. A few ordinary rezonings go with them, because the filter hides those addresses too.
+- **Never a canceled meeting**, when the page falls back to the newest meetings.
+- **The heading** (`justDecidedTitle`) is "Just decided" while the newest one is at most 31 days old, then "Latest decisions".
+- **The card** (`townPost`) names the public body, not the town again, and shows what was decided in a sentence under the
+  picture. The sentences are written by AI from the meeting's own record, and a line under the cards says so whenever one shows. The title drops
+  the official verb, because "Approve…" can sit on an item that was held.
+- **Coming up** (`nextUp`, `nextUpFirst`) opens with five rows: the soonest, but at least two meetings and two events when the
+  town has both. "Show more" lists up to 15; the tabs hold the rest, and the links say how many, from the same totals. An event
+  that began before today is left out.
+
+### The example before a town is chosen
+
+Since 29 December 2026 ([#5601](https://github.com/getcommunityone/open-navigator/issues/5601)) `/your-town` with no town shows
+one small card under the box (`SampleTown`): it names a real town and opens that town's page. `GET /api/editions/sample` picks
+the town (Tuscaloosa today), and there is no card when it names none. The town's decisions and meetings, which were on this
+page from #5542, are only on the town's own page, so they no longer read like the reader's own. `/money-and-talk`, which asks for a
+town for another reason, has no example, and a town chosen there opens on its Government tab.
 
 ## Money and talk
 
@@ -148,7 +179,7 @@ Government spending follows the same rule:
 
 ## What each page ends in
 
-Every page ends in one action, and Follow is at the top of all of them. Each one is a control the site already had, with the
+Every page has one main action, and the weekly email is under the photo on all of them. Each one is a control the site already had, with the
 event it already sends ([Analytics events](./analytics-events.md)).
 
 | Page | Action |
@@ -182,6 +213,6 @@ naming private people are withheld), and "Public safety events" filtered from th
 `/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
 ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). While it asks, its heading is "Money and talk" and
 it says what the tab shows (each subject's share of the town's spending beside its share of the decisions in its
-meetings), not the generic "Pick your town"; the links into it use the same words and never promise a "Budget Watch" or a
+meetings), not the generic "Find your town"; the links into it use the same words and never promise a "Budget Watch" or a
 check of "rhetoric" ([#4565](https://github.com/getcommunityone/open-navigator/issues/4565)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 
 import pytest
@@ -19,9 +20,11 @@ from core_lib.notify.topic_alerts import (
     TopicAlerts,
     alert_item,
     assemble,
+    load_details,
     topic_name,
 )
 from core_lib.notify.weekly_render import build_weekly_email
+from core_lib.privacy.served import build_official_index
 
 SECRET = "test-secret-" + "z" * 40
 SITE = "https://site.example.test"
@@ -250,3 +253,51 @@ def test_the_cli_checks_its_arguments() -> None:
     with pytest.raises(SystemExit, match="--day"):
         alerts._parse_day("tomorrow")
     assert alerts._parse_day("2026-12-14") == DAY
+
+
+# --- the privacy filter (#5551); every name and address here is made up ----------------------------------------------
+
+
+class _Serving:
+    """A serving database that answers the details query, and the officials when it has them."""
+
+    def __init__(self, rows: list[dict], officials: list[dict] | None = None) -> None:
+        self.rows, self.officials, self.asked = rows, officials, []
+
+    async def fetch(self, sql: str, *_args):
+        self.asked.append(sql)
+        if "topic_upcoming" in sql:
+            return self.rows
+        if "person_government" in sql and self.officials is not None:
+            return self.officials
+        raise RuntimeError("not served")
+
+
+def test_an_alert_title_is_filtered_and_officials_keep_their_names():
+    rows = [
+        _row(topic_upcoming_id="u1", title="Rental permit for Dana Quillfeather, 4127 Elmwood Drive"),
+        _row(topic_upcoming_id="u2", title="Alex Thistlewood presents the budget"),
+    ]
+    officials = [{"state_code": "AL", "jurisdiction": "Testville", "full_name": "Alex Thistlewood", "office": "government"}]
+    details = asyncio.run(load_details(_Serving(rows, officials), ["u1", "u2"]))
+    assert alert_item(1, details["u1"]).title == "Rental permit for Dana Q., (address removed)"
+    assert alert_item(2, details["u2"]).title == "Alex Thistlewood presents the budget"
+    without = asyncio.run(load_details(_Serving(rows), ["u1", "u2"]))
+    assert alert_item(2, without["u2"]).title == "Alex T. presents the budget"
+
+
+def test_the_officials_are_read_only_when_a_title_would_change():
+    serving = _Serving([_row()])
+    assert asyncio.run(load_details(serving, ["u1"]))["u1"]["title"] == "Regular meeting"
+    assert len(serving.asked) == 1
+
+
+def test_a_caller_that_holds_the_officials_doesnt_read_them_again():
+    """The alert bell is opened on every page: the website's API passes the list it already holds."""
+    index = build_official_index(
+        [{"state_code": "AL", "jurisdiction": "Testville", "full_name": "Alex Thistlewood", "office": "government"}]
+    )
+    serving = _Serving([_row(title="Alex Thistlewood answers Dana Quillfeather")])
+    details = asyncio.run(load_details(serving, ["u1"], index))
+    assert details["u1"]["title"] == "Alex Thistlewood answers Dana Q."
+    assert len(serving.asked) == 1

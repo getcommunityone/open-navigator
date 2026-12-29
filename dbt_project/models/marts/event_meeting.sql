@@ -5,10 +5,11 @@
     full_refresh=false,
     on_schema_change='fail',
     tags=['marts', 'event-extraction', 'ai'],
-    post_hook=["{{ refresh_meeting_to_best_model() }}"]
+    post_hook=["{{ refresh_meeting_to_best_model() }}", "{{ apply_reviewed_meeting_summary() }}"]
   )
 }}
 -- depends_on: {{ ref('analysis_model_rank') }}
+-- depends_on: {{ ref('reviewed_meeting_summary') }}
 -- #2699: the post_hook keeps one model per meeting, the best-ranked (seed analysis_model_rank).
 
 /*

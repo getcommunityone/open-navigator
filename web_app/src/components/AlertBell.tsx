@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { Bell, X } from 'lucide-react'
+import { useNotice } from '../lib/notice'
 import { ALERTS_PATH, bellLabel, toastAllowedOn, toastText, useSiteAlerts } from '../lib/siteAlerts'
 import './AlertBell.css'
 
@@ -66,6 +67,8 @@ export default function AlertBell({ userId }: { userId: number }) {
   const [message, setMessage] = useState<string | null>(null)
   const text = toastText(data)
   const allowed = toastAllowedOn(pathname)
+  // One message at a time: this one waits for what the reader just did, then has its ten seconds (#5593).
+  const waits = useNotice() !== null
   useEffect(() => {
     if (!text || !allowed || shownThisVisit()) return
     try {
@@ -84,7 +87,7 @@ export default function AlertBell({ userId }: { userId: number }) {
       {/* Always in the page, so a screen reader is listening before the message arrives. */}
       {createPortal(
         <div role="status" className="alert-message-slot">
-          {message && allowed && <AlertMessage text={message} onClose={close} />}
+          {message && allowed && !waits && <AlertMessage text={message} onClose={close} />}
         </div>,
         document.body,
       )}

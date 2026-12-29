@@ -98,6 +98,24 @@ ROWS = {
 }
 
 
+def test_a_subject_is_named_without_a_complaint_its_words_do_not_prove() -> None:
+    """#5567: "moratorium", "transparent", "community benefits" and "farm" match a speaker on either side, so the name is
+    the subject. Only the jobs words are matched as few or temporary jobs. The keys don't change."""
+    import csv
+    from pathlib import Path
+
+    from api.routes.data_center_comments import CONCERN_LABELS
+
+    loaded = ("lack", "distrust", "rushed", "limited", "loss", "subsid")
+    assert not [label for label in CONCERN_LABELS.values() if any(w in label.lower() for w in loaded)]
+    seed = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds" / "comment_concern_terms.csv"
+    with seed.open(newline="") as f:
+        terms = {r["concern_key"]: r["pattern"] for r in csv.DictReader(f) if r["topic_query_id"] == "data-centers"}
+    assert set(terms) == set(CONCERN_LABELS)
+    assert "moratorium" in terms["rushed_review"] and "transparen" in terms["lack_of_transparency"]
+    assert "few" in terms["few_jobs"] and CONCERN_LABELS["few_jobs"] == "Few or temporary jobs"
+
+
 def test_metrics_shape_and_stance_unknown(get) -> None:
     conn = _Conn(ROWS)
     r = get(conn, {"year": 2026, "state": "Illinois", "city": "Joliet"})

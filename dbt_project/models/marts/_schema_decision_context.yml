@@ -80,10 +80,10 @@ models:
           - accepted_values:
               values: ['place_city', 'city_in_county', 'address_names_jurisdiction']
       - name: latitude
-        description: "Geocoded latitude of the place, when known (event_place_geocoded)."
+        description: "Geocoded latitude of the place (event_place_geocoded). Null when unknown, or when the point is outside the decision's own government (#5528)."
         data_type: double precision
       - name: longitude
-        description: "Geocoded longitude of the place, when known."
+        description: "Geocoded longitude of the place. Null when unknown, or when the point is outside the decision's own government (#5528)."
         data_type: double precision
 
   - name: decision_company_mention
@@ -498,6 +498,7 @@ unit_tests:
 
   # #508: only a street-level place that agrees with the decision's own government is
   # labelled; speech-to-text county names and contradicting places are not.
+  # #5528: a point outside the government is dropped, and the label stays.
   - name: place_label_only_when_street_level_and_agreeing
     model: decision_place_label
     given:
@@ -512,12 +513,12 @@ unit_tests:
           - {event_decision_id: no_primary_two_refs, extracted_at: '2026-06-01', analysis_id: 7, primary_place_id: null, place_refs: '["p_a", "p_b"]'}
       - input: ref('event_place_geocoded')
         rows:
-          - {analysis_id: 1, place_id: p_samford, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1571 West Samford Avenue', normalized_address: '1571 West Samford Ave, Auburn, AL', street_address: '1571 West Samford Ave', place_city: Auburn, place_state_code: AL}
+          - {analysis_id: 1, place_id: p_samford, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1571 West Samford Avenue', normalized_address: '1571 West Samford Ave, Auburn, AL', street_address: '1571 West Samford Ave', place_city: Auburn, place_state_code: AL, latitude: 33.0, longitude: -87.0}
           - {analysis_id: 2, place_id: p_dicab, extracted_at: '2026-06-01', place_type: jurisdiction_wide, raw_text: 'dicap county', normalized_address: 'Dicab County, GA', place_city: Dicab County, place_state_code: GA}
           - {analysis_id: 3, place_id: p_road, extracted_at: '2026-06-01', place_type: corridor, raw_text: 'Tomachici Road', normalized_address: 'Tomachici Road, Spalding County, GA', place_state_code: GA}
           - {analysis_id: 3, place_id: p_atl, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1441 Dunwoody Village Parkway', normalized_address: '1441 Dunwoody Village Parkway, Atlanta, GA', street_address: '1441 Dunwoody Village Parkway', place_city: Atlanta, place_state_code: GA}
           - {analysis_id: 4, place_id: p_corr, extracted_at: '2026-06-01', place_type: corridor, raw_text: 'Old Atlanta Road', normalized_address: 'Old Atlanta Road, Spalding County, AL', place_state_code: AL}
-          - {analysis_id: 5, place_id: p_griffin, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1221 Tomachici Road', normalized_address: '1221 Tomachici Road, Griffin, Georgia', street_address: '1221 Tomachici Road', place_city: Griffin, place_state_code: GA}
+          - {analysis_id: 5, place_id: p_griffin, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1221 Tomachici Road', normalized_address: '1221 Tomachici Road, Griffin, Georgia', street_address: '1221 Tomachici Road', place_city: Griffin, place_state_code: GA, latitude: 45.0, longitude: -93.0}
           - {analysis_id: 6, place_id: p_atl, extracted_at: '2026-06-01', place_type: street_address, raw_text: '1441 Dunwoody Village Parkway', normalized_address: '1441 Dunwoody Village Parkway, Atlanta, GA', street_address: '1441 Dunwoody Village Parkway', place_city: Atlanta, place_state_code: GA}
           - {analysis_id: 7, place_id: p_a, extracted_at: '2026-06-01', place_type: street_address, raw_text: '10 Main Street', normalized_address: '10 Main Street, Auburn, AL', street_address: '10 Main Street', place_city: Auburn, place_state_code: AL}
           - {analysis_id: 7, place_id: p_b, extracted_at: '2026-06-01', place_type: street_address, raw_text: '12 Main Street', normalized_address: '12 Main Street, Auburn, AL', street_address: '12 Main Street', place_city: Auburn, place_state_code: AL}
@@ -534,8 +535,13 @@ unit_tests:
         rows:
           - {geoid: '1335324', name: Griffin, state_code: GA, county_fips: '13255'}
           - {geoid: '1304000', name: Atlanta, state_code: GA, county_fips: '13121'}
+      # Round test values, not the real centre points and areas.
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: auburn_0103076, latitude: 33.0, longitude: -87.0, area_sq_miles: 50}
+          - {jurisdiction_id: spalding_13255, latitude: 33.0, longitude: -84.0, area_sq_miles: 200}
     expect:
       rows:
-        - {event_decision_id: auburn, place_label: '1571 West Samford Ave, Auburn, AL', agreement_basis: place_city}
-        - {event_decision_id: spalding_road, place_label: 'Tomachici Road, Spalding County, GA', agreement_basis: address_names_jurisdiction}
-        - {event_decision_id: spalding_griffin, place_label: '1221 Tomachici Road, Griffin, Georgia', agreement_basis: city_in_county}
+        - {event_decision_id: auburn, place_label: '1571 West Samford Ave, Auburn, AL', agreement_basis: place_city, latitude: 33.0, longitude: -87.0}
+        - {event_decision_id: spalding_road, place_label: 'Tomachici Road, Spalding County, GA', agreement_basis: address_names_jurisdiction, latitude: null, longitude: null}
+        - {event_decision_id: spalding_griffin, place_label: '1221 Tomachici Road, Griffin, Georgia', agreement_basis: city_in_county, latitude: null, longitude: null}

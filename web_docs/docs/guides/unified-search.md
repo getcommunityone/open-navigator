@@ -18,7 +18,7 @@ LinkedIn-style search across contacts, meetings, organizations, and causes.
 ### Search Experience
 
 The search works like LinkedIn:
-1. **Type in the search box** - Get instant suggestions
+1. **Type in the search box** - Recent items and recommended questions first, then matches; results show on Enter or a pick
 2. **See all results** - Grouped by People, Meetings, Organizations, Causes
 3. **Pick a kind of result** - They are listed under plain headings, such as Meetings and decisions, or Laws
 4. **Filter** - Every filter in use is a chip you can take off, and the page's address holds them all. How it works:

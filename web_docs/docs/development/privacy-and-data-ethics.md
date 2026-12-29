@@ -62,8 +62,12 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | In the text | Served as |
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
-| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
+| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S."). "Dr. King" is kept: proclamations mean Martin Luther King (#5570) |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)". The mask ends at the street suffix, so the words and punctuation after the address stay in the quote (#4621). Older stored text that says `[address]` is shown the same way |
+| A street address with no such words before it, a numbered street included ("4127 88th Street demolition ordered") | "(address removed)" (#2607, #5543) |
+| A full date before a name that ends in a street word ("5-26-26 Example County Fiscal Court Meeting"); a house number after the date is still an address | kept (#5551) |
+| An address said without its street word, in a sentence about a home ("Short-term rental at 41 Example Hollow"): with capitals, after "at" or "for" or at the start, and never a count, time or route ("tabled for 60 Days", "Highway 69 North") | "(address removed)" (#5543) |
+| An address taken out of one field of a record (a decision's sentence) and still in another (its headline), also when it is said shorter there | "(address removed)" in both, unless that field is about a business (`hide_same_addresses`, #5543). An answer that shows a headline without its sentence still reads the sentence for this check and never serves it (`WithDecisionSentence`) |
 | An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
 | A meeting place in a notice ("The meeting will be held at 2201 University Blvd.", "City Hall Council Chambers, 2201 University Blvd."), with nothing about a home | Kept (release review v1.0.0-rc.1) |
 | An address after a speaker's name (of / from / at / on, or none: "Mike Smith of 45 Elm Street", "Jane Doe at 12 Oak Avenue", "Mike Smith 45 Elm Street"), even when a public place is named in the same sentence | "(address removed)" (release review v1.0.0-rc.1) |
@@ -80,6 +84,37 @@ at least 2 officials, with no surname or person attached. The step is conservati
 shortened. A name followed by an organisation or place word ("John Smith Park", "Jones Construction") is an entity's
 name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
 
+A headline in Title Case capitalises what happened as well ("John Smith Settlement Authorized"). A result word right after a
+name (`RESULT_WORDS`: settlement, lawsuit, variance, approved, denied and so on) doesn't make it an entity's name, so the
+name is shortened. A fourth word is part of the name when the ones before it are given names and the capitals end there
+("Maria Ann Rose Smith"). Neither rule applies when "the" or another capitalised word runs into the name, except a verb or
+what the person is ("Honoring", "Applicant"). A middle initial is part of the name ("John A. Smith"). An ordinary headline
+word is never a surname (`_THING_WORDS`: contract, budget, area and so on), so "Austin Lease Agreement" names no one. When a
+word is missing from these lists, add it there with a test (#5548).
+
+Some names end like ordinary words ("Kelly", "Jared", "Fleming", "Reilly"), and some are ordinary words ("Mark", "Bill",
+"Joy", "April"). A stored list tells them apart: the words our own headlines and meeting summaries also write in lower case
+(`_ordinary_words_data.py`, rebuilt with `python -m core_lib.privacy.ordinary_words --write`). "Kelly" and "Fleming" aren't on
+it, so they are names; "planning" is, so "Austin Planning" is not. After a first name that is also a word, the next word must be
+neither an ordinary word nor part of an organization's name ("Mark Smith" is shortened, "Grant Agreement" and "Art Deco" stay).
+
+A surname that ends a place's name is still a surname: "John Hills" and "Mary Falls" are shortened. Only whole pairs on a list of
+real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not even those where the text says it is a person: after
+"my name is", "Ms.", "Applicant" or a zoning case number, before "(resident)", or in a school board's text. A neighborhood that isn't on the list is shortened too: we would rather blur a place than show a person.
+
+An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
+first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
+
+When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
+still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
+
+Two people named one after the other, as in captions and lists with one name a line, are read as two ("Maria Doe John Q. Smith
+is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
+over two captions is removed from both.
+
+An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
+vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
+
 **Where it runs.**
 
 - `core_lib.privacy` (`packages/core-lib/src/core_lib/privacy/names.py`) holds the redactor. `api/privacy_redaction.py`
@@ -93,6 +128,24 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   the meeting comparison and document gaps, `/api/decision/*`, `/api/decisions`, `/api/lenses`, `/api/chat/meetings`,
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
+- **Copies of a record's words** (#5551): the weekly edition (`/api/editions/{id}/{week}`), the weekly email and the topic
+  alerts by email, text and bell (`core_lib.notify`), the money lens (`/api/money-flow`), local legislation on its page
+  and in search, and past weekly editions in search. Text is filtered before it is cut to fit or its matched words are
+  marked. The API and the emails share one module, `core_lib.privacy.served`, so a decision reads the same on its page and
+  in an inbox. When the officials can't be read, an email shortens every name. A legislation number that is a street address
+  is left out.
+- **A school board is known by any of three things** (#5551): the place's name, its type (`school_district`) or the
+  meeting's body. Each of those copies passes all three it has, so a name there is "[name]" wherever the title shows.
+- **Titles of meetings still to come** are shown on the site as the agenda or notice has them (`/api/topic-upcoming`, a
+  town's Coming up list): the addresses in them are where a meeting or a service is. The same title in an alert or an email
+  is filtered, because those can't be taken back, so a meeting place may read "(address removed)" there.
+- **The text search engines and link previews read.** The title, description, body text and list of recent meetings that
+  `api/seo_detail.py` writes into a meeting, committee, decision or legislation page are built from the record after the same
+  step (`private_row`, #5547), so a page never tells a search engine more than it tells a reader.
+  A record's words are compared as one, so an address one decision hides goes from the meeting's summary too. A
+  committee's name or a meeting's title that the filter would change is left out and the plain label stands in for it
+  ("Governing body", "[Committee] meeting" and the date): a few of them are really a video's title, with a resident's
+  name in it.
 - The dbt macro `redact_person_names` (`dbt_project/macros/redact_person_names.sql`) is the SQL twin for stored
   excerpts; `trending_term_evidence` applies it before `ts_headline`. Since #4617 it uses the same address-masking
   patterns as `core_lib.privacy.NameRedactor` (personal cues, `of / at / from / on`, sign-up-sheet `Name, <address>`,
@@ -185,7 +238,9 @@ counts keep out student events, and school-district passages lose first names.
 - **First names in school-district passages.** In a passage from a school-district recording (the jurisdiction or
   title names a school board), a standalone given first name (from `news_given_names`, Title Case, a whole word, not in
   `news_given_name_ordinary_words`) becomes "a student". A name after a title ("Dr. Maria Lopez"), a word of the
-  jurisdiction's own name and a first name of the government's own officials are left. When a religion word (church,
+  jurisdiction's own name and a first name of the government's own officials are left. "Jan", "April", "June" and
+  "August" are left where the words beside them say it is the month ("June 9", "April vacation", "in June", #5547). When
+  a religion word (church,
   mosque, synagogue, temple, faith) shares a sentence with a removed name, the whole passage is withheld, because a
   religion is never tied to a private person. `redact_text` in `api/privacy_redaction.py` runs it for every served
   text field.
@@ -295,7 +350,7 @@ in served data stay "First L." unless the person claims their comment and choose
   service in an obituary is held.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
-  and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
+  and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed
   without the address it is about. If a
   reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
   people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it

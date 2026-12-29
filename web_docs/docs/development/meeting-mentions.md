@@ -136,3 +136,78 @@ What a public speaker says they are, from their own words, by code with no model
 `spacy>=3.8,<3.9` and the `en-core-web-sm` wheel are the optional extra `mentions` of `packages/llm`
 (`pyproject.toml`): `uv sync --extra mentions`. CI installs `requirements.txt` and `pip install --no-deps -e packages/llm`,
 so it never needs the extra.
+
+## Places, organizations and public figures for every transcript (#5463)
+
+One Claude Haiku question per meeting (`llm.mentions.referenced`, prompt `meeting_references_v4`) reads every
+transcript in `gold.event_documents`: YouTube, LocalView, meeting platforms and Open Publica. It asks for organizations,
+outside leaders and places. A meeting already answered with v4 is never bought again.
+
+- **What is sent:** the lines that may name someone or somewhere. An all-lowercase transcript is sent whole, because the
+  capital-letter rules can't read it (on a 4% sample, 2026-12-28: 28.5% of LocalView, 2.6% of YouTube captions).
+- **What is kept:** only items whose words are really in the transcript.
+- **Names:** full names for officials, public figures and leaders of organizations (owner, 2026-12-28). Nobody else is
+  stored as a person. Serving redacts other names in quotes to "First L.".
+- **LocalView** transcripts have no timing, so their rows have no `start_seconds`.
+
+### Private homes
+
+Only the census tract is kept. `collect` looks the address up (Census geocoder, then point-in-polygon) in memory and
+drops it before the answer is saved. There is no name, address or point for a home in any table or log, the home
+address is never sent to Nominatim or written to `place_geocode_cache`, and lines that say it give no quote and no start
+second. A home row never has a quote or a start second at all (a resident usually gives their full name with their
+address, and the clip would play it), so a home adds its decision to the tract and never a clip. Anything with a house number that isn't plainly a business or public place counts as a home.
+
+Not covered: the source transcripts themselves (bronze and `event_documents`) still hold whatever was said.
+
+### Tracts
+
+`python -m ingestion.geocode.backfill_places --places mentions` geocodes businesses, public buildings and other spots:
+street addresses through Census, the rest through Nominatim (at most 500 a night, one a second). A Nominatim hit with no
+street is a town or region and is dropped. Places are looked up newest first, so a capped night takes the latest
+meetings. When the VPN cuts the connection to Census, the request is retried once from the home line. `meeting_place_tract` takes the tract of the block group holding the point,
+in the meeting's own state. No match means no tract; a city center is never used.
+
+### Served
+
+`public.meeting_place_tract`, `public.meeting_entity_mention`, and `GET /api/places/tract/{tract_geoid}` (11 digits; a
+saved neighborhood's first 11). Both tables stay off Neon until the owner decides, because they hold Open Publica rows.
+
+### Nightly
+
+`python -m llm.mentions.referenced.nightly`: submit meetings whose transcript arrived since 2026-12-29, collect finished
+batches, load, geocode, build the two models by name. At most $1 a night, held twice: the job's own estimate and
+`LLM_BUDGET_USD_MEETING_REFERENCES=1`. Counts and cost: the batch jobs page, "Meeting places". **The back catalogue is
+not read by this job; that run needs the owner's approval.**
+
+Install (once the owner says so), and stop:
+
+```bash
+cp packages/llm/systemd/meeting-places.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now meeting-places.timer
+systemctl --user disable --now meeting-places.timer
+```
+
+Pilot: `python -m llm.mentions.referenced.pilot --out <file>` picks 500 meetings (200 Alabama).
+
+### Pilot result (2026-12-28)
+
+500 meetings picked (200 Alabama, 300 other states), 491 with something to ask.
+
+| Measure | Result |
+| --- | --- |
+| Cost (actual tokens, batch price) | 0.39 US dollars, about 0.0008 a meeting |
+| Meetings with a place | 421 of 500 (84%) |
+| Places with a tract | 833 of 5,305 (16%) |
+| Private homes with a tract | 482 of 954 (51%) |
+| Spots (business, park, school and the like) with a tract | 351 of 2,112 (17%) |
+| 50 random results against the transcript text | 38 right, 2 doubtful, 10 wrong |
+
+Roads, neighborhoods and "other" get no tract by design. In all 50 the words were in the transcript; the wrong ones are
+a wrong type or a misheard name (a generic "the sheriff", a law or a comparison city listed as an organization, a
+surname plus department read as an office). Audio was not played. 24 of 1,093 answers were not readable and are not
+re-bought.
+
+Before the back catalogue: name lookups run about 4 a meeting at one a second, so all 372,000 transcripts would take
+about 18 days of constant requests to the public Nominatim service (2026 meetings only, 78,000: about 4 days). Use
+Census addresses only, or another geocoder, for that run.

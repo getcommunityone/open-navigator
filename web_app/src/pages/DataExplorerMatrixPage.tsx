@@ -52,6 +52,8 @@ const SECTION_VIEW: Record<SectionId, (p: { ctx: MatrixCtx }) => JSX.Element> = 
 }
 /** Every element the story bar follows, in reading order: one per screen (a chapter opener stands for its first section). */
 const FOLLOW: readonly string[] = SCREENS.map((s) => s.domId)
+/** Where "Back to the top" puts the keyboard: the header's home link. */
+const TOP_FOCUS = 'header.site-header [data-testid="header-home-link"]'
 
 /** True when a key press belongs to the control or scrolling region it is aimed at, so it must not page the story. */
 function keepsKey(t: EventTarget | null): boolean {
@@ -268,7 +270,8 @@ export default function DataExplorerMatrixPage() {
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
     setPos(SCREENS[0]!.domId)
     setManyRef.current({ chapter: null, layout: null })
-    document.querySelector<HTMLElement>('header.site-header a, header.site-header button')?.focus({ preventScroll: true })
+    // The home link by name, not the first link in the header: what comes first there has changed before (#5498, #5516).
+    document.querySelector<HTMLElement>(TOP_FOCUS)?.focus({ preventScroll: true })
   }
   /** Back to the sentence heading so the reader can change the measure. */
   const changeSelection = () => {

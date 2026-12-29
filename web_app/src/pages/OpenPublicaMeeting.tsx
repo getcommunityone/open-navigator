@@ -3,10 +3,8 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeftIcon,
   ArrowTopRightOnSquareIcon,
   DocumentTextIcon,
-  MapPinIcon,
   PlayCircleIcon,
 } from '@heroicons/react/24/outline'
 import { fetchOpenPublicaMeeting } from '../api/openpublica'
@@ -19,6 +17,14 @@ import ReportMistake from '../components/ReportMistake'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PageSkeleton from '../components/loading/PageSkeleton'
+import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingVideoContext'
+import RecordSource from '../components/record/RecordSource'
+import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
+import RecordTrail from '../components/record/RecordTrail'
+import { meetingName } from '../components/record/recordText'
+import { expandStateName } from '../utils/formatters'
+import { meetingEntryId } from '../lib/savedDecisions'
+import { townPath } from '../utils/townPaths'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 /**
@@ -69,98 +75,93 @@ export default function OpenPublicaMeeting() {
   }
 
   const isYt = /^[A-Za-z0-9_-]{11}$/.test(data.video_id ?? '')
-  const place = [data.jurisdiction_name, data.state_code].filter(Boolean).join(', ')
+  const place = [data.jurisdiction_name, expandStateName(data.state_code)].filter(Boolean).join(', ')
+  const title = data.title || 'Untitled meeting'
+  const when = data.body_name || data.meeting_date ? meetingName(data.body_name, data.meeting_date) : ''
+  const pagePath = `/meetings/openpublica/${encodeURIComponent(meetingId)}`
   return (
+    <MeetingVideoProvider videoId={isYt ? data.video_id : null} caption={title} startAt={startAt}>
     <div className="min-h-screen page-bg">
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        {data.jurisdiction_id && (
-          <Link
-            to={`/jurisdiction/${encodeURIComponent(data.jurisdiction_id)}/meetings`}
-            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-700"
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-            {data.jurisdiction_name ? `${data.jurisdiction_name} meetings` : 'Meetings'}
-          </Link>
-        )}
+      <div className="mx-auto max-w-4xl px-4 pb-8 pt-3 sm:px-6 sm:pt-8">
+        <RecordTrail
+          items={[
+            { label: 'Home', to: '/' },
+            ...(data.jurisdiction_id && data.jurisdiction_name
+              ? [
+                  { label: data.jurisdiction_name, to: townPath(data.jurisdiction_id) },
+                  { label: `${data.jurisdiction_name} meetings`, to: townPath(data.jurisdiction_id, 'meetings') },
+                ]
+              : []),
+            { label: 'This meeting' },
+          ]}
+        />
 
-        {/* #3069: the recording plays here, at the top, when it is on YouTube. */}
-        {isYt && data.video_id && (
-          <div className="mb-5">
-            <MeetingPlayer videoId={data.video_id} startAt={startAt} caption={data.title ?? undefined} />
-          </div>
-        )}
-        <div className="flex flex-col gap-5 sm:flex-row">
-          {data.video_id && !isYt && (
-            <a
-              href={youtubeAt(data.video_id, null)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full shrink-0 sm:w-64"
-            >
-              <MeetingThumbnail
-                videoId={data.video_id}
-                alt={data.title ?? undefined}
-                className="rounded-lg"
-                place={place}
-                date={data.meeting_date}
-              />
-            </a>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold text-gray-900">{data.title || 'Untitled meeting'}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
-              {place && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPinIcon className="h-4 w-4" />
-                  {place}
-                </span>
-              )}
-              {data.meeting_date && <span>{fmtDate(data.meeting_date)}</span>}
-              {data.body_name && <span>{data.body_name}</span>}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 text-sm">
-              {data.source_url && (
-                <a
-                  href={data.source_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50"
-                >
-                  <PlayCircleIcon className="h-4 w-4" />
-                  Government recording
-                </a>
-              )}
-              {data.video_url && (
-                <a
-                  href={data.video_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50"
-                >
-                  <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-                  Archive copy
-                </a>
-              )}
-              {data.our_event_meeting_id != null && (
-                <Link
-                  to={`/meetings/${data.our_event_meeting_id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-indigo-800 hover:bg-indigo-100"
-                >
-                  Our analysis of this meeting
-                </Link>
-              )}
+        {/* The same top as a meeting we have read (#5569). We hold no decisions for this one, so it shows no result. */}
+        <RecordTop
+          key={meetingId}
+          title={title}
+          town={{ label: place, id: data.jurisdiction_id, name: data.jurisdiction_name, stateCode: data.state_code }}
+          meeting={when ? { label: when, to: null } : null}
+          videoId={data.video_id}
+          watch={<WatchRecordingLink className={WATCH_CLASS} />}
+          save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
+          path={pagePath}
+        >
+          <div className="flex flex-wrap gap-2 text-sm">
+            {data.source_url && (
               <a
-                href={data.openpublica_url}
+                href={data.source_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-teal-50 px-3 py-1.5 text-teal-800 hover:bg-teal-100"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50"
+              >
+                <PlayCircleIcon className="h-4 w-4" />
+                Government recording
+              </a>
+            )}
+            {data.video_url && (
+              <a
+                href={data.video_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50"
               >
                 <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-                View on Open Publica
+                Archive copy
               </a>
-            </div>
+            )}
+            {data.our_event_meeting_id != null && (
+              <Link
+                to={`/meetings/${data.our_event_meeting_id}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-indigo-800 hover:bg-indigo-100"
+              >
+                Our analysis of this meeting
+              </Link>
+            )}
+            <a
+              href={data.openpublica_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-teal-300 bg-teal-50 px-3 py-1.5 text-teal-800 hover:bg-teal-100"
+            >
+              <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+              View on Open Publica
+            </a>
           </div>
-        </div>
+          <RecordSource of={when || title} />
+        </RecordTop>
+
+        {/* #3069: the recording plays here when it is on YouTube. */}
+        {isYt && data.video_id && (
+          <div className="mb-5">
+            <MeetingPlayer videoId={data.video_id} startAt={startAt} caption={title} />
+          </div>
+        )}
+        {data.video_id && !isYt && (
+          <a href={youtubeAt(data.video_id, null)} target="_blank" rel="noopener noreferrer" className="block w-full sm:w-64">
+            <MeetingThumbnail videoId={data.video_id} alt={data.title ?? undefined} className="rounded-lg" place={place} date={data.meeting_date} />
+          </a>
+        )}
 
         {data.topics.length > 0 && (
           <div className="mt-6 flex flex-wrap gap-2">
@@ -225,7 +226,7 @@ export default function OpenPublicaMeeting() {
               <button
                 type="button"
                 onClick={() => setShowTranscript(true)}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="min-h-[44px] rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
               >
                 Show transcript
               </button>
@@ -234,5 +235,6 @@ export default function OpenPublicaMeeting() {
         )}
       </div>
     </div>
+    </MeetingVideoProvider>
   )
 }

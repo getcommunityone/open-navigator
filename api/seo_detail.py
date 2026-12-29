@@ -9,7 +9,9 @@ Google saw about 137k pages with one title, and none of them was in a sitemap. T
 - ``sitemap_sections()`` / ``sitemap_chunk(kind, n)``: ``/sitemap-<kind>-<n>.xml`` files of at most 50,000 URLs with
   a real ``lastmod`` where the table has a date.
 
-Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. A record
+Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. The words of a
+record go through the same privacy filter as the API's answers before a page is built from them (``private_row``, #5547):
+a private name is "First L." and a home address "(address removed)" in the title, description and body text too. A record
 that doesn't exist, and a meeting whose title marks a student event (AGENTS.md, "Minors and students"), gets
 ``noindex`` and stays out of the sitemap. Person pages are in no sitemap, and a person page is indexed only when the
 person is a public official on the record, a row in ``public.person_government`` (``person_meta``, #2224); anyone else,
@@ -31,6 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
+from api.privacy_redaction import SNIPPET_FIELDS, ensure_officials, officials_loaded, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
@@ -459,10 +462,12 @@ MEETING_SQL = f"""
            (SELECT mb.governing_body_id FROM meeting_body mb
              WHERE mb.video_id = em.video_id AND mb.governing_body_id IS NOT NULL
              LIMIT 1) AS governing_body_id,
-           (SELECT array_agg(h ORDER BY h) FROM (
-               SELECT DISTINCT d.headline AS h FROM event_decision d
+           (SELECT array_agg(ARRAY[h, s] ORDER BY h) FROM (
+               SELECT d.headline AS h, COALESCE(string_agg(DISTINCT d.decision_statement, ' '), '') AS s
+                 FROM event_decision d
                 WHERE d.c1_event_id = em.c1_event_id AND d.headline IS NOT NULL
-                LIMIT {MAX_LIST_ITEMS}) hs) AS decision_headlines,
+                GROUP BY d.headline
+                LIMIT {MAX_LIST_ITEMS}) hs) AS decision_pairs,
            {_PUBLIC_MEETING} AS is_public_meeting
     FROM event_meeting em
     {headline_join("em.video_id")}
@@ -589,6 +594,57 @@ def community_meta(row: Mapping[str, Any]) -> RouteMeta:
     )
 
 
+# The row fields a page's text is built from that hold a record's own words. A few legislation numbers are a street address.
+PRIVATE_FIELDS = SNIPPET_FIELDS | {"outcome", "official_number"}
+# A committee's name and a meeting's title. A few are really a video's title, with a resident's name in it.
+LABEL_FIELDS = ("body_name", "meeting_name", "meeting_title")
+
+
+async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    """``row`` with its record's words as the API serves them (#5547): private names shortened, home addresses removed,
+    with the officials of the row's own place kept.
+
+    The words are filtered as one object, so an address one of them hides goes from all of them (#5543): a meeting's
+    summary and each of its ``decision_pairs`` (headline and sentence), which become its ``decision_headlines``.
+
+    A committee's name or a meeting's title that the filter would change is left out, and the page says "Governing body" or
+    "Meeting" with the date instead. It is a label, not a sentence: with words taken out it would only read wrong."""
+    out = dict(row)
+    pairs = out.pop("decision_pairs", None) or []
+    has_pairs = "decision_pairs" in row
+    words = {k: out[k] for k in (*PRIVATE_FIELDS, *LABEL_FIELDS) if isinstance(out.get(k), str)}
+    for n, (headline, sentence) in enumerate(pairs):
+        words[f"headline {n}"], words[f"sentence {n}"] = headline, sentence
+    place = {k: out.get(k) for k in ("state_code", "jurisdiction_type", "meeting_title")}
+    place["body_name"] = out.get("body_name") or out.get("meeting_name")  # a school board's: every private name goes
+    place["jurisdiction_name"] = out.get("jurisdiction_name") or out.get("city")
+    # deep_fields: every string under "words" is filtered, whatever its key, and compared with the others.
+    served = (await redact_response({**place, "words": words}, frozenset(), deep_fields=frozenset({"words"})))["words"]
+    for k in LABEL_FIELDS:
+        if k in served and served[k] != row[k]:
+            served[k] = None
+    out.update({k: v for k, v in served.items() if k in row})
+    if has_pairs:
+        out["decision_headlines"] = [served[f"headline {n}"] for n in range(len(pairs))]
+    return out
+
+
+_officials_load: asyncio.Task[None] | None = None
+
+
+async def _officials_ready() -> bool:
+    """Whether the load of the officials the filter keeps is over. Only the first load takes time (later ones run in the background),
+    and it can outlast a page's short wait: that page keeps the default text and the load goes on for the next one."""
+    global _officials_load
+    if _officials_load is None or _officials_load.done() or _officials_load.get_loop() is not asyncio.get_running_loop():
+        _officials_load = asyncio.create_task(ensure_officials())
+    try:
+        await asyncio.wait_for(asyncio.shield(_officials_load), timeout=DETAIL_TIMEOUT_S)
+    except TimeoutError:
+        return False
+    return True
+
+
 async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
     from api.routes.search_postgres import get_db_pool
 
@@ -598,21 +654,22 @@ async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
             return person_meta(path, await conn.fetchrow(PERSON_ROLE_SQL, rid))
         if kind == "meetings":
             row = await conn.fetchrow(MEETING_SQL, int(rid))
-            return meeting_meta(dict(row)) if row else not_found_meta(path)
+            return meeting_meta(await private_row(row)) if row else not_found_meta(path)
         if kind == "bodies":
             row = await conn.fetchrow(BODY_SQL, rid)
             if not row:
                 return not_found_meta(path)
-            meetings = [dict(r) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
-            return body_meta(dict(row), meetings)
+            place = {k: row[k] for k in ("state_code", "jurisdiction_name", "body_name")}
+            meetings = [await private_row({**place, **dict(r)}) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
+            return body_meta(await private_row(row), meetings)
         if kind == "community":
             row = await conn.fetchrow(COMMUNITY_SQL, rid)
             return community_meta(dict(row)) if row else not_found_meta(path)
         if kind == "decisions":
             row = await conn.fetchrow(DECISION_SQL, rid)
-            return decision_meta(dict(row)) if row else not_found_meta(path)
+            return decision_meta(await private_row(row)) if row else not_found_meta(path)
         row = await conn.fetchrow(BILL_SQL, rid)
-        return bill_meta(dict(row)) if row else not_found_meta(path)
+        return bill_meta(await private_row(row)) if row else not_found_meta(path)
 
 
 _detail_cache: OrderedDict[str, tuple[float, RouteMeta]] = OrderedDict()
@@ -641,6 +698,9 @@ async def detail_meta(path: str) -> RouteMeta | None:
         return hit[1]
     if now < _detail_state["retry_at"]:
         return None
+    filtered = parsed[0] in ("meetings", "bodies", "decisions", "bills")
+    if filtered and not await _officials_ready():
+        return None  # the list is still loading: the warehouse hasn't failed, so nothing is paused
     try:
         meta = await asyncio.wait_for(
             _fetch_detail(*parsed, path), timeout=DETAIL_TIMEOUT_S
@@ -655,6 +715,9 @@ async def detail_meta(path: str) -> RouteMeta | None:
             _detail_state["fails"] = 0
         return None
     _detail_state["fails"] = 0
+    if filtered and not officials_loaded():
+        meta.provisional = True  # the load failed: the next visit builds the page again
+        return meta
     _detail_cache[path] = (time.monotonic(), meta)
     while len(_detail_cache) > DETAIL_CACHE_MAX:
         _detail_cache.popitem(last=False)

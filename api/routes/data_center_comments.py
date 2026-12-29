@@ -194,12 +194,16 @@ def build_metric_queries(scope: JobClaimScope, year: int | None) -> dict[str, tu
 
 # Labels mirror the dbt seeds (comment_concern_terms, comment_entity_terms, comment_role_terms);
 # an unknown key falls back to the key itself, never to an invented label.
+#: The subject the matched words are about, never a complaint they don't prove (#5567). "Moratorium" is matched whether the
+#: speaker wants one or not, "transparent" and "community benefits" whichever way they are meant, and "farm" with no loss in
+#: it, so none of those is called a "rushed review", a "lack" or a "loss". Only the jobs words are matched as few or
+#: temporary jobs, so only that name says so. The keys stay: links, the seed and the mart use them.
 CONCERN_LABELS = {
-    "water_use": "Water use", "quality_of_life": "Quality of life", "lack_of_transparency": "Lack of transparency",
-    "company_distrust": "Company distrust", "rushed_review": "Rushed review",
-    "limited_community_benefit": "Limited community benefit", "few_jobs": "Few jobs",
-    "taxpayer_subsidies": "Taxpayer subsidies", "community_character": "Community character",
-    "farmland_wildlife_loss": "Farmland / wildlife loss", "property_rights": "Property rights",
+    "water_use": "Water use", "quality_of_life": "Quality of life", "lack_of_transparency": "Openness and secrecy",
+    "company_distrust": "Trust in the companies", "rushed_review": "Timing and pauses",
+    "limited_community_benefit": "Community benefits", "few_jobs": "Few or temporary jobs",
+    "taxpayer_subsidies": "Tax breaks", "community_character": "Community character",
+    "farmland_wildlife_loss": "Farmland and wildlife", "property_rights": "Property rights",
     "energy_costs_grid": "Electricity costs / grid",
 }
 ENTITY_LABELS = {
