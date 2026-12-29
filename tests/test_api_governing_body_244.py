@@ -82,6 +82,50 @@ def test_endpoint_names_our_jurisdictions_and_keeps_census_names_when_we_lack_on
     assert "matched_address" not in body
 
 
+class _Rows:
+    """A pool whose ``fetch`` answers from made-up rows, keeping those the query asks for by GEOID and kind."""
+
+    def __init__(self, rows: list[dict]) -> None:
+        self.rows = rows
+
+    def acquire(self) -> _Rows:
+        return self
+
+    async def __aenter__(self) -> _Rows:
+        return self
+
+    async def __aexit__(self, *_a: Any) -> bool:
+        return False
+
+    async def fetch(self, sql: str, geoids: list[str], types: list[str]) -> list[dict]:
+        assert "geoid = ANY($1::text[])" in sql and "jurisdiction_type = ANY($2::text[])" in sql
+        return [r for r in self.rows if r["geoid"] in geoids and r["jurisdiction_type"] in types]
+
+
+@pytest.mark.parametrize("school_first", [True, False])
+def test_a_school_district_with_the_citys_geoid_never_governs(monkeypatch, school_first: bool) -> None:  # #5586
+    city = {"jurisdiction_id": "testville_9900100", "name": "Testville", "jurisdiction_type": "city", "geoid": "9900100", "state_code": "ZZ"}
+    school = {"jurisdiction_id": "sample_isd_9900100", "name": "Sample ISD", "jurisdiction_type": "school_district", "geoid": "9900100", "state_code": "ZZ"}
+    county = {"jurisdiction_id": "test_99001", "name": "Test County", "jurisdiction_type": "county", "geoid": "99001", "state_code": "ZZ"}
+
+    async def pool() -> _Rows:
+        return _Rows([school, city, county] if school_first else [city, school, county])
+
+    monkeypatch.setattr(gb, "get_db_pool", pool)
+    ours = asyncio.run(gb.lookup(["9900100", "99001"]))
+    assert ours == {"9900100": city, "99001": county}
+
+
+def test_a_geoid_only_a_school_district_has_keeps_the_census_name(monkeypatch) -> None:  # #5586
+    async def pool() -> _Rows:
+        return _Rows([{"jurisdiction_id": "x", "name": "Sample ISD", "jurisdiction_type": "school_district", "geoid": "9900100", "state_code": "ZZ"}])
+
+    monkeypatch.setattr(gb, "get_db_pool", pool)
+    ours = asyncio.run(gb.lookup(["9900100"]))
+    body = gb.to_body(PLACE, ours)
+    assert ours == {} and body is not None and body.name == "Testville city" and body.jurisdiction_id is None
+
+
 def test_unmatched_point_is_an_empty_answer(monkeypatch) -> None:
     body = _get(monkeypatch, None).json()
     assert body["governing"] is None and body["basis"] is None and body["unincorporated"] is None
