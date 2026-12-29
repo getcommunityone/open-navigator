@@ -12,6 +12,17 @@ export function saveLabel(saved: boolean, headline: string): string {
   return saved ? `Saved: ${headline}. Press to take it off your list.` : `Save: ${headline}`
 }
 
+/**
+ * One press of Save: the decision goes on the list (or comes off it) first, then the caller hears which.
+ * The save never depends on a caller listening: a Home card passes no `onChange` (#5502).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pressSave(entry: SavedEntry, onChange?: (saved: boolean) => void): boolean {
+  const saved = toggleSaved(entry)
+  onChange?.(saved)
+  return saved
+}
+
 export default function SaveDecisionButton({ entry, dark = false, onChange }: {
   entry: SavedEntry
   /** On the Reels page's dark stage. */
@@ -29,7 +40,7 @@ export default function SaveDecisionButton({ entry, dark = false, onChange }: {
       onClick={(e) => {
         // A card that is itself a link doesn't open on Save.
         e.stopPropagation()
-        onChange?.(toggleSaved(entry))
+        pressSave(entry, onChange)
       }}
     >
       <Bookmark size={16} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
