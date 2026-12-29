@@ -102,6 +102,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           </div>
         </div>
       </div>
+      {p.sentence && <p className="m-0 px-4 pt-3 text-[15px] leading-snug text-stone-800" data-testid="card-sentence">{p.sentence}</p>}
       {(p.excerpt || p.note) && (
         <div className="px-4 pt-3">
           {p.excerpt && p.excerptLabel && <p className="m-0 text-xs font-semibold text-stone-600">Mentions · {p.excerptLabel}</p>}

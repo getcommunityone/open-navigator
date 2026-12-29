@@ -40,6 +40,21 @@ describe('before the reader taps Subscribe', () => {
   })
 })
 
+describe('after a press on another button for the same email (#5542)', () => {
+  const asked = <NewsletterSignup jurisdictionId="t_1" placeName="Testville" asked />
+
+  it('opens at the next step, with no second Subscribe button', () => {
+    expect(draw(asked, true)).toContain('type="email"')
+    vi.stubGlobal('window', { location: { href: 'http://localhost/' } })
+    expect(draw(asked, false)).toContain('data-testid="newsletter-sign-in"')
+    vi.unstubAllGlobals()
+    auth.isAuthenticated = true
+    // Signed in, it still asks before it turns the email on.
+    expect(draw(asked, true)).toContain('data-testid="newsletter-confirm"')
+    expect(post).not.toHaveBeenCalled()
+  })
+})
+
 describe('the button with its own words (the top of home, #5484)', () => {
   it('says them, for every reader, and still asks for no email address before the tap', () => {
     for (const [signedIn, available] of [[false, true], [false, false], [true, true]] as const) {

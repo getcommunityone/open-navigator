@@ -1,8 +1,12 @@
 // What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
 import type { EditionDetail, EditionLine } from '../api/editions'
+import type { LocalEvent } from '../api/localEvents'
+import type { MeetingCard } from '../api/meetings'
 import type { NewsResponse } from '../api/news'
 import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
 import { meetingPageHref, readMeetingHref } from '../lib/meetingHref'
+import { isProcedural, outcomeTone } from './decisionOutcome'
+import { clockLabel, isWebUrl } from './localEvents'
 
 function byRank(lines: EditionLine[] | undefined): EditionLine[] {
   return [...(lines ?? [])].filter((l) => l.title && l.title.trim()).sort((a, b) => a.rank_in_section - b.rank_in_section)
@@ -159,4 +163,81 @@ export function weekAgo(weekStart: string, today: string): string | null {
   if (weeks === 1) return 'Last week'
   if (weeks === 2 || weeks === 3) return `${weeks} weeks ago`
   return null
+}
+
+/**
+ * The marks the API leaves in a sentence about a private person: a home address taken out, or a name cut to "First L."
+ * ("Pat E. asked"). "Martin L. King" is a whole name, so a capital letter's full stop with a name after it isn't one.
+ */
+const PRIVATE_PERSON = /\(address removed\)|\b[A-Z][a-z]+ [A-Z]\.(?!\s+[A-Z][a-z])/
+
+/** Whether a meeting's card would lead with a decision about a private person or their home. */
+export function aboutPrivatePerson(m: MeetingCard): boolean {
+  return PRIVATE_PERSON.test(m.lead_decision?.decision_statement ?? '')
+}
+
+/**
+ * The meetings that lead a town's front page (#5542): the newest ones, each by the one decision its card leads with. Left
+ * out: a decision with no result (a briefing), a vote that only runs the meeting, and one about a private person or their
+ * home, which is on the record but isn't the town's front page news (the headline can still carry the address, #5543).
+ */
+export function justDecided(meetings: readonly MeetingCard[] | undefined, max = 2): MeetingCard[] {
+  return (meetings ?? [])
+    .filter((m) => {
+      const d = m.analyzed === false ? null : m.lead_decision
+      if (!d?.decision_headline || isProcedural(d.decision_headline)) return false
+      return outcomeTone(d.outcome) !== 'neutral' && !aboutPrivatePerson(m)
+    })
+    .slice(0, max)
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to.slice(0, 10)}T12:00:00Z`) - Date.parse(`${from.slice(0, 10)}T12:00:00Z`)) / 86400000)
+
+/** "Just decided" only while it is: a town whose newest decision is over a month old says "Latest decisions". */
+export function justDecidedTitle(newest: string | null | undefined, today: string): string {
+  return newest && daysBetween(newest, today) <= 31 ? 'Just decided' : 'Latest decisions'
+}
+
+/** One line of a town's next few days: a public meeting or an event. */
+export interface NextUpItem extends ComingUpItem {
+  kind: 'meeting' | 'event'
+  /** Whose listing it is, when it has to be credited (Ticketmaster, #4556). */
+  credit: 'ticketmaster' | null
+}
+
+/**
+ * A town's public meetings and events in one list by date, soonest first; on one day the meetings come first. An event that
+ * began before today is left out: its first day is past, and the Events tab shows how long it runs.
+ */
+export function nextUp(meetings: readonly ComingUpItem[], events: readonly LocalEvent[] | undefined, today: string): NextUpItem[] {
+  const ours: NextUpItem[] = meetings.map((m) => ({ ...m, kind: 'meeting', credit: null }))
+  const theirs: NextUpItem[] = (events ?? [])
+    .filter((e) => e.event_date >= today)
+    .map((e) => ({
+      key: e.local_event_id,
+      title: e.title,
+      href: isWebUrl(e.source_url) ? e.source_url : null,
+      hrefLabel: 'View the event',
+      date: e.event_date.slice(0, 10),
+      details: [e.start_time ? clockLabel(e.start_time) : null, e.location ?? e.host_name].filter((d): d is string => Boolean(d)),
+      canceled: false,
+      kind: 'event',
+      credit: e.host_kind === 'ticketmaster' ? 'ticketmaster' : null,
+    }))
+  return [...ours, ...theirs].sort((a, b) => a.date.localeCompare(b.date) || Number(a.kind === 'event') - Number(b.kind === 'event'))
+}
+
+/**
+ * The rows the list opens with: the soonest `first`, except that when the town has both meetings and events at least two of
+ * each are there. Five meetings on one evening would otherwise push every event out of sight.
+ */
+export function nextUpFirst(items: readonly NextUpItem[], first = 5): NextUpItem[] {
+  const of = (kind: NextUpItem['kind']) => items.filter((m) => m.kind === kind)
+  const [meetings, events] = [of('meeting'), of('event')]
+  const soonest = items.slice(0, first)
+  const shown = (kind: NextUpItem['kind']) => soonest.filter((m) => m.kind === kind).length
+  const least = (list: readonly NextUpItem[]) => Math.min(2, list.length)
+  const m = Math.min(Math.max(shown('meeting'), least(meetings)), first - least(events))
+  const keep = new Set([...meetings.slice(0, m), ...events.slice(0, first - m)])
+  return items.filter((x) => keep.has(x))
 }
