@@ -1,11 +1,11 @@
 // CommunityOne Navigator home page: the feed.
-//   top     a picture card on every screen (#5484, #5532): "What is your local government deciding?", the one search box
-//           and the town's weekly email; then what people say at meetings, and three tiles (Reels, Maps, Weekly email);
-//   left    the reader's place and the topics they follow;
-//   middle  meeting cards: followed topics and places, else the country (or the place the address names);
-//   right   topics to follow, where your taxes go and government spending (below the feed on a phone);
+//   top     a picture card (#5484, #5532): "What is your local government deciding?", the one search box and the town's weekly
+//           email; then what people say at meetings, and three tiles (Reels, Maps, Weekly email);
+//   feed    meeting cards on two tabs: My town (the reader's towns and what they follow) and National;
+//   rail    my towns, topics, where your taxes go and government spending (under the feed on a phone);
 //   below   #how-it-works (Our Impact, Our Mission) and #search.
-//   A phone stacks them in that order.
+//   A signed-in reader with a town opens straight on the feed: the search is in the header, the weekly email in the rail, and
+//   the quotes and tiles come after the feed.
 // The map and Data Stories are on /maps. Every figure is a real record or an honest empty state (CLAUDE.md, No Fabricated Data).
 import { useEffect, useMemo } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
@@ -20,7 +20,9 @@ import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import MissionStrip from '../components/MissionStrip'
 import SiteFooter from '../components/SiteFooter'
+import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
+import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeAbout from '../components/home/HomeAbout'
 import NeutralLineNote from '../components/NeutralLineNote'
@@ -28,7 +30,7 @@ import SearchSection from '../components/search/SearchSection'
 import HomeHero, { heroSearchPlace, homeTown, weeklyPlaceId } from '../components/home/HomeHero'
 import Feed from '../components/feed/Feed'
 import TaxBillCard from '../components/feed/TaxBillCard'
-import { FollowedTopics, SuggestedTopics, YourPlace } from '../components/feed/FeedRails'
+import { FollowedTopics, MyTownsCard, RailLinks, SuggestedTopics, WeeklyEmailCard } from '../components/feed/FeedRails'
 import HomeQuotes from '../components/home/HomeQuotes'
 import HomeTiles from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
@@ -48,16 +50,15 @@ const FONTS = `
 .v9 { overflow-x: clip; max-width: 100%; }
 .v9 .v9-main { box-sizing: border-box; max-width: 100%; }
 html { scroll-behavior: smooth; }
-/* Under the band a phone stacks: the reader's place and followed topics, the feed, then suggestions. */
-.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'left' 'feed' 'right'; gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; align-items: start; }
-.v9 .v9-left { grid-area: left; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.v9 .v9-center { grid-area: feed; min-width: 0; }
-.v9 .v9-right { grid-area: right; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* The feed and one side column; a phone has the feed first. */
+.v9 .v9-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1240px; margin: 0 auto; padding: 16px 12px 32px; align-items: start; }
+.v9 .v9-center { min-width: 0; }
+.v9 .v9-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (min-width: 900px) {
-  .v9 .v9-feed { grid-template-columns: 260px minmax(0, 1fr); grid-template-areas: 'left feed' 'right feed'; grid-template-rows: auto 1fr; padding-left: 24px; padding-right: 24px; }
+  .v9 .v9-feed { grid-template-columns: minmax(0, 1fr) 300px; padding: 20px 24px 40px; }
 }
 @media (min-width: 1200px) {
-  .v9 .v9-feed { grid-template-columns: 270px minmax(0, 1fr) 290px; grid-template-areas: 'left feed right'; grid-template-rows: auto; }
+  .v9 .v9-feed { grid-template-columns: minmax(0, 1fr) 340px; }
 }
 `
 
@@ -112,12 +113,18 @@ export default function HomeV9() {
 
   // ── Real data ──
   const reader = useReaderFollows()
+  const feedFirst = useHomeOpensOnFeed()
+  // The active town and the account's, and the count the menu goes by (#5524): the My town tab lists what Reels plays.
+  const own = useOwnTowns()
+  const { towns } = useMyTowns()
   const { topics, live, pending: catalogPending, failed: catalogFailed } = useTopicStories()
   const titles = useMemo(() => new Map(live.map((s) => [s.id, s.title])), [live])
-  const sources = useMemo(() => feedSources(reader.follows, topics ?? [], titles), [reader.follows, topics, titles])
+  const names = useMemo(() => new Map([...titles, ...towns.flatMap((t) => (t.id ? [[t.id, t.label] as const] : []))]), [titles, towns])
+  const sources = useMemo(() => feedSources(reader.follows, topics ?? [], names, own.towns), [reader.follows, topics, names, own.towns])
   const scope = feedScope(urlParams, sources)
-  // Followed topics need the catalog; hold the feed until it is known, so National never flashes first.
-  const waiting = !addressPlace(urlParams) && (reader.pending || (reader.follows.length > 0 && catalogPending && !catalogFailed))
+  // The reader's town needs its id and followed topics need the catalog: hold the feed until both are known, so National never
+  // flashes first.
+  const waiting = !addressPlace(urlParams) && (own.pending || reader.pending || (reader.follows.length > 0 && catalogPending && !catalogFailed))
 
   const town = homeTown(urlParams, location)
   // Government spending and the lenses follow the feed's place, else the reader's town.
@@ -147,36 +154,47 @@ export default function HomeV9() {
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
 
+  const quotesAndTiles = (
+    <>
+      {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
+      <HomeQuotes />
+      <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
+    </>
+  )
+
   return (
     <div className="v9 font-body" style={{ background: '#fafaf9', minHeight: '100vh', color: INK }}>
       <style>{FONTS}</style>
 
       {/* ── Shared header ── */}
       <SiteHeader />
-      <MissionStrip />
+      {!feedFirst && <MissionStrip />}
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
-      {/* The picture card: the question, the one search box (the header has none on this page) and the town's weekly email. */}
-      <HomeHero
-        town={town}
-        record={townRecord.data}
-        recordPending={Boolean(town) && townRecord.isPending}
-        place={heroSearchPlace(urlParams, location, town, townRecord.data)}
-        photo={photo}
-      />
-      {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
-      <HomeQuotes />
-      <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
+      {feedFirst ? (
+        <h1 className="sr-only">What your local government is deciding</h1>
+      ) : (
+        <>
+          {/* The picture card: the question, the one search box (the header has none on this page) and the town's weekly email. */}
+          <HomeHero
+            town={town}
+            record={townRecord.data}
+            recordPending={Boolean(town) && townRecord.isPending}
+            place={heroSearchPlace(urlParams, location, town, townRecord.data)}
+            photo={photo}
+          />
+          {quotesAndTiles}
+        </>
+      )}
       <div className="v9-feed">
-        <aside className="v9-left" aria-label="Your place and follows">
-          <YourPlace town={town} reader={reader} />
-          <FollowedTopics reader={reader} titles={titles} />
-        </aside>
         <div className="v9-center">
-          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} />}
+          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} towns={towns.length} sources={sources.length} />}
         </div>
-        <aside className="v9-right" aria-label="Suggestions">
+        <aside className="v9-rail" aria-label="My towns, topics and taxes">
+          <MyTownsCard towns={towns} reader={reader} />
+          {feedFirst && town && <WeeklyEmailCard town={town} placeId={weeklyPlaceId(town, townRecord.data)} />}
+          <FollowedTopics reader={reader} titles={titles} />
           <SuggestedTopics live={live} reader={reader} />
           <TaxBillCard />
           <MoneyMovesTeaser
@@ -187,8 +205,10 @@ export default function HomeV9() {
             window={highlights.when.window}
             placeLabel={place ? place.city || place.stateCode : 'the U.S.'}
           />
+          {feedFirst && <RailLinks />}
         </aside>
       </div>
+      {feedFirst && <div className="pb-8">{quotesAndTiles}</div>}
 
       {/* Small print only (owner, 2026-12-25). Home must still carry the line (#4881). */}
       <HomeAbout neutralLine={<NeutralLineNote className="mx-auto mt-5 max-w-[60em] text-center text-xs text-[#57534e]" />} />

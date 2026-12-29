@@ -99,7 +99,7 @@ export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[
   const pairs = quotePairs(quotes).slice(0, TOPICS)
   if (pairs.length === 0) return null
   return (
-    <section className={BOX} aria-labelledby="home-quotes-h" data-testid="home-quotes">
+    <section id="quotes" className={`${BOX} scroll-mt-[var(--site-header-h,104px)]`} aria-labelledby="home-quotes-h" data-testid="home-quotes">
       <div className="flex items-center gap-3 rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2.5 min-[900px]:px-6 min-[900px]:py-3">
         <span className="h-6 font-display text-5xl font-black leading-none text-[#115e59]" aria-hidden="true">“</span>
         <div className="min-w-0">

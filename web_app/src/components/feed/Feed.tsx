@@ -1,18 +1,20 @@
-// The home feed: pills, then one column of meeting cards. "For you" lists the followed topics and places when the reader
-// follows any; otherwise the country, or the place the address names.
-import { useEffect, useMemo, useRef } from 'react'
+// The home feed (#5532): two tabs, then one column of meeting cards. "My town" lists the reader's own towns and what they
+// follow, newest first; "National" has four filters. A place in the address (`?state=&city=`) is on neither tab.
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchMeetings } from '../../api/meetings'
 import { fetchTopicMeetings } from '../../api/topics'
 import { recentMeetingsParams, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
-import { feedScopeLabel, feedView, feedViewHref, mergeFeed, type FeedScope, type FeedView } from '../../utils/feed'
+import { feedScopeLabel, feedTab, feedView, feedViewHref, mergeFeed, mineLabel, shownView, type FeedScope, type FeedView } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
 import { widenedNote } from '../../utils/homeWindow'
+import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { tracer } from '../../instrumentation'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import { WhenSelector } from '../place/MeetingHighlights'
+import ReelsStrip from '../reels/ReelsStrip'
 import type { ApiCard } from '../StoryLenses'
 import FeedPostCard from './FeedPostCard'
 import { useEntryState } from '../../hooks/useEntryState'
@@ -73,12 +75,35 @@ export function showChosenFilter(row: FilterRowBox | null): void {
   if (to != null) row.scrollLeft = to
 }
 
-const PILLS: { id: FeedView; label: string }[] = [
-  { id: 'foryou', label: 'For you' },
+/** National's filters. The first is what the page opens on for a reader with no town (#5343). */
+const PILLS: { id: Exclude<FeedView, 'foryou'>; label: string }[] = [
+  { id: 'decided', label: 'Meetings with decisions' },
   { id: 'latest', label: PLAIN_NAMES.latest },
   { id: 'contested', label: PLAIN_NAMES.disputed },
   { id: 'flags', label: PLAIN_NAMES.closerLook },
 ]
+
+const tab = (on: boolean) =>
+  `inline-flex min-h-[44px] items-center justify-center rounded-full px-3 text-[15px] font-bold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${on ? 'bg-[#115e59] text-white' : 'text-stone-900 hover:bg-white'}`
+
+/** Whose meetings: the reader's own, or everyone's. With no town yet, the first one opens the town picker. */
+function Tabs({ at, towns, sources }: { at: 'mine' | 'national' | null; towns: number; sources: number }) {
+  const mine = mineLabel(towns, sources)
+  const press = (id: string) => () => tracer.startSpan('feed.tab', { attributes: { 'feed.tab': id } }).end()
+  return (
+    <nav aria-label="Whose meetings" data-testid="feed-tabs" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f0efea] p-1">
+      {sources > 0 ? (
+        <Link to="/" className={tab(at === 'mine')} aria-current={at === 'mine' ? 'true' : undefined} onClick={press('mine')}>{mine}</Link>
+      ) : (
+        <button type="button" className={`${tab(false)} border-0 bg-transparent`} onClick={() => { press('pick')(); window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT)) }}>{mine}</button>
+      )}
+      <Link to="/?feed=decided" className={tab(at === 'national')} aria-current={at === 'national' ? 'true' : undefined} onClick={press('national')}>National</Link>
+    </nav>
+  )
+}
+
+/** The Reels strip comes after this many cards, or after the last of fewer. */
+const STRIP_AFTER = 3
 
 function Cards({ posts }: { posts: FeedPost[] }) {
   // The reader's follows are the page's own list (one cached request), so a card's Follow asks the server nothing.
@@ -86,10 +111,13 @@ function Cards({ posts }: { posts: FeedPost[] }) {
   const followed = useMemo(() => new Set(follows.filter((f) => f.target_type === 'place').map((f) => f.target_id)), [follows])
   return (
     <ul className="flex list-none flex-col gap-4 p-0" data-testid="feed-cards">
-      {posts.map((post) => (
-        <li key={post.key}>
-          <FeedPostCard post={post} followed={followed} />
-        </li>
+      {posts.map((post, i) => (
+        <Fragment key={post.key}>
+          <li>
+            <FeedPostCard post={post} followed={followed} />
+          </li>
+          {i === Math.min(STRIP_AFTER, posts.length) - 1 && <li className="empty:hidden" data-testid="feed-reels"><ReelsStrip /></li>}
+        </Fragment>
       ))}
     </ul>
   )
@@ -145,7 +173,7 @@ function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following
         <Cards posts={items} />
       ) : failed.length === 0 ? (
         <Note>
-          No recorded meetings for what you follow yet. <Link to="/?feed=latest" className="font-semibold text-teal-800 underline">See the latest meetings</Link>
+          No recorded meetings here yet. <Link to="/?feed=latest" className="font-semibold text-teal-800 underline">See the latest meetings in the U.S.</Link>
         </Note>
       ) : null}
       <More shown={items.length} limit={limit} onMore={() => setLimit((n) => Math.min(n + PAGE, MOST))} />
@@ -153,11 +181,11 @@ function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following
   )
 }
 
-/** "For you" with nothing followed, and "Latest meetings". */
-function MeetingsFeed({ scope, view }: { scope: Extract<FeedScope, { mode: 'all' }>; view: 'foryou' | 'latest' }) {
+/** "Meetings with decisions" and "Latest meetings". */
+function MeetingsFeed({ scope, view }: { scope: Extract<FeedScope, { mode: 'all' }>; view: 'decided' | 'latest' }) {
   const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const national = !scope.place
-  // Nationally "For you" is the analysed meetings with decisions (#5343); "Latest meetings" is simply the newest.
+  // Nationally the first filter is the analysed meetings with decisions (#5343); "Latest meetings" is simply the newest.
   const params = recentMeetingsParams({ national, stateCode: scope.place?.stateCode, city: scope.place?.city ?? undefined })
   const sort = view === 'latest' ? 'recent' : params.sort
   const q = useQuery({
@@ -206,22 +234,29 @@ function LensFeed({ id, scope, highlights }: { id: 'contested' | 'flags'; scope:
   )
 }
 
-export default function Feed({ scope, params, highlights }: {
+export default function Feed({ scope, params, highlights, towns = 0, sources = 0 }: {
   scope: FeedScope
   params: URLSearchParams
   highlights: MeetingHighlightsData
+  /** How many towns are the reader's (the menu's own count), and how many towns, places and topics their tab lists. */
+  towns?: number
+  sources?: number
 }) {
-  const view = feedView(params)
+  const at = feedTab(scope)
+  const { signedIn } = useReaderFollows()
+  const view = shownView(feedView(params), scope)
   const label = feedScopeLabel(scope)
-  const following = scope.mode === 'following'
-  const what = following ? 'Following' : view === 'foryou' && !scope.place ? 'Meetings with decisions' : PILLS.find((p) => p.id === view)!.label
+  const what = view === 'foryou' ? 'Newest meetings' : PILLS.find((p) => p.id === view)!.label
+  // A place's list has no "with decisions" filter of its own.
+  const filtersShown = scope.mode === 'all' && scope.place ? PILLS.filter((p) => p.id !== 'decided') : PILLS
   const filters = useRef<HTMLElement>(null)
   // On a phone the chosen filter can be past the edge of the row (the last one, opened by its link): bring it into view.
   useEffect(() => showChosenFilter(filters.current), [view])
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
-      <nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>
-        {PILLS.map((p) => (
+      <Tabs at={at} towns={towns} sources={sources} />
+      {at !== 'mine' && <nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>
+        {filtersShown.map((p) => (
           <Link
             key={p.id}
             to={feedViewHref(params, p.id)}
@@ -232,12 +267,20 @@ export default function Feed({ scope, params, highlights }: {
             {p.label}
           </Link>
         ))}
-      </nav>
-      <h2 id="feed-h" className="mb-3 text-sm font-semibold text-stone-600" data-testid="feed-scope">
-        {what === 'For you' ? PLAIN_NAMES.latest : what} · {label}
-      </h2>
+      </nav>}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="feed-h" className="m-0 py-1 text-sm font-semibold text-stone-600" data-testid="feed-scope">
+          {what} · {label}
+        </h2>
+        {/* Signed out on a phone, Home's header has no town button (#5532). */}
+        {at === 'mine' && !signedIn && (
+          <button type="button" className="min-[768px]:hidden min-h-[44px] border-0 bg-transparent p-0 text-sm font-semibold text-teal-800 underline" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>
+            Change town
+          </button>
+        )}
+      </div>
       {scope.mode === 'all' && scope.place && (
-        <Link to={view === 'foryou' ? '/?scope=national' : `/?scope=national&feed=${view}`} className="mb-3 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
+        <Link to={`/?scope=national&feed=${view}`} className="mb-3 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
           Show all of the U.S.
         </Link>
       )}
@@ -246,7 +289,7 @@ export default function Feed({ scope, params, highlights }: {
       ) : view === 'contested' || view === 'flags' ? (
         <LensFeed id={view} scope={scope} highlights={highlights} />
       ) : (
-        <MeetingsFeed key={`${view}|${label}`} scope={scope} view={view} />
+        <MeetingsFeed key={`${view}|${label}`} scope={scope} view={view === 'latest' ? 'latest' : 'decided'} />
       )}
     </section>
   )

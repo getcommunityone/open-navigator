@@ -80,7 +80,7 @@ export function useSwitchTown(): (town: MyTown) => void {
 }
 
 /** The town with its record's id, looked up by name when it has none: the same request Home makes for it. */
-function useTownRecord(town: NamedTown | null) {
+function useTownRecord(town: NamedTown | null): { town: { id: string; label: string }[]; pending: boolean; failed: boolean } {
   const asked = town !== null && !town.id
   const record = useQuery({
     queryKey: ['place', 'by-name', town?.stateCode, town?.name],
@@ -89,14 +89,19 @@ function useTownRecord(town: NamedTown | null) {
     staleTime: HOUR,
     retry: 1,
   })
-  return { id: town?.id ?? record.data?.jurisdiction_id, pending: asked && record.isPending, failed: asked && record.isError }
+  const id = town?.id ?? record.data?.jurisdiction_id
+  return { town: town && id ? [{ id, label: `${town.name}, ${town.stateCode}` }] : [], pending: asked && record.isPending, failed: asked && record.isError }
 }
 
-/** The ids of the active town and the account's, for the clips Reels plays from them. */
-export function useOwnTownIds(): { ids: string[]; pending: boolean; failed: boolean } {
+/** The active town and the account's, by their records: the clips Reels plays and the meetings Home lists from them. */
+export function useOwnTowns(): { towns: { id: string; label: string }[]; pending: boolean; failed: boolean } {
   const { location } = useSavedTown()
   const active = ownTown(location), kept = ownTown(useAccountTown())
   const a = useTownRecord(active)
   const b = useTownRecord(sameTown(active, kept) ? null : kept)
-  return { ids: [...new Set([a.id, b.id].flatMap((id) => id ?? []))], pending: a.pending || b.pending, failed: a.failed || b.failed }
+  // By name the two can turn out to be one record.
+  const found = [...a.town, ...b.town.filter((t) => t.id !== a.town[0]?.id)]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const towns = useMemo(() => found, [JSON.stringify(found)])
+  return { towns, pending: a.pending || b.pending, failed: a.failed || b.failed }
 }

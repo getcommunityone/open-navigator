@@ -6,9 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Mail, Map as MapIcon } from 'lucide-react'
 import { fetchEditionList, fetchEditionSample, type EditionSample } from '../../api/editions'
 import type { PlacePhoto } from '../../api/placePhoto'
-import { fetchReels } from '../../api/reels'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
-import { reelFromClip } from '../../utils/reels'
+import { stripQuery, stripState } from '../reels/ReelsStrip'
 import StoryPicture, { PictureNote } from '../StoryPicture'
 import type { HomeTown } from './HomeHero'
 
@@ -36,15 +35,6 @@ export function weeklySample(sample: EditionSample | undefined): WeeklyTile | nu
 export function weeklyTile(town: HomeTown | null, placeId: string | undefined, hasEdition: boolean, sample: EditionSample | undefined): WeeklyTile | null {
   if (town && placeId && hasEdition) return { to: `/this-week/${encodeURIComponent(placeId)}`, words: `See this week’s edition for ${town.name}` }
   return weeklySample(sample)
-}
-
-/** One clip and the count of all of them: the picture and the words of the Reels tile come from one answer. */
-// eslint-disable-next-line react-refresh/only-export-components
-export const reelsTileQuery = {
-  queryKey: ['reels', 'tile'] as const,
-  queryFn: () => fetchReels({ limit: 1 }),
-  staleTime: 10 * 60_000,
-  retry: 1,
 }
 
 const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
@@ -112,7 +102,9 @@ export function HomeTilesView({ clipVideoId, clips, weekly, photo }: {
 }
 
 export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | null; placeId: string | undefined; photo: PlacePhoto | null | undefined }) {
-  const reels = useQuery(reelsTileQuery)
+  // The feed's Reels strip reads the same answer, so the two counts can't differ.
+  const answer = useQuery(stripQuery)
+  const clips = stripState(answer.data, answer.isPending)
   // The key is the town page's, so it is one request.
   const editions = useQuery({
     queryKey: ['editions', 'list', placeId],
@@ -130,11 +122,10 @@ export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | n
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  const clip = (reels.data?.items ?? []).flatMap((c) => reelFromClip(c) ?? [])[0]
   return (
     <HomeTilesView
-      clipVideoId={clip?.videoId ?? null}
-      clips={reels.isPending ? null : (reels.data?.total ?? 0)}
+      clipVideoId={clips.reels[0]?.videoId ?? null}
+      clips={clips.pending ? null : clips.total}
       weekly={weeklyTile(town, placeId, hasEdition, sample.data)}
       photo={placeId ? photo : null}
     />

@@ -8,6 +8,7 @@ import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { keepsWithAccount, markTownAsked, townAsked, townLabel, townStep } from '../contexts/accountTown'
+import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
@@ -426,6 +427,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
 
   // Feed, My Town and Maps are pages; How it works and Search are sections under the feed (#5385).
   const onHome = location.pathname === '/'
+  // Home's own picture card has the search box; a reader whose Home opens on the feed has it here (#5532).
+  const searchOnPage = !useHomeOpensOnFeed() && onHome
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
     : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
@@ -579,7 +582,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       {/* The nonprofit line is not in the header (#5516): Home draws it in a pale strip right under it (MissionStrip). */}
-      <div className={onHome ? 'sh-top sh-top-home' : 'sh-top'}>
+      <div className={searchOnPage ? 'sh-top sh-top-home' : 'sh-top'}>
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}
           {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
@@ -604,8 +607,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         {/* Inside the header so desktop shows it as top tabs; on a phone the CSS pins it to the bottom. */}
         <PhoneNav {...nav} />
 
-        {/* Home draws this box in the band at the top of the page, so Home has one search box (#5484). */}
-        {onHome ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
+        {/* Home draws this box in the picture card at the top of the page, so Home has one search box (#5484). */}
+        {searchOnPage ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
 
         {/* Owner, 2026-12-26: an obvious way to change location, on every page and every screen. */}
         <button type="button" className="sh-place-change" data-testid="header-change-location" onClick={openPicker}>

@@ -14,7 +14,7 @@ import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelStage from '../components/reels/ReelStage'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
-import { useMyTowns, useOwnTownIds } from '../hooks/useMyTowns'
+import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
@@ -45,7 +45,7 @@ export default function ReelsPage() {
   const followingTab = params.get('tab') === 'following'
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
-  const own = useOwnTownIds()
+  const own = useOwnTowns()
   const { towns } = useMyTowns()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -58,10 +58,10 @@ export default function ReelsPage() {
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
-    () => myReelSources(own.ids, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
+    () => myReelSources(own.towns.map((t) => t.id), reader.follows.filter((f) => !followedHere.includes(f.target_id))),
     // The ids themselves: the list is new on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [own.ids.join(), reader.follows, followedHere],
+    [own.towns, reader.follows, followedHere],
   )
   // Counted by the menu's own rule, so the two never disagree.
   const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
@@ -175,7 +175,7 @@ export default function ReelsPage() {
         <>
           <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
           {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
-          {followingTab && own.ids.length === 0 && !own.failed && !reader.failed && (
+          {followingTab && own.towns.length === 0 && !own.failed && !reader.failed && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
               Choose your town
             </button>
