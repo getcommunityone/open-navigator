@@ -1,0 +1,67 @@
+// One clip in a list of the Topic map (#5525): its still, what was decided, and when. Pressing it plays the clip in Reels.
+import { useState } from 'react'
+import { Play } from 'lucide-react'
+import type { ReelClip } from '../../../api/reels'
+import { formatDateOnly } from '../../../lib/dates'
+import { themeLabel } from '../../../lib/themeLabel'
+import { formatTimestamp } from '../../../lib/timestamp'
+import { INITIAL_THUMBNAIL_STATE, onThumbnailError } from '../../../lib/youtubeThumbnail'
+import { CLIP_DATE, reelFromClip, type Reel } from '../../../utils/reels'
+
+export interface RowProps {
+  /** The clip the reader was on when they opened the map. */
+  currentId: string
+  onPlay: (reel: Reel) => void
+}
+
+export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false }: RowProps & {
+  clip: ReelClip & { theme?: string | null }
+  /** A line over the headline; the clip's theme when none is given. */
+  note?: string | null
+  /** The town and date instead of the time, for a list that mixes meetings. */
+  showPlace?: boolean
+  still?: boolean
+}) {
+  const [picture, setPicture] = useState(INITIAL_THUMBNAIL_STATE)
+  const reel = reelFromClip(clip)
+  if (!reel) return null
+  const current = reel.id === currentId
+  const time = formatTimestamp(reel.start)
+  const over = note === undefined ? themeLabel(clip.theme) : note
+  const where = [reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onPlay(reel)}
+        aria-current={current ? 'true' : undefined}
+        data-testid="map-moment"
+        className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${current ? 'border-amber-300 bg-[#2b2413]' : 'border-[#2c3a38] bg-[#16211f] hover:bg-[#1d2b29]'}`}
+      >
+        {still && picture.idx === 0 && (
+          <span className="relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900" aria-hidden="true">
+            <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
+          <span className="block text-[15px] font-semibold leading-snug text-white">{reel.headline}</span>
+          {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{where}</span>}
+          {current && <span className="block text-[13px] font-semibold leading-snug text-amber-300">The clip you were on</span>}
+        </span>
+        <span className={`shrink-0 text-sm font-bold tabular-nums ${current ? 'text-amber-300' : 'text-teal-300'}`}>
+          <span className="sr-only">Plays from </span>{time}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean }) {
+  return (
+    <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0">
+      {clips.map((c) => <MomentRow key={c.event_decision_id} clip={c} {...row} />)}
+    </ul>
+  )
+}
