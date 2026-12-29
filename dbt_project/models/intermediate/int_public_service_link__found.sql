@@ -2,8 +2,9 @@
 
 /*
 intermediate.int_public_service_link__found (#5588): the best link our survey found for each (government, service).
-Grain: one row per (jurisdiction_id, service). No link is changed or guessed: every row is a link that was on the
-government's own page (found_on) on the day we read it.
+Grain: one row per (jurisdiction_id, service). No link is guessed: every row is a link that was on the government's own
+page (found_on) on the day we read it, without the parts that follow a person or a visit (a mailing's code for one inbox,
+an ad click, a session number).
 
 A link is kept only when it leads to
   - the government's own website; or
@@ -46,6 +47,15 @@ twin as (
     having count(distinct jurisdiction_type) > 1
 ),
 
+read_link as (
+    select
+        jurisdiction_id, kind, link_text, read_date, url_host, found_on_host,
+        {{ without_tracking('url') }}                                       as url,
+        {{ without_tracking('found_on') }}                                  as found_on
+    from {{ ref('stg_jurisdiction_page_link') }}
+    where kind in ('code', 'permits', 'business_license', 'trash', 'short_term_rental')
+),
+
 link as (
     select
         l.jurisdiction_id,
@@ -66,9 +76,8 @@ link as (
         p.full_letters,
         p.name_label,
         {{ place_letters('l.found_on_host') }}                              as host_letters
-    from {{ ref('stg_jurisdiction_page_link') }} as l
+    from read_link as l
     inner join place as p on p.jurisdiction_id = l.jurisdiction_id
-    where l.kind in ('code', 'permits', 'business_license', 'trash', 'short_term_rental')
 ),
 
 -- Whose page the link was on. It is the government's own when it is on the website we hold for it. Our survey also read

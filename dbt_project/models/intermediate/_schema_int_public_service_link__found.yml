@@ -24,7 +24,8 @@ models:
       - name: service_name
         description: "The link's own label; null when it doesn't say what the page is (\"here\", a bare address)."
       - name: portal_url
-        description: "The link, as it was on the government's page."
+        description: >
+          The link on the government's page, without the parts that follow a person or a visit (tracking, session numbers).
         data_tests: [not_null]
       - name: source_url
         description: "The government's page the link was on."

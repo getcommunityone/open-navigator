@@ -84,6 +84,12 @@ def _curated(cur, jid: str | None, service: str, name: str) -> None:
         (jid, service, name, SITE + "hand", SITE + "hand", date(2026, 12, 29)))
 
 
+def _row(cur) -> tuple[str | None, str, str]:
+    cur.execute(f"SELECT service_name, portal_url, source_url FROM ({_model('int_public_service_link__found')}) AS m")
+    (row,) = cur.fetchall()
+    return row
+
+
 def _found(cur) -> dict[tuple[str, str], str]:
     cur.execute(f"SELECT jurisdiction_id, service, portal_url FROM ({_model('int_public_service_link__found')}) AS m")
     return {(jid, service): url for jid, service, url in cur.fetchall()}
@@ -137,6 +143,22 @@ def test_another_places_code_or_an_unclear_page_is_not_kept(cur, url, text):
 def test_a_link_from_a_page_that_is_not_the_governments_is_not_kept(cur):
     _link(cur, "https://ecode360.com/TE1234", on="https://chamber.example.net/")
     assert _found(cur) == {}
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("read,served", [
+    # a mailing's code for one inbox ("clerk@example.gov"), a contact number, a session, an ad click, a bot check
+    ("https://ecode360.com/TE1234?_cldee=Y2xlcmtAZXhhbXBsZS5nb3Y%3d&recipientid=contact-1&esid=2", "https://ecode360.com/TE1234"),
+    ("https://ecode360.com/TE1234?needHash=true&CFID=1&CFTOKEN=2-A&jsessionid=3", "https://ecode360.com/TE1234?needHash=true"),
+    ("https://ecode360.com/TE1234?fbclid=IwY2xj_aem", "https://ecode360.com/TE1234"),
+    ("https://ecode360.com/TE1234?__cf_chl_rt_tk=a.b-1", "https://ecode360.com/TE1234"),
+    (SITE + "index.asp?utm_source=x&SEC=7&utm_medium=y&DE=8", SITE + "index.asp?SEC=7&DE=8"),
+    ("https://www.info@www.testville.gov/municipal-code", SITE + "municipal-code"),
+    (SITE + "one.aspx?portalId=1&pageId=2", SITE + "one.aspx?portalId=1&pageId=2"),  # the page's own numbers stay
+])
+def test_what_follows_a_person_or_a_visit_is_cut_from_the_address(cur, read, served):
+    _link(cur, read, on=SITE + "?fbclid=abc")
+    assert _row(cur) == ("Municipal Code", served, SITE)
 
 
 @pytest.mark.db

@@ -8,6 +8,9 @@
     place_letters(name)      a place's name as letters only, without its type word: "St. Louis County" -> "stlouis",
                              so it can be looked for in an address (saint, mount and fort read as st, mt and ft).
     link_label(text)         a link's words: lower case, "&" as "and", without "(opens in a new tab)".
+    without_tracking(url)    the address without the parts that follow a person or a visit (a mailing's code for one
+                             inbox, an ad click, a session or bot-check number) and without a "name@" before the host.
+                             Every other part stays as it was.
 -#}
 
 {% macro web_host(url) -%}
@@ -45,4 +48,19 @@ btrim(regexp_replace(
     ),
     '[^a-z0-9]+', ' ', 'g'
 ))
+{%- endmacro %}
+
+
+{% macro without_tracking(url) -%}
+regexp_replace(
+    regexp_replace(
+        regexp_replace(
+            regexp_replace({{ url }}, '^(https?://)[^/?#@]*@', '\1', 'i'),
+            '([?&])(utm_[a-z_]+|fbclid|gclid|msclkid|mc_[ce]id|_cldee|recipientid|esid|cfid|cftoken|jsessionid|phpsessid|__cf_chl_[a-z_]+)=[^&#]*',
+            '\1', 'gi'
+        ),
+        '([?&])&+', '\1', 'g'
+    ),
+    '[?&]+(#|$)', '\1'
+)
 {%- endmacro %}
