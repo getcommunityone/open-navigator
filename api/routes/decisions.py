@@ -536,8 +536,9 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                             "meeting_record lookup failed for {}: {}", event_decision_id, mr_err
                         )
 
-                town_id, town_name = await record_place(
-                    conn, analysis_id, state_code=row["state_code"], jurisdiction=row["jurisdiction_name"], city=row["city"]
+                town_id, town_name, town_state = await record_place(
+                    conn, analysis_id, state_code=row["state_code"], jurisdiction=row["jurisdiction_name"], city=row["city"],
+                    body_name=row["meeting_name"],
                 )
                 clip_rows: list = []
                 try:
@@ -565,6 +566,8 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
             # analysis_id is the meeting's id (event_meeting.event_meeting_id, #2691); it is served under that name.
             data["event_meeting_id"] = data.pop("analysis_id", None)
             data["jurisdiction_id"], data["jurisdiction_place_name"] = town_id, town_name
+            # 1,466 decisions give no state (2026-12-29); the town's own state says which town it is.
+            data["state_code"] = data.get("state_code") or town_state
             data["clip_start_seconds"] = float(clip_rows[0]["window_start_seconds"]) if clip_rows else None
             for field in _JSON_FIELDS:
                 data[field] = _parse_json(data.get(field))

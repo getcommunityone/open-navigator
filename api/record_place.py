@@ -3,10 +3,15 @@
 The id is the meeting's own link (``event_meeting_jurisdiction``), and it goes through the check the meeting cards use
 (``_vouch_places``, #5479) before it is served: a meeting linked to a town of the same name in another state, or to a
 place with another name, has no id here either. A town is never found by its name.
+
+Many records name no place at all (5,512 of 12,840 decisions on 2026-12-29), so that check has no name to compare. The
+meeting's body often does: "Nelson City Council" meetings are linked to Pickens County, and a reader must not be told that
+the county decided. There the body's own name takes the id away (``_another_government``).
 """
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,22 +20,48 @@ from loguru import logger
 from api.routes.meeting_browse import _vouch_places
 
 RECORD_PLACE_SQL = """
-    SELECT jurisdiction_id
+    SELECT jurisdiction_id, state_code
     FROM event_meeting_jurisdiction
     WHERE event_meeting_id = $1 AND jurisdiction_id IS NOT NULL
 """
 
+# "Nelson City Council", "City of Mobile City Council", "Winnebago County Board": whose body it is, and of what kind.
+_BODY_OF_RE = re.compile(
+    r"^(?P<who>.+?)\s+(?P<kind>city|town|village|county|borough|township)\s+(?:council|commission|board|select)", re.IGNORECASE
+)
+# Words of a body's name that name no place ("Regular City Council", "Joint Meeting of the City Council").
+_NO_PLACE = frozenset({
+    "the", "of", "and", "for", "a", "city", "town", "village", "county", "borough", "township", "board", "commission",
+    "council", "committee", "joint", "meeting", "mayor", "regular", "special", "public", "session", "work",
+})
+
+
+def _another_government(body_name: str | None, place_name: str) -> bool:
+    """Whether the body's own name gives another government than the place: another name, or a county for a city."""
+    m = _BODY_OF_RE.match((body_name or "").strip())
+    who = set(re.findall(r"[^\W\d_]+", m["who"].lower())) - _NO_PLACE if m else set()
+    if not m or not who:
+        return False
+    place = place_name.lower()
+    if not who & set(re.findall(r"[^\W\d_]+", place)):
+        return True
+    return m["kind"].lower() in {"city", "county"} and (m["kind"].lower() == "county") != place.endswith((" county", " parish"))
+
 
 async def record_place(
-    conn: Any, event_meeting_id: int | None, *, state_code: str | None, jurisdiction: str | None, city: str | None
-) -> tuple[str | None, str | None]:
-    """(``jurisdiction_id``, the name a follow of it is listed under), or (None, None) when it can't be vouched for."""
+    conn: Any, event_meeting_id: int | None, *, state_code: str | None, jurisdiction: str | None, city: str | None,
+    body_name: str | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """(``jurisdiction_id``, the name a follow of it is listed under, its state), all None when it can't be vouched for.
+
+    The state is the place's own, for a record that gives none: "Mission" alone doesn't say which Mission.
+    """
     if event_meeting_id is None:
-        return None, None
+        return None, None, None
     try:
         rows = await conn.fetch(RECORD_PLACE_SQL, event_meeting_id)
         if not rows:
-            return None, None
+            return None, None, None
         card = SimpleNamespace(
             jurisdiction_id=rows[0]["jurisdiction_id"], jurisdiction_place_name=None,
             state_code=state_code, jurisdiction=jurisdiction, city=city,
@@ -38,5 +69,9 @@ async def record_place(
         await _vouch_places(conn, [card])
     except Exception as err:  # noqa: BLE001 - an extra must never fail the page; unchecked, no id is served
         logger.warning("Town lookup failed for meeting {}: {!r}", event_meeting_id, err)
-        return None, None
-    return card.jurisdiction_id, card.jurisdiction_place_name
+        return None, None, None
+    if card.jurisdiction_id is None:
+        return None, None, None
+    if not (jurisdiction or city) and _another_government(body_name, card.jurisdiction_place_name):
+        return None, None, None
+    return card.jurisdiction_id, card.jurisdiction_place_name, rows[0]["state_code"]

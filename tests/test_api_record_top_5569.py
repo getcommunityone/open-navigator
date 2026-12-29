@@ -36,17 +36,19 @@ LISTED = [
 
 
 class _Conn:
-    def __init__(self, *, linked: str | None = "example_01", clip: float | None = 75.0, clip_error: bool = False):
-        self.linked, self.clip, self.clip_error = linked, clip, clip_error
+    def __init__(self, *, linked: str | None = "example_01", clip: float | None = 75.0, clip_error: bool = False,
+                 record: dict | None = None):
+        self.linked, self.clip, self.clip_error, self.record = linked, clip, clip_error, record or {}
 
     async def fetchrow(self, sql: str, *params: Any):
         if "FROM event_decision" in sql:
-            return DECISION
-        return MEETING if "event_meeting" in sql else None
+            return {**DECISION, **self.record}
+        body = {"body_name": self.record["meeting_name"]} if "meeting_name" in self.record else {}
+        return {**MEETING, **self.record, **body} if "event_meeting" in sql else None
 
     async def fetch(self, sql: str, *params: Any):
         if "event_meeting_jurisdiction" in sql:
-            return [{"jurisdiction_id": self.linked}] if self.linked else []
+            return [{"jurisdiction_id": self.linked, "state_code": "AL"}] if self.linked else []
         if "FROM decision_clip" in sql:
             if self.clip_error:
                 raise RuntimeError("relation decision_clip does not exist")
@@ -128,6 +130,46 @@ def test_a_town_that_fails_the_cards_check_is_left_out(get):
 
 def test_a_meeting_with_no_town_link_has_none(get):
     assert get("/api/meeting/42", _Conn(linked=None))["jurisdiction_id"] is None
+
+
+NAMELESS = {"jurisdiction_name": None, "city": None, "state": None, "state_code": None}
+
+
+def test_a_record_with_no_state_gives_the_towns_own(get):
+    for path in ("/api/decision/d-7", "/api/meeting/42"):
+        body = get(path, _Conn(record=NAMELESS))
+        assert (body["jurisdiction_place_name"], body["state_code"]) == ("Example City", "AL")
+        # With no town there is nothing to take a state from.
+        assert get(path, _Conn(record=NAMELESS, linked=None))["state_code"] is None
+
+
+def test_a_body_that_names_another_government_takes_the_town_away(get):
+    for path in ("/api/decision/d-7", "/api/meeting/42"):
+        body = get(path, _Conn(record={**NAMELESS, "meeting_name": "Otherville City Council"}), vouched="Example County")
+        assert (body["jurisdiction_id"], body["jurisdiction_place_name"], body["state_code"]) == (None, None, None)
+        # A record that names its own place was checked against that name already.
+        kept = get(path, _Conn(record={"meeting_name": "Otherville City Council"}))
+        assert kept["jurisdiction_id"] == "example_01"
+
+
+@pytest.mark.parametrize(
+    ("body", "place", "other"),
+    [
+        ("Otherville City Council", "Example County", True),
+        ("Example County Board of Supervisors", "Example", True),
+        ("Example City Council", "Example County", True),
+        ("Example City Council", "Example", False),
+        ("City of Example City Council", "Example", False),
+        ("Example County Commission", "Example County", False),
+        ("Example Town Council", "Example", False),
+        ("Regular City Council Meeting", "Example", False),
+        ("City Council", "Example", False),
+        ("Planning Commission", "Example", False),
+        (None, "Example", False),
+    ],
+)
+def test_whose_body_it_is(body, place, other):
+    assert rp._another_government(body, place) is other
 
 
 def test_no_clip_or_no_clip_table_is_null(get):

@@ -559,9 +559,10 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                 documents = await conn.fetch(
                     _MEETING_DOCUMENTS_SQL, event_meeting_id
                 )
-                town_id, town_name = await record_place(
+                town_id, town_name, town_state = await record_place(
                     conn, event_meeting_id,
                     state_code=row["state_code"], jurisdiction=row["jurisdiction_name"], city=row.get("city"),
+                    body_name=row["body_name"],
                 )
                 prov_row = None
                 if row["video_id"]:
@@ -610,7 +611,7 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             jurisdiction_name=row["jurisdiction_name"],
             jurisdiction_type=row["jurisdiction_type"],
             state=row["state"],
-            state_code=row["state_code"],
+            state_code=row["state_code"] or town_state,
             meeting_date=_meeting_iso_date(row["meeting_date"]),
             video_id=row["video_id"],
             jurisdiction_id=town_id,
