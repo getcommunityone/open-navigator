@@ -7,6 +7,7 @@ import { fetchPlace } from '../api/places'
 import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
+import { keepsWithAccount, markTownAsked, townAsked, townLabel, townStep } from '../contexts/accountTown'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
@@ -214,7 +215,7 @@ const SIGN_IN_ORDER = ['google', 'facebook', 'github', 'huggingface'] as const
 export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { location: savedLocation } = useLocationContext()
+  const { location: savedLocation, setLocation: saveTown } = useLocationContext()
   const pickPlace = usePlacePick()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [showLoginMenu, setShowLoginMenu] = useState(false)
@@ -320,7 +321,24 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     setShowLoginMenu(false)
     setPickerOpen(true)
   }
-  const closePicker = useCallback(() => setPickerOpen(false), [])
+  // #5514: a person who has just signed in, on an account with no town, is asked for one: to pick it, or to keep the
+  // one this browser already has. The picker opens by itself once per browser, and nothing is saved to the account
+  // until the person answers. "Not now" or Close leaves the header's own "Choose your town".
+  const [welcomePicker, setWelcomePicker] = useState(false)
+  const closePicker = useCallback(() => {
+    setPickerOpen(false)
+    setWelcomePicker(false)
+  }, [])
+  useEffect(() => {
+    if (authLoading) return
+    if (townStep({ signedIn: isAuthenticated, user, saved: savedLocation, asked: townAsked() }) === 'none') return
+    markTownAsked()
+    setShowLoginMenu(false)
+    setWelcomePicker(true)
+    setPickerOpen(true)
+  }, [authLoading, isAuthenticated, user, savedLocation])
+  // The picker closes itself once the account has the town, and stays open with a line when the save fails.
+  const keepTown = () => (savedLocation ? saveTown(savedLocation, { withAccount: true }) : Promise.resolve(true))
   // A story's "What you can do" screen asks the header to open the same "Find your town" picker (#1692).
   useEffect(() => {
     const open = () => {
@@ -705,8 +723,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <LocationPickerDialog
         open={pickerOpen}
         onClose={closePicker}
-        current={placeLabel}
-        onPicked={pickPlace}
+        welcome={welcomePicker}
+        onKeep={keepTown}
+        current={welcomePicker ? townLabel(savedLocation) : placeLabel}
+        // A town looked up in the picker is the person's town, so the account keeps it; so is any pick that answers
+        // the welcome. A saved place opened from the plain picker is a visit: the account's town stays.
+        onPicked={(loc, how) => pickPlace(loc, { withAccount: keepsWithAccount(how, welcomePicker) })}
         thisWeekHref={thisWeekHref(placeState)}
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />

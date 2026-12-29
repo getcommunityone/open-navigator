@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { useAuth } from './AuthContext'
 import { stateNameToCode } from '../utils/stateMapping'
 import { savedPlace } from './savedPlace'
+import { isPlace, placeFromAccount, saveAccountTown } from './accountTown'
+import { tracedFetch } from '../lib/api'
 
 export type LocationGranularity = 'state' | 'county'
 
@@ -21,7 +23,12 @@ export interface LocationData {
 
 interface LocationContextType {
   location: LocationData | null
-  setLocation: (location: LocationData) => void
+  /**
+   * Save the place in this browser. `withAccount` also keeps it with a signed-in person's account (#5514): only for a
+   * pick the person made as their town, never for a place a page set on its own. The answer is false only when the
+   * account was asked to keep it and didn't (refused, or offline); the browser has the place either way.
+   */
+  setLocation: (location: LocationData, opts?: { withAccount?: boolean }) => Promise<boolean>
   clearLocation: () => void
   hasLocation: boolean
 }
@@ -41,7 +48,7 @@ function earlierPlace(): LocationData | null {
 }
 
 export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth()
+  const { user, isAuthenticated, isLoading: authLoading, refreshUser, token } = useAuth()
   const [location, setLocationState] = useState<LocationData | null>(earlierPlace)
 
   // Prefer the most recent manual selection from localStorage. If there is no
@@ -73,26 +80,23 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     
     if (authLoading) return
 
-    if (isAuthenticated && user && user.state && user.city) {
-      const stateCode = stateNameToCode(user.state)
-      
-      const profileLocation = {
-        state: stateCode,
-        county: user.county || '',
-        city: user.city,
-        school_board: user.school_board,
-      }
-      
-      setLocationState(profileLocation)
-    }
+    // The account's town, which may be a county or a state picked on its own (#5514).
+    const fromAccount = isAuthenticated ? placeFromAccount(user) : null
+    if (fromAccount) setLocationState(fromAccount)
   }, [authLoading, isAuthenticated, user])
 
-  const setLocation = (picked: LocationData) => {
+  const setLocation = async (picked: LocationData, opts?: { withAccount?: boolean }): Promise<boolean> => {
     const newLocation = savedPlace(picked)
     setLocationState(newLocation)
     
     // Always save to localStorage (even for authenticated users as a backup)
     localStorage.setItem('user_location', JSON.stringify(newLocation))
+    // #5514: a signed-in person's town is kept with the account, so the site opens on it on any phone or computer.
+    if (!(opts?.withAccount && isAuthenticated)) return true
+    // This tab's own token, so a pick never lands on an account another tab has signed in to since.
+    const saved = await saveAccountTown(newLocation, tracedFetch, token)
+    if (saved) void refreshUser()
+    return saved
   }
 
   const clearLocation = () => {
@@ -100,12 +104,7 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     localStorage.removeItem('user_location')
   }
 
-  const hasLocation =
-    location !== null &&
-    !!location.state &&
-    (!!location.city ||
-      location.granularity === 'state' ||
-      (location.granularity === 'county' && !!location.county))
+  const hasLocation = isPlace(location)
 
   return (
     <LocationContext.Provider value={{ location, setLocation, clearLocation, hasLocation }}>

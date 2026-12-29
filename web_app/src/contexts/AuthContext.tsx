@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { tracedFetch } from '../lib/api';
 import { clearCachedAuthUser, readCachedAuthUser, writeCachedAuthUser } from '../lib/authUserCache';
+import { failedReadSignsOut } from '../lib/authRefresh';
 import { startHeldAnalytics, trackAuthReturn } from '../lib/analytics';
 
 interface User {
@@ -101,7 +102,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, []);
 
-  const fetchUser = async (authToken: string) => {
+  // `refresh` is a re-read after a change (#5514): only a 401 or 403 signs the person out then, never a server
+  // problem or a dropped connection.
+  const fetchUser = async (authToken: string, refresh = false) => {
+    const signOut = () => {
+      localStorage.removeItem('auth_token');
+      clearCachedAuthUser();
+      setToken(null);
+    };
     try {
       const response = await tracedFetch(`${API_URL}/auth/me`, {
         headers: {
@@ -121,16 +129,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         writeCachedAuthUser(authToken, userData);
       } else {
         // Token is invalid
-        console.error('❌ Auth token invalid, status:', response.status);
-        localStorage.removeItem('auth_token');
-        clearCachedAuthUser();
-        setToken(null);
+        console.error('❌ Could not read the account, status:', response.status);
+        if (failedReadSignsOut(response.status, refresh)) signOut();
       }
     } catch (error) {
       console.error('Error fetching user:', error);
-      localStorage.removeItem('auth_token');
-      clearCachedAuthUser();
-      setToken(null);
+      if (failedReadSignsOut(null, refresh)) signOut();
     } finally {
       setIsLoading(false);
     }
@@ -151,7 +155,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const refreshUser = async () => {
     const authToken = token || localStorage.getItem('auth_token');
     if (!authToken) return;
-    await fetchUser(authToken);
+    await fetchUser(authToken, true);
   };
 
   const logout = () => {
