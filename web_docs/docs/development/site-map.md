@@ -462,7 +462,7 @@ Account, newsletters and alerts.
 - ✅ **My account**
   - ✅ Personal information
   - ✅ My locations
-  - 🟡 Saved content: saved places, and meetings pinned in Explore community data
+  - 🟡 Saved content: saved places, and meetings pinned in Maps (the map explorer)
   - ✅ Followed topics
   - ✅ Followed places, leaders, charities and tags *(added)*
   - ✅ Claim your own profile *(added)*: from a person's page
@@ -484,7 +484,7 @@ Account, newsletters and alerts.
   - ✅ Alert delivery: in the weekly email, or daily
   - 🟡 Text alerts *(added)*: built; appears once texting is switched on
   - ✅ Unsubscribe without signing in `/unsubscribe` *(added)*
-- ✅ **Explore community data**
+- ✅ **Maps** (the map explorer)
 - ✅ **Chat and contact** `/chat`
 - ✅ **Documentation** *(added)*
 - ✅ **Account settings** `/settings`
@@ -499,9 +499,11 @@ Account, newsletters and alerts.
 |---|---|---|
 | **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ |
 
-### Explore community data
+### Maps (the map explorer)
 
-Census maps and comparisons.
+Census maps and comparisons, and maps of what local governments talked about. It was named "Explore community
+data" until the Maps tab began to open it
+([#5510](https://github.com/getcommunityone/open-navigator/issues/5510)).
 
 - ✅ **Map view** `/data-explorer/map/us/2024/median_household_income`
   - ✅ Address search *(added)*
@@ -514,9 +516,9 @@ Census maps and comparisons.
   - ✅ Go further *(added)*
 - ✅ **Scorecard** `/data-explorer/scorecard`
 
-#### Filters in Explore community data
+#### Filters in Maps (the map explorer)
 
-**Explore community data**
+**Maps** (the map explorer)
 
 | Filter | Choices | Status |
 |---|---|---|
@@ -708,7 +710,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 | `/opensource` | Open source and contributing | Move to the docs in agile-navigator |
 | `/design-lab` | Design experiments | ✅ Retired; opens the home page |
 | `/nonprofits-hf` | Second nonprofit list | ✅ Opens Nonprofits |
-| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open Explore community data |
+| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open Maps (the map explorer) |
 | `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
 | `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
 | `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |
