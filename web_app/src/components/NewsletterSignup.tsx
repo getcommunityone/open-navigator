@@ -39,13 +39,8 @@ export interface NewsletterSignupProps {
   brief?: boolean
   /** The reader has just pressed a button for this town's email that opens this box: no second Subscribe button to press. */
   asked?: boolean
-  /**
-   * The form is already on the page when it opens, in a narrow box (beside the feed on Home, #5566): it takes no focus, so a
-   * phone's keyboard stays down, and its button goes under the field.
-   */
-  inPage?: boolean
-  /** With `inPage`: the reader has just answered the question before this one, so the field does take the focus. */
-  takeFocus?: boolean
+  /** In a narrow box (beside the feed on Home, #5566): the form's button goes under the field at every width. */
+  stacked?: boolean
 }
 
 type Failure = { response?: { status?: number } }
@@ -219,7 +214,7 @@ function ByEmail(props: NewsletterSignupProps) {
   return <div ref={box}>{open ? <SignupForm {...props} /> : <SubscribeButton placeName={props.placeName} quiet={props.quiet} label={props.buttonLabel} onClick={() => setOpen(true)} />}</div>
 }
 
-function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet = false, inPage = false, takeFocus = !inPage }: NewsletterSignupProps) {
+function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet = false, stacked = false }: NewsletterSignupProps) {
   const id = useId()
   const [email, setEmail] = useState('')
   const [website, setWebsite] = useState('')
@@ -242,8 +237,7 @@ function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet =
       error={send.isError ? signupError(send.error) : null}
       showEditionLink={showEditionLink}
       quiet={quiet}
-      inPage={inPage}
-      takeFocus={takeFocus}
+      stacked={stacked}
       onEmail={setEmail}
       onWebsite={setWebsite}
       onSubmit={submit}
@@ -262,8 +256,7 @@ export interface SignupFormViewProps {
   error: string | null
   showEditionLink: boolean
   quiet: boolean
-  inPage?: boolean
-  takeFocus?: boolean
+  stacked?: boolean
   onEmail: (v: string) => void
   onWebsite: (v: string) => void
   onSubmit: (e: FormEvent) => void
@@ -290,7 +283,7 @@ export function SignupFormView(p: SignupFormViewProps) {
       <label htmlFor={`${p.id}-email`} className="mb-1 block text-sm font-semibold text-gray-800">
         Email address
       </label>
-      <div className={`flex max-w-xl flex-col gap-2 ${p.inPage ? '' : 'sm:flex-row'}`}>
+      <div className={`flex max-w-xl flex-col gap-2 ${p.stacked ? '' : 'sm:flex-row'}`}>
         <input
           id={`${p.id}-email`}
           type="email"
@@ -298,13 +291,13 @@ export function SignupFormView(p: SignupFormViewProps) {
           required
           maxLength={254}
           autoComplete="email"
-          autoFocus={p.takeFocus ?? !p.inPage}
+          autoFocus
           inputMode="email"
           value={p.email}
           onChange={(e) => p.onEmail(e.target.value)}
           aria-invalid={p.error ? true : undefined}
           aria-describedby={`${p.id}-note${p.error ? ` ${p.id}-error` : ''}`}
-          className={`min-h-[44px] w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3 text-base text-gray-900 ${p.inPage ? '' : 'flex-1'}`}
+          className={`min-h-[44px] w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3 text-base text-gray-900 ${p.stacked ? '' : 'flex-1'}`}
         />
         <button type="submit" disabled={p.state === 'sending'} className={`min-h-[44px] rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 ${tone(p.quiet)}`}>
           {p.state === 'sending' ? 'Sending…' : `Get ${NEWSLETTER_NAME} — Free`}

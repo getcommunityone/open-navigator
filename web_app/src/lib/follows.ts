@@ -223,6 +223,8 @@ export function useFollow(
 export interface UseFollowNotify {
   /** The server's setting, or null while unknown (loading, or an error): the switch is then not shown. */
   on: boolean | null
+  /** The setting could not be read, so `on` stays null. */
+  unread: boolean
   busy: boolean
   error: boolean
   set: (on: boolean) => void
@@ -256,11 +258,13 @@ export function useFollowNotify(
       reportNotify(state)
     },
   })
-  // This switch's own click wins (the server's answer); then the page's value (Settings' list, refetched after every
-  // change, so fresher than a cache another page filled); then the reader's follow, read here.
-  const on = m.data ? m.data.on : opts.known !== undefined ? opts.known : (q.data ?? null)
+  // With the page's own value (Settings' list): this switch's own click wins, then that value, which is refetched after every
+  // change and so is fresher than a cache another page filled. Without one: the reader's follow, which holds this switch's
+  // answer and also a later one from `useSubscribeWeekly`, so off and then on again reads as on (#5566).
+  const on = opts.known !== undefined ? (m.data ? m.data.on : opts.known) : (q.data ?? null)
   return {
     on,
+    unread: on === null && q.isError,
     busy: m.isPending,
     error: m.isError,
     set: (next: boolean) => {
