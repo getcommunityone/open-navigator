@@ -48,6 +48,9 @@ header and scroll away with the page, as in all three prototypes. The footer kee
   1440×600, 768×1024, 390×844, 390×667 and 320×568; signed in (a stand-in account) at 1440×900, 390×844, 390×667 and
   320×568.
 - Reels and About show no strip, and their header is 100 to 102 px tall.
+- GitHub's accessibility check failed on the first push: the strip sat outside any labelled part of the page (axe
+  `region`, moderate). It is now a section labelled "Who runs this site". Run again on the local site with real data,
+  the check no longer reports the strip.
 
 Pictures: `pull_requests/assets/5519/`.
 
@@ -58,6 +61,12 @@ A real phone, Safari, Firefox, a screen reader.
 ## Blocking
 
 None.
+
+## Found, not caused here
+
+- With real data, the same check reports six meeting cards on Home (`label-content-name-mismatch`, serious): a card's
+  spoken name leaves out words shown on it. GitHub's check uses stand-in data and doesn't see it. It goes in the issue
+  for the Home rebuild, which redraws those cards.
 
 ## Nits
 

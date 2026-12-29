@@ -26,7 +26,7 @@ describe('the nonprofit line under the header (#5516)', () => {
   })
 
   it('is a pale strip with dark teal words, and the link is a 44 px target', () => {
-    const strip = /<div data-testid="mission-strip" class="([^"]*)"/.exec(html)![1]
+    const strip = /<section aria-label="Who runs this site" data-testid="mission-strip" class="([^"]*)"/.exec(html)![1]
     expect(strip).toContain('bg-[#f0fdfa]')
     expect(strip).toContain('text-[#115e59]')
     const link = /<a[^>]*class="([^"]*)"[^>]*>Our mission/.exec(html)![1]
