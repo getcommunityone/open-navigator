@@ -113,7 +113,9 @@ const BODY = /\b(?:council|commission|board|committee|authority|court|trustees|s
  * named beside it, so it isn't said twice.
  */
 export function bodyName(m: Pick<MeetingCard, 'title' | 'body_type_label'>, place: string): string | null {
-  const name = plainMeetingTitle(m.title).replace(/\s+(?:(?:regular|special|called|work)\s+)?(?:meeting|session)$/i, '')
+  const name = plainMeetingTitle(m.title)
+    .replace(/\s+(?:(?:regular|special|called|work)\s+)?(?:meeting|session)$/i, '')
+    .replace(/[\s,:;|(–-]+$/, '')
   if (!BODY.test(name) || /\d/.test(name) || name.length > 60) return m.body_type_label || null
   const town = place.replace(/, [A-Z]{2}$/, '').toLowerCase()
   const lead = [`city of ${town} `, `town of ${town} `, `${town} `].find((l) => name.toLowerCase().startsWith(l))
@@ -141,9 +143,15 @@ export function meetingPost(m: MeetingCard): FeedPost {
   const startSeconds = lead?.start_seconds || startOf(m.jump_url)
   const url = meetingHref(m) ?? null
   const excerpt = !analyzed && !light ? clean(m.evidence) || null : null
-  const place = placeName(m.city || m.jurisdiction, m.state_code)
-  const body = bodyName(m, place)
-  const headline = clean(lead?.decision_headline)
+  // The place table's own name first: it is the one the link opens, and a recording's channel can leave the town out.
+  const place = placeName((m.jurisdiction_id && m.jurisdiction_place_name) || m.city || m.jurisdiction, m.state_code)
+  const named = bodyName(m, place)
+  const said = clean(lead?.decision_headline)
+  const headline = said
+    ? plainHeadline(said, lead?.decision_statement)
+    : (light ? clean(m.headline_title) : '') || plainMeetingTitle(m.title) || named || m.record_label || 'Public meeting'
+  // A meeting with no decision can be headed by its board's name, which isn't said twice.
+  const body = named === headline ? null : named
   const summary = analyzed ? clean(m.meeting_summary) || clean(m.headline_summary) : light ? clean(m.headline_summary) : ''
   return {
     key: url ?? `meeting-${m.meeting_id ?? m.platform_meeting_id ?? m.video_id}`,
@@ -152,7 +160,7 @@ export function meetingPost(m: MeetingCard): FeedPost {
     placeUrl: m.jurisdiction_id ? townPath(m.jurisdiction_id) : null,
     body,
     topic: lead?.topic_label || null,
-    headline: headline ? plainHeadline(headline, lead?.decision_statement) : (light ? clean(m.headline_title) : '') || plainMeetingTitle(m.title) || body || m.record_label || 'Public meeting',
+    headline,
     sentence: clean(lead?.decision_statement) || summary || null,
     excerpt,
     excerptLabel: excerpt ? m.evidence_label || null : null,

@@ -78,9 +78,22 @@ describe('feed posts', () => {
     expect(meetingPost({ ...meeting, jurisdiction_id: null, jurisdiction_place_name: 'Testville' })).toMatchObject({ placeId: null, townName: null })
     // An id with no place name behind it is not followed either: the button could not say what it follows.
     expect(meetingPost({ ...meeting, jurisdiction_id: 'testville_0100001' })).toMatchObject({ placeId: null, townName: null })
-    // The button names the place followed, not the card's wording.
-    const other = meetingPost({ ...meeting, city: 'South Testville', jurisdiction_id: 'testville_0100001', jurisdiction_place_name: 'Testville' })
-    expect(other).toMatchObject({ place: 'South Testville, AL', townName: 'Testville' })
+  })
+
+  it('names the place its link opens, in the place table’s words (#5566)', () => {
+    // A recording's channel wrote "municipal", or no town at all: the card once said "municipal, AL", or only "AL".
+    for (const city of ['municipal', '', 'South Testville']) {
+      const p = meetingPost({ ...meeting, city, jurisdiction_id: 'testville_0100001', jurisdiction_place_name: 'Testville city' })
+      expect(p).toMatchObject({ place: 'Testville, AL', placeUrl: '/jurisdiction/testville_0100001', townName: 'Testville' })
+    }
+    // Without a place the API vouches for, the record's own words stand.
+    expect(meetingPost({ ...meeting, city: 'Othertown', jurisdiction_id: null })).toMatchObject({ place: 'Othertown, AL', placeUrl: null })
+  })
+
+  it('says the public body once, without the title’s punctuation (#5566)', () => {
+    expect(bodyName({ title: '12.22.26 City Council - Regular Meeting', body_type_label: 'City council' }, 'Testville, AL')).toBe('City Council')
+    const p = meetingPost({ ...meeting, title: 'Drainage Board', lead_decision: null, body_type_label: 'Board' })
+    expect(p).toMatchObject({ headline: 'Drainage Board', body: null })
   })
 
   it('lists a followed topic’s meeting only with the passage that matched', () => {

@@ -10,31 +10,40 @@ const WHOLE_WITHOUT_FORM =
 
 const letters = (w: string) => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')
 
-/** Lower-cases a word only when the record's own sentence uses it in lower case, and never inside a run of names. */
+const CAPITALIZED = /^[A-Z][a-z]+(?:-[A-Za-z]+)*$/
+
+/**
+ * Lower-cases a word only when the record's own sentence uses it in lower case, and never inside a run of names. When the
+ * sentence can't tell whether the word after a lowered one is a name ("Skate Park Repairs Underway"), the title stays as
+ * recorded: half of each reads worse than either.
+ */
 function sentenceCase(title: string, statement: string): string {
-  const lower = (statement.match(/\b[a-z][a-z-]*/g) ?? []).map((w) => w.slice(0, 6))
-  const ordinary = new Set(lower)
+  const stem = (w: string) => w.toLowerCase().slice(0, 6)
+  const ordinary = new Set((statement.match(/\b[a-z][a-z-]*/g) ?? []).map(stem))
+  // A capital in the middle of a sentence is a name; the one a sentence opens with isn't.
+  const names = new Set([...statement.matchAll(/[a-z,;]\s+([A-Z][A-Za-z-]*)/g)].map((m) => stem(m[1]!)))
   let afterName = false
-  return title
-    .split(/\s+/)
-    .map((word, i) => {
-      const w = letters(word)
-      if (!/^[A-Z][a-z]+(?:-[A-Za-z]+)*$/.test(w)) {
-        afterName = /[A-Z]/.test(w) // an acronym or "DeKalb" starts a name; a lower-case word ends one
-        return word
-      }
-      const isOrdinary = ordinary.has(w.toLowerCase().slice(0, 6))
-      if (i === 0) {
-        afterName = !isOrdinary
-        return word
-      }
-      if (afterName || !isOrdinary) {
-        afterName = true
-        return word
-      }
-      return word.toLowerCase()
-    })
-    .join(' ')
+  let lowered = false
+  const out: string[] = []
+  for (const [i, word] of title.split(/\s+/).entries()) {
+    const w = letters(word)
+    if (!CAPITALIZED.test(w)) {
+      afterName = /[A-Z]/.test(w) // an acronym or "DeKalb" starts a name; a lower-case word ends one
+      lowered = false
+      out.push(word)
+      continue
+    }
+    const isOrdinary = ordinary.has(stem(w))
+    if (i > 0 && !afterName && isOrdinary) {
+      lowered = true
+      out.push(word.toLowerCase())
+      continue
+    }
+    if (lowered && !isOrdinary && !names.has(stem(w))) return title
+    afterName = i > 0 || !isOrdinary
+    out.push(word)
+  }
+  return out.join(' ')
 }
 
 export function plainDecisionTitle(headline: string, statement?: string | null): string {
