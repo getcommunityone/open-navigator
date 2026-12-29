@@ -1436,7 +1436,7 @@ story. A topic story is counted by state, so its news is the state's or the nati
 block says "No local-government news found for `<scope>` yet." On a phone the block waits behind "More on this screen"
 (`data-fit-extra`) so the figure keeps the room.
 
-Only headlines are held, and a headline is served only when all three tests pass:
+Only headlines are held, and a headline is served only when all four tests pass:
 
 1. **Jev's headline screen says a local government body acted** (`is_local_government_action`).
 2. **The headline contains a word of its topic** (`curated_topics.keywords`, a whole word or phrase, any case). That word
@@ -1455,13 +1455,16 @@ Only headlines are held, and a headline is served only when all three tests pass
    - the headline is **mostly capital letters**;
    - the topic is about **schools** (slug has school, education or student): no headline is served;
    - the link is not `http(s)`.
+4. **The publisher is not on the excluded list** (#5603, seed `news_excluded_source`). Two kinds of website are never served as
+   news: hate sites (`hate`), and the outlets of groups that argue for one side of a question we cover, both sides alike
+   (`advocacy`). See [Websites we never show as news](../development/news-paste-refresh.md#websites-we-never-show-as-news).
 
 The gate is conservative and errs toward withholding: a place that is also a first name ("Fort Wayne", "Tyler") withholds its headline. It
 does not look for bare surnames. A headline with a surname and no other cue ("Smith opposes the rezoning") can pass; the
 Jev screen and the incident words make that low risk. A name not in the first-name list and with no incident word
 can pass too.
 
-Tests 1 to 3 run in the `news_story` mart (macro `news_gate`, one row per news item and topic, served as `public.news_story`),
+Tests 1 to 4 run in the `news_story` mart (macro `news_gate` for test 3, one row per news item and topic, served as `public.news_story`),
 so a headline that fails never reaches the published table. `GET /api/news` runs the same rules again with the
 place's own officials (`core_lib.privacy.news_gate`, plus `NameRedactor`) as a second layer. Known answers (a Title Case
 and an ALL-CAPS name, a surname with "arrested", an unlisted given name with an incident word, a hyphenated name, initials, a

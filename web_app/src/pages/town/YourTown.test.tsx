@@ -1,4 +1,4 @@
-// /your-town asks which town with the ZIP or city box itself (release review v1.0.0-rc.1, 2026-12-18). Test places only.
+// /your-town asks which town with one box (#5601; what the box does is in utils/findYourTown.test.ts). Test places only.
 // #4565: /money-and-talk with no town names what it shows; the links into it promise only what the page does.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,11 +7,15 @@ import { describe, expect, it, vi } from 'vitest'
 import flyoutsSource from '../../data/homeQuickNavFlyouts.tsx?raw'
 import exploreSource from '../../data/exploreActionPhases.ts?raw'
 import appSource from '../../App.tsx?raw'
+import finderSource from '../../components/place/FindTown.tsx?raw'
+import lookSource from '../../utils/findYourTown.ts?raw'
+import footerSource from '../../components/footerLinks.ts?raw'
 
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: vi.fn() }) }))
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 
-import YourTown, { yourTownDestination } from './YourTown'
+import { LOCATION_USE, LOOKING_KEEPS_NOTHING } from '../../components/place/FindTown'
+import YourTown, { chosenTownPath, yourTownDestination } from './YourTown'
 
 function draw(at: string, seed?: [unknown[], unknown], el: JSX.Element = <YourTown />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
@@ -23,19 +27,57 @@ function draw(at: string, seed?: [unknown[], unknown], el: JSX.Element = <YourTo
   )
 }
 
-describe('Pick your town', () => {
-  it('has the find box itself, not a button that opens another one, and still links to every place', () => {
-    const html = draw('/your-town')
-    expect(html).toContain('data-testid="pick-your-town"')
-    expect(html).toContain('Pick your town')
-    expect(html).toMatch(/<input[^>]*>/)
-    expect(html).toMatch(/type="submit"[^>]*>Find your town</)
-    expect(html).toContain('href="/jurisdictions"')
+describe('Find your town (#5601)', () => {
+  const html = draw('/your-town')
+  it('is one box for a city, a county or a ZIP, with Use my location beside it', () => {
+    expect(html).toMatch(/<h1[^>]*>Find your town<\/h1>/)
+    expect(html).toContain('no account needed')
+    expect(html.match(/<input/g)).toHaveLength(1)
+    expect(html).toMatch(/<input[^>]*role="combobox"[^>]*aria-label="City, county or ZIP code"[^>]*data-testid="find-town-input"/)
+    expect(html).toMatch(/<button type="button"[^>]*data-testid="find-town-location"/)
+    expect(html).toContain('Use my location</button>')
+  })
+  it('says that looking follows nothing and turns on no email, and where the location goes', () => {
+    expect(html).toContain(LOOKING_KEEPS_NOTHING)
+    expect(html).toContain(LOCATION_USE)
+  })
+  it('asks for no email and no street address', () => {
+    expect(html).not.toMatch(/type="email"|autocomplete="(email|street-address|postal-code)"/i)
+    expect(html.split(/<[^>]*>/).join('')).not.toMatch(/street|your address/i)
+  })
+  it('is tall enough to press on a phone', () => {
+    for (const control of html.match(/<(input|button)[^>]*>/g) ?? []) expect(control).toMatch(/min-h-\[4[48]px\]/)
+  })
+  it('moves on to Use my location with Tab: the list closes first, so focus is never lost in it', () => {
+    expect(finderSource).toMatch(/e\.key === 'Escape' \|\| e\.key === 'Tab'\) return setOpen\(false\)/)
+    expect(html.indexOf('find-town-input')).toBeLessThan(html.indexOf('find-town-location'))
+  })
+  it('keeps nothing: the page never sets the reader’s town, follows one or writes to the browser', () => {
+    for (const src of [finderSource, lookSource]) {
+      expect(src).not.toMatch(/usePlacePick|useSavedTown|setLocation|addRecent|localStorage|sessionStorage|useFollow|newsletter|\btrack\(/)
+    }
   })
   it('says when we have no page for a place, and keeps the box', () => {
-    const html = draw('/your-town?state=AL&city=Nowhere', [['place', 'by-name', 'AL', 'Nowhere'], null])
-    expect(html).toContain('We don&#x27;t have a page for Nowhere, AL yet.')
-    expect(html).toMatch(/<input[^>]*>/)
+    const out = draw('/your-town?state=AL&city=Nowhere', [['place', 'by-name', 'AL', 'Nowhere'], null])
+    expect(out).toContain('We don&#x27;t have a page for Nowhere, AL yet.')
+    expect(out).toMatch(/<h1[^>]*>Find your town<\/h1>/)
+    expect(out).toMatch(/<input[^>]*>/)
+  })
+  it('leaves every place one press away, in the footer', () => {
+    expect(footerSource).toContain("'/jurisdictions'")
+  })
+})
+
+describe('where a chosen town opens', () => {
+  it('is its own page, or the tab the reader came for', () => {
+    expect(chosenTownPath('/jurisdiction/testville_01', undefined, null)).toBe('/jurisdiction/testville_01')
+    expect(chosenTownPath('/jurisdiction/testville_01', 'government', null)).toBe('/jurisdiction/testville_01/government')
+    expect(chosenTownPath('/jurisdiction/testville_01', undefined, 'weekly')).toBe('/this-week/testville_01')
+  })
+  it('keeps the tab on the way through this page, and leaves the list of places alone', () => {
+    expect(chosenTownPath('/your-town?state=AL&city=Testville', 'government', null)).toBe('/your-town?state=AL&city=Testville&tab=government')
+    expect(chosenTownPath('/your-town?state=AL&city=Testville', undefined, null)).toBe('/your-town?state=AL&city=Testville')
+    expect(chosenTownPath('/jurisdictions?state=AL', 'government', null)).toBe('/jurisdictions?state=AL')
   })
 })
 
@@ -49,19 +91,15 @@ describe('YourTown asks for a town (#4565)', () => {
         ask={{ title: 'Money and talk', line: "Pick your town to see each subject's share of its spending." }}
       />,
     )
-    expect(out).toContain('data-testid="pick-your-town"')
+    expect(out).toContain('data-testid="find-town"')
     expect(out).toMatch(/<h1[^>]*>Money and talk<\/h1>/)
     expect(out).toContain('share of its spending')
-    expect(out).not.toContain('Pick your town</h1>')
+    expect(out).not.toContain('Find your town</h1>')
   })
 
   it('passes that ask on the /money-and-talk route', () => {
     expect(appSource).toMatch(/path="money-and-talk"[^\n]*ask=\{MONEY_AND_TALK_ASK\}/)
     expect(appSource).toContain("title: 'Money and talk'")
-  })
-
-  it('still says Pick your town on /your-town', () => {
-    expect(draw('/your-town')).toMatch(/<h1[^>]*>Pick your town<\/h1>/)
   })
 
   it('links into it without promising a budget watch or rhetoric checks (#4493)', () => {

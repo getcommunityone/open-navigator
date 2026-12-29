@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from urllib.parse import urlsplit
 
 from core_lib.privacy.given_names import given_names
 from core_lib.privacy.names import _default_public_figures
@@ -29,6 +30,37 @@ ORDINARY_WORDS: frozenset[str] = frozenset(
 # phrases, lower-case letters and spaces. Only the words inside a matched phrase are excused: the same word elsewhere in
 # the headline ("Rural King manager John King") still counts as a name.
 NON_PERSON_PHRASES: frozenset[str] = frozenset(["benjamin barnes ymca", "rural king"])
+
+# Websites whose stories are never served as news (#5603), host -> publisher name (seed news_excluded_source, which says why
+# for each). Two kinds only: hate sites (AGENTS.md, "Content safety"), and the outlets of groups that argue for one side of a
+# question we cover, both sides alike (AGENTS.md, "Nonprofit and neutral"). A newspaper is never here for its opinions.
+EXCLUDED_SOURCES: dict[str, str] = {
+    "amren.com": "American Renaissance",
+    "counter-currents.com": "Counter-Currents",
+    "dailystormer.com": "The Daily Stormer",
+    "dailystormer.in": "The Daily Stormer",
+    "dailystormer.name": "The Daily Stormer",
+    "ihr.org": "Institute for Historical Review",
+    "nationalvanguard.org": "National Vanguard",
+    "patriotfront.us": "Patriot Front",
+    "stormfront.org": "Stormfront",
+    "theoccidentalobserver.net": "The Occidental Observer",
+    "vdare.com": "VDARE",
+    "americanfluoridationsociety.org": "American Fluoridation Society",
+    "fluoridealert.org": "Fluoride Action Network",
+    "ilikemyteeth.org": "Campaign for Dental Health",
+    "childrenshealthdefense.org": "Children's Health Defense",
+    "ammoland.com": "AmmoLand Shooting Sports News",
+    "americas1stfreedom.org": "America's 1st Freedom",
+    "bearingarms.com": "Bearing Arms",
+    "gunowners.org": "Gun Owners of America",
+    "nraila.org": "NRA-ILA",
+    "bradyunited.org": "Brady United",
+    "everytown.org": "Everytown for Gun Safety",
+    "everytownresearch.org": "Everytown Research & Policy",
+    "giffords.org": "Giffords",
+    "momsdemandaction.org": "Moms Demand Action",
+}
 
 _NON_PERSON_RE = re.compile(r"\b(" + "|".join(sorted(NON_PERSON_PHRASES)) + r")\b")
 _TERM_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS)) + r")\b", re.IGNORECASE)
@@ -139,3 +171,23 @@ def headline_withheld(
     if names_unexplained(title, official_keys, public_figures, state_code, place_names):
         return "name"
     return None
+
+
+def _source_key(name: str) -> str:
+    """Letters and digits only, lower-case, a leading "the" and "www." dropped: how two spellings of a publisher compare."""
+    return re.sub(r"[^a-z0-9]+", "", re.sub(r"^(?:the\s+|www\.)", "", name.strip().lower()))
+
+
+_EXCLUDED_NAME_KEYS = frozenset(_source_key(n) for pair in EXCLUDED_SOURCES.items() for n in pair)
+
+
+def is_excluded_source(url: str | None, publisher: str | None = None) -> bool:
+    """True when a story comes from a site in ``EXCLUDED_SOURCES`` or one of its subdomains. A pasted story links to a search
+    for its headline, so the publisher's name (or its host, as the GDELT feed writes it) is checked as well."""
+    try:
+        host = (urlsplit((url or "").strip()).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return True  # not a readable address: nothing we can link to
+    if any(host == h or host.endswith("." + h) for h in EXCLUDED_SOURCES):
+        return True
+    return bool(publisher) and _source_key(publisher) in _EXCLUDED_NAME_KEYS

@@ -23,6 +23,46 @@ export function stillMatching(towns: PanelOption[] | undefined, typed: string): 
   return (towns ?? []).filter((t) => t.label.toLowerCase().startsWith(words))
 }
 
+/** What is typed, once the reader pauses, so a word is asked about once. */
+export function usePaused(query: string): string {
+  const [paused, setPaused] = useState(query)
+  useEffect(() => {
+    const timer = setTimeout(() => setPaused(query), WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [query])
+  return paused
+}
+
+/** The cache key of one town question, so a box that asks again on Enter doesn't ask the server twice. */
+export const townsKey = (typed: string) => ['search-towns', typed.trim().toLowerCase()]
+
+/**
+ * The towns offered for what is typed (#5568): one source for the header's box, the search page's and Find your town
+ * (#5601). Towns are looked for everywhere, whatever place the reader is in: typing a town's name is how they get to it.
+ */
+export function useTownOffers(query: string, paused: string, on: boolean) {
+  const asked = on && mayNameTown(paused)
+  const towns = useQuery<PanelOption[]>({
+    queryKey: townsKey(paused),
+    queryFn: () => fetchTowns(paused),
+    enabled: asked,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  })
+  const ready = query === paused && !towns.isPlaceholderData
+  const offered = useMemo(
+    () => (query.trim().length < 2 || !asked ? undefined : ready ? towns.data : stillMatching(towns.data, query)),
+    [asked, ready, towns.data, query],
+  )
+  return {
+    offered,
+    looking: asked && towns.isFetching,
+    /** The answer for exactly these words has come, and it names no town. */
+    none: asked && ready && towns.isSuccess && towns.data.length === 0,
+    failed: asked && ready && towns.isError,
+  }
+}
+
 export function useSearchSuggestions({ query, open, scope, recent, fullText = false, types }: {
   query: string
   open: boolean
@@ -34,11 +74,7 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
 }) {
   const onlyTowns = types?.length === 1 && types[0] === 'jurisdictions'
   const { stateCode, city, countyFips } = scope
-  const [debounced, setDebounced] = useState(query)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query), WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [query])
+  const debounced = usePaused(query)
 
   const preview = useQuery<{ results: Record<string, PanelResult[] | undefined> }>({
     queryKey: ['search-preview', debounced, stateCode, city, countyFips, fullText, types?.join(',')],
@@ -60,15 +96,7 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
     enabled: open && debounced.trim().length >= 2 && !onlyTowns,
     staleTime: 5000,
   })
-  // Towns are looked for everywhere, whatever place the reader is in: typing a town's name is how they get to it (#5568).
-  const townsAsked = open && (!types || onlyTowns) && mayNameTown(debounced)
-  const towns = useQuery<PanelOption[]>({
-    queryKey: ['search-towns', debounced.trim().toLowerCase()],
-    queryFn: () => fetchTowns(debounced),
-    enabled: townsAsked,
-    staleTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
-  })
+  const { offered, looking } = useTownOffers(query, debounced, open && (!types || onlyTowns))
   const all = useQuery<PanelQuestion[]>({
     queryKey: ['search-start-questions'],
     queryFn: async () => (await api.get('/policy-question/')).data,
@@ -91,12 +119,7 @@ export function useSearchSuggestions({ query, open, scope, recent, fullText = fa
   })
 
   const typing = query.trim().length >= 2
-  const loading = typing && (query !== debounced || preview.isFetching || (townsAsked && towns.isFetching))
-  const townsReady = query === debounced && !towns.isPlaceholderData
-  const offered = useMemo(
-    () => (!typing || !townsAsked ? undefined : townsReady ? towns.data : stillMatching(towns.data, query)),
-    [typing, townsAsked, townsReady, towns.data, query],
-  )
+  const loading = typing && (query !== debounced || preview.isFetching || looking)
   const results = query !== debounced || preview.isFetching ? undefined : preview.data?.results
   const top = stateCode ? (inState.data ?? []) : all.data
   const where = stateCode ? expandStateName(stateCode) || stateCode : 'National'
