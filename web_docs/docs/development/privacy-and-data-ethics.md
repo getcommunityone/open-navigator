@@ -134,8 +134,8 @@ order:
      Power, River, Store, Street, Towers and Way. A resident listed with no sign at all ("Speakers: Ann Doe, Mary Lane") stays in
      full: here we can't tell her from a street.
 
-A few pairs that are real towns, halls or laws ("Perry Hall", "Hope Mills", "Taylor Law"; `_PLACES_LIKE_PEOPLE`) are kept when
-there is no sign, and the names of a few people everyone knows ("Rosa Parks"; `_KNOWN_NAMES`) are always kept. A town whose name
+A few pairs that are real towns, halls, laws or a company ("Perry Hall", "Hope Mills", "Taylor Law", "JD Powers";
+`_PLACES_LIKE_PEOPLE`) are kept when there is no sign, and the names of a few people everyone knows ("Rosa Parks"; `_KNOWN_NAMES`) are always kept. A town whose name
 reads as a person's is shortened when it does what a person does ("Moses Lake asked"), unless the words before it say it is a town.
 
 In a school board's text such a name is masked with no sign either, for both groups, because it may be a student's. A sign of a

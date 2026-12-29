@@ -329,12 +329,12 @@ _BETTER_KNOWN_AS_PLACES = frozenset(
 _ENDS_A_TOWNS_NAME = frozenset("lake mill park point river".split())
 _TO_A_PLACE = frozenset("adjacent close moved moving next relocated relocating renamed renaming".split())
 _STARTS_A_TOWNS_NAME = frozenset("beach crystal diamond ocean rocky".split())
-# Real towns, laws and halls whose name reads as a person's. A sign of a person still wins: "Perry Hall objected".
+# Real towns, laws, halls and a company whose name reads as a person's. A sign of a person still wins: "Perry Hall objected".
 _PLACES_LIKE_PEOPLE = frozenset(
     pair.strip()
     for pair in """
-    barrett law, brady law, charlotte hall, clark mills, clay banks, colton hall, hope mills, jackson mills, laurel fields,
-    lincoln day, london mills, may day, milton mills, perry hall, red banks, taft law, taft mills, taylor law,
+    barrett law, brady law, charlotte hall, clark mills, clay banks, colton hall, hope mills, jackson mills, jd powers,
+    laurel fields, lincoln day, london mills, may day, milton mills, perry hall, red banks, taft law, taft mills, taylor law,
     tracy towers, warner parks, weston mills, wilson mills
     """.replace("\n", " ").split(",")
 )
@@ -348,6 +348,9 @@ _STARTS_A_KNOWN_NAME = frozenset(name.split()[0] for name in _KNOWN_NAMES)
 _NEXT_PERSON = frozenset(["next", *COURTESY_TITLES])
 # After "Mr. Good" or "my name is susan long" in captions, these carry on a phrase that isn't a name.
 _RUNS_ON = frozenset("afternoon ago back bit day down evening morning more night off out over term time too up while".split())
+# In captions, right before the verb: "we miss long lines", and not "thank you miss hall". Not "I" or "to": there it is nearly always
+# the title ("aye miss little", heard as "I", and "congratulations to miss long").
+_BEFORE_THE_VERB_MISS = frozenset("do just might never not really they we who will would you".split())
 _BEFORE_A_MONTH = frozenset("during each early every in last late mid next since the this through thru until".split())
 # Pairs that look like a person and are not: real towns whose first word is a first name (from ``public.jurisdictions``), a few
 # neighborhoods, companies, a style of building, a talk. Whole pairs only, never an ending: "Mary Falls" and "John Hills" are
@@ -1284,10 +1287,13 @@ class NameRedactor:
         ends = not after or after.low in STOPWORDS | _ONLY_A_PERSON | _NEXT_PERSON
         if title.text == "MS" and plain[title.end:title.end + 1] != "." and low in _MIXED_SURNAMES | {"power", "river", "rivers"}:
             return False  # Mississippi's law, a "MS Day" for multiple sclerosis
-        if not _is_cap(toks[i].text):  # "we miss long lines", "mr hall asked"
-            if low in _SURNAMES_MOSTLY_PEOPLE:
-                return short != "miss"
-            return short in ("mr", "mrs", "ms", "mister") and ends
+        if not _is_cap(toks[i].text):  # "mr hall asked", "thank you miss hall"
+            said = [t.low for t in toks[max(i - 3, 0):i - 1]]
+            if short == "miss" and (
+                low in _HARDLY_A_SURNAME or (said and said[-1] in _BEFORE_THE_VERB_MISS and said != ["thank", "you"])
+            ):
+                return False  # "to miss court", "we miss long lines"
+            return low in _SURNAMES_MOSTLY_PEOPLE or (short in ("miss", "mr", "mrs", "ms", "mister") and ends)
         if short == "doctor" and low == "day":
             return False
         if short == "dr" and low in _SURNAMES_MOSTLY_PLACES and i > 1 and not plain[toks[i - 2].end:title.start].strip():
@@ -1335,8 +1341,9 @@ class NameRedactor:
             if cue < _CUED and first.low in _BETTER_KNOWN_AS_PLACES:
                 return False
             return spoken and not _is_cap(first.text) and self._spoken_surname(plain, toks, b, low, middle)
-        if last.text.isupper() != first.text.isupper():
-            return False  # "ADA Day", "JD Powers"
+        initials = len(first.text) == 2 and first.text.isupper() and "j" in first.low  # "AJ Hall", "TJ Lane"
+        if last.text.isupper() != first.text.isupper() and not initials:
+            return False  # "ADA Day"
         named_for = bool(middle) and not _MIDDLE_NAMES.issuperset(middle)
         if (
             (named_for and (low in ("day", "law") or title in ("coach", "dr") or (title == "miss" and any(map(is_ordinary, middle)))))
@@ -1516,8 +1523,10 @@ class NameRedactor:
         if joined < 0 or not _is_cap(toks[joined].text) or plain[toks[joined].end:toks[joined + 1].start].strip(" ,&/"):
             return False
         other = toks[joined]
-        if low in _SURNAMES_MOSTLY_PLACES and other.low not in _WORD_SURNAMES and re.fullmatch(STREET_SUFFIX, other.low):
-            return True  # "Mount Ida Road and Marie Street", and not "Quenby Homes LLC and Susan Lane"
+        if low in _SURNAMES_MOSTLY_PLACES and re.fullmatch(STREET_SUFFIX, other.low) and (
+            other.low not in _WORD_SURNAMES or "street" in (low, other.low)
+        ):
+            return True  # "Mount Ida Road and Marie Street", "Allen Street and Dale Lane", and not "Emily Lane and Susan Church"
         if other.low == low and joined and _is_cap(toks[joined - 1].text):
             return low in _SURNAMES_MOSTLY_PLACES or self._place_sign(plain, toks, joined - 1, joined, low, alone=True)
         if low != "parks" and not (low in _SEVERAL_PLACES and toks[a].low in _BETTER_KNOWN_AS_PLACES):

@@ -125,6 +125,13 @@ def test_a_surname_that_is_mostly_a_places_stays_with_no_sign(last: str) -> None
         # Captions
         ("my name is susan long i live here", "my name is Susan L. i live here"),
         ("my name is susan ann lane and i live here", "my name is Susan L. and i live here"),
+        ("thank you miss hall for coming", "thank you miss H. for coming"),
+        ("miss lane are you with us", "miss L. are you with us"),
+        ("congratulations to miss long and her team", "congratulations to miss L. and her team"),
+        # Two initials for a first name
+        ("AJ Hall spoke against the item.", "AJ H. spoke against the item."),
+        ("My name is TJ Lane.", "My name is TJ L."),
+        ("TJ Banks, a resident, asked about parking.", "TJ B., a resident, asked about parking."),
     ],
 )
 def test_a_person_is_shortened_in_every_shape(text: str, want: str) -> None:
@@ -313,6 +320,7 @@ def test_days_and_laws_stay(text: str) -> None:
         renovation of Little John Park at the river
         Sean Q. of Cleveland Metro Parks said the bridge is closed.
         Discover Marietta Parks
+        JD Powers awards
         Residents of Crystal Beach spoke.
         Allen Park asked the county for funding.
         Austin Parks staff presented the plan.
@@ -379,6 +387,10 @@ def test_people_known_to_everyone_and_what_is_named_for_them_stay(text: str) -> 
         doctor good evening supervisor
         thank you mr. parks and recreation is next
         we miss long lines
+        you really miss good food
+        we do miss way too many spots
+        They locate defendants who miss court.
+        It is costly to miss court.
         """
     ),
 )
@@ -420,6 +432,7 @@ def test_a_school_board_masks_such_a_name(last: str) -> None:
         ("Student Hunter Banks won the spelling bee.", "Student [name] won the spelling bee."),
         ("Emily Quenby Hall won the spelling bee.", "[name] won the spelling bee."),
         ("My name is June Hall and I'm in fifth grade.", "My name is [name] and I'm in fifth grade."),
+        ("AJ Hall won the spelling bee.", "[name] won the spelling bee."),
         ("An award for Emily Park", "An award for [name]"),
     ],
 )
@@ -433,6 +446,8 @@ def test_a_student_is_masked_in_every_shape(text: str, want: str) -> None:
         """
         Repairs at Emily Park approved
         Between Oak Street and Curtis Street.
+        The bus stops at Allen Street and Dale Lane.
+        The bus stops at Dale Lane and Allen Street.
         New playground for Kennedy Park.
         Franklin Street campus will close.
         Donation from Bethany Church accepted
