@@ -181,7 +181,8 @@ back to page 1.
 Since 28 December 2026 ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)) home has one box, the
 search box in the band at the top, and it takes a ZIP: a ZIP typed there is looked up by the rules below, and other words
 are searched. The box that asks only for a ZIP (`web_app/src/components/home/FindMyTown.tsx`, rules in
-`web_app/src/utils/findMyTown.ts`) is on **My Town** (`/your-town`) and on the not-found page. "Don't know your ZIP? Search by city or
+`web_app/src/utils/findMyTown.ts`) is on **My Town** (`/your-town`) and on the not-found page. On `/your-town` an
+example of a real town's page sits under it ([rules](../development/your-town-pages.md#the-example-before-a-town-is-chosen), #5542). "Don't know your ZIP? Search by city or
 county" turns that one into a name box. Both use the same lookup (`useTownFinder`).
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
