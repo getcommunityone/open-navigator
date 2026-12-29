@@ -178,7 +178,7 @@ journey('05 visitor discovers a local data center proposal', async (page) => {
 journey('06 visitor follows an issue', async (page) => {
   await page.goto(TOWN)
   await settle(page)
-  await page.getByTestId('town-actions').getByRole('button', { name: /^Follow Tuscaloosa/ }).click()
+  await page.getByTestId('town-actions').getByRole('button', { name: /^Save Tuscaloosa/ }).click()
   await expect(page.getByRole('button', { name: /Google|Sign in|Continue with/i }).or(page.getByRole('link', { name: /Google|Sign in|Continue with/i })).first()).toBeVisible({
     timeout: 10_000,
   })
@@ -193,7 +193,7 @@ journey('07 visitor subscribes to Our Town Weekly without an account', async (pa
   if (local) await page.route(/\/api\/newsletter\/status/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"available":true}' }))
   await page.goto(TOWN)
   await settle(page)
-  await page.getByRole('link', { name: 'Get Our Town Weekly' }).first().click()
+  await page.getByRole('link', { name: 'Get weekly updates' }).first().click()
   await settle(page)
   const box = page.getByRole('textbox', { name: /email/i }).first()
   await expect(box).toBeVisible({ timeout: 15_000 })
@@ -326,13 +326,13 @@ journey('16 phone visitor reaches each main action from the town page', async (p
   test.skip(width > 600, 'phone only')
   await page.goto(TOWN)
   await settle(page)
-  for (const name of ['Get Our Town Weekly', 'Get alerts']) {
+  for (const name of ['Get weekly updates', 'Set up alerts']) {
     const l = page.getByRole('link', { name }).first()
     await expect(l).toBeVisible()
     const box = await l.boundingBox()
     expect(box!.height, `${name} is big enough to tap`).toBeGreaterThanOrEqual(24)
   }
-  await expect(page.getByTestId('town-actions').getByRole('button', { name: /^Follow Tuscaloosa/ })).toBeVisible()
+  await expect(page.getByTestId('town-actions').getByRole('button', { name: /^Save Tuscaloosa/ })).toBeVisible()
   await page.goto(`${TOWN}/money`)
   await settle(page)
   await expect(page.getByRole('link', { name: /Give \$1 a year/ })).toBeVisible()

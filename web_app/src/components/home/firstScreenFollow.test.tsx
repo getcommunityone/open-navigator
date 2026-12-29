@@ -40,10 +40,12 @@ describe('first-screen follow action (#5342)', () => {
 
   it('TownMasthead links to #get-weekly on every town route and TownFrontPage anchors #town-follow', () => {
     const layout = readFileSync(resolve(__dirname, '../../pages/town/TownLayout.tsx'), 'utf8')
+    const strip = readFileSync(resolve(__dirname, '../place/WeeklyStrip.tsx'), 'utf8')
     const front = readFileSync(resolve(__dirname, '../../pages/town/TownFrontPage.tsx'), 'utf8')
-    expect(layout).toContain('data-testid="town-masthead-follow"')
-    expect(layout).toContain('FOLLOW_UPDATES_LABEL')
-    expect(layout).toContain('GET_WEEKLY_HASH')
+    expect(layout).toContain('<WeeklyStrip place={place}>')
+    expect(strip).toContain('data-testid="town-masthead-follow"')
+    expect(strip).toContain('FOLLOW_UPDATES_LABEL')
+    expect(strip).toContain('GET_WEEKLY_HASH')
     expect(layout).not.toContain("/this-week/${encodeURIComponent(id)}")
     expect(front).toContain('id="town-follow"')
   })

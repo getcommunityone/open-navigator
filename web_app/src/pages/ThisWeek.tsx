@@ -657,7 +657,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
                     <span className="otw-section__kicker">This Edition</span>
                   </div>
                   <p className="otw-lead__summary">
-                    No meetings were recorded in {shortPlace} during {label}. Check the local news, community calendar, and upcoming meetings in the right column.
+                    No meetings were recorded in {shortPlace} during {label}.
                   </p>
                   {edition.last_meeting_week_start && (
                     <p className="mt-3 text-sm" data-testid="last-meeting-week">

@@ -23,6 +23,7 @@ import WeeklyEmailSwitch from './WeeklyEmailSwitch'
  * - Signed in: the tap asks them to confirm; no address field. "You're subscribed" shows only when the server says the
  *   email is on.
  * - While this server can't send the confirmation email, a signed-out tap says so and offers sign-in.
+ * - `asked`: the tap was on another button for this email, which led here, so the box opens at the step after it (#5542).
  */
 export interface NewsletterSignupProps {
   jurisdictionId: string
@@ -36,6 +37,8 @@ export interface NewsletterSignupProps {
   buttonLabel?: string
   /** A reader who already gets the email sees one short line, not the paragraph and switch (the top of Home, #5484). */
   brief?: boolean
+  /** The reader has just pressed a button for this town's email that opens this box: no second Subscribe button to press. */
+  asked?: boolean
 }
 
 type Failure = { response?: { status?: number } }
@@ -111,10 +114,10 @@ export function BriefSubscribed({ placeName, settings = false, allOff = false }:
   )
 }
 
-function SignInToSubscribe({ placeName, quiet, buttonLabel }: NewsletterSignupProps) {
+function SignInToSubscribe({ placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(asked)
   if (!open) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setOpen(true)} />
   return (
     <div className="max-w-xl" data-testid="newsletter-sign-in">
@@ -126,9 +129,9 @@ function SignInToSubscribe({ placeName, quiet, buttonLabel }: NewsletterSignupPr
   )
 }
 
-function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief }: NewsletterSignupProps) {
+function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief, asked = false }: NewsletterSignupProps) {
   const { user } = useAuth()
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState(asked)
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
   const subscribe = useSubscribeWeekly(jurisdictionId)
@@ -202,7 +205,7 @@ export function ConfirmSubscribeView(p: { placeName: string; email?: string; bus
 }
 
 function ByEmail(props: NewsletterSignupProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(props.asked ?? false)
   // Every place this box shows is about one town, so the page kind is `place` wherever it sits.
   const box = useRef<HTMLDivElement | null>(null)
   useActionShown(box, { recordType: 'place', actionType: 'newsletter', recordKey: props.jurisdictionId })

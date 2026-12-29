@@ -4,6 +4,7 @@ import { fetchPlace } from '../../api/places'
 import FindMyTown from '../../components/home/FindMyTown'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
+import SampleTown from '../../components/place/SampleTown'
 import { useLocation as usePlaceLocation, type LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
 import { asTownSection, townPath, type TownSection } from '../../utils/townPaths'
@@ -30,10 +31,15 @@ export function yourTownTarget(
   return savedState.length === 2 && name ? withId({ state: savedState, city: name }, saved) : null
 }
 
-function Ask({ line, title = 'Pick your town' }: { line: string; title?: string }) {
+function Ask({ line, title = 'Pick your town', example = false }: {
+  line: string
+  title?: string
+  /** Show one real town's front page under the box, named as an example (#5542). */
+  example?: boolean
+}) {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-      <div className="rounded-lg border border-gray-200 bg-white p-10 text-center" data-testid="pick-your-town">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-3xl rounded-lg border border-gray-200 bg-white p-6 text-center sm:p-10" data-testid="pick-your-town">
         <h1 className="text-3xl font-bold text-gray-900">{title}</h1>
         <p className="mt-2 text-gray-700">{line}</p>
         {/* The home page's ZIP or city box, right here (release review 2026-12-18): a place we have no page for comes back
@@ -47,6 +53,7 @@ function Ask({ line, title = 'Pick your town' }: { line: string; title?: string 
           </Link>
         </p>
       </div>
+      {example && <SampleTown />}
     </div>
   )
 }
@@ -90,6 +97,7 @@ export default function YourTown({
       <Ask
         title={ask?.title}
         line={ask?.line ?? 'See its latest meetings, who governs it, where the money goes and where to get help.'}
+        example={!ask}
       />
     )
   if (target.id) return <Navigate to={yourTownDestination(target.id, section, tabParam)} replace />

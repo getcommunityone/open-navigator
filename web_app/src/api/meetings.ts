@@ -10,6 +10,8 @@ export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 export interface LeadDecision {
   event_decision_id?: string | null
   decision_headline: string
+  /** What was decided, in a sentence. Home addresses are already removed. */
+  decision_statement?: string | null
   outcome?: string | null
   yes?: number | null
   no?: number | null

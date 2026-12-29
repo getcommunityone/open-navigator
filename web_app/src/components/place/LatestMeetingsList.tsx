@@ -18,17 +18,20 @@ const CHIP: Record<OutcomeTone, string> = {
   neutral: 'border-slate-200 bg-slate-50 text-slate-700',
 }
 
-export default function LatestMeetingsList({ meetings, place }: {
+export default function LatestMeetingsList({ meetings, place, skip = [] }: {
   meetings: MeetingCard[]
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  /** Meetings the page already shows on their own cards. They are matched before they are left out, so their records don't
+   *  turn up as a meeting of their own. */
+  skip?: readonly MeetingCard[]
 }) {
-  const rows = latestMeetingRows(meetings, 5, place.name)
+  const rows = latestMeetingRows(meetings, meetings.length, place.name).filter((r) => !skip.includes(r.meeting)).slice(0, 5)
   if (rows.length === 0) return null
   return (
     <section aria-labelledby="town-latest-meetings" data-testid="town-latest-meetings">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="town-latest-meetings" className="text-xl font-bold text-gray-900">
-          Latest meetings in {place.name}
+          {skip.length > 0 ? 'Other' : 'Latest'} meetings in {place.name}
         </h2>
         <Link to={townPath(place.jurisdiction_id, 'meetings')} className="font-semibold text-teal-800 hover:underline">
           All meetings →
