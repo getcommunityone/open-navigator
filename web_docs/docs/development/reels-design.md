@@ -14,7 +14,8 @@ Issues [#5431](https://github.com/getcommunityone/open-navigator/issues/5431) (t
 - The start and end come from the meeting's AI read, which marks where each decision is discussed
   (`stg_decision_media_anchor`). A clip is 15 to 60 seconds: a longer discussion stops at a minute.
 - No recorded window, no reel. Nothing is estimated.
-- YouTube's own player plays it with `start` and `end`. No video is downloaded or re-hosted, and nothing covers the player.
+- YouTube's own player plays it with `start` and `end`, and is asked to open with its own captions on. No video is
+  downloaded or re-hosted, and nothing covers the player.
 
 Before #5432 the page built each clip from a topic mention plus a whole transcript, and almost none qualified: 0 of the 96
 newest topic meetings on 28 December 2026.
@@ -23,13 +24,17 @@ newest topic meetings on 28 December 2026.
 
 | Layer | Name | What it holds |
 |---|---|---|
+| dbt model | `int_recording_last_caption` | One row per recording a clip can come from that has timed captions, with the second its last caption starts |
 | dbt mart | `decision_clip` | One row per decision with a playable window. Primary key `event_decision_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
-the record gives no count). `clip_end_seconds` is where the page stops playing. `meeting_clip_number` counts a meeting's
-clips in order, so the feed can show one clip from each meeting before a second from any.
+the record gives no count). The page plays from `clip_start_seconds` to `clip_end_seconds`. `meeting_clip_number` counts a
+meeting's clips in order, so the feed can show one clip from each meeting before a second from any.
+
+These tables are rebuilt by hand, in this order: `int_recording_last_caption`, `decision_clip`, `decision_clip_topic`. Until
+`decision_clip` is rebuilt with `clip_start_seconds`, the API starts a clip at `window_start_seconds`, the same second.
 
 ### `GET /api/reels`
 
@@ -62,6 +67,11 @@ is newest meeting first. A meeting's clips come in the order they happened.
   second of that video. A council may be recognising a student, and we can't tell from the words, so the clip is left
   out. "School" alone and "minor" stay: a school zone or a minor subdivision is not a child.
 - **Recordings that aren't a meeting of a public body.**
+- **A start we can't trust** ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026). The AI
+  read put some decisions at a time after the talking in the recording stops.
+  - With timed captions, a clip that starts after the last caption is left out: 47 clips.
+  - Without them, a clip that starts more than 12 hours in is left out: 36 more.
+  - `assert_decision_clip_is_safe_to_play_5432` checks both rules.
 - **A repeat of the same moment.** Two decisions that share a video and a start second make one clip.
 - **Unsafe words.** A clip whose headline, outcome, body or place name matches `api/content_safety.py` is left out of the
   list and of `total`.
@@ -85,7 +95,7 @@ From the top of the card:
    the two buttons go on a second line so neither is cut.
 2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
    own player takes its place at its own shape (16:9), and nothing covers it.
-3. **The words:** place and date, the clip's number ("3 of 2,325"), the headline, which opens the decision, then the body
+3. **The words:** place and date, the clip's number ("3 of 2,242"), the headline, which opens the decision, then the body
    and "AI summary". A value the record lacks is left out.
 4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map).
 5. **Three buttons:** **Prev**, **Details** and **Next**. Prev is off on the first clip.
@@ -98,9 +108,18 @@ on Home. A skipped clip keeps its number, so the count never jumps back. The rea
 has no total, so it shows no number.
 
 **Details** opens a sheet over the card, so the reader keeps their place: the headline with a line saying an AI wrote the
-summary, the body with the outcome and vote, the clip's length and start, the full meeting from that moment, the
-decision with its sources, more from the town, **Share** and **Not for me** (skip). Escape, Close or a tap outside closes
-it.
+summary, the body with the outcome and vote, the clip's length and start, the words said in it, the full meeting from that
+moment, the decision with its sources, more from the town, **Share** and **Not for me** (skip). Escape, Close or a tap outside
+closes it.
+
+**Said in this clip**, in Details, is the caption lines that start between the clip's start and end, marked "Machine-made
+captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026).
+
+- It is there only when we hold timed captions with words in the clip: 280 of the 2,242 clips.
+- The lines come from `GET /api/meeting/{video_id}/transcript`, asked for when Details opens, with that route's name and address
+  filter. A line that may still name a resident, give an address or be about a child is left out with the lines beside it,
+  and "…" marks the gap (`saidInClip` in `components/reels/clipWords.ts`).
+- The words are not laid over the video. YouTube's own captions are there, and nothing covers the player.
 
 | Gesture | Button | Effect |
 |---|---|---|
@@ -214,32 +233,38 @@ With no town and no follow it has a **Choose your town** button. These names rep
 addresses are the same, so old links work.
 
 Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
-`ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, and `map/` for the Topic map),
+`SaidInClip`, `ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, and `map/` for the Topic map),
 `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`, `myReelSources`, `playOrder`),
 `web_app/src/utils/reelChoice.ts` (`readChoice`, `choiceLabel`, `placeIn`, `reelKey`), `web_app/src/utils/reelMap.ts`,
 `api/routes/reels.py`, `api/reel_search.py`, `api/routes/reel_map.py`, `api/reel_map_rules.py`,
 `web_app/src/components/PhoneNav.css` (the hidden phone header).
 
-## Known limits (local warehouse, 28 December 2026)
+## Known limits (local warehouse, 29 December 2026)
 
-- **2,325 clips from 709 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
-  the recording can be clipped. 232 clips are from 2026; most are from 2017 to 2022.
+The counts are for `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
+
+- **2,242 clips from 701 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
+  the recording can be clipped. 212 clips are from 2026; most are from 2017 to 2022.
 - **Every clip has a town** (local warehouse, 2026-12-29, after
-  [#5470](https://github.com/getcommunityone/open-navigator/issues/5470)): 190 of the 2,325 clips, all from Atlanta and
+  [#5470](https://github.com/getcommunityone/open-navigator/issues/5470)): 190 clips, all from Atlanta and
   Tuscaloosa, had none. A meeting's link comes from `event_meeting_jurisdiction`, rebuilt each night right after
   `event_meeting`. `decision_clip` is rebuilt by hand.
-- **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
-- **Very few meetings have a pin:** 5 of 2,325 clips, each in its own meeting, in three places (29 December 2026). 53
+- **Few clips have a topic:** 143 of 2,242. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
+- **Very few meetings have a pin:** 2 of 2,242 clips, each in its own meeting, in two places. 47
   clips name a road or place we may show. Every other meeting's Map tab shows the town.
-- **Few officials have a name:** 1,237 clips, in 466 of the 709 meetings, name an office. We hold a list of officials for 4
+- **Few officials have a name:** 1,190 clips, in 459 of the 701 meetings, name an office. We hold a list of officials for 4
   of the 15 places, and two people on it are named (29 December 2026). A list for a town puts its names in.
-- **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
+- **A vote count on about a quarter:** 582 clips have both a yes and a no count. The rest show the outcome alone.
 - **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
 - **A search reads every clip.** The name and address filter takes about a millisecond a clip, so each API process keeps the
   words it has filtered (`api/reel_search.py`) until it reads the list of officials again, each hour. The first search on a
   word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325
   clips, and 0.5 to 1.9 seconds when the machine was busiest (local, 29 December 2026). Many more clips will need an index over the filtered words.
+- **Some clips start before their item** ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December
+  2026). The start is where the AI read says the discussion begins, and it can be a minute or more early. Moving it to the
+  first caption that names the item was checked on 30 clips: right in 20, wrong in 7, unclear in 3. The pass mark was 27, so
+  no start moved.
+- **Without timed captions, a wrong start under 12 hours stays.** We hold no words to check it against.
 - **A small state is hard to tap on a phone's map.** The State menu beside it makes the same choice.
-- **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said
-  (the player's own captions show when YouTube has them).
+- **Not on the card yet:** a topic with its own Follow button (#5469).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.
