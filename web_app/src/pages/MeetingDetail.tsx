@@ -1,5 +1,5 @@
 import { useScrollToHash } from '../hooks/useScrollToHash'
-import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
+import { useParams, useSearchParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { expandStateName } from '../utils/formatters'
@@ -8,13 +8,22 @@ import { BillsMentioned } from '../components/bills/MeetingBillLinks'
 import { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { parseTimestamp } from '../lib/timestamp'
-import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
+import { MeetingVideoProvider, EvidenceLink, WatchRecordingLink } from '../components/MeetingVideoContext'
+import MeetingDecisions from '../components/record/MeetingDecisions'
+import MoreMeetings from '../components/record/MoreMeetings'
+import { MeetingResult } from '../components/record/RecordResult'
+import OnThisPage from '../components/record/OnThisPage'
+import RecordSource from '../components/record/RecordSource'
+import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
+import RecordTrail from '../components/record/RecordTrail'
+import { mainTopic, meetingName } from '../components/record/recordText'
+import { meetingEntryId } from '../lib/savedDecisions'
+import { townPath } from '../utils/townPaths'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
 import DiscussionBreakdown from '../components/meeting/DiscussionBreakdown'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
-import { outcomeTone } from '../utils/decisionOutcome'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
@@ -23,10 +32,6 @@ import MeetingSummarySection, {
 } from '../components/MeetingSummarySection'
 import {
   ArrowLeftIcon,
-  BuildingLibraryIcon,
-  CalendarIcon,
-  MapPinIcon,
-  ScaleIcon,
   BanknotesIcon,
   DocumentTextIcon,
   DocumentIcon,
@@ -37,6 +42,9 @@ interface MeetingDecision {
   headline?: string | null
   outcome?: string | null
   primary_theme?: string | null
+  /** The recorded count; null when the record gives none (#5569). */
+  vote_yes?: number | null
+  vote_no?: number | null
 }
 
 interface MeetingFinancialItem {
@@ -65,6 +73,9 @@ interface MeetingDetailData extends HeadlineFields {
   meeting_date?: string | null
   meeting_type?: string | null
   video_id?: string | null
+  /** The town's page and name, when we can vouch for them (#5569). */
+  jurisdiction_id?: string | null
+  jurisdiction_place_name?: string | null
   has_agenda?: boolean
   has_minutes?: boolean
   documents?: MeetingDocument[]
@@ -89,15 +100,6 @@ function money(value?: number | null): string {
   return `${sign}$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
 }
 
-function outcomeColor(outcome?: string | null): string {
-  // The same reading as the breakdown card above it, so "Not approved" is never green.
-  const tone = outcomeTone(outcome)
-  if (tone === 'approved') return 'bg-green-100 text-green-800'
-  if (tone === 'held') return 'bg-yellow-100 text-yellow-800'
-  if (tone === 'denied' || /withdraw/i.test(outcome || '')) return 'bg-red-100 text-red-800'
-  return 'bg-gray-100 text-gray-800'
-}
-
 function pickDoc(docs: MeetingDocument[], type: string): MeetingDocument | undefined {
   return docs.find((d) => d.document_type === type)
 }
@@ -109,7 +111,7 @@ function DocLinkChip({ label, url }: { label: string; type: string; url: string 
       <button
         type="button"
         onClick={() => viewer.openDocument({ url, label })}
-        className="flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448]"
+        className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
       >
         <DocumentTextIcon className="h-4 w-4" />
         {label}
@@ -121,7 +123,7 @@ function DocLinkChip({ label, url }: { label: string; type: string; url: string 
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448]"
+      className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
     >
       <DocumentTextIcon className="h-4 w-4" />
       {label}
@@ -143,12 +145,6 @@ function MeetingDetailBody() {
   const [searchParams] = useSearchParams()
   const highlightItem = searchParams.get('item') // financial_item_id to spotlight
   const startAt = parseTimestamp(searchParams.get('t')) // a citation's moment in the recording (#240)
-  const navigate = useNavigate()
-  const routerLoc = useLocation()
-  const goBack = () => {
-    if (routerLoc.key && routerLoc.key !== 'default') navigate(-1)
-    else navigate('/search')
-  }
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['meeting', id],
@@ -192,8 +188,10 @@ function MeetingDetailBody() {
     )
   }
 
-  const place = data.jurisdiction_name || data.state || ''
-  const caption = [data.body_name, data.meeting_date].filter(Boolean).join(' · ')
+  const townName = data.jurisdiction_place_name || data.jurisdiction_name || null
+  const place = [data.jurisdiction_name || townName, expandStateName(data.state || data.state_code)].filter(Boolean).join(', ')
+  const title = meetingName(data.body_name, data.meeting_date)
+  const pagePath = `/meetings/${data.event_meeting_id}`
   // The AI headline (#1846) fills the Summary section under the video only when there is no summary (#3090).
   const headline = pickHeadline(data.decisions.length > 0, data)
   const reportAbout = { recordId: String(data.event_meeting_id), stateCode: data.state_code, place: data.jurisdiction_name }
@@ -206,45 +204,31 @@ function MeetingDetailBody() {
   const playerTargetText = highlightFinancial?.event_description || undefined
 
   const content = (
-    <div className="min-h-screen page-bg py-8">
-      <div className="max-w-4xl mx-auto px-4">
-        <button
-          type="button"
-          onClick={goBack}
-          className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 mb-4"
-        >
-          <ArrowLeftIcon className="h-4 w-4" />
-          Back
-        </button>
+    <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8">
+      {/* The "i" buttons keep their size; on a phone their touch area is 44 px. */}
+      <div className="max-w-4xl mx-auto px-4 max-sm:[&_.how-calculated-btn]:relative max-sm:[&_.how-calculated-btn]:z-10 max-sm:[&_.how-calculated-btn]:after:absolute max-sm:[&_.how-calculated-btn]:after:-inset-[14px] max-sm:[&_.how-calculated-btn]:after:content-['']">
+        <RecordTrail
+          items={[
+            { label: 'Home', to: '/' },
+            ...(data.jurisdiction_id && townName ? [{ label: townName, to: townPath(data.jurisdiction_id) }] : []),
+            { label: title },
+          ]}
+        />
 
-        {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#1d6b5f] mb-2">
-            <BuildingLibraryIcon className="h-4 w-4" />
-            Meeting
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">{data.body_name || 'Civic meeting'}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
-            {place && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPinIcon className="h-4 w-4 text-gray-500" />
-                {place}
-                {data.state_code ? `, ${expandStateName(data.state_code)}` : ''}
-              </span>
-            )}
-            {data.meeting_date && (
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarIcon className="h-4 w-4 text-gray-500" />
-                {data.meeting_date}
-              </span>
-            )}
-            {data.meeting_type && (
-              <span className="inline-flex items-center gap-1.5" data-testid="meeting-type">
-                {data.meeting_type}
-              </span>
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        {/* The same top as a decision's page (#5569), with the meeting's own title and its decisions by result. */}
+        <RecordTop
+          key={data.event_meeting_id}
+          title={title}
+          topic={mainTopic(data.decisions)}
+          town={{ label: place, id: data.jurisdiction_id, name: townName, stateCode: data.state_code }}
+          kind={data.meeting_type}
+          videoId={data.video_id}
+          result={<MeetingResult decisions={data.decisions} />}
+          watch={<WatchRecordingLink className={WATCH_CLASS} />}
+          save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
+          path={pagePath}
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {data.has_agenda && agenda ? (
               <DocLinkChip label="Agenda" type="agenda" url={agenda.document_url} />
             ) : (
@@ -262,7 +246,29 @@ function MeetingDetailBody() {
               />
             )}
           </div>
-        </div>
+          <RecordSource of={title} />
+        </RecordTop>
+
+        <OnThisPage
+          parts={[
+            ...(data.decisions.length > 0 ? [{ id: 'decisions', label: 'Decisions' }] : []),
+            { id: 'summary', label: 'Summary' },
+            ...(data.video_id ? [{ id: 'transcript', label: 'Transcript' }] : []),
+            ...(data.financial_items.length > 0 ? [{ id: 'money', label: 'Money' }] : []),
+          ]}
+        />
+
+        {/* Decisions */}
+        {data.decisions.length > 0 && (
+          <section id="decisions" aria-labelledby="meeting-decisions-h" className="mb-6 scroll-mt-4 rounded-2xl border border-stone-200 bg-white px-4 py-5 sm:px-6">
+            <h2 id="meeting-decisions-h" className="m-0 text-xl font-bold text-stone-900">
+              Decisions at this meeting <span className="font-sans text-base font-normal text-stone-700">({data.decisions.length})</span>
+            </h2>
+            <div className="mt-1">
+              <MeetingDecisions decisions={data.decisions} />
+            </div>
+          </section>
+        )}
 
         {/* Recording + transcript */}
         {data.video_id && (
@@ -270,7 +276,7 @@ function MeetingDetailBody() {
             <h2 className="text-lg font-bold text-gray-900 mb-4">Watch the meeting</h2>
             <MeetingPlayer
               videoId={data.video_id}
-              caption={caption}
+              caption={title}
               targetText={playerTargetText}
               startAt={startAt}
               belowVideo={
@@ -297,7 +303,7 @@ function MeetingDetailBody() {
 
         {/* Financial items */}
         {data.financial_items.length > 0 && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
+          <div id="money" className="scroll-mt-4 bg-white rounded-lg shadow-sm p-6 mb-6">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <BanknotesIcon className="h-5 w-5 text-[#1d6b5f]" />
               Money discussed
@@ -341,44 +347,6 @@ function MeetingDetailBody() {
           </div>
         )}
 
-        {/* Decisions */}
-        {data.decisions.length > 0 && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <ScaleIcon className="h-5 w-5 text-[#1d6b5f]" />
-              Decisions at this meeting
-              <span className="text-sm font-normal text-gray-500">({data.decisions.length})</span>
-            </h2>
-            <div className="space-y-2">
-              {data.decisions.map((d) => (
-                <Link
-                  key={d.event_decision_id}
-                  to={`/decisions/${d.event_decision_id}`}
-                  className="flex items-center gap-3 rounded-lg border border-gray-100 px-4 py-3 transition-colors hover:border-[#cfe0db] hover:bg-[#f7fafb]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-gray-900">
-                      {d.headline || 'Decision'}
-                    </div>
-                    {d.primary_theme && (
-                      <div className="text-xs text-gray-500">{d.primary_theme}</div>
-                    )}
-                  </div>
-                  {d.outcome && (
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${outcomeColor(
-                        d.outcome,
-                      )}`}
-                    >
-                      {d.outcome}
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* Open Publica's links and transcript of the same meeting (#2191, #3218). Its summary shows above: the main
             one when we hold none, else "Summary from OpenPublica" under ours. */}
         <OpenPublicaPanel videoId={data.video_id} showSummary={false} />
@@ -401,6 +369,8 @@ function MeetingDetailBody() {
           meeting={{ date: data.meeting_date, title: null, bodyName: data.body_name, url: typeof window === 'undefined' ? null : `${window.location.origin}/meetings/${data.event_meeting_id}` }}
         />
 
+        {data.jurisdiction_id && townName && <MoreMeetings placeId={data.jurisdiction_id} placeName={townName} meetingId={data.event_meeting_id} />}
+
         {/* The same "how this summary was made" drill-down as the decision page (#798, #1099). */}
         <AnalysisProvenance provenance={data.provenance} />
         <p className="mt-4 text-xs text-gray-600">{NEUTRAL_LINE}</p>
@@ -409,7 +379,7 @@ function MeetingDetailBody() {
   )
 
   return (
-    <MeetingVideoProvider videoId={data.video_id} caption={caption}>
+    <MeetingVideoProvider videoId={data.video_id} caption={title} startAt={startAt}>
       {content}
     </MeetingVideoProvider>
   )

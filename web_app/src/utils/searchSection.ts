@@ -75,14 +75,6 @@ export function sectionSearchHref(pathname: string, search: string, placeQuery: 
   return `${here ? pathname : '/'}${text ? `?${text}` : ''}${SEARCH_HASH}`
 }
 
-/**
- * True when a change of address should leave the scroll alone: Back or Forward within a page that ends with search. The
- * first search adds `#search`; going back removes it, and the browser puts the reader where they were.
- */
-export function keepsScroll(previousPath: string | null, pathname: string, navType: string): boolean {
-  return previousPath === pathname && navType === 'POP' && hasSearchSection(pathname)
-}
-
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** How long the glide keeps the section in place while the page above it is still loading. */

@@ -23,6 +23,7 @@ import WeeklyEmailSwitch from './WeeklyEmailSwitch'
  * - Signed in: the tap asks them to confirm; no address field. "You're subscribed" shows only when the server says the
  *   email is on.
  * - While this server can't send the confirmation email, a signed-out tap says so and offers sign-in.
+ * - `asked`: the tap was on another button for this email, which led here, so the box opens at the step after it (#5542).
  */
 export interface NewsletterSignupProps {
   jurisdictionId: string
@@ -32,6 +33,14 @@ export interface NewsletterSignupProps {
   showEditionLink?: boolean
   /** Outlined button: another action leads on this page. */
   quiet?: boolean
+  /** The button's words in place of "Subscribe" ("Get Tuscaloosa's weekly email", at the top of Home, #5484). */
+  buttonLabel?: string
+  /** A reader who already gets the email sees one short line, not the paragraph and switch (the top of Home, #5484). */
+  brief?: boolean
+  /** The reader has just pressed a button for this town's email that opens this box: no second Subscribe button to press. */
+  asked?: boolean
+  /** In a narrow box (beside the feed on Home, #5566): the form's button goes under the field at every width. */
+  stacked?: boolean
 }
 
 type Failure = { response?: { status?: number } }
@@ -59,6 +68,7 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
   if (isAuthenticated) return <SignedIn {...props} />
   if (!status.data?.available) return <SignInToSubscribe {...props} />
   if (confirmedPlaces().includes(props.jurisdictionId)) {
+    if (props.brief) return <BriefSubscribed placeName={props.placeName} />
     return (
       <p className="text-gray-700" data-testid="newsletter-already">
         You get {NEWSLETTER_NAME} · {props.placeName} by email. To stop it, use the link at the end of any edition.
@@ -71,49 +81,71 @@ export default function NewsletterSignup(props: NewsletterSignupProps) {
 const tone = (quiet?: boolean) =>
   quiet ? 'border border-[#0f766e] bg-white text-[#0f766e] hover:bg-teal-50' : 'bg-[#0f766e] text-white hover:bg-[#115e59]'
 
-export function SubscribeButton({ placeName, quiet, onClick }: { placeName: string; quiet?: boolean; onClick: () => void }) {
+export function SubscribeButton({ placeName, quiet, onClick, label }: { placeName: string; quiet?: boolean; onClick: () => void; label?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Subscribe to ${newsletterFor(placeName)}`}
+      // A label of its own names the town already, and the name read aloud has to hold the words shown (WCAG 2.5.3).
+      aria-label={label ?? `Subscribe to ${newsletterFor(placeName)}`}
       data-testid="newsletter-subscribe"
       className={`min-h-[44px] rounded-lg px-5 py-2 text-base font-semibold ${tone(quiet)}`}
     >
-      Subscribe
+      {label ?? 'Subscribe'}
     </button>
   )
 }
 
-function SignInToSubscribe({ placeName, quiet }: NewsletterSignupProps) {
+/**
+ * One line for a reader who already gets this town's email (`brief`). `settings`: a signed-in reader, who can change it
+ * there; `allOff`: they stopped all email, so none will come.
+ */
+export function BriefSubscribed({ placeName, settings = false, allOff = false }: { placeName: string; settings?: boolean; allOff?: boolean }) {
+  return (
+    <p className="text-gray-800" role="status" data-testid="newsletter-brief">
+      {allOff ? 'You stopped all email from us, so nothing will be sent.' : `You get ${newsletterFor(placeName)} by email on Mondays.`}
+      {settings && (
+        <>
+          {' '}
+          <Link to={SUBSCRIPTIONS_PATH} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline">
+            {allOff ? 'Turn it back on in Settings' : 'Change in Settings'}
+          </Link>
+        </>
+      )}
+    </p>
+  )
+}
+
+function SignInToSubscribe({ jurisdictionId, placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  const [open, setOpen] = useState(false)
-  if (!open) return <SubscribeButton placeName={placeName} quiet={quiet} onClick={() => setOpen(true)} />
+  const [open, setOpen] = useState(asked)
+  if (!open) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setOpen(true)} />
   return (
     <div className="max-w-xl" data-testid="newsletter-sign-in">
       <p className="mb-2 text-gray-700">
         We can&apos;t sign you up with only an email address right now. {NEWSLETTER_NAME} is one email a week, on Mondays, and you can turn it off any time.
       </p>
-      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} providers={providers} />
+      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} follow={{ type: 'place', id: jurisdictionId, name: placeName }} providers={providers} />
     </div>
   )
 }
 
-function SignedIn({ jurisdictionId, placeName, quiet }: NewsletterSignupProps) {
+function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief, asked = false }: NewsletterSignupProps) {
   const { user } = useAuth()
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState(asked)
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
-  const subscribe = useSubscribeWeekly(jurisdictionId)
+  const subscribe = useSubscribeWeekly(jurisdictionId, placeName)
   if (current.on) {
+    if (brief) return <BriefSubscribed placeName={placeName} settings allOff={prefs?.all_off === true} />
     return (
       <SubscribedView placeName={placeName} allOff={prefs?.all_off === true}>
         <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
       </SubscribedView>
     )
   }
-  if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} onClick={() => setAsking(true)} />
+  if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setAsking(true)} />
   return (
     <ConfirmSubscribeView
       placeName={placeName}
@@ -175,14 +207,14 @@ export function ConfirmSubscribeView(p: { placeName: string; email?: string; bus
 }
 
 function ByEmail(props: NewsletterSignupProps) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(props.asked ?? false)
   // Every place this box shows is about one town, so the page kind is `place` wherever it sits.
   const box = useRef<HTMLDivElement | null>(null)
   useActionShown(box, { recordType: 'place', actionType: 'newsletter', recordKey: props.jurisdictionId })
-  return <div ref={box}>{open ? <SignupForm {...props} /> : <SubscribeButton placeName={props.placeName} quiet={props.quiet} onClick={() => setOpen(true)} />}</div>
+  return <div ref={box}>{open ? <SignupForm {...props} /> : <SubscribeButton placeName={props.placeName} quiet={props.quiet} label={props.buttonLabel} onClick={() => setOpen(true)} />}</div>
 }
 
-function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet = false }: NewsletterSignupProps) {
+function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet = false, stacked = false }: NewsletterSignupProps) {
   const id = useId()
   const [email, setEmail] = useState('')
   const [website, setWebsite] = useState('')
@@ -205,6 +237,7 @@ function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet =
       error={send.isError ? signupError(send.error) : null}
       showEditionLink={showEditionLink}
       quiet={quiet}
+      stacked={stacked}
       onEmail={setEmail}
       onWebsite={setWebsite}
       onSubmit={submit}
@@ -223,6 +256,7 @@ export interface SignupFormViewProps {
   error: string | null
   showEditionLink: boolean
   quiet: boolean
+  stacked?: boolean
   onEmail: (v: string) => void
   onWebsite: (v: string) => void
   onSubmit: (e: FormEvent) => void
@@ -249,7 +283,7 @@ export function SignupFormView(p: SignupFormViewProps) {
       <label htmlFor={`${p.id}-email`} className="mb-1 block text-sm font-semibold text-gray-800">
         Email address
       </label>
-      <div className="flex max-w-xl flex-col gap-2 sm:flex-row">
+      <div className={`flex max-w-xl flex-col gap-2 ${p.stacked ? '' : 'sm:flex-row'}`}>
         <input
           id={`${p.id}-email`}
           type="email"
@@ -263,7 +297,7 @@ export function SignupFormView(p: SignupFormViewProps) {
           onChange={(e) => p.onEmail(e.target.value)}
           aria-invalid={p.error ? true : undefined}
           aria-describedby={`${p.id}-note${p.error ? ` ${p.id}-error` : ''}`}
-          className="min-h-[44px] w-full min-w-0 flex-1 rounded-lg border border-gray-400 bg-white px-3 text-base text-gray-900"
+          className={`min-h-[44px] w-full min-w-0 rounded-lg border border-gray-400 bg-white px-3 text-base text-gray-900 ${p.stacked ? '' : 'flex-1'}`}
         />
         <button type="submit" disabled={p.state === 'sending'} className={`min-h-[44px] rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 ${tone(p.quiet)}`}>
           {p.state === 'sending' ? 'Sending…' : `Get ${NEWSLETTER_NAME} — Free`}

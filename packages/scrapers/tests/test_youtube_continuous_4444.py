@@ -661,5 +661,9 @@ def test_daily_timer_runs_one_bounded_pass() -> None:
     units = Path(__file__).resolve().parents[1] / "systemd"
     service = (units / "youtube-new-videos.service").read_text(encoding="utf-8")
     assert "scrapers.youtube.continuous --once" in service
-    assert "--history-api-budget 0" in service and "--max-history-captions 0" in service
+    assert "--pass-hours 22" in service
+    assert "--history-api-budget 0" in service
+    assert "--max-history-captions 0" not in service
+    assert "--no-wait-vpn" not in service
+    assert "TimeoutStartSec=23h" in service
     assert "OnCalendar=*-*-* 02:15:00 America/Chicago" in (units / "youtube-new-videos.timer").read_text(encoding="utf-8")

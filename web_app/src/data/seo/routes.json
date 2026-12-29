@@ -19,6 +19,30 @@
       "priority": "1.0"
     },
     {
+      "path": "/reels",
+      "title": "Reels",
+      "description": "Short clips from recorded local government meetings, each linked to the full meeting.",
+      "sitemap": true,
+      "changefreq": "daily",
+      "priority": "0.6"
+    },
+    {
+      "path": "/what-people-say",
+      "title": "What people are talking about",
+      "description": "What public speakers said at public meetings on data centers, license plate cameras, short-term rentals and more: both sides, in their own words, each at its moment in the recording.",
+      "sitemap": true,
+      "changefreq": "daily",
+      "priority": "0.8"
+    },
+    {
+      "path": "/maps",
+      "title": "Data stories and more maps",
+      "description": "Map census measures and what local governments discuss, and open the data stories on data centers, license plate readers and more.",
+      "sitemap": true,
+      "changefreq": "daily",
+      "priority": "0.9"
+    },
+    {
       "path": "/stories",
       "title": "All data stories",
       "description": "Data stories told from local government meetings, in the words said at the meeting, for the nation, a state or a town.",
@@ -124,7 +148,7 @@
     },
     {
       "path": "/data-explorer/map/us/2024/median_household_income",
-      "title": "Explore community data",
+      "title": "Maps",
       "description": "Map census measures such as median household income for every state, county and place in the U.S.",
       "sitemap": true,
       "changefreq": "monthly",
@@ -180,7 +204,7 @@
     },
     {
       "path": "/how-it-works/your-town",
-      "title": "How to use Your town",
+      "title": "How to use My Town",
       "description": "One place for a town’s meetings, government, money and help, with a weekly newsletter.",
       "sitemap": true,
       "changefreq": "monthly",

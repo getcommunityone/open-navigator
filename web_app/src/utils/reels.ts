@@ -1,0 +1,235 @@
+// What a reel is, kept pure so it is tested: a clip of a decision as `GET /api/reels` serves it, and what a swipe means.
+// Nothing is estimated: a value the record lacks stays null.
+import type { ReelClip } from '../api/reels'
+
+export const MIN_CLIP_SECONDS = 15
+export const MAX_CLIP_SECONDS = 60
+
+export interface Reel {
+  /** The decision's id. */
+  id: string
+  meetingId: number
+  videoId: string
+  start: number
+  end: number
+  headline: string
+  outcome: string | null
+  voteYes: number | null
+  voteNo: number | null
+  jurisdictionId: string | null
+  stateCode: string | null
+  townName: string | null
+  /** "Town, ST"; empty when the record has neither. */
+  place: string
+  bodyName: string | null
+  date: string | null
+  meetingUrl: string
+  decisionUrl: string
+}
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/
+
+/** A served clip as a reel. Null when it can't be played: the API already holds both rules, this is a second check. */
+export function reelFromClip(clip: ReelClip): Reel | null {
+  const start = Math.floor(clip.start_seconds)
+  const end = Math.floor(clip.end_seconds)
+  if (end - start < MIN_CLIP_SECONDS || !YT_ID.test(clip.video_id)) return null
+  const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
+  return {
+    id: clip.event_decision_id,
+    meetingId: clip.event_meeting_id,
+    videoId: clip.video_id,
+    start,
+    end,
+    headline: clip.headline,
+    outcome: clip.outcome ?? null,
+    voteYes: clip.vote_yes ?? null,
+    voteNo: clip.vote_no ?? null,
+    jurisdictionId: clip.jurisdiction_id ?? null,
+    stateCode: clip.state_code ?? null,
+    townName,
+    place: [townName, clip.state_code].filter(Boolean).join(', '),
+    bodyName: clip.body_name ?? null,
+    date: clip.meeting_date ?? null,
+    meetingUrl: `/meetings/${clip.event_meeting_id}?t=${start}`,
+    decisionUrl: `/decisions/${encodeURIComponent(clip.event_decision_id)}`,
+  }
+}
+
+/** "Dec 15, 2026" on a clip. */
+export const CLIP_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
+
+/** "4–1", only when the record has both counts. */
+export function voteTally(yes: number | null, no: number | null): string | null {
+  return typeof yes === 'number' && typeof no === 'number' ? `${yes}–${no}` : null
+}
+
+/** One list after another, so no followed town or topic fills the top; a clip is taken once. */
+export function interleave(lists: readonly (readonly Reel[])[]): Reel[] {
+  const out: Reel[] = []
+  const seen = new Set<string>()
+  const longest = Math.max(0, ...lists.map((l) => l.length))
+  for (let i = 0; i < longest; i++) {
+    for (const list of lists) {
+      const r = list[i]
+      if (r && !seen.has(r.id)) {
+        seen.add(r.id)
+        out.push(r)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The clips Reels plays, in order: skipped ones left out, and a clip the reader opened by its link first. The linked clip
+ * is kept even if it was skipped earlier in the visit: they asked for it (#5487).
+ */
+export function shownReels(reels: readonly Reel[], skipped: readonly string[], linked: string | null): Reel[] {
+  const kept = reels.filter((r) => r.id === linked || !skipped.includes(r.id))
+  return linked ? [...kept.filter((r) => r.id === linked), ...kept.filter((r) => r.id !== linked)] : kept
+}
+
+/** A clip the reader chose in the Topic map, and the clip they were on when they chose it. */
+export interface PickedReel {
+  reel: Reel
+  after: string
+}
+
+/** The list with each chosen clip right after the one the reader was on, so Prev goes back to where they were (#5525). */
+export function withPicked(reels: readonly Reel[], picked: readonly PickedReel[]): Reel[] {
+  let out = [...reels]
+  for (const { reel, after } of picked) {
+    if (reel.id === after) continue
+    out = out.filter((r) => r.id !== reel.id)
+    const at = out.findIndex((r) => r.id === after)
+    out.splice(at < 0 ? out.length : at + 1, 0, reel)
+  }
+  return out
+}
+
+/**
+ * The clips in the order they play: the linked one first, then each moment chosen in the Topic map after the clip it was
+ * chosen from. Skipped clips are taken out last, so skipping a clip never moves the moments chosen from it.
+ */
+export function playOrder(reels: readonly Reel[], picked: readonly PickedReel[], skipped: readonly string[], linked: string | null): Reel[] {
+  return withPicked(shownReels(reels, [], linked), picked).filter((r) => r.id === linked || !skipped.includes(r.id))
+}
+
+/** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
+export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
+  return offset + limit < total ? offset + limit : undefined
+}
+
+export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; placeId: string; townName: string } | { kind: 'next' }
+
+/**
+ * What Follow on a clip (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
+ * (no town on the record, or already followed).
+ */
+export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
+  const { jurisdictionId: placeId, townName } = reel
+  if (!placeId || !townName) return { kind: 'next' }
+  if (!signedIn) return { kind: 'prompt', placeId, townName }
+  return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
+}
+
+/**
+ * "3 of 2,325": the clip's place in the list as it plays, skipped clips counted, so a number is never used twice. Null
+ * while the total isn't known, or for a list with no total of its own (My town).
+ */
+export function positionLabel(position: number, total: number | null): string | null {
+  if (!total || position < 1 || position > total) return null
+  return `${position.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`
+}
+
+/** The tab of the reader's own clips (#5520): one town, two or more, or only topics. */
+export function reelsTabLabel(places: number, topics: number): 'My town' | 'My towns' | 'My topics' {
+  if (places > 1) return 'My towns'
+  return places === 0 && topics > 0 ? 'My topics' : 'My town'
+}
+
+/** What fills that tab: the reader's own towns first (the active one, then the account's), then every place and topic they follow, each once. */
+export function myReelSources<T extends { target_type: string; target_id: string }>(
+  ownTownIds: readonly string[],
+  follows: readonly T[],
+): { target_type: 'place' | 'topic'; target_id: string }[] {
+  const all = [
+    ...ownTownIds.map((id) => ({ target_type: 'place', target_id: id })),
+    ...follows.filter((f) => f.target_type === 'place' || f.target_type === 'topic'),
+  ]
+  const seen = new Set<string>()
+  return all.flatMap(({ target_type, target_id }) => {
+    const key = `${target_type}:${target_id}`
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [{ target_type: target_type as 'place' | 'topic', target_id }]
+  })
+}
+
+/** Why there is no clip to show, once loading is over. A failed load is said before "you skipped every clip". */
+export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolean; sources: number; loaded: number; failed: boolean }): string {
+  const couldNot = 'Clips could not be loaded right now.'
+  if (s.followingTab && s.followsFailed) return couldNot
+  if (s.followingTab && s.sources === 0) return 'Choose your town, or follow one, to fill this tab.'
+  if (s.failed) return couldNot
+  if (s.loaded > 0) return 'You skipped every clip here.'
+  return s.followingTab ? 'No clips yet from your towns and topics.' : 'No clips to show yet.'
+}
+
+export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | null
+
+/** Right follows, left skips, up is the next reel, down the one before. A short drag does nothing. */
+export function swipeAction(dx: number, dy: number, threshold = 80): Swipe {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return null
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'follow' : 'skip'
+  return dy < 0 ? 'next' : 'previous'
+}
+
+export type ReelGeoScope = 'block' | 'block_group' | 'tract' | 'place'
+
+/** Reader's Census block / block group carried in router state from /near-home (never in URL, analytics, or storage). */
+export interface NearBlockFilter {
+  block?: string
+  blockGroup?: string
+  place?: string
+  placeName?: string
+}
+
+const BLOCK_RE = /^\d{15}$/
+const BLOCK_GROUP_RE = /^\d{12}$/
+
+/** Extract a valid near-block filter from React Router location state, or null. */
+export function parseNearBlockState(state: unknown): NearBlockFilter | null {
+  if (!state || typeof state !== 'object' || !('nearBlock' in state)) return null
+  const raw = (state as { nearBlock?: unknown }).nearBlock
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const block = typeof r.block === 'string' && BLOCK_RE.test(r.block) ? r.block : undefined
+  const blockGroup = !block && typeof r.blockGroup === 'string' && BLOCK_GROUP_RE.test(r.blockGroup) ? r.blockGroup : undefined
+  if (!block && !blockGroup) return null
+  const place = typeof r.place === 'string' && r.place.trim() ? r.place.trim() : undefined
+  const placeName = typeof r.placeName === 'string' && r.placeName.trim() ? r.placeName.trim() : undefined
+  return { block, blockGroup, place, placeName }
+}
+
+/** Plain-language label describing which geographic area matched the reader's block/neighborhood Reels request. */
+export function nearBlockBanner(
+  matchedScope: ReelGeoScope | null | undefined,
+  near: NearBlockFilter,
+): string | null {
+  if (!matchedScope) return null
+  const askedBlock = Boolean(near.block)
+  if (matchedScope === 'block') return 'Showing Reels on your block.'
+  if (matchedScope === 'block_group') {
+    return askedBlock
+      ? 'No Reels on your exact block yet — showing your block group.'
+      : 'Showing Reels for your neighborhood.'
+  }
+  if (matchedScope === 'tract') {
+    return askedBlock
+      ? 'No Reels on your block yet — showing your census tract.'
+      : 'No Reels in your block group yet — showing your census tract.'
+  }
+  return `No Reels mapped to your ${askedBlock ? 'block' : 'neighborhood'} yet — showing ${near.placeName ?? 'your town'}.`
+}

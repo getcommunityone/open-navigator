@@ -1,0 +1,15 @@
+# Nightly meeting places (#5463): read new meetings, collect, geocode, assign tracts, build. At most $1 a night.
+# How to install and stop it: web_docs/docs/development/meeting-mentions.md
+
+[Unit]
+Description=Nightly meeting places, organizations and public figures (#5463)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# The step's own daily limit: the second lock on the $1 cap (llm.usage.budget).
+Environment=LLM_BUDGET_USD_MEETING_REFERENCES=1
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m llm.mentions.referenced.nightly
+Nice=10
+TimeoutStartSec=4h

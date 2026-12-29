@@ -67,3 +67,8 @@ export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds:
   if (startSeconds == null || !Number.isFinite(startSeconds) || !/youtu\.?be/.test(videoUrl)) return videoUrl
   return `${videoUrl}${videoUrl.includes('?') ? '&' : '?'}t=${Math.floor(startSeconds)}s`
 }
+
+/** A clip of the recording: the same privacy-enhanced embed, playing from `start` to `end`. Nothing is copied or re-hosted. */
+export function youtubeClipEmbedUrl(videoId: string, start: number, end: number): string {
+  return `${youtubeEmbedUrl(videoId, start)}&end=${Math.ceil(end)}`
+}

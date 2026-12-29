@@ -39,6 +39,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if sql == meeting_browse._LEAD_DECISION_SQL:
             return []  # the cards' extra query (#5340), tested in api/tests/test_meeting_lead_decision_5340.py
+        if sql == meeting_browse._LINKED_PLACE_SQL:
+            return []  # the place a meeting is linked to (#5566), tested in tests/test_api_home_decisions_5566.py
         if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         self.calls.append(sql)

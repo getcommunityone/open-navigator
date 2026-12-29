@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: int_meeting_reference__organization
+    description: >
+      #4321: the organizations each Open Publica meeting talks about (llm.mentions.referenced), with the one
+      mdm_organization each names. One row per (meeting_id, reference_norm). A name that fits two organizations is left
+      unmatched. Private to the warehouse: nothing serves it yet.
+    constraints:
+      - type: primary_key
+        columns: [meeting_id, reference_norm]
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id (meeting_openpublica.meeting_id)."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+      - name: reference_norm
+        description: "The name in lower case without punctuation: one organization once a meeting."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: organization_name
+        description: "The corrected name."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: heard_name
+        description: "The words as the transcript has them."
+        data_type: text
+      - name: type_code
+        description: "company, nonprofit, government, school, worship (any faith), community or union."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - accepted_values:
+              values: [company, nonprofit, government, school, worship, community, union]
+      - name: meeting_role
+        description: "What it is to this place, where the line says so; mention otherwise."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: [applicant, contractor, partner, funder, recipient, regulator, opponent, supporter, subject, mention]
+      - name: quote_text
+        description: "The transcript line that names it, word for word."
+        data_type: text
+      - name: start_seconds
+        description: "Where that line starts in the recording."
+        data_type: integer
+      - name: reference_source
+        description: "model (asked about this meeting) or sweep (a name accepted in other meetings, found by code)."
+        data_type: text
+      - name: confidence
+        description: "high or medium, or low when the whole name is spoken."
+        data_type: text
+      - name: master_org_id
+        description: "The matched organization. Null when none or more than one fits."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('mdm_organization')
+              field: master_org_id
+      - name: match_method
+        description: "name_city, name_state or name_national: where the one organization was found."
+        data_type: text

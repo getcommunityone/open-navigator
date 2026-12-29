@@ -1,14 +1,17 @@
 import { lazy, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Route, Routes, Navigate, useParams, useLocation } from 'react-router-dom'
+import { useKeptFollow } from './hooks/useKeptFollow'
 import { useStorySearchParams } from './hooks/useStorySearchParams'
 import { canonicalStoryLocation } from './utils/storyPath'
 import { activeSite } from './topicSites/topicSites'
 import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
-import ScrollToTop from './components/ScrollToTop'
 import HomeV9 from './pages/HomeV9'
+import MapsPage from './pages/MapsPage'
+const ReelsPage = lazy(() => import('./pages/ReelsPage'))
+const WhatPeopleSay = lazy(() => import('./pages/WhatPeopleSay'))
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
@@ -260,16 +263,18 @@ function StoryRoute() {
 }
 
 function App() {
+  useKeptFollow()
   return (
     <>
       <SkipLink />
-      <ScrollToTop />
       <RouteChangeTracer />
       <RouteMetaSync />
       <BoxFlightProvider>
       <Routes>
-      {/* v9 prototype homepage (single-column; has its own header) */}
+      {/* Home is the feed; Maps holds the data explorer and Data Stories. Both have their own header. */}
       <Route path="/" element={<HomeV9 />} />
+      <Route path="/maps" element={<MapsPage />} />
+      <Route path="/reels" element={<LazyRouteBoundary name="Reels"><ReelsPage /></LazyRouteBoundary>} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
@@ -281,6 +286,8 @@ function App() {
         <Route path="person/:id" element={<PersonDetail />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* One topic and place: what public speakers said, on both sides (#5567). */}
+        <Route path="what-people-say" element={<LazyRouteBoundary name="What people are talking about"><WhatPeopleSay /></LazyRouteBoundary>} />
         {/* Does the city, the town or the county govern where a reader lives (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}

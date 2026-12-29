@@ -1,10 +1,20 @@
-// Home sections that moved to pages of their own (#4138). None today: home is one page with every section (#5385).
-const MOVED: Record<string, string> = {}
+import { asksForSearch } from './searchSection'
 
-/** The new address for an old home anchor, with the place it carried, or null when the section is still on home. */
+// Home sections that are pages of their own: the Data Stories tiles and the map (#4138) on /maps, and How it works, our mission
+// and Search (#5566), which Home no longer repeats.
+const MOVED: Record<string, string> = { '#national': '/maps', '#data-stories': '/maps', '#search': '/search' }
+const MOVED_PLAIN: Record<string, string> = { '#how-it-works': '/how-it-works', '#impact': '/about#impact' }
+/** Parameters only the old home map read. A link carrying one, with no section named, opens /maps. */
+const MAP_PARAMS = ['map_state', 'story']
+
+/** The new address for an old home link, with the parameters it carried, or null when it is still home's. */
 export function movedHomeSection(hash: string, search = ''): string | null {
+  if (MOVED_PLAIN[hash]) return MOVED_PLAIN[hash]!
   const to = MOVED[hash]
-  if (!to) return null
-  const [path, anchor] = to.split('#')
-  return `${path}${path === '/search' ? search : ''}${anchor ? `#${anchor}` : ''}`
+  if (to) return `${to}${search}`
+  if (hash) return null
+  // A search in the address (`/?q=zoning`) had its answer in Home's own Search section.
+  if (asksForSearch(search)) return `/search${search}`
+  const params = new URLSearchParams(search)
+  return MAP_PARAMS.some((k) => params.has(k)) ? `/maps${search}` : null
 }

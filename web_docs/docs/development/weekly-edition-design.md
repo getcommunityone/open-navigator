@@ -202,7 +202,7 @@ with a recorded meeting get an edition; from the launch week on, every week does
 | `section` | text | `decisions`, `meetings`, `topics`, `next_week` or `analysed_since` (CHECK) |
 | `rank_in_section` | integer | display order |
 | `from_jurisdiction_id` | text | FK to `jurisdictions`: the government the line is about (differs from the edition's place in a county roll-up) |
-| `title` | text | copied from the source record |
+| `title` | text | copied from the source record; the API filters private names and home addresses when it serves it (#5551) |
 | `summary` | text | copied from the source record; null when the record has none |
 | `source_kind` | text | `decision`, `meeting`, `topic` or `upcoming` (CHECK) |
 | `source_id` | text | the source record's key |
@@ -284,6 +284,13 @@ first (the local database; production has none yet).
   section. `week_start` is serialized as an ISO date string.
 - A place with no editions returns `200` with an empty list and a `reason` of "no editions yet for this place". An
   unknown week returns `404`. Nothing is made up to fill either case.
+- `GET /api/editions/sample` names one real, published edition (its place and its week) for a reader who hasn't chosen
+  a place ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). Home's **See a sample** link opens
+  that edition's own page. The pick is a fixed rule, not a recommendation: among city and town editions of the four
+  newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the newer week, then the most
+  meetings, then the place id. A school district's or a county's edition is never the sample: the link sits beside
+  "Get your town's weekly email". It serves no counts: the edition's own page counts late meetings too, and the two must not
+  differ. With no edition at all it returns `200` with null fields and a `reason` of "no editions yet".
 
 Projects 2 and 3 read these same routes.
 
@@ -346,7 +353,7 @@ page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens wi
 | Part | What it shows |
 |---|---|
 | Masthead | "[Place] · week of [dates]", for the latest edition with recorded meetings (the newest edition that isn't quiet); for example "Tuscaloosa, Alabama · week of 7–13 December 2026" |
-| Headline | the top decision's title, word for word; with no decision, the plain count ("4 meetings recorded") |
+| Headline | the top decision's title, as its own page shows it (private names shortened, home addresses removed, #5551); with no decision, the plain count ("4 meetings recorded") |
 | Decisions made | up to 3 decision titles, each linked to its meeting |
 | Meetings held | up to 3 meeting titles with their dates, each linked to the recording |
 | Coming up | up to 3 agenda titles with their dates, from the newest edition's next week (that is, this week), only items not yet past; each linked to the agenda |

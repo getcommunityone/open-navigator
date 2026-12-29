@@ -6,6 +6,8 @@ import { comingUp, linesComingUp, meetingsComingUp, type ComingUpItem } from '..
 
 export interface TownComingUp {
   items: ComingUpItem[]
+  /** How many the place has coming up in all, as its Meetings tab says: the list holds the next few. Null when not known (a county's list comes from the places in it). */
+  total: number | null
   isPending: boolean
   isError: boolean
   refetch: () => void
@@ -34,14 +36,15 @@ export function useTownComingUp({ id, rollup, newest, today, ready }: {
   const refetch = () => {
     void meetings.refetch()
   }
-  if (!ready) return { items: [], isPending: true, isError: false, refetch }
-  if (rollup) return { items: linesComingUp(comingUp(newest, today)), isPending: false, isError: false, refetch }
-  if (!id) return { items: [], isPending: false, isError: false, refetch }
-  const cached = qc.getQueryState<{ items?: Parameters<typeof meetingsComingUp>[0] }>(['town-upcoming-meetings', id])
-  if (meetings.isError || cached?.status === 'error') return { items: [], isPending: false, isError: true, refetch }
-  if (meetings.isPending && cached?.status !== 'success') return { items: [], isPending: true, isError: false, refetch }
+  if (!ready) return { items: [], total: null, isPending: true, isError: false, refetch }
+  if (rollup) return { items: linesComingUp(comingUp(newest, today)), total: null, isPending: false, isError: false, refetch }
+  if (!id) return { items: [], total: null, isPending: false, isError: false, refetch }
+  const cached = qc.getQueryState<{ items?: Parameters<typeof meetingsComingUp>[0]; total?: number }>(['town-upcoming-meetings', id])
+  if (meetings.isError || cached?.status === 'error') return { items: [], total: null, isPending: false, isError: true, refetch }
+  if (meetings.isPending && cached?.status !== 'success') return { items: [], total: null, isPending: true, isError: false, refetch }
   return {
     items: meetingsComingUp(meetings.data?.items ?? cached?.data?.items, today),
+    total: meetings.data?.total ?? cached?.data?.total ?? null,
     isPending: false,
     isError: false,
     refetch,

@@ -22,6 +22,8 @@ import ZipSplitQuestions from './ZipSplitQuestions'
 
 interface AddressLookupProps {
   onLocationFound: (location: LocationData) => void
+  /** What is kept of the answer, when something is (#5514). Without it the box says "Nothing stored." */
+  storedNote?: string
 }
 
 // In "city or county" mode we only want real places — cities, towns, villages,
@@ -86,7 +88,7 @@ export function StatePicker({ onPick }: { onPick: (code: string) => void }) {
   )
 }
 
-export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
+export default function AddressLookup({ onLocationFound, storedNote }: AddressLookupProps) {
   const { clearLocation } = useLocationContext()
   // Default lookup mode is ZIP/postal code (mirrors the MoneyGameModal "where's
   // home?" gate). For people who don't know their ZIP, 'place' searches by city
@@ -597,7 +599,7 @@ export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
               disabled={isLoading}
             />
             <p className="mt-1 text-xs text-gray-500">
-              Just your ZIP — we'll find the city, county, and school district. Nothing stored.
+              Just your ZIP — we'll find the city, county, and school district. {storedNote ?? 'Nothing stored.'}
             </p>
           </div>
 

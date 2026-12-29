@@ -45,7 +45,7 @@ The home page's Browse topics lists the topic stories in the owner's order:
 3. License plate readers
 4. Bike lanes
 
-Only live stories link. The others say "Coming soon". A new story goes live by adding an entry to `TOPIC_STORIES` in
+Only live stories are listed; a topic with no story yet has no card (#5375). A new story goes live by adding an entry to `TOPIC_STORIES` in
 `web_app/src/pages/TopicStory.tsx` (topic id, title, lede) and its route, then setting `to` on its Browse topics card.
 Flock and license plate readers currently share topic 100004. They need their own keyword sets before each gets a
 separate story.

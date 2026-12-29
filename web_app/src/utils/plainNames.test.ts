@@ -30,6 +30,20 @@ describe('plain names (#4257)', () => {
     expect(PLAIN_NAMES.allTopics).toBe('All topics')
   })
 
+  // #5510: the Maps tab opens the map explorer, so the explorer carries the tab's name in every link and title.
+  it('names the map explorer Maps, as the tab that opens it does', () => {
+    expect(PLAIN_NAMES.explore).toBe('Maps')
+    const routes = JSON.parse(readFileSync(join(SRC, 'data/seo/routes.json'), 'utf8')).routes as { path: string; title: string }[]
+    const titled = (path: string) => routes.find((r) => r.path === path)?.title
+    expect(titled('/data-explorer/map/us/2024/median_household_income')).toBe(PLAIN_NAMES.explore)
+    expect(routes.filter((r) => r.title === 'Maps').map((r) => r.path)).toEqual(['/data-explorer/map/us/2024/median_household_income'])
+    // The search-engine link list in index.html is typed by hand: it has to say the same.
+    const html = readFileSync(join(SRC, '..', 'index.html'), 'utf8')
+    const item = /"name": "([^"]+)",\s*"url": "https:\/\/www\.communityone\.com\/data-explorer\/map\/us\/2024\/median_household_income"/.exec(html)
+    expect(item?.[1]).toBe(PLAIN_NAMES.explore)
+    expect(html).not.toContain('Explore community data')
+  })
+
   it('never names a list of decisions as wrongdoing', () => {
     for (const name of Object.values(PLAIN_NAMES)) expect(name).not.toMatch(/corrupt|scandal|suspicious|misconduct|eyebrow/i)
   })

@@ -127,8 +127,8 @@ export default function DiscussionBreakdown({
 
   const maxPct = Math.max(...data.topics.map((r) => r.pct), 1)
   const totalVotes = data.yesVotes + data.noVotes
-  const noVotePct = totalVotes > 0 ? (data.noVotes / totalVotes) * 100 : 0
-  const yesVotePct = totalVotes > 0 ? (data.yesVotes / totalVotes) * 100 : 0
+  const noVotePct = (data.noVotes / totalVotes) * 100
+  const yesVotePct = (data.yesVotes / totalVotes) * 100
 
   return (
     <section
@@ -182,19 +182,28 @@ export default function DiscussionBreakdown({
           <p className="font-mono text-xs tracking-[0.14em] text-stone-700">
             Recorded committee votes
           </p>
-          <p className="mt-1.5 font-serif text-2xl sm:text-[26px] leading-tight text-stone-900">
-            <span className="text-[#b91c1c]">{data.noVotes.toLocaleString()} no</span>
-            <span className="mx-2 text-stone-400">·</span>
-            <span className="text-[#15803d]">{data.yesVotes.toLocaleString()} yes</span>
-          </p>
-          <div className="mt-3 flex h-3.5 w-full overflow-hidden bg-stone-200" aria-hidden="true">
-            {noVotePct > 0 && (
-              <div className="h-full bg-[#dc2626]" style={{ width: `${noVotePct}%` }} />
-            )}
-            {yesVotePct > 0 && (
-              <div className="h-full bg-[#16a34a]" style={{ width: `${yesVotePct}%` }} />
-            )}
-          </div>
+          {totalVotes > 0 ? (
+            <>
+              <p className="mt-1.5 font-serif text-2xl sm:text-[26px] leading-tight text-stone-900">
+                <span className="text-[#b91c1c]">{data.noVotes.toLocaleString()} no</span>
+                <span className="mx-2 text-stone-400">·</span>
+                <span className="text-[#15803d]">{data.yesVotes.toLocaleString()} yes</span>
+              </p>
+              <div className="mt-3 flex h-3.5 w-full overflow-hidden bg-stone-200" aria-hidden="true">
+                {noVotePct > 0 && (
+                  <div className="h-full bg-[#dc2626]" style={{ width: `${noVotePct}%` }} />
+                )}
+                {yesVotePct > 0 && (
+                  <div className="h-full bg-[#16a34a]" style={{ width: `${yesVotePct}%` }} />
+                )}
+              </div>
+            </>
+          ) : (
+            // Nothing counted isn't a 0 to 0 vote (#5552).
+            <p className="mt-1.5 text-base text-stone-700" data-testid="no-vote-counts">
+              No vote counts on record for these decisions.
+            </p>
+          )}
         </div>
       </div>
 

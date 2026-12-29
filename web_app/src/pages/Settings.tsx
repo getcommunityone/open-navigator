@@ -11,6 +11,8 @@ import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
 import AddressLookup from '../components/AddressLookup'
 import SettingsFollowing from '../components/settings/SettingsFollowing'
+import Notice from '../components/Notice'
+import SavedDecisions from '../components/settings/SavedDecisions'
 import DeleteAccountPanel from '../components/settings/DeleteAccountPanel'
 import {
   MapPinIcon,
@@ -37,13 +39,15 @@ import {
   ADMIN_STORY_QUALITY,
 } from '../utils/adminPaths'
 
-type Section = 'account' | 'site' | 'admin'
+type Section = 'account' | 'site' | 'admin' | 'saved'
 type AccountTab = 'profile' | 'location' | 'following'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 
 function parseSection(raw: string | null, isAdmin: boolean): Section {
   if (raw === 'site') return 'site'
+  // Saved decisions are on this device: the section needs no account (#5475).
+  if (raw === 'saved') return 'saved'
   if (raw === 'admin' && isAdmin) return 'admin'
   // `person` kept as alias for older links
   return 'account'
@@ -245,7 +249,11 @@ export default function Settings() {
           <CloseButton onClick={handleClose} label={closeLabel} aria="Close settings" />
         </div>
 
-        {!user ? (
+        {!user && section === 'saved' ? (
+          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <SavedDecisions />
+          </div>
+        ) : !user ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
             {accountDeleted && (
               <p role="status" className="max-w-md text-center text-lg font-semibold text-slate-900">
@@ -300,6 +308,15 @@ export default function Settings() {
                 onClick={() => setSection('site')}
               >
                 Site
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'saved'}
+                className={topTabCls(section === 'saved')}
+                onClick={() => setSection('saved')}
+              >
+                Saved decisions
               </button>
               {isAdmin && (
                 <button
@@ -477,6 +494,8 @@ export default function Settings() {
                 </div>
               )}
 
+              {section === 'saved' && <SavedDecisions />}
+
               {section === 'site' && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-1">
@@ -569,6 +588,7 @@ export default function Settings() {
             </div>
           </div>
         )}
+        <Notice at="panel" />
       </aside>
     </>
   )

@@ -75,3 +75,11 @@ export function phoneHref(phone: string | null | undefined): string | null {
   const digits = (phone ?? '').split(/ext|x/i)[0].replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
   return digits.length === 10 ? `tel:+1${digits}` : null
 }
+
+/** #5562: "Your census tract is 70.02, and your block is 1053.", from a 15-digit block code; null without one. */
+export function censusLine(blockGeoid: string | null | undefined): string | null {
+  if (!blockGeoid || !/^\d{15}$/.test(blockGeoid)) return null
+  const suffix = blockGeoid.slice(9, 11)
+  const tract = `${Number(blockGeoid.slice(5, 9))}${suffix === '00' ? '' : `.${suffix}`}`
+  return `Your census tract is ${tract}, and your block is ${blockGeoid.slice(11)}.`
+}

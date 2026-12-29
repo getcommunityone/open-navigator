@@ -30,6 +30,12 @@ The same pages' links to officials, staff directories, boards, local legislation
 code are classified by rules in code (:mod:`scrapers.discovery.page_links`, no model) and saved
 in ``bronze.bronze_jurisdiction_page_link`` (#3051), in the same transaction.
 
+``--links-only`` (#5588) reads just the home page of each government whose site answered last time, largest places first,
+and renews only its permits, business license, trash and short-term rental links. Meeting sources and every other kind of
+link stay as they are. A site that refuses us (403, 429, bot check, robots.txt) keeps none of those four::
+
+    python -m scrapers.discovery.survey_meeting_sources --links-only --types municipality,county,township --batch 200 --apply
+
 ``--apply`` creates ``bronze.bronze_jurisdiction_meeting_source`` and replaces the
 rows of each government surveyed in the run (others are left alone). A
 government with nothing found gets one row with ``platform='none'`` (and its
@@ -69,7 +75,7 @@ from scrapers.discovery.meeting_source_fingerprints import (
     merge_sources,
 )
 from scrapers.discovery.page_links import KINDS as LINK_KINDS
-from scrapers.discovery.page_links import PageLink, extract_page_links, select_links
+from scrapers.discovery.page_links import SERVICE_KINDS, PageLink, extract_page_links, select_links
 from scrapers.discovery.scrape_http import (
     home_line_available,
     is_scrape_transport_or_vpn_failure,
@@ -272,7 +278,7 @@ class Warehouse(Protocol):
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
     def governments_with_websites(
         self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
-        reread_none_before: Optional[str] = None,
+        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
     ) -> list[dict[str, Any]]: ...
 
 
@@ -296,7 +302,7 @@ SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
 
 def selection_sql(
     types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
-    retry_failed: bool = False, reread_none_before: Optional[str] = None,
+    retry_failed: bool = False, reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
 ) -> tuple[str, list[Any]]:
     """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
 
@@ -304,7 +310,8 @@ def selection_sql(
     Governments that already have a row in ``TABLE`` are skipped unless ``resurvey``; a survey that
     found nothing writes a ``none`` row, so it counts as surveyed. ``table_exists`` False (first run)
     drops the skip clause. ``reread_none_before`` (a date) selects instead the governments whose
-    site answered before that date and gave no meeting source (#4371).
+    site answered before that date and gave no meeting source (#4371). ``links_only`` selects the governments whose
+    site answered last time, largest population first, and ``skip`` leaves out the first ones of that order (#5588).
     """
     unknown = sorted(set(types) - set(SELECTABLE_TYPES))
     if not types or unknown:
@@ -318,7 +325,11 @@ def selection_sql(
         "EXISTS (SELECT 1 FROM intermediate.int_jurisdiction_websites w "
         "WHERE w.jurisdiction_id = j.jurisdiction_id AND w.website_url IS NOT NULL)"
     )
-    if reread_none_before and table_exists:
+    if links_only:
+        if table_exists:
+            where.append(f"EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id "
+                         "AND m.website_status = 'ok')")
+    elif reread_none_before and table_exists:
         where.append(
             f"EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id "
             f"AND m.platform = '{NONE_PLATFORM}' AND m.website_status = 'ok' AND m.surveyed_at < %s::date)"
@@ -330,13 +341,20 @@ def selection_sql(
         # Neither is one whose robots.txt disallows us (a non-government host, #3048).
         failed = " AND COALESCE(m.website_status, '') NOT IN ('unreachable', 'missing')" if retry_failed else ""
         where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id{failed})")
+    order = "j.state_code, j.jurisdiction_id"
+    if links_only:
+        order = ("(SELECT max(p.population) FROM public.jurisdictions p WHERE p.jurisdiction_id = j.jurisdiction_id) "
+                 "DESC NULLS LAST, j.jurisdiction_id")
     sql = (
         f"SELECT {', '.join('j.' + c.strip() for c in _JURISDICTION_COLS.split(','))} "
-        f"FROM intermediate.int_jurisdictions j WHERE {' AND '.join(where)} ORDER BY j.state_code, j.jurisdiction_id"
+        f"FROM intermediate.int_jurisdictions j WHERE {' AND '.join(where)} ORDER BY {order}"
     )
     if limit and limit > 0:
         sql += " LIMIT %s"
         params.append(int(limit))
+    if links_only and skip > 0:
+        sql += " OFFSET %s"
+        params.append(int(skip))
     return sql, params
 
 
@@ -409,12 +427,12 @@ class PgWarehouse:
 
     def governments_with_websites(
         self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
-        reread_none_before: Optional[str] = None,
+        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
     ) -> list[dict[str, Any]]:
         row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
         sql, params = selection_sql(
             types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed,
-            reread_none_before=reread_none_before,
+            reread_none_before=reread_none_before, links_only=links_only, skip=skip,
         )
         return self._all(sql, params)
 
@@ -436,20 +454,36 @@ class PgWarehouse:
             )
         return rows
 
-    def write_rows(self, rows: Sequence[dict[str, Any]], link_rows: Sequence[dict[str, Any]] = ()) -> int:
+    def write_service_links(self, jurisdiction_ids: Sequence[str], link_rows: Sequence[dict[str, Any]]) -> int:
+        """Renew only the service links (``page_links.SERVICE_KINDS``) of these governments (#5588).
+
+        Their links of every other kind are read back and written again unchanged, with their own dates, and their
+        meeting sources are not touched.
+        """
+        ids = sorted(set(jurisdiction_ids))
+        kept = self._all(
+            f"SELECT jurisdiction_id, jurisdiction_type, state_code, kind, url, link_text, found_on, surveyed_at "
+            f"FROM {LINK_TABLE} WHERE jurisdiction_id = ANY(%s) AND kind <> ALL(%s)",
+            (ids, list(SERVICE_KINDS)),
+        )
+        self.write_rows([], [*kept, *link_rows], links_of=ids)
+        return len(link_rows)
+
+    def write_rows(self, rows: Sequence[dict[str, Any]], link_rows: Sequence[dict[str, Any]] = (),
+                   links_of: Sequence[str] = ()) -> int:
         """Create the bronze tables if needed and write ``rows`` and ``link_rows``.
 
         A run is a snapshot of each government it surveyed: that government's earlier
         rows are replaced (so a source that is gone, or a wrong one, doesn't linger),
         then the new rows are upserted, all in one transaction. Governments not in this
         run keep their rows. The page links (#3051) are replaced the same way, in the same
-        transaction, for every government in ``rows``.
+        transaction, for every government in ``rows`` and in ``links_of``.
         """
         import psycopg2.extras
 
         self._conn.autocommit = False
         try:
-            written = self._write_rows(rows, psycopg2.extras, link_rows)
+            written = self._write_rows(rows, psycopg2.extras, link_rows, links_of)
             self._conn.commit()
             return written
         except Exception:
@@ -458,7 +492,8 @@ class PgWarehouse:
         finally:
             self._conn.autocommit = True
 
-    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any, link_rows: Sequence[dict[str, Any]] = ()) -> int:
+    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any, link_rows: Sequence[dict[str, Any]] = (),
+                    links_of: Sequence[str] = ()) -> int:
         with self._conn.cursor() as cur:
             cur.execute("CREATE SCHEMA IF NOT EXISTS bronze")
             cur.execute(
@@ -506,7 +541,7 @@ class PgWarehouse:
             # The kind check follows page_links.KINDS, so a table made before a new kind (#2278) is widened in place.
             cur.execute(f"ALTER TABLE {LINK_TABLE} DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk")
             cur.execute(f"ALTER TABLE {LINK_TABLE} ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk {link_kind_check()}")
-            if not rows and not link_rows:
+            if not rows and not link_rows and not links_of:
                 return 0
             cols = [
                 "jurisdiction_id", "geoid", "state_code", "jurisdiction_type", "platform", "url", "media",
@@ -530,7 +565,7 @@ class PgWarehouse:
                     [tuple(r[c] for c in cols) for r in rows],
                 )
             # A government's earlier links go, even when this survey found none.
-            linked = sorted(set(surveyed) | {r["jurisdiction_id"] for r in link_rows})
+            linked = sorted(set(surveyed) | set(links_of) | {r["jurisdiction_id"] for r in link_rows})
             cur.execute(f"DELETE FROM {LINK_TABLE} WHERE jurisdiction_id = ANY(%s)", (linked,))
             if link_rows:
                 lcols = ["jurisdiction_id", "jurisdiction_type", "state_code", "kind", "url", "link_text",
@@ -1284,21 +1319,34 @@ class GovernmentResult:
     links: list[PageLink] = field(default_factory=list)
 
 
+async def _open_home(websites: Sequence[str], fetcher: Fetcher) -> tuple[str, str | None, Page | None, str]:
+    """The first of a government's addresses that answers: ``(status, reason, page, address used)``."""
+    reason = None
+    for url in websites:
+        page = await fetcher.fetch(url)
+        if page.outcome == "ok":
+            return "ok", page.reason, page, url
+        if page.outcome in ("blocked", "robots_disallowed"):
+            return page.outcome, page.reason, None, url  # respect it; don't try the government's other addresses
+        reason = page.reason
+    return "unreachable", reason, None, websites[-1]
+
+
+async def read_service_links(gov: Government, websites: Sequence[str], fetcher: Fetcher) -> GovernmentResult:
+    """Only the service links (``page_links.SERVICE_KINDS``) on a government's home page: one page, nothing else (#5588)."""
+    if not websites:
+        return GovernmentResult(gov, None, "missing", None, 0, [])
+    status, reason, home, used = await _open_home(websites, fetcher)
+    links = extract_page_links(home.html, home.final_url, home.final_url) if home else []
+    return GovernmentResult(gov, used, status, reason, int(home is not None), [],
+                            links=select_links(lk for lk in links if lk.kind in SERVICE_KINDS))
+
+
 async def survey_government(gov: Government, websites: Sequence[str], fetcher: Fetcher, max_pages: int) -> GovernmentResult:
     if not websites:
         result = GovernmentResult(gov, None, "missing", None, 0, [])
     else:
-        status, reason, home, used = "unreachable", None, None, websites[0]
-        for url in websites:
-            page = await fetcher.fetch(url)
-            used = url
-            if page.outcome == "ok":
-                status, reason, home = "ok", page.reason, page
-                break
-            if page.outcome in ("blocked", "robots_disallowed"):
-                status, reason = page.outcome, page.reason
-                break  # respect the block / robots.txt; don't try the government's other addresses
-            reason = page.reason
+        status, reason, home, used = await _open_home(websites, fetcher)
         sources: list[MeetingSource] = []
         found_links: list[PageLink] = []
         pages_read = 0
@@ -1541,12 +1589,14 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             governments.append(_government(row))
     types = parse_csv(getattr(args, "types", None))
     reread = getattr(args, "reread_none_before", None)
+    links_only = bool(getattr(args, "links_only", False))
     if types:
         seen = {g.jurisdiction_id for g in governments}
         rows = wh.governments_with_websites(
             types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
             retry_failed=bool(getattr(args, "retry_failed", False)),
             **({"reread_none_before": reread} if reread else {}),
+            **({"links_only": True, "skip": int(getattr(args, "skip", 0) or 0)} if links_only else {}),
         )
         governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
     if args.limit:
@@ -1558,7 +1608,10 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
 
     async def one(gov: Government) -> GovernmentResult:
         async with gov_sem:
-            return await survey_government(gov, rank_websites(wh.websites(gov.jurisdiction_id), gov), fetcher, args.max_pages)
+            websites = rank_websites(wh.websites(gov.jurisdiction_id), gov)
+            if links_only:
+                return await read_service_links(gov, websites, fetcher)
+            return await survey_government(gov, websites, fetcher, args.max_pages)
 
     out_dir = Path(args.report_dir) if args.report_dir else repo_root() / "data" / "cache" / "data_center_survey"
     cache = YouTubeSearchCache(out_dir / "youtube_search_cache.json")
@@ -1575,7 +1628,7 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
         youtube_left = max(0, youtube_left - (searched or 0))
         now = datetime.now(timezone.utc)
-        chunk_rows = bronze_rows(chunk, now)
+        chunk_rows = [] if links_only else bronze_rows(chunk, now)
         chunk_links = link_rows(chunk, now)
         results.extend(chunk)
         rows.extend(chunk_rows)
@@ -1583,7 +1636,14 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         logger.info("Progress: {}; links so far: {}",
                     progress_line(len(results), len(governments), started, time.monotonic()),
                     link_counts_text(results))
-        if args.apply:
+        if args.apply and links_only:
+            # A site that answered or refused us has its service links renewed (a refusal leaves none). One that timed
+            # out keeps the links of its last good read, with that read's date.
+            read = [r.government.jurisdiction_id for r in chunk if r.website_status not in ("unreachable", "missing")]
+            wh.write_service_links(read, chunk_links)  # type: ignore[attr-defined]
+            logger.success("Saved {} service links into {} ({}/{} governments)",
+                           len(chunk_links), LINK_TABLE, len(results), len(governments))
+        elif args.apply:
             # History first: a crash before the rows are saved leaves these governments
             # unskipped, so the next run reads them again rather than losing their history.
             wh.record_history(chunk)  # type: ignore[attr-defined]
@@ -1640,6 +1700,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reread-none-before", metavar="YYYY-MM-DD", type=lambda v: date.fromisoformat(v).isoformat(),
                    help="with --types, read again only governments whose site answered before this date and gave no meeting "
                    "source; a site that fails this time keeps its earlier rows, so use --batch rather than --limit to run it in parts (#4371)")
+    p.add_argument("--links-only", action="store_true",
+                   help="with --types, read only the home page of each government whose site answered last time, largest "
+                   "places first, and renew only its permits, license, trash and short-term rental links (#5588)")
+    p.add_argument("--skip", type=int, default=0, metavar="N",
+                   help="with --links-only, start after the N largest places: carry on a run that stopped part way")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
@@ -1660,6 +1725,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         build_parser().error("give --data-center-sites, --jurisdiction-id or --types")
     if args.reread_none_before and not args.types:
         build_parser().error("--reread-none-before needs --types")
+    if args.links_only and (not args.types or args.reread_none_before or args.resurvey or args.retry_failed
+                            or args.youtube_search or args.data_center_sites):
+        build_parser().error("--links-only goes with --types, --states, --limit, --skip and --batch only")
+    if args.skip and not args.links_only:
+        build_parser().error("--skip needs --links-only")
     if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):
         build_parser().error(f"--types must be some of {', '.join(SELECTABLE_TYPES)}")
     try:

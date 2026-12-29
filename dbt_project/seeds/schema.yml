@@ -1373,6 +1373,30 @@ seeds:
       - name: phrase
         tests: [unique, not_null]
 
+  - name: news_excluded_source
+    description: >
+      Websites whose stories are never served as news (#5603), one row per website. Primary key: host. reason_kind is hate
+      (a hate site, AGENTS.md "Content safety") or advocacy (the outlet of a group that argues for one side of a question
+      we cover, both sides alike, AGENTS.md "Nonprofit and neutral"); note says which. A newspaper is never here for its
+      opinions. news_story leaves out a story whose link is on the host or a subdomain of it, or whose publisher is the
+      host or publisher_name (a pasted story links to a search, not to the site). Reviewed by hand. Must match
+      core_lib.privacy.news_gate.EXCLUDED_SOURCES (tested).
+    columns:
+      - name: host
+        description: The website's host in lower case, without www.
+        tests: [unique, not_null]
+      - name: publisher_name
+        description: The name a news search shows for the website.
+        tests: [not_null]
+      - name: reason_kind
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [hate, advocacy]
+      - name: note
+        tests: [not_null]
+
   - name: news_withhold_terms
     description: >
       Words that mark a story about an individual person or incident, which news_story never serves (arrested, charged,

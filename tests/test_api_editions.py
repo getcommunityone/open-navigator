@@ -310,3 +310,122 @@ def test_a_week_with_neither_edition_nor_live_lines_is_404(monkeypatch) -> None:
 def test_live_lines_sql_reads_the_live_table() -> None:
     assert "FROM weekly_edition_live_item i" in ed.LIVE_LINES_SQL
     assert "weekly_edition_live_item_id AS weekly_edition_item_id" in ed.LIVE_LINES_SQL
+
+
+# ── GET /api/editions/sample (#5489) ─────────────────────────────────────────────────────────────────────────────────
+
+
+def test_sample_names_one_real_edition_and_its_week(monkeypatch) -> None:
+    row = {"jurisdiction_id": "sherborn_2501761380", "display_name": "Sherborn, Massachusetts", "week_start": date(2026, 11, 30)}
+    conn = FakeConn(edition=row)
+    r = _get(monkeypatch, conn, "/api/editions/sample")
+    assert r.status_code == 200
+    assert r.json() == {
+        "jurisdiction_id": "sherborn_2501761380", "display_name": "Sherborn, Massachusetts",
+        "week_start": "2026-11-30", "week_end": "2026-12-06", "reason": None,
+    }
+    assert conn.calls == [(ed.SAMPLE_SQL, ())]
+
+
+def test_sample_with_no_edition_is_200_with_a_reason_and_nothing_made_up(monkeypatch) -> None:
+    r = _get(monkeypatch, FakeConn(edition=None), "/api/editions/sample")
+    assert r.status_code == 200
+    assert r.json() == {
+        "jurisdiction_id": None, "display_name": None, "week_start": None, "week_end": None, "reason": "no editions yet",
+    }
+
+
+def test_sample_before_the_table_exists_is_the_same_empty_answer(monkeypatch) -> None:
+    class NoTable(FakeConn):
+        async def fetchrow(self, sql, *a):
+            raise ed.asyncpg.exceptions.UndefinedTableError("relation weekly_edition does not exist")
+
+    r = _get(monkeypatch, NoTable(), "/api/editions/sample")
+    assert r.status_code == 200 and r.json()["reason"] == "no editions yet" and r.json()["jurisdiction_id"] is None
+
+
+def test_sample_rule_is_fixed_in_the_query() -> None:
+    """The pick is a rule a reader can check, not a choice: place editions that recorded a meeting, the four newest
+    weeks, most decisions first, then the newer week, the most meetings and the place id."""
+    sql = ed.SAMPLE_SQL
+    assert "FROM weekly_edition e JOIN jurisdictions j ON j.jurisdiction_id = e.jurisdiction_id" in sql
+    # A school district's edition is kind 'place' too; the link sits beside "your town's weekly email", so only a
+    # city or a town is offered.
+    assert "e.edition_kind = 'place' AND j.jurisdiction_type IN ('city', 'town') AND NOT e.is_quiet" in sql
+    assert "school_district" not in sql and "county" not in sql
+    assert "max(w.week_start)" in sql and ") - 21" in sql
+    assert "ORDER BY e.decision_count DESC, e.week_start DESC, e.meeting_count DESC, e.jurisdiction_id LIMIT 1" in sql
+    # The counts order the rows and are not served: the edition's own page counts late meetings too.
+    assert "count" not in sql.split("FROM")[0]
+
+
+def test_sample_says_500_when_the_read_fails_and_names_no_place(monkeypatch) -> None:
+    class Broken(FakeConn):
+        async def fetchrow(self, sql, *a):
+            raise RuntimeError("connection lost")
+
+    r = _get(monkeypatch, Broken(), "/api/editions/sample")
+    assert r.status_code == 500
+    assert "jurisdiction_id" not in r.text
+
+
+def test_sample_is_not_read_as_a_place_and_a_week(monkeypatch) -> None:
+    """/sample has one segment, so it can't be taken for /{jurisdiction_id}/{week_start}; the place lookup isn't asked."""
+    conn = FakeConn(edition=None)
+    _get(monkeypatch, conn, "/api/editions/sample")
+    assert conn.place_calls == []
+
+
+def test_lines_go_through_the_privacy_filter(monkeypatch) -> None:
+    """#5551; every name and address here is made up."""
+    from api import privacy_redaction as pr
+
+    by_place, by_state = pr.build_official_index(
+        [{"state_code": "MA", "jurisdiction": "Sherborn", "full_name": "Alex Thistlewood", "office": "government"}]
+    )
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": by_place, "by_state": by_state})
+    place = {"state_code": "MA", "jurisdiction_name": "Sherborn"}
+    lines = [
+        {
+            **_line("decisions", "decision", 1, "d1", title="Patio permit at 4127 Elmwood deferred two weeks",
+                    summary="<mark>Permit</mark> for Dana Quillfeather. Alex Thistlewood voted yes."),
+            **place,
+            "decision_statement": "The board deferred the patio permit for the home at 4127 Elmwood Drive.",
+        },
+        {**_line("meetings", "meeting", 1, "m1", title="Select Board"), **place, "decision_statement": None},
+    ]
+    conn = FakeConn(edition=_edition(date(2026, 11, 30)), lines=lines)
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
+    assert r.status_code == 200
+    decision = r.json()["sections"]["decisions"][0]
+    assert decision["title"] == "Patio permit at (address removed) deferred two weeks"
+    assert decision["summary"] == "<mark>Permit</mark> for Dana Q. Alex Thistlewood voted yes."
+    assert not {"decision_statement", "state_code", "jurisdiction_name"} & set(decision)
+    assert r.json()["sections"]["meetings"][0]["title"] == "Select Board"
+
+
+def test_a_school_districts_lines_give_no_name_at_all(monkeypatch) -> None:
+    """#5551: the government's type says school even when its name doesn't. The name is made up."""
+    from api import privacy_redaction as pr
+
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": {}, "by_state": {}})
+    line = {
+        **_line("decisions", "decision", 1, "d1", title="Transfer approved for Dana Quillfeather"),
+        "state_code": "MA", "jurisdiction_name": "Sherborn", "jurisdiction_type": "school_district",
+        "decision_statement": None,
+    }
+    conn = FakeConn(edition=_edition(date(2026, 11, 30)), lines=[line])
+    r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
+    served = r.json()["sections"]["decisions"][0]
+    assert served["title"] == "Transfer approved for [name]"
+    assert "jurisdiction_type" not in served
+
+
+def test_every_edition_query_reads_what_the_filter_needs() -> None:
+    """The live week and the older-table fallbacks are built from one another, so each is checked."""
+    from api.routes import editions
+
+    for name in ("LINES_SQL", "LIVE_LINES_SQL", "LINES_LEGACY_SQL", "LIVE_LINES_LEGACY_SQL"):
+        sql = getattr(editions, name)
+        for part in ("d.decision_statement", "j.state_code", "j.name AS jurisdiction_name", "j.jurisdiction_type", "i.body_name"):
+            assert part in sql, (name, part)

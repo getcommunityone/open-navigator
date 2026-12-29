@@ -204,6 +204,10 @@ NON_SERVING = frozenset(
         "place_local_news",
         # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
         "meeting_internet_archive",
+        # Places and public figures per meeting (#5463): local only until the owner chooses to publish them; they hold
+        # Open Publica rows.
+        "meeting_entity_mention",
+        "meeting_place_tract",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",
@@ -579,6 +583,9 @@ LAKEBASE_SERVING = frozenset(
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
         "county_health_care_access",  # county supply index (#2549)
+        # decision clips and their topics for /api/reels (#5432): under 3k small rows
+        "decision_clip",
+        "decision_clip_topic",
         "facility_care_link",
         "job_resource",
         "entertainment_location",

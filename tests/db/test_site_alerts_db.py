@@ -37,6 +37,10 @@ from tests.db.test_topic_alerts_db import (  # noqa: F401  (dbs and caplog are f
 pytestmark = pytest.mark.db
 
 
+async def _no_officials() -> None:
+    """The route reads the officials from its own database, which these tests don't have."""
+
+
 @pytest.fixture()
 def site_dbs(dbs):  # noqa: F811
     asyncio.run(_run(dbs[0], _migration("133")))
@@ -216,6 +220,7 @@ def _call(
 
     monkeypatch.setattr(route, "get_db_pool", pool)
     monkeypatch.setattr(route, "reader_today", lambda: TODAY)
+    monkeypatch.setattr(route, "ensure_officials", _no_officials)
     app = FastAPI()
     app.include_router(route.router, prefix="/api")
     app.dependency_overrides[get_current_user] = (

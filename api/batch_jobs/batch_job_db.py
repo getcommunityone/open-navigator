@@ -572,6 +572,83 @@ def _stage_timing(
             conn.rollback()
         return out
 
+    def _one_diarized() -> Dict[str, Any]:
+        """Per-meeting cadence for Stage 4 (``transcripts_diarized``) from ``bronze.bronze_meeting_pass2_turn`` (#5447).
+
+        Each meeting writes many turn rows at once, so aggregate ``MAX(loaded_at)`` per ``video_id`` before measuring
+        inter-meeting gaps; scope through ``public.meeting_reading`` to match ``_diarized_by_state``.
+        """
+        out: Dict[str, Any] = {
+            "avg_seconds": None,
+            "last_path": "",
+            "last_at": "",
+            "stale_seconds": None,
+            "effective_seconds": None,
+        }
+        join_sql = ""
+        where_sql = ""
+        params: tuple = ()
+        if jid_filter is not None or state_filter is not None:
+            params = (jid_filter, jid_filter, state_filter, state_filter)
+            join_sql = (
+                " LEFT JOIN ("
+                "   SELECT DISTINCT ON (video_id) video_id, state_code, jurisdiction_id"
+                "   FROM public.meeting_reading ORDER BY video_id"
+                " ) p ON p.video_id = m.video_id"
+            )
+            where_sql = (
+                " WHERE (%s::text[] IS NULL OR p.jurisdiction_id = ANY(%s))"
+                "   AND (%s::text[] IS NULL OR p.state_code = ANY(%s))"
+            )
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"""
+                    WITH per_meeting AS (
+                        SELECT video_id, MAX(loaded_at) AS ts
+                        FROM bronze.bronze_meeting_pass2_turn
+                        WHERE loaded_at IS NOT NULL
+                        GROUP BY video_id
+                    ),
+                    recent AS (
+                        SELECT m.ts AS ts, m.video_id AS path
+                        FROM per_meeting m{join_sql}{where_sql}
+                        ORDER BY m.ts DESC LIMIT 150
+                    ),
+                    gaps AS (
+                        SELECT EXTRACT(EPOCH FROM (ts - LAG(ts) OVER (ORDER BY ts))) AS gap
+                        FROM recent
+                    ),
+                    latest AS (
+                        SELECT ts, path FROM recent ORDER BY ts DESC LIMIT 1
+                    )
+                    SELECT
+                        (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY gap)
+                           FROM gaps WHERE gap > 0 AND gap < 3600) AS med_gap,
+                        (SELECT path FROM latest) AS last_path,
+                        (SELECT ts FROM latest) AS last_at,
+                        EXTRACT(EPOCH FROM (now() - (SELECT ts FROM latest))) AS stale_seconds
+                    """,
+                    params or None,
+                )
+                row = cur.fetchone()
+            if row:
+                out["avg_seconds"] = round(float(row[0]), 1) if row[0] is not None else None
+                out["last_path"] = str(row[1] or "")
+                out["last_at"] = _iso_ts(row[2], _session_tz(conn))
+                out["stale_seconds"] = (
+                    round(float(row[3]), 1) if row[3] is not None else None
+                )
+                avg = out["avg_seconds"]
+                stale = out["stale_seconds"]
+                if avg is not None:
+                    out["effective_seconds"] = (
+                        round(max(avg, stale), 1) if stale is not None else avg
+                    )
+        except Exception:
+            conn.rollback()
+        return out
+
     # Videos ▶ Run is catalog: upserts bump ``last_updated`` with --skip-transcripts.
     # Timing must follow that clock (and caption stamps when present), not only
     # ``transcript_download_at``, or Last activity freezes during catalog (#757).
@@ -592,6 +669,7 @@ def _stage_timing(
         "video_id",
         table="bronze.bronze_event_youtube_transcript",
     )
+    diarized = _one_diarized()
     light_a = _one("policy_analysis_at", "policy_analysis_path")
     light_r = _one("policy_report_at", "policy_report_path")
     full_a = _one("policy_analysis_full_at", "policy_analysis_full_path")
@@ -599,6 +677,7 @@ def _stage_timing(
     return {
         "videos": vids,
         "transcripts": transcripts,
+        "transcripts_diarized": diarized,
         "analyses_light": light_a,
         "reports_light": light_r,
         "analyses_full": full_a,

@@ -754,6 +754,9 @@ app.include_router(legislative_districts_routes.router, prefix="/api")
 from api.routes import near_home as near_home_routes
 
 app.include_router(near_home_routes.router, prefix="/api")
+from api.routes import places_tract as places_tract_routes
+
+app.include_router(places_tract_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 from api.routes import health_care_access as health_care_access_routes  # #2549
@@ -805,6 +808,18 @@ app.include_router(jobs_unemployment_routes.router, prefix="/api")
 from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
+# Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import reels as reels_routes
+
+app.include_router(reels_routes.router, prefix="/api")
+# The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
+from api.routes import reel_map as reel_map_routes
+
+app.include_router(reel_map_routes.router, prefix="/api")
+# Quotes for Home's "What people say at meetings" row (#5492).
+from api.routes import meeting_quotes as meeting_quotes_routes
+
+app.include_router(meeting_quotes_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 

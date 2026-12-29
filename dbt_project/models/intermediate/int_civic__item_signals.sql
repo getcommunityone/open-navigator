@@ -248,8 +248,11 @@ decision_point as (
         max(g.latitude)  as primary_latitude,
         max(g.longitude) as primary_longitude
     from {{ ref('event_decision_place') }} edp
+    join decisions d
+      on d.event_decision_id = edp.event_decision_id
     join {{ ref('event_place_geocoded') }} g
       on g.place_id = edp.place_id
+     and g.analysis_id = d.analysis_id  -- a place slug repeats across meetings (#5459)
     where edp.is_primary
       and g.latitude is not null
       and g.longitude is not null

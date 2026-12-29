@@ -120,7 +120,9 @@ export default function MoneyMovesTeaser({
         }}
       >
         <span style={{ fontSize: 20, lineHeight: 1 }}>💵</span>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: '#57534e', lineHeight: 1.4 }}>
+        {/* The text asks for 180px before the row wraps (#5482). With a basis of 0 it asked for nothing, so in Home's
+            290px right column the button stayed beside it and squeezed it to one word a line. */}
+        <div style={{ flex: '1 1 180px', minWidth: 0, fontSize: 14, color: '#57534e', lineHeight: 1.4 }} data-testid="money-teaser-text">
           <span style={{ fontWeight: 700, color: '#047857' }}>{PLAIN_NAMES.spending}</span>
           {isLoading ? (
             <span style={{ color: '#78716c' }}> · loading…</span>
@@ -157,6 +159,7 @@ export default function MoneyMovesTeaser({
               border: '1px solid #a7f3d0',
               borderRadius: 999,
               padding: '7px 16px',
+              minHeight: 44, // a finger-sized target (#5482): it was 37px tall
               cursor: 'pointer',
               whiteSpace: 'nowrap',
             }}

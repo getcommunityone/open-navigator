@@ -1,10 +1,18 @@
 /*
-    How to use a common public service where a person lives (#2357, #2294 get_service).
+    How to use a common public service where a person lives (#2357, #2294 get_service; six more services, #5588).
     Grain: one row per (jurisdiction_id, service).
-    Source: the public_service_link_curated seed, read by hand from official sites.
-    A state service (boat registration: no jurisdiction_id in the seed) is carried on every city, town and county of
-    that state, scope 'state'. A place's own row (scope 'local') wins over the state's for the same service.
+    Sources, in this order for the same place and service:
+      1. the public_service_link_curated seed, read by hand from official sites: the place's own row (scope 'local'),
+         then the state's. A state service (boat registration: no jurisdiction_id in the seed) is carried on every city,
+         town and county of that state, scope 'state'.
+      2. int_public_service_link__found: a link our survey found on the government's own page. It gives the link, its
+         label, the page it was on and the day we read it, and no steps, documents, fees or phone.
+    A hand-checked row always wins over a found one.
 */
+
+-- The services whose found links are served. A service is added only after a hand check of 100 of its found links, picked
+-- at random, with at least 95% right (web_docs/docs/data-sources/public-services.md has each result).
+{% set found_services_checked = ['local_code'] %}
 
 with curated as (
     select
@@ -39,10 +47,25 @@ state_rows as (
     where c.jurisdiction_id is null
 ),
 
+found_rows as (
+    select
+        state_code, jurisdiction_id, service, service_name, portal_url, source_url, null::text[] as steps,
+        null::text[] as documents, null::text as fees_text, null::text as phone, checked_date, null::text as notes,
+        'local'::text as scope
+    from {{ ref('int_public_service_link__found') }}
+    where service in ('{{ found_services_checked | join("', '") }}')
+),
+
 picked as (
     select distinct on (jurisdiction_id, service) *
-    from (select * from local_rows union all select * from state_rows) as u
-    order by jurisdiction_id, service, (scope = 'local') desc
+    from (
+        select 1 as preference, * from local_rows
+        union all
+        select 2 as preference, * from state_rows
+        union all
+        select 3 as preference, * from found_rows
+    ) as u
+    order by jurisdiction_id, service, preference
 )
 
 select
