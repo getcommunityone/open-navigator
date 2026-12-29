@@ -50,7 +50,7 @@ export default function SaveFavoritePlaceButton({ target, name, compact = false 
   }
   const word = saved ? (hover ? 'Remove' : 'Saved') : 'Save'
   const Icon = saved && !hover ? StarSolid : StarOutline
-  const size = compact ? 'px-3 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
+  const size = compact ? 'px-4 rounded-full text-sm min-h-[44px]' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
 
   return (
     <div className="inline-flex flex-col items-start gap-2">

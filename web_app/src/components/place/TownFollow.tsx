@@ -17,6 +17,8 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
   const weekly = `/this-week/${encodeURIComponent(place.jurisdiction_id)}`
   const { hash, key } = useLocation()
   const ref = useRef<HTMLElement | null>(null)
+  // The reader pressed "Get weekly updates" to get here, so the box opens at its next step.
+  const asked = hash === GET_WEEKLY_HASH
   const editions = useQuery({
     queryKey: ['editions', 'list', place.jurisdiction_id],
     queryFn: () => fetchEditionList({ jurisdictionId: place.jurisdiction_id }),
@@ -51,11 +53,11 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
         What&apos;s happening in {place.name}?
       </h2>
       <p className="mb-4 text-gray-700">Get the week&apos;s most important local decisions, upcoming meetings and community news every Monday.</p>
-      <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} showEditionLink={false} />
+      <NewsletterSignup key={asked ? 'asked' : 'box'} asked={asked} jurisdictionId={place.jurisdiction_id} placeName={place.name} showEditionLink={false} />
       {/* Moved here from the masthead, so the masthead has one subscribe action (release review 2026-12-18). */}
       <p className="mt-3 text-sm text-gray-700" data-testid="town-follow-alerts">
         Alerts on a topic instead?{' '}
-        <Link to={SUBSCRIPTIONS_PATH} className="font-semibold text-teal-800 underline">
+        <Link to={SUBSCRIPTIONS_PATH} className="inline-flex min-h-[24px] items-center font-semibold text-teal-800 underline">
           Set up alerts
         </Link>
       </p>
