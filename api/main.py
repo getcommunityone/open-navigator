@@ -737,6 +737,7 @@ from api.routes import place_public_safety as place_public_safety_routes  # a to
 from api.routes import place_decisions as place_decisions_routes  # decided items on a place page (#3354)
 from api.routes import internet_archive_meetings as internet_archive_meetings_routes  # archive.org meetings (#4889)
 from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
+from api.routes import next_meetings as next_meetings_routes  # the next meetings beside Home's feed (#5566)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -836,6 +837,7 @@ app.include_router(place_public_safety_routes.router, prefix="/api")  # #4225
 app.include_router(place_decisions_routes.router, prefix="/api")  # #3354
 app.include_router(internet_archive_meetings_routes.router, prefix="/api")  # #4889
 app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
+app.include_router(next_meetings_routes.router, prefix="/api")  # #5566
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
