@@ -14,7 +14,7 @@ import { track } from '../lib/analytics'
 import { formatDay } from '../lib/governingBodies'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH, type DevicePoint } from '../utils/devicePoint'
-import { directionsUrl, distanceLabel, nearGroups, noneLine, phoneHref, unavailableLine, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
+import { directionsUrl, distanceLabel, nearGroups, censusLine, noneLine, phoneHref, unavailableLine, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
 import { townPath } from '../utils/townPaths'
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome } | { kind: 'error'; message: string }
@@ -87,6 +87,7 @@ export function NearHomeResult({ data }: { data: NearHome }) {
   const town = data.governing
   const groups = nearGroups(data)
   const none = noneLine(data)
+  const census = censusLine(data.block_geoid)
   const unavailable = unavailableLine(data)
   return (
     <div data-answer>
@@ -95,6 +96,11 @@ export function NearHomeResult({ data }: { data: NearHome }) {
         {data.scope === 'neighborhood' && (
           <p className="mt-1 text-gray-700">
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
+          </p>
+        )}
+        {census && (
+          <p className="mt-2 text-gray-700">
+            {census} <span className="text-sm text-gray-600">Full block code: {data.block_geoid}. We don’t save it.</span>
           </p>
         )}
         {town && (

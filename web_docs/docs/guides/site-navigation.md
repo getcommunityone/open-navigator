@@ -207,7 +207,8 @@ going on near my home?". Each town's front page links to it. The reader presses 
 
 - **A location** gives what we hold within a mile in a straight line: local decisions (newest first), then food, shelter,
   health care, job centers and data centers (nearest first), up to five of each with the whole count. The U.S. Census
-  Geocoder names the city, town or county that governs there.
+  Geocoder names the city, town or county that governs there, and the reader's Census tract and block (`tract_geoid`,
+  `block_geoid`), shown with the full block code and never saved (#5562). A ZIP answer and a saved neighborhood have none.
 - **A ZIP** is an area, not a point. It lists places with that ZIP in their address, under "In your ZIP code", with no
   distance and no decisions.
 - **Left out, and the page says so:** meetings (they have no location), data center sites known only by town, and

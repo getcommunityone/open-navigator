@@ -40,6 +40,8 @@ router = APIRouter(prefix="/near-home", tags=["near-home"])
 tracer = trace.get_tracer(__name__)
 
 BLOCK_GROUPS = "Census Block Groups"
+# The layer is named for its census: blocks and tracts are redrawn every ten years.
+BLOCKS = "2020 Census Blocks"
 RADIUS_MILES = 1.0
 #: How many of each kind are listed: decisions newest first, places nearest first. ``counts`` holds how many there are.
 PER_KIND = 5
@@ -85,6 +87,8 @@ class NearHome(BaseModel):
     scope: Scope = "mile"
     radius_miles: float | None = None
     block_group_geoid: str | None = Field(None, description="The Census block group (12 digits): a few blocks, never the home.")
+    block_geoid: str | None = Field(None, description="The reader's Census block (15 digits), for this one answer. Never saved.")
+    tract_geoid: str | None = Field(None, description="The Census tract of that block (its first 11 digits).")
     governing: Body | None = Field(None, description="The city, town or county that governs there.")
     county: Body | None = None
     counts: dict[Kind, int] = {}
@@ -257,7 +261,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
     """Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
     response.headers["Cache-Control"] = "no-store"
     with tracer.start_as_current_span("near-home") as span:
-        # Never the ZIP, the point or the block group.
+        # Never the ZIP, the point, the block or the block group.
         if body.zip is not None:
             span.set_attribute("near_home.scope", "zip")
             if not await zip_on_record(body.zip):
@@ -269,7 +273,7 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
         lat, lon = body.latitude, body.longitude
         span.set_attribute("near_home.scope", "mile")
         try:
-            geos = await census_point(lat, lon, (*LAYERS, BLOCK_GROUPS))
+            geos = await census_point(lat, lon, (*LAYERS, BLOCK_GROUPS, BLOCKS))
         except (httpx.HTTPError, ValueError, AttributeError, TypeError) as exc:
             # A web error's text holds the request's URL, and so the point: log and send only its type.
             logger.warning("near home: the Census lookup failed ({})", type(exc).__name__)
@@ -281,10 +285,13 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
         _basis, gov, county = pick_bodies(geos)
         ours = await lookup([str(r["GEOID"]) for r in (gov, county) if r])
         block = next((g for g in geos.get(BLOCK_GROUPS) or [] if g.get("GEOID")), None)
+        home_block = next((str(g["GEOID"]) for g in geos.get(BLOCKS) or [] if len(str(g.get("GEOID") or "")) == 15), None)
         answer = NearHome(
             matched=True,
             radius_miles=RADIUS_MILES,
             block_group_geoid=str(block["GEOID"]) if block else None,
+            block_geoid=home_block,
+            tract_geoid=home_block[:11] if home_block else None,
             governing=to_body(gov, ours),
             county=to_body(county, ours),
             left_out=LEFT_OUT_MILE,
