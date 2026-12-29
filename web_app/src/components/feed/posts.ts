@@ -6,12 +6,15 @@ import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { decisionIdFromUrl } from '../../lib/savedDecisions'
 import { outcomeLabel } from '../../utils/decisionOutcome'
 import type { Dated } from '../../utils/feed'
+import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
 import type { ApiCard } from '../StoryLenses'
 
 export interface FeedPost extends Dated {
   /** The government's name, with its state. */
   place: string
+  /** The same, for the list of saved decisions, when the card itself leaves it out (a town's own page). */
+  savedPlace?: string
   body: string | null
   headline: string
   /** An AI summary from the record, shown labelled. */
@@ -19,6 +22,8 @@ export interface FeedPost extends Dated {
   /** A verbatim passage with `<mark>`ed words, and what it matched. */
   excerpt: string | null
   excerptLabel: string | null
+  /** What was decided, in a sentence from the record's AI reading, always in sight under the picture (a town's own page). */
+  sentence?: string | null
   /** "Approved 5–0": only from a recorded outcome or vote. */
   outcome: string | null
   /** Small status line ("Not read yet", where a platform's records are). */
@@ -92,6 +97,28 @@ export function meetingPost(m: MeetingCard): FeedPost {
     placeId: (m.jurisdiction_place_name && m.jurisdiction_id) || null,
     townName: (m.jurisdiction_id && placeName(m.jurisdiction_place_name, null)) || null,
     stateCode: m.state_code || null,
+  }
+}
+
+/**
+ * The same meeting on its own town's page (#5542): the town isn't named again, the public body's own name is, and what was
+ * decided is in sight. The title loses its official verb, as on the rest of that page: "Approve…" can sit on a held item.
+ */
+export function townPost(m: MeetingCard): FeedPost {
+  const post = meetingPost(m)
+  const lead = m.analyzed === false ? null : m.lead_decision
+  const headline = lead ? plainDecisionTitle(lead.decision_headline, lead.decision_statement) : post.headline
+  const name = clean(m.title)
+  return {
+    ...post,
+    headline,
+    place: '',
+    savedPlace: post.place,
+    body: name && !headline.toLowerCase().includes(name.toLowerCase()) ? name : post.body,
+    sentence: clean(lead?.decision_statement) || null,
+    summary: lead?.decision_statement ? null : post.summary,
+    placeId: null,
+    townName: null,
   }
 }
 

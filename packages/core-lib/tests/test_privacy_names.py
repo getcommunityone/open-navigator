@@ -435,6 +435,8 @@ def test_long_captions_with_no_full_stop_stay_quick():
     assert ADDRESS_MASK not in (redact_person_names("a carport was next " + "more words " * 60 + "at 41 Examplewood") or "")
 
 
+
+
 # --- #5548: every name here is made up ------------------------------------------------------------------------------
 
 

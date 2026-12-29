@@ -388,3 +388,25 @@ export function pickDefaultLeadSlug(params: {
   }
   return bestCard.story ?? null
 }
+
+export interface LinePoint {
+  x: number
+  y: number
+}
+
+/**
+ * How high a label sits so it clears a line, for a label between `left` and `right` (#5552). `y` grows downwards, so this is
+ * the line's highest place there, less `gap`. Null when the line doesn't pass there. `line` runs left to right.
+ */
+export function clearLabelY(line: readonly LinePoint[], left: number, right: number, gap: number): number | null {
+  const under = line.filter((p) => p.x >= left && p.x <= right).map((p) => p.y)
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!
+    const b = line[i]!
+    // Where the line crosses each edge of the label, between two points.
+    for (const x of [left, right]) {
+      if (a.x < x && x < b.x) under.push(a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x))
+    }
+  }
+  return under.length > 0 ? Math.min(...under) - gap : null
+}

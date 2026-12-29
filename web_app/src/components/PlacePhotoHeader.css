@@ -9,7 +9,8 @@
   display: flex;
   align-items: flex-end;
   min-height: clamp(300px, 32vw, 380px);
-  border-radius: 6px;
+  /* The weekly email line is joined to its lower edge (#5542). */
+  border-radius: 6px 6px 0 0;
   background: linear-gradient(135deg, #0b3b34 0%, #0d2a3a 58%, #0a1826 100%);
   color: #fff;
 }
@@ -53,11 +54,12 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px 24px;
-  padding: 72px 24px 20px;
+  --fade: 72px; /* the shade is whole behind the text and fades over this much above it */
+  padding: var(--fade) 24px 20px;
   background: linear-gradient(
     to top,
     rgba(6, 15, 24, 0.8) 0%,
-    rgba(6, 15, 24, 0.66) calc(100% - 72px),
+    rgba(6, 15, 24, 0.66) calc(100% - var(--fade)),
     rgba(6, 15, 24, 0) 100%
   );
 }
@@ -143,9 +145,10 @@
 }
 
 @media (max-width: 680px) {
-  .place-banner { min-height: 280px; }
-  .place-banner--plain { min-height: 180px; }
-  .place-banner__overlay { flex-direction: column; align-items: flex-start; padding: 72px 16px 14px; }
+  .place-banner { min-height: 190px; }
+  .place-banner--plain { min-height: 150px; }
+  .place-banner__overlay { --fade: 48px; flex-direction: column; align-items: flex-start; padding: var(--fade) 16px 12px; }
+  .place-banner__name { margin: 4px 0 6px; }
   .place-banner__credit { max-width: 100%; text-align: left; }
 }
 

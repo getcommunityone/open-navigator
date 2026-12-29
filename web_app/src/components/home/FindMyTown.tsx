@@ -249,7 +249,7 @@ export default function FindMyTown({ stacked = false }: { stacked?: boolean }) {
         <p id={`${id}-privacy`} className="mt-2 text-sm text-gray-700">
           No street address needed. We only use this to find your town.
         </p>
-        <button type="button" onClick={switchBy} disabled={phase.step === 'looking'} className="min-h-[44px] text-base font-semibold text-teal-800 underline underline-offset-4">
+        <button type="button" onClick={switchBy} disabled={phase.step === 'looking'} className="mt-1 min-h-[44px] text-left text-base font-semibold text-teal-800 underline underline-offset-4">
           {by === 'zip' ? 'Don’t know your ZIP? Search by city or county' : 'Use my ZIP code instead'}
         </button>
       </form>
