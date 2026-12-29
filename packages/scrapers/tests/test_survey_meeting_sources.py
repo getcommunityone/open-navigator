@@ -126,6 +126,8 @@ def test_merge_keeps_channels_first_and_caps_per_platform():
         ("", 403, "http_403"),
         ("", 429, "http_429"),
         ("<html><body>Incapsula incident ID: 123</body></html>", 200, "incapsula"),
+        ("<html><script>window.location.reload()</script><title>One moment, please...</title></html>", 200, "one_moment"),
+        ("<html><title>City of Example</title><p>One moment, please, while the map loads.</p></html>", 200, None),
         (HOMEPAGE, 200, None),
     ],
 )
@@ -599,6 +601,39 @@ def _fetcher(handler, ft: Optional[_FakeTime] = None) -> tuple[sms.Fetcher, _Fak
 
 def _html(body: str = "ok"):
     return httpx.Response(200, headers={"content-type": "text/html"}, text=f"<html><body>{body}</body></html>")
+
+
+def test_a_waiting_page_is_blocked_and_never_waited_out_in_the_browser(monkeypatch):
+    """"One moment, please..." reloads itself after a few seconds: a browser would pass the bot check (#5588)."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        page = "<html><title>One moment, please...</title><script>location.reload()</script></html>"
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=page)
+
+    async def go():
+        f, _ = _fetcher(handler)
+        f._use_browser = True
+        opened: list[str] = []
+
+        async def render(url: str) -> str:
+            opened.append(url)
+            return "<a href='/a'>a</a>" * 20
+
+        async def no_retry(url: str, reason: str) -> None:
+            return None
+
+        monkeypatch.setattr(f, "_render", render)
+        monkeypatch.setattr(f, "_home_line_retry", no_retry)
+        try:
+            return await f.fetch("https://www.cityofx.gov/"), opened
+        finally:
+            await f.close()
+
+    page, opened = asyncio.run(go())
+    assert (page.outcome, page.reason, page.html) == ("blocked", "one_moment", "")
+    assert opened == []
 
 
 def test_disallowed_non_government_url_is_not_fetched():
