@@ -6,15 +6,13 @@ import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import FeedPostCard from '../feed/FeedPostCard'
 import { townPost } from '../feed/posts'
 
-export default function JustDecided({ meetings, decided, today, of }: {
+export default function JustDecided({ meetings, decided, today }: {
   /** The meetings to show, newest first (`justDecided`), or the town's newest meetings when none of them holds a decision. */
   meetings: readonly MeetingCard[]
   /** False when these are simply the newest meetings, which the heading then says. */
   decided: boolean
   /** The reader's own date. */
   today: string
-  /** Names the town in the heading, on a page that isn't the town's own ("Just decided in Testville, Alabama"). */
-  of?: string
 }) {
   if (meetings.length === 0) return null
   const posts = meetings.map(townPost)
@@ -22,7 +20,7 @@ export default function JustDecided({ meetings, decided, today, of }: {
   return (
     <section aria-labelledby="just-decided" data-testid="just-decided">
       <h2 id="just-decided" className="m-0 font-display text-2xl font-bold text-gray-900">
-        {of ? `${title} in ${of}` : title}
+        {title}
       </h2>
       <ul className="m-0 mt-3 flex list-none flex-col gap-4 p-0">
         {posts.map((post) => (
