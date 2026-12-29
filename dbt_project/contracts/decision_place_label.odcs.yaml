@@ -113,9 +113,9 @@ schema:
     name: latitude
     logicalType: number
     physicalType: double precision
-    description: Geocoded latitude of the place, when known (event_place_geocoded).
+    description: Geocoded latitude of the place (event_place_geocoded). Null when unknown, or when the point is outside the decision's own government (#5528).
   - id: longitude
     name: longitude
     logicalType: number
     physicalType: double precision
-    description: Geocoded longitude of the place, when known.
+    description: Geocoded longitude of the place. Null when unknown, or when the point is outside the decision's own government (#5528).

@@ -3,6 +3,7 @@ import { useSavedState } from '../contexts/LocationContext'
 import { contactMailto } from '../utils/contact'
 import { docsUrl } from '../utils/docsLinks'
 import { mayAsk } from '../utils/givingStates'
+import { PAYPAL_DONATE_URL } from './actions/DollarAsk'
 
 /** CommunityOne's volunteer project on DemocracyLab (#2069). */
 export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1951'
@@ -10,9 +11,9 @@ export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1
 /** How volunteering works, on the docs site: read it before applying on DemocracyLab. */
 export const VOLUNTEER_DOCS_URL = docsUrl('/volunteers')
 
-/** Shown in place of the Donate card where we don't ask (#4339): says why, with no link or button. */
-export const DONATE_NOT_ASKED_LINE =
-  'State fundraising rules decide where we may ask for donations, so we ask only in some states for now.'
+/** Shown in place of the Donate card where we don't ask for a gift ourselves (#4339): the plain Donate link, as in the header
+ *  (owner, 2026-12-29, #5572). */
+export const DONATE_PAYPAL_LINE = 'PayPal Giving Fund, a separate charity, takes gifts for CommunityOne and passes them on to us.'
 
 type Card = {
   key: string
@@ -71,7 +72,8 @@ export default function GetInvolved() {
   return <GetInvolvedView canAsk={mayAsk(state, state)} />
 }
 
-/** The cards. Donate is left out unless the reader's saved town is in a state where we may ask for a gift (#4339). */
+/** The cards. The Donate card shows only when the reader's saved town is in a state where we may ask for a gift (#4339);
+ *  anyone else gets the plain Donate link (#5572). */
 export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
   const cards = GET_INVOLVED.filter((c) => c.key !== 'donate' || canAsk)
   return (
@@ -104,8 +106,11 @@ export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
         ))}
       </ul>
       {canAsk ? null : (
-        <p className="mt-4 text-sm text-gray-600" data-testid="donate-not-asked">
-          {DONATE_NOT_ASKED_LINE}
+        <p className="mt-4 text-sm text-gray-600" data-testid="donate-paypal">
+          {DONATE_PAYPAL_LINE}{' '}
+          <a href={PAYPAL_DONATE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: '#354F52' }}>
+            Donate ↗
+          </a>
         </p>
       )}
     </section>
