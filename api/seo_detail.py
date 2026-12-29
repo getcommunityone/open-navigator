@@ -9,7 +9,9 @@ Google saw about 137k pages with one title, and none of them was in a sitemap. T
 - ``sitemap_sections()`` / ``sitemap_chunk(kind, n)``: ``/sitemap-<kind>-<n>.xml`` files of at most 50,000 URLs with
   a real ``lastmod`` where the table has a date.
 
-Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. A record
+Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. The words of a
+record go through the same privacy filter as the API's answers before a page is built from them (``private_row``, #5547):
+a private name is "First L." and a home address "(address removed)" in the title, description and body text too. A record
 that doesn't exist, and a meeting whose title marks a student event (AGENTS.md, "Minors and students"), gets
 ``noindex`` and stays out of the sitemap. Person pages are in no sitemap, and a person page is indexed only when the
 person is a public official on the record, a row in ``public.person_government`` (``person_meta``, #2224); anyone else,
@@ -31,6 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
+from api.privacy_redaction import SNIPPET_FIELDS, ensure_officials, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
@@ -459,10 +462,12 @@ MEETING_SQL = f"""
            (SELECT mb.governing_body_id FROM meeting_body mb
              WHERE mb.video_id = em.video_id AND mb.governing_body_id IS NOT NULL
              LIMIT 1) AS governing_body_id,
-           (SELECT array_agg(h ORDER BY h) FROM (
-               SELECT DISTINCT d.headline AS h FROM event_decision d
+           (SELECT array_agg(ARRAY[h, s] ORDER BY h) FROM (
+               SELECT d.headline AS h, COALESCE(string_agg(DISTINCT d.decision_statement, ' '), '') AS s
+                 FROM event_decision d
                 WHERE d.c1_event_id = em.c1_event_id AND d.headline IS NOT NULL
-                LIMIT {MAX_LIST_ITEMS}) hs) AS decision_headlines,
+                GROUP BY d.headline
+                LIMIT {MAX_LIST_ITEMS}) hs) AS decision_pairs,
            {_PUBLIC_MEETING} AS is_public_meeting
     FROM event_meeting em
     {headline_join("em.video_id")}
@@ -589,30 +594,70 @@ def community_meta(row: Mapping[str, Any]) -> RouteMeta:
     )
 
 
+# The row fields a page's text is built from that hold a record's own words.
+PRIVATE_FIELDS = SNIPPET_FIELDS | {"meeting_title"}
+
+
+async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    """``row`` with its record's words as the API serves them (#5547): private names shortened, home addresses removed,
+    with the officials of the row's own place kept. A meeting's ``decision_pairs`` (each headline with its sentence, so
+    an address the sentence hides goes from the headline too, #5543) become its ``decision_headlines``."""
+    out = dict(row)
+    if "decision_pairs" in out:
+        pairs = out.pop("decision_pairs") or []
+        out["decisions"] = [{"headline": h, "decision_statement": s} for h, s in pairs]
+    if out.get("meeting_name") and "body_name" not in out:
+        out["body_name"] = out["meeting_name"]  # a school board's meeting: every private name goes
+    await redact_response(
+        out,
+        PRIVATE_FIELDS,
+        state_code=out.get("state_code"),
+        jurisdiction=out.get("jurisdiction_name") or out.get("city"),
+    )
+    if "decisions" in out:
+        out["decision_headlines"] = [d["headline"] for d in out.pop("decisions")]
+    return out
+
+
+_officials_load: asyncio.Task[None] | None = None
+
+
+async def _officials_ready() -> None:
+    """The officials the filter keeps, loaded. The first load can outlast a page's short wait: the page then keeps the
+    default text and the load goes on, so the next page has it."""
+    global _officials_load
+    if _officials_load is None or _officials_load.done() or _officials_load.get_loop() is not asyncio.get_running_loop():
+        _officials_load = asyncio.create_task(ensure_officials())
+    await asyncio.shield(_officials_load)
+
+
 async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
     from api.routes.search_postgres import get_db_pool
 
+    if kind in ("meetings", "bodies", "decisions", "bills"):
+        await _officials_ready()
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         if kind == "person":
             return person_meta(path, await conn.fetchrow(PERSON_ROLE_SQL, rid))
         if kind == "meetings":
             row = await conn.fetchrow(MEETING_SQL, int(rid))
-            return meeting_meta(dict(row)) if row else not_found_meta(path)
+            return meeting_meta(await private_row(row)) if row else not_found_meta(path)
         if kind == "bodies":
             row = await conn.fetchrow(BODY_SQL, rid)
             if not row:
                 return not_found_meta(path)
-            meetings = [dict(r) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
+            place = {k: row[k] for k in ("state_code", "jurisdiction_name", "body_name")}
+            meetings = [await private_row({**place, **dict(r)}) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
             return body_meta(dict(row), meetings)
         if kind == "community":
             row = await conn.fetchrow(COMMUNITY_SQL, rid)
             return community_meta(dict(row)) if row else not_found_meta(path)
         if kind == "decisions":
             row = await conn.fetchrow(DECISION_SQL, rid)
-            return decision_meta(dict(row)) if row else not_found_meta(path)
+            return decision_meta(await private_row(row)) if row else not_found_meta(path)
         row = await conn.fetchrow(BILL_SQL, rid)
-        return bill_meta(dict(row)) if row else not_found_meta(path)
+        return bill_meta(await private_row(row)) if row else not_found_meta(path)
 
 
 _detail_cache: OrderedDict[str, tuple[float, RouteMeta]] = OrderedDict()

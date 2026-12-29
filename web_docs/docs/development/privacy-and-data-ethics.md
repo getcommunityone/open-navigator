@@ -96,6 +96,9 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   the meeting comparison and document gaps, `/api/decision/*`, `/api/decisions`, `/api/lenses`, `/api/chat/meetings`,
   `/api/organizations/{id}` and `/api/short-term-rentals/companies`. `tests/test_privacy_redaction_api.py` fails when
   one of these returns without it, or when its response model has a text field the step doesn't cover.
+- **The text search engines and link previews read.** The title, description, body text and list of recent meetings that
+  `api/seo_detail.py` writes into a meeting, committee, decision or legislation page are built from the record after the same
+  step (`private_row`, #5547), so a page never tells a search engine more than it tells a reader.
 - The dbt macro `redact_person_names` (`dbt_project/macros/redact_person_names.sql`) is the SQL twin for stored
   excerpts; `trending_term_evidence` applies it before `ts_headline`. Since #4617 it uses the same address-masking
   patterns as `core_lib.privacy.NameRedactor` (personal cues, `of / at / from / on`, sign-up-sheet `Name, <address>`,
