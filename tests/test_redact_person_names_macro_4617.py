@@ -91,6 +91,7 @@ SHARED_MASK_CASES = [
     "Mike Smith of 12 Oak Ridge spoke.",
     "Mike Smith of 12 Oak Point spoke.",
     "Mike Smith of 12 Oak Pt spoke.",
+    "Mike Smith of 12 Oak Alley spoke.",
 ]
 
 # Sibling action-item #4616 (place-word surnames): macro always masks these (fail-closed).

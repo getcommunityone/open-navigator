@@ -62,7 +62,7 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | In the text | Served as |
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
-| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
+| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S."). "Dr. King" is kept: proclamations mean Martin Luther King (#5570) |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)". The mask ends at the street suffix, so the words and punctuation after the address stay in the quote (#4621). Older stored text that says `[address]` is shown the same way |
 | A street address with no such words before it, a numbered street included ("4127 88th Street demolition ordered") | "(address removed)" (#2607, #5543) |
 | A full date before a name that ends in a street word ("5-26-26 Example County Fiscal Court Meeting"); a house number after the date is still an address | kept (#5551) |
@@ -91,6 +91,14 @@ name is shortened. A fourth word is part of the name when the ones before it are
 what the person is ("Honoring", "Applicant"). A middle initial is part of the name ("John A. Smith"). An ordinary headline
 word is never a surname (`_THING_WORDS`: contract, budget, area and so on), so "Austin Lease Agreement" names no one. When a
 word is missing from these lists, add it there with a test (#5548).
+
+Some names end like ordinary words ("Kelly", "Jared", "Fleming", "Reilly"), and some are ordinary words ("Mark", "Bill",
+"Joy"). A stored list tells them apart: the words our own headlines and meeting summaries also write in lower case
+(`_ordinary_words_data.py`, rebuilt with `python -m core_lib.privacy.ordinary_words --write`). "Kelly" and "Fleming" aren't on
+it, so they are names; "planning" is, so "Austin Planning" is not. After a first name that is also a word, the next word must be
+neither an ordinary word nor part of a place's or a thing's name ("Mark Smith" is shortened, "Grant Agreement" and "Art Deco"
+stay). An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
+first name is, and to an initial when only the surname is given; a company there stays (#5570).
 
 **Where it runs.**
 
