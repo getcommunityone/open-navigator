@@ -38,3 +38,43 @@ where p.place_id !~ '^home_[0-9a-f]{12}$'
   and exists (select 1 from {{ ref('stg_places__home_address') }} as h where h.is_home and h.event_place_id = p.event_place_id)
   and not exists (select 1 from bronze.place_home_address as s where s.extraction_key = p.extraction_key)
 {% endmacro %}
+
+
+{% macro mask_home_places() %}
+update gold.event_place as p set
+    raw_text = null,
+    normalized_address = null,
+    street_address = null,
+    geocode_query = null,
+    latitude = null,
+    longitude = null,
+    place_id = 'home_' || left(md5(p.place_id), 12),
+    extraction_key = split_part(p.extraction_key, '_', 1) || '_home_' || left(md5(p.place_id), 12)
+from {{ ref('stg_places__home_address') }} as h
+where h.is_home and h.event_place_id = p.event_place_id and p.place_id !~ '^home_[0-9a-f]{12}$'
+{% endmacro %}
+
+
+{% macro mask_home_decision_refs() %}
+with m as (
+    select distinct analysis_id, place_id as masked from gold.event_place where place_id ~ '^home_[0-9a-f]{12}$'
+),
+refs as (
+    update gold.event_decision as d set place_refs = x.refs
+    from (
+        select d2.event_decision_id, d2.extracted_at,
+               jsonb_agg(coalesce(m.masked, r.ref) order by r.ord) as refs
+        from gold.event_decision as d2
+        cross join lateral jsonb_array_elements_text(
+            case when jsonb_typeof(d2.place_refs) = 'array' then d2.place_refs else '[]'::jsonb end
+        ) with ordinality as r(ref, ord)
+        left join m on m.analysis_id = d2.analysis_id and m.masked = 'home_' || left(md5(r.ref), 12)
+        group by 1, 2
+        having count(m.masked) > 0
+    ) as x
+    where d.event_decision_id = x.event_decision_id and d.extracted_at = x.extracted_at
+)
+update gold.event_decision as d set primary_place_id = m.masked
+from m
+where m.analysis_id = d.analysis_id and m.masked = 'home_' || left(md5(d.primary_place_id), 12)
+{% endmacro %}
