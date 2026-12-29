@@ -5,7 +5,7 @@ title: "feat(maps): the Maps page in the new design, with the places listed in o
 author: jcbowyer
 reviewed_at: 2026-12-29
 reviewer: claude
-head_sha: 739cf71c9d8285c85a14f7604f9116e0b4e393c9
+head_sha: 345fb2264
 verdict: approve-with-nits
 ---
 
@@ -44,6 +44,16 @@ figure is written into the page.
 
 None in this change. Two gaps in the data have issues: town figures stop at 2022 for most states (#5541), and the price index
 has no years from 2016 (#5540). The page says so where it matters.
+
+## Found by a second reading of the seven changes together, and fixed
+
+- 🟡 "Compared with the U.S." compared each place with an average of the states weighted by population, not with the
+  published U.S. figure. For 2022 home values the two are $324,967 and $281,900, so Florida showed as below the U.S. when it is above.
+  The sum was on the page before; the name was new. It now says "Compared with the average of the states" everywhere.
+- 🟡 The same choice on a count (population) said California was far "above the U.S.". It is off for counts, with the reason
+  next to it, and an old link that asks for it shows the figure itself and says so.
+- 🔵 The bar said "we don't have city and town outlines for this state yet" while they loaded, and after a failed request.
+  It now says loading, could not be loaded, or we don't have them. Checked with a normal, a slow and a failed request.
 
 ## 🟢 Nits
 
