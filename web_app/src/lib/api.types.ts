@@ -4683,7 +4683,8 @@ export interface paths {
          * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
          *
          *     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-         *     so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
+         *     so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+         *     headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
          */
         get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
         put?: never;
@@ -11769,6 +11770,8 @@ export interface components {
             c1_event_id?: string | null;
             /** City */
             city?: string | null;
+            /** Clip Start Seconds */
+            clip_start_seconds?: number | null;
             /** Competing Views */
             competing_views?: unknown | null;
             /** Decision Id */
@@ -11782,6 +11785,8 @@ export interface components {
             documents: components["schemas"]["api__routes__decisions__MeetingDocument"][];
             /** Event Decision Id */
             event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id?: number | null;
             /** Expected Minutes Date */
             expected_minutes_date?: string | null;
             /** Extracted At */
@@ -11802,8 +11807,12 @@ export interface components {
             headline?: string | null;
             /** Human Element */
             human_element?: unknown | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Legislation Refs */
@@ -15957,6 +15966,7 @@ export interface components {
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
          *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
          *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
+         *     With no meeting page, the recording's own title, day and town come too when a meeting list holds them (#5569).
          */
         MeetingByVideo: {
             /** Event Meeting Id */
@@ -15969,6 +15979,18 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
             /** Video Id */
             video_id: string;
         };
@@ -16099,6 +16121,10 @@ export interface components {
             outcome?: string | null;
             /** Primary Theme */
             primary_theme?: string | null;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
         };
         /** MeetingDetail */
         MeetingDetail: {
@@ -16141,8 +16167,12 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Meeting Date */
@@ -36815,8 +36845,10 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
-                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
+                /** @description The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only. */
+                name_starts?: boolean;
                 /** @description When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories. */
                 per_type?: boolean;
                 /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */

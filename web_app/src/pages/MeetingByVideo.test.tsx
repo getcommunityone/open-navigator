@@ -6,6 +6,7 @@ import api from '../lib/api'
 import MeetingByVideo, { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../components/MeetingPlayer', () => ({ default: () => <div data-testid="player" /> }))
 vi.mock('../components/OpenPublicaPanel', () => ({ default: () => null }))
 
@@ -67,6 +68,28 @@ describe('MeetingByVideo redirect (#3090)', () => {
     expect(html).toContain('data-testid="player"')
     expect(html).toContain('No summary yet')
     expect(html).not.toContain('meeting-page')
+  })
+
+  it('opens a recording nobody has read with its own title, day and town (#5569)', () => {
+    const held = {
+      video_id: 'abcdefghijk', event_meeting_id: null, title: 'Example City Council', meeting_date: '2026-12-08',
+      jurisdiction_name: 'Example City', state_code: 'AL', jurisdiction_id: 'example_01', jurisdiction_place_name: 'Example City',
+    }
+    const page = (over: object) => render('/meetings/video/abcdefghijk', (qc) => {
+      qc.setQueryData(['meeting-by-video', 'abcdefghijk'], { ...held, ...over })
+      qc.setQueryData(['openpublica-by-video', 'abcdefghijk'], null)
+    })
+    const html = page({})
+    expect(html).toMatch(/<h1[^>]*>Example City Council<\/h1>/)
+    expect(html).toMatch(/data-testid="record-town"[^>]*href="\/jurisdiction\/example_01"[^>]*>Example City, Alabama</)
+    expect(html).toContain('<span data-testid="record-meeting">December 8, 2026</span>')
+    expect(html).toContain('Follow Example City')
+    expect(html).toContain('No summary yet')
+    // A title that gives its own day isn't given a second one, and a town we can't vouch for is plain words with no Follow.
+    const dated = page({ title: 'Example City Council 12/7/2026', jurisdiction_id: null, jurisdiction_place_name: null })
+    expect(dated).not.toContain('data-testid="record-meeting"')
+    expect(dated).toContain('<span data-testid="record-town">Example City, Alabama</span>')
+    expect(dated).not.toContain('data-testid="record-follow"')
   })
 
   it('shows the light AI summary, labelled, for a recording with no meeting page (#2602)', () => {

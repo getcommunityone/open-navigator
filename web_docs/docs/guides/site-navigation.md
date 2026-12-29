@@ -166,15 +166,17 @@ back to page 1.
   header place toggle (`[Town ▾ | National]`), the results summary line, and the **Filters** drawer (its State list, and
   a City row whose **Search all of [state]** button widens the town to its state) so the town is not repeated three times. The words searched for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
-  listed the search covers all of them, and `types=none` means none is ticked. On phones, the horizontal result-type tab
-  bar (`SearchResultTabsMobile`) uses the same scroll-edge fade and prev/next chevron buttons as a town's tabs (`#4568`,
-  `#5123`).
+  listed the search covers all of them, and `types=none` means none is ticked. The row of result kinds (`SearchKindTabs`)
+  uses the same scroll-edge fade and prev/next chevron buttons as a town's tabs (`#4568`, `#5123`).
+- **Results open on All**, a few of each kind, and towns come up as the reader types
+  ([#5568](https://github.com/getcommunityone/open-navigator/issues/5568),
+  [rules](../development/search-towns-and-all-results.md)).
 - **Dates** ([#4268](https://github.com/getcommunityone/open-navigator/issues/4268)): Any time, Past 30 days, This year, or two
   dates of the reader's own. The days themselves go in the address (`date_from`, `date_to`), so a copied link doesn't drift.
   Only meetings, decisions, meeting videos, agendas and minutes, bills and news have dates. The other kinds are left out while
   a range is set, and the page says so (`DateFilter.tsx`, `searchDates.ts`).
-- **Nothing found** names the place and filters, and offers a wider place, each filter to take off, the town's page, topics
-  and the meeting chat (`NothingFound.tsx`).
+- **Nothing found** names the place and filters, and offers the same words in a wider place, each filter to take off, towns by
+  that name, the topics, choosing a town and the meeting chat (`NothingFound.tsx`).
 - **Before a search** the page offers words to try and the lookups that aren't a word search: who governs a home,
   community data and comparing communities (`SearchStart.tsx`).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town

@@ -2,23 +2,24 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 
-export interface MobileResultTabItem {
+export interface KindTab {
   key: string
   label: string
-  icon: ReactNode
+  icon?: ReactNode
   count?: string
 }
 
 /**
- * Horizontal result-type tabs shown below `lg` on `/search` (#5123). Matches the town tab strip's scroll-edge fade and
- * prev/next chevron controls (#4568) so off-screen categories are clearly scrollable instead of abruptly clipped.
+ * The kinds of result, as one row of chips with their counts (#5123; at every width since #5568, where All comes first).
+ * Matches the town tab strip's scroll-edge fade and prev/next chevron controls (#4568) so kinds off the edge are clearly
+ * scrollable instead of abruptly clipped.
  */
-export default function SearchResultTabsMobile({
+export default function SearchKindTabs({
   tabs,
   activeKey,
   onSelect,
 }: {
-  tabs: MobileResultTabItem[]
+  tabs: KindTab[]
   activeKey: string
   onSelect: (key: string) => void
 }) {
@@ -62,7 +63,7 @@ export default function SearchResultTabsMobile({
 
   return (
     <div
-      className="relative mb-6 flex items-center border-b border-gray-200 lg:hidden"
+      className="relative mb-5 flex items-center"
       data-testid="search-result-tabs"
     >
       {edges.left && (
@@ -78,7 +79,7 @@ export default function SearchResultTabsMobile({
       )}
       <nav
         ref={strip}
-        className="-mb-px flex min-w-0 flex-1 gap-x-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 flex-1 gap-x-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Result types"
       >
         {tabs.map(({ key, label, icon, count }) => {
@@ -89,25 +90,13 @@ export default function SearchResultTabsMobile({
               type="button"
               onClick={() => onSelect(key)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'border-primary-600 text-primary-700'
-                  : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors ${
+                isActive ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-gray-800 hover:border-teal-700'
               }`}
             >
-              <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
-                {icon}
-              </span>
+              {icon}
               {label}
-              {count !== undefined && (
-                <span
-                  className={`rounded-full px-2.5 py-1 text-sm font-bold ${
-                    isActive ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
+              {count !== undefined && <span className={isActive ? 'font-normal text-white' : 'font-normal text-gray-600'}>{count}</span>}
             </button>
           )
         })}

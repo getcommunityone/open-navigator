@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, openView, resultListState, sortOptionsForTab, totalLabel, defaultTab, tabNoun, unservedTabMessage } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -144,5 +144,29 @@ describe('sortOptionsForTab (#4900)', () => {
   it('offers only relevance for undated non-organization tabs', () => {
     expect(sortOptionsForTab('leaders').map((o) => o.value)).toEqual(['relevance'])
     expect(sortOptionsForTab('topics').map((o) => o.value)).toEqual(['relevance'])
+  })
+})
+
+describe('openView (#5568)', () => {
+  const kinds = ['decisions', 'meetings', 'jurisdictions']
+  const counted = { selectedTypes: kinds, shownKeys: ['decisions', 'meetings'], counts: { decisions: 3, meetings: 40 }, countsCurrent: true }
+  const waiting = { selectedTypes: kinds, shownKeys: [], counts: {}, countsCurrent: false }
+
+  it('opens every kind together unless one was picked', () => {
+    expect(openView({ ...counted, requested: '' })).toMatchObject({ all: true })
+    expect(openView({ ...counted, requested: 'meetings' })).toEqual({ tab: 'meetings', all: false, early: false })
+  })
+  it('opens a picked kind before the others are counted', () => {
+    expect(openView({ ...waiting, requested: 'jurisdictions' })).toEqual({ tab: 'jurisdictions', all: false, early: true })
+    // The last search's counts had no towns; that says nothing about these words.
+    expect(openView({ ...counted, countsCurrent: false, requested: 'jurisdictions' })).toEqual({ tab: 'jurisdictions', all: false, early: true })
+  })
+  it('shows what did match once the counts say the picked kind has nothing', () => {
+    expect(openView({ ...counted, requested: 'jurisdictions' })).toMatchObject({ all: true, early: false })
+  })
+  it('waits for the counts when no kind was picked, and never opens a kind that isn’t searched', () => {
+    expect(openView({ ...waiting, requested: '' })).toEqual({ tab: '', all: false, early: false })
+    expect(openView({ ...waiting, requested: 'bills' })).toMatchObject({ early: false })
+    expect(openView({ ...waiting, selectedTypes: [...kinds, 'legislation'], requested: 'legislation' })).toMatchObject({ early: false })
   })
 })

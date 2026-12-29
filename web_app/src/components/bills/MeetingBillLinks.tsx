@@ -24,7 +24,7 @@ function Quote({ text }: { text: string }) {
 function SourceLink({ m }: { m: Pick<BillMeeting, 'event_meeting_id' | 'start_seconds' | 'url' | 'match_method'> }) {
   const target = meetingLinkTarget(m)
   const label = sourceLabel(m)
-  const cls = 'text-xs font-medium text-[#1d6b5f] hover:text-[#155448] hover:underline'
+  const cls = 'inline-flex min-h-[44px] items-center sm:min-h-0 text-xs font-medium text-[#1d6b5f] hover:text-[#155448] hover:underline'
   return target.internal ? (
     <Link to={target.href} className={cls}>
       {label} →
@@ -77,7 +77,7 @@ export function BillsMentioned({
             <li key={b.meeting_bill_link_id} className="py-3 first:pt-0 last:pb-0">
               <Link
                 to={billPath(b.bill_uid)}
-                className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-gray-900 hover:text-[#1d6b5f]"
+                className="flex min-h-[44px] flex-wrap content-center items-baseline gap-x-2 text-sm font-semibold text-gray-900 hover:text-[#1d6b5f] sm:min-h-0"
               >
                 <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-800">
                   {b.state_code} {b.identifier}

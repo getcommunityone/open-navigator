@@ -57,7 +57,7 @@ HANDLERS: dict[str, list[str]] = {
     "policy_questions": ["get_question_meetings", "get_question_jev", "get_question_instances", "get_policy_question"],
     "meeting_browse": ["list_meetings"],
     "next_meetings": ["next_meetings"],
-    "meetings": ["get_meeting"],
+    "meetings": ["get_meeting", "get_meeting_by_video"],
     "meeting_comparison": ["get_meeting_comparison", "analyze_document_gaps"],
     "decisions": ["get_decision", "get_decision_map", "get_related_decisions", "get_decision_thread"],
     "decision_browse": ["list_decisions"],

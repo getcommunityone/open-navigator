@@ -39,6 +39,12 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
   County" meeting linked to the city of Jackson gets no Follow, and neither does a "South Burlington" meeting linked to
   Burlington. A capital "City" is part of the name, so "Kansas City" is never "Kansas".
 
+- **Meetings can be saved too** (29 December 2026, [#5569](https://github.com/getcommunityone/open-navigator/issues/5569)).
+  Save at the top of a decision's page and of a meeting's page puts it in this same list, so the cards, those pages and
+  anything that counts the list agree. A saved meeting's `id` is its own path without the first slash
+  (`meetings/82196`), and `savedPath(entry)` in `savedDecisions.ts` gives the page a row opens. Use it instead of
+  building `/decisions/<id>` by hand.
+
 ## The decision: on the device, not on our servers
 
 - The list is kept in the browser's local storage under the key `saved-decisions`. Nothing about a saved decision is
@@ -49,7 +55,7 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 
   | Field | What it is |
   |---|---|
-  | `id` | the decision's `event_decision_id` |
+  | `id` | the decision's `event_decision_id`, or a meeting's own path (`meetings/82196`) |
   | `headline` | the card's headline |
   | `place` | the card's place ("Testville, AL") |
   | `date` | the meeting's date as the card had it, or null |
