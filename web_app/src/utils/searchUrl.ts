@@ -46,6 +46,22 @@ export function typesParam(types: string[], all: readonly string[]): string | nu
   return all.every((t) => types.includes(t)) ? null : types.join(',')
 }
 
+/**
+ * The kind of result `type` names (#5568): '' for `type=all`, or null when it names none of ours, because the Local laws
+ * list keeps its own kinds of law there (`type=ordinance`).
+ */
+export function kindInType(params: URLSearchParams, kinds: readonly string[]): string | null {
+  const type = currentName(params.get('type') ?? '')
+  if (type === 'all') return ''
+  return kinds.includes(type) ? type : null
+}
+
+/** The kind of result picked, from `tab` or `type`; '' is All. */
+export function kindFromUrl(params: URLSearchParams, kinds: readonly string[]): string {
+  const tab = params.get('tab')
+  return tab === 'all' ? '' : tab || kindInType(params, kinds) || ''
+}
+
 export function pageFromUrl(params: URLSearchParams): number {
   const n = Number.parseInt(params.get('page') ?? '', 10)
   return Number.isFinite(n) && n > 0 ? n : 1

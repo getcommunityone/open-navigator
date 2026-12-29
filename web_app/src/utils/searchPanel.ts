@@ -15,7 +15,7 @@ export interface PanelResult {
 export interface PanelOption {
   label: string
   detail?: string
-  icon: 'recent' | 'search' | 'result' | 'visit'
+  icon: 'recent' | 'search' | 'result' | 'visit' | 'town'
   /** Open this record; otherwise search for `words`. */
   url?: string
   kind?: string
@@ -27,6 +27,18 @@ export interface PanelGroup {
   /** A row of circles, for records opened before. */
   row?: boolean
   options: PanelOption[]
+}
+
+/** What an option does. The highlighted option is remembered by this, not by its position: a list that arrives late is
+ * drawn above the others, and Enter must still do what was highlighted (#5568). */
+export const optionKey = (o: PanelOption) => `${o.url ?? o.words ?? ''}|${o.label}`
+
+/** The option after (or before) the highlighted one, round the ends. */
+export function stepOption(options: readonly PanelOption[], active: string | null, step: 1 | -1): string | null {
+  if (options.length === 0) return null
+  const at = options.findIndex((o) => optionKey(o) === active)
+  const next = at < 0 ? (step > 0 ? 0 : options.length - 1) : (at + step + options.length) % options.length
+  return optionKey(options[next])
 }
 
 const KINDS: [string, string][] = [
@@ -57,7 +69,8 @@ export const questionWords = (question: string) =>
 
 /**
  * What the search box offers. Empty: what was opened and searched before, then the questions the most recorded meetings
- * discussed. Typing: a search for the words, matching questions and earlier searches, then matching records.
+ * discussed. Typing: the towns the words or the ZIP name (#5568), a search for the words, matching questions and earlier
+ * searches, then matching records.
  */
 export function searchPanel(input: {
   query: string
@@ -68,6 +81,8 @@ export function searchPanel(input: {
   /** The scope those are from: "National" or a state. */
   where?: string
   results?: Record<string, PanelResult[] | undefined>
+  /** The towns that match what is typed (`utils/townSuggestions`). */
+  towns?: PanelOption[]
 }): PanelGroup[] {
   const typed = input.query.trim()
   const top = [...input.questions].sort((a, b) => b.discussion_meeting_count - a.discussion_meeting_count)
@@ -91,6 +106,7 @@ export function searchPanel(input: {
     const has = (text: string) => words.every((w) => text.toLowerCase().includes(w))
     const asked = top.filter((q) => has(q.canonical_text)).slice(0, 4)
     groups = [
+      { title: 'Towns', options: input.towns ?? [] },
       {
         options: [
           { label: `Search all results for “${typed}”`, icon: 'search', words: typed },

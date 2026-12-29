@@ -37,6 +37,8 @@ describe('searchAfterPick', () => {
   })
   it('clears the carried place on home', () => {
     expect(searchAfterPick('/', sp('state=MA&city=Boston'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('')
+    // The filter the last list had is not the new town's (#5566).
+    expect(searchAfterPick('/', sp('scope=national&feed=split&topic=housing-and-zoning&town=t_1'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('')
   })
 })
 
@@ -65,6 +67,9 @@ describe('headerPlaceState (#1205)', () => {
     expect(isScopeAwarePath('/stories/')).toBe(true)
     expect(isScopeAwarePath('/stories-old')).toBe(false)
     expect(isScopeAwarePath('/browse-topics')).toBe(true)
+    // #5567: with no state in the address the page is national, so a search from its header isn't kept to the saved town.
+    expect(headerPlaceState('/what-people-say', sp('topic=data-centers'), saved).kind).toBe('national-saved')
+    expect(headerPlaceState('/what-people-say', sp('topic=data-centers&state=GA'), saved)).toEqual({ kind: 'scoped', place: { stateCode: 'GA', city: null } })
     expect(isScopeAwarePath('/profile')).toBe(false)
   })
 })

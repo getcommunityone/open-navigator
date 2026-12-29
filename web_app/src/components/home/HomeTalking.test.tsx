@@ -1,0 +1,76 @@
+// @vitest-environment node
+// "What people are talking about" (#5566). Every figure here is a test stand-in.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+
+import type { LiveStory } from '../../utils/storyNav'
+import { commentMetricsQuery } from './HomeQuotes'
+import HomeTalking, { talkingLine, talkingTopics } from './HomeTalking'
+
+const topics = [{ id: 'data-centers', title: 'Data centers' }, { id: 'housing', title: 'Housing' }] as unknown as LiveStory[]
+function draw(node: React.ReactNode, metrics?: object) {
+  const qc = new QueryClient()
+  if (metrics) qc.setQueryData(commentMetricsQuery(null).queryKey, metrics)
+  return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
+}
+
+describe('the line under the heading', () => {
+  it('is one count we hold, with its topic, its places and its year', () => {
+    expect(talkingLine({ comments: 1234, governments: 56 })).toBe('1,234 speakers on data centers, at 56 local governments in 2026')
+    expect(talkingLine({ comments: 1, governments: 1 })).toBe('1 speaker on data centers, at 1 local government in 2026')
+  })
+
+  it('has no number when we hold none, and nothing while it loads', () => {
+    expect(talkingLine(undefined)).toBe('Public speakers, in their own words')
+    expect(talkingLine({ comments: 0, governments: 0 })).not.toMatch(/\d/)
+    expect(draw(<HomeTalking />)).toMatch(/data-testid="talking-line"><\/span>/)
+  })
+
+  it('is the count of the page it opens, and of the data center topic page: one request, under one key', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+    expect(read('./HomeTalking.tsx')).toContain('useQuery(commentMetricsQuery(null))')
+    expect(read('../../pages/WhatPeopleSay.tsx')).toContain('commentMetricsQuery(s.state)')
+    expect(read('../stance/CommentMetricsBlock.tsx')).toContain("queryKey: ['dc-comment-metrics'")
+    expect(commentMetricsQuery(null).queryKey).toEqual(['dc-comment-metrics', 2026, 'national', ''])
+  })
+})
+
+describe('the banner', () => {
+  it('opens our own page of that name, from the short Home and from the feed', () => {
+    for (const html of [draw(<HomeTalking />), draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 })]) expect(html).toContain('href="/what-people-say"')
+  })
+
+  it('lists only the six topics of the short list, in its order, and only the live ones', () => {
+    const live = ['housing', 'short-term-rentals', 'data-centers', 'guns', 'schools'].map((id) => ({ id, title: id })) as unknown as LiveStory[]
+    expect(talkingTopics(live).map((t) => t.id)).toEqual(['data-centers', 'short-term-rentals', 'guns'])
+    expect(talkingTopics([])).toEqual([])
+  })
+
+  it('gives no count beside a topic: none is held here that is sure to equal its page’s', () => {
+    const list = /<ul[^>]*data-testid="home-talking-topics"[\s\S]*?<\/ul>/.exec(draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 }))![0]
+    expect(list.split(/<[^>]*>/).join('')).not.toMatch(/\d/)
+  })
+
+  it('holds the topics’ room while the list is read, and never shows part of it', () => {
+    const html = draw(<HomeTalking topics={topics.slice(0, 1)} waiting />)
+    expect(html).toContain('data-testid="home-talking-waiting"')
+    expect(html).not.toContain('data-testid="home-talking-topics"')
+    expect(draw(<HomeTalking topics={topics} />)).not.toContain('home-talking-waiting')
+    expect(draw(<HomeTalking waiting />)).not.toContain('home-talking-waiting')
+  })
+
+  it('lists our topics on Home’s short page, and is one row inside the feed', () => {
+    const html = draw(<HomeTalking topics={topics} />)
+    expect(html).toContain('href="/stories/data-centers"')
+    expect(html).toContain('href="/stories/housing"')
+    expect(html).toMatch(/<h2[^>]*>What people are talking about<\/h2>/)
+    const row = draw(<HomeTalking />)
+    expect(row).not.toContain('data-testid="home-talking-topics"')
+    expect(row).toMatch(/<h3[^>]*>What people are talking about<\/h3>/)
+  })
+})

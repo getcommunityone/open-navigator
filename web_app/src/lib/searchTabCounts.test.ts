@@ -29,6 +29,13 @@ describe('fetchTabCounts (#4139)', () => {
     expect(out.org_type_totals).toEqual({ nonprofit: 3 })
   })
 
+  it('asks for the organization facets again when that count was late, so a fetched length never stands in (#5568)', async () => {
+    const get = vi.fn().mockResolvedValueOnce({ type_totals: { bills: 17 } }).mockResolvedValueOnce({ type_totals: { organizations: 120 } })
+    const out = await fetchTabCounts(get, { q: 'water' }, ['bills', 'organizations'], { facets: 'org_type' })
+    expect(get.mock.calls[1][0]).toMatchObject({ types: 'organizations', facets: 'org_type', limit: 1 })
+    expect(out.type_totals).toEqual({ bills: 17, organizations: 120 })
+  })
+
   it('never asks the search API for the legislation browse tab', async () => {
     const get = vi.fn().mockResolvedValue({ type_totals: { bills: 1 } })
     await fetchTabCounts(get, {}, ['bills', 'legislation'])

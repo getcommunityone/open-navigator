@@ -40,7 +40,7 @@ class _Conn:
 
     async def fetchrow(self, sql: str, *params: Any):
         self.sql.append(sql)
-        if "event_analysis_provenance" in sql:
+        if "event_analysis_provenance" in sql or "transcribed_meeting" in sql:
             return None
         if "FROM meeting_reading" in sql:
             if self.pass2_error:

@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: Home opens with a picture card (the headline, one search box, the town's weekly email), or on the feed for a signed-in reader with a town; the map and Data Stories are on Maps; the tabs are Home, Reels, My Town and Maps.
+description: Home is a short page until a town is known, then opens on decisions (see Home, decisions first); the map and Data Stories are on Maps; the tabs are Home, Reels, My Town and Maps.
 ---
 
 # Top navigation decision
@@ -8,6 +8,10 @@ description: Home opens with a picture card (the headline, one search box, the t
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+**Home changed on 29 December 2026:** what it shows, and to whom, is now in [Home, decisions first](./home-decisions-first.md)
+([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
+Home's parts or their order, that page stands.
 
 ## The header's right side follows the three mockups: 29 December 2026 (#5564)
 
@@ -411,8 +415,10 @@ What was decided, and why:
   the hardest subjects. Some of those words come up in ordinary civic talk; the quote is still left out, because Home
   needs only a few quotes.
 - **Quotes of 40 to 160 characters**, so a card holds the whole quote. Nothing is cut short.
-- **No count on the row.** It says "From meetings we've read · National" and shows no number that another page could
-  contradict.
+- **One count, in the heading's link (29 December 2026, #5567).** The heading opens
+  [What people are talking about](what-people-say-page.md) and gives the number of speakers, meetings and local governments
+  on data centers. It is the same answer that page prints, so the two can't differ. While it loads, or if it fails, the
+  link shows no number. Until then the row had no count.
 - The line under the cards reads "For each topic, one speaker for and one against, sorted by AI. Speakers aren't named.
   Captions can mishear, so check the recording."
 - With no quotes or a failed load, nothing is drawn. While the answer loads, the row's room is held.
@@ -422,8 +428,8 @@ Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home`, `HOME_SQL`
 `tests/test_api_meeting_quotes_5492.py`, `web_app/src/components/home/HomeQuotes.test.tsx`,
 `web_app/src/api/meetingQuotes.test.ts`.
 
-Not built yet: officials' quotes (see above), and a page that lists more quotes than Home's six. The row has no "See
-all" link until there is one.
+Not built yet: officials' quotes (see above). The page that lists more quotes was added on 29 December 2026:
+[What people are talking about](what-people-say-page.md) (#5567).
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 
