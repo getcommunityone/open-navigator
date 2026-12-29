@@ -1,7 +1,7 @@
 // The one short message at the bottom of the screen (#5593): what a press of Save, Follow or Remove did, with Undo. It
 // leaves by itself, but never while the reader is on it. Layout and Home each draw it once. Reels draws it in its own line
 // above the clip (`line`), where it covers no button, and Settings inside its panel (`panel`), which lies over the page.
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { clearNotice, NOTICE_MS, undoNotice, useNotice, type ShownNotice } from '../lib/notice'
 import './Notice.css'
@@ -12,18 +12,19 @@ const covered = (message: Element | null) =>
 
 export function NoticeMessage({ notice }: { notice: ShownNotice }) {
   const { id, text, undo, link, from } = notice
-  const [held, setHeld] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  // What the reader is on it with. Each is kept apart: a pointer passing over it leaves the keyboard's place in it.
+  const pointer = useRef(false)
+  const keyboard = useRef(false)
 
   useEffect(() => {
-    if (held) return
     let left = NOTICE_MS
     const t = setInterval(() => {
-      left = covered(box.current) ? NOTICE_MS : left - 1000
+      left = pointer.current || keyboard.current || covered(box.current) ? NOTICE_MS : left - 1000
       if (left <= 0) clearNotice(id)
     }, 1000)
     return () => clearInterval(t)
-  }, [held, id])
+  }, [id])
 
   /** Back to what they pressed, or to the same button in a row that Undo put back; else the start of the panel or page. */
   const goBack = () => {
@@ -67,10 +68,11 @@ export function NoticeMessage({ notice }: { notice: ShownNotice }) {
       ref={box}
       className="notice"
       data-testid="notice"
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      // Pointer events, not mouse ones: a tap on a phone would count as a mouse that never leaves, and the message would stay.
+      onPointerEnter={() => (pointer.current = true)}
+      onPointerLeave={() => (pointer.current = false)}
+      onFocus={() => (keyboard.current = true)}
+      onBlur={() => (keyboard.current = false)}
     >
       <p>{text}</p>
       {link && (

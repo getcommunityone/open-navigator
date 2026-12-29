@@ -1,16 +1,15 @@
 // How the short message with Undo is drawn, how long it stays and where it sits (#5593). There is no DOM here: effects are
-// kept and run by the test, and `held` is the message's one piece of state.
+// kept and run by the test.
 import { readFileSync } from 'node:fs'
 import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const ran = vi.hoisted(() => ({ effects: [] as (() => void | (() => void))[], held: false }))
+const ran = vi.hoisted(() => ({ effects: [] as (() => void | (() => void))[] }))
 vi.mock('react', async (load) => ({
   ...(await load<typeof import('react')>()),
   useEffect: (run: () => void) => ran.effects.push(run),
-  useState: () => [ran.held, (next: boolean) => (ran.held = next)],
 }))
 
 import { clearNotice, currentNotice, NOTICE_MS, showNotice } from '../lib/notice'
@@ -38,7 +37,6 @@ function open(): { props: (testid: string) => Props; close: () => void } {
 let dialogs: { contains: () => boolean }[]
 beforeEach(() => {
   vi.useFakeTimers()
-  ran.held = false
   dialogs = []
   vi.stubGlobal('document', {
     activeElement: null, body: null, querySelectorAll: () => dialogs, getElementById: () => null, addEventListener: () => {}, removeEventListener: () => {},
@@ -85,20 +83,44 @@ describe('how long it stays', () => {
     expect(currentNotice()).toBeNull()
   })
 
+  const on = (event: string) => (message.props('notice')[event] as () => void)()
+  let message: ReturnType<typeof open>
   it('waits while the reader is on it, with the pointer or the keyboard, then has its 8 seconds', () => {
-    showNotice({ text: 'Saved on this device' })
-    for (const [on, off] of [['onMouseEnter', 'onMouseLeave'], ['onFocus', 'onBlur']] as const) {
-      const first = open()
-      ;(first.props('notice')[on] as () => void)()
-      expect(ran.held).toBe(true)
-      first.close()
-      const during = open()
+    for (const [enter, leave] of [['onPointerEnter', 'onPointerLeave'], ['onFocus', 'onBlur']] as const) {
+      showNotice({ text: 'Saved on this device' })
+      message = open()
+      on(enter)
       vi.advanceTimersByTime(60_000)
       expect(currentNotice()).not.toBeNull()
-      ;(during.props('notice')[off] as () => void)()
-      expect(ran.held).toBe(false)
+      on(leave)
+      vi.advanceTimersByTime(7000)
+      expect(currentNotice()).not.toBeNull()
+      vi.advanceTimersByTime(1000)
+      expect(currentNotice()).toBeNull()
+      message.close()
     }
-    open()
+  })
+
+  it('stays for the keyboard on Undo when a pointer passes over it, and for the pointer when the keyboard leaves', () => {
+    for (const [stays, enter, leave] of [['onFocus', 'onPointerEnter', 'onPointerLeave'], ['onPointerEnter', 'onFocus', 'onBlur']] as const) {
+      showNotice({ text: 'Saved on this device', undo: () => {} })
+      message = open()
+      on(stays)
+      on(enter)
+      on(leave)
+      vi.advanceTimersByTime(60_000)
+      expect(currentNotice()).not.toBeNull()
+      message.close()
+      clearNotice()
+    }
+  })
+
+  it('isn’t held by a tap on a phone, which the browser also reports as a mouse that never leaves', () => {
+    showNotice({ text: 'Saved on this device' })
+    message = open()
+    expect(message.props('notice').onMouseEnter).toBeUndefined()
+    on('onPointerEnter')
+    on('onPointerLeave')
     vi.advanceTimersByTime(8000)
     expect(currentNotice()).toBeNull()
   })
