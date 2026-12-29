@@ -53,6 +53,7 @@ HANDLERS: dict[str, list[str]] = {
         "list_job_claims", "list_data_center_projects", "data_center_decisions", "list_data_center_hearings",
     ],
     "data_center_drill": ["data_center_speakers", "data_center_caption_comments", "data_center_vote_decisions"],
+    "meeting_quotes": ["topic_quotes"],
     "policy_questions": ["get_question_meetings", "get_question_jev", "get_question_instances", "get_policy_question"],
     "meeting_browse": ["list_meetings"],
     "meetings": ["get_meeting", "get_meeting_by_video"],

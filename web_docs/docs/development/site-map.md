@@ -423,12 +423,17 @@ On every page, and the front door.
 - ✅ **Home** `/`: a picture card with the question, or the reader's feed when they are signed in with a town (#5532)
   - ✅ Search: a town, ZIP, topic or decision (#5484)
   - ✅ The town's weekly email
-  - ✅ What people say at meetings *(added)*: one speaker for and one against, by topic (#5492)
+  - ✅ What people say at meetings *(added)*: one speaker for and one against, by topic (#5492). Its heading opens the page below (#5567)
   - ✅ Three tiles: Reels, Maps, Weekly email
   - ✅ Meetings: My town, or National (with decisions, latest, disputed, minutes compared)
   - ✅ A strip of Reels in the list
   - ✅ My Town, topics to follow, Where your taxes go and Government spending, beside the list
   - ✅ How it works, and the sources
+- ✅ **What people are talking about** `/what-people-say` *(added)*: one topic and one state, from Home, the footer and the account menu (#5567)
+  - ✅ Counts of speakers, meetings and local governments
+  - ✅ What people bring up, and the companies they name: data centers only
+  - ✅ Which side speakers took, meeting by meeting
+  - ✅ Quotes, both sides, each at its moment in the recording
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works

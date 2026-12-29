@@ -18,11 +18,11 @@ ChatGPT's v16, Claude's version 59 and Gemini's v2.6, which agree on these three
   "Register", so the box keeps its width.
 - **Saved shows how many decisions are kept** on this device, on screen and in the link's spoken name. None shows no number.
   Beside a search box it is the bookmark and the number.
-- **Donate** is in the header, the account menu and the footer, and opens our own form in a new tab. It shows **only when the
-  reader's town is in a state where we may ask for a gift** (`useGiveHref`, `ASK_STATES`; see
-  [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md)). With no town known it doesn't show. The mockups show it
-  to everyone; doing that needs the owner's yes and the check of state fundraising rules. A phone narrower than 375 px, and a
-  page with a search box narrower than 1024 px, has it in the menu and the footer only.
+- **Donate** is in the header, the account menu and the footer for every reader, and opens in a new tab. In a state where we
+  may ask for a gift (`ASK_STATES`) it opens our own form. In any other state, and with no town known, it opens our PayPal
+  Giving Fund page (owner, 29 December 2026, #5572; `useGiveHref`, see
+  [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md#does-paypal-handle-this-for-us)). A phone narrower than
+  375 px, and a page with a search box narrower than 1024 px, has it in the menu and the footer only.
 
 ## Home follows the ChatGPT prototype: 29 December 2026 (#5532)
 
@@ -411,8 +411,10 @@ What was decided, and why:
   the hardest subjects. Some of those words come up in ordinary civic talk; the quote is still left out, because Home
   needs only a few quotes.
 - **Quotes of 40 to 160 characters**, so a card holds the whole quote. Nothing is cut short.
-- **No count on the row.** It says "From meetings we've read · National" and shows no number that another page could
-  contradict.
+- **One count, in the heading's link (29 December 2026, #5567).** The heading opens
+  [What people are talking about](what-people-say-page.md) and gives the number of speakers, meetings and local governments
+  on data centers. It is the same answer that page prints, so the two can't differ. While it loads, or if it fails, the
+  link shows no number. Until then the row had no count.
 - The line under the cards reads "For each topic, one speaker for and one against, sorted by AI. Speakers aren't named.
   Captions can mishear, so check the recording."
 - With no quotes or a failed load, nothing is drawn. While the answer loads, the row's room is held.
@@ -422,8 +424,8 @@ Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home`, `HOME_SQL`
 `tests/test_api_meeting_quotes_5492.py`, `web_app/src/components/home/HomeQuotes.test.tsx`,
 `web_app/src/api/meetingQuotes.test.ts`.
 
-Not built yet: officials' quotes (see above), and a page that lists more quotes than Home's six. The row has no "See
-all" link until there is one.
+Not built yet: officials' quotes (see above). The page that lists more quotes was added on 29 December 2026:
+[What people are talking about](what-people-say-page.md) (#5567).
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 

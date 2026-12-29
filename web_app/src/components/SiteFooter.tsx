@@ -228,18 +228,16 @@ export default function SiteFooter() {
             >
               Partners
             </Link>
-            {/* #5564: only where we may ask for a gift (useGiveHref). */}
-            {giveHref && (
-              <a
-                href={giveHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="footer-donate-link"
-                style={{ fontSize: 13, fontWeight: 600, color: ICON, textDecoration: 'underline', textUnderlineOffset: 3 }}
-              >
-                Donate
-              </a>
-            )}
+            {/* #5564, #5572: useGiveHref picks the form. */}
+            <a
+              href={giveHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="footer-donate-link"
+              style={{ fontSize: 13, fontWeight: 600, color: ICON, textDecoration: 'underline', textUnderlineOffset: 3 }}
+            >
+              Donate
+            </a>
             {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
             <Link
               to="/about#impact"

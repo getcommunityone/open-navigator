@@ -17,6 +17,8 @@ export interface MistakeAbout {
   place?: string | null
   /** The question and answer, for a chat answer only: it is kept nowhere else. */
   chat?: ReportedChat
+  /** One quote from a transcript (#5567): the form asks about the quote. It is still kept as a transcript report. */
+  quote?: boolean
 }
 
 const PRIVACY: [ReportKind, string] = ['privacy', 'It shows something private']
@@ -74,6 +76,15 @@ export const REPORT_CHOICES: Record<ReportRecordType, [ReportKind, string][]> = 
   ],
 }
 
+/** What can be wrong with one quote. No speaker is named beside it, and AI sorted it by side, so it can be on the wrong one. */
+export const QUOTE_CHOICES: [ReportKind, string][] = [
+  ['not_in_sources', 'The speaker wasn’t on this side'],
+  ['wrong_fact', 'The words are wrong'],
+  ['wrong_place', 'It’s from another meeting'],
+  PRIVACY,
+  OTHER,
+]
+
 const ABOUT: Record<ReportRecordType, string> = {
   meeting_summary: 'this summary',
   transcript: 'this transcript',
@@ -82,6 +93,8 @@ const ABOUT: Record<ReportRecordType, string> = {
   chat_answer: 'this answer',
   page: 'this page',
 }
+
+const aboutWords = (about: MistakeAbout): string => (about.quote ? 'this quote' : ABOUT[about.recordType])
 
 /** Sends one report; true only once the server says it is kept. A failure is the caller's to show, never thrown. */
 export async function sendReport(about: MistakeAbout, kind: ReportKind, note: string, page: { pathname: string; search: string }): Promise<boolean> {
@@ -135,9 +148,9 @@ export function ReportForm({ about, onClose, onSaved, startKind = null }: { abou
       data-testid="report-form"
     >
       <fieldset>
-        <legend className="font-semibold text-gray-900">What is wrong with {ABOUT[about.recordType]}?</legend>
+        <legend className="font-semibold text-gray-900">What is wrong with {aboutWords(about)}?</legend>
         <div className="mt-1">
-          {REPORT_CHOICES[about.recordType].map(([value, label], i) => (
+          {(about.quote ? QUOTE_CHOICES : REPORT_CHOICES[about.recordType]).map(([value, label], i) => (
             <label key={value} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-[32px]">
               <input
                 ref={i === 0 ? first : undefined}
@@ -230,7 +243,7 @@ function Report({ about, className = '' }: { about: MistakeAbout; className?: st
       >
         <FlagIcon className="h-4 w-4" aria-hidden="true" />
         Report a mistake
-        {about.recordType !== 'page' && <span className="sr-only"> in {ABOUT[about.recordType]}</span>}
+        {about.recordType !== 'page' && <span className="sr-only"> in {aboutWords(about)}</span>}
       </button>
       {view === 'open' && (
         <ReportForm

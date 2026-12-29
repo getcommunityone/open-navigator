@@ -1,6 +1,10 @@
-"""Quotes for Home's "What people say at meetings" row (#5492).
+"""Quotes for Home's "What people say at meetings" row (#5492) and the page behind it (#5567).
 
 ``GET /api/meeting-quotes/home``
+``GET /api/meeting-quotes?topic=<slug>&state=<code>&limit=<n>``
+
+Both read the same rows by the same rules. The page's list keeps every question of one topic, with the count each side
+has on record, so a question with one side says so instead of being dropped.
 
 Reads ``public.meeting_reading_side`` (one row per recording, question, turn and speaker; the read's own served text)
 with the topic's name, the question's side labels, the place's name and the meeting's date. Nothing is derived here
@@ -34,13 +38,15 @@ from __future__ import annotations
 from typing import Literal
 
 import asyncpg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe_speech, safe_speech_sql
+from api.privacy_redaction import redact_response
 from api.routes.search_postgres import get_db_pool
+from api.routes.topic_policy import _state_code, _state_name, _topic_key
 
 router = APIRouter(prefix="/meeting-quotes", tags=["meeting-quotes"])
 tracer = trace.get_tracer(__name__)
@@ -54,7 +60,8 @@ NO_QUOTES_REASON = "no quotes yet"
 
 _SAFE = safe_speech_sql("s.quote_served")
 
-HOME_SQL = f"""
+#: The dates and the rules a quote must pass, shared by Home's row and the topic page.
+_SAID_CTES = f"""
 WITH event_date AS (
     SELECT e.video_id, max(left(e.meeting_date, 10)::date) AS meeting_date
     FROM event_meeting e
@@ -84,7 +91,10 @@ said AS (
       AND s.topic_id IS NOT NULL
       AND length(s.quote_served) BETWEEN {QUOTE_MIN_CHARS} AND {QUOTE_MAX_CHARS}
       AND {_SAFE}
-),
+)
+"""
+
+HOME_SQL = f"""{_SAID_CTES.rstrip()},
 newest AS (
     SELECT d.*, t.name AS topic_name, j.display_name AS jurisdiction_name,
            CASE WHEN d.side = 'for' THEN q.for_label ELSE q.against_label END AS side_label,
@@ -124,6 +134,45 @@ WHERE sh.place <= {HOME_TOPICS}
 ORDER BY sh.place, n.meeting_date DESC, n.video_id, n.start_seconds, n.meeting_reading_side_id
 """
 
+#: Quotes each side of a question gives the topic page at first, and at most.
+TOPIC_QUOTES_DEFAULT = 12
+TOPIC_QUOTES_MAX = 60
+
+_TOPIC_SQL = "SELECT topic_id, query_id, name FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1"
+
+# $1 topic_id, $2 state (or null), $3 quotes a side. Newest first, one quote a meeting before any meeting's second, so
+# one long hearing doesn't fill a side. ``side_total`` counts every quote the rules let through, shown or not.
+TOPIC_SQL = f"""{_SAID_CTES.rstrip()},
+placed AS (
+    SELECT d.*, j.display_name AS jurisdiction_name, q.label AS question_label, q.for_label, q.against_label,
+           q.display_order,
+           row_number() OVER (
+               PARTITION BY d.proposition_slug, d.side, d.video_id ORDER BY d.start_seconds, d.meeting_reading_side_id
+           ) AS in_meeting,
+           count(*) OVER (PARTITION BY d.proposition_slug, d.side)::int AS side_total
+    FROM said d
+    JOIN topic_question q ON q.proposition_slug = d.proposition_slug
+    JOIN jurisdictions j ON j.jurisdiction_id = d.jurisdiction_id
+    WHERE d.topic_id = $1 AND ($2::text IS NULL OR d.state_code = $2::text)
+      AND d.meeting_date IS NOT NULL AND d.meeting_date <= current_date
+      AND j.jurisdiction_type IN ('city', 'town', 'county')
+      AND nullif(btrim(q.for_label), '') IS NOT NULL AND nullif(btrim(q.against_label), '') IS NOT NULL
+),
+ranked AS (
+    SELECT p.*, row_number() OVER (
+               PARTITION BY p.proposition_slug, p.side
+               ORDER BY p.in_meeting, p.meeting_date DESC, p.video_id, p.start_seconds, p.meeting_reading_side_id
+           ) AS n
+    FROM placed p
+)
+SELECT r.meeting_reading_side_id, r.quote, r.side, r.speaker_group, r.proposition_slug, r.question_label, r.for_label,
+       r.against_label, r.jurisdiction_id, r.jurisdiction_name, r.state_code, r.meeting_date, r.video_id,
+       r.start_seconds, r.side_total
+FROM ranked r
+WHERE r.n <= $3
+ORDER BY r.display_order, r.proposition_slug, r.side, r.n
+"""
+
 
 class HomeQuote(BaseModel):
     """One thing a public speaker said at a public meeting, as the read served it. The speaker is not named."""
@@ -153,6 +202,46 @@ class HomeQuotesResponse(BaseModel):
 
     items: list[HomeQuote]
     reason: str | None = None
+
+
+class TopicQuote(BaseModel):
+    """One quote on the topic page: Home's fields, without the topic the response already names. No speaker name."""
+
+    meeting_reading_side_id: str
+    quote: str
+    side: Literal["for", "against"]
+    #: The question's own words for that side (``topic_question``).
+    side_label: str
+    jurisdiction_id: str
+    jurisdiction_name: str
+    state_code: str | None = None
+    meeting_date: str = Field(description="ISO date of the meeting.")
+    video_id: str
+    start_seconds: int = Field(description="The second of the recording the quote starts at.")
+
+
+class QuestionQuotes(BaseModel):
+    """One question's quotes by side. A side with none on record is an empty list, never left out."""
+
+    proposition_slug: str
+    label: str
+    for_label: str
+    against_label: str
+    for_total: int = Field(0, description="Quotes on record for, in scope; for_quotes holds the newest of them.")
+    against_total: int = Field(0, description="Quotes on record against, in scope.")
+    for_quotes: list[TopicQuote] = Field(default_factory=list)
+    against_quotes: list[TopicQuote] = Field(default_factory=list)
+
+
+class TopicQuotesResponse(BaseModel):
+    """A topic's quotes from public speakers, by question: the ones with both sides on record first."""
+
+    topic_slug: str
+    topic_name: str
+    state_code: str | None = None
+    state: str | None = None
+    questions: list[QuestionQuotes]
+    reason: str | None = Field(None, description="Why there are none; null when there are quotes.")
 
 
 def servable(row: asyncpg.Record | dict) -> bool:
@@ -221,4 +310,90 @@ async def home_quotes() -> HomeQuotesResponse:
         ]
         return HomeQuotesResponse(
             items=items, reason=None if items else NO_QUOTES_REASON
+        )
+
+
+def by_question(rows: list[asyncpg.Record] | list[dict]) -> list[QuestionQuotes]:
+    """The safe rows grouped by question. Questions with both sides on record come first, then the most quotes."""
+    groups: dict[str, QuestionQuotes] = {}
+    for r in rows:
+        if not servable(r):
+            continue
+        q = groups.setdefault(
+            r["proposition_slug"],
+            QuestionQuotes(
+                proposition_slug=r["proposition_slug"],
+                label=r["question_label"],
+                for_label=r["for_label"],
+                against_label=r["against_label"],
+            ),
+        )
+        is_for = r["side"] == "for"
+        if is_for:
+            q.for_total = int(r["side_total"])
+        else:
+            q.against_total = int(r["side_total"])
+        (q.for_quotes if is_for else q.against_quotes).append(
+            TopicQuote(
+                meeting_reading_side_id=r["meeting_reading_side_id"],
+                quote=r["quote"],
+                side=r["side"],
+                side_label=q.for_label if is_for else q.against_label,
+                jurisdiction_id=r["jurisdiction_id"],
+                jurisdiction_name=r["jurisdiction_name"],
+                state_code=r["state_code"],
+                meeting_date=r["meeting_date"].isoformat(),
+                video_id=r["video_id"],
+                start_seconds=int(r["start_seconds"]),
+            )
+        )
+    return sorted(
+        groups.values(),
+        key=lambda q: (not (q.for_quotes and q.against_quotes), -(q.for_total + q.against_total)),
+    )
+
+
+@router.get("", response_model=TopicQuotesResponse)
+async def topic_quotes(
+    topic: str = Query(..., max_length=80, description="Topic slug or numeric id."),
+    state: str | None = Query(None, description="2-letter state code. Absent: every state."),
+    limit: int = Query(TOPIC_QUOTES_DEFAULT, ge=1, le=TOPIC_QUOTES_MAX, description="Quotes for each side of a question."),
+) -> TopicQuotesResponse:
+    """What public speakers said on one topic (#5567), by question and side, newest first, by Home's own rules: the
+    speaker is not named, and each quote opens at its second. A question with one side on record is kept, with the other
+    side's list empty, so the page can say so. An empty list, with ``reason``, when there are none."""
+    key = _topic_key(topic)
+    state_code = _state_code(state)
+    with tracer.start_as_current_span("meeting-quotes-topic") as span:
+        span.set_attribute("topics.topic", key)
+        span.set_attribute("topics.state", state_code or "")
+        rows: list = []
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                t = await conn.fetchrow(_TOPIC_SQL, key)
+                if t is None:
+                    raise HTTPException(status_code=404, detail="Unknown topic.")
+                try:
+                    rows = await conn.fetch(TOPIC_SQL, t["topic_id"], state_code, limit)
+                except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
+                    logger.warning("meeting quotes: a table isn't published yet: {}", exc)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("meeting quotes for a topic failed")
+            span.record_exception(exc)
+            # A failed read is not "no quotes" (#816).
+            raise HTTPException(status_code=503, detail="Quotes are unavailable right now.") from exc
+        questions = by_question(rows)
+        span.set_attribute("meeting_quotes.questions", len(questions))
+        return await redact_response(
+            TopicQuotesResponse(
+                topic_slug=str(t["query_id"] or key),
+                topic_name=t["name"],
+                state_code=state_code,
+                state=_state_name(None, state_code),
+                questions=questions,
+                reason=None if questions else NO_QUOTES_REASON,
+            )
         )

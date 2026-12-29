@@ -7,6 +7,7 @@ const saved = vi.hoisted(() => ({ state: null as string | null }))
 vi.mock('../contexts/LocationContext', () => ({ useSavedState: () => saved.state }))
 
 import SiteFooter from './SiteFooter'
+import { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './actions/DollarAsk'
 
 const html = renderToStaticMarkup(
   <MemoryRouter>
@@ -33,8 +34,9 @@ it('links For researchers to /research, a sitemap route (#4762)', () => {
   expect(html).toMatch(/<a[^>]*href="\/research"[^>]*>For researchers<\/a>/)
 })
 
-it('has Donate only when the reader\'s town is in a state where we may ask (#5564, #4339)', () => {
-  expect(html).not.toContain('footer-donate-link')
+it('has Donate for everyone: our own form where we may ask, PayPal elsewhere (#5564, #5572)', () => {
+  const donate = (page: string) => /<a [^>]*data-testid="footer-donate-link"[^>]*>Donate<\/a>/.exec(page)?.[0]
+  expect(donate(html)).toContain(`href="${PAYPAL_DONATE_URL}"`)
   saved.state = 'AL'
   const alabama = renderToStaticMarkup(
     <MemoryRouter>
@@ -42,5 +44,5 @@ it('has Donate only when the reader\'s town is in a state where we may ask (#556
     </MemoryRouter>,
   )
   saved.state = null
-  expect(alabama).toMatch(/data-testid="footer-donate-link"[^>]*>Donate<\/a>/)
+  expect(donate(alabama)).toContain(`href="${ZEFFY_FORM_URL}"`)
 })

@@ -65,6 +65,9 @@ describe('headerPlaceState (#1205)', () => {
     expect(isScopeAwarePath('/stories/')).toBe(true)
     expect(isScopeAwarePath('/stories-old')).toBe(false)
     expect(isScopeAwarePath('/browse-topics')).toBe(true)
+    // #5567: with no state in the address the page is national, so a search from its header isn't kept to the saved town.
+    expect(headerPlaceState('/what-people-say', sp('topic=data-centers'), saved).kind).toBe('national-saved')
+    expect(headerPlaceState('/what-people-say', sp('topic=data-centers&state=GA'), saved)).toEqual({ kind: 'scoped', place: { stateCode: 'GA', city: null } })
     expect(isScopeAwarePath('/profile')).toBe(false)
   })
 })

@@ -94,7 +94,7 @@ const HEADER_CSS = `
 /* Quiet words, as in the mockups (#5564): the search and the town come first. */
 .site-header .sh-account-login { gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: ${INK}; }
 .site-header .sh-account-login:hover, .site-header .sh-account-login[aria-expanded="true"] { background: ${TEAL_TINT}; }
-/* Donate (#5564), only where we may ask (useGiveHref). */
+/* Donate (#5564): useGiveHref picks the form (#5572). */
 .site-header .sh-donate { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 10px; border-radius: 10px; color: ${TEAL_DARK}; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .site-header .sh-donate:hover { background: ${TEAL_TINT}; text-decoration: underline; text-underline-offset: 4px; }
 .site-header .sh-account-icon { display: none; }
@@ -524,6 +524,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       >
         {PLAIN_NAMES.explore}
       </button>
+      <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(`/what-people-say${carriedQuery()}`) }}>What people are talking about</button>
     </>
   )
 
@@ -536,7 +537,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <button type="button" style={style} onClick={() => { done(); navigate(SAVED_PATH) }}>Saved decisions</button>
       <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
       <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
-      {giveHref && <a href={giveHref} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Donate ↗</a>}
+      <a href={giveHref} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Donate ↗</a>
     </>
   )
 
@@ -638,11 +639,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </button>
 
         <div className="sh-actions">
-          {giveHref && (
-            <a href={giveHref} target="_blank" rel="noopener noreferrer" className="sh-donate" data-testid="header-donate-link">
-              Donate
-            </a>
-          )}
+          <a href={giveHref} target="_blank" rel="noopener noreferrer" className="sh-donate" data-testid="header-donate-link">
+            Donate
+          </a>
           {/* Saved (#5500): the list is kept on the device, so the link is there signed in or out. The name holds the
               word shown, so voice control can say it (WCAG 2.5.3). */}
           <Link
