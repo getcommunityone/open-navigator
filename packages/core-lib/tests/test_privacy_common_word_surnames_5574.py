@@ -181,7 +181,9 @@ def test_a_clear_sign_of_a_place_keeps_every_such_name(last: str) -> None:
         U.S. Supreme Court said
         Mount Pleasant Missionary Baptist Church testified in support.
         First Baptist Church said it will host the shelter.
+        First Baptist Church Carrollton said it will host the shelter.
         Pilgrim Baptist Church (next-door neighbor) objected
+        Benton Lake Elem asked for a crossing guard.
         **Pilgrim Baptist Church** (neighbor): objected
         Grace Church said it will host the shelter.
         Grace Church requested a permit

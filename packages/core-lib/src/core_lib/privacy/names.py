@@ -1327,7 +1327,8 @@ class NameRedactor:
             if longer == 3 or _WHO_AFTER_A_COMMA.match(plain, after.end):
                 return True  # "Susan Hall Wood (resident)"
             if longer and _nameish(after.low) and not is_ordinary(after.low) and not self._place_sign(plain, toks, a, b, low):
-                return True  # "Susan Lane Quenby spoke"
+                # "Susan Lane Quenby spoke", and not "First Baptist Church Quenby said" or "Benton Lake Elem asked"
+                return first.low not in _INSTITUTIONS.get(low, ()) and after.low != "elem"
             if (cue < _CUED or title == "miss") and self._names_a_thing(toks, b, low):
                 return False
         if not _is_cap(last.text):
