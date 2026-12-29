@@ -773,9 +773,11 @@ class NameRedactor:
         if b > a:
             self._shorten(plain, toks, span, officials, edits, taken, school=school)
             return
-        # One word: a surname, unless it is a word ("Fence variance"), a first name ("John and Amy Q.") or a business's name
-        # ("Doe tree service").
-        if is_ordinary(toks[a].low) or toks[a].low in self.given or self._keep(plain, toks, a, b, officials):
+        # One word: a surname, unless it is a word ("Fence variance"), the first of two people ("John and Amy Q.") or a
+        # business's name ("Doe tree service"). A surname can be a first name too ("Nolan nonconforming structure").
+        if is_ordinary(toks[a].low) or self._keep(plain, toks, a, b, officials):
+            return
+        if toks[a].low in self.given and a + 1 < len(toks) and toks[a + 1].low == "and":
             return
         if any(_is_entity(t.low) for t in toks[a + 1:a + 3]):
             return

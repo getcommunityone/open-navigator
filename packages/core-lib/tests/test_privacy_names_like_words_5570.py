@@ -52,6 +52,8 @@ def test_a_name_that_looks_like_a_word_is_shortened(text: str, served: str) -> N
         ("BZA 12-26 Will Quenby special exception", "BZA 12-26 Will Q. special exception"),
         ("ZBA 12-26 Quenby daycare driveway variance", "ZBA 12-26 Q. daycare driveway variance"),
         ("BZA 12-26 Quenby setbacks approved separately", "BZA 12-26 Q. setbacks approved separately"),
+        ("ZBA 12-26 Marlo nonconforming structure variance", "ZBA 12-26 M. nonconforming structure variance"),
+        ("ZBA 12-26 Marlo and Emily Quenby: home office", "ZBA 12-26 Marlo and Emily Q.: home office"),
     ],
 )
 def test_the_applicant_after_a_case_number_is_shortened(text: str, served: str) -> None:
