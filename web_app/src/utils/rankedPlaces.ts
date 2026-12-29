@@ -40,7 +40,7 @@ export function rankedPlaces(
 /** What the map's numbers are, in the title and under the figure. */
 export function measureWords(label: string, mode: CensusValueMode): string {
   if (mode === 'yoy') return `${label}, change from the year before`
-  if (mode === 'vs_natl') return `${label}, compared with the U.S.`
+  if (mode === 'vs_natl') return `${label}, compared with the average of the states`
   return label
 }
 

@@ -331,7 +331,7 @@ export default function CensusDrilldownMapPage() {
    * Returns null on 404 so the layer renders nothing if a state hasn't been
    * prepped yet (rather than blocking the page).
    */
-  const { data: zctaTopo } = useQuery({
+  const { data: zctaTopo, isError: zctaTopoFailed } = useQuery({
     queryKey: ['zcta-topo', selectedStateFips],
     queryFn: async () => {
       if (!selectedStateFips) return null
@@ -393,7 +393,7 @@ export default function CensusDrilldownMapPage() {
   }
 
   /** Per-state outlines of cities and towns (raw lng/lat), read when the reader opens a county. Null when we hold none. */
-  const { data: placesGeoJson } = useQuery({
+  const { data: placesGeoJson, isError: placesFailed } = useQuery({
     queryKey: ['places-geojson', selectedStateFips, displayVintage, vintages.join(',')],
     queryFn: () => (selectedStateFips ? fetchNearestFile((year) => `/data/census-map/${year}/place_${selectedStateFips}.geojson`) : null),
     enabled: !!manifest && !!selectedStateFips && (view === 'place' || view === 'local'),
@@ -493,7 +493,9 @@ export default function CensusDrilldownMapPage() {
   const figureYear = yearOf(view)
   // A change needs the year before, which ZIP codes don't have here and towns have for some years only.
   const hasYearBefore = view === 'zip' ? false : view === 'place' ? !placeYear || placeYears.includes(String(Number(placeYear) - 1)) : vintages.indexOf(displayVintage) > 0
-  const valueMode: CensusValueMode = askedMode === 'yoy' && !hasYearBefore ? 'raw' : askedMode
+  // A count can't be compared with an average of the states: every town would be "below" and every big state "above".
+  const isCount = currentMetric?.format === 'count'
+  const valueMode: CensusValueMode = (askedMode === 'yoy' && !hasYearBefore) || (askedMode === 'vs_natl' && isCount) ? 'raw' : askedMode
 
   // ── display values per state (current vintage, current valueMode) ─────────
   const stateDisplayById = useMemo(() => {
@@ -1102,6 +1104,13 @@ export default function CensusDrilldownMapPage() {
   const statusLevel = { nation: 'Nation', state: 'State', county: 'County', zip: 'ZIP codes', place: 'Cities and towns', local: 'Street view' }[view]
   // Connecticut only, and only once its county outlines are here: before that, no county of any state has one.
   const regionsOnly = selectedStateFips === '09' && (view === 'state' || view === 'county') && Object.keys(countyFeatureById).length > 0 && mapList.places.length > 0 && mapList.places.every((p) => !countyFeatureById[p.id])
+  // Null is an answer (we hold none); undefined is no answer yet.
+  const outlinesMissing = (of: string, answer: unknown, failed: boolean) =>
+    failed
+      ? `${stateName}: the ${of} outlines could not be loaded right now.`
+      : answer === undefined
+        ? `${stateName}: loading the ${of} outlines…`
+        : `${stateName}: we don't have ${of} outlines for this state yet.`
   const statusText =
     regionsOnly
       ? `${stateName}: since 2022 the Census has given figures by planning region, not by county. They are in the list. Pick a year up to 2021 to see the counties.`
@@ -1110,11 +1119,11 @@ export default function CensusDrilldownMapPage() {
       : view === 'zip'
         ? zctaTopo
           ? `${countyName ?? stateName}: ${press.toLowerCase()} a ZIP code to see its figure.`
-          : `${stateName}: we don't have ZIP code outlines for this state yet.`
+          : outlinesMissing('ZIP code', zctaTopo, zctaTopoFailed)
         : view === 'place'
           ? placesGeoJson
             ? `${countyName ?? pinnedCounty?.name ?? stateName}: ${press.toLowerCase()} a city or town to see its figure.`
-            : `${stateName}: we don't have city and town outlines for this state yet.`
+            : outlinesMissing('city and town', placesGeoJson, placesFailed)
           : view === 'county'
             ? `${countyName ?? stateName}: ${press.toLowerCase()} any county to go deeper.`
             : view === 'state'
@@ -1302,6 +1311,7 @@ export default function CensusDrilldownMapPage() {
       }}
       numbers={valueMode}
       noChange={hasYearBefore ? null : view === 'zip' ? 'not available for ZIP codes.' : `we have no figures for ${Number(figureYear) - 1}.`}
+      noCompare={isCount ? 'not available for counts, such as population.' : null}
       onNumbers={setValueMode}
       view={viz}
       onView={setViz}
@@ -1340,7 +1350,7 @@ export default function CensusDrilldownMapPage() {
       : mapList.places.filter((p) => (mapList.level === 'state' ? p.id !== PUERTO_RICO : countyFeatureById[p.id])).map((p) => p.value)
   const mapNote = [
     view === 'place' || view === 'zip' ? otherYearNote(view === 'zip' ? 'ZIP code' : 'City and town', figureYear, displayVintage) : null,
-    askedMode !== valueMode ? 'There are no figures for the year before, so this shows the figure itself and not its change.' : null,
+    askedMode === valueMode ? null : askedMode === 'yoy' ? 'There are no figures for the year before, so this shows the figure itself and not its change.' : 'This measure is a count, so it shows the figure itself and not a comparison.',
   ].filter(Boolean).join(' ')
   const mapKey =
     viz === 'filled' ? (

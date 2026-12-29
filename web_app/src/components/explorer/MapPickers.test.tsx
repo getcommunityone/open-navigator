@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import ExplorerMapLayout from './ExplorerMapLayout'
@@ -5,8 +8,7 @@ import MapPickers from './MapPickers'
 import MapStatusBar from './MapStatusBar'
 
 const noop = () => {}
-const draw = (over: Partial<Parameters<typeof MapPickers>[0]> = {}) =>
-  renderToStaticMarkup(
+const pickers = (over: Partial<Parameters<typeof MapPickers>[0]> = {}) => (
     <MapPickers
       states={[{ value: '01', label: 'Alabama' }]}
       state=""
@@ -27,8 +29,9 @@ const draw = (over: Partial<Parameters<typeof MapPickers>[0]> = {}) =>
       scale="linear"
       onScale={noop}
       {...over}
-    />,
-  )
+    />
+)
+const draw = (over: Partial<Parameters<typeof MapPickers>[0]> = {}) => renderToStaticMarkup(pickers(over))
 const labels = (html: string) => [...html.matchAll(/<label[^>]*>([^<]*)<\/label>/g)].map((m) => m[1])
 
 describe('MapPickers (#5538)', () => {
@@ -58,7 +61,27 @@ describe('MapPickers (#5538)', () => {
   it('keeps the other options closed until they are asked for', () => {
     const html = draw()
     expect(html).toMatch(/aria-expanded="false"[^>]*>More map options</)
-    expect(html).not.toContain('Compared with the U.S.')
+    expect(html).not.toContain('Compared with the average of the states')
+  })
+
+  it('says why a kind of number is off, and turns only that one off', () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    const open = (over: Parameters<typeof pickers>[0]) => act(() => root.render(pickers(over)))
+    open({ noCompare: 'not available for counts.' })
+    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'More map options')!.click())
+    const button = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name)!
+    const compare = button('Compared with the average of the states')
+    expect(compare.disabled).toBe(true)
+    expect(button('Change from last year').disabled).toBe(false)
+    expect([...host.querySelectorAll('span[id]')].find((s) => s.id === compare.getAttribute('aria-describedby'))?.textContent).toBe('Compared with the average of the states: not available for counts.')
+    open({ noCompare: 'not available for counts.', noChange: 'we have no figures for 2008.' })
+    expect(button('Change from last year').disabled).toBe(true)
+    expect(host.textContent).toContain('Change from last year: we have no figures for 2008.')
+    open({})
+    expect(button('Compared with the average of the states').disabled).toBe(false)
+    act(() => root.unmount())
   })
 
   it('plays the years only when there are two or more', () => {

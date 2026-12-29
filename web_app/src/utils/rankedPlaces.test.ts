@@ -65,7 +65,7 @@ describe('censusMapTitle (#5538)', () => {
   it('says when the numbers are a change or a comparison', () => {
     expect(measureWords('Rent', 'raw')).toBe('Rent')
     expect(measureWords('Rent', 'yoy')).toBe('Rent, change from the year before')
-    expect(measureWords('Rent', 'vs_natl')).toBe('Rent, compared with the U.S.')
+    expect(measureWords('Rent', 'vs_natl')).toBe('Rent, compared with the average of the states')
   })
 })
 

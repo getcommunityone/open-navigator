@@ -299,7 +299,10 @@ rows (#2267).
   back to the population-weighted state composite. The design lab's place explorer falls back to the middle value across
   the areas and says so.
 
-The Map view's "% vs national benchmark" already reads the same `us:1` value from the manifest's `national_ref`.
+The Map view's "Compared with the average of the states" doesn't use the published U.S. figure. It compares each place
+with an average of the states where a state with more people counts for more, worked out the same way for every year. Our
+map files hold a published U.S. row for 2022 only, so a U.S. comparison would change its meaning from year to year. The
+choice is off for counts, such as population (#5538).
 
 ## Things to know
 

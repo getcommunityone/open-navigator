@@ -74,9 +74,9 @@ export function censusChoroLegendSemantics(
   }
   if (valueMode === 'vs_natl') {
     return {
-      lowEnd: 'Further below U.S.',
-      highEnd: 'Further above U.S.',
-      gradientHint: 'Darker colors = further above the national benchmark for this metric (when available).',
+      lowEnd: 'Further below the average of the states',
+      highEnd: 'Further above the average of the states',
+      gradientHint: 'Darker colors = further above the average of the states, where a state with more people counts for more.',
     }
   }
   if (slug === 'median_household_income') {
@@ -286,7 +286,7 @@ export const CENSUS_MAP_UI_HELP = {
   vizBubble: 'Bubble map shows the same value as circle area at each region’s centroid; color also reflects magnitude.',
   scale: 'Nonlinear scales spread or compress the numeric range before mapping to color or bubble size (useful for skewed metrics).',
   mapValue:
-    'Raw uses the published estimate. % change vs prior year compares to the previous year in the year slider order. % vs national compares to a U.S. or population-weighted benchmark when exported.',
+    'Raw uses the published estimate. % change vs prior year compares to the previous year in the year slider order. Compared with the average of the states shows how far each place is above or below that average, where a state with more people counts for more. It is not the published U.S. figure, and it is off for counts such as population.',
   play: 'Plays once through each year (oldest to newest) using the same metric and view, then stops.',
   allGeographiesTable:
     'Sortable list for the selected year and map value mode; numbers match the map. Click a row where supported to drill down.',

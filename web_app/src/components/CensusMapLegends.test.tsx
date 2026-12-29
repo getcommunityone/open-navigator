@@ -43,7 +43,7 @@ describe('the map key (#5538)', () => {
   it('says what darker means for each kind of number', () => {
     expect(key()).toContain('Darker is higher, among states.')
     expect(key({ valueMode: 'yoy' })).toContain('Darker is a larger increase, among states.')
-    expect(key({ valueMode: 'vs_natl' })).toContain('Darker is further above the U.S. figure, among states.')
+    expect(key({ valueMode: 'vs_natl' })).toContain('Darker is further above the average of the states, among states.')
     expect(key({ direction: 'Darker came up in a larger share of meetings.' })).toContain('Darker came up in a larger share of meetings.')
   })
 

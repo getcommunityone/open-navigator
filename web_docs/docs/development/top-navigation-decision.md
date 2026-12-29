@@ -232,8 +232,13 @@ than the prototype did, so every feature was kept and the page round them was la
   first after it), and the title, list and card name that year, with a line under
   the map. The missing years are
   [#5541](https://github.com/getcommunityone/open-navigator/issues/5541).
-- **"Change from last year" is off where we have no year before**, with the reason next to it. ZIP code figures are also
-  compared with the U.S. now; before, that view printed their dollars as percents.
+- **"Change from last year" is off where we have no year before**, with the reason next to it. ZIP code figures can
+  be compared too now; before, that view printed their dollars as percents.
+- **"Compared with the average of the states" says what it is.** The page used to call it the national benchmark, but it is
+  an average of the states weighted by population, not the published U.S. figure: for 2022 home values the two are
+  $324,967 and $281,900. It is off for counts, where an average of the states means nothing.
+- **The bar tells loading, failed and missing outlines apart.** It used to say "we don't have" the outlines while they
+  were still loading.
 - **Connecticut and Alaska.** Since 2022 the Census gives Connecticut by planning region, which our county outlines don't
   have. The list has the nine regions and the bar says so. Alaska's two newest census areas are listed the same way.
 - **Two counties with one name** ("Baltimore city", "Baltimore County") go by the Census's full names.

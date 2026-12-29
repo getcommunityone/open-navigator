@@ -85,7 +85,7 @@ export function ChoroplethLegend({
   const ticks = Array.from({ length: values }, (_, i) => i / (values - 1))
   const says =
     direction ??
-    (valueMode === 'yoy' ? `Darker is a larger increase, among ${among}.` : valueMode === 'vs_natl' ? `Darker is further above the U.S. figure, among ${among}.` : `Darker is higher, among ${among}.`)
+    (valueMode === 'yoy' ? `Darker is a larger increase, among ${among}.` : valueMode === 'vs_natl' ? `Darker is further above the average of the states, among ${among}.` : `Darker is higher, among ${among}.`)
   return (
     <div data-testid="census-legend">
       {compares ? (

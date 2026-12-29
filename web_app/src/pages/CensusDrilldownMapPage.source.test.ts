@@ -49,6 +49,18 @@ describe('the Maps page (#5538)', () => {
     expect(page).toContain('out[zcta] = displayValueForMode(valueMode,')
   })
 
+  it('never compares a count with an average of the states, nor calls that average the U.S. figure', () => {
+    expect(page).toContain("(askedMode === 'vs_natl' && isCount) ? 'raw' : askedMode")
+    expect(page).toContain("noCompare={isCount ? 'not available for counts, such as population.' : null}")
+    for (const file of ['../components/explorer/MapPickers.tsx', '../utils/rankedPlaces.ts', '../components/CensusMapLegends.tsx']) expect(read(file)).not.toMatch(/compared with the U\.S\.|the U\.S\. figure/i)
+  })
+
+  it('says outlines are missing only when we hold none, not while they load or after a failed request', () => {
+    expect(page.match(/we don't have \$\{of\} outlines/g)).toHaveLength(1)
+    expect(page).toContain("outlinesMissing('ZIP code', zctaTopo, zctaTopoFailed)")
+    expect(page).toContain("outlinesMissing('city and town', placesGeoJson, placesFailed)")
+  })
+
   it('gives the map one title, one key and one bar', () => {
     expect(page).toContain('title={mapTitle}')
     expect(page).toContain('legend={mapKey}')
