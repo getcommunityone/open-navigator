@@ -1,9 +1,9 @@
 // What people say at meetings (#5567): one topic, one place, and what public speakers said there. It brings together what the
 // site already serves: the comment counts, the question readings, the quotes. Every word on it comes from the URL's topic and
 // state, so what is written always matches what is picked. It never says what a place or the country thinks.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { fetchTopicQuotes } from '../api/meetingQuotes'
 import { fetchQuestionReadings } from '../api/questionReadings'
 import type { DataCenterCommentMetrics } from '../api/dataCenters'
@@ -88,10 +88,14 @@ function PlacePicker({ s }: { s: SayScope }) {
   )
 }
 
-function Body({ s, town }: { s: SayScope; town: string | null }) {
+function Body({ s }: { s: SayScope }) {
   const dc = s.topic.slug === DATA_CENTERS
   const subject = s.topic.label.toLowerCase()
-  const [limit, setLimit] = useState(QUOTES_FIRST)
+  // What the reader opened belongs to one topic and place, and closes with it. The parts are keyed by it one by one, never the
+  // whole body: that would take the keyboard off the place list the moment a state is chosen.
+  const at = `${s.topic.slug}-${s.state ?? ''}`
+  const [moreAt, setMoreAt] = useState<string | null>(null)
+  const limit = moreAt === at ? QUOTES_MOST : QUOTES_FIRST
   const metrics = useQuery({ ...commentMetricsQuery(s.state), enabled: dc })
   // The Maps page's own request and key for the same topic and place, so both print one answer.
   const reads = useQuery({
@@ -103,7 +107,8 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
   const quotes = useQuery({
     queryKey: ['say-quotes', s.topic.slug, s.state ?? '', limit],
     queryFn: () => fetchTopicQuotes({ topic: s.topic.slug, state: s.state, limit }),
-    placeholderData: keepPreviousData,
+    // The first quotes stay while more of the same are fetched; never another topic's or state's under this one's name.
+    placeholderData: (old, q) => (q?.queryKey[1] === s.topic.slug && q.queryKey[2] === (s.state ?? '') ? old : undefined),
     staleTime: STALE,
     retry: 1,
   })
@@ -132,19 +137,19 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
         ) : (
           <p className="m-0 text-base text-stone-800">We don’t have any speakers on {subject} {s.stateName ? `in ${s.stateName} ` : ''}on record yet.</p>
         )}
-        {town && s.stateName && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">This page counts by state, so it shows all of {s.stateName}, not {town} alone.</p>}
+        {s.city && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">This page counts by state, so it shows all of {s.stateName}, not {s.city} alone.</p>}
       </div>
       <PlacePicker s={s} />
       </div>
 
       <div className="mt-4 space-y-4">
         {dc && metrics.isPending && <PanelSkeleton what="what people bring up" minHeight={420} />}
-        {m && m.concerns.length > 0 && <Subjects m={m} state={s.state} />}
+        {m && m.concerns.length > 0 && <Subjects key={at} m={m} state={s.state} />}
 
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] min-[1100px]:grid-rows-[auto_1fr]">
           <section className={`${CARD} min-[1100px]:col-start-2 min-[1100px]:row-start-1`} data-testid="wps-sides" aria-labelledby="wps-sides-h">
             <h2 id="wps-sides-h" className={H2}>Which side speakers took</h2>
-            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides d={reads.data} subject={subject} />}
+            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides key={at} d={reads.data} subject={subject} />}
           </section>
 
           <section className={`${CARD} min-[1100px]:col-start-1 min-[1100px]:row-span-2 min-[1100px]:row-start-1`} data-testid="wps-quotes" aria-labelledby="wps-quotes-h">
@@ -155,7 +160,7 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
             ) : quotes.isError ? (
               <LoadError what="the quotes" onRetry={() => void quotes.refetch()} />
             ) : questions.length > 0 ? (
-              <SayQuotes questions={questions} onMore={() => setLimit(QUOTES_MOST)} />
+              <SayQuotes key={at} questions={questions} onMore={() => setMoreAt(at)} />
             ) : (
               <p className="m-0 mt-3 text-sm text-stone-800" data-testid="wps-quotes-none">
                 We don’t have a quote we can show on {subject} {s.stateName ? `in ${s.stateName} ` : ''}yet.{' '}
@@ -176,7 +181,7 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
                 legendClassName="!text-[13px]"
                 legendFirst
               >
-                <div className="mt-1"><SayBars kind="company" items={m.companies} state={s.state} bars={m.meetings >= SHARE_FLOOR} first={6} more="companies" /></div>
+                <div className="mt-1"><SayBars key={at} kind="company" items={m.companies} state={s.state} bars={m.meetings >= SHARE_FLOOR} first={6} more="companies" /></div>
               </ChartFrame>
             </section>
           )}
@@ -184,7 +189,7 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
             <section className={`${CARD} min-[1100px]:col-start-2`} data-testid="wps-concerns" aria-labelledby="wps-concerns-h">
               <h2 id="wps-concerns-h" className={H2}>What people bring up</h2>
               <p className="m-0 mt-2 text-sm text-stone-800">
-                We haven’t sorted what people bring up on this topic yet. So far we have for <Link to={sayHref(DATA_CENTERS, s.state)} className="font-semibold text-teal-800 underline">data centers</Link>.
+                We haven’t sorted what people bring up on this topic yet. So far we have for <Link to={sayHref(DATA_CENTERS, s.state, s.city)} className="font-semibold text-teal-800 underline">data centers</Link>.
               </p>
             </section>
           )}
@@ -197,19 +202,25 @@ function Body({ s, town }: { s: SayScope; town: string | null }) {
 export default function WhatPeopleSay() {
   const [sp] = useSearchParams()
   const s = sayScope(sp)
+  // On a phone the topics are one row that scrolls sideways: bring the picked one into it, and leave the page where it is.
+  const row = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('[aria-current]')
+    if (row.current && on) row.current.scrollLeft += on.getBoundingClientRect().left - row.current.getBoundingClientRect().left - 16
+  }, [s.topic.slug])
   return (
     <div data-testid="what-people-say" className={`mx-auto w-full max-w-[1240px] px-4 pb-12 pt-1 min-[900px]:px-6 min-[900px]:pt-6 ${TOUCH}`}>
       <PageBreadcrumb className="mb-0 text-sm text-stone-600 max-[899px]:[&_a]:inline-flex max-[899px]:[&_a]:min-h-[44px] max-[899px]:[&_a]:items-center min-[900px]:mb-3" items={[{ label: 'Home', to: '/' }, { label: 'What people say' }]} />
       <h1 className="m-0 font-display text-3xl font-bold leading-tight text-stone-900 min-[900px]:text-4xl">What people say at meetings</h1>
 
-      <nav aria-label="Topic" data-testid="wps-topic" className="-mx-4 mt-4 overflow-x-auto px-4 min-[900px]:mx-0 min-[900px]:px-0">
+      <nav ref={row} aria-label="Topic" data-testid="wps-topic" className="-mx-4 mt-4 overflow-x-auto px-4 min-[900px]:mx-0 min-[900px]:px-0">
         <ul className="m-0 flex w-max list-none gap-2 p-0 py-1 min-[900px]:w-auto min-[900px]:flex-wrap">
           {SAY_TOPICS.map((t) => {
             const on = t.slug === s.topic.slug
             return (
               <li key={t.slug}>
                 <Link
-                  to={sayHref(t.slug, s.state)}
+                  to={sayHref(t.slug, s.state, s.city)}
                   aria-current={on ? 'page' : undefined}
                   className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold no-underline ${FOCUS} ${on ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-stone-800 hover:bg-teal-50'}`}
                 >
@@ -221,8 +232,7 @@ export default function WhatPeopleSay() {
         </ul>
       </nav>
 
-      {/* A new topic or place starts the page's own choices again. */}
-      <Body key={`${s.topic.slug}-${s.state ?? ''}`} s={s} town={sp.get('city')?.trim() || null} />
+      <Body s={s} />
       <NeutralLineNote className="mt-6 text-sm text-stone-700" />
     </div>
   )

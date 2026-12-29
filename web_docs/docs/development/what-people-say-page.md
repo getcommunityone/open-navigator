@@ -15,7 +15,8 @@ heading of Home's quotes, the footer and the account menu, and it is in the site
 
 `/what-people-say?topic=<slug>&state=<code>`. Both are optional: without them the page shows data centers in every state.
 Every word on the page is built from these two, so the words always match what is picked. The page counts by state. If the
-address also names a town, a line says the numbers are for the whole state.
+address also names a town (`&city=`), a line says the numbers are for the whole state, and the town goes on to the next
+topic. The account menu brings the place that is in the address of the page before.
 
 ## What is on it
 
@@ -46,7 +47,8 @@ and the page says so.
   never named, the strictest name filter, no unsafe words, and only a recording that opens at the quote. Within a side they
   are newest first, one from each meeting before a second from any.
 - **A meeting where a child may have spoken** is in the counts. The list of meetings never links to that moment.
-- **Report a mistake** is under every quote. It sends the quote's id ([Reader reports](reader-reports.md)).
+- **Report a mistake** is under every quote. It sends the quote's id, and a reader can say the quote is on the wrong
+  side ([Reader reports](reader-reports.md)).
 - **Colours** are the site's green and red for the two sides, swapped on questions that ask for a limit, as on the Maps
   page. The words beside them say which side is which.
 

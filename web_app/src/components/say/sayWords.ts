@@ -33,6 +33,8 @@ export interface SayScope {
   topic: MeetingTopic
   state: string | null
   stateName: string | null
+  /** The town the address names with its state. The page counts by state: this is only said, and carried to its links. */
+  city: string | null
 }
 
 /** What the URL picks. A topic or state we don't know is the default, and the page's words are made from this alone. */
@@ -40,12 +42,13 @@ export function sayScope(sp: Pick<URLSearchParams, 'get'>): SayScope {
   const code = (sp.get('state') ?? '').trim().toUpperCase()
   const state = STATE_CHOICES.find((s) => s.code === code) ?? null
   const topic = SAY_TOPICS.find((t) => t.slug === sp.get('topic')) ?? SAY_TOPICS[0]!
-  return { topic, state: state?.code ?? null, stateName: state?.name ?? null }
+  return { topic, state: state?.code ?? null, stateName: state?.name ?? null, city: (state && sp.get('city')?.trim()) || null }
 }
 
-export function sayHref(topic: string, state?: string | null): string {
+export function sayHref(topic: string, state?: string | null, city?: string | null): string {
   const q = new URLSearchParams({ topic })
   if (state) q.set('state', state)
+  if (state && city) q.set('city', city)
   return `${SAY_PATH}?${q}`
 }
 

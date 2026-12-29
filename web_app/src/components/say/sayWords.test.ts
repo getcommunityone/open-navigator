@@ -26,6 +26,11 @@ describe('what the URL picks', () => {
   it('links by topic and state, on the page’s own path', () => {
     expect(sayHref('data-centers')).toBe('/what-people-say?topic=data-centers')
     expect(sayHref('data-centers', 'GA')).toBe('/what-people-say?topic=data-centers&state=GA')
+    expect(sayHref('data-centers', 'GA', 'Testville')).toBe('/what-people-say?topic=data-centers&state=GA&city=Testville')
+    // A town with no state names no place we could find.
+    expect(sayHref('data-centers', null, 'Testville')).toBe('/what-people-say?topic=data-centers')
+    expect(pick('state=GA&city=Testville').city).toBe('Testville')
+    expect(pick('city=Testville').city).toBeNull()
     expect(STATE_CHOICES).toHaveLength(51)
     expect(STATE_CHOICES.every((s) => s.name.length > 2)).toBe(true)
   })

@@ -506,7 +506,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       >
         {PLAIN_NAMES.explore}
       </button>
-      <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate('/what-people-say') }}>What people say</button>
+      <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(`/what-people-say${carriedQuery()}`) }}>What people say</button>
     </>
   )
 

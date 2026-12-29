@@ -93,7 +93,18 @@ describe('/what-people-say (#5567)', () => {
   })
 
   it('says so when the link names a town: it counts by state', () => {
-    expect(text(draw({ ...all, search: '?state=GA&city=Testville', state: 'GA' }))).toContain('it shows all of Georgia, not Testville alone')
+    const town = draw({ ...all, search: '?state=GA&city=Testville', state: 'GA' })
+    expect(text(town)).toContain('it shows all of Georgia, not Testville alone')
+    // The town goes on to the next topic.
+    expect(town).toContain('href="/what-people-say?topic=traffic-safety&amp;state=GA&amp;city=Testville"')
+  })
+
+  it('keeps the place list, and the keyboard on it, when another state is chosen', () => {
+    // Pressed in a browser for the review: a key on <Body> rebuilt the list and dropped the focus to the top of the page.
+    const src = readFileSync(new URL('./WhatPeopleSay.tsx', import.meta.url), 'utf8')
+    expect(src).toContain('<Body s={s} />')
+    // What was opened for one topic and place still closes with it.
+    for (const part of ['Subjects', 'SaySides', 'SayQuotes', 'SayBars']) expect(src).toContain(`<${part} key={at}`)
   })
 })
 
