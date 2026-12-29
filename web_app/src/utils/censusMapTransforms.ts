@@ -74,17 +74,17 @@ export function metricToDisplayT(
   }
 }
 
-/** One-hue sequential blue ramp, light (low) to dark (high), with relative luminance falling at every step (#2258).
- *  The old ramp went lavender → bright cyan → blue, so a middle value could look lighter than a low one. The low end
- *  stays mid-blue rather than near white so the floor of the scale still reads against the pale-blue map panel
- *  (e.g. Tuscaloosa city in a Tuscaloosa-County drill-down). */
+/** One-hue sequential teal ramp, light (low) to dark (high), with relative luminance falling at every step (#2258). Teal
+ *  since #5538, the colour of the rest of the site. The low end stays mid-teal rather than near white so the floor of the
+ *  scale still reads against the pale map panel (e.g. Tuscaloosa city in a Tuscaloosa-County drill-down). It leans to blue,
+ *  so it is not taken for the green that marks "for" beside a topic's map. */
 export const CHORO_RGB_STOPS: { t: number; rgb: [number, number, number] }[] = [
-  { t: 0, rgb: [163, 188, 221] },
-  { t: 0.2, rgb: [140, 178, 220] },
-  { t: 0.4, rgb: [103, 153, 211] },
-  { t: 0.6, rgb: [64, 122, 196] },
-  { t: 0.8, rgb: [32, 86, 170] },
-  { t: 1, rgb: [16, 45, 110] },
+  { t: 0, rgb: [153, 209, 207] },
+  { t: 0.2, rgb: [116, 189, 188] },
+  { t: 0.4, rgb: [70, 162, 162] },
+  { t: 0.6, rgb: [27, 131, 133] },
+  { t: 0.8, rgb: [15, 96, 100] },
+  { t: 1, rgb: [14, 56, 60] },
 ]
 
 function lerpChannel(a: number, b: number, u: number): number {

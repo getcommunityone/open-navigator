@@ -21,6 +21,18 @@ const ALBERS = geoAlbersUsa().scale(1300).translate([W / 2, H / 2])
 const path = geoPath() // for pre-projected topojson
 const projectedPath = geoPath().projection(ALBERS) // for raw lng/lat geometries
 
+/** The middle of a drawn area in longitude and latitude, for the street view. Null where the projection has no answer. */
+export function featureLngLat(f: GeoJSON.Feature): { lng: number; lat: number } | null {
+  try {
+    const c = path.centroid(f as never)
+    if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null
+    const inv = ALBERS.invert?.([c[0], c[1]])
+    return inv && Number.isFinite(inv[0]) && Number.isFinite(inv[1]) ? { lng: inv[0], lat: inv[1] } : null
+  } catch {
+    return null
+  }
+}
+
 export type DrilldownView = 'nation' | 'state' | 'county' | 'place' | 'zip'
 
 interface Topo {
@@ -552,6 +564,8 @@ export default function CensusDrilldownStage({
     // through every gap, washing out the per-feature fills. Force white so
     // the layer above reads with maximum contrast.
     if (view === 'zip' || view === 'place') return '#ffffff'
+    // With a state open, the key is about its counties. The states round it are plain, so their colour can't be read off it.
+    if (view === 'state' || view === 'county') return '#f1f0ee'
     if (viz === 'bubble') return 'rgba(248,250,252,0.94)'
     const v = stateDisplayById[sid]
     const t = metricToDisplayT(v, stateChoroExtent.min, stateChoroExtent.max, scale)
@@ -707,18 +721,7 @@ export default function CensusDrilldownStage({
                   d={d}
                   onClick={(e) => {
                     e.stopPropagation()
-                    let lngLat: { lng: number; lat: number } | null = null
-                    try {
-                      const c = path.centroid(f as never)
-                      if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
-                        const inv = ALBERS.invert?.([c[0], c[1]])
-                        if (inv && Number.isFinite(inv[0]) && Number.isFinite(inv[1])) {
-                          lngLat = { lng: inv[0], lat: inv[1] }
-                        }
-                      }
-                    } catch {
-                      // fall through: caller handles null
-                    }
+                    const lngLat = featureLngLat(f as never)
                     const drill = () => onPickCounty({ geoid: gid, name, value, rank, lngLat, feature: f })
                     if (previewOrDrill({ kind: 'county', id: gid, name, value, rank }, drill)) return
                     drill()

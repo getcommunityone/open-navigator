@@ -1,7 +1,6 @@
 // @ts-nocheck — Census utility functions and react-router types are loose.
-import ChartFrame, { type LegendItem } from '../components/chart/ChartFrame'
-import { colorFromT } from '../utils/censusMapTransforms'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import ChartFrame from '../components/chart/ChartFrame'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchStaticJson, servedDataFileStatus } from '../utils/fetchStaticJson'
@@ -11,8 +10,6 @@ import {
   ArrowLeftIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
-  PauseIcon,
-  PlayIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import {
@@ -20,7 +17,6 @@ import {
   formatMetricValueDisplay,
   minMaxExtent,
   quantileExtent,
-  CENSUS_SCALES,
   type CensusScaleId,
 } from '../utils/censusMapTransforms'
 import {
@@ -38,13 +34,11 @@ import {
   CENSUS_MAP_UI_HELP,
   CENSUS_EXPLORER_HIDDEN_METRIC_SLUGS,
   censusChoroLegendSemantics,
-  censusMapShowOfficialCensusLabel,
 } from '../utils/censusDataDictionary'
 import { ringsOfGeom, ringsOverlap } from '../utils/ringOverlap'
 import { ChoroplethLegend, BubbleLegend } from '../components/CensusMapLegends'
 import { InfoHelpTrigger } from '../components/InfoHelpTrigger'
 import MapPlaceSearch, { type MapPlaceResult } from '../components/MapPlaceSearch'
-import CensusMapLeftRail, { type CensusMapRailSection } from '../components/CensusMapLeftRail'
 import CensusMetricBrowserPanel from '../components/CensusMetricBrowserPanel'
 import KpiSparkline from '../components/KpiSparkline'
 import SmallScreenTopics from '../components/explorer/SmallScreenTopics'
@@ -52,8 +46,13 @@ import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
 import { CameraMapView } from '../components/explorer/CameraLocations'
 import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
+import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
+import MapStatusBar from '../components/explorer/MapStatusBar'
+import RankedPlaces from '../components/explorer/RankedPlaces'
+import { censusMapTitle, exactFigure, lowestFirst, measureWords, rankedPlaces, ranksOf } from '../utils/rankedPlaces'
 import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
 import CensusDrilldownStage, {
+  featureLngLat,
   type DrilldownView,
   type StageTapPreview,
 } from '../components/CensusDrilldownStage'
@@ -62,6 +61,7 @@ import CensusDrilldownLocalView from '../components/CensusDrilldownLocalView'
 import PinnedPlaceCard from '../components/PinnedPlaceCard'
 import PinnedMeetingsButton, { normalizeMeetingsGeoid } from '../components/PinnedMeetingsButton'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import { townNameOf } from '../components/actions/recordActionPlan'
 import { deflate, isDollarMetric, peakYearOf } from '../utils/inflation'
 import { useInflationToggle } from '../hooks/useInflationToggle'
 import { useCpiAnnual } from '../hooks/useCpiAnnual'
@@ -84,6 +84,9 @@ function fips2(raw) {
   const s = String(raw).replace(/\D/g, '')
   return s.length <= 2 ? s.padStart(2, '0') : s.slice(-2).padStart(2, '0')
 }
+
+/** Puerto Rico has figures and a rank, but the national map has no shape for it, so it can't be opened. */
+const PUERTO_RICO = '72'
 
 /** Touch / narrow screens get tap-first map behaviour and the collapsed bottom sheet (#1238). */
 const TOUCH_MAP_QUERY = '(max-width: 760px), (hover: none)'
@@ -312,12 +315,6 @@ export default function CensusDrilldownMapPage() {
     return list.sort()
   }, [manifest, vintageParam])
   const displayVintage = vintageParam || manifest?.vintage || vintages[vintages.length - 1] || '2024'
-  // Title and key (#1409): what the map shows and the colour ramp it is drawn with (the same colorFromT as the shading).
-  const censusFrameTitle = `${metricLabel}: ${view === 'nation' ? 'every state' : view === 'zip' ? 'ZIP codes' : view === 'place' ? 'places' : 'counties'} · ${vintageParam ?? manifest?.vintage ?? ''}`.trim()
-  const censusFrameLegend: LegendItem[] = [
-    { key: 'ramp', label: `Lower to higher ${metricLabel}`, color: colorFromT(0.5) ?? '#94a3b8', shape: 'ramp', ramp: [0, 0.25, 0.5, 0.75, 1].map((t) => colorFromT(t) ?? '#e2e8f0') },
-    { key: 'none', label: 'No data', color: 'rgba(248,250,252,0.40)' },
-  ]
   const yearHelp = `${CENSUS_MAP_UI_HELP.year}\n\n${metricFullHelp}`
 
   /**
@@ -483,9 +480,8 @@ export default function CensusDrilldownMapPage() {
     [onPickMeeting, onMetricChange, metricSlug],
   )
   const kindSwitch = <MapKindSwitch kind={mapKindOf(searchParams)} onPick={onPickKind} />
-  const meetingGroup = (health?: { measures: ReactNode; active: boolean }) => (
+  const meetingGroup = () => (
     <MeetingTopicsGroup
-      health={health}
       topic={meeting?.slug ?? null}
       question={searchParams.get('proposition')}
       onPick={onPickMeeting}
@@ -574,31 +570,9 @@ export default function CensusDrilldownMapPage() {
   }, [countyDisplayByGeoid])
 
   // ── rank maps for hover tooltip / pin card ───────────────────────────────
-  const stateRankById = useMemo(() => {
-    const direction = censusMetricRankDirection(metricSlug)
-    const entries: [string, number][] = Object.entries(stateDisplayById)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
-    entries.sort((a, b) => (direction === 'lower' ? a[1] - b[1] : b[1] - a[1]))
-    const total = entries.length
-    const out: Record<string, { rank: number; total: number } | null> = {}
-    entries.forEach(([sid], i) => {
-      out[sid] = { rank: i + 1, total }
-    })
-    return out
-  }, [stateDisplayById, metricSlug])
+  const stateRankById = useMemo(() => ranksOf(stateDisplayById, censusMetricRankDirection(metricSlug)), [stateDisplayById, metricSlug])
 
-  const countyRankByGeoid = useMemo(() => {
-    const direction = censusMetricRankDirection(metricSlug)
-    const entries: [string, number][] = Object.entries(countyDisplayByGeoid)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
-    entries.sort((a, b) => (direction === 'lower' ? a[1] - b[1] : b[1] - a[1]))
-    const total = entries.length
-    const out: Record<string, { rank: number; total: number } | null> = {}
-    entries.forEach(([gid], i) => {
-      out[gid] = { rank: i + 1, total }
-    })
-    return out
-  }, [countyDisplayByGeoid, metricSlug])
+  const countyRankByGeoid = useMemo(() => ranksOf(countyDisplayByGeoid, censusMetricRankDirection(metricSlug)), [countyDisplayByGeoid, metricSlug])
 
   const countyBubbleExtent = useMemo(() => {
     const vals = Object.values(countyDisplayByGeoid).filter(
@@ -723,18 +697,7 @@ export default function CensusDrilldownMapPage() {
     return { min: 0, max: 1 }
   }, [placeDisplayByGeoid, placeIdsInCounty])
 
-  const placeRankByGeoid = useMemo(() => {
-    const direction = censusMetricRankDirection(metricSlug)
-    const entries: [string, number][] = Object.entries(placeDisplayByGeoid)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
-    entries.sort((a, b) => (direction === 'lower' ? a[1] - b[1] : b[1] - a[1]))
-    const total = entries.length
-    const out: Record<string, { rank: number; total: number } | null> = {}
-    entries.forEach(([gid], i) => {
-      out[gid] = { rank: i + 1, total }
-    })
-    return out
-  }, [placeDisplayByGeoid, metricSlug])
+  const placeRankByGeoid = useMemo(() => ranksOf(placeDisplayByGeoid, censusMetricRankDirection(metricSlug)), [placeDisplayByGeoid, metricSlug])
 
   // ── ZCTA display values, extents, ranks (mirrors county pattern) ──────────
   const zctaDisplayByZcta = useMemo(() => {
@@ -757,18 +720,7 @@ export default function CensusDrilldownMapPage() {
     return out
   }, [zctaMetricsPayload, metricSlug])
 
-  const zctaRankByZcta = useMemo(() => {
-    const direction = censusMetricRankDirection(metricSlug)
-    const entries: [string, number][] = Object.entries(zctaDisplayByZcta)
-      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
-    entries.sort((a, b) => (direction === 'lower' ? a[1] - b[1] : b[1] - a[1]))
-    const total = entries.length
-    const out: Record<string, { rank: number; total: number } | null> = {}
-    entries.forEach(([zid], i) => {
-      out[zid] = { rank: i + 1, total }
-    })
-    return out
-  }, [zctaDisplayByZcta, metricSlug])
+  const zctaRankByZcta = useMemo(() => ranksOf(zctaDisplayByZcta, censusMetricRankDirection(metricSlug)), [zctaDisplayByZcta, metricSlug])
 
   // ── lng/lat geometry for the Leaflet local-view outline overlays ──────────
   /** Selected county as an unprojected GeoJSON feature (for the Leaflet overlay). */
@@ -857,14 +809,8 @@ export default function CensusDrilldownMapPage() {
     return { min: 0, max: 1 }
   }, [zctaDisplayByZcta, zctaIdsInCounty])
 
-  // ── display drawer / left rail state ──────────────────────────────────────
-  const [advancedMapOptionsOpen, setAdvancedMapOptionsOpen] = useState(false)
-  const [advancedFocusSection, setAdvancedFocusSection] = useState<CensusMapRailSection | null>(null)
-  // The section the rail opened (#1842). It stays set while the panel is open, so the rail button stays pressed and a
-  // second click closes the panel; advancedFocusSection is the one-shot scroll request the panel clears.
-  const [railSection, setRailSection] = useState<CensusMapRailSection | null>(null)
-  // Persistent metric browser beside the rail (desktop). Mobile keeps the
-  // header dropdown, so this only governs the xl+ sidebar.
+  // ── display options ───────────────────────────────────────────────────────
+  // The list of measures beside the map, on a wide screen. Narrower screens pick the measure from a labelled picker.
   const [metricPanelOpen, setMetricPanelOpen] = useState(true)
   const [playing, setPlaying] = useState(false)
 
@@ -989,6 +935,7 @@ export default function CensusDrilldownMapPage() {
     setView('local')
   }, [pinnedCounty])
   const goNation = useCallback(() => {
+    setHoverInfo(null)
     setSelectedStateFips(null)
     setSelectedCountyGeoid(null)
     setLocalPin(null)
@@ -1074,6 +1021,84 @@ export default function CensusDrilldownMapPage() {
     return typeof n === 'string' ? n : null
   }, [selectedCountyGeoid, countyTrends])
 
+  // ── the list beside the map (#5538): the same figures as the map, in the order the rank uses ──
+  const countyFeatureById = useMemo(() => {
+    const out: Record<string, GeoJSON.Feature> = {}
+    if (!countiesTopo || !selectedStateFips) return out
+    const drawn = topoFeature(countiesTopo as never, (countiesTopo as { objects: { counties: unknown } }).objects.counties as never) as unknown as GeoJSON.FeatureCollection
+    for (const f of drawn.features) {
+      const geoid = String(f.id ?? '').padStart(5, '0')
+      if (geoid.startsWith(selectedStateFips)) out[geoid] = f
+    }
+    return out
+  }, [countiesTopo, selectedStateFips])
+  const placeNameById = useMemo(() => {
+    const out: Record<string, string> = {}
+    for (const f of placesGeoJson?.features ?? []) {
+      const props = f.properties as { GEOID?: string; NAME?: string } | null
+      const geoid = String(f.id ?? props?.GEOID ?? '').padStart(7, '0')
+      // The Census writes "Laurel city, Maryland"; beside a Maryland map "Laurel" says it.
+      if (geoid && props?.NAME) out[geoid] = townNameOf(props.NAME.replace(/,[^,]*$/, ''))
+    }
+    return out
+  }, [placesGeoJson])
+  const countyListName = (geoid: string) => (countyFeatureById[geoid]?.properties as { name?: string } | null)?.name ?? null
+  const mapList = useMemo(() => {
+    const direction = censusMetricRankDirection(metricSlug)
+    const order = lowestFirst(direction) ? 'lowest first' : 'highest first'
+    const only = (values: Record<string, number | null>, ids: Set<string> | null) => (ids ? Object.fromEntries(Object.entries(values).filter(([id]) => ids.has(id))) : {})
+    if (view === 'nation') {
+      const places = rankedPlaces(stateDisplayById, (fips) => (fips === PUERTO_RICO ? 'Puerto Rico' : STATE_CODE_TO_NAME[FIPS2_TO_USPS[fips] ?? '']), direction)
+      return { level: 'state', places, title: `States, ${order}`, noun: '' }
+    }
+    if (view === 'place') {
+      return { level: 'place', places: rankedPlaces(only(placeDisplayByGeoid, placeIdsInCounty), (id) => placeNameById[id], direction), title: `Cities and towns here, ${order}`, noun: 'cities and towns' }
+    }
+    if (view === 'zip') {
+      return { level: 'zip', places: rankedPlaces(only(zctaDisplayByZcta, zctaIdsInCounty), (id) => id, direction), title: `ZIP codes here, ${order}`, noun: 'ZIP codes' }
+    }
+    const noun = selectedStateFips === '22' ? 'parishes' : selectedStateFips === '02' ? 'boroughs and census areas' : selectedStateFips === '72' ? 'municipios' : 'counties'
+    const places = rankedPlaces(countyDisplayByGeoid, (id) => (countyFeatureById[id]?.properties as { name?: string } | null)?.name, direction)
+    return { level: 'county', places, title: `${stateName} ${noun}, ${order}`, noun }
+  }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, stateName])
+  const stateOptions = useMemo(
+    () => Object.entries(FIPS2_TO_USPS).flatMap(([value, usps]) => (STATE_CODE_TO_NAME[usps] ? [{ value, label: STATE_CODE_TO_NAME[usps] }] : [])).sort((a, b) => a.label.localeCompare(b.label)),
+    [],
+  )
+  const countyOptions = useMemo(
+    () => Object.keys(countyFeatureById).flatMap((value) => {
+      const label = (countyFeatureById[value]?.properties as { name?: string } | null)?.name
+      return label ? [{ value, label }] : []
+    }).sort((a, b) => a.label.localeCompare(b.label)),
+    [countyFeatureById],
+  )
+  /** Open a state from the picker or the list: the same place a press on the map opens, with nothing left pinned. */
+  const openState = (fips: string) => {
+    if (!fips) return goNation()
+    setLocalPin(null)
+    setPinnedCounty(null)
+    setPinnedZcta(null)
+    setPinnedPlace(null)
+    setHoverInfo(null)
+    onPickState(fips)
+  }
+  const openCounty = (geoid: string) => {
+    if (!geoid) return goState()
+    const drawn = countyFeatureById[geoid]
+    if (!drawn) return
+    onPickCounty({ geoid, name: countyListName(geoid) ?? geoid, value: countyDisplayByGeoid[geoid] ?? null, rank: countyRankByGeoid[geoid] ?? null, lngLat: featureLngLat(drawn), feature: drawn })
+  }
+  const openFromList = (id: string) => {
+    if (mapList.level === 'state') openState(id)
+    else if (mapList.level === 'county') openCounty(id)
+    else if (mapList.level === 'zip') setPinnedZcta({ zcta: id, value: zctaDisplayByZcta[id] ?? null, rank: zctaRankByZcta[id] ?? null, lngLat: null })
+    else setPinnedPlace({ geoid: id, name: placeNameById[id] ?? id, value: placeDisplayByGeoid[id] ?? null, rank: placeRankByGeoid[id] ?? null, lngLat: null })
+    // The list changes under the reader, so the keyboard goes to the map that shows what was opened.
+    mapCardRef.current?.focus({ preventScroll: true })
+    mapCardRef.current?.scrollIntoView({ block: 'nearest' })
+  }
+  const mapCardRef = useRef<HTMLDivElement | null>(null)
+
   const fmt = useCallback(
     (v: number) => formatMetricValueDisplay(metricSlug, v, metrics, valueMode),
     [metricSlug, metrics, valueMode],
@@ -1085,29 +1110,25 @@ export default function CensusDrilldownMapPage() {
 
   // Local view keeps the aside slot so the parcel card has somewhere to render.
   const showRightAside = true
-  const tapVerb = touchUi ? 'tap' : 'click'
-  const localStatus = localPin ? localPin.label : `${touchUi ? 'Tap' : 'Click'} any state to drill in`
-  const statusText = (
-             view === 'local'
-                ? localStatus
-                : view === 'zip'
-                  ? zctaTopo
-                    ? `${stateName} · ${Object.keys(zctaDisplayByZcta).length || 'ZCTA'} polygons · ${tapVerb} a ZIP to pin`
-                    : `${stateName} · ZIP tiles not generated for this state yet — run scripts/frontend/prep_zcta_tiles.sh`
-                  : view === 'place'
-                    ? placesGeoJson
-                      ? `${stateName} · ${(placesGeoJson.features ?? []).length} cities & towns in state · ${tapVerb} any to pin`
-                      : `${stateName} · place tiles not generated for this state yet — run scripts/datasources/census/export_census_map_static.py --place-states ${selectedStateFips ?? '??'}`
-                    : view === 'county'
-                      ? `${countyName ?? selectedCountyGeoid} · ${tapVerb} any county to go deeper`
-                      : view === 'state'
-                        ? touchUi
-                          ? `${stateName} · tap a county, tap again to open it`
-                          : `${stateName} · click any county`
-                        : touchUi
-                          ? `${Object.keys(stateDisplayById).length} states · tap one, tap again to open it`
-                          : `${Object.keys(stateDisplayById).length} states · click any to drill in`
-  )
+  const press = touchUi ? 'Tap' : 'Pick'
+  const again = touchUi ? ', then tap it again to open it' : ' to open it'
+  const statusLevel = { nation: 'Nation', state: 'State', county: 'County', zip: 'ZIP codes', place: 'Cities and towns', local: 'Street view' }[view]
+  const statusText =
+    view === 'local'
+      ? (localPin?.label ?? `${press} any state${again}.`)
+      : view === 'zip'
+        ? zctaTopo
+          ? `${stateName}: ${press.toLowerCase()} a ZIP code to see its figure.`
+          : `${stateName}: we don't have ZIP code outlines for this state yet.`
+        : view === 'place'
+          ? placesGeoJson
+            ? `${countyName ?? pinnedCounty?.name ?? stateName}: ${press.toLowerCase()} a city or town to see its figure.`
+            : `${stateName}: we don't have city and town outlines for this state yet.`
+          : view === 'county'
+            ? `${countyName ?? stateName}: ${press.toLowerCase()} any county to go deeper.`
+            : view === 'state'
+              ? `${stateName}: ${touchUi ? 'tap a county, then tap it again,' : 'pick a county'} to see its cities and towns.`
+              : `${press} any state${again}.`
   // Phone bottom sheet: only on touch/narrow screens, only while a county is
   // pinned and outside the street view. Desktop keeps the in-page card (#1095).
   const sheetMode = touchUi && !!pinnedCounty && view !== 'local'
@@ -1118,7 +1139,6 @@ export default function CensusDrilldownMapPage() {
   }, [pinKey])
   // Touch: after a drill, or when the sheet expands, bring the map card to the
   // top of the window so the area stays visible above the sheet (#1238).
-  const mapCardRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!touchUi || view === 'nation' || view === 'local') return
     const el = mapCardRef.current
@@ -1199,7 +1219,7 @@ export default function CensusDrilldownMapPage() {
   const breadcrumb = (
     <nav
       aria-label="Drill-down breadcrumb"
-      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[13px] leading-tight text-slate-700"
+      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-[15px] leading-tight text-slate-700"
     >
       {crumbs.map((c, i) => {
         const isLast = i === crumbs.length - 1
@@ -1210,7 +1230,7 @@ export default function CensusDrilldownMapPage() {
                 type="button"
                 onClick={c.onClick}
                 title={`Zoom to ${c.label}`}
-                className="truncate rounded px-1.5 py-0.5 font-medium text-slate-700 underline-offset-2 transition-colors hover:bg-amber-50 hover:text-amber-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                className="truncate rounded min-h-11 px-1.5 font-semibold text-teal-800 underline-offset-2 transition-colors underline hover:text-teal-900"
               >
                 {c.label}
               </button>
@@ -1218,7 +1238,7 @@ export default function CensusDrilldownMapPage() {
               <span
                 aria-current={c.current ? 'page' : undefined}
                 className={`truncate rounded px-1.5 py-0.5 font-semibold ${
-                  c.current ? 'bg-amber-100/70 text-amber-800' : 'text-slate-900'
+                  c.current ? 'text-slate-900' : 'text-slate-700'
                 }`}
               >
                 {c.label}
@@ -1250,7 +1270,7 @@ export default function CensusDrilldownMapPage() {
           onClick={parentCrumb.onClick}
           disabled={!parentCrumb.onClick}
           title={`Back up to ${parentCrumb.label}`}
-          className="inline-flex min-w-0 max-w-[60%] shrink items-center gap-0.5 rounded px-1 py-0.5 font-medium text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+          className="inline-flex min-h-11 min-w-0 max-w-[60%] shrink items-center gap-0.5 rounded px-1 font-semibold text-teal-800"
         >
           <span aria-hidden>&lsaquo;</span>
           <span className="truncate">{parentCrumb.label}</span>
@@ -1261,304 +1281,81 @@ export default function CensusDrilldownMapPage() {
           ·
         </span>
       ) : null}
-      <span aria-current="page" className="min-w-0 truncate rounded bg-amber-100/70 px-1.5 py-0.5 font-semibold text-amber-800">
+      <span aria-current="page" className="min-w-0 truncate rounded px-1.5 py-0.5 font-semibold text-slate-900">
         {currentCrumb?.label}
       </span>
     </nav>
   )
 
-  if (meeting || cameras) {
-    return (
-      <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-        {kindSwitch}
-        <div className="grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[auto_minmax(0,1fr)]">
-          <div className="hidden xl:block">
-            <CensusMetricBrowserPanel
-              metrics={selectableMetrics}
-              metricSlug=""
-              metricFullHelp={metricFullHelp}
-              onPick={onMetricChange}
-              onCollapse={() => onMetricChange(metricSlug)}
-              extra={meetingGroup}
-            />
-          </div>
-          <div className="min-w-0 space-y-2">
-            {/* Below xl the rail is hidden, so the topics, their questions and the cameras open from here (#5300). */}
-            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-      {kindSwitch}
-      {bundleMissing && (
-        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <p className="font-semibold">No map data available.</p>
-          <p className="mt-1">
-            The census data files for this map are not on this server
-            (<code className="text-xs">/data/census-map/manifest.json</code> could not be read), so the map is
-            gray and there are no metrics to choose. The files are generated, not stored in the repository: run{' '}
-            <code className="text-xs">python -m ingestion.census.export_census_map_static --all-years</code> to
-            create them, then reload.
-          </p>
-        </div>
+  const metricPicker = <MapPicker label="Metric" help={metricFullHelp} value={metricSlug} options={selectableMetrics.map((m) => ({ value: m.slug, label: m.label }))} onPick={onMetricChange} />
+  const pickers = (
+    <MapPickers
+      states={stateOptions}
+      state={selectedStateFips ?? ''}
+      onState={openState}
+      counties={countyOptions}
+      county={selectedCountyGeoid ?? ''}
+      onCounty={openCounty}
+      years={vintages}
+      year={displayVintage}
+      onYear={(y) => {
+        setPlaying(false)
+        onVintageChange(y)
+      }}
+      yearHelp={yearHelp}
+      playing={playing}
+      onPlay={() => {
+        // Begin from the oldest year so the reader sees the full sweep.
+        if (!playing && vintages[0] && vintages[0] !== displayVintage) onVintageChange(vintages[0])
+        setPlaying(!playing)
+      }}
+      numbers={valueMode}
+      onNumbers={setValueMode}
+      view={viz}
+      onView={setViz}
+      scale={scale}
+      onScale={setScale}
+    >
+      {metricPanelOpen ? null : (
+        <button type="button" onClick={() => setMetricPanelOpen(true)} className="hidden min-h-11 text-[15px] font-semibold text-teal-800 hover:underline xl:inline-flex xl:items-center">
+          Show the metrics
+        </button>
       )}
-      {/* display controls — full-height drawer docked on the right */}
-      <CensusMapOptionsFlyout
-        open={advancedMapOptionsOpen}
-        focusSection={advancedFocusSection}
-        onConsumedFocusSection={() => setAdvancedFocusSection(null)}
-        highlightSection={railSection}
-        onClose={() => {
-          setAdvancedMapOptionsOpen(false)
-          setAdvancedFocusSection(null)
-          setRailSection(null)
-        }}
-        viz={viz}
-        setViz={setViz}
-        scale={scale}
-        setScale={setScale}
-        valueMode={valueMode}
-        setValueMode={setValueMode}
-        vintages={vintages}
-        displayVintage={displayVintage}
-        onVintageChange={onVintageChange}
-        yearHelp={yearHelp}
-        metricFullHelp={metricFullHelp}
-        playing={playing}
-        setPlaying={setPlaying}
-      />
-
-      {/* header: breadcrumb + metric selector + place search */}
-      {phone ? (
-        <div className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm" data-testid="census-phone-header">
-          {phoneBreadcrumb}
-          <div className="mt-1 flex items-center gap-1.5">
-            <div className="min-w-0 flex-1">
-              <MetricPicker
-                compact
-                metrics={selectableMetrics}
-                metricSlug={metricSlug}
-                metricFullHelp={metricFullHelp}
-                onPick={onMetricChange}
-              />
-            </div>
-            <button
-              type="button"
-              aria-label="Search a city, county or ZIP code"
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((v) => !v)}
-              className={`shrink-0 rounded-md border p-1.5 shadow-sm ${
-                searchOpen ? 'border-[#354F52] bg-[#354F52] text-white' : 'border-slate-300 bg-white text-slate-700'
-              }`}
-            >
-              <MagnifyingGlassIcon className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-          {searchOpen ? (
-            <div className="mt-1.5">
-              <MapPlaceSearch
-                onPick={(r) => {
-                  setSearchOpen(false)
-                  onPickSearch(r)
-                }}
-                onClear={() => setSearchedPlace(null)}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : (
-      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm sm:flex-row sm:items-end">
-        <div className="min-w-0 flex-1">{breadcrumb}</div>
-        {/* Desktop (xl+) selects metrics in the persistent sidebar browser; the
-            dropdown is the small-screen affordance where the rail is hidden. */}
-        <div className="min-w-0 flex-1 sm:max-w-sm xl:hidden">
-          <MetricPicker
-            metrics={selectableMetrics}
-            metricSlug={metricSlug}
-            metricFullHelp={metricFullHelp}
-            onPick={onMetricChange}
-          />
-        </div>
-        <div className="min-w-0 flex-1 sm:max-w-md">
+      {phone ? null : (
+        <div className="min-w-0 flex-1 sm:min-w-[16rem]">
           <MapPlaceSearch onPick={onPickSearch} onClear={() => setSearchedPlace(null)} />
         </div>
-      </div>
       )}
-
-      <div
-        className={`grid gap-3 ${
-          showRightAside
-            ? // From 1024px (lg) the area's panel sits beside the map, so it is
-              // never pushed below the fold on a laptop (incl. 1366px at 125%
-              // zoom ≈ 1093 css px); the left rail joins at xl (#1238).
-              'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(260px,19rem)] xl:grid-cols-[auto_minmax(0,1fr)_minmax(260px,19rem)] items-start'
-            : 'grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)] items-start'
-        }`}
-      >
-        {/* left unit: display rail + persistent metric browser */}
-        <div className="hidden xl:flex xl:items-start xl:gap-2 xl:self-stretch">
-          <div className="sticky top-20 flex">
-          <CensusMapLeftRail
-            activeSection={advancedMapOptionsOpen ? railSection : null}
-            yearBadge={displayVintage}
-            onOpen={(section) => {
-              // Toggle: clicking the same rail icon while the drawer is open
-              // dismisses it; clicking a different icon re-focuses that section.
-              if (advancedMapOptionsOpen && railSection === section) {
-                setAdvancedMapOptionsOpen(false)
-                setAdvancedFocusSection(null)
-                setRailSection(null)
-              } else {
-                setAdvancedFocusSection(section)
-                setRailSection(section)
-                setAdvancedMapOptionsOpen(true)
-              }
-            }}
-            onReset={goNation}
-            canReset={view !== 'nation' || !!selectedStateFips || !!pinnedCounty || !!searchedPlace}
-            onToggleMetricPanel={() => setMetricPanelOpen((v) => !v)}
-            metricPanelOpen={metricPanelOpen}
-          />
-          </div>
-          {metricPanelOpen ? (
-            <CensusMetricBrowserPanel
-              metrics={selectableMetrics}
-              metricSlug={metricSlug}
-              metricFullHelp={metricFullHelp}
-              onPick={onMetricChange}
-              onCollapse={() => setMetricPanelOpen(false)}
-              extra={meetingGroup}
-            />
-          ) : null}
-        </div>
-
-        {/* center: stage + legend */}
-        <div className="flex min-w-0 flex-col gap-2">
-          <div
-            ref={mapCardRef}
-            className={`relative scroll-mt-20 rounded-lg border border-slate-200 bg-white shadow-sm ${
-              phone && view !== 'local'
-                ? `overflow-hidden p-0 ${view === 'nation' ? 'h-80' : 'h-[max(20rem,calc(100dvh-19rem))]'}`
-                : 'p-2'
-            }`}
-            data-testid="census-map-card"
-          >
-            {/* ZIP / places views: opt-in boundary overlays. Both off by default. */}
-            {view === 'zip' || view === 'place' ? (
-              <div
-                className={
-                  // A small control row above the map, never over it (#1238); on desktop too, where an overlay covered the
-                  // map's title (#2252).
-                  phone
-                    ? 'absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1'
-                    : 'mb-2 flex flex-wrap items-center gap-1.5'
-                }
-              >
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white">
-                  <input
-                    type="checkbox"
-                    checked={showCountyOutline}
-                    onChange={(e) => setShowCountyOutline(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#354F52] focus:ring-[#354F52]"
-                  />
-                  County outline
-                </label>
-                {view === 'place' ? (
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white">
-                    <input
-                      type="checkbox"
-                      checked={showZipOutlineInPlace}
-                      onChange={(e) => setShowZipOutlineInPlace(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-[#354F52] focus:ring-[#354F52]"
-                    />
-                    ZIP outlines
-                  </label>
-                ) : null}
-              </div>
-            ) : null}
-            {view === 'local' && localPin ? (
-              <div className="relative h-[560px] w-full">
-                <CensusDrilldownLocalView
-                  key={`local-${localPin.basemap}`}
-                  center={{ lat: localPin.lat, lng: localPin.lng }}
-                  zoom={localPin.zoom}
-                  label={localPin.label}
-                  initialBasemap={localPin.basemap}
-                  countyOutline={localCountyFeature}
-                  zctaOutlines={localZctaFeatures}
-                  topLeftSlot={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLocalPin(null)
-                        setSelectedCountyGeoid(null)
-                        setPinnedCounty(null)
-                        setView(selectedStateFips ? 'state' : 'nation')
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-md hover:bg-slate-50"
-                    >
-                      <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
-                      Back to map
-                    </button>
-                  }
-                />
-              </div>
-            ) : (
-              <ChartFrame title={censusFrameTitle} caption={`${metricLabel}, ${view === 'nation' ? 'by state' : view === 'zip' ? 'by ZIP code' : view === 'place' ? 'by place' : 'by county'}`} legend={censusFrameLegend}>
-              <CensusDrilldownStage
-                view={view as DrilldownView}
-                statesTopo={statesTopo as never}
-                countiesTopo={countiesTopo as never}
-                zctaTopo={zctaTopo as never}
-                placesGeoJson={placesGeoJson ?? null}
-                selectedStateFips={selectedStateFips}
-                selectedCountyGeoid={selectedCountyGeoid}
-                selectedZcta={pinnedZcta?.zcta ?? null}
-                selectedPlaceGeoid={pinnedPlace?.geoid ?? null}
-                stateDisplayById={stateDisplayById}
-                countyDisplayByGeoid={countyDisplayByGeoid}
-                zctaDisplayByZcta={zctaDisplayByZcta}
-                placeDisplayByGeoid={placeDisplayByGeoid}
-                placeIdsInCounty={placeIdsInCounty}
-                stateChoroExtent={stateChoroExtent}
-                countyChoroExtent={countyChoroExtent}
-                zctaChoroExtent={zctaChoroExtent}
-                placeChoroExtent={placeChoroExtent}
-                stateBubbleExtent={stateBubbleExtent}
-                countyBubbleExtent={countyBubbleExtent}
-                zctaBubbleExtent={zctaBubbleExtent}
-                placeBubbleExtent={placeBubbleExtent}
-                scale={scale}
-                viz={viz}
-                onPickState={onPickState}
-                onPickCounty={onPickCounty}
-                onPickZcta={onPickZcta}
-                onPickPlace={onPickPlace}
-                onResetToNation={goNation}
-                pinnedLngLat={searchedPlace ? { lng: searchedPlace.lng, lat: searchedPlace.lat } : null}
-                pinnedCountyGeoid={pinnedCounty?.geoid ?? null}
-                pinnedZcta={pinnedZcta?.zcta ?? null}
-                pinnedPlaceGeoid={pinnedPlace?.geoid ?? null}
-                showCountyOutline={showCountyOutline}
-                showZipOutlineInPlace={showZipOutlineInPlace}
-                stateRankById={stateRankById}
-                countyRankByGeoid={countyRankByGeoid}
-                zctaRankByZcta={zctaRankByZcta}
-                placeRankByGeoid={placeRankByGeoid}
-                onHoverInfo={setHoverInfo}
-                onTapPreview={touchUi ? setTapPreview : undefined}
-                tapPreviewId={tapPreview?.info.id ?? null}
-                compact={phone}
-              />
-              </ChartFrame>
-            )}
-          </div>
-
+    </MapPickers>
+  )
+  const listSource = `Source: U.S. Census Bureau, American Community Survey 5-year estimates ending in ${displayVintage}.${currentMetric?.format === 'currency' && valueMode === 'raw' ? ` In ${displayVintage} dollars.` : ''}${view === 'nation' ? ' The list includes the District of Columbia and Puerto Rico; the map doesn’t draw Puerto Rico.' : ''}`
+  const statusBar = <MapStatusBar level={statusLevel} status={statusText} onReset={view !== 'nation' ? goNation : undefined} />
+  const mapTitle = censusMapTitle({
+    label: metricLabel,
+    mode: valueMode,
+    year: displayVintage,
+    places: mapList.places,
+    where: view === 'nation' ? 'by state' : view === 'zip' ? 'by ZIP code' : view === 'place' ? 'by city and town' : 'by county',
+  })
+  const [shade, bubble] = { nation: [stateChoroExtent, stateBubbleExtent], place: [placeChoroExtent, placeBubbleExtent], zip: [zctaChoroExtent, zctaBubbleExtent] }[view] ?? [countyChoroExtent, countyBubbleExtent]
+  const mapKey =
+    viz === 'filled' ? (
+      <ChoroplethLegend
+        min={shade.min}
+        max={shade.max}
+        scale={scale}
+        format={fmt}
+        valueMode={valueMode}
+        metricHelp={metricFullHelp}
+        semantics={choroSemantics}
+        among={view === 'nation' ? 'states' : view === 'zip' ? 'ZIP codes' : view === 'place' ? 'cities and towns' : `counties in ${stateName}`}
+        values={phone ? 3 : 5}
+      />
+    ) : (
+      <BubbleLegend min={bubble.min} max={bubble.max} scale={scale} format={fmt} metricHelp={metricFullHelp} />
+    )
+  const tapStrip = (
+    <>
           {/* Touch: the tapped shape's name/value in a compact strip, with an
               explicit button to drill (a second tap on the shape also drills). */}
           {touchUi && tapPreview && view !== 'local' ? (
@@ -1590,102 +1387,233 @@ export default function CensusDrilldownMapPage() {
                   setTapPreview(null)
                   p.drill()
                 }}
-                className="shrink-0 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
+                className="shrink-0 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800"
               >
                 {tapPreview.info.kind === 'state' ? 'Open state ▸' : 'Show towns ▸'}
               </button>
             </div>
           ) : null}
 
-          {/* status strip: phones get a slim hint line (or the sheet) instead */}
-          {phone ? (
-            !sheetMode ? (
-              <p data-testid="census-map-hint" className="px-1 text-[11px] leading-snug text-slate-600">
-                {statusText}
-              </p>
-            ) : null
-          ) : (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 shadow-sm">
-            <span className="font-mono text-[10px] text-amber-200">
-              {view.toUpperCase()}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-slate-100">
-              {statusText}
-            </span>
-            {view !== 'nation' ? (
-              <button
-                type="button"
-                onClick={goNation}
-                className="rounded p-0.5 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
-                aria-label="Reset"
-              >
-                <XMarkIcon className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
-          )}
+    </>
+  )
 
-          {/* legends — same shading semantics as the existing page */}
-          {view !== 'local' ? (
-            viz === 'filled' ? (
-              <ChoroplethLegend
-                min={
-                  view === 'zip'
-                    ? zctaChoroExtent.min
-                    : view === 'place'
-                      ? placeChoroExtent.min
-                      : view === 'nation'
-                        ? stateChoroExtent.min
-                        : countyChoroExtent.min
-                }
-                max={
-                  view === 'zip'
-                    ? zctaChoroExtent.max
-                    : view === 'place'
-                      ? placeChoroExtent.max
-                      : view === 'nation'
-                        ? stateChoroExtent.max
-                        : countyChoroExtent.max
-                }
-                scale={scale}
-                format={fmt}
-                valueMode={valueMode}
-                metricHelp={metricFullHelp}
-                semantics={choroSemantics}
-                compact={phone}
-              />
-            ) : (
-              <BubbleLegend
-                min={
-                  view === 'zip'
-                    ? zctaBubbleExtent.min
-                    : view === 'place'
-                      ? placeBubbleExtent.min
-                      : view === 'nation'
-                        ? stateBubbleExtent.min
-                        : countyBubbleExtent.min
-                }
-                max={
-                  view === 'zip'
-                    ? zctaBubbleExtent.max
-                    : view === 'place'
-                      ? placeBubbleExtent.max
-                      : view === 'nation'
-                        ? stateBubbleExtent.max
-                        : countyBubbleExtent.max
-                }
-                scale={scale}
-                format={fmt}
-                metricHelp={metricFullHelp}
-              />
-            )
+  if (meeting || cameras) {
+    return (
+      <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
+        {kindSwitch}
+        <div className="grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[17.5rem_minmax(0,1fr)]">
+          <nav aria-label="Topics" className="hidden rounded-xl border border-slate-200 bg-white xl:block">
+            <p className="m-0 border-b border-slate-200 px-3 py-3 text-[15px] font-semibold text-slate-900">Topics</p>
+            {meetingGroup()}
+          </nav>
+          <div className="flex min-w-0 flex-col gap-2">
+            {/* Below xl the list is hidden, so the topics, their questions and the cameras open from here (#5300). */}
+            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
+            {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
+      {kindSwitch}
+      {bundleMissing && (
+        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">The figures for this map could not be loaded.</p>
+          <p className="mt-1">Local government maps still work. Try this page again later.</p>
+        </div>
+      )}
+      {phone ? (
+        <div className="space-y-1" data-testid="census-phone-header">
+          <div className="flex items-center justify-between gap-2">
+            {phoneBreadcrumb}
+            <button
+              type="button"
+              aria-label="Search a city, county or ZIP code"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((v) => !v)}
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
+                searchOpen ? 'border-teal-800 bg-teal-800 text-white' : 'border-slate-500 bg-white text-slate-800'
+              }`}
+            >
+              <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
+            </button>
+          </div>
+          {searchOpen ? (
+            <MapPlaceSearch
+              onPick={(r) => {
+                setSearchOpen(false)
+                onPickSearch(r)
+              }}
+              onClear={() => setSearchedPlace(null)}
+            />
           ) : null}
+          {metricPicker}
+        </div>
+      ) : null}
+
+      {/* The measures, the map, the places in order: three columns on a wide screen, two from 1024px, one below (#1238). */}
+      <div
+        className={`grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,19rem)] ${
+          metricPanelOpen ? 'xl:grid-cols-[17.5rem_minmax(0,1fr)_19rem]' : 'xl:grid-cols-[minmax(0,1fr)_19rem]'
+        }`}
+      >
+        {metricPanelOpen ? (
+          <div className="hidden xl:block">
+            <CensusMetricBrowserPanel
+              metrics={selectableMetrics}
+              metricSlug={metricSlug}
+              metricFullHelp={metricFullHelp}
+              onPick={onMetricChange}
+              onCollapse={() => setMetricPanelOpen(false)}
+            />
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-col gap-3 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-4">
+          {phone ? null : (
+            <>
+              <div className="xl:hidden">{metricPicker}</div>
+              {pickers}
+              {crumbs.length > 1 ? breadcrumb : null}
+            </>
+          )}
+          <div ref={mapCardRef} tabIndex={-1} className="relative scroll-mt-20 focus:outline-none" data-testid="census-map-card">
+            {/* ZIP / places views: opt-in boundary overlays. Both off by default. */}
+            {view === 'zip' || view === 'place' ? (
+              <div
+                className={
+                  // A small control row above the map, never over it (#1238); on desktop too, where an overlay covered the
+                  // map's title (#2252).
+                  phone
+                    ? 'absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1'
+                    : 'mb-2 flex flex-wrap items-center gap-1.5'
+                }
+              >
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 min-h-11 text-[14px] font-medium text-slate-700 hover:bg-white">
+                  <input
+                    type="checkbox"
+                    checked={showCountyOutline}
+                    onChange={(e) => setShowCountyOutline(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                  />
+                  County outline
+                </label>
+                {view === 'place' ? (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 min-h-11 text-[14px] font-medium text-slate-700 hover:bg-white">
+                    <input
+                      type="checkbox"
+                      checked={showZipOutlineInPlace}
+                      onChange={(e) => setShowZipOutlineInPlace(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                    />
+                    ZIP outlines
+                  </label>
+                ) : null}
+              </div>
+            ) : null}
+            {view === 'local' && localPin ? (
+              <div className="relative h-[560px] w-full">
+                <CensusDrilldownLocalView
+                  key={`local-${localPin.basemap}`}
+                  center={{ lat: localPin.lat, lng: localPin.lng }}
+                  zoom={localPin.zoom}
+                  label={localPin.label}
+                  initialBasemap={localPin.basemap}
+                  countyOutline={localCountyFeature}
+                  zctaOutlines={localZctaFeatures}
+                  topLeftSlot={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocalPin(null)
+                        setSelectedCountyGeoid(null)
+                        setPinnedCounty(null)
+                        setView(selectedStateFips ? 'state' : 'nation')
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white min-h-11 px-3 text-[14px] font-semibold text-slate-700 shadow-md hover:bg-slate-50"
+                    >
+                      <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
+                      Back to map
+                    </button>
+                  }
+                />
+              </div>
+            ) : (
+              <ChartFrame
+                titleAs="h2"
+                titleClassName="!font-sans !text-[17px]"
+                title={mapTitle}
+                legendClassName="!mt-2"
+                legend={mapKey}
+              >
+                <div className={phone ? (view === 'nation' ? 'h-64' : 'h-[max(20rem,calc(100dvh-19rem))]') : ''}>
+                <CensusDrilldownStage
+                  view={view as DrilldownView}
+                  statesTopo={statesTopo as never}
+                  countiesTopo={countiesTopo as never}
+                  zctaTopo={zctaTopo as never}
+                  placesGeoJson={placesGeoJson ?? null}
+                  selectedStateFips={selectedStateFips}
+                  selectedCountyGeoid={selectedCountyGeoid}
+                  selectedZcta={pinnedZcta?.zcta ?? null}
+                  selectedPlaceGeoid={pinnedPlace?.geoid ?? null}
+                  stateDisplayById={stateDisplayById}
+                  countyDisplayByGeoid={countyDisplayByGeoid}
+                  zctaDisplayByZcta={zctaDisplayByZcta}
+                  placeDisplayByGeoid={placeDisplayByGeoid}
+                  placeIdsInCounty={placeIdsInCounty}
+                  stateChoroExtent={stateChoroExtent}
+                  countyChoroExtent={countyChoroExtent}
+                  zctaChoroExtent={zctaChoroExtent}
+                  placeChoroExtent={placeChoroExtent}
+                  stateBubbleExtent={stateBubbleExtent}
+                  countyBubbleExtent={countyBubbleExtent}
+                  zctaBubbleExtent={zctaBubbleExtent}
+                  placeBubbleExtent={placeBubbleExtent}
+                  scale={scale}
+                  viz={viz}
+                  onPickState={onPickState}
+                  onPickCounty={onPickCounty}
+                  onPickZcta={onPickZcta}
+                  onPickPlace={onPickPlace}
+                  onResetToNation={goNation}
+                  pinnedLngLat={searchedPlace ? { lng: searchedPlace.lng, lat: searchedPlace.lat } : null}
+                  pinnedCountyGeoid={pinnedCounty?.geoid ?? null}
+                  pinnedZcta={pinnedZcta?.zcta ?? null}
+                  pinnedPlaceGeoid={pinnedPlace?.geoid ?? null}
+                  showCountyOutline={showCountyOutline}
+                  showZipOutlineInPlace={showZipOutlineInPlace}
+                  stateRankById={stateRankById}
+                  countyRankByGeoid={countyRankByGeoid}
+                  zctaRankByZcta={zctaRankByZcta}
+                  placeRankByGeoid={placeRankByGeoid}
+                  // On the national map the last state pointed at stays on the card, so the list under it doesn't move while the
+                // pointer is on its way there.
+                onHoverInfo={(info) => (info || view !== 'nation') && setHoverInfo(info)}
+                  onTapPreview={touchUi ? setTapPreview : undefined}
+                  tapPreviewId={tapPreview?.info.id ?? null}
+                  compact={phone}
+                />
+                </div>
+                <div className="mt-2 space-y-2">
+                  {tapStrip}
+                  {statusBar}
+                </div>
+              </ChartFrame>
+            )}
+          </div>
+          {view === 'local' ? statusBar : null}
+          {phone ? pickers : null}
         </div>
 
         {/* right column — unified hover/pin readout (replaces dark floating tooltip) */}
+        <div className="min-w-0 space-y-3">
         {showRightAside ? (
           <aside
-            className={`flex flex-col gap-3 ${sheetMode ? '' : 'lg:sticky lg:top-4'} ${
+            className={`flex flex-col gap-3 ${sheetMode ? '' : ''} ${
               // Phones (<md) have no hover affordance and the aside otherwise
               // stacks below a tall map — a tapped county's drill CTAs end up
               // off-screen. When a county is pinned, dock the aside as a bottom
@@ -1797,7 +1725,7 @@ export default function CensusDrilldownMapPage() {
                 : null
               const idle = !showing
               const accent = isPinned
-                ? 'border-amber-300 ring-2 ring-amber-100/70'
+                ? 'border-teal-700'
                 : 'border-slate-200'
               // Trend series for the active region — drives the sparkline and
               // the YoY / 5yr deltas. ZIP-tier and unknown regions have no
@@ -1850,12 +1778,15 @@ export default function CensusDrilldownMapPage() {
               const toggleActive = dollarMetric && valueMode === 'raw'
               const cpiByYear = cpi.data?.by_year
               const cpiLatestYear = cpi.data?.latest_year
-              const realMode = toggleActive && inflationMode === 'real' && !!cpiByYear && cpiLatestYear != null
+              // The index must cover the year on screen too: without it the figure stays as published, and calling it "in
+              // 2015 dollars" would be wrong.
+              const cpiCoversYear = !!cpiByYear && cpiLatestYear != null && cpiByYear[displayVintage] != null
+              const realMode = toggleActive && inflationMode === 'real' && cpiCoversYear
               // CPI fetch resolved without a usable deflator (e.g. /api/cpi/annual
               // 500'd): real dollars can't be computed, so the card shows nominal.
               // Surface that on the toggle rather than leaving "Real" highlighted.
               const cpiUnavailable =
-                toggleActive && !cpi.isLoading && (!!cpi.isError || !cpiByYear || cpiLatestYear == null)
+                toggleActive && !cpi.isLoading && (!!cpi.isError || !cpiCoversYear)
               const displayValue = realMode
                 ? deflate(showing?.value ?? null, displayVintage, cpiLatestYear, cpiByYear) ??
                   (showing?.value ?? null)
@@ -1875,9 +1806,9 @@ export default function CensusDrilldownMapPage() {
                     )
                   : fiveYrPct
               const sparkPointsEff = realMode
-                ? sparkPoints.map((p) => {
-                    const dy = deflate(p.y, p.x, cpiLatestYear, cpiByYear)
-                    return { x: p.x, y: dy ?? p.y }
+                ? sparkPoints.flatMap((p) => {
+                    const y = deflate(p.y, p.x, cpiLatestYear, cpiByYear)
+                    return y == null ? [] : [{ x: p.x, y }]
                   })
                 : sparkPoints
               const hasDeltasEff = yoyPctEff != null || fiveYrPctEff != null
@@ -1885,7 +1816,7 @@ export default function CensusDrilldownMapPage() {
               const footnoteBits: string[] = []
               if (toggleActive) {
                 footnoteBits.push(
-                  realMode ? `real, in ${cpiLatestYear} dollars` : 'nominal',
+                  realMode ? `Adjusted for inflation, in ${cpiLatestYear} dollars` : 'As published for that year',
                 )
                 if (peakYear != null) footnoteBits.push(`peaked in ${peakYear}`)
               }
@@ -1947,7 +1878,7 @@ export default function CensusDrilldownMapPage() {
                         data-testid="census-map-sheet-toggle"
                         aria-expanded={sheetOpen}
                         onClick={() => setSheetOpen((v) => !v)}
-                        className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                        className="shrink-0 rounded-md border border-slate-300 bg-white min-h-11 px-3 text-[14px] font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                       >
                         {sheetOpen ? 'Hide ▾' : 'Details ▴'}
                       </button>
@@ -1963,106 +1894,32 @@ export default function CensusDrilldownMapPage() {
                   </div>
                 ) : null}
                 {sheetMode && !sheetOpen ? null : (
-                <div className={`rounded-lg border bg-white p-3 shadow-sm transition-colors ${accent}`}>
+                <div className={`rounded-xl border bg-white p-4 transition-colors ${accent}`}>
                   {sheetMode && phone ? (
-                    <p className="mb-2 border-b border-slate-100 pb-2 text-[11px] leading-snug text-slate-600">
+                    <p className="mb-2 border-b border-slate-100 pb-2 text-[14px] leading-snug text-slate-600">
                       {statusText}
                     </p>
                   ) : null}
                   {idle ? (
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold text-slate-500">
-                          Region details
-                        </div>
-                        <div className="mt-0.5 text-sm font-semibold leading-snug text-slate-900">
-                          {touchUi
-                            ? view === 'nation'
-                              ? 'Tap any state for details · tap again to zoom'
-                              : `Tap any county in ${stateName ?? 'this state'} for details`
-                            : view === 'nation'
-                              ? 'Hover any state for details · click to zoom'
-                              : `Hover any county in ${stateName ?? 'this state'} for details`}
-                        </div>
-                        <div className="mt-2 text-[11px] leading-snug text-slate-500">
-                          Showing{' '}
-                          <span className="font-medium text-slate-700">
-                            {currentMetric && censusMapShowOfficialCensusLabel(currentMetric.slug)
-                              ? currentMetric.label
-                              : metricLabel}
-                          </span>{' '}
-                          for {displayVintage}.
-                        </div>
+                        <p className="m-0 text-[15px] leading-snug text-slate-800">
+                          {view === 'nation'
+                            ? 'Pick a state on the map or from the list to see its figure, its rank and how it has changed.'
+                            : `Pick a county in ${stateName ?? 'this state'} on the map or from the list to see its figure and its rank.`}
+                        </p>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[12px] font-semibold text-slate-500">
+                    <div data-testid="map-place-card">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 text-[15px] font-semibold leading-snug text-slate-700">
                           {showing!.name}
-                          {showNameSuffix ? (
-                            <span className="font-normal text-slate-400">, {stateName}</span>
-                          ) : null}
+                          {showNameSuffix ? <span className="font-normal">, {stateName}</span> : null}
                         </div>
-                        <div className="mt-1 text-[36px] font-bold leading-none tabular-nums text-slate-900">
-                          {displayValue != null
-                            ? formatMetricValueCompact(metricSlug, displayValue, metrics, valueMode)
-                            : '—'}
-                        </div>
-                        {hasDeltasEff ? (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-medium tabular-nums">
-                            {yoyPctEff != null && prev1y != null ? (
-                              <span className={yoyPctEff >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
-                                {yoyPctEff >= 0 ? '+' : ''}
-                                {yoyPctEff.toFixed(1)}% vs {prev1y}
-                              </span>
-                            ) : null}
-                            {yoyPctEff != null && fiveYrPctEff != null ? (
-                              <span className="text-slate-300">·</span>
-                            ) : null}
-                            {fiveYrPctEff != null ? (
-                              <span className={fiveYrPctEff >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
-                                {fiveYrPctEff >= 0 ? '+' : ''}
-                                {fiveYrPctEff.toFixed(0)}% over 5yr
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <div className="mt-1.5 text-[13px] font-semibold text-slate-600">
-                          {metricLabel}
-                        </div>
-                        {inflationFootnote ? (
-                          <div className="mt-0.5 text-[12px] text-slate-400">
-                            {inflationFootnote}
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        {toggleActive ? (
-                          <div className="flex items-center gap-1">
-                            <InflationToggle
-                              mode={inflationMode}
-                              onChange={setInflationMode}
-                              ariaLabel={metricLabel}
-                              realUnavailable={cpiUnavailable}
-                            />
-                            <InfoHelpTrigger
-                              topic="Real vs nominal dollars"
-                              align="right"
-                              mobilePlacement={sheetMode ? 'top' : 'anchored'}
-                              help={
-                                `Nominal: dollar figures exactly as reported for each year — not adjusted for inflation.\n\n` +
-                                `Real: every year's value is restated in ${cpiLatestYear ?? 'the latest'} dollars so amounts are comparable over time. ` +
-                                `We deflate using the BLS Consumer Price Index (CPI-U, U.S. city average, all items).\n\n` +
-                                `Formula: real = nominal × (CPI in ${cpiLatestYear ?? 'latest year'} ÷ CPI in that year). ` +
-                                `Only this card deflates; the map shading and rankings stay nominal.`
-                              }
-                            />
-                          </div>
-                        ) : null}
-                        <div className="flex items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-1">
                           {showing!.rank ? (
-                            <span className="whitespace-nowrap rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-sky-700">
+                            <span className="whitespace-nowrap rounded-full bg-teal-50 px-2 py-0.5 text-[13px] font-semibold tabular-nums text-teal-900">
                               #{showing!.rank.rank} of {showing!.rank.total}
                             </span>
                           ) : null}
@@ -2070,15 +1927,67 @@ export default function CensusDrilldownMapPage() {
                             <button
                               type="button"
                               onClick={clearPin}
-                              className="-mr-1 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                              className="-mr-2 -mt-2 inline-flex h-11 w-11 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                               aria-label="Clear pin"
                             >
-                              <XMarkIcon className="h-4 w-4" />
+                              <XMarkIcon className="h-5 w-5" aria-hidden />
                             </button>
                           ) : null}
                         </div>
-                        {sparkPointsEff.length >= 2 ? <KpiSparkline points={sparkPointsEff} /> : null}
                       </div>
+                      <div className="mt-1 flex items-end justify-between gap-3">
+                        <div className="text-[36px] font-bold leading-none tabular-nums text-slate-900">
+                          {displayValue != null
+                            ? formatMetricValueCompact(metricSlug, displayValue, metrics, valueMode)
+                            : '—'}
+                        </div>
+                        {sparkPointsEff.length >= 2 ? <KpiSparkline points={sparkPointsEff} width={104} height={36} /> : null}
+                      </div>
+                      <div className="mt-2 text-[14px] leading-snug text-slate-700">
+                        {metricLabel}, {displayVintage}
+                      </div>
+                      {hasDeltasEff ? (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold tabular-nums text-slate-900">
+                          {yoyPctEff != null && prev1y != null ? (
+                            <span>
+                              {yoyPctEff >= 0 ? '+' : ''}
+                              {yoyPctEff.toFixed(1)}% vs {prev1y}
+                            </span>
+                          ) : null}
+                          {yoyPctEff != null && fiveYrPctEff != null ? <span aria-hidden>·</span> : null}
+                          {fiveYrPctEff != null ? (
+                            <span>
+                              {fiveYrPctEff >= 0 ? '+' : ''}
+                              {fiveYrPctEff.toFixed(0)}% over 5 years
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {inflationFootnote ? <div className="mt-0.5 text-[13px] text-slate-600">{inflationFootnote}</div> : null}
+                      {toggleActive ? (
+                        <div className="mt-1 flex items-center gap-1">
+                          <InflationToggle
+                            mode={inflationMode}
+                            onChange={setInflationMode}
+                            ariaLabel={metricLabel}
+                            realUnavailable={cpiUnavailable}
+                          />
+                          <InfoHelpTrigger
+                            topic="Real vs nominal dollars"
+                            align="left"
+                            mobilePlacement={sheetMode ? 'top' : 'anchored'}
+                            help={
+                              `Nominal: dollar figures exactly as reported for each year — not adjusted for inflation.\n\n` +
+                              (cpiUnavailable
+                                ? `Real, which takes inflation out, needs a price index for ${displayVintage}, and we don't have it yet.`
+                                : `Real: every year's value is restated in ${cpiLatestYear ?? 'the latest'} dollars so amounts are comparable over time. ` +
+                                  `We deflate using the BLS Consumer Price Index (CPI-U, U.S. city average, all items).\n\n` +
+                                  `Formula: real = nominal × (CPI in ${cpiLatestYear ?? 'latest year'} ÷ CPI in that year). ` +
+                                  `Only this card deflates; the map shading and rankings stay nominal.`)
+                            }
+                          />
+                        </div>
+                      ) : null}
                     </div>
                   )}
                   {isPinned ? (
@@ -2095,8 +2004,8 @@ export default function CensusDrilldownMapPage() {
                       <button
                         type="button"
                         onClick={drillPinnedCountyToStreet}
-                        disabled={!pinnedCounty!.lngLat}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346] disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={!pinnedCounty?.lngLat}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Drill down to street view
                       </button>
@@ -2104,8 +2013,8 @@ export default function CensusDrilldownMapPage() {
                         <button
                           type="button"
                           onClick={goZip}
-                          title="Zoom back out to show every ZIP in this county."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
+                          title="Show every ZIP code in this county."
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800"
                         >
                           Re-frame all county ZIPs
                         </button>
@@ -2113,8 +2022,8 @@ export default function CensusDrilldownMapPage() {
                         <button
                           type="button"
                           onClick={goZip}
-                          title="Show ZCTA (ZIP) boundaries within this county. Requires running scripts/frontend/prep_zcta_tiles.sh to generate per-state ZCTA topology."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
+                          title="Show the ZIP codes in this county."
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800"
                         >
                           Drill down to ZIP
                         </button>
@@ -2124,7 +2033,7 @@ export default function CensusDrilldownMapPage() {
                           type="button"
                           onClick={goPlace}
                           title="Zoom back out to show every city/town in this county."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800"
                         >
                           Re-frame all county cities
                         </button>
@@ -2137,7 +2046,7 @@ export default function CensusDrilldownMapPage() {
                               type="button"
                               onClick={goPlace}
                               title="Show Census places (cities, towns, CDPs) within this county."
-                              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white shadow-sm hover:bg-teal-800"
                             >
                               Drill down to cities &amp; towns
                             </button>
@@ -2145,11 +2054,11 @@ export default function CensusDrilldownMapPage() {
                             <button
                               type="button"
                               disabled
-                              title={`Place GeoJSON not exported for this state yet — run scripts/datasources/census/export_census_map_static.py --fetch --place-states ${selectedStateFips ?? '{fips}'} --year 2022`}
-                              className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500"
+                              title="We don't have city and town outlines for this state yet."
+                              className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 min-h-11 px-3 text-[14px] font-semibold text-slate-500"
                             >
                               Drill down to cities &amp; towns
-                              <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[9px] font-medium normal-case tracking-normal text-slate-600">
+                              <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[12px] font-medium text-slate-700">
                                 Soon
                               </span>
                             </button>
@@ -2159,11 +2068,11 @@ export default function CensusDrilldownMapPage() {
                       <button
                         type="button"
                         disabled
-                        title="School-zone tier needs district/attendance-zone polygons (Census EDGE / NCES) — not yet ingested."
-                        className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500"
+                        title="We don't have school zone outlines yet."
+                        className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 min-h-11 px-3 text-[14px] font-semibold text-slate-500"
                       >
                         Drill down to school zones
-                        <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[9px] font-medium normal-case tracking-normal text-slate-600">
+                        <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[12px] font-medium text-slate-700">
                           Soon
                         </span>
                       </button>
@@ -2183,7 +2092,7 @@ export default function CensusDrilldownMapPage() {
               <div className="hidden rounded-md border border-slate-200 border-l-4 xl:block border-l-[#52796F] bg-white px-3 py-3 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1 text-[9px] font-semibold text-slate-500">
+                    <div className="flex items-center gap-1 text-[13px] font-semibold text-slate-600">
                       <MapPinIcon className="h-3 w-3 text-[#52796F]" />
                       Hovering{' '}
                       {hoverInfo.kind === 'state'
@@ -2201,10 +2110,10 @@ export default function CensusDrilldownMapPage() {
                       <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">
                         {formatMetricValueCompact(metricSlug, hoverInfo.value, metrics, valueMode)}
                       </span>
-                      <span className="text-[11px] leading-tight text-slate-500">{metricLabel}</span>
+                      <span className="text-[13px] leading-tight text-slate-600">{metricLabel}</span>
                     </div>
                     {hoverInfo.rank ? (
-                      <span className="mt-2 inline-block rounded-full bg-[#52796F]/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#354F52]">
+                      <span className="mt-2 inline-block rounded-full bg-teal-50 px-2 py-0.5 text-[13px] font-medium tabular-nums text-teal-900">
                         Rank #{hoverInfo.rank.rank} of {hoverInfo.rank.total}
                       </span>
                     ) : null}
@@ -2221,7 +2130,7 @@ export default function CensusDrilldownMapPage() {
                           lngLat: null,
                         })
                       }}
-                      className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"
+                      className="shrink-0 rounded-md border border-slate-300 bg-white min-h-11 px-3 text-[14px] font-semibold text-slate-700 hover:bg-slate-50"
                       title="Replace pin with this county"
                     >
                       Pin
@@ -2232,7 +2141,7 @@ export default function CensusDrilldownMapPage() {
             ) : null}
             {searchedPlace && !(sheetMode && !sheetOpen) ? (
               <div className="rounded-lg border border-rose-200 bg-white p-3 shadow-sm">
-                <div className="text-[10px] font-semibold text-rose-700">
+                <div className="text-[13px] font-semibold text-rose-700">
                   Pinned place
                 </div>
                 <div className="mt-0.5 text-sm font-semibold text-slate-900">{searchedPlace.label}</div>
@@ -2243,14 +2152,14 @@ export default function CensusDrilldownMapPage() {
                       setLocalPin({ lat: searchedPlace.lat, lng: searchedPlace.lng, label: searchedPlace.label, zoom: searchedPlace.zoom, basemap: 'satellite' })
                       || setView('local')
                     }
-                    className="rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#2c4346]"
+                    className="rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white hover:bg-teal-800"
                   >
                     Open satellite view
                   </button>
                   <button
                     type="button"
                     onClick={() => setSearchedPlace(null)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-md border border-slate-300 bg-white min-h-11 px-3 text-[14px] font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Clear pin
                   </button>
@@ -2261,274 +2170,24 @@ export default function CensusDrilldownMapPage() {
             )}
           </aside>
         ) : null}
+        {view !== 'local' ? (
+          <RankedPlaces
+            key={`${mapList.level}-${selectedStateFips ?? ''}-${selectedCountyGeoid ?? ''}`}
+            title={mapList.title}
+            barLabel={`${measureWords(metricLabel, valueMode)}, ${displayVintage}`}
+            places={mapList.places}
+            noun={mapList.noun}
+            current={view === 'zip' ? pinnedZcta?.zcta : view === 'place' ? pinnedPlace?.geoid : null}
+            format={(v) => exactFigure(v, metricSlug, currentMetric?.format, valueMode) ?? fmt(v)}
+            onPick={openFromList}
+            canOpen={(id) => !(mapList.level === 'state' && id === PUERTO_RICO)}
+            source={listSource}
+          />
+        ) : null}
+        </div>
       </div>
       {/* Room for the collapsed phone sheet so it never hides the page's last row. */}
       {sheetMode ? <div aria-hidden className="h-16" /> : null}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Sub-components: metric picker + options flyout (similar to existing patterns)
-// ---------------------------------------------------------------------------
-
-function MetricPicker({
-  metrics,
-  metricSlug,
-  metricFullHelp,
-  onPick,
-  compact = false,
-}: {
-  metrics: CensusMetric[]
-  metricSlug: string
-  metricFullHelp: string
-  onPick: (slug: string) => void
-  compact?: boolean
-}) {
-  if (compact) {
-    // Phone: just the dropdown (the label is its accessible name).
-    return (
-      <select
-        aria-label="Topic to show on the map"
-        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[13px] font-medium text-slate-900 shadow-sm"
-        value={metricSlug}
-        onChange={(e) => onPick(e.target.value)}
-      >
-        {metrics.map((m) => (
-          <option key={m.slug} value={m.slug}>
-            {m.label}
-          </option>
-        ))}
-      </select>
-    )
-  }
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="inline-flex items-center gap-1">
-        <span className="text-[10px] font-semibold text-slate-500">
-          What do you want to explore?
-        </span>
-        <InfoHelpTrigger help={metricFullHelp} topic="Metric" align="left" />
-      </span>
-      <select
-        aria-label="Topic to show on the map"
-        className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-900 shadow-sm"
-        value={metricSlug}
-        onChange={(e) => onPick(e.target.value)}
-      >
-        {metrics.map((m) => (
-          <option key={m.slug} value={m.slug}>
-            {m.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
-
-/**
- * Full-height display-options drawer docked on the right. Every rail icon opens
- * this same panel — all controls (Year, Map view, Color spread, Numbers) stay
- * visible together, and the clicked section is scrolled into view. Non-modal:
- * the map stays fully visible and interactive while options are adjusted.
- */
-function CensusMapOptionsFlyout({
-  open,
-  onClose,
-  focusSection,
-  onConsumedFocusSection,
-  highlightSection = null,
-  viz,
-  setViz,
-  scale,
-  setScale,
-  valueMode,
-  setValueMode,
-  vintages,
-  displayVintage,
-  onVintageChange,
-  yearHelp,
-  metricFullHelp,
-  playing,
-  setPlaying,
-}: {
-  open: boolean
-  onClose: () => void
-  focusSection: CensusMapRailSection | null
-  /** The section the rail opened: drawn with a ring so the click visibly lands somewhere (#1842). */
-  highlightSection?: CensusMapRailSection | null
-  onConsumedFocusSection: () => void
-  viz: 'filled' | 'bubble'
-  setViz: (v: 'filled' | 'bubble') => void
-  scale: CensusScaleId
-  setScale: (s: CensusScaleId) => void
-  valueMode: CensusValueMode
-  setValueMode: (m: CensusValueMode) => void
-  vintages: string[]
-  displayVintage: string
-  onVintageChange: (year: string) => void
-  yearHelp: string
-  metricFullHelp: string
-  playing: boolean
-  setPlaying: (v: boolean) => void
-}) {
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  useEffect(() => {
-    if (!open || !focusSection) return
-    const id = `drilldown-section-${focusSection}`
-    const t = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      onConsumedFocusSection()
-    }, 40)
-    return () => window.clearTimeout(t)
-  }, [open, focusSection, onConsumedFocusSection])
-
-  if (!open || typeof document === 'undefined') return null
-  return (
-    // Non-modal panel: the map stays fully visible and interactive while the
-    // user adjusts options. The panel itself catches pointer events; the rest
-    // of the screen is unobstructed.
-    <div className="pointer-events-none fixed inset-0 z-[200] flex justify-end">
-      <div
-        className="pointer-events-auto relative z-10 flex h-full w-[min(100vw,22rem)] flex-col border-l border-slate-200 bg-white shadow-2xl"
-        role="dialog"
-        aria-label="Map display options"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
-          <h2 className="text-sm font-semibold text-slate-900">Map display options</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-            aria-label="Close"
-          >
-            <XMarkIcon className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3">
-          <div id="drilldown-section-year" data-highlighted={highlightSection === 'year' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'year' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500">
-                Year
-              </span>
-              {vintages.length >= 2 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!playing) {
-                      // Begin from the oldest year so the user sees the full sweep.
-                      const oldest = vintages[0]
-                      if (oldest && oldest !== displayVintage) onVintageChange(oldest)
-                    }
-                    setPlaying(!playing)
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-                  aria-pressed={playing}
-                  title={
-                    playing
-                      ? 'Pause auto-advance'
-                      : 'Play years: cycle from the oldest vintage to the newest'
-                  }
-                >
-                  {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
-                  {playing ? 'Pause' : 'Play years'}
-                </button>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="ACS vintage">
-              {vintages.map((y) => {
-                const active = y === displayVintage
-                return (
-                  <button
-                    key={y}
-                    type="button"
-                    onClick={() => {
-                      if (playing) setPlaying(false)
-                      onVintageChange(y)
-                    }}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
-                      active
-                        ? 'border-[#354F52] bg-[#354F52] text-white'
-                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-                    }`}
-                  >
-                    {y}
-                  </button>
-                )
-              })}
-            </div>
-            <p className="mt-2 text-[10px] leading-snug text-slate-500 whitespace-pre-wrap">
-              {yearHelp}
-            </p>
-          </div>
-          <div id="drilldown-section-view" data-highlighted={highlightSection === 'view' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'view' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold text-slate-500">
-              Map view
-            </div>
-            <div className="flex overflow-hidden rounded-md border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViz('filled')}
-                className={`flex-1 px-3 py-2 text-xs font-medium ${
-                  viz === 'filled' ? 'bg-[#354F52] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                Filled map
-              </button>
-              <button
-                type="button"
-                onClick={() => setViz('bubble')}
-                className={`flex-1 border-l border-slate-200 px-3 py-2 text-xs font-medium ${
-                  viz === 'bubble' ? 'bg-[#354F52] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                Bubbles
-              </button>
-            </div>
-          </div>
-          <div id="drilldown-section-scale" data-highlighted={highlightSection === 'scale' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'scale' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold text-slate-500">
-              Color spread
-            </div>
-            <select
-              className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 shadow-sm"
-              value={scale}
-              onChange={(e) => setScale(e.target.value as CensusScaleId)}
-            >
-              {CENSUS_SCALES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div id="drilldown-section-values" data-highlighted={highlightSection === 'values' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'values' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold text-slate-500">
-              What numbers are on the map
-            </div>
-            <select
-              className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs shadow-sm"
-              value={valueMode}
-              onChange={(e) => setValueMode(e.target.value as CensusValueMode)}
-            >
-              <option value="raw">ACS value</option>
-              <option value="yoy">% change vs prior year</option>
-              <option value="vs_natl">% vs national benchmark</option>
-            </select>
-            <p className="mt-2 text-[10px] leading-snug text-slate-500 whitespace-pre-wrap">
-              {metricFullHelp}
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }

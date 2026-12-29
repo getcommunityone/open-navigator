@@ -98,7 +98,7 @@ export function censusChoroLegendSemantics(
       lowEnd: 'Rent takes a smaller bite of income',
       highEnd: 'Rent takes a larger bite of income',
       gradientHint:
-        'Each area is shaded by the published median rent-to-income ratio for renter households paying cash rent (ACS table B25071). Those medians are almost always under 100%. Huge “%” values mean the map bundle was built with the wrong table column—re-export census static data.',
+        'Each area is shaded by the published median rent-to-income ratio for renter households paying cash rent (ACS table B25071).',
     }
   }
   if (slug === 'gini_income_inequality') {
@@ -107,7 +107,7 @@ export function censusChoroLegendSemantics(
         lowEnd: 'More equal (lower Gini)',
         highEnd: 'Less equal (higher Gini)',
         gradientHint:
-          'Darker colors = higher inequality on this scale. The A–F row below ties the same 0–1 Gini index to those letters (lower is better).',
+          'Darker colors = higher inequality on this scale.',
       }
     }
     return {

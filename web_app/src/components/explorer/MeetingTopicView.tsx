@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicPlaces, fetchTopicStates } from '../../api/topics'
@@ -6,12 +6,13 @@ import { fetchQuestionReadings, type ReadQuote } from '../../api/questionReading
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, albersPoint, featAt, toFeats } from '../../lib/dotMatrix'
 import { recordedCountyShares } from '../home/shapeMeasure'
 import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownStage'
-import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import ChartFrame from '../chart/ChartFrame'
+import { ChoroplethLegend } from '../CensusMapLegends'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import QuoteCard from '../stance/QuoteCard'
 import { InfoHelpTrigger } from '../InfoHelpTrigger'
 import { prefersStillMedia } from '../../utils/touchOnly'
 import { useMapDrill } from '../../hooks/useMapDrill'
-import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { countyStatus } from '../../utils/countyStatus'
@@ -40,6 +41,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const question = sp.get('proposition')
   const measure = parseMeasure(sp.get('show'))
   const [hover, setHover] = useState<StageHoverInfo | null>(null)
+  const phone = useMediaQuery('(max-width: 640px)')
 
   const reads = useQuery({
     queryKey: ['meeting-topic-reads', topic.slug, mapState ?? '', question ?? ''],
@@ -143,16 +145,21 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   // A question narrows only the public comment figures; "came up" and votes cover the whole topic.
   const asked = measure === 'for' || measure === 'against' || measure === 'both' || measure === 'none' ? data?.question_label : null
   const shadeMeta = zeroSides ? MEASURES.came_up : meta
-  const legend: LegendItem[] = [
-    {
-      key: 'ramp',
-      label: mapValues.length ? `${pct(mapExtent.min)} to ${pct(mapExtent.max)} of ${shadeMeta.of}` : `Share of ${shadeMeta.of}`,
-      color: colorFromT(0.5),
-      shape: 'ramp',
-      ramp: [0, 0.25, 0.5, 0.75, 1].map((t) => colorFromT(t)),
-    },
-    { key: 'none', label: `Too little on record (needs ${shadeMeta.needs})`, color: colorFromT(null) },
-  ]
+  const help = `Each area is coloured by ${shadeMeta.label.toLowerCase()} as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
+  const legend = (
+    <ChoroplethLegend
+      min={mapExtent.min}
+      max={mapExtent.max}
+      scale="linear"
+      format={pct}
+      among={mapState ? 'counties' : 'states'}
+      values={phone ? 3 : 5}
+      clipped={false}
+      direction={mapValues.length ? `Darker is a larger share of ${shadeMeta.of}.` : `Share of ${shadeMeta.of}.`}
+      none="Too little on record"
+      metricHelp={help}
+    />
+  )
 
   const hovered = hover ? shares[hover.id] : null
   const sided = measure === 'for' || measure === 'against' ? measure : null
@@ -181,7 +188,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const areas = Object.keys(shares).length
   const needsStates = (measure === 'came_up' || zeroSides) && !mapState
   const needsPlaces = (measure === 'came_up' || zeroSides) && Boolean(mapState)
-  const map =
+  const map = (bar: ReactNode) =>
     reads.isError || statesTopo.isError || (needsStates && states.isError) || (needsPlaces && places.isError) ? (
       <LoadError what="the map" />
     ) : reads.isPending || statesTopo.isPending || (needsStates && states.isPending) || (needsPlaces && (places.isPending || countiesTopo.isPending)) ? (
@@ -189,7 +196,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         <InlineSkeleton width="30ch" />
       </p>
     ) : (
-      <ChartFrame title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}${zeroSides ? ', shaded by came up' : ''}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+      <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}${zeroSides ? ', shaded by came up' : ''}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
         <CensusDrilldownStage
           view={mapState ? 'state' : 'nation'}
           statesTopo={statesTopo.data ?? null}
@@ -214,18 +221,19 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           // In a drilled state, the neighbouring states have no figures here.
           onHoverInfo={(info) => info && !(mapState && info.kind === 'state') && setHover(info)}
         />
+        <div className="mt-2">{bar}</div>
       </ChartFrame>
     )
 
   return (
     <ExplorerMapLayout
       map={map}
-      level={level}
-      status={mapState ? countyStatus(place, areas, measure) : `${areas} states · click any to drill in`}
-      onReset={() => {
+      state={mapState}
+      onState={(code) => {
         setHover(null)
-        drill.open(null)
+        drill.open(code)
       }}
+      status={mapState ? countyStatus(place, areas, measure) : 'Pick any state to open it.'}
       aside={
         <>
           <RegionDetails
@@ -236,13 +244,13 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
               <InfoHelpTrigger
                 topic={meta.label}
                 align="right"
-                help={`Each area is coloured by ${meta.label.toLowerCase()} as a share of its ${meta.of}, from meeting records and recordings. An area needs ${meta.needs}. Our recordings don't cover every government.`}
+                help={help}
               />
             }
           >
             {hover ? (
               <div aria-live="polite">
-                <button type="button" className="text-[11px] font-medium text-indigo-700 underline" onClick={() => setHover(null)}>
+                <button type="button" className="min-h-11 text-[14px] font-semibold text-teal-800 underline" onClick={() => setHover(null)}>
                   Back to {mapState ? place : 'the United States'}
                 </button>
                 {hovered ? (

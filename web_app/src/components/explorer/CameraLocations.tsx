@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAlprCameraCounties, fetchAlprCameraStates } from '../../api/alprCameras'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO } from '../../lib/dotMatrix'
 import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownStage'
-import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import ChartFrame from '../chart/ChartFrame'
+import { ChoroplethLegend } from '../CensusMapLegends'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useMapDrill } from '../../hooks/useMapDrill'
-import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import LoadError from '../loading/LoadError'
@@ -23,6 +24,7 @@ export function CameraMapView() {
   const drill = useMapDrill()
   const mapState = drill.state
   const [hover, setHover] = useState<StageHoverInfo | null>(null)
+  const phone = useMediaQuery('(max-width: 640px)')
   const states = useQuery({ queryKey: ['explorer-cameras', 'states'], queryFn: fetchAlprCameraStates, staleTime: 30 * 60_000, retry: 1 })
   const counties = useQuery({
     queryKey: ['explorer-cameras', 'counties', mapState],
@@ -39,32 +41,35 @@ export function CameraMapView() {
     : (states.data?.states ?? []).flatMap((s) => (CODE_TO_FIPS[s.state_code] ? [{ id: CODE_TO_FIPS[s.state_code]!, name: s.state ?? s.state_code, n: s.cameras }] : []))
   const display = Object.fromEntries(rows.map((r) => [r.id, r.n]))
   const top = [...rows].sort((a, b) => b.n - a.n)[0]
-  const min = rows.length ? Math.min(...rows.map((r) => r.n)) : 0
   const range = { min: 0, max: top?.n || 1 }
   const place = mapState ? STATE_CODE_TO_NAME[mapState] ?? mapState : 'the United States'
   const title = top ? `${top.name} has the most mapped license plate reader cameras: ${top.n.toLocaleString('en-US')}` : `License plate reader cameras in ${place}`
-  const legend: LegendItem[] = [
-    {
-      key: 'ramp',
-      label: top ? `${count(min)} to ${count(top.n)} mapped` : 'Cameras mapped',
-      color: colorFromT(0.5),
-      shape: 'ramp',
-      ramp: [0, 0.25, 0.5, 0.75, 1].map((t) => colorFromT(t)),
-    },
-    { key: 'none', label: 'None mapped', color: colorFromT(null) },
-  ]
+  const legend = (
+    <ChoroplethLegend
+      min={range.min}
+      max={range.max}
+      scale="sqrt"
+      format={(v) => Math.round(v).toLocaleString('en-US')}
+      among={mapState ? 'counties' : 'states'}
+      values={phone ? 3 : 5}
+      clipped={false}
+      direction="Darker is more cameras mapped."
+      none="None mapped"
+      metricHelp="A count of what volunteers have mapped, so the real number is likely higher. The colors spread out the low counts, so places with a few cameras can be told apart."
+    />
+  )
   const failed = states.isError || counties.isError || statesTopo.isError
 
   const loading = statesTopo.isPending || (mapState ? counties.isPending : states.isPending)
   const level = mapState ? 'state' : 'nation'
-  const map = failed ? (
+  const map = (bar: ReactNode) => failed ? (
     <LoadError what="the map" />
   ) : loading ? (
     <p className="p-4 text-sm">
       <InlineSkeleton width="30ch" />
     </p>
   ) : (
-    <ChartFrame title={title} caption={`Flock and license plate readers: cameras mapped, by ${mapState ? 'county' : 'state'}`} legend={legend}>
+    <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={`Flock and license plate readers: cameras mapped, by ${mapState ? 'county' : 'state'}`} legend={legend}>
       <CensusDrilldownStage
         view={mapState ? 'state' : 'nation'}
         statesTopo={statesTopo.data ?? null}
@@ -87,18 +92,19 @@ export function CameraMapView() {
         onResetToNation={() => drill.open(null)}
         onHoverInfo={(info) => !(mapState && info?.kind === 'state') && setHover(info)}
       />
+      <div className="mt-2">{bar}</div>
     </ChartFrame>
   )
 
   return (
     <ExplorerMapLayout
       map={map}
-      level={level}
-      status={loading ? place : mapState ? `${place} · ${rows.length} counties with mapped cameras` : `${rows.length} states · click any to drill in`}
-      onReset={() => {
+      state={mapState}
+      onState={(code) => {
         setHover(null)
-        drill.open(null)
+        drill.open(code)
       }}
+      status={mapState ? (loading ? place : `${place}: ${rows.length} counties with mapped cameras.`) : 'Pick any state to open it.'}
       aside={
         <>
           <RegionDetails name={hover?.name ?? null} level={level} showing="mapped license plate reader cameras">
