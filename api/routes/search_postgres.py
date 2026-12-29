@@ -18,6 +18,7 @@ from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
 from api.database import asyncpg_user_transaction, create_serving_pool  # noqa: F401
+from api.search_topics import matching_topics
 
 
 def _internal_meeting_url(video_id: Optional[str], video_url: Optional[str] = None) -> str:
@@ -495,6 +496,41 @@ async def resolve_county_name(county_fips: Optional[str]) -> Optional[str]:
     return county_name
 
 
+# A place name as a reader types it: "Winston-Salem" is "winston salem", "St. Louis" is "st louis" (#5568).
+def _plain_name_sql(expr: str) -> str:
+    return f"lower(regexp_replace(replace({expr}, '-', ' '), '[.,'']', '', 'g'))"
+
+
+# A whole name beats a name that starts with the words, which beats a name that only holds them (a text rank is
+# always below 1). Without this "Springfield" led with school districts, not with the cities called Springfield.
+WHOLE_NAME_SCORE = 3
+NAME_START_SCORE = 2
+
+# Words too common to look a name up by: the text index drops them.
+_NAME_STOP_WORDS = frozenset({"a", "an", "and", "at", "by", "for", "in", "of", "on", "the", "to"})
+
+
+def _name_score_sql(name_expr: str, q_param: str, rank: str) -> str:
+    """The score of a named row: the whole name, then a name starting with the words, then the text rank."""
+    name, words = _plain_name_sql(name_expr), _plain_name_sql(f"btrim({q_param}::text)")
+    return (
+        f"CASE WHEN {name} = {words} THEN {WHOLE_NAME_SCORE} "
+        f"WHEN starts_with({name}, {words} || ' ') THEN {NAME_START_SCORE} ELSE {rank} END"
+    )
+
+
+def split_typed_place(typed: str) -> Tuple[str, str]:
+    """("Auburn", "al") from "Auburn, AL": the name typed so far, and the start of a state after a comma."""
+    name, _, region = (typed or "").partition(",")
+    return name.strip(), region.strip().lower()
+
+
+def name_start_word(name: str) -> Optional[str]:
+    """The longest word of a name being typed, for the text index; None when there is nothing to look up."""
+    words = [w for w in re.findall(r"[^\W_]+", (name or "").lower()) if w not in _NAME_STOP_WORDS]
+    return max(reversed(words), key=len) if words else None
+
+
 def _jurisdiction_branches(
     query: Optional[str],
     state: Optional[str],
@@ -506,6 +542,8 @@ def _jurisdiction_branches(
     min_population: Optional[int],
     has_website: bool,
     with_nicknames: bool = False,
+    name_starts: bool = False,
+    place_ids: Optional[List[str]] = None,
 ) -> Tuple[List[str], List[Any]]:
     """The SELECTs (places, special districts) a jurisdictions search reads, and their parameters.
 
@@ -513,6 +551,10 @@ def _jurisdiction_branches(
     ``with_nicknames`` (#4425): words also match a place's Wikidata nicknames (``place_nickname.nicknames``); the row's
     ``matched_nickname`` names the one that matched, and its score is the better of the name's and the nickname's.
     Only when ``place_nickname`` is served (see ``place_nicknames_served``).
+    ``name_starts`` (#5568): the words are a name still being typed, so a place matches when its name starts with them
+    ("tusca" finds Tuscaloosa; "auburn, a" finds the Auburns in states starting with a). Census areas that are not a
+    town's government ("Tuscaloosa CCD") are left out.
+    ``place_ids`` (#5568): the places of a typed ZIP code, largest share of its people first. They replace the words.
     """
     # Map frontend level IDs to database types
     level_mapping = {
@@ -537,6 +579,8 @@ def _jurisdiction_branches(
         include_districts = False  # a GEOID names a Census place; districts have none
     if min_population:
         include_districts = False  # districts have no population on record (#4145)
+    if name_starts or place_ids is not None:
+        include_districts = False  # both name places
     if not include_places and not include_districts:
         return [], []
 
@@ -544,11 +588,39 @@ def _jurisdiction_branches(
     where_clauses = []
     params = []
     param_idx = 1
-    has_query = query and query.strip()
+    has_query = query and query.strip() and place_ids is None
+    region = ""
+    if has_query and name_starts:
+        query, region = split_typed_place(query)
+        start_word = name_start_word(query)
+        if not start_word:
+            return [], []
 
     # Text search filter first (if present) - must be $1 for score calculation
     score_param_idx = None
-    if has_query:
+    if place_ids is not None:
+        where_clauses.append(f"jurisdiction_id = ANY(${param_idx}::text[])")
+        params.append(list(place_ids))
+        param_idx += 1
+    elif has_query and name_starts:
+        # The text index finds names holding a word that starts like the longest one typed (its first letters as
+        # typed, or its stem); the name itself then has to start with everything typed.
+        plain, words = _plain_name_sql("display_name"), _plain_name_sql(f"${param_idx}::text")
+        where_clauses.append(
+            f"to_tsvector('english', COALESCE(search_text, display_name)) @@ "
+            f"(to_tsquery('simple', ${param_idx + 1}) || to_tsquery('english', ${param_idx + 2}))"
+        )
+        where_clauses.append(f"starts_with({plain}, {words})")
+        params.extend([query, f"{start_word[:4]}:*", f"{start_word}:*"])
+        score_param_idx = param_idx
+        param_idx += 3
+        if region:
+            where_clauses.append(
+                f"(starts_with(lower(state_code), ${param_idx}) OR starts_with(lower(state_name), ${param_idx}))"
+            )
+            params.append(region)
+            param_idx += 1
+    elif has_query:
         # Use search_text field which includes name + state + type for better matching
         name_match = f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})"
         if with_nicknames:
@@ -603,6 +675,8 @@ def _jurisdiction_branches(
         param_idx += 1
     if has_website:
         where_clauses.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+    if name_starts:
+        where_clauses.append("(is_government OR jurisdiction_type <> 'town')")
 
     # Build final WHERE clause
     where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
@@ -632,23 +706,35 @@ def _jurisdiction_branches(
     d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
 
     nickname_col = "NULL::text as matched_nickname"
-    if has_query:
-        select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
-        if with_nicknames:
+    if place_ids is not None:
+        # The ZIP's largest place first.
+        select_score = "1.0 / array_position($1::text[], jurisdiction_id::text) as score"
+    elif has_query:
+        q_param = f"${score_param_idx}"
+        text_rank = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', {q_param}))"
+        if with_nicknames and not name_starts:
             nick_hit = (
                 f"FROM place_nickname pn, unnest(pn.nicknames) nick WHERE pn.jurisdiction_id = jurisdictions.jurisdiction_id "
                 f"AND to_tsvector('english', nick) @@ plainto_tsquery('english', ${score_param_idx})"
             )
-            select_score = (
-                f"GREATEST(ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), "
-                f"plainto_tsquery('english', ${score_param_idx})), COALESCE((SELECT max(ts_rank(to_tsvector('english', nick), "
-                f"plainto_tsquery('english', ${score_param_idx}))) {nick_hit}), 0)) as score"
+            text_rank = (
+                f"GREATEST({text_rank}, COALESCE((SELECT max(ts_rank(to_tsvector('english', nick), "
+                f"plainto_tsquery('english', {q_param}))) {nick_hit}), 0))"
             )
             nickname_col = f"(SELECT min(nick) {nick_hit}) as matched_nickname"
-        d_score = (
-            f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-            f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
+        if name_starts:
+            # Of two names that start the same, the town comes before the county ("tusca": Tuscaloosa, then its county).
+            text_rank = "1"
+        name_score = _name_score_sql('display_name', q_param, text_rank)
+        select_score = (
+            f"({name_score}) - CASE WHEN jurisdiction_type = 'county' THEN 0.5 ELSE 0 END as score"
+            if name_starts else f"{name_score} as score"
         )
+        d_rank = (
+            f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')), plainto_tsquery('english', {q_param}))"
+        )
+        d_score = f"{_name_score_sql('name', q_param, d_rank)} as score"
     else:
         select_score = "1.0 as score"
         d_score = "1.0 as score"
@@ -659,7 +745,8 @@ def _jurisdiction_branches(
             SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
                    county_name as county, geoid, population, latitude, longitude, website_url,
                    jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
-                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}, {nickname_col}
+                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}, {nickname_col},
+                   CASE WHEN is_government OR jurisdiction_type <> 'town' THEN 0 ELSE 1 END as area_rank, is_government
             FROM jurisdictions
             WHERE {where_sql}""")
     if include_districts:
@@ -670,7 +757,7 @@ def _jurisdiction_branches(
                    NULL::double precision as latitude, NULL::double precision as longitude, website_url,
                    jurisdiction_id, district_function_code, district_function,
                    is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score},
-                   NULL::text as matched_nickname
+                   NULL::text as matched_nickname, 0 as area_rank, NULL::boolean as is_government
             FROM special_districts
             WHERE {d_where_sql}""")
     if not branches:
@@ -720,14 +807,44 @@ async def place_nicknames_served(pool: Any) -> bool:
     return ok
 
 
-async def _jurisdiction_branches_served(pool: Any, query: Optional[str], *args: Any) -> Tuple[List[str], List[Any]]:
+async def _jurisdiction_branches_served(
+    pool: Any, query: Optional[str], *args: Any, **match: Any
+) -> Tuple[List[str], List[Any]]:
     """``_jurisdiction_branches`` with nicknames when they can matter (#4425): words, a places branch, and a served
     ``place_nickname``. A districts-only search, or one with no words, never asks whether the table is there."""
-    branches, params = _jurisdiction_branches(query, *args)
+    branches, params = _jurisdiction_branches(query, *args, **match)
+    if match.get("name_starts") or match.get("place_ids") is not None:
+        return branches, params  # a name being typed, or a ZIP's places: nicknames don't apply
     has_places = any("FROM jurisdictions" in b for b in branches)
     if query and query.strip() and has_places and await place_nicknames_served(pool):
-        return _jurisdiction_branches(query, *args, with_nicknames=True)
+        return _jurisdiction_branches(query, *args, with_nicknames=True, **match)
     return branches, params
+
+
+async def _place_counties(conn: Any, geoids: List[str]) -> Dict[str, str]:
+    """The county each place is in, by geoid, so two places of the same name can be told apart (#5568).
+
+    The first five digits of a township's ten-digit geoid are its county's. A city's seven digits don't hold one, so its
+    county comes from the crosswalk, which names one county for a city that reaches into several. A place with neither is
+    left out.
+    """
+    parts = {g: g[:5] for g in geoids if len(g) == 10}
+    cities = [g for g in geoids if len(g) == 7]
+    found: Dict[str, str] = {}
+    try:
+        if parts:
+            counties = {r['geoid']: r['display_name'] for r in await conn.fetch(
+                "SELECT geoid, display_name FROM jurisdictions WHERE jurisdiction_type = 'county' AND geoid = ANY($1::text[])",
+                sorted(set(parts.values())),
+            )}
+            found.update({g: counties[c] for g, c in parts.items() if counties.get(c)})
+        if cities:
+            found.update({r['geoid']: r['county_name'] for r in await conn.fetch(
+                "SELECT geoid, county_name FROM jurisdiction_county_crosswalk WHERE geoid = ANY($1::text[])", cities,
+            ) if r['county_name']})
+    except Exception as e:  # the places are still right without their counties
+        logger.warning(f"County names for places not read: {e}")
+    return found
 
 
 async def search_jurisdictions_pg(
@@ -742,6 +859,9 @@ async def search_jurisdictions_pg(
     district_county_id: Optional[str] = None,
     min_population: Optional[int] = None,
     has_website: bool = False,
+    name_starts: bool = False,
+    zip_code: Optional[str] = None,
+    place_ids: Optional[List[str]] = None,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
@@ -763,7 +883,9 @@ async def search_jurisdictions_pg(
         min_population: Keep places with at least this many people (#4145). Places with no population on record, which
             include every town and special district, are left out.
         has_website: Keep places with a website on record (#4145)
-    
+        name_starts: The words are a name still being typed (#5568)
+        zip_code, place_ids: The ZIP typed and its places (#5568); they replace the words
+
     Returns:
         List of SearchResult objects
     """
@@ -775,15 +897,18 @@ async def search_jurisdictions_pg(
 
         branches, params = await _jurisdiction_branches_served(
             pool, query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
-            min_population, has_website,
+            min_population, has_website, name_starts=name_starts, place_ids=place_ids,
         )
         if not branches:
             return []
         param_idx = len(params) + 1
+        # Places that match the words equally well: governments first, then the largest (#5568). A list with no words
+        # stays in name order.
+        ties = "area_rank, population DESC NULLS LAST, " if query and query.strip() else ""
 
         sql = f"""
             SELECT * FROM ({" UNION ALL ".join(branches)}) r
-            ORDER BY score DESC, tracked_rank, name ASC, jurisdiction_id  -- the id keeps pages from repeating a name
+            ORDER BY score DESC, tracked_rank, {ties}name ASC, jurisdiction_id  -- the id keeps pages from repeating a name
             LIMIT ${param_idx}
             OFFSET ${param_idx + 1}
         """
@@ -794,7 +919,9 @@ async def search_jurisdictions_pg(
 
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
-            
+            counties = await _place_counties(
+                conn, [row['geoid'] for row in rows if row['geoid'] and not row['county'] and row['type'] in ('city', 'town')])
+
             results = []
             for row in rows:
                 jurisdiction_label = row['type'].replace('_', ' ').title()
@@ -807,7 +934,8 @@ async def search_jurisdictions_pg(
                     title=row['name'],
                     subtitle=f"{jurisdiction_label}",
                     description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else "")
-                    + (f" • Also called {row['matched_nickname']}" if row.get('matched_nickname') else ""),
+                    + (f" • Also called {row['matched_nickname']}" if row.get('matched_nickname') else "")
+                    + (f" • In ZIP code {zip_code}" if zip_code else ""),
                     # A district has no page yet (#2880): link its own website, or nothing.
                     # A place with a geoid opens its front page (#646, #4324, as Places' chips do); without one,
                     # the Places browser searched for its name. /jurisdictions/{geoid} has no route.
@@ -821,7 +949,7 @@ async def search_jurisdictions_pg(
                         'geoid': row['geoid'],
                         'jurisdiction_id': row['jurisdiction_id'],
                         'type': row['type'],
-                        'county': row['county'],
+                        'county': row['county'] or counties.get(row['geoid']),
                         'population': row['population'],
                         'website': row['website_url'],
                         'district_function_code': row['district_function_code'],
@@ -829,6 +957,10 @@ async def search_jurisdictions_pg(
                         'is_tracked': row['is_tracked'],
                         # #4425: the Wikidata nickname the words matched, when they matched one.
                         'nickname': row.get('matched_nickname'),
+                        # #5568: the ZIP typed, when the place was found by it.
+                        'zip_code': zip_code,
+                        # False for a Census area with no government of its own; None when not known (#5568).
+                        'is_government': row.get('is_government'),
                     }
                 ))
             
@@ -850,12 +982,15 @@ async def count_jurisdictions_pg(
     district_county_id: Optional[str] = None,
     min_population: Optional[int] = None,
     has_website: bool = False,
+    name_starts: bool = False,
+    zip_code: Optional[str] = None,
+    place_ids: Optional[List[str]] = None,
 ) -> int:
     """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
     pool = await get_db_pool()
     branches, params = await _jurisdiction_branches_served(
         pool, query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions,
-        district_county_id, min_population, has_website,
+        district_county_id, min_population, has_website, name_starts=name_starts, place_ids=place_ids,
     )
     if not branches:
         return 0
@@ -3664,6 +3799,24 @@ def topic_page_url(event_topic_id: str, event_meeting_id: Optional[int], has_dec
     return f"/meetings/{event_meeting_id}" if event_meeting_id is not None else None
 
 
+def own_topic_results(query: Optional[str], topic_tsquery: Optional[str] = None) -> List[SearchResult]:
+    """The site's own topics matching the words (#5568). None under an advanced topic filter, which already names one."""
+    if topic_tsquery:
+        return []
+    return [
+        SearchResult(
+            result_type='topic',
+            title=t.name,
+            subtitle='Topic we follow',
+            description=t.evidence,
+            url=f"/stories/{quote(t.slug, safe='')}",
+            score=float(WHOLE_NAME_SCORE),
+            metadata={'topic_slug': t.slug},
+        )
+        for t in matching_topics(query)
+    ]
+
+
 async def search_topics_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -3688,9 +3841,18 @@ async def search_topics_pg(
         ntee_code: Accepted for back-compat; event_topic has no NTEE column (ignored)
         limit: Max results to return
 
+    The site's own topics that match the words come first (#5568, ``api.search_topics``): each opens its topic page and
+    can be followed. ``count_topics`` counts the same ones.
+
     Returns:
         List of SearchResult objects (result_type='topic')
     """
+    own = own_topic_results(query, topic_tsquery)
+    results: List[SearchResult] = own[max(offset, 0):max(offset, 0) + limit]
+    offset, limit = max(0, max(offset, 0) - len(own)), limit - len(results)
+    if limit <= 0:
+        return results
+
     # Normalize state input to 2-letter code
     state = normalize_state_input(state)
 
@@ -3776,7 +3938,6 @@ async def search_topics_pg(
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
 
-            results = []
             for row in rows:
                 # event_topic has no standalone topic field; the theme names it
                 title = row['primary_theme'] or 'Untitled Topic'
