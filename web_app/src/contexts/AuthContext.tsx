@@ -102,9 +102,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, []);
 
-  // `refresh` is a re-read after a change (#5514): only a 401 or 403 signs the person out then, never a server
-  // problem or a dropped connection.
-  const fetchUser = async (authToken: string, refresh = false) => {
+  // Only a 401 or 403 signs the person out, never a server problem or a dropped connection (#5514, #5518).
+  const fetchUser = async (authToken: string) => {
     const signOut = () => {
       localStorage.removeItem('auth_token');
       clearCachedAuthUser();
@@ -128,13 +127,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(userData);
         writeCachedAuthUser(authToken, userData);
       } else {
-        // Token is invalid
         console.error('❌ Could not read the account, status:', response.status);
-        if (failedReadSignsOut(response.status, refresh)) signOut();
+        if (failedReadSignsOut(response.status)) signOut();
       }
     } catch (error) {
       console.error('Error fetching user:', error);
-      if (failedReadSignsOut(null, refresh)) signOut();
+      if (failedReadSignsOut(null)) signOut();
     } finally {
       setIsLoading(false);
     }
@@ -155,7 +153,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const refreshUser = async () => {
     const authToken = token || localStorage.getItem('auth_token');
     if (!authToken) return;
-    await fetchUser(authToken, true);
+    await fetchUser(authToken);
   };
 
   const logout = () => {
