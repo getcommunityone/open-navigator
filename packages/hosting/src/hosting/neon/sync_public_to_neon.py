@@ -204,6 +204,10 @@ NON_SERVING = frozenset(
         "place_local_news",
         # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
         "meeting_internet_archive",
+        # Places and public figures per meeting (#5463): local only until the owner chooses to publish them; they hold
+        # Open Publica rows.
+        "meeting_entity_mention",
+        "meeting_place_tract",
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",

@@ -1,0 +1,9 @@
+[Unit]
+Description=Meeting places at 4:30 a.m. Central, after the Open Publica pull
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,4 +1,4 @@
-"""Free first step (#4321): pick the transcript lines that may name an organization or an outside leader.
+"""Free first step (#4321): pick the transcript lines that may name an organization, a leader or a place (#5463).
 
 Most of a meeting names nobody. Each name is sent with the first lines that mention it, so a long meeting stays short.
 Pure functions; no I/O."""
@@ -67,10 +67,37 @@ _PLACE_END = re.compile(
 )
 
 
+# Said in any case, so a lowercase or LocalView line still counts.
+_HOUSE_RE = re.compile(
+    r"(?i)\b\d{1,6}\s+(?:[\w'’.]+\s+){1,4}?(?:street|road|avenue|drive|lane|court|way|boulevard|circle|highway|parkway|pike)\b"
+)
+_NAMED_SPOT = re.compile(
+    r"\b[A-Z][\w'’\-]+(?:\s+[A-Z][\w'’\-]+){0,3}\s+(?:Street|Road|Avenue|Drive|Lane|Boulevard|Highway|Parkway|Court|Circle|Way|"
+    r"Creek|River|Lake|Trail|Park|Plaza|Mall|Center|School|Library|Church|Hospital|Airport|Bridge)\b"
+)
+
+
+def is_lowercase(text: str) -> bool:
+    """Captions with no capital letters, which the capital-letter rules can't read (28% of LocalView, #5463)."""
+    letters = re.findall(r"[A-Za-z]", text[:8000])
+    return bool(letters) and sum(c.isupper() for c in letters) / len(letters) < 0.01
+
+
+def from_text(text: str, size: int = 120) -> list[dict[str, Any]]:
+    """Pieces of a transcript saved with no timing (LocalView): sentences, or runs of words. No start second."""
+    out: list[str] = []
+    for word in (text or "").split():
+        if out and len(out[-1]) < size and not re.search(r"[.?!]$", out[-1]):
+            out[-1] += " " + word
+        else:
+            out.append(word)
+    return [{"text": x} for x in out]
+
+
 @dataclass(frozen=True)
 class Line:
     number: int
-    start: int
+    start: int | None
     speaker: Any
     text: str
 
@@ -78,7 +105,7 @@ class Line:
 def to_lines(segments: Iterable[Any]) -> list[Line]:
     """Segments joined into sentences, one voice each, with the second each one starts."""
     out: list[Line] = []
-    text, start, who = "", 0, None
+    text, start, who = "", None, None
     for seg in segments or []:
         if not isinstance(seg, dict) or not (seg.get("text") or "").strip():
             continue
@@ -87,7 +114,8 @@ def to_lines(segments: Iterable[Any]) -> list[Line]:
             out.append(Line(len(out) + 1, start, who, text))
             text = ""
         if not text:
-            start, who = int(seg.get("start") or 0), seg.get("speaker")
+            start = None if seg.get("start") is None else int(seg["start"])
+            who = seg.get("speaker")
         text = f"{text} {piece}".strip()
     if text:
         out.append(Line(len(out) + 1, start, who, text))
@@ -126,6 +154,12 @@ def names_in(text: str) -> dict[str, int]:
         if _PLACE_END.search(name) or (" " not in name and not (name.isupper() and len(name) > 2)):
             continue
         out.setdefault(key(name), 1)
+    for m in _HOUSE_RE.finditer(text):
+        out[key(m[0])] = 3
+    for m in _NAMED_SPOT.finditer(text):
+        name = trim(m[0])
+        if not generic(name):
+            out.setdefault(key(name), 2)
     return {k: v for k, v in out.items() if len(k) > 2}
 
 

@@ -152,9 +152,31 @@ class CensusBatchGeocoder:
             data=body,
             headers={"Content-Type": content_type, "User-Agent": USER_AGENT},
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            text = resp.read().decode("utf-8", errors="replace")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                text = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError:  # the service answered: never retried
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as err:
+            text = self._post_outside_vpn(body, content_type, err)
         return parse_census_csv(text)
+
+    def _post_outside_vpn(self, body: bytes, content_type: str, err: Exception) -> str:
+        """One retry over the home line when the VPN cuts the connection (owner's rule for government sites, #2014)."""
+        import httpx
+        from scrapers.net.direct import direct_interface, direct_transport
+
+        iface = direct_interface()
+        if iface is None:
+            raise err
+        logger.info("Census: connection failed ({}); one retry outside the VPN", type(err).__name__)
+        with httpx.Client(transport=direct_transport(iface), timeout=self.timeout) as client:
+            try:
+                response = client.post(self.url, content=body, headers={"Content-Type": content_type, "User-Agent": USER_AGENT})
+                response.raise_for_status()
+            except httpx.HTTPError:
+                raise err from None
+        return response.text
 
 
 def _multipart_encode(csv_body: str) -> tuple[bytes, str]:

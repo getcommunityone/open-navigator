@@ -1015,3 +1015,24 @@ export async function fetchLlmBudget(): Promise<BudgetResponse> {
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return (await r.json()) as BudgetResponse
 }
+
+/** Counts and cost of the meeting-places job (#5463). Costs are null when no price is on file. */
+export type MeetingPlacesStatus = {
+  meetings_read: number
+  meetings_read_24h: number
+  places: number
+  places_with_tract: number
+  private_homes: number
+  cost_usd: number | null
+  cost_24h_usd: number | null
+  batches_waiting: number
+}
+
+export async function fetchMeetingPlaces(): Promise<MeetingPlacesStatus> {
+  const r = await tracedFetch('/api/batch-jobs/meeting-places', {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return (await r.json()) as MeetingPlacesStatus
+}
