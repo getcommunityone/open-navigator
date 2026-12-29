@@ -4,8 +4,7 @@
 // keeps the decision on this device (#5475).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchPlace } from '../api/places'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
@@ -15,14 +14,14 @@ import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelStage from '../components/reels/ReelStage'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
-import { useLocation as useSavedTown } from '../contexts/LocationContext'
+import { useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
-import { homeTown } from '../components/home/HomeHero'
+import { myTowns } from '../utils/myTowns'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { emptyReelsText, followStep, myReelSources, positionLabel, reelsTabLabel, shownReels, type Swipe } from '../utils/reels'
 
@@ -41,27 +40,14 @@ function readSkipped(): string[] {
 const tab = (on: boolean) =>
   `inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-4 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#292524]'}`
 
-/** The reader's own town, as the header names it, with its record's id: the same request Home makes for it. */
-function useOwnTown() {
-  const { location } = useSavedTown()
-  const town = homeTown(new URLSearchParams(), location)
-  const record = useQuery({
-    queryKey: town?.id ? ['place', 'by-id', town.id] : ['place', 'by-name', town?.stateCode, town?.name],
-    queryFn: () => fetchPlace(town!.id ? { jurisdictionId: town!.id } : { state: town!.stateCode, city: town!.name }),
-    enabled: Boolean(town),
-    staleTime: 60 * 60_000,
-    retry: 1,
-  })
-  const byName = Boolean(town && !town.id)
-  return { id: town ? (town.id ?? record.data?.jurisdiction_id ?? null) : null, pending: byName && record.isPending, failed: byName && record.isError }
-}
-
 export default function ReelsPage() {
   useDocumentTitle('Reels')
   const [params] = useSearchParams()
   const followingTab = params.get('tab') === 'following'
   const reader = useReaderFollows()
-  const own = useOwnTown()
+  // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
+  const own = useOwnTowns()
+  const ownIds = [own.active?.id, own.account?.id].flatMap((id) => id ?? [])
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   // A town followed on this visit counts at once, before the reader's follows are read again.
@@ -73,10 +59,13 @@ export default function ReelsPage() {
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
-    () => myReelSources(own.id, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
-    [own.id, reader.follows, followedHere],
+    () => myReelSources(ownIds, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
+    // The ids themselves: the list is new on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownIds.join(), reader.follows, followedHere],
   )
-  const mine = reelsTabLabel(sources.filter((s) => s.target_type === 'place').length, sources.filter((s) => s.target_type === 'topic').length)
+  // Counted by the menu's own rule, so the two never disagree.
+  const mine = reelsTabLabel(myTowns(own.active, own.account, reader.follows).length, sources.filter((s) => s.target_type === 'topic').length)
 
   const [index, setIndex] = useState(0)
   const [skipped, setSkipped] = useState(readSkipped)
@@ -187,7 +176,7 @@ export default function ReelsPage() {
         <>
           <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
           {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
-          {followingTab && !own.id && !own.failed && !reader.failed && (
+          {followingTab && ownIds.length === 0 && !own.failed && !reader.failed && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
               Choose your town
             </button>

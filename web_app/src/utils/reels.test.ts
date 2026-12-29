@@ -134,14 +134,14 @@ describe('the reader’s own tab (#5520)', () => {
     expect(reelsTabLabel(2, 0)).toBe('My towns')
     expect(reelsTabLabel(0, 1)).toBe('My topics')
   })
-  it('starts with their own town, then what they follow, each once, and only places and topics', () => {
+  it('starts with their own towns, then what they follow, each once, and only places and topics', () => {
     const follows = [
       { target_type: 'place', target_id: 'b_1' }, { target_type: 'official', target_id: 'x' },
       { target_type: 'place', target_id: 'a_1' }, { target_type: 'topic', target_id: 'a_1' },
     ]
-    expect(myReelSources('a_1', follows)).toEqual([
-      { target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'b_1' }, { target_type: 'topic', target_id: 'a_1' },
+    expect(myReelSources(['a_1', 'c_1'], follows)).toEqual([
+      { target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'c_1' }, { target_type: 'place', target_id: 'b_1' }, { target_type: 'topic', target_id: 'a_1' },
     ])
-    expect(myReelSources(null, [])).toEqual([])
+    expect(myReelSources([], [])).toEqual([])
   })
 })
