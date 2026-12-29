@@ -3,9 +3,9 @@ pr: 5422
 branch: fix/5421-agents-async-and-utc
 title: "fix(agents): use asyncio.sleep, finally driver cleanup, and UTC timestamps"
 author: BlueHopper6
-reviewed_at: 2026-12-26
+reviewed_at: 2026-12-29
 reviewer: github-actions
-head_sha: f215065b72137efb2cef466910fa667f461fe35d
+head_sha: 6c4c8d521d93f816d94915153325624bf1748b5f
 verdict: approve
 ---
 
@@ -27,10 +27,11 @@ Automated review (#648) for PR #5422 on `fix/5421-agents-async-and-utc`. Heurist
 - `packages/agents/agents/scraper_undetected.py`
 - `packages/agents/agents/sentiment.py`
 - `packages/agents/tests/test_agents_async_and_utc.py`
+- `pull_requests/pr-5422-review.md`
 
 ## CI Status
 
-See the PR checks on `f215065b7213`.
+See the PR checks on `6c4c8d521d93`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
