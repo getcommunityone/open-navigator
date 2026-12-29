@@ -4,49 +4,40 @@ branch: fix/5536-no-account-in-console
 title: "fix(auth): the reader's email and name are no longer written to the browser console"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
+reviewer: claude
 head_sha: 25b07c27e047c6d7d6f045d896d268ae5c316a60
 verdict: approve
 ---
 
-# PR Review: fix(auth): the reader's email and name are no longer written to the browser console
+# PR Review: the reader's account details are no longer written to the browser console
 
 ## Summary
 
-Automated review (#648) for PR #5537 on `fix/5536-no-account-in-console`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Signing in wrote the reader's email, name and account number to the browser's console, where any extension or anyone
+looking over a shared computer could read them. The line is gone. It breaks the "never log emails" rule in `AGENTS.md`,
+and nothing read it.
 
-## Scope of Change
+## What was checked
 
-- `web_app/src/contexts/AuthContext.tsx`
-- `web_app/src/contexts/noAccountInConsole.test.ts`
-
-## CI Status
-
-See the PR checks on `25b07c27e047`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The removed lines only wrote to the console. No state, redirect or request depended on them.
+- The other console lines in `AuthContext.tsx` carry fixed words and an error object, never the account.
+- The new test reads the file with its string literals removed and fails when the old line is put back (tried).
+- 46 tests under `web_app/src/contexts` pass. GitHub's frontend build, API types and CodeQL are green.
+- No behaviour a reader sees changes, so no page under `web_docs/docs/` needs an update.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### Nits
 
-None from automated heuristics.
+- The test covers this one file. A lint rule for the whole app would catch the same mistake elsewhere.
 
 ## Verdict
 
