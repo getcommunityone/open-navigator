@@ -3,7 +3,8 @@
 // more. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569), the same one the feed lists. Save
 // keeps the decision on this device (#5475). `?map=` is the Topic map of the clip's meeting (#5525): a moment chosen there
 // plays next, and Prev goes back to the clip the reader was on. One choice at a time (#5589: `?theme=`, `?place=`, `?state=`,
-// `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on.
+// `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on. From
+// 1,024 px the whole meeting is beside the clip, on a dark page (#5590); below that the page is the card alone.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +15,7 @@ import AuthErrorBanner from '../components/AuthErrorBanner'
 import NeutralLineNote from '../components/NeutralLineNote'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
+import MeetingPanel from '../components/reels/MeetingPanel'
 import ReelFilterBar from '../components/reels/ReelFilterBar'
 import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
@@ -21,6 +23,7 @@ import ReelStage from '../components/reels/ReelStage'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -29,7 +32,7 @@ import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, REELS_WIDE, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
@@ -231,8 +234,8 @@ export default function ReelsPage() {
   const unskip = (id: string) => {
     if (skipped.includes(id)) keepSkipped(skipped.filter((x) => x !== id))
   }
-  const playMoment = (chosen: Reel) => {
-    closeMap()
+  /** Plays a moment right after the clip on screen, so Prev goes back to that one. */
+  const playNext = (chosen: Reel) => {
     setNotice('')
     setPrompt(null)
     setPlayingIn(playKey)
@@ -242,8 +245,15 @@ export default function ReelsPage() {
     // A clip skipped earlier comes back: the reader asked for it.
     unskip(chosen.id)
     keep({ index: at + 1, id: chosen.id, picked: nextPicked })
-    // The button that opened the map went with its card: the keyboard starts again at the page.
-    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  /** From Details or the map: the button that opened it goes with its card, so the keyboard starts again at the page. */
+  const playMoment = (chosen: Reel) => {
+    playNext(chosen)
+    if (chosen.id !== near?.id) document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  const playFromMap = (chosen: Reel) => {
+    closeMap()
+    playMoment(chosen)
   }
 
   /** The address of the tab the reader is on, or was on when they made the choice. */
@@ -317,6 +327,11 @@ export default function ReelsPage() {
     return () => window.removeEventListener('keydown', key)
   })
 
+  // The panel's place is kept while the clips load, so the card doesn't move when they come. The search and the end of a list
+  // are about no one meeting, so there the page is the one column.
+  const wide = useMediaQuery(REELS_WIDE)
+  const beside = wide && !searching && (reel !== undefined || pending)
+
   let empty: React.ReactNode = null
   if (!reel && !ended) {
     empty =
@@ -338,66 +353,70 @@ export default function ReelsPage() {
   }
 
   return (
-    <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6" data-reels>
+    <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6 lg:min-h-[100dvh] lg:bg-stone-950 lg:pb-0" data-reels>
       <SiteHeader />
       <AuthErrorBanner />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[465px] flex-col bg-stone-950 focus:outline-none md:rounded-b-2xl" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 440 }}>
+      {/* On a computer the line under the card is in view too. */}
+      <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--site-header-h,56px)-var(--phone-nav-height,0px))] min-h-[440px] max-w-[465px] focus:outline-none lg:h-[calc(100dvh-var(--site-header-h,56px)-36px)] lg:max-w-[1240px] lg:justify-center lg:gap-10 lg:px-6">
         <h1 className="sr-only">Reels</h1>
-        {searching ? (
-          <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} />
-        ) : (
-          <>
-            {choice && label ? (
-              <ReelFilterBar
-                {...label}
-                total={total}
-                change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
-                changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
-                onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
-                onClear={clear}
-              />
-            ) : (
-              <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
-                <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
-                <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
-                <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
-                  <Search size={22} aria-hidden="true" />
-                </button>
-              </nav>
-            )}
-            {scopeNote && (
-              <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
-                {scopeNote}{' '}
-                <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
-                  Show all
-                </Link>
-              </p>
-            )}
-            <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
-            {prompt && (
-              <div className="shrink-0 px-3 pb-2">
-                <SignInToFollow who={` ${prompt}`} login={login} returnTo={window.location.href} providers={providers} />
-              </div>
-            )}
-            <div className="min-h-0 flex-1">
-              {reel ? (
-                <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={saved} onMap={openMap} />
-              ) : ended ? (
-                <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
+        <div className="flex min-w-0 flex-1 flex-col bg-stone-950 md:rounded-b-2xl lg:max-w-[400px] xl:max-w-[440px]">
+          {searching ? (
+            <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} />
+          ) : (
+            <>
+              {choice && label ? (
+                <ReelFilterBar
+                  {...label}
+                  total={total}
+                  change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
+                  changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
+                  onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
+                  onClear={clear}
+                />
               ) : (
-                <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
+                <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
+                  <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
+                  <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
+                  <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
+                    <Search size={22} aria-hidden="true" />
+                  </button>
+                </nav>
               )}
-            </div>
-          </>
-        )}
+              {scopeNote && (
+                <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
+                  {scopeNote}{' '}
+                  <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
+                    Show all
+                  </Link>
+                </p>
+              )}
+              <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
+              {prompt && (
+                <div className="shrink-0 px-3 pb-2">
+                  <SignInToFollow who={` ${prompt}`} login={login} returnTo={window.location.href} providers={providers} />
+                </div>
+              )}
+              <div className="min-h-0 flex-1">
+                {reel ? (
+                  <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={saved} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onMoment={playMoment} />
+                ) : ended ? (
+                  <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
+                ) : (
+                  <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} /> : <div className="flex-1" />)}
       </main>
       {mapTab && near && !searching && (
         <Suspense fallback={null}>
-          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playMoment} onChoose={choose} choice={choice} startAll={mapOnAll} />
+          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playFromMap} onChoose={choose} choice={choice} startAll={mapOnAll} />
         </Suspense>
       )}
       <footer>
-        <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400 md:mx-auto md:max-w-[465px] md:bg-transparent md:text-stone-600" />
+        <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400 md:mx-auto md:max-w-[465px] md:bg-transparent md:text-stone-600 lg:max-w-none lg:text-stone-400" />
       </footer>
     </div>
   )

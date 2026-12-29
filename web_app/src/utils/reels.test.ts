@@ -8,6 +8,7 @@ const clip: ReelClip = {
   event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
   headline: 'Council approves a test item', outcome: 'Approved', vote_yes: 4, vote_no: 0, jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
+  theme: 'Zoning and Land Use', summary: 'The council approved a test item.',
 }
 
 describe('a served clip as a reel', () => {
@@ -15,13 +16,13 @@ describe('a served clip as a reel', () => {
     expect(reelFromClip(clip)).toEqual({
       id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
       voteYes: 4, voteNo: 0, jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL',
-      bodyName: 'City Council', date: '2026-01-02', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
+      bodyName: 'City Council', date: '2026-01-02', theme: 'Zoning and Land Use', summary: 'The council approved a test item.', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
     })
     expect(reelFromClip(clip)!.end - reelFromClip(clip)!.start).toBe(MAX_CLIP_SECONDS)
   })
   it('keeps what the record lacks as null', () => {
-    const bare = { ...clip, outcome: null, vote_yes: null, vote_no: null, jurisdiction_id: null, jurisdiction_name: null, state_code: null, body_name: null, meeting_date: null }
-    expect(reelFromClip(bare)).toMatchObject({ outcome: null, voteYes: null, voteNo: null, jurisdictionId: null, townName: null, place: '', bodyName: null, date: null })
+    const bare = { ...clip, outcome: null, vote_yes: null, vote_no: null, jurisdiction_id: null, jurisdiction_name: null, state_code: null, body_name: null, meeting_date: null, theme: null, summary: undefined }
+    expect(reelFromClip(bare)).toMatchObject({ theme: null, summary: null, outcome: null, voteYes: null, voteNo: null, jurisdictionId: null, townName: null, place: '', bodyName: null, date: null })
   })
   it('trims the government type from a town’s name only', () => {
     const name = (jurisdiction_name: string) => reelFromClip({ ...clip, jurisdiction_name })!.townName

@@ -1,18 +1,46 @@
 // "Map" in the Topic map (#5525): the addresses this meeting's clips name, as numbered pins with the same numbers in the
 // list. Only a business or public place we could put inside the town gets a pin; the API leaves out any address that could
-// be a home. With no pin the map shows the town, and says that is all it shows.
+// be a home. With no pin the map shows the town, and says that is all it shows. On a computer the timeline beside it lists
+// every moment, so a place gives only its moments' times and nothing is listed twice (#5590).
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import ChartFrame, { type LegendItem } from '../../chart/ChartFrame'
 import PanelSkeleton from '../../loading/PanelSkeleton'
-import type { MeetingMap } from '../../../api/reelMap'
+import type { MeetingMap, Moment } from '../../../api/reelMap'
+import { formatTimestamp } from '../../../lib/timestamp'
 import { byPlace, type MapPin } from '../../../utils/reelMap'
+import { reelFromClip } from '../../../utils/reels'
 import { DARK_FRAME, PIN_COLOR, PIN_CURRENT } from './mapColors'
 import MomentRow, { MomentList, type RowProps } from './MomentRow'
 
 const StreetMap = lazy(() => import('./StreetMap'))
 const h3 = 'mb-2 mt-5 text-[15px] font-bold text-white'
 
-export default function PlacesTab({ data, town, ...row }: RowProps & { data: MeetingMap; town: string }) {
+/** A place's moments as times to press. */
+function Times({ clips, label, currentId, onPlay }: RowProps & { clips: readonly Moment[]; label: string }) {
+  return (
+    <ul aria-label={label} className="m-0 flex list-none flex-wrap gap-2 p-0">
+      {clips.flatMap((m) => {
+        const r = reelFromClip(m)
+        if (!r) return []
+        const on = r.id === currentId
+        return [
+          <li key={r.id}>
+            <button type="button" onClick={() => onPlay(r)} aria-current={on ? 'true' : undefined} aria-label={`${formatTimestamp(r.start)}: ${r.headline}`} className={`min-h-[44px] rounded-full px-4 text-[15px] font-bold tabular-nums ${on ? 'bg-[#fcd34d] text-stone-900' : 'bg-[#1d2b29] text-teal-200 hover:bg-[#29403c]'}`}>
+              {formatTimestamp(r.start)}
+            </button>
+          </li>,
+        ]
+      })}
+    </ul>
+  )
+}
+
+export default function PlacesTab({ data, town, listed = false, ...row }: RowProps & {
+  data: MeetingMap
+  town: string
+  /** Every moment is already listed beside this tab. */
+  listed?: boolean
+}) {
   const { pins, unmapped, others } = useMemo(() => byPlace(data.moments), [data])
   const [picked, setPicked] = useState<number | null>(null)
   const pick = useCallback((pin: MapPin) => {
@@ -55,7 +83,11 @@ export default function PlacesTab({ data, town, ...row }: RowProps & { data: Mee
                 <p className="mb-1.5 flex items-center gap-2 text-[15px] font-bold text-white">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0f766e] text-sm">{p.n}</span>{p.label}
                 </p>
-                <MomentList clips={p.moments} label={`Moments at ${p.label}`} {...row} />
+                {listed ? (
+                  <Times clips={p.moments} label={`Moments at ${p.label}`} {...row} />
+                ) : (
+                  <MomentList clips={p.moments} label={`Moments at ${p.label}`} {...row} />
+                )}
               </li>
             ))}
           </ol>
@@ -65,11 +97,20 @@ export default function PlacesTab({ data, town, ...row }: RowProps & { data: Mee
         <>
           <h3 className={h3}>Named, but not on the map</h3>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {unmapped.map((m) => <MomentRow key={m.event_decision_id} clip={m} note={m.place?.label} {...row} />)}
+            {unmapped.map((m) =>
+              listed ? (
+                <li key={m.event_decision_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[15px] font-semibold text-white">
+                  {m.place?.label}
+                  <Times clips={[m]} label={`Moment that names ${m.place?.label}`} {...row} />
+                </li>
+              ) : (
+                <MomentRow key={m.event_decision_id} clip={m} note={m.place?.label} {...row} />
+              ),
+            )}
           </ul>
         </>
       )}
-      {others.length > 0 && (
+      {others.length > 0 && !listed && (
         <>
           <h3 className={h3}>{pins.length + unmapped.length > 0 ? 'Other moments' : 'This meeting’s moments'}</h3>
           <MomentList clips={others} label="Moments with no address on record" {...row} />

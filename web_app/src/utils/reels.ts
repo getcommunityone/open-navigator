@@ -4,6 +4,8 @@ import type { ReelClip } from '../api/reels'
 
 export const MIN_CLIP_SECONDS = 15
 export const MAX_CLIP_SECONDS = 60
+/** A computer: the whole meeting is beside the clip, and the Topic map has its timeline in view. */
+export const REELS_WIDE = '(min-width: 1024px)'
 
 export interface Reel {
   /** The decision's id. */
@@ -16,6 +18,10 @@ export interface Reel {
   outcome: string | null
   voteYes: number | null
   voteNo: number | null
+  /** The decision's theme as the record has it, which `?theme=` filters by. */
+  theme: string | null
+  /** The AI's sentence on what was decided, as the decision's own page shows it. */
+  summary: string | null
   jurisdictionId: string | null
   stateCode: string | null
   townName: string | null
@@ -45,6 +51,8 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     outcome: clip.outcome ?? null,
     voteYes: clip.vote_yes ?? null,
     voteNo: clip.vote_no ?? null,
+    theme: clip.theme ?? null,
+    summary: clip.summary ?? null,
     jurisdictionId: clip.jurisdiction_id ?? null,
     stateCode: clip.state_code ?? null,
     townName,

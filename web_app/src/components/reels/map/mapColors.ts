@@ -10,3 +10,7 @@ export const BUBBLE_ON = '#fcd34d'
 export const DARK_LOADING = '[--ld-fill:#2c3a38] [--ld-line:#2c3a38] [--ld-surface:#16211f] after:!hidden'
 /** `ChartFrame` is made for a light page: the same words on the sheet's dark ground. */
 export const DARK_FRAME = { titleClassName: '!text-base !text-white', legendClassName: '!text-[13px] !text-stone-300' }
+/** The line of marks of one meeting (#5590): the clip on screen, and the others. */
+export const MARK_CURRENT = PIN_CURRENT
+export const MARK = '#e7e5e4'
+export const MARK_LINE = '#a8a29e'

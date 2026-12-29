@@ -55,7 +55,7 @@ const click = { stopPropagation: () => {} }
 const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
 
 const reel: Reel = {
-  id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
+  id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1, theme: null, summary: null,
   jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL', bodyName: null, date: '2026-01-02',
   meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
 }
