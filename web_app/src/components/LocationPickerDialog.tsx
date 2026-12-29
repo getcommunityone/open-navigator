@@ -5,7 +5,9 @@ import type { LocationData } from '../contexts/LocationContext'
 import { useAuth } from '../contexts/AuthContext'
 import { afterPick, type PickHow } from '../contexts/accountTown'
 import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
+import { useMyTowns, useTownPick } from '../hooks/useMyTowns'
 import type { HeaderPlace } from '../utils/headerPlace'
+import type { MyTown } from '../utils/myTowns'
 import { newsletterTitle } from '../utils/newsletter'
 import SaveFavoritePlaceButton from './SaveFavoritePlaceButton'
 
@@ -50,21 +52,50 @@ export function favoriteToLocation(p: FavoritePlace): LocationData {
   return { address: p.state_code ? `${p.name}, ${p.state_code}` : p.name, state: p.state_code ?? '', county: '', city: p.name }
 }
 
-/** The reader's saved places, first in the picker (#2895). Nothing while signed out, loading or unavailable. */
-function SavedPlaces({ onPick }: { onPick: (loc: LocationData) => void }) {
+const PLACE_CHIP = 'min-h-[44px] rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-800 hover:bg-gray-50'
+
+/** The reader's towns, first in the picker, from two up (#5524). The one set now is marked. */
+function MyTownsPick({ towns, onPick }: { towns: readonly MyTown[]; onPick: (loc: LocationData) => void }) {
+  const { locationOf, settle } = useTownPick()
+  if (towns.length < 2) return null
+  const pick = (t: MyTown) => {
+    const loc = locationOf(t)
+    onPick(loc)
+    if (!t.active) settle(t, loc)
+  }
+  return (
+    <section aria-label="My towns" className="mb-6" data-testid="picker-my-towns">
+      <h3 className="text-sm font-semibold text-gray-700 mb-2">My towns</h3>
+      <ul className="flex flex-wrap gap-2">
+        {towns.map((t) => (
+          <li key={t.label + (t.id ?? '')}>
+            <button type="button" aria-pressed={t.active} onClick={() => pick(t)} className={t.active ? 'min-h-[44px] rounded-full border border-[#0f766e] bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#115e59]' : PLACE_CHIP}>
+              {t.active && <span aria-hidden="true">✓ </span>}
+              {t.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The reader's saved places, next in the picker (#2895), without the ones in My towns. Nothing while signed out, loading or unavailable. */
+function SavedPlaces({ onPick, listed }: { onPick: (loc: LocationData) => void; listed: readonly MyTown[] }) {
   const { isAuthenticated } = useAuth()
   const fav = useFavoritePlaces(isAuthenticated)
-  if (!fav.places || fav.places.length === 0) return null
+  const places = (fav.places ?? []).filter((p) => listed.length < 2 || !listed.some((t) => t.id === p.jurisdiction_id))
+  if (places.length === 0) return null
   return (
     <section aria-label="Your saved places" className="mb-6" data-testid="saved-places">
       <h3 className="text-sm font-semibold text-gray-700 mb-2">Your saved places</h3>
       <ul className="flex flex-wrap gap-2">
-        {fav.places.map((p) => (
+        {places.map((p) => (
           <li key={p.jurisdiction_id}>
             <button
               type="button"
               onClick={() => onPick(favoriteToLocation(p))}
-              className="min-h-[44px] rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+              className={PLACE_CHIP}
             >
               {p.state_code ? `${p.name}, ${p.state_code}` : p.name}
             </button>
@@ -82,6 +113,7 @@ function SavedPlaces({ onPick }: { onPick: (loc: LocationData) => void }) {
  */
 export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null, currentPlace = null, welcome = false, onKeep }: Props) {
   const { isAuthenticated } = useAuth()
+  const { towns } = useMyTowns()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [keeping, setKeeping] = useState(false)
@@ -223,7 +255,8 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
             />
           </div>
         )}
-        <SavedPlaces onPick={(loc) => void settle(onPicked(loc, 'saved'))} />
+        <MyTownsPick towns={towns} onPick={(loc) => void settle(onPicked(loc, 'saved'))} />
+        <SavedPlaces listed={towns} onPick={(loc) => void settle(onPicked(loc, 'saved'))} />
         <AddressLookup
           storedNote={isAuthenticated ? KEPT_NOTE : undefined}
           onLocationFound={(loc) => void settle(onPicked(loc, 'lookup'))}

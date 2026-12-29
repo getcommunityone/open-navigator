@@ -11,6 +11,7 @@ import { keepsWithAccount, markTownAsked, townAsked, townLabel, townStep } from 
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
+import { useMyTowns } from '../hooks/useMyTowns'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
@@ -32,6 +33,7 @@ import { storyHref } from '../utils/storyPath'
 import { jumpToSection, searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 import { PLAIN_NAMES } from '../utils/plainNames'
+import { myTownsLabel, ownTown } from '../utils/myTowns'
 
 /** Below this width the search and account buttons are compact. */
 const PHONE_BREAKPOINT = 640
@@ -399,15 +401,17 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     run()
   }
 
-  // Feed, Your Town and Maps are pages; How it works and Search are sections under the feed (#5385).
+  // Feed, My Town and Maps are pages; How it works and Search are sections under the feed (#5385).
   const onHome = location.pathname === '/'
   const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
     ? 'how-it-works'
     : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
   const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
-  // A town page names its town, so Your Town goes to that town, not the saved one (#5385).
+  // My Town opens the reader's own town, whatever the page is about (#5524). With none chosen it opens the town the page
+  // or its address names (#5385).
+  const townName = myTownsLabel(useMyTowns().towns.length)
   const pageTown = pagePlace?.city ? pagePlace : null
-  const townQuery = pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
+  const townQuery = ownTown(savedLocation) ? '' : pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
   const sectionHref = (section: HomeSection) =>
     section === 'feed'
       ? homeHref
@@ -442,8 +446,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
     jumpToSection(el)
   })
-  const nav = { current: currentSection, href: sectionHref, go: goSection }
-  // The box searches what is being read: the country from National, the reader's place from Your Town and elsewhere.
+  const nav = { current: currentSection, href: sectionHref, go: goSection, townName }
+  // The box searches what is being read: the country from National, the reader's place from My Town and elsewhere.
   // A story opened for a place names that place, so its search keeps it (#5252).
   const headerPlaceNow = placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null
   const searchPlace =
@@ -516,7 +520,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const phoneNav = (
     <>
       <div className="sh-dd-navs">
-        {([['feed', 'Home'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+        {([['feed', 'Home'], ['reels', 'Reels'], ['town', townName], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
           <a
             key={section}
             href={sectionHref(section)}

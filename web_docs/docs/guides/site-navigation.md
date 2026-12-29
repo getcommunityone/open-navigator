@@ -14,7 +14,7 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 | Link | Scrolls home to | Lit on |
 | --- | --- | --- |
-| Your Town (the town's name once known) | `/#town` | home's town section, `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| My Town, or **My Towns** with two or more ([My towns](#my-towns)) | `/your-town` | home's town section, `/your-town`, `/jurisdiction/*`, `/this-week/*` |
 | National | `/#national` | home's Data Stories tiles, `/stories*`, `/challenge*` |
 | How it works | `/#how-it-works` | home's section, `/how-it-works*` |
 | Search | `/#search` | home's section, `/search` |
@@ -66,12 +66,8 @@ says a person should check them.
 
 ## Place control
 
-The header's **Your Town** item names the town the address carries, the town a town page is about, or the saved town
-(`HeaderPlaceScope.tsx` and `PlaceScopeToggle.tsx`, #5385). The name scrolls to the town on home; **▾** opens the picker.
-On another town's page the name is that page's town, and the link opens home for it (`/?state=…&city=…#town`), not the
-saved one. A county reader's home search is held by county (`county_fips`): the county government and its towns.
-With no town known it reads **Your Town**. **National** sits beside it and scrolls to the Data Stories tiles; it doesn't
-change the page's place.
+The header's town button (`SiteHeader.tsx`) names the town the address carries, the town a town page is about, or the
+active town, and says **Change**; with none it says **Choose your town**. It opens the picker.
 
 The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), the same dialog as the home page's
 **Find your town** button. The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`). (Home's first-visit box is `FindMyTown`, below.) It closes on
@@ -88,6 +84,29 @@ A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 4. It fires `open-navigator:place-picked`; the home page resets its City / State / National level to the new place's.
 
 The dialog traps Tab and locks the page's scroll while open.
+
+## My towns
+
+A reader can follow many towns, and one of them is active ([#5524](https://github.com/getcommunityone/open-navigator/issues/5524)).
+
+- **Which towns:** the town kept with the account, then the places the person follows (oldest first), then the active
+  town if it is neither. Each counts once. A town here is a city, a town or a county: a followed school district or state
+  isn't one (`GET /api/follows` says which kind each place is, in `place_type`). The rule is `myTowns()` in
+  `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
+- **The menu** says **My Town**, and **My Towns** with two or more, in the tabs, the phone bar and the account menu. It
+  opens the reader's own town, from every page. A reader who has chosen no town stays on the town the page is about.
+- **The row** (`MyTownsRow`) is over every town page and weekly edition once there are two towns. Pressing one opens it on
+  the same tab and makes it the active town: the header, Home and later visits use it. The check mark shows which one
+  is active. The town kept with the account doesn't change, so it stays in the list.
+- **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside **Save**. It makes the
+  town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
+  no email.
+- **The picker** lists the same towns first, under **My towns**. Saved places follow, without repeating them.
+- **What is asked of the server:** signed out, nothing. Signed in, the header reads the person's follows
+  (`GET /api/follows`) once for the visit, to know how many towns there are. Pressing a town reads that town's record
+  once, for its county.
+- **Two towns with one name in one state** are told apart by their record ids. The account keeps the town's name only, so
+  the id stays in the browser that picked it (`account_town_id`). On another computer such a town opens by its name.
 
 ## Your town, right after sign-in
 
@@ -112,8 +131,9 @@ What is kept with the account:
   stays in the browser, and the ZIP box says "Nothing stored." For a signed-in person the same box says "Your town is
   kept with your account. Your ZIP is not."
 - Later, a town looked up in the header's picker (**Change**) replaces the account's town, with its county and school
-  board. Nothing else does: the home page's town box, a saved place opened from the picker, and a place a page sets on
-  its own (the money game's "where do you live") change the browser and leave the account's town alone.
+  board. So does **Make this my town**. Nothing else does: the home page's town box, one of [my towns](#my-towns) or a
+  saved place opened from a list, and a place a page sets on its own (the money game's "where do you live") change the
+  browser and leave the account's town alone.
 - When the account can't keep the town (the server refuses, or the connection drops), the picker stays open and says
   "We could not keep your town with your account. It is set on this browser. Please try again.", and the next visit
   asks again. A re-read of the account after a save signs nobody out for a server problem: only a 401 or 403 does.
@@ -160,7 +180,7 @@ back to page 1.
 Since 28 December 2026 ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)) home has one box, the
 search box in the band at the top, and it takes a ZIP: a ZIP typed there is looked up by the rules below, and other words
 are searched. The box that asks only for a ZIP (`web_app/src/components/home/FindMyTown.tsx`, rules in
-`web_app/src/utils/findMyTown.ts`) is on **Your Town** and on the not-found page. "Don't know your ZIP? Search by city or
+`web_app/src/utils/findMyTown.ts`) is on **My Town** (`/your-town`) and on the not-found page. "Don't know your ZIP? Search by city or
 county" turns that one into a name box. Both use the same lookup (`useTownFinder`).
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
@@ -263,7 +283,8 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
   offices the record names, by topic and in order, or the same for **All towns**. Pressing a moment plays it in Reels, and
   **Prev** goes back to the clip the reader was on.
 - **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it
-  reads **My towns**. **National** plays the newest meetings everywhere.
+  reads **My towns**. A followed school district's clips play too, though it isn't counted as a town. **National** plays the
+  newest meetings everywhere.
 - Following a town from a clip turns on its weekly email. The card says so.
 
 ## Saved decisions, from the header
@@ -340,7 +361,7 @@ reader's search words.
 There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header and, on a
-phone, a bar at the bottom. The menu is **Home, Reels, Your Town, Maps** at every width (final design of 27 December
+phone, a bar at the bottom. The menu is **Home, Reels, My Town, Maps** at every width (final design of 27 December
 2026, [top navigation decision](../development/top-navigation-decision.md)). This section was checked in a local
 browser at 390, 700 and 1440 px on 28 December 2026
 ([#5501](https://github.com/getcommunityone/open-navigator/issues/5501)).
@@ -374,8 +395,8 @@ Also:
   box).
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
-- The account menu leads with six page links, in two columns: Home and Reels, Your Town and Maps, How it works and
-  Search. Each name stays on one line. They used to break in the middle ("Your" over "Town"), because the style rule
+- The account menu leads with six page links, in two columns: Home and Reels, My Town and Maps, How it works and
+  Search. Each name stays on one line. They used to break in the middle ("Your" over "Town", its name then), because the style rule
   for them was lost in #5451 ([#5512](https://github.com/getcommunityone/open-navigator/issues/5512)).
 - The account menu never runs past the screen. The header stays put when the page scrolls, so on a short phone
   (667 px tall) the menu's last items, the sign-in choices, sat under the bottom bar and could not be reached. The

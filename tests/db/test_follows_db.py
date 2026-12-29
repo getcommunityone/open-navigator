@@ -69,10 +69,10 @@ CREATE TABLE tag (
     tag_id TEXT PRIMARY KEY, label TEXT, description TEXT, category TEXT, breadcrumb TEXT, icon TEXT,
     source_code TEXT, vocabulary TEXT
 );
-CREATE TABLE jurisdictions (jurisdiction_id TEXT, name TEXT, display_name TEXT, state_code TEXT);
+CREATE TABLE jurisdictions (jurisdiction_id TEXT, name TEXT, display_name TEXT, state_code TEXT, jurisdiction_type TEXT);
 CREATE TABLE person_government (person_id TEXT, full_name TEXT, state_code TEXT, jurisdiction_id TEXT);
 INSERT INTO "user" (username) VALUES ('test-user-1'), ('test-user-2');
-INSERT INTO jurisdictions VALUES ('test_place_al', 'Testville', 'Testville, AL', 'AL');
+INSERT INTO jurisdictions VALUES ('test_place_al', 'Testville', 'Testville, AL', 'AL', 'town');
 INSERT INTO person_government VALUES ('ocd-person/test-0001', 'Pat T.', 'AL', 'test_place_al');
 """
 
@@ -213,6 +213,10 @@ def test_list_names_each_target(follows_db, session):
     )
     labels = {(i.target_type, i.target_id): i.label for i in listed.follows}
     assert labels == {("place", PLACE): "Testville, AL", ("leader", LEADER): "Pat T."}
+    assert {i.target_type: i.place_type for i in listed.follows} == {
+        "place": "town",
+        "leader": None,
+    }
 
 
 def test_the_daily_count_view_has_no_identities(follows_db, session):

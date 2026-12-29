@@ -13318,6 +13318,8 @@ export interface components {
              * @default false
              */
             notify: boolean;
+            /** Place Type */
+            place_type?: string | null;
             /** Target Id */
             target_id: string;
             /**

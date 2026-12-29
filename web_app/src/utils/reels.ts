@@ -149,13 +149,13 @@ export function reelsTabLabel(places: number, topics: number): 'My town' | 'My t
   return places === 0 && topics > 0 ? 'My topics' : 'My town'
 }
 
-/** What fills that tab: the reader's own town first, then every place and topic they follow, each once. */
+/** What fills that tab: the reader's own towns first (the active one, then the account's), then every place and topic they follow, each once. */
 export function myReelSources<T extends { target_type: string; target_id: string }>(
-  ownTownId: string | null,
+  ownTownIds: readonly string[],
   follows: readonly T[],
 ): { target_type: 'place' | 'topic'; target_id: string }[] {
   const all = [
-    ...(ownTownId ? [{ target_type: 'place', target_id: ownTownId }] : []),
+    ...ownTownIds.map((id) => ({ target_type: 'place', target_id: id })),
     ...follows.filter((f) => f.target_type === 'place' || f.target_type === 'topic'),
   ]
   const seen = new Set<string>()

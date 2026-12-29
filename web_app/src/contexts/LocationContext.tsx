@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { useAuth } from './AuthContext'
 import { stateNameToCode } from '../utils/stateMapping'
 import { savedPlace } from './savedPlace'
-import { isPlace, placeFromAccount, saveAccountTown } from './accountTown'
+import { isPlace, placeFromAccount, rememberAccountTownId, saveAccountTown } from './accountTown'
 import { tracedFetch } from '../lib/api'
 
 export type LocationGranularity = 'state' | 'county'
@@ -46,6 +46,9 @@ function earlierPlace(): LocationData | null {
     return null
   }
 }
+
+/** The place this browser holds right now, for an answer that arrives after the reader may have picked another (#5524). */
+export const savedNow = earlierPlace
 
 export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, isAuthenticated, isLoading: authLoading, refreshUser, token } = useAuth()
@@ -95,7 +98,11 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (!(opts?.withAccount && isAuthenticated)) return true
     // This tab's own token, so a pick never lands on an account another tab has signed in to since.
     const saved = await saveAccountTown(newLocation, tracedFetch, token)
-    if (saved) void refreshUser()
+    if (saved) {
+      const id = newLocation.jurisdiction_id
+      if (id) rememberAccountTownId(newLocation.state, newLocation.city || newLocation.county, id)
+      void refreshUser()
+    }
     return saved
   }
 

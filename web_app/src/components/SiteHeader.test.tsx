@@ -23,8 +23,9 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn(), isLoading: false }),
 }))
 
+const saved = vi.hoisted(() => ({ location: null as object | null }))
 vi.mock('../contexts/LocationContext', () => ({
-  useLocation: () => ({ location: null }),
+  useLocation: () => ({ location: saved.location }),
 }))
 
 vi.mock('../hooks/useHotTopics', () => ({
@@ -111,7 +112,7 @@ describe('SiteHeader brand logo (#3287)', () => {
 })
 
 describe('the menu (#5385)', () => {
-  it('is one menu of Home, Reels, Your Town and Maps; the header has the search, the menu and a location button', async () => {
+  it('is one menu of Home, Reels, My Town and Maps; the header has the search, the menu and a location button', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render('/how-it-works?state=AL&city=Tuscaloosa')
@@ -121,7 +122,7 @@ describe('the menu (#5385)', () => {
     expect(links).toEqual([
       ['Home', `/${q}`],
       ['Reels', '/reels'],
-      ['Your Town', `/your-town${q}`],
+      ['My Town', `/your-town${q}`],
       // Maps opens the map itself (#5505), the same page as every other "explore the map" link.
       ['Maps', '/data-explorer/map/us/2024/median_household_income'],
     ])
@@ -263,23 +264,29 @@ describe('story topic chip row (#4774)', () => {
   })
 })
 
-describe('Your Town on another town’s page (#5385)', () => {
-  it('goes to the town it names, not the saved one', async () => {
+describe('My Town on another town’s page (#5385, #5524)', () => {
+  it('goes to the town it names when the reader has none, and to the reader’s own when they do', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const qc = new QueryClient()
     qc.setQueryData(['place', 't_9'], { jurisdiction_id: 't_9', name: 'Otherville', state_code: 'GA', jurisdiction_type: 'city' })
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={['/jurisdiction/t_9']}>
-          <SiteHeaderLazy />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const bar = () => {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/jurisdiction/t_9']}>
+            <SiteHeaderLazy />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      return /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    }
+    const phoneBar = bar()
     expect(phoneBar).toContain('href="/your-town?state=GA&amp;city=Otherville"')
     expect(phoneBar).toContain('href="/data-explorer/map/us/2024/median_household_income"')
     expect(phoneBar).not.toContain('href="/maps"')
+    saved.location = { state: 'AL', city: 'Testville', county: '' }
+    expect(bar()).toContain('href="/your-town"')
+    saved.location = null
   })
 })
 
