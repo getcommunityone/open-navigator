@@ -8,11 +8,17 @@ from types import SimpleNamespace
 
 import pytest
 
+from api import privacy_redaction, reel_search
 from api.reel_search import is_match, matched_text, search_words
 from api.routes import reel_map, reels
 from tests.test_api_reels_5432 import SAFE, _Conn, _get, _no_officials_load, _row  # noqa: F401  (an autouse fixture)
 
 NEWEST = "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+
+
+@pytest.fixture(autouse=True)
+def _nothing_filtered_yet(monkeypatch):
+    monkeypatch.setattr(reel_search, "_served", {"officials": None, "clips": {}})
 
 
 def _search(monkeypatch, rows, q, **params):
@@ -69,8 +75,8 @@ def test_the_list_and_the_topic_map_count_the_same_clips() -> None:
 def test_a_search_counts_and_pages_only_what_matches_newest_first(monkeypatch) -> None:
     rows = [_row(f"d{i}", headline=f"Rezoning item {i} approved") for i in range(3)] + [_row("no", headline="Budget approved")]
     conn, body = _search(monkeypatch, rows, "rezoning", limit=2, offset=1)
-    (_, _), (sql, params) = conn.calls
-    # Every clip is read, newest meeting first, and the page is cut from the matches.
+    ((sql, params),) = conn.calls
+    # Every clip is read once, newest meeting first, and the page is cut from the matches.
     assert NEWEST in sql and params == (None, 0) and "rezoning" not in sql
     assert (body["total"], body["q"], body["limit"], body["offset"]) == (3, "rezoning", 2, 1)
     assert [i["event_decision_id"] for i in body["items"]] == ["d1", "d2"]
@@ -105,6 +111,48 @@ def test_what_we_do_show_of_that_clip_is_found_without_the_name(monkeypatch) -> 
     assert body["total"] == 1
     assert "Pemberton" not in str(body)
     assert body["items"][0]["matched_text"] == "<mark>Variance</mark> granted to <mark>Johnathan</mark> P."
+    # The name as the site shows it finds what the site shows.
+    for shown in ("johnathan p", "variance p"):
+        assert _search(monkeypatch, rows, shown)[1]["total"] == 1
+
+
+def _count_filtered(monkeypatch) -> list[int]:
+    """How many clips each pass of the name and address filter was given."""
+    sizes: list[int] = []
+    real = privacy_redaction.redact_response
+
+    async def counted(payload, *args, **kwargs):
+        if isinstance(payload, list):
+            sizes.append(len(payload))
+        return await real(payload, *args, **kwargs)
+
+    monkeypatch.setattr(privacy_redaction, "redact_response", counted)
+    return sizes
+
+
+def test_a_common_word_is_filtered_once_until_the_officials_change(monkeypatch) -> None:
+    """The filter takes about a millisecond a clip: "approved" is in 871 of them, and "council" in 1,677 (29 December 2026)."""
+    sizes = _count_filtered(monkeypatch)
+    rows = [_row(f"d{i}", headline=f"Item {i} approved for Johnathan Pemberton") for i in range(5)]
+    first = _search(monkeypatch, rows, "approved", limit=2)[1]
+    assert sum(sizes) == 5 and first["total"] == 5 and "Pemberton" not in str(first)
+    sizes.clear()
+    assert _search(monkeypatch, rows, "approved", limit=2)[1] == first and sum(sizes) == 0
+    # A record read again with other words is another record.
+    assert _search(monkeypatch, [_row("d0", headline="Item 0 approved again")], "approved")[1]["items"][0]["headline"] == "Item 0 approved again"
+    # With another list of officials, whose names are shown in full, every clip is judged again.
+    monkeypatch.setitem(privacy_redaction._cache, "by_place", {("AL", "testville"): frozenset({"johnathan pemberton"})})
+    sizes.clear()
+    _search(monkeypatch, rows, "approved")
+    assert sum(sizes) == 5
+
+
+def test_a_word_in_the_place_or_the_body_needs_no_filter_beyond_the_page(monkeypatch) -> None:
+    sizes = _count_filtered(monkeypatch)
+    rows = [_row(f"d{i}", headline=f"City item {i} for Johnathan Pemberton") for i in range(9)]
+    _, body = _search(monkeypatch, rows, "city council", limit=2, offset=2)
+    assert body["total"] == 9 and sum(sizes) == 2
+    assert [i["matched_text"] for i in body["items"]] == [f"<mark>City</mark> item {i} for Johnathan P." for i in (2, 3)]
 
 
 def test_unsafe_clips_and_unsafe_sentences_are_never_found(monkeypatch) -> None:

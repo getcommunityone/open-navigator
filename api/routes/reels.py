@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
-from api.reel_search import is_match, matched_text, search_words
+from api.reel_search import search_clips
 from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
@@ -144,22 +144,6 @@ def _clip(r) -> ReelClip:
     )
 
 
-async def _search(clips: list[ReelClip], q: str) -> list[ReelClip]:
-    """The clips whose served words match, each with its ``matched_text``.
-
-    The first look, at the words as recorded, only saves the filter work on clips that can't match. The second, after the
-    filter, is the one that counts: a name or an address we don't show finds nothing. A search can show the decision's
-    sentence, so a clip whose sentence has unsafe words is never found by one.
-    """
-    words = search_words(q)
-    near = [c for c in clips if is_match(c, words) and not is_unsafe(c.decision_statement)]
-    await redact_response(near, SNIPPET_FIELDS | {"outcome"})
-    found = [c for c in near if is_match(c, words)]
-    for c in found:
-        c.matched_text = matched_text(c, words)
-    return found
-
-
 @router.get("", response_model=ReelList)
 async def list_reels(
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
@@ -213,7 +197,7 @@ async def list_reels(
                 # A search reads every clip the other filters leave, and pages what matches.
                 page = (limit, offset) if q is None else (None, 0)
                 with tracer.start_as_current_span("reels-list.query"):
-                    total = await conn.fetchval(count_sql, *params)
+                    total = await conn.fetchval(count_sql, *params) if q is None else 0
                     rows = await conn.fetch(items_sql, *params, *page)
         except HTTPException:
             raise
@@ -231,8 +215,7 @@ async def list_reels(
         total = max(int(total or 0) - dropped, 0)
         items = [_clip(r) for r in safe]
         if q is not None:
-            items = await _search(items, q)
-            total, items = len(items), items[offset : offset + limit]
+            items, total = await search_clips(items, q, limit, offset)
         span.set_attribute("reels.total", total)
         return await redact_response(
             ReelList(
