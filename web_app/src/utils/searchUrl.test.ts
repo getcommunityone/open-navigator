@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageFromUrl, patchSearch, typesFromUrl, typesParam } from './searchUrl'
+import { kindFromUrl, kindInType, pageFromUrl, patchSearch, typesFromUrl, typesParam } from './searchUrl'
 
 const ALL = ['leaders', 'meetings', 'organizations', 'bills']
 const url = (s: string) => new URLSearchParams(s)
@@ -47,4 +47,18 @@ describe('result types in the address (#4267)', () => {
 it('a page that is not a positive number is page 1', () => {
   for (const s of ['', 'page=0', 'page=-2', 'page=abc']) expect(pageFromUrl(url(s))).toBe(1)
   expect(pageFromUrl(url('page=4'))).toBe(4)
+})
+
+describe('the kind of result in the address (#5568)', () => {
+  const KINDS = ['decisions', 'meetings', 'leaders', 'legislation']
+  it('opens on All, and on the kind `tab` or `type` names', () => {
+    for (const all of ['q=x', 'q=x&type=all', 'q=x&tab=all']) expect(kindFromUrl(url(all), KINDS)).toBe('')
+    expect(kindFromUrl(url('type=decisions'), KINDS)).toBe('decisions')
+    expect(kindFromUrl(url('type=contacts'), KINDS)).toBe('leaders')
+    expect(kindFromUrl(url('tab=meetings'), KINDS)).toBe('meetings')
+  })
+  it('leaves the Local laws list its own kinds of law', () => {
+    expect(kindInType(url('tab=legislation&type=ordinance'), KINDS)).toBeNull()
+    expect(kindFromUrl(url('tab=legislation&type=ordinance'), KINDS)).toBe('legislation')
+  })
 })

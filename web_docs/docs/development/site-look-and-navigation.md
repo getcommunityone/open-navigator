@@ -474,7 +474,7 @@ From the release review of v1.0.0-rc.1:
 - **The story's fixed Next leaves room.** Every wide story screen keeps 88 px (plus the safe-area inset) under its content
   for the fixed Next, with or without reduced motion (#1678).
 - **A sideways strip shows that more is there.** The home "What happens next" and "So far" cards, the story shortcuts, a
-  town's tabs and the phone search result-type tabs (`SearchResultTabsMobile`, #5123) scroll sideways on a phone with no
+  town's tabs and the row of result kinds in search (`SearchKindTabs`, #5123, #5568) scroll sideways with no
   scrollbar. The edge where more is hidden fades
   (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
   when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.

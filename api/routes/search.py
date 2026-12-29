@@ -34,6 +34,8 @@ from scripts.utils.calendar_year_util import calendar_year_label
 # Import PostgreSQL search functions (primary)
 from api.routes import search_help_events, search_postgres
 from api.privacy_redaction import ensure_officials, hide_same_addresses, redact_text
+from api.routes.zip_lookup import zip_place_ids
+from api.zip_lookup import normalize_zip
 from core_lib.privacy import is_school_board
 
 # Import HuggingFace Search helpers
@@ -1760,7 +1762,8 @@ async def count_topics(
             async with pool.acquire() as conn:
                 count = await conn.fetchval(sql, *params)
 
-            count = int(count or 0)
+            # The site's own topics lead the list, so they are in its count (#5568).
+            count = int(count or 0) + len(search_postgres.own_topic_results(query, topic_tsquery))
             span.set_attribute("search.count", count)
             _count_cache[cache_key] = count
             _count_cache_ttl[cache_key] = now
@@ -2036,6 +2039,14 @@ async def count_grant_opportunities(query: Optional[str] = None) -> int:
             return 0
 
 
+def _typed_zip(q: Optional[str]) -> Optional[str]:
+    """The 5-digit ZIP when the whole search is one, else None."""
+    try:
+        return normalize_zip(q or "")
+    except ValueError:
+        return None
+
+
 async def count_jurisdictions(**filters: Any) -> int:
     """How many jurisdictions match the Places filters (#4145), the same rows search_jurisdictions_pg lists. Cached 1h.
 
@@ -2238,7 +2249,8 @@ async def unified_search(
     offset: int = Query(0, ge=0, description="Number of results to skip (for pagination)"),
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
-    counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    name_starts: bool = Query(False, description="The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only."),
     per_type: bool = Query(False, description="When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories."),
     date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
     date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
@@ -2371,7 +2383,8 @@ async def unified_search(
         # that scope. Conservative — only fires on a verified city — so surnames
         # like "Jordan Washington" stay plain text. See detect_place_in_query.
         auto_detected_place = False
-        if q and not state and not city and not jurisdiction_id:
+        # A name still being typed ("auburn, a", "nashville tn") is read by the places leg itself (#5568).
+        if q and not state and not city and not jurisdiction_id and not name_starts:
             residual_q, detected_state, detected_city = await search_postgres.detect_place_in_query(q)
             if detected_state and detected_city:
                 state = detected_state
@@ -2509,7 +2522,12 @@ async def unified_search(
                 district_county_id=district_county,
                 min_population=min_population,
                 has_website=has_website,
+                name_starts=name_starts,
             )
+            # #5568: a ZIP code finds its places, from the same rows as /lookup/zip. An unknown ZIP finds none.
+            typed_zip = _typed_zip(q)
+            if typed_zip:
+                place_filters.update(zip_code=typed_zip, place_ids=await zip_place_ids(typed_zip))
             search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(
                 q, state, city, jurisdiction_levels_list, limit=search_limit, offset=search_offset, **place_filters,
             )))
@@ -2553,9 +2571,9 @@ async def unified_search(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
             )))
 
-        # #4145: the Places page asks for jurisdictions alone and pages through them, so it needs the real total. A mixed
-        # search doesn't run it (one query fewer per search, #4139).
-        if requested_types == ['jurisdictions'] and not counts_only:
+        # #4145: the Places page asks for jurisdictions alone and pages through them, so it needs the real total. So do the
+        # counts beside each kind of result (#5568). A mixed list doesn't run it (one query fewer per search, #4139).
+        if 'jurisdictions' in requested_types and (counts_only or requested_types == ['jurisdictions']):
             count_tasks.append(('jurisdictions', count_jurisdictions(
                 query=q, state=state, city=city, jurisdiction_levels=jurisdiction_levels_list, **place_filters,
             )))
@@ -2763,6 +2781,7 @@ async def unified_search(
 
         counted_ok: set[str] = set()
         failed_counts = False
+        late_org_count = False
         for key, outcome in zip(count_keys, counted):
             if isinstance(outcome, Exception):
                 failed_counts = True
@@ -2783,8 +2802,12 @@ async def unified_search(
                         else min(organizations_total, search_postgres.ORG_CANDIDATE_CAP)
                     )
                     counted_ok.add('organizations')
-                elif 'organizations' in failed_searches or limit == 1:
-                    type_totals.pop('organizations', None)
+                else:
+                    # The count was late. A full fetch is as long as its limit, whatever the real number: leave the total
+                    # out rather than show 120 beside a list of thousands, and don't keep the answer (#5568).
+                    late_org_count = True
+                    if 'organizations' in failed_searches or limit == 1 or type_totals['organizations'] >= search_limit:
+                        type_totals.pop('organizations', None)
                 continue
             type_totals[key] = outcome
             counted_ok.add(key)
@@ -2804,7 +2827,7 @@ async def unified_search(
         if 'grants' in type_totals and 'grants' not in counted_ok and not use_db_pagination:
             type_totals.pop('grants', None)
         # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
-        if failed_searches or any(isinstance(o, Exception) for o in counted):
+        if failed_searches or late_org_count or any(isinstance(o, Exception) for o in counted):
             search_cache.mark_degraded()
 
         if counts_only:
