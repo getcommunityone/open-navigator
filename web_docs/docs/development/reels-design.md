@@ -137,6 +137,9 @@ a reload or a shared link gives the same clips and the same label.
 - **The last clip** is followed by "That's all N clips", with Prev and Clear.
 - **One count:** the button, the bar, the card's "N of M" and the Topic map come from the same rows, so they show the same
   number. `tests/test_api_reels_choice_5589.py` checks theme, place, state and meeting.
+- **A state here is a choice, not the reader's town.** The header, its search and Home's link keep the reader's own town, and
+  a town picked in the header is saved without changing this address (`stateIsAFilter` in `utils/headerPlace.ts`). An older
+  address with a town in it (`?state=AL&city=Tuscaloosa`) opens the tabs, not the state.
 - A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
 
 ### Search reels

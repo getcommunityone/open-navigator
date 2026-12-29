@@ -21,12 +21,16 @@ const VALID: Record<ReelChoice['kind'], (v: string) => boolean> = {
 }
 const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
 
-/** The choice in the address. Only one is on: with two in a hand-made link, the first of `KINDS`, and the label says which. */
+/**
+ * The choice in the address. Only one is on: with two in a hand-made link, the first of `KINDS`, and the label says which.
+ * `?state=AL&city=…` is no choice: it is how a town picked in the header was written on this page before #5589.
+ */
 export function readChoice(params: URLSearchParams): ReelChoice | null {
   for (const kind of KINDS) {
     const value = params.get(kind)?.trim() ?? ''
     if (VALID[kind](value)) return { kind, value }
   }
+    if (kind === 'state' && params.has('city')) continue
   return null
 }
 

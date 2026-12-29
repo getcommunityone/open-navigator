@@ -91,7 +91,8 @@ export default function ReelsPage() {
   const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
 
   // Each list keeps the clip the reader was on while the page is open, so leaving a choice returns to it.
-  const listKey = choice ? choiceKey(choice) : followingTab ? 'following' : 'national'
+  // Another town picked in the header is another list.
+  const listKey = choice ? choiceKey(choice) : followingTab ? `following:${own.towns.map((t) => t.id)}` : 'national'
   const [places, setPlaces] = useState<Record<string, ListPlace>>({})
   const place = places[listKey] ?? LIST_START
   const keep = (next: Partial<ListPlace>, key = listKey) => setPlaces((all) => ({ ...all, [key]: { ...(all[key] ?? LIST_START), ...next } }))

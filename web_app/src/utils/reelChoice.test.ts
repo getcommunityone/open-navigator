@@ -16,7 +16,11 @@ describe('the choice in the address (#5589)', () => {
     for (const old of ['', 'tab=following', 'map=topics', 'reel=d1']) expect(read(old)).toBeNull()
   })
   it('ignores a value the API would refuse', () => {
-    for (const bad of ['state=al', 'state=Alabama', 'meeting=0', 'meeting=x', 'q=a', `q=${'x'.repeat(81)}`, 'theme=', 'place=']) expect(read(bad)).toBeNull()
+    for (const bad of ['state=al', 'state=Alabama', 'meeting=0', 'meeting=x', 'meeting=2147483648', 'q=a', `q=${'x'.repeat(81)}`, 'theme=', 'place=']) expect(read(bad)).toBeNull()
+  })
+  it('is not a town picked in the header, as this page’s address had it before', () => {
+    expect(read('tab=following&state=AL&city=Tuscaloosa')).toBeNull()
+    expect(read('theme=Parks&state=AL&city=Tuscaloosa')).toEqual({ kind: 'theme', value: 'Parks' })
   })
   it('names what is on: a place and a meeting by their own clips, never by their id', () => {
     const first = { place: 'Testville, AL', date: '2026-01-02' }
