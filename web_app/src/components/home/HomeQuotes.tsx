@@ -1,23 +1,19 @@
-// Home's "What people say at meetings" row (#5492): a few things public speakers said at public meetings, in their own
-// words. The API picks them: for each topic, one speaker for and one against on the same question, so the row never shows
-// one side alone. A card says which side in the question's own words, never names the speaker, and its link opens our own
-// meeting page at that second.
-import type { ReactNode } from 'react'
+// Home's "What people say at meetings" (#5492, #5532): things public speakers said at public meetings, in their own words.
+// The API picks them: for each topic, one speaker for and one against on the same question. One card is one topic with both
+// of its speakers, so neither side is ever on screen, or cut off, alone. A row says which side in the question's own
+// words, never names the speaker, and opens our own meeting page at that second.
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Play } from 'lucide-react'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
 import { meetingPageHref } from '../../lib/meetingHref'
 import { playLabel, quoteDate } from '../stance/quoteCardUtils'
-import { WatchReelsLink } from '../reels/ReelsStrip'
 
-/** The row isn't filtered by the reader's town, and says so (scope label rule). */
-export const QUOTES_SCOPE = 'From meetings we’ve read · National'
+/** Who speaks, and that the quotes aren't filtered by the reader's town (scope label rule). */
+export const QUOTES_SCOPE = 'Public speakers, in their own words · National'
 
 /** How the quotes are picked, in plain words, where the reader sees it. */
-export const QUOTES_NOTE = 'For each topic, one speaker for and one against, sorted by AI. Speakers aren’t named. Captions can mishear, so check the recording.'
-
-/** Who spoke. The row quotes public speakers only, and never by name. */
-export const SPEAKER_WORDS = 'A public speaker'
+export const QUOTES_NOTE = 'For each topic, one speaker for and one against, sorted by AI. Speakers aren’t named, and a picture is from the meeting, not of the speaker. Captions can mishear, so check the recording.'
 
 /** "Cullman, AL", or the place alone when the record has no state. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -25,74 +21,103 @@ export function quotePlace(q: Pick<HomeQuote, 'jurisdiction_name' | 'state_code'
   return q.state_code ? `${q.jurisdiction_name}, ${q.state_code}` : q.jurisdiction_name
 }
 
-function QuoteCard({ q }: { q: HomeQuote }) {
+/** The quotes by question, in the API's order. A question with one side only is left out: the row never shows one side. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function quotePairs(quotes: readonly HomeQuote[]): HomeQuote[][] {
+  const by = new Map<string, HomeQuote[]>()
+  for (const q of quotes) by.set(q.proposition_slug, [...(by.get(q.proposition_slug) ?? []), q])
+  return [...by.values()].filter((qs) => new Set(qs.map((q) => q.side)).size === 2)
+}
+
+const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`
+
+function QuoteRow({ q }: { q: HomeQuote }) {
   const where = [quotePlace(q), quoteDate(q.meeting_date)].filter(Boolean).join(' · ')
   const href = meetingPageHref({ videoId: q.video_id, startSeconds: q.start_seconds })
-  const hear = playLabel(q.start_seconds)
-  return (
-    <li className="flex w-[280px] shrink-0 snap-start" data-testid="home-quote">
-      <figure className="m-0 flex w-full flex-col rounded-2xl border border-stone-200 bg-stone-50 p-4">
-        <p className="m-0 text-xs font-bold text-teal-800">{q.topic_name}</p>
+  const body = (
+    <>
+      {href && (
+        // The meeting's own picture. The dark ground shows while it loads, or when YouTube has none.
+        <span className="relative block h-[60px] w-[80px] flex-none overflow-hidden rounded-lg bg-[#134e4a]" aria-hidden="true">
+          <img src={still(q.video_id)} alt="" width={80} height={60} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <span className="absolute inset-0 grid place-items-center">
+            <span className="grid h-7 w-7 place-items-center rounded-full border border-white bg-black/60 text-white"><Play size={13} fill="currentColor" /></span>
+          </span>
+        </span>
+      )}
+      <span className="block min-w-0 flex-1">
         {/* The same plain chip for both sides: which side it is, in the question's own words. */}
-        <p className="m-0 mt-1" data-testid="home-quote-side">
-          <span className="inline-block rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs font-semibold text-stone-800">{q.side_label}</span>
-        </p>
-        <blockquote className="m-0 mt-2 font-display text-[17px] font-semibold leading-snug text-stone-900">“{q.quote}”</blockquote>
-        <figcaption className="mt-auto pt-3">
-          <span className="block text-sm font-bold text-stone-900">{SPEAKER_WORDS}</span>
-          <span className="block text-xs text-stone-600">{where}</span>
-          {href && (
-            <Link
-              to={href}
-              data-testid="home-quote-hear"
-              aria-label={`${hear}: ${SPEAKER_WORDS}, ${q.side_label}, ${where}`}
-              className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-teal-800 underline underline-offset-4 hover:text-teal-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              <span aria-hidden="true">▶</span>
-              {hear}
-            </Link>
-          )}
-        </figcaption>
-      </figure>
+        <span className="inline-block rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs font-semibold text-stone-800" data-testid="home-quote-side">{q.side_label}</span>
+        <q className="mt-1 block font-display text-base font-semibold leading-snug text-stone-900 before:content-['“'] after:content-['”']">{q.quote}</q>
+        <span className="mt-1 block text-xs font-semibold text-stone-600">{where}</span>
+        {href && <span className="sr-only">. {playLabel(q.start_seconds)}</span>}
+      </span>
+    </>
+  )
+  const box = 'flex items-start gap-3 rounded-xl p-2'
+  return (
+    <li data-testid="home-quote">
+      {href ? (
+        <Link
+          to={href}
+          data-testid="home-quote-hear"
+          className={`${box} text-inherit no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700`}
+        >
+          {body}
+        </Link>
+      ) : (
+        <div className={box}>{body}</div>
+      )}
     </li>
   )
 }
 
-const BOX = 'mx-auto max-w-[1240px] px-4 pt-4 min-[900px]:px-6'
+const BOX = 'mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4'
+/** Three across on a computer, two on a tablet, one on a phone. Below 900 px the third topic is left out: the feed starts sooner. */
+const GRID = 'mt-3 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))] min-[900px]:mt-4 min-[900px]:gap-4'
+const LATER = 'max-[899px]:hidden'
+/** How many topics are drawn at the most. */
+const TOPICS = 3
 
 /**
- * The row's drawing. Pure, so it is tested without a request. While the quotes load, the row holds its room so the page
- * under it doesn't jump; once loaded with no quote (or a failed load) nothing is drawn. `reels` is the link to Reels
- * beside the heading (#5498): below 480 px it is on a line of its own under the heading.
+ * The drawing. Pure, so it is tested without a request. While the quotes load it holds its room so the page under it doesn't
+ * jump; once loaded with no pair (or a failed load) nothing is drawn.
  */
-export function HomeQuotesView({ quotes, pending = false, reels = null }: { quotes: HomeQuote[]; pending?: boolean; reels?: ReactNode }) {
+export function HomeQuotesView({ quotes, pending = false }: { quotes: HomeQuote[]; pending?: boolean }) {
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
-        {/* Taller below 480 px, where the link to Reels has a line of its own under the heading. */}
-        <div className="h-[468px] rounded-2xl border border-stone-200 bg-white min-[480px]:h-[416px] min-[900px]:h-[400px]" />
+        <div className="h-[72px] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa]" />
+        <div className={GRID}>
+          {Array.from({ length: TOPICS }, (_, i) => (
+            <div key={i} className={`h-[250px] rounded-2xl border border-stone-200 bg-white ${i > 1 ? LATER : ''}`} />
+          ))}
+        </div>
       </div>
     )
   }
-  if (quotes.length === 0) return null
+  const pairs = quotePairs(quotes).slice(0, TOPICS)
+  if (pairs.length === 0) return null
   return (
-    <section className={BOX} aria-labelledby="home-quotes-h" data-testid="home-quotes">
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-4">
-          <div className="min-w-0">
-            <p className="m-0 text-xs font-semibold text-stone-600">{QUOTES_SCOPE}</p>
-            <h2 id="home-quotes-h" className="font-display text-xl font-bold text-stone-900">What people say at meetings</h2>
-          </div>
-          {/* Below 480 px the link has a line of its own whatever its label says, so a count that arrives after the
-              quotes can't move the cards. Pulled in a little, so the 44 px target doesn't take its full height. */}
-          {reels && <div className="-my-1 ml-auto flex justify-end max-[479px]:basis-full">{reels}</div>}
+    <section id="quotes" className={`${BOX} scroll-mt-[var(--site-header-h,104px)]`} aria-labelledby="home-quotes-h" data-testid="home-quotes">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2.5 min-[900px]:px-6 min-[900px]:py-3">
+        <span className="h-6 font-display text-5xl font-black leading-none text-[#115e59]" aria-hidden="true">“</span>
+        <div className="min-w-0">
+          <h2 id="home-quotes-h" className="font-display text-xl font-bold leading-tight text-[#115e59] min-[900px]:text-2xl">What people say at meetings</h2>
+          <p className="m-0 text-sm font-semibold text-[#115e59]">{QUOTES_SCOPE}</p>
         </div>
-        {/* The padding keeps a link's focus ring inside the scrolling box, which would cut it off. */}
-        <ul className="-mx-1 mt-1 flex list-none snap-x snap-proximity scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain p-1 pb-2 [scrollbar-width:thin]" aria-label="Quotes from public meetings">
-          {quotes.map((q) => <QuoteCard key={q.meeting_reading_side_id} q={q} />)}
-        </ul>
-        <p className="m-0 mt-1 text-xs text-stone-600">{QUOTES_NOTE}</p>
       </div>
+      <ul className={GRID} aria-label="Topics">
+        {pairs.map((qs, i) => (
+          <li key={qs[0]!.proposition_slug} className={`rounded-2xl border border-stone-200 bg-white p-2 pt-3 ${i > 1 ? LATER : ''}`} data-testid="home-quote-topic">
+            <h3 className="px-2 text-sm font-bold text-teal-800">{qs[0]!.topic_name}</h3>
+            <ul className="mt-1 list-none space-y-1 p-0">
+              {qs.map((q) => <QuoteRow key={q.meeting_reading_side_id} q={q} />)}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 mt-2 text-xs text-stone-600">{QUOTES_NOTE}</p>
     </section>
   )
 }
@@ -107,5 +132,5 @@ export const quotesQuery = {
 
 export default function HomeQuotes() {
   const { data, isPending } = useQuery(quotesQuery)
-  return <HomeQuotesView quotes={data?.items ?? []} pending={isPending} reels={<WatchReelsLink />} />
+  return <HomeQuotesView quotes={data?.items ?? []} pending={isPending} />
 }

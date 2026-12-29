@@ -56,6 +56,31 @@ export function townLabel(place: Partial<LocationData> | null | undefined): stri
   return [(place?.city ?? '').trim() || (place?.county ?? '').trim(), place?.state].filter(Boolean).join(', ')
 }
 
+/**
+ * The record id of the account's town, remembered in this browser (#5524). The account holds the town's name only, and a
+ * name can fit two towns of one state. It is the same id the browser's saved place holds: nothing new about the person.
+ */
+const ACCOUNT_TOWN_ID_KEY = 'account_town_id'
+const townKey = (state: string, name: string) => `${state} ${name}`.trim().toLowerCase()
+
+export function rememberAccountTownId(state: string, name: string, id: string): void {
+  try {
+    localStorage.setItem(ACCOUNT_TOWN_ID_KEY, JSON.stringify([townKey(state, name), id]))
+  } catch {
+    /* storage refused: the town still opens by its name */
+  }
+}
+
+/** The remembered id, for that name only: an account whose town has changed since has none. */
+export function accountTownId(state: string, name: string): string | undefined {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(ACCOUNT_TOWN_ID_KEY) ?? 'null')
+    return Array.isArray(kept) && kept[0] === townKey(state, name) && typeof kept[1] === 'string' ? kept[1] : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export type TownStep = 'none' | 'keep' | 'ask'
 
 /**

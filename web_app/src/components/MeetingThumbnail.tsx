@@ -45,6 +45,9 @@ interface MeetingThumbnailProps {
   kind?: ThumbnailKind
   /** Card theme colour (any CSS colour). Darkened for white-text contrast. */
   accent?: string
+  /** The still fills its positioned parent, which writes its own words and play button over it (a feed card, #5532): the
+   *  cover then has no words of its own, and the still is decoration. */
+  fill?: boolean
 }
 
 const KIND_ICON: Record<ThumbnailKind, { icon: LucideIcon; label: string }> = {
@@ -78,12 +81,14 @@ function ThumbnailCover({
   date,
   kind,
   accent,
+  bare,
 }: {
   unavailable: boolean
   place: string
   date: string
   kind: ThumbnailKind
   accent: string
+  bare: boolean
 }) {
   const { icon: Icon, label: kindLabel } = KIND_ICON[kind]
   return (
@@ -106,12 +111,12 @@ function ThumbnailCover({
         className="pointer-events-none absolute -bottom-[18%] -right-[6%] h-[85%] w-auto text-white/[0.09]"
       />
       {unavailable && (
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white/90 ring-1 ring-inset ring-white/20">
+        <span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 font-semibold text-white/90 ring-1 ring-inset ring-white/20 ${bare ? 'text-xs' : 'text-[10px]'}`}>
           <VideoOff aria-hidden className="h-3 w-3" />
           No video preview
         </span>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-end gap-2.5 p-2.5 sm:p-3">
+      <div className={bare ? 'hidden' : 'absolute inset-x-0 bottom-0 flex items-end gap-2.5 p-2.5 sm:p-3'}>
         <span
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 ring-1 ring-inset ring-white/25 sm:h-10 sm:w-10"
           title={kindLabel}
@@ -140,6 +145,7 @@ export default function MeetingThumbnail({
   date,
   kind = 'meeting',
   accent = DEFAULT_ACCENT,
+  fill = false,
 }: MeetingThumbnailProps) {
   const candidates = useMemo(() => youtubeThumbnailCandidates(videoId), [videoId])
   const [walk, setWalk] = useState<ThumbnailState & { id?: string | null }>({
@@ -156,7 +162,7 @@ export default function MeetingThumbnail({
   const { loaded } = walk
 
   return (
-    <div className={`group/thumb relative aspect-video w-full overflow-hidden bg-[#0f2b2b] ${className}`}>
+    <div className={`group/thumb overflow-hidden bg-[#0f2b2b] ${fill ? 'absolute inset-0' : 'relative aspect-video w-full'} ${className}`}>
       {(!loaded || exhausted) && (
         <ThumbnailCover
           unavailable={exhausted}
@@ -164,6 +170,7 @@ export default function MeetingThumbnail({
           date={formatThumbnailDate(date)}
           kind={kind}
           accent={accent}
+          bare={fill}
         />
       )}
 
@@ -171,7 +178,7 @@ export default function MeetingThumbnail({
         <img
           key={candidates[walk.idx]}
           src={candidates[walk.idx]}
-          alt={alt || 'Meeting video'}
+          alt={fill ? '' : alt || 'Meeting video'}
           loading="lazy"
           decoding="async"
           draggable={false}
@@ -186,7 +193,7 @@ export default function MeetingThumbnail({
       )}
 
       {/* Decorative play affordance over a real still only; the parent handles the click. */}
-      {loaded && !exhausted && (
+      {loaded && !exhausted && !fill && (
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/thumb:bg-black/15"
