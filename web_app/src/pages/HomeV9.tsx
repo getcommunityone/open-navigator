@@ -26,10 +26,11 @@ import NeutralLineNote from '../components/NeutralLineNote'
 import HomeHero, { heroSearchPlace, homeTown, weeklyPlaceId } from '../components/home/HomeHero'
 import HomeFeed from '../components/feed/HomeFeed'
 import HomeQuotes from '../components/home/HomeQuotes'
-import HomeTalking, { TALKING_HREF_SHORT, talkingTopics } from '../components/home/HomeTalking'
+import HomeTalking, { talkingTopics } from '../components/home/HomeTalking'
 import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
+import { SAY_PATH } from '../components/say/sayWords'
 import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
@@ -172,8 +173,8 @@ export default function HomeV9() {
   // An old link to a section that is a page of its own now.
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
-  // The short Home has no quotes: an old link to them opens the page or the view that does.
-  if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={TALKING_HREF_SHORT} replace />
+  // The short Home has no quotes: an old link to them opens the page that has them all (#5567).
+  if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={SAY_PATH} replace />
 
   return (
     <div className="v9 font-body" style={{ background: '#fafaf9', minHeight: '100vh', color: INK }}>

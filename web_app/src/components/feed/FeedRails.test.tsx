@@ -18,7 +18,6 @@ import type { MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
 import type { ReaderFollows } from './useReaderFollows'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
-import { TALKING_HREF } from '../home/HomeTalking'
 import { FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 
 const nobody: ReaderFollows = { signedIn: false, follows: [], pending: false, failed: false }
@@ -79,7 +78,7 @@ describe('the shortcuts beside the feed (#5566)', () => {
 
   it('lists each part of the site once, by the names the site gives them, and the officials are the town’s own', () => {
     expect(links(draw(<Shortcuts townId="testville_0100001" />))).toEqual([
-      ['What people say', TALKING_HREF],
+      ['What people say', '/what-people-say'],
       ['Reels', '/reels'],
       // A button: it opens the calculator over the page.
       ['Where your taxes go', null],

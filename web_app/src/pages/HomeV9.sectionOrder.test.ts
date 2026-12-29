@@ -25,8 +25,8 @@ describe('Home with no town known', () => {
     for (const part of ['<HomeFeed', '<HomeQuotes', '<HomeTiles', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
   })
 
-  it('sends an old link to its quotes to where they are now', () => {
-    expect(src).toContain("if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={TALKING_HREF_SHORT} replace />")
+  it('sends an old link to its quotes to the page that has them all', () => {
+    expect(src).toContain("if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={SAY_PATH} replace />")
   })
 })
 

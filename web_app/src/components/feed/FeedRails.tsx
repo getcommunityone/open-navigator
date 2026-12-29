@@ -13,9 +13,9 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 import { townPath } from '../../utils/townPaths'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
 import FollowTargetButton from '../FollowTargetButton'
-import { TALKING_HREF } from '../home/HomeTalking'
 import MoneyGameModal from '../MoneyGameModal'
 import { townHref } from '../place/MyTownsRow'
+import { SAY_PATH } from '../say/sayWords'
 import InlineSkeleton from '../loading/InlineSkeleton'
 import type { ReaderFollows } from './useReaderFollows'
 
@@ -79,7 +79,7 @@ export function Shortcuts({ townId }: { townId?: string }) {
     <section className={card} aria-labelledby="feed-shortcuts-h" data-testid="home-shortcuts">
       <h2 id="feed-shortcuts-h" className={heading}>Explore</h2>
       <ul className="m-0 mt-1 list-none p-0">
-        <li>{TALKING_HREF.startsWith('#') ? <a href={TALKING_HREF} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</a> : <Link to={TALKING_HREF} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</Link>}</li>
+        <li><Link to={SAY_PATH} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</Link></li>
         <li><Link to="/reels" className={shortcut}>{line(<Clapperboard size={18} />, 'Reels')}</Link></li>
         <li><button type="button" className={shortcut} onClick={() => setTaxes(true)}>{line(<Landmark size={18} />, PLAIN_NAMES.taxes)}</button></li>
         <li><Link to={DATA_EXPLORER_ENTRY} className={shortcut}>{line(<MapIcon size={18} />, 'Maps')}</Link></li>
