@@ -96,7 +96,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
             }
         ],
-        "total": 9, "topic": None, "place": None, "limit": 12, "offset": 0,
+        "total": 9, "topic": None, "place": None, "matched_scope": None, "limit": 12, "offset": 0,
     }  # fmt: skip
 
 
@@ -205,3 +205,109 @@ def test_an_empty_or_long_place_is_rejected(monkeypatch, place) -> None:
     conn = _Conn()
     assert _get(monkeypatch, conn, place=place).status_code == 422
     assert conn.calls == []
+
+
+@pytest.mark.parametrize(
+    ("param", "geoid", "col"),
+    [
+        ("block", "011250101001002", "block_geoid"),
+        ("block_group", "011250101001", "block_group_geoid"),
+        ("tract", "01125010100", "tract_geoid"),
+    ],
+)
+def test_census_geo_filters_exclude_private_homes_and_bind_geoid(monkeypatch, param, geoid, col) -> None:
+    conn = _Conn([_row()], total=3)
+    body = _get(monkeypatch, conn, **{param: geoid, "limit": 5}).json()
+    (count_sql, count_params), (sql, params) = conn.calls
+    for q in (count_sql, sql):
+        assert "EXISTS (SELECT 1 FROM meeting_place_tract mpt" in q
+        assert "NOT mpt.is_private_home" in q
+        assert f"mpt.{col} = $1::text" in q
+        assert geoid not in q
+        assert SAFE in q
+    assert count_params == (geoid,) and params == (geoid, 5, 0)
+    assert body["matched_scope"] == param and body["total"] == 3
+
+
+def test_block_fallback_widens_through_block_group_tract_and_place(monkeypatch) -> None:
+    class _StepConn(_Conn):
+        def __init__(self, counts_by_param: dict[str, int]) -> None:
+            super().__init__([_row()], total=0)
+            self.counts_by_param = counts_by_param
+
+        async def fetchval(self, sql, *params):
+            self.calls.append((sql, params))
+            return self.counts_by_param.get(params[0], 0)
+
+    # Empty on block and block_group, matches on tract.
+    conn = _StepConn({"01125010100": 2})
+    body = _get(monkeypatch, conn, block="011250101001002", place="testville_0100000", fallback=True).json()
+    assert body["matched_scope"] == "tract" and body["total"] == 2
+    assert [p for _, p in conn.calls] == [
+        ("011250101001002",),
+        ("011250101001",),
+        ("01125010100",),
+        ("01125010100", 12, 0),
+    ]
+
+    # Empty on every Census level, falls back to place (town).
+    conn2 = _StepConn({"testville_0100000": 7})
+    body2 = _get(monkeypatch, conn2, block="011250101001002", place="testville_0100000", fallback=True).json()
+    assert body2["matched_scope"] == "place" and body2["total"] == 7
+    assert [p for _, p in conn2.calls] == [
+        ("011250101001002",),
+        ("011250101001",),
+        ("01125010100",),
+        ("testville_0100000",),
+        ("testville_0100000", 12, 0),
+    ]
+
+    # Empty everywhere -> empty list and matched_scope is None.
+    conn3 = _StepConn({})
+    body3 = _get(monkeypatch, conn3, block="011250101001002", fallback=True).json()
+    assert (body3["items"], body3["total"], body3["matched_scope"]) == ([], 0, None)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"block": "12345"},
+        {"block": "01125010100100x"},
+        {"block_group": "01125010100"},
+        {"tract": "011250101001"},
+        {"block": "011250101001002", "tract": "01125010100"},
+        {"block_group": "011250101001", "tract": "01125010100"},
+    ],
+)
+def test_invalid_or_conflicting_census_geo_params_are_rejected(monkeypatch, params) -> None:
+    conn = _Conn()
+    assert _get(monkeypatch, conn, **params).status_code == 422
+    assert conn.calls == []
+
+
+def test_census_geoids_are_never_placed_on_trace_spans(monkeypatch) -> None:
+    recorded: list[tuple[str, Any]] = []
+
+    class _Span:
+        def set_attribute(self, key: str, value: Any) -> None:
+            recorded.append((key, value))
+
+        def record_exception(self, exc: Exception) -> None:
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    class _Tracer:
+        def start_as_current_span(self, _name: str):
+            return _Span()
+
+    monkeypatch.setattr(reels, "tracer", _Tracer())
+    conn = _Conn([_row()], total=1)
+    r = _get(monkeypatch, conn, block="011250101001002")
+    assert r.status_code == 200
+    assert all("011250101001002" not in str(v) for _, v in recorded)
+    assert ("reels.geo_scope", "block") in recorded
