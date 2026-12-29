@@ -12,10 +12,12 @@ certain, or more ours, than the record is. These rules fix them (#4569).
 
 ## The decision comes first
 
-The order, on every screen size (#5365):
+The order, on every screen size (#5365, #5569):
 
-1. Outcome, headline, place, date and the Watch button.
-2. The decision, or "What was discussed", in one block. It is the only place the decision text shows: a takeaway that
+1. The top both record pages share ([The top of a decision's and a meeting's page](./record-page-top.md)): the meeting's
+   picture, the headline, the town, the meeting, the outcome with its vote and the Watch button, then Save, Share and
+   Follow.
+2. The decision, or "What was discussed", in one block, then the words spoken when we may quote them, and the source. It is the only place the decision text shows: a takeaway that
    repeats it word for word is left out (`withoutDecisionText`; 42 of 12,840 records on 2026-12-25).
 3. The notes: the agenda and minutes, the AI note, and the "For information and research only" line, always as visible
    text.
@@ -23,7 +25,8 @@ The order, on every screen size (#5365):
 
 On a phone (390x844) the outcome, the headline, the Watch button and the start of the decision show without scrolling,
 above the phone menu and the action bar. A headline over 110 characters is set smaller on a phone to keep that true
-(`headlinePhoneSize`).
+(`titleSize` in `RecordTop.tsx`; on 29 December 2026 the start of the decision showed on 14 of 14 decisions picked by
+chance).
 
 **Why this changed.** Until 2026-12-25 the AI notice was the first block under the header (#4569), so every AI section
 below it read as an AI summary. On a phone that left the decision itself below the first screen, under three notes and
@@ -36,6 +39,9 @@ The Watch button names a time, "Watch from 40:20", only when we are sure where t
 video starts there. Otherwise it says "Watch the full recording" and starts at the beginning (#5367). The owner's rule is
 never to play irrelevant things, so a wrong time is worse than none. "Check the recording" and the full player under
 "Watch & verify" use the same moment. The video plays inside the page, on a phone too.
+
+When `findItemStart` finds nothing, the start `decision_clip` gives is used, but only when the item's own words are heard
+there (`itemMoment`, #5569, 29 December 2026). See the page above for why the clip is checked first.
 
 `findItemStart` (`web_app/src/lib/transcriptMatch.ts`) reads the timed transcript the page already loads. It gives a time
 only when the item's words are heard close together, no other part of the meeting fits nearly as well, an item opens or the
@@ -67,8 +73,11 @@ transcript and can contain mistakes. "Report a mistake" stays beside it (see [Re
 
 ## The outcome chip says what it is
 
-The chip in the header always reads `Outcome: <outcome>`, for example "Outcome: Approved". When no outcome was
-recorded it reads "Outcome: not recorded" in the grey style. It is never left out (`outcomeChipLabel`).
+The top of the page always gives the record's own word, for example "Approved", with its vote beside it when one was
+counted. A screen reader hears "Outcome: Approved". When no outcome was recorded it reads "Outcome: not recorded". It is
+never left out (`DecisionResult` in `components/record/RecordResult.tsx`, #5569). The colour repeats the word and is the
+one the cards and Reels use, so "Not approved" is never green. The vote section further down gives the same word, never one
+worked out from the counts ([The vote further down](./record-page-top.md)).
 
 ## An item that was only discussed is not called a decision
 

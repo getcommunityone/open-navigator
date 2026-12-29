@@ -108,3 +108,15 @@ describe('saved decisions', () => {
     expect(lib.decisionIdFromUrl(undefined)).toBeNull()
   })
 })
+
+describe('a saved meeting (#5569)', () => {
+  it('sits in the same list as the decisions, and each row opens its own page', async () => {
+    const lib = await open(storage())
+    expect(lib.meetingEntryId('/meetings/82196?t=30#summary')).toBe('meetings/82196')
+    lib.toggleSaved(entry('abc'))
+    lib.toggleSaved(entry(lib.meetingEntryId('/meetings/82196')))
+    expect(lib.listSaved().map((d) => lib.savedPath(d))).toEqual(['/meetings/82196', '/decisions/abc'])
+    expect(lib.savedPath({ id: 'meetings/video/abcdefghijk' })).toBe('/meetings/video/abcdefghijk')
+    expect(lib.isSaved('meetings/82196')).toBe(true)
+  })
+})
