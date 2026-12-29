@@ -1,5 +1,4 @@
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeftIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import MeetingPlayer from '../components/MeetingPlayer'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import ReportMistake from '../components/ReportMistake'
@@ -12,6 +11,14 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import api from '../lib/api'
 import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 import PageSkeleton from '../components/loading/PageSkeleton'
+import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingVideoContext'
+import RecordSource from '../components/record/RecordSource'
+import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
+import RecordTrail from '../components/record/RecordTrail'
+import { dayBeside, meetingName } from '../components/record/recordText'
+import { expandStateName } from '../utils/formatters'
+import { meetingEntryId } from '../lib/savedDecisions'
+import { townPath } from '../utils/townPaths'
 
 /**
  * GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none.
@@ -22,6 +29,13 @@ import PageSkeleton from '../components/loading/PageSkeleton'
 export interface MeetingByVideoLookup extends HeadlineFields {
   video_id: string
   event_meeting_id?: number | null
+  /** What a meeting list holds on a recording nobody has read yet (#5569): the same title, day and town as its card. */
+  title?: string | null
+  meeting_date?: string | null
+  jurisdiction_name?: string | null
+  state_code?: string | null
+  jurisdiction_id?: string | null
+  jurisdiction_place_name?: string | null
 }
 
 /** The recording's meeting page, or null when it has none (a 404 is "none", not an error). */
@@ -66,7 +80,6 @@ export default function MeetingByVideo() {
   const { videoId = '' } = useParams<{ videoId: string }>()
   const [sp] = useSearchParams()
   const { search, hash } = useLocation()
-  const navigate = useNavigate()
   const startAt = parseTimestamp(sp.get('t'))
   const { data: page, isLoading: pageLoading } = useQuery({
     queryKey: ['meeting-by-video', videoId],
@@ -85,9 +98,16 @@ export default function MeetingByVideo() {
   })
   // #2602: a recording with no meeting page still shows the light AI summary we hold, labelled (never invented).
   const light = page ? pickHeadline(false, page) : null
-  const title = op?.title || light?.title || 'Meeting recording'
+  const title = op?.title || light?.title || page?.title || 'Meeting recording'
   useDocumentTitle(title)
-  const caption = [op?.body_name, op?.meeting_date].filter(Boolean).join(' · ')
+  const caption = op?.body_name || op?.meeting_date ? meetingName(op.body_name, op.meeting_date) : ''
+  // Under an AI headline the recording's own title says which meeting it was; a title that gives no day has it beside it.
+  const own = [title !== page?.title && page?.title, dayBeside(page?.title ?? '', page?.meeting_date)].filter(Boolean).join(', ')
+  const meeting = caption || (op ? '' : own)
+  const town = op?.jurisdiction_name ? op : page
+  const place = [town?.jurisdiction_name, expandStateName(town?.state_code)].filter(Boolean).join(', ')
+  const townName = op?.jurisdiction_name || page?.jurisdiction_place_name
+  const pagePath = `/meetings/video/${encodeURIComponent(videoId)}`
 
   useScrollToHash(!isLoading && !pageLoading && !redirectTo)
   if (redirectTo) return <Navigate to={redirectTo} replace />
@@ -100,20 +120,29 @@ export default function MeetingByVideo() {
   }
 
   return (
-    <div className="min-h-screen page-bg py-8">
+    <MeetingVideoProvider videoId={YT_ID.test(videoId) ? videoId : null} caption={caption || title} startAt={startAt}>
+    <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8">
       <div className="mx-auto max-w-4xl px-4">
-        <button type="button" onClick={() => navigate(-1)} className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
-          <ArrowLeftIcon className="h-4 w-4" />
-          Back
-        </button>
-        <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
-          <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-[#1d6b5f]">
-            <BuildingLibraryIcon className="h-4 w-4" />
-            Meeting
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
-          {caption && <p className="mt-2 text-sm text-gray-600">{caption}</p>}
-        </div>
+        <RecordTrail
+          items={[
+            { label: 'Home', to: '/' },
+            ...(town?.jurisdiction_id && townName ? [{ label: townName, to: townPath(town.jurisdiction_id) }] : []),
+            { label: 'This meeting' },
+          ]}
+        />
+        {/* The same top as a meeting we have read (#5569). We hold no decisions for this one, so it shows no result. */}
+        <RecordTop
+          key={videoId}
+          title={title}
+          town={{ label: place, id: town?.jurisdiction_id, name: townName, stateCode: town?.state_code }}
+          meeting={meeting ? { label: meeting, to: null } : null}
+          videoId={videoId}
+          watch={<WatchRecordingLink className={WATCH_CLASS} />}
+          save={{ id: meetingEntryId(pagePath), headline: title, place, date: op?.meeting_date ?? page?.meeting_date ?? null }}
+          path={pagePath}
+        >
+          <RecordSource of={meeting || title} />
+        </RecordTop>
         <div className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="meeting-video">
           <h2 className="mb-4 text-lg font-bold text-gray-900">Watch the meeting</h2>
           <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} />
@@ -144,5 +173,6 @@ export default function MeetingByVideo() {
         )}
       </div>
     </div>
+    </MeetingVideoProvider>
   )
 }

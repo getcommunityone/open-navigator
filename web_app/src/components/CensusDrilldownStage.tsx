@@ -8,6 +8,7 @@ import { feature, mesh } from 'topojson-client'
 import {
   CENSUS_CHORO_FILL_TRANSITION,
   bubbleFillFromT,
+  BUBBLE_RADII,
   bubbleRadiusPx,
   colorFromT,
   metricToDisplayT,
@@ -20,6 +21,18 @@ const H = 610
 const ALBERS = geoAlbersUsa().scale(1300).translate([W / 2, H / 2])
 const path = geoPath() // for pre-projected topojson
 const projectedPath = geoPath().projection(ALBERS) // for raw lng/lat geometries
+
+/** The middle of a drawn area in longitude and latitude, for the street view. Null where the projection has no answer. */
+export function featureLngLat(f: GeoJSON.Feature): { lng: number; lat: number } | null {
+  try {
+    const c = path.centroid(f as never)
+    if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null
+    const inv = ALBERS.invert?.([c[0], c[1]])
+    return inv && Number.isFinite(inv[0]) && Number.isFinite(inv[1]) ? { lng: inv[0], lat: inv[1] } : null
+  } catch {
+    return null
+  }
+}
 
 export type DrilldownView = 'nation' | 'state' | 'county' | 'place' | 'zip'
 
@@ -50,6 +63,8 @@ interface StageProps {
   stateDisplayById: Record<string, number | null>
   /** Display value keyed by 5-digit county GEOID. */
   countyDisplayByGeoid: Record<string, number | null>
+  /** Names that tell apart two counties sharing one ("Richmond city", "Richmond County"). Else the outline's own name. */
+  countyNameById?: Record<string, string>
   /** Display value keyed by 5-digit ZCTA. Empty when metrics not yet ingested — layer falls back to neutral fill. */
   zctaDisplayByZcta?: Record<string, number | null>
   /** Display value keyed by 7-digit place GEOID. */
@@ -212,6 +227,7 @@ export default function CensusDrilldownStage({
   selectedZcta = null,
   stateDisplayById,
   countyDisplayByGeoid,
+  countyNameById = {},
   zctaDisplayByZcta = {},
   placeDisplayByGeoid = {},
   placeIdsInCounty = null,
@@ -552,6 +568,8 @@ export default function CensusDrilldownStage({
     // through every gap, washing out the per-feature fills. Force white so
     // the layer above reads with maximum contrast.
     if (view === 'zip' || view === 'place') return '#ffffff'
+    // With a state open, the key is about its counties. The states round it are plain, so their colour can't be read off it.
+    if (view === 'state' || view === 'county') return '#f1f0ee'
     if (viz === 'bubble') return 'rgba(248,250,252,0.94)'
     const v = stateDisplayById[sid]
     const t = metricToDisplayT(v, stateChoroExtent.min, stateChoroExtent.max, scale)
@@ -695,7 +713,7 @@ export default function CensusDrilldownStage({
           <g className="counties-layer">
             {countiesInState.map((f) => {
               const gid = geoid5(f.id as string | number)
-              const name = (f.properties as { name?: string })?.name ?? gid
+              const name = countyNameById[gid] ?? (f.properties as { name?: string })?.name ?? gid
               const isPinned = gid === pinnedCountyGeoid
               const d = path(f as never) ?? ''
               const rank = countyRankByGeoid?.[gid] ?? null
@@ -707,18 +725,7 @@ export default function CensusDrilldownStage({
                   d={d}
                   onClick={(e) => {
                     e.stopPropagation()
-                    let lngLat: { lng: number; lat: number } | null = null
-                    try {
-                      const c = path.centroid(f as never)
-                      if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
-                        const inv = ALBERS.invert?.([c[0], c[1]])
-                        if (inv && Number.isFinite(inv[0]) && Number.isFinite(inv[1])) {
-                          lngLat = { lng: inv[0], lat: inv[1] }
-                        }
-                      }
-                    } catch {
-                      // fall through: caller handles null
-                    }
+                    const lngLat = featureLngLat(f as never)
                     const drill = () => onPickCounty({ geoid: gid, name, value, rank, lngLat, feature: f })
                     if (previewOrDrill({ kind: 'county', id: gid, name, value, rank }, drill)) return
                     drill()
@@ -1136,7 +1143,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = projectedPath.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, placeBubbleExtent.min, placeBubbleExtent.max, scale, 2, 12) / zoomK
+                  const r = bubbleRadiusPx(v, placeBubbleExtent.min, placeBubbleExtent.max, scale, ...BUBBLE_RADII.place) / zoomK
                   const t =
                     metricToDisplayT(v, placeBubbleExtent.min, placeBubbleExtent.max, scale) ?? 0
                   return (
@@ -1159,7 +1166,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = projectedPath.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale, 2, 12) / zoomK
+                  const r = bubbleRadiusPx(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale, ...BUBBLE_RADII.zip) / zoomK
                   const t =
                     metricToDisplayT(v, zctaBubbleExtent.min, zctaBubbleExtent.max, scale) ?? 0
                   return (
@@ -1181,7 +1188,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = path.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, countyBubbleExtent.min, countyBubbleExtent.max, scale, 2, 14) / zoomK
+                  const r = bubbleRadiusPx(v, countyBubbleExtent.min, countyBubbleExtent.max, scale, ...BUBBLE_RADII.county) / zoomK
                   const t =
                     metricToDisplayT(v, countyBubbleExtent.min, countyBubbleExtent.max, scale) ?? 0
                   return (
@@ -1202,7 +1209,7 @@ export default function CensusDrilldownStage({
                   if (v == null) return null
                   const c = path.centroid(f as never)
                   if (!c || !Number.isFinite(c[0])) return null
-                  const r = bubbleRadiusPx(v, stateBubbleExtent.min, stateBubbleExtent.max, scale, 4, 20) / zoomK
+                  const r = bubbleRadiusPx(v, stateBubbleExtent.min, stateBubbleExtent.max, scale, ...BUBBLE_RADII.nation) / zoomK
                   const t = metricToDisplayT(v, stateBubbleExtent.min, stateBubbleExtent.max, scale) ?? 0
                   return (
                     <circle

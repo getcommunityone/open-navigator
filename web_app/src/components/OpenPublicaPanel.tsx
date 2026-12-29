@@ -37,14 +37,14 @@ export default function OpenPublicaPanel({
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold text-gray-900">Also from Open Publica</h2>
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link to={openPublicaMeetingPath(data.meeting_id)} className="text-teal-700 hover:underline">
+          <Link to={openPublicaMeetingPath(data.meeting_id)} className="inline-flex min-h-[44px] items-center text-teal-700 hover:underline sm:min-h-0">
             Their meeting page here
           </Link>
           <a
             href={data.openpublica_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-teal-700 hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-1 text-teal-700 hover:underline sm:min-h-0"
           >
             openpublica.com
             <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
@@ -56,7 +56,7 @@ export default function OpenPublicaPanel({
           <button
             type="button"
             onClick={() => setOpenSummary((v) => !v)}
-            className="text-sm font-medium text-gray-700 hover:text-gray-900"
+            className="min-h-[44px] text-sm font-medium text-gray-700 hover:text-gray-900 sm:min-h-0"
             aria-expanded={openSummary}
           >
             {openSummary ? '▾' : '▸'} AI summary by Open Publica
@@ -78,7 +78,7 @@ export default function OpenPublicaPanel({
             <button
               type="button"
               onClick={() => setShowTranscript(true)}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+              className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
             >
               Show Open Publica’s transcript
             </button>

@@ -35,4 +35,12 @@ describe('plain decision titles (#5093)', () => {
     expect(plainDecisionTitle('Accept Donation for Linden Avenue Crosswalk Project', 'The committee accepted a donation for a crosswalk project on Linden Avenue.')).toBe('Donation for Linden Avenue Crosswalk Project')
     expect(plainDecisionTitle('Authorize Acquisition of Land for Bowen Forest Park Expansion', 'The committee approved the acquisition of land for park expansion and forest conservation.')).toBe('Acquisition of land for Bowen Forest Park Expansion')
   })
+  it('never leaves a title half in capitals', () => {
+    // "Underway" is in no sentence of the record, so nothing says whether it is a name: the title stays as recorded.
+    expect(plainDecisionTitle('Skate Park Repairs Underway', 'Staff said repairs at the skate park have started.')).toBe('Skate Park Repairs Underway')
+    expect(plainDecisionTitle('Medical Office Development', 'The board approved a medical office building.')).toBe('Medical Office Development')
+    expect(plainDecisionTitle('Medical Office Expansion', 'The board approved the expansion of a medical office.')).toBe('Medical office expansion')
+    // A name the sentence writes in capitals stays one.
+    expect(plainDecisionTitle('Park Repairs on Testville Green', 'The council approved park repairs on the Testville Green.')).toBe('Park repairs on Testville Green')
+  })
 })

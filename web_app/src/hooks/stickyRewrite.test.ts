@@ -20,6 +20,9 @@ describe('stickyRewrite (#2426)', () => {
     expect(stickyRewrite({ pathname: '/browse-topics', search: sp('state=AL&city=Tuscaloosa'), saved, seenAt: 1, pickedAt: 2 })).toBeNull()
     expect(stickyRewrite({ pathname: '/', search: sp('story=jobs'), saved, seenAt: 1, pickedAt: 2 })).toBeNull()
   })
+  it('leaves the state Reels plays, reached with Back after another town was picked (#5589)', () => {
+    expect(stickyRewrite({ pathname: '/reels', search: sp('state=GA'), saved, seenAt: 1, pickedAt: 2 })).toBeNull()
+  })
   it('does nothing with no pick or no saved place', () => {
     expect(stickyRewrite({ pathname: '/', search: sp('state=GA'), saved, seenAt: 1, pickedAt: 0 })).toBeNull()
     expect(stickyRewrite({ pathname: '/', search: sp('state=GA'), saved: null, seenAt: 1, pickedAt: 2 })).toBeNull()

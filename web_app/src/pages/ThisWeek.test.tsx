@@ -164,6 +164,8 @@ describe('This week page (#3514)', () => {
     // Read after the following week has passed, the section has no dates left to name (release review 2026-12-18).
     expect(html).toMatch(/Coming up( 30 November – 6 December 2026)?</)
     expect(html).toContain('No agenda posted yet.')
+    // A phone has no right column (#5552).
+    expect(html).not.toContain('right column')
     expect(html).toContain(`/this-week/${SHERBORN}/2026-11-09`)
     expect(html).not.toContain('Meetings held')
   })

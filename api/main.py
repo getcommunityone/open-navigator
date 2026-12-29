@@ -201,6 +201,10 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/homeless-resources/shelter-points",
         "/api/homeless-resources/shelter-states",
         "/api/search/special-district-functions",
+        # #5492: Home's quotes, the same for every visitor until the next publish. Exact: nothing else under the prefix.
+        "/api/meeting-quotes/home",
+        # #5567: one topic's quotes, nationally or for a state; also the same for every visitor.
+        "/api/meeting-quotes",
     ),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
@@ -596,6 +600,18 @@ app.include_router(decisions_routes.router, prefix="/api")
 from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
+# Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import reels as reels_routes
+
+app.include_router(reels_routes.router, prefix="/api")
+# The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
+from api.routes import reel_map as reel_map_routes
+
+app.include_router(reel_map_routes.router, prefix="/api")
+# Quotes for Home's "What people say at meetings" row (#5492).
+from api.routes import meeting_quotes as meeting_quotes_routes
+
+app.include_router(meeting_quotes_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
@@ -723,6 +739,7 @@ from api.routes import place_public_safety as place_public_safety_routes  # a to
 from api.routes import place_decisions as place_decisions_routes  # decided items on a place page (#3354)
 from api.routes import internet_archive_meetings as internet_archive_meetings_routes  # archive.org meetings (#4889)
 from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
+from api.routes import next_meetings as next_meetings_routes  # the next meetings beside Home's feed (#5566)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -759,6 +776,9 @@ app.include_router(legislative_districts_routes.router, prefix="/api")
 from api.routes import near_home as near_home_routes
 
 app.include_router(near_home_routes.router, prefix="/api")
+from api.routes import places_tract as places_tract_routes
+
+app.include_router(places_tract_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
@@ -819,6 +839,7 @@ app.include_router(place_public_safety_routes.router, prefix="/api")  # #4225
 app.include_router(place_decisions_routes.router, prefix="/api")  # #3354
 app.include_router(internet_archive_meetings_routes.router, prefix="/api")  # #4889
 app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
+app.include_router(next_meetings_routes.router, prefix="/api")  # #5566
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

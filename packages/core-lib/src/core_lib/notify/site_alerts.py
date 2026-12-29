@@ -24,6 +24,7 @@ from core_lib.notify.topic_alerts import (
     match,
     topic_name,
 )
+from core_lib.privacy.served import Officials
 
 #: The alerts page lists this many, soonest first.
 MAX_SITE_ITEMS = 100
@@ -84,16 +85,19 @@ class SiteAlerts:
         return sum(a.is_new for a in self.alerts)
 
 
-async def site_alerts(api: Any, serving: Any, *, user_id: int, today: date) -> SiteAlerts:
+async def site_alerts(
+    api: Any, serving: Any, *, user_id: int, today: date, officials: Officials | None = None
+) -> SiteAlerts:
     """Record this reader's new matches, then list every one still to come, soonest first. An item the serving database
-    no longer holds as confirmed is left out, and so isn't counted as new."""
+    no longer holds as confirmed is left out, and so isn't counted as new. ``officials``: who keeps a full name in a
+    title, so a page view doesn't read the whole list again."""
     follows = await api.fetchrow(FOLLOWS_SQL, user_id)
     out = SiteAlerts(follows_topic=follows["topic"], follows_place=follows["place"])
     if not (out.follows_topic and out.follows_place):
         return out
     await match(api, serving, today=today, only_user=user_id, record=True, wants_sql=WANTS_SITE_SQL)
     rows = await api.fetch(LIST_SQL, user_id, today)
-    details = await load_details(serving, (r["topic_upcoming_id"] for r in rows))
+    details = await load_details(serving, (r["topic_upcoming_id"] for r in rows), officials)
     names = await load_names(serving, (r["topic_slug"] for r in rows))
     for r in rows:
         detail = details.get(r["topic_upcoming_id"])

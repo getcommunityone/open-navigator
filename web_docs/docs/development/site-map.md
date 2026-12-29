@@ -174,12 +174,12 @@ Local news, government and community.
   - ✅ Follow this community
   - ✅ Save this place *(added)*
 - 🟡 **Front page**
-  - ✅ Top stories: the week's top decisions, with pills for earlier weeks (#4396)
-  - ✅ Latest local news: the newest three headlines, beside the top stories, when we hold some (#4219)
+  - ✅ Just decided: the town's two newest decisions, each with a sentence on what was decided (#5542). A county keeps Top stories, with pills for earlier weeks (#4396)
+  - ✅ Latest local news: the newest three headlines, under what is coming up, when we hold some (#4219)
   - ✅ Latest meetings
   - ⬜ Around T-Town
   - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
-  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page shows the weekly edition's few
+  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page lists meetings and events together, by date (#5542)
   - ✅ Where your taxes go: on the home page today
   - ✅ Related data stories: on the town's front page, each opened on the town's state and city
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
@@ -280,6 +280,8 @@ Search and browse the records.
   - ✅ Location level
   - ✅ Advanced filters
   - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
+  - ✅ Starts on the topic and place of the page it was opened from (#5252)
+  - ✅ Finds public help and upcoming events ([how](./search-help-and-events.md), #5252)
 - ✅ **Browse**
   - ✅ All topics `/browse-topics`, reached from Data stories (#4588)
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
@@ -334,7 +336,7 @@ Search and browse the records.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Result types** | Any mix of 15 types, with Select all and Clear | ✅ |
+| **Result types** | Any mix of 17 types, with Select all and Clear | ✅ |
 | **State** | All 50 states and DC | ✅ |
 | **City and board or council** | Boards listed once a place is chosen | ✅ |
 | **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
@@ -413,26 +415,25 @@ On every page, and the front door.
     - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
-  - ✅ Your Town: opens /your-town
-  - ✅ Data Stories: opens /stories
-  - ✅ Search: opens /search
-  - ✅ Register/Login or profile
+  - ✅ Home, Reels, My Town and Maps: tabs, or a bar at the bottom of a phone
+  - ✅ Search box, with a type list *(added)*
+  - ✅ Sign in / Register, or profile
+  - ✅ Saved decisions *(added)*
   - ✅ Row of topics under the header *(added)*
-  - ✅ Phone menu *(added)*
-  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
-- ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find your town: a ZIP, or a city or county (#4306)
-  - ✅ What's happening in your town *(added)*: for a reader with a saved town
-  - ✅ Three doors: Your Town, Data Stories, Search
-  - ✅ Data stories
-    - ✅ Topic map: nation, state, county *(added)*
-    - ✅ Numbers card *(added)*: Coming up, Votes, State bills, Ballot measures, News, Data center sites
-    - ✅ Meeting pop-up *(added)*: Summary, Transcript, Watch video
-    - ✅ Nonprofit grants for the topic *(added)*
-  - ✅ From the meetings: latest, disputed, worth a closer look
-  - ✅ Where your taxes go banner
-  - ✅ Government spending *(added)*
-  - ✅ How we know *(added)*: links to How it works and the sources
+- ✅ **Home** `/`: a picture card with the question, or the reader's feed when they are signed in with a town (#5532)
+  - ✅ Search: a town, ZIP, topic or decision (#5484)
+  - ✅ The town's weekly email
+  - ✅ What people say at meetings *(added)*: one speaker for and one against, by topic (#5492). Its heading opens the page below (#5567)
+  - ✅ Three tiles: Reels, Maps, Weekly email
+  - ✅ Meetings: My town, or National (with decisions, latest, disputed, minutes compared)
+  - ✅ A strip of Reels in the list
+  - ✅ My Town, topics to follow, Where your taxes go and Government spending, beside the list
+  - ✅ How it works, and the sources
+- ✅ **What people are talking about** `/what-people-say` *(added)*: one topic and one state, from Home, the footer and the account menu (#5567)
+  - ✅ Counts of speakers, meetings and local governments
+  - ✅ What people bring up, and the companies they name: data centers only
+  - ✅ Which side speakers took, meeting by meeting
+  - ✅ Quotes, both sides, each at its moment in the recording
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works
@@ -462,7 +463,7 @@ Account, newsletters and alerts.
 - ✅ **My account**
   - ✅ Personal information
   - ✅ My locations
-  - 🟡 Saved content: saved places, and meetings pinned in Explore community data
+  - 🟡 Saved content: saved places, and meetings pinned in Maps (the map explorer)
   - ✅ Followed topics
   - ✅ Followed places, leaders, charities and tags *(added)*
   - ✅ Claim your own profile *(added)*: from a person's page
@@ -484,7 +485,7 @@ Account, newsletters and alerts.
   - ✅ Alert delivery: in the weekly email, or daily
   - 🟡 Text alerts *(added)*: built; appears once texting is switched on
   - ✅ Unsubscribe without signing in `/unsubscribe` *(added)*
-- ✅ **Explore community data**
+- ✅ **Maps** (the map explorer)
 - ✅ **Chat and contact** `/chat`
 - ✅ **Documentation** *(added)*
 - ✅ **Account settings** `/settings`
@@ -499,13 +500,16 @@ Account, newsletters and alerts.
 |---|---|---|
 | **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ |
 
-### Explore community data
+### Maps (the map explorer)
 
-Census maps and comparisons.
+Census maps and comparisons, and maps of what local governments talked about. It was named "Explore community
+data" until the Maps tab began to open it
+([#5510](https://github.com/getcommunityone/open-navigator/issues/5510)).
 
 - ✅ **Map view** `/data-explorer/map/us/2024/median_household_income`
   - ✅ Address search *(added)*
   - ✅ Pinned meetings *(added)*
+  - ✅ The places in order beside the map: states, counties, cities and towns, ZIP codes (#5538) *(added)*
 - ✅ **Analysis** `/data-explorer/matrix`
   - ✅ Where things stand *(added)*
   - ✅ What changed *(added)*
@@ -514,13 +518,13 @@ Census maps and comparisons.
   - ✅ Go further *(added)*
 - ✅ **Scorecard** `/data-explorer/scorecard`
 
-#### Filters in Explore community data
+#### Filters in Maps (the map explorer)
 
-**Explore community data**
+**Maps** (the map explorer)
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Map** | Measure (22), year, filled map or bubbles, color scale, actual value or % change or % vs. nation, ZIP outlines | ✅ |
+| **Map** | Measure (22), state, county, year; under More map options: the figure, its change or how it compares with the U.S., filled map or bubbles, color spread; ZIP outlines | ✅ |
 | **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ |
 | **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ |
 
@@ -532,7 +536,7 @@ Explain, earn trust and invite people in.
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
 - ✅ **How to use Data stories** `/how-it-works/data-stories` (#4239)
-- ✅ **How to use Your town** `/how-it-works/your-town`
+- ✅ **How to use My Town** `/how-it-works/your-town`
 - ✅ **How to search public records** `/how-it-works/search`
 - ✅ **Where our information comes from** `/how-it-works/sources`
 - ✅ **How we count and classify decisions** `/how-it-works/counting`, and behind the ⓘ beside each claim
@@ -708,7 +712,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 | `/opensource` | Open source and contributing | Move to the docs in agile-navigator |
 | `/design-lab` | Design experiments | ✅ Retired; opens the home page |
 | `/nonprofits-hf` | Second nonprofit list | ✅ Opens Nonprofits |
-| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open Explore community data |
+| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open Maps (the map explorer) |
 | `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
 | `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
 | `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |

@@ -78,6 +78,10 @@ export function outlineLine(status: string | null | undefined, method: string, d
   const built = status === 'operating'
   const far = typeof distanceM === 'number' && Number.isFinite(distanceM) ? Math.round(distanceM) : null
   if (method === 'contains_point') return built ? 'The building at this point' : 'The building on this spot today'
+  if (method === 'nearest') {
+    if (far == null) return built ? 'Nearest mapped building to the reported point' : 'Nearest mapped building today'
+    return built ? `Nearest mapped building, ${far} m from the reported point` : `Nearest mapped building today, ${far} m away`
+  }
   if (far == null) return built ? 'Nearest large building to the reported point' : 'Nearest large building today'
   return built ? `Nearest large building, ${far} m from the reported point` : `Nearest large building today, ${far} m away`
 }
@@ -98,5 +102,16 @@ export function buildingFactLines(squareFeet: number | null | undefined, heightM
 }
 
 export const OUTLINE_CREDIT = 'Outline: USA Structures, Oak Ridge National Laboratory and FEMA (CC BY 4.0)'
+export const OSM_OUTLINE_CREDIT = 'Outline: © OpenStreetMap contributors (ODbL)'
+export const STREET_OUTLINES_CREDIT =
+  'Outlines: USA Structures, Oak Ridge National Laboratory and FEMA (CC BY 4.0); © OpenStreetMap contributors (ODbL)'
+
+/** Credit line matching the served building outline's attribution/license (#2642). */
+export function outlineCreditLine(attribution?: string | null, license?: string | null): string {
+  if ((attribution ?? '').toLowerCase().includes('openstreetmap') || (license ?? '').trim().toUpperCase() === 'ODBL') {
+    return OSM_OUTLINE_CREDIT
+  }
+  return OUTLINE_CREDIT
+}
 
 export type SiteFacts = Pick<MapSite, 'county' | 'statusAsOf' | 'capacityMwPlanned' | 'capacityMwOperational' | 'sourceCount' | 'coordinatePrecision'>

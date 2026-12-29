@@ -76,6 +76,8 @@ export const TAB_NOUNS: Record<string, readonly [string, string]> = {
   grant_opportunities: ['grant opportunity', 'grant opportunities'],
   news: ['news story', 'news stories'],
   newsletters: ['newsletter', 'newsletters'],
+  public_help: ['place to get help', 'places to get help'],
+  events: ['upcoming event', 'upcoming events'],
   jurisdictions: ['place', 'places'],
 }
 
@@ -102,6 +104,37 @@ export function totalLabel(total: number, uncounted: boolean, noun: readonly [st
  */
 export function defaultTab(availableTabKeys: readonly string[], counts: Record<string, number | null | undefined>): string {
   return availableTabKeys.find((k) => (counts[k] ?? 0) > 0) ?? availableTabKeys[0] ?? ''
+}
+
+export interface OpenView {
+  /** The kind whose list opens; '' when there is none to open yet. */
+  tab: string
+  /** Every kind together, a few of each. */
+  all: boolean
+  /** The kind was picked and its list opens now, before the other kinds are counted. */
+  early: boolean
+}
+
+/**
+ * What a search opens (#5568): the kind the reader picked, or every kind together.
+ *
+ * A picked kind (the header's list, a link with `tab=` or `type=`) opens straight away. Its own list is quick and brings
+ * its own total; counting all the other kinds can take seconds, and nobody who asked for towns should wait for them.
+ * `countsCurrent` is false until the counts of these very words are in, so the last search's counts never decide.
+ */
+export function openView({ requested, selectedTypes, shownKeys, counts, countsCurrent }: {
+  requested: string
+  selectedTypes: readonly string[]
+  shownKeys: readonly string[]
+  counts: Record<string, number | null | undefined>
+  countsCurrent: boolean
+}): OpenView {
+  if (shownKeys.includes(requested)) return { tab: requested, all: false, early: false }
+  if (!countsCurrent && selectedTypes.includes(requested) && !ALWAYS_SHOWN.has(requested)) {
+    return { tab: requested, all: false, early: true }
+  }
+  const searched = shownKeys.filter((k) => !ALWAYS_SHOWN.has(k))
+  return { tab: defaultTab(shownKeys, counts), all: searched.length > 1, early: false }
 }
 
 export type ResultListState = 'unserved' | 'timed_out' | 'empty' | 'results'
@@ -161,6 +194,8 @@ export function sortOptionsForTab(tab: string): SortOption[] {
       { value: 'date_asc', label: 'Oldest first' },
     )
   }
+  // Events are all still to come, so the only date order that helps is the next one first (#5252).
+  if (tab === 'events') options.push({ value: 'date_asc', label: 'Soonest first' })
   if (tab === 'decisions') {
     options.push(
       { value: 'theme', label: 'Theme (A–Z)' },

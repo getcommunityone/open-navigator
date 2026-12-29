@@ -121,8 +121,11 @@ with `pass_summary=` containing `channels_checked`, `new_videos`,
 ## The daily pass
 
 `packages/scrapers/systemd/youtube-new-videos.timer` runs one pass a day at 2:15 a.m. Central, after YouTube's allowance
-resets: new videos on every known channel, then their captions, meetings first. It lists no history and ends after 3
-hours. Without it, listings go stale and the "Cities 100,000+" count falls, because that count covers only the last 30 days.
+resets: new videos on every known channel, then their captions (meetings first), and then the remaining window up to 22
+hours (`--pass-hours 22`, ending ~12:15 a.m. Central, 2 hours ahead of the next day's pass) working through the
+uncaptioned YouTube backlog best-first (#5460). It lists no older video history (`--history-api-budget 0`), so backfilling
+captions spends **zero** extra YouTube Data API quota. Without the daily new-video sweep, listings go stale and the
+"Cities 100,000+" count falls, because that count covers only the last 30 days.
 
 - **Cost:** one unit per channel, plus one for each channel with new videos: at most about 8,600 units for 4,295
   channels (2026-12-23). On that date the four configured keys were two distinct ones, so the allowance is 20,000 units

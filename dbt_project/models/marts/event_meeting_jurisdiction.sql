@@ -7,7 +7,8 @@
         ],
         on_schema_change='fail',
         tags=['marts', 'civic', 'meetings', 'jurisdictions'],
-        contract={'enforced': true}
+        contract={'enforced': true},
+        post_hook=["{{ guard_no_shrink() }}"]
     )
 }}
 
@@ -17,19 +18,22 @@ public.event_meeting_jurisdiction — exact meeting <-> jurisdiction lookup (#11
 WHY: event_meeting and event_decision are protected_after_drop, append-only tables with no
 jurisdiction_id or geoid column, so GET /api/decision/map could not link a decision pin to
 /jurisdiction/{geoid}/meetings. This small additive mart attaches each event_meeting to its
-jurisdiction using exact source keys only (NO name matching).
+jurisdiction using exact source keys only (never a name lookup).
 
 PRECEDENCE (verified 0 disagreements between doc and recorded_meeting on dev 2026-12-19):
   1. event_meeting_document   — document already linked to event_meeting_id with a valid jurisdiction_id
   2. int_recorded_meeting     — source-placed / corrected recording matched by video_id (honors #4669)
   3. event_youtube_with_jurisdiction — YouTube recording matched by video_id
+  4. civic_event                — the event's own jurisdiction_id (c1_event_id and video_id), kept only when its
+                                  state, name and kind agree with the meeting and the body that met doesn't belong
+                                  to another government (#5470). The AI reading's own id is not used.
 
 GRAIN: one row per event_meeting_id that matches a row in jurisdictions via an exact key.
 PK   : event_meeting_id (integer, FK -> event_meeting, enforced).
 FK   : jurisdiction_id (text, FK -> jurisdictions, enforced).
 
 SOURCE : event_meeting, event_meeting_document, int_recorded_meeting,
-         event_youtube_with_jurisdiction, jurisdictions.
+         event_youtube_with_jurisdiction, civic_event, jurisdictions.
 TARGET : public.event_meeting_jurisdiction (served via publish_public_serving).
 */
 
@@ -68,20 +72,37 @@ yt_j as (
     order by y.video_id, y.jurisdiction_id
 ),
 
+-- The government civic_event itself holds for the recording (#5470), for meetings the three sources above miss.
+civic_j as (
+    select
+        m.event_meeting_id,
+        j.jurisdiction_id
+    from {{ ref('event_meeting') }} m
+    join {{ source('civic_core', 'civic_event') }} e
+      on e.id = m.c1_event_id
+     and position(m.video_id in e.video_url) > 0
+    join {{ ref('jurisdictions') }} j
+      on j.jurisdiction_id = e.jurisdiction_id
+    where {{ civic_event_government_agrees('m', 'j') }}
+      and not {{ civic_event_body_conflicts('m', 'j') }}
+),
+
 resolved as (
     select
         m.event_meeting_id,
-        coalesce(dj.jurisdiction_id, rj.jurisdiction_id, yj.jurisdiction_id) as jurisdiction_id,
+        coalesce(dj.jurisdiction_id, rj.jurisdiction_id, yj.jurisdiction_id, cj.jurisdiction_id) as jurisdiction_id,
         case
             when dj.jurisdiction_id is not null then 'event_meeting_document'
             when rj.jurisdiction_id is not null then 'int_recorded_meeting'
             when yj.jurisdiction_id is not null then 'event_youtube_with_jurisdiction'
+            when cj.jurisdiction_id is not null then 'civic_event'
         end as source
     from {{ ref('event_meeting') }} m
     left join doc_j dj on dj.event_meeting_id = m.event_meeting_id
     left join rm_j rj on rj.video_id = m.video_id
     left join yt_j yj on yj.video_id = m.video_id
-    where coalesce(dj.jurisdiction_id, rj.jurisdiction_id, yj.jurisdiction_id) is not null
+    left join civic_j cj on cj.event_meeting_id = m.event_meeting_id
+    where coalesce(dj.jurisdiction_id, rj.jurisdiction_id, yj.jurisdiction_id, cj.jurisdiction_id) is not null
 )
 
 select

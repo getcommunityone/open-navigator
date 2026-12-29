@@ -145,6 +145,21 @@ async def _fetch_overlap(zcta: str) -> list[Any] | None:
             return None
 
 
+async def zip_place_ids(zip_code: str) -> list[str]:
+    """The places, counties and school districts ``/lookup/zip`` names for a ZIP, largest share first (#5568).
+
+    A search for a ZIP lists these, so the search and the lookup can't name different places. Empty when we don't
+    know the ZIP.
+    """
+    rows = [r for r in await _fetch_overlap(zip_code) or [] if r["name"]]
+    body = resolve_zip(zip_code, rows)
+    ids: list[str] = []
+    for layer in ("place", "county", "school_district"):
+        ids += [r["jurisdiction_id"] for r in body["resolved"] if r["layer"] == layer]
+        ids += [c["jurisdiction_id"] for q in body["questions"] if q["layer"] == layer for c in q["choices"]]
+    return list(dict.fromkeys(ids))
+
+
 async def _fetch_district_counts(county_ids: list[str]) -> list[SpecialDistrictCount]:
     """Per-county district counts; empty when ``special_districts`` isn't published here."""
     if not county_ids:

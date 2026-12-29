@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from api.auth import require_auth
 from api.models import User
+from api.privacy_redaction import current_officials_snapshot, ensure_officials
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/me/alerts", tags=["alerts"])
@@ -80,10 +81,17 @@ async def get_alerts(response: Response, current_user: User = Depends(require_au
     response.headers["Cache-Control"] = NO_STORE
     with tracer.start_as_current_span("site-alerts.get") as span:
         try:
+            await ensure_officials()  # the list this API already holds, not one read per page view
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 # The readers' tables and the served ones are in the same database here.
-                found = await site_alerts(conn, conn, user_id=current_user.user_id, today=reader_today())
+                found = await site_alerts(
+                    conn,
+                    conn,
+                    user_id=current_user.user_id,
+                    today=reader_today(),
+                    officials=current_officials_snapshot(),
+                )
         except (asyncpg.PostgresError, OSError, ValueError) as exc:
             raise _unavailable(exc) from None
         span.set_attribute("site_alerts.total", len(found.alerts))

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeftIcon, ChevronRightIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
-import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
+import MakeMyTown from '../../components/place/MakeMyTown'
+import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
+import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
-import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
 import type { StoryPictureName } from '../../utils/storyPictures'
 
 function sectionFallbackHero(pathname: string): StoryPictureName {
@@ -31,12 +32,13 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { sameTabPath, townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
- * the newspaper masthead on the town's own photo with its credit (#4326), the tabs, then Get Our Town Weekly and Save.
+ * the newspaper masthead on the town's own photo with its credit (#4326), one line offering the weekly email with Make this
+ * my town and Save beside it (#5542), then the tabs.
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
@@ -135,18 +137,20 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           <Name className="place-banner__name">{place.name}</Name>
           <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
-          {/* #5342: one consistent first-screen subscribe action on Home, National and town pages. */}
-          <Link
-            to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
-            data-testid="town-masthead-follow"
-            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#115e59]"
-          >
-            <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> {FOLLOW_UPDATES_LABEL}
-          </Link>
+          {/* On a phone the line under the photo and the first story say it (#5542). */}
+          <p className="mt-1 text-sm font-medium text-white max-sm:hidden" data-testid="town-masthead-value">
+            What {place.name}&apos;s public meetings decided, and what&apos;s coming up.
+          </p>
         </div>
       </PlacePhotoHeader>
+      {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save stays:
+          it is a bookmark, not a subscription. */}
+      <WeeklyStrip place={place}>
+        <MakeMyTown place={place} />
+        <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
+      </WeeklyStrip>
 
-      <nav aria-label={`${place.name} sections`} className="relative mt-3 flex items-center border-y-2 border-gray-900" data-testid="town-tabs">
+      <nav aria-label={`${place.name} sections`} className="relative mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3" data-testid="town-tabs">
         {edges.left && (
           <button
             type="button"
@@ -190,14 +194,6 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           </button>
         )}
       </nav>
-
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
-        {/* One subscribe action (release review 2026-12-18, #5342): Follow is offered in the masthead button above and
-            topic alerts are linked inside the box it opens. Save stays: it is a bookmark, not a subscription. */}
-        <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
-          <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
-        </div>
-      </div>
     </div>
   )
 }
@@ -246,6 +242,7 @@ export default function TownLayout() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
+        <MyTownsRow hrefOf={(town) => sameTabPath(pathname, town)} />
         {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />
@@ -279,7 +276,7 @@ export default function TownLayout() {
         {place.data && (
           <>
             <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} fallbackPicture={sectionFallbackHero(pathname)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} events={(events.data?.total ?? 0) > 0} news={(news.data?.total ?? 0) > 0} schools={(schools.data ?? 0) > 0} publicSafety={(publicSafety.data ?? 0) > 0} />
-            <div className="pt-6">
+            <div className="pt-4 sm:pt-6">
               {/* Its own boundary, so the masthead and tabs stay while a tab's code loads. */}
               <LazyRouteBoundary key={pathname} name="This section">
                 <Outlet context={place.data} />

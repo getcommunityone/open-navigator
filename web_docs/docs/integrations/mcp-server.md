@@ -27,8 +27,8 @@ The server has 21 read-only tools, and its meeting tools match the Open Publica 
 - **Read documents:** a range of pages of an agenda or minutes PDF.
 - **Get help:** places near you for shelter, food, health care and more, with 211 and 988 (`find_help`); and what
   your local government is doing about a topic, with the next meeting and who decides (`local_issue`).
-- **Use a public service:** the official portal, steps and fees for 311 or boat registration where you live
-  (`get_service`).
+- **Use a public service:** the official page for 311, boat registration, permits, trash, business licenses, short-term rentals,
+  property tax or the local code where you live, with steps and fees where we have read them (`get_service`).
 - **Get directions:** a Google Maps directions link to a meeting place, shelter, clinic or site, from a name and address
   or from coordinates (`get_directions`). It uses Google's public Maps URL format: free, no key, and it opens in the
   browser or the phone's Maps app. No starting point is sent, so the person's location never reaches us. Help results

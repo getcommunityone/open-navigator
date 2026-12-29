@@ -133,10 +133,16 @@ def test_not_published_is_unavailable_never_zero(monkeypatch):
 
 
 def test_without_titles_the_list_still_loads(monkeypatch):
-    conn = _Conn(rows=[{**ROW, "title": None}], total=1, missing="topic_meeting_lean")
+    conn = _Conn(rows=[{**ROW, "title": None}], total=1, missing="topic_transcript_link")
     d = _get(monkeypatch, conn).json()
     assert d["available"] is True and d["total"] == 1 and d["items"][0]["title"] is None
     assert any(c[0] == tcm.LIST_NO_TITLE_SQL for c in conn.calls)
+
+
+def test_a_private_name_in_a_title_is_shortened(monkeypatch):
+    row = {**ROW, "title": "Public hearing: Mr. Johnathan Pemberton of 4127 Elmwood Street"}
+    title = _get(monkeypatch, _Conn(rows=[row], total=1)).json()["items"][0]["title"]
+    assert "Pemberton" not in title and "4127" not in title
 
 
 def test_limit_is_capped(monkeypatch):

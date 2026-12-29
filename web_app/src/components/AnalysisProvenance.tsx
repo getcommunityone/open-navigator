@@ -60,7 +60,7 @@ export default function AnalysisProvenance({ provenance }: { provenance?: Proven
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="text-gray-500 underline decoration-dotted underline-offset-2 hover:text-gray-500"
+        className="min-h-[44px] text-gray-500 underline decoration-dotted underline-offset-2 hover:text-gray-500 sm:min-h-0"
       >
         AI-assisted summary · {open ? 'hide details' : 'details'}
       </button>

@@ -69,7 +69,7 @@ def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response
 
 def _row(**kw) -> dict:
     base = {
-        "event_decision_id": "101", "headline": "Approve the rezoning", "jurisdiction_name": "Testville",
+        "event_decision_id": "101", "headline": "Approve the rezoning", "decision_statement": None, "jurisdiction_name": "Testville",
         "state_code": "ZZ", "state": "Testland", "meeting_date": "2026-03-03",
         "speakers_for": 5, "speakers_against": 2, "speakers_question": 1, "speakers_neutral": 0, "speakers_total": 8,
     }

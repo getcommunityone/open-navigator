@@ -9,9 +9,10 @@ meeting, and ``topic_meeting_year`` aggregates it, so ``total`` here is that num
 * A city scope is not served: the city count comes from other sources (``topic_place_meeting``, the data center
   mentions), so a list could not promise to add up to it. The tile stays plain there.
 
-Each row is the meeting's place and date, newest first, with its title where ``topic_meeting_lean`` holds one. Nothing
-is estimated: a missing title is null. Until ``topic_meeting`` is published the route answers ``available: false`` and
-no rows, never a stand-in total. A count of meetings is a size, not a trend (CLAUDE.md, Trends Are Shares).
+Each row is the meeting's place and date, newest first, with its title where ``topic_transcript_link`` holds one
+(``meeting_title_sql``, #5585). Nothing is estimated: a missing title is null. Until ``topic_meeting`` is published the
+route answers ``available: false`` and no rows, never a stand-in total. A count of meetings is a size, not a trend
+(CLAUDE.md, Trends Are Shares).
 """
 
 from __future__ import annotations
@@ -24,9 +25,10 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import RESOLVE_SQL, TOPIC_ALIASES
-from api.routes.topic_reading_meetings import ReadingMeeting, to_item
+from api.routes.topic_reading_meetings import ReadingMeeting, meeting_title_sql, to_item
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -38,18 +40,13 @@ _WHERE = "m.topic_id = $1 AND m.state_code IS NOT NULL AND ($2::text IS NULL OR 
 COUNT_SQL = f"SELECT count(*)::int FROM topic_meeting m WHERE {_WHERE}"
 # $3 limit, $4 offset.
 LIST_SQL = f"""
-    SELECT m.video_id, t.title, m.meeting_date, m.jurisdiction_name, m.state_code
+    SELECT m.video_id, {meeting_title_sql("m.video_id")} AS title, m.meeting_date, m.jurisdiction_name, m.state_code
     FROM topic_meeting m
-    LEFT JOIN LATERAL (
-        SELECT l.event_title AS title FROM topic_meeting_lean l
-        WHERE l.video_id = m.video_id AND l.topic_id = m.topic_id AND l.event_title IS NOT NULL
-        ORDER BY l.event_title LIMIT 1
-    ) t ON TRUE
     WHERE {_WHERE}
     ORDER BY m.meeting_date DESC, m.video_id
     LIMIT $3 OFFSET $4
 """
-# The same list without titles, for a serving copy without topic_meeting_lean.
+# The same list without titles, for a serving copy without topic_transcript_link.
 LIST_NO_TITLE_SQL = f"""
     SELECT m.video_id, NULL::text AS title, m.meeting_date, m.jurisdiction_name, m.state_code
     FROM topic_meeting m
@@ -73,9 +70,9 @@ async def _rows(conn: Any, params: list[Any]) -> list[Any]:
     try:
         return list(await conn.fetch(LIST_SQL, *params))
     except asyncpg.exceptions.UndefinedTableError as e:
-        if "topic_meeting_lean" not in str(e):
+        if "topic_transcript_link" not in str(e):
             raise
-        logger.warning("counted-meetings: topic_meeting_lean not published ({}); no titles", e)
+        logger.warning("counted-meetings: topic_transcript_link not published ({}); no titles", e)
         return list(await conn.fetch(LIST_NO_TITLE_SQL, *params))
 
 
@@ -106,15 +103,16 @@ async def topic_counted_meetings(
         except asyncpg.exceptions.UndefinedTableError as e:
             logger.warning("counted-meetings: topic_meeting not published yet ({})", e)
             span.set_attribute("counted.available", False)
-            return CountedMeetingList(state_code=state_code)
+            return await redact_response(CountedMeetingList(state_code=state_code), SNIPPET_FIELDS)
         except Exception as exc:
             logger.exception("counted-meetings failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="This topic's meetings are unavailable right now.") from exc
-        return CountedMeetingList(
+        listed = CountedMeetingList(
             available=True,
             topic_id=topic_id,
             state_code=state_code,
             total=int(total or 0),
             items=[to_item(r) for r in rows],
         )
+        return await redact_response(listed, SNIPPET_FIELDS)

@@ -23,6 +23,7 @@
 
       3. news_gate (macros/news_gate.sql): no incident word, no given name (unless an official's or a public figure's),
          no initial, not mostly capitals, not a school topic, an http(s) link. Conservative; a bare surname can pass.
+      4. The publisher is not a hate site or the outlet of one side of a question (seed news_excluded_source, #5603).
 
     jurisdiction_id: the place the headline names (news_item_jurisdiction.named_in_title), else null (national).
     When a headline names several, the lowest jurisdiction_id is kept so the grain holds.
@@ -159,6 +160,24 @@ candidates as (
 
 gated as (
     {{ news_gate('candidates') }}
+),
+
+-- #5603: a hate site, or the outlet of one side of a question. The same rule as core_lib.privacy.news_gate.is_excluded_source.
+excluded as (
+    select distinct c.news_story_id
+    from candidates as c
+    cross join lateral (
+        select
+            regexp_replace(lower(split_part(split_part(regexp_replace(c.url, '^https?://', '', 'i'), '/', 1), ':', 1)), '^www\.', '') as host,
+            regexp_replace(regexp_replace(lower(trim(coalesce(c.publisher, ''))), '^(the\s+|www\.)', ''), '[^a-z0-9]+', '', 'g') as publisher_key
+    ) as k
+    join {{ ref('news_excluded_source') }} as x
+        on k.host = x.host
+        or k.host like '%.' || x.host
+        or k.publisher_key in (
+            regexp_replace(x.host, '[^a-z0-9]+', '', 'g'),
+            regexp_replace(regexp_replace(lower(x.publisher_name), '^the\s+', ''), '[^a-z0-9]+', '', 'g')
+        )
 )
 
 select
@@ -167,3 +186,4 @@ select
 from candidates as c
 join gated as g on g.news_story_id = c.news_story_id
 where not (g.f_url or g.f_term or g.f_name or g.f_initial or g.f_caps or g.f_school)
+  and not exists (select 1 from excluded as e where e.news_story_id = c.news_story_id)

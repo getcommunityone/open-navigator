@@ -46,6 +46,12 @@ export function townPickPath(pathname: string, loc: { state?: string | null; cit
   return `/your-town${qs ? `?${qs}` : ''}`
 }
 
+/** The same tab of another town (#5524): from a weekly edition, that town's latest one. */
+export function sameTabPath(pathname: string, jurisdictionId: string): string {
+  if (/^\/this-week\//.test(pathname)) return `/this-week/${encodeURIComponent(jurisdictionId)}`
+  return townPath(jurisdictionId, asTownSection(/^\/jurisdiction\/[^/]+\/([^/]+)/.exec(pathname)?.[1]))
+}
+
 export interface TownTab {
   key: 'front' | TownSection | 'weekly'
   label: string

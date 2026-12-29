@@ -11,6 +11,9 @@ endpoint uses, so the list's total equals the number on the tile:
 * ``GET /api/data-centers/comments`` — the caption-segmented public comments behind the
   ``/comment-metrics`` counts (all, ``ai=true``, or ``company=<key>``). The mart carries no comment text
   (privacy by construction, #1233), so these rows link to the moment in the recording instead of quoting.
+* ``GET /api/data-centers/comment-meetings?concern=<key>`` (or ``company=<key>``) — the meetings behind one bar of
+  ``/comment-metrics``' concerns or companies (#5567): ``total_speakers`` is the bar, and each meeting gives the
+  second one of its speakers raised it at.
 
 Every row is a real row of a ``public`` mart; nothing is invented or defaulted (CLAUDE.md, No Fabricated
 Data). Residents appear only as the mart's "First L." (``speaker_display_name``); a comment flagged as a
@@ -30,6 +33,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.routes.data_center_comments import CONCERN_LABELS, ENTITY_LABELS
 from api.routes.data_center_comments import _where as comment_where
 from api.routes.data_centers import JobClaimScope, build_scope, jump_url, place_match
 from api.routes.search_postgres import get_db_pool
@@ -432,6 +436,123 @@ async def data_center_caption_comments(
             offset=offset,
             items=[shape_comment(dict(r)) for r in rows],
         ), TEXT_FIELDS)
+
+
+# --- the meetings behind one concern or company (#5567) ----------------------------------------------------------------
+
+
+class CommentMeeting(BaseModel):
+    video_id: str
+    jurisdiction_name: str | None = None
+    state_code: str | None = None
+    meeting_date: date | None = None
+    speakers: int = Field(..., description="Speakers at this meeting who raised it.")
+    speakers_total: int = Field(..., description="Every counted public speaker on data centers at this meeting.")
+    start_seconds: float | None = Field(
+        None, description="Where the first of them raised it; null when every one may be a minor."
+    )
+
+
+class CommentMeetingsResponse(BaseModel):
+    scope: JobClaimScope
+    year: str | None = Field(None, description="Calendar year filter as a string; null for all years.")
+    concern: str | None = None
+    company: str | None = None
+    label: str = Field(..., description="The concern's or company's name, as /comment-metrics gives it.")
+    total_speakers: int = Field(0, description="The bar's own number: distinct speakers who raised it, in scope.")
+    total_meetings: int = 0
+    limit: int
+    offset: int
+    items: list[CommentMeeting] = Field(default_factory=list)
+
+
+def build_comment_meeting_queries(
+    scope: JobClaimScope, year: int | None, column: str, key: str, limit: int, offset: int
+) -> tuple[str, list[Any], str, list[Any]]:
+    """(totals SQL, params, page SQL, params) with ``/comment-metrics``' own filter. ``column`` is one of the two key
+    columns, never a reader's text. A possible minor is counted, as the bar counts them, and never linked to."""
+    if column not in ("concern_keys", "company_keys"):
+        raise ValueError(column)
+    where, params = comment_where(scope, year)
+    params = [*params, key]
+    raised = f"${len(params)} = ANY({column})"
+    both = f"{where} AND {raised}" if where else f" WHERE {raised}"
+    totals_sql = (
+        "SELECT count(DISTINCT meeting_speaker_id)::int AS speakers, count(DISTINCT video_id)::int AS meetings "
+        f"FROM data_center_comment{both}"
+    )
+    page_params = [*params, limit, offset]
+    page_sql = (
+        "SELECT video_id, max(jurisdiction_name) AS jurisdiction_name, max(state_code) AS state_code, "
+        "max(meeting_date) AS meeting_date, "
+        f"(count(DISTINCT meeting_speaker_id) FILTER (WHERE {raised}))::int AS speakers, "
+        "count(DISTINCT meeting_speaker_id)::int AS speakers_total, "
+        f"(min(start_seconds) FILTER (WHERE {raised} AND NOT coalesce(possible_minor, true)))::float8 AS start_seconds "
+        f"FROM data_center_comment{where} GROUP BY video_id HAVING bool_or({raised}) "
+        "ORDER BY speakers DESC, meeting_date DESC NULLS LAST, video_id "
+        f"LIMIT ${len(page_params) - 1} OFFSET ${len(page_params)}"
+    )
+    return totals_sql, params, page_sql, page_params
+
+
+@router.get("/comment-meetings", response_model=CommentMeetingsResponse)
+async def data_center_comment_meetings(
+    concern: str | None = Query(None, max_length=64, description="A concern key of /comment-metrics."),
+    company: str | None = Query(None, max_length=64, description="A company key of /comment-metrics."),
+    year: int = Query(2026, ge=0, le=2100, description="Meeting year (default 2026); 0 for all years."),
+    state: str | None = Query(None, description="2-letter code or full state name."),
+    city: str | None = Query(None, description="City or county, matched by its whole name (#946)."),
+    limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
+    offset: int = Query(0, ge=0),
+) -> CommentMeetingsResponse:
+    """
+    The meetings where speakers raised one concern, or named one company, most speakers first. Counts only: no comment
+    text and no name. ``total_speakers`` equals the bar on /comment-metrics for the same scope.
+
+    Example:
+        GET /api/data-centers/comment-meetings?concern=water_use&year=2026&state=GA
+    """
+    concern_key = (concern or "").strip() or None
+    company_key = (company or "").strip() or None
+    if (concern_key is None) == (company_key is None):
+        raise HTTPException(status_code=422, detail="Give a concern or a company, not both.")
+    key = concern_key or company_key or ""
+    label = (CONCERN_LABELS if concern_key else ENTITY_LABELS).get(key)
+    if label is None:
+        raise HTTPException(status_code=422, detail="Not one of the concerns or companies we count.")
+    scope = build_scope(state, city, None)
+    year_filter = year or None
+    totals_sql, params, page_sql, page_params = build_comment_meeting_queries(
+        scope, year_filter, "concern_keys" if concern_key else "company_keys", key, limit, offset
+    )
+    with tracer.start_as_current_span("data-centers.comment-meetings") as span:
+        span.set_attribute("drill.key", key)
+        span.set_attribute("drill.scope_level", scope.level)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                totals = await conn.fetch(totals_sql, *params)
+                rows = await conn.fetch(page_sql, *page_params)
+        except asyncpg.exceptions.UndefinedTableError as e:
+            logger.warning("data-centers comment-meetings: mart not loaded ({})", e)
+            raise HTTPException(status_code=503, detail="Comment-level data isn't built yet.") from e
+        except Exception as e:
+            span.record_exception(e)
+            logger.error("data-centers comment-meetings error (scope={}): {}", scope.model_dump(), e)
+            raise HTTPException(status_code=500, detail="Failed to load the meetings") from e
+        t = dict(totals[0]) if totals else {}
+        return CommentMeetingsResponse(
+            scope=scope,
+            year=str(year_filter) if year_filter else None,
+            concern=concern_key,
+            company=company_key,
+            label=label,
+            total_speakers=int(t.get("speakers") or 0),
+            total_meetings=int(t.get("meetings") or 0),
+            limit=limit,
+            offset=offset,
+            items=[CommentMeeting(**dict(r)) for r in rows],
+        )
 
 
 # --- officials sided against the public (#1330) -----------------------------------------------------------------------

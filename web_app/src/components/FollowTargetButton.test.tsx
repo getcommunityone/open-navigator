@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const auth = vi.hoisted(() => ({
-  value: { isAuthenticated: false, isLoading: false, login: (() => {}) as (p: string, r?: string) => void },
+  value: { isAuthenticated: false, isLoading: false, login: (() => {}) as (p: string, r?: string, f?: unknown) => void },
 }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth.value }))
 
@@ -35,7 +35,7 @@ vi.mock('../lib/analytics', () => ({
   track: (name: string, params: unknown) => ga.events.push({ name, params }),
 }))
 
-import FollowTargetButton, { followClickAction, followerLabel, SignInToFollow } from './FollowTargetButton'
+import FollowTargetButton, { followClickAction, followerLabel, SignInToFollow, WEEKLY_EMAIL_SHORT } from './FollowTargetButton'
 import { followKeys, followTarget, reportSubscribe, unfollowTarget, type FollowState } from '../lib/follows'
 import { toPeople } from '../pages/PeopleFinder'
 
@@ -57,6 +57,42 @@ describe('FollowTargetButton states', () => {
     expect(html).toContain('>Follow<')
     expect(html).toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('follower')
+  })
+
+  it('names the town once when the button’s own words already say it (#5479)', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Follow Testville" emailSwitch={false} showCount={false} />)
+    expect(html).toContain('>Follow Testville<')
+    expect(html).toContain('aria-label="Follow Testville"')
+    // A label that doesn't name the target still gets the name after it.
+    expect(render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Get Our Town Weekly" />)).toContain(
+      'aria-label="Get Our Town Weekly · Testville"',
+    )
+  })
+
+  it('in a caller’s row, leaves the layout to that row; anywhere else it keeps its own (#5479)', () => {
+    const inRow = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" inRow />)
+    expect(inRow).toContain('<div class="contents" data-testid="follow-target"><div class="contents">')
+    const alone = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" />)
+    expect(alone).toContain('<div class="inline-flex flex-col items-start gap-2" data-testid="follow-target"><div class="inline-flex items-center gap-3">')
+  })
+
+  it('in a row, says before the click that following turns on the weekly email, in the short words (#5479)', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" label="Follow Testville" showCount={false} inRow />)
+    expect(WEEKLY_EMAIL_SHORT).toBe('Turns on its weekly email')
+    expect(html).toContain(`data-testid="follow-email-promise">${WEEKLY_EMAIL_SHORT}</span>`)
+    // The button is described by that line, so a screen reader hears it with the button.
+    expect(html).toContain('aria-describedby="follow-email-test_place_al"'.replace('follow-email-', 'follow-email-place-'))
+    expect(html).toContain('id="follow-email-place-test_place_al"')
+  })
+
+  it('in a row, a followed place shows no email line and no switch: the place’s page and Settings hold the switch', () => {
+    auth.value = { ...auth.value, isAuthenticated: true }
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" following showCount={false} inRow />)
+    expect(html).toContain('>Following<')
+    expect(html).not.toContain('follow-email-promise')
+    expect(html).not.toContain('weekly-email-switch')
+    // And it asked the server nothing: the page's list said it is followed.
+    expect(calls.list).toEqual([])
   })
 
   it('shows the real count from the server to a signed-in reader', () => {
@@ -122,14 +158,28 @@ describe('clicks', () => {
   it('the sign-in prompt returns to the page it was opened on', () => {
     const login = vi.fn()
     const back = 'https://navigator.example/jurisdiction/test_place_al/meetings'
-    const el = SignInToFollow({ who: ' Testville', login, returnTo: back }) as ReactElement<{ children: ReactElement[] }>
+    const follow = { type: 'place' as const, id: 'test_place_al', name: 'Testville' }
+    const el = SignInToFollow({ who: ' Testville', login, returnTo: back, follow }) as ReactElement<{ children: ReactElement[] }>
     const html = renderToStaticMarkup(el)
     expect(html).toContain('Sign in to follow Testville')
     expect(html).toContain('Continue with Google')
     const buttons = (el.props.children[1] as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>).props
       .children
     buttons[0]!.props.onClick()
-    expect(login).toHaveBeenCalledWith('google', back)
+    // #5593: what was pressed goes with it, and only now.
+    expect(login).toHaveBeenCalledWith('google', back, follow)
+  })
+
+  it('the prompt itself says what following turns on, before the provider buttons (#5593)', () => {
+    const prompt = (type: 'place' | 'topic' | 'leader', verb?: 'subscribe') => {
+      const html = renderToStaticMarkup(<SignInToFollow who=" Testville" login={() => {}} returnTo="" verb={verb} follow={{ type, id: 'x', name: 'Testville' }} />)
+      return html.slice(0, html.indexOf('<button')).split(/<[^>]*>/).join('')
+    }
+    expect(prompt('place')).toBe('Sign in to follow Testville. Following it turns on its weekly email, sent on Mondays. You&#x27;ll come back to this page.')
+    expect(prompt('topic')).toContain('Following it turns on its alerts')
+    expect(prompt('place', 'subscribe')).toContain('Signing in follows Testville and turns on its weekly email.')
+    // An official has no email: nothing is promised.
+    expect(prompt('leader')).toBe('Sign in to follow Testville. You&#x27;ll come back to this page.')
   })
 })
 

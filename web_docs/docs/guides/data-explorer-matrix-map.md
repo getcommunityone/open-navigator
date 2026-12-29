@@ -299,7 +299,10 @@ rows (#2267).
   back to the population-weighted state composite. The design lab's place explorer falls back to the middle value across
   the areas and says so.
 
-The Map view's "% vs national benchmark" already reads the same `us:1` value from the manifest's `national_ref`.
+The Map view's "Compared with the average of the states" doesn't use the published U.S. figure. It compares each place
+with an average of the states where a state with more people counts for more, worked out the same way for every year. Our
+map files hold a published U.S. row for 2022 only, so a U.S. comparison would change its meaning from year to year. The
+choice is off for counts, such as population (#5538).
 
 ## Things to know
 
@@ -485,5 +488,6 @@ the rankings score, which pulls a place with few speakers toward the national ra
 
 Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
 topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
-health care". Below 1280px the same cards open from "Meeting topics and camera locations". The yearly trend counts
-meetings from `topic_meeting_year`, the same count the maps use (#5299).
+health care". Below 1280px the same cards open from "Meeting topics and camera locations", which shows once
+"Local government" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
+`topic_meeting_year`, the same count the maps use (#5299).

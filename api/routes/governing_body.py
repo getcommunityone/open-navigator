@@ -122,7 +122,13 @@ async def census_point(latitude: float, longitude: float, layers: tuple[str, ...
     return geos if any(geos.values()) else None
 
 
-_SQL = "SELECT jurisdiction_id, name, jurisdiction_type, geoid, state_code FROM jurisdictions WHERE geoid = ANY($1::text[])"
+# A school district and a city can carry the same 7-digit GEOID (Census numbers them apart), so only the kinds of place
+# that can govern a point are read: a GEOID then names one of them (#5586).
+GOVERNING_TYPES = ("city", "town", "county")
+_SQL = (
+    "SELECT jurisdiction_id, name, jurisdiction_type, geoid, state_code FROM jurisdictions "
+    "WHERE geoid = ANY($1::text[]) AND jurisdiction_type = ANY($2::text[])"
+)
 
 
 async def lookup(geoids: list[str]) -> dict[str, dict[str, Any]]:
@@ -132,7 +138,7 @@ async def lookup(geoids: list[str]) -> dict[str, dict[str, Any]]:
     try:
         pool = await get_db_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(_SQL, geoids)
+            rows = await conn.fetch(_SQL, geoids, list(GOVERNING_TYPES))
     except (asyncpg.PostgresError, OSError, RuntimeError) as e:  # the answer still stands on Census alone
         logger.warning("governing body: jurisdictions lookup failed ({})", type(e).__name__)
         return {}

@@ -1,0 +1,63 @@
+// @vitest-environment node
+// The next public meetings beside the feed (#5566). Every place here is a test stand-in.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+
+import type { NextMeeting } from '../../api/meetings'
+import { NextMeetingsView, soonest } from './NextMeetings'
+
+const meeting = (id: string, day: string, over: Partial<NextMeeting> = {}): NextMeeting => ({
+  upcoming_meeting_id: id, jurisdiction_id: 'testville_0100001', place_name: 'Testville', state_code: 'AL', title: `Board ${id}`, meeting_date: day,
+  start_time: null, agenda_url: null, canceled: false, ...over,
+})
+const testville = { id: 'testville_0100001', name: 'Testville, AL' }
+type Props = Parameters<typeof NextMeetingsView>[0]
+const draw = (over: Partial<Props>) =>
+  renderToStaticMarkup(<MemoryRouter><NextMeetingsView towns={[testville]} stateName={null} answers={[]} pending={false} failed={false} {...over} /></MemoryRouter>)
+
+describe('the next public meetings', () => {
+  it('gives each one its date, its name in plain words and its place, and a time only when we have one', () => {
+    const html = draw({ answers: [{ items: [meeting('a', '2026-12-30', { start_time: '6:00 PM' }), meeting('b', '2026-12-31')], total: 2 }] })
+    expect(html).toContain('Board a')
+    expect(html).toContain('6:00 PM · Testville, AL')
+    expect(html.split(' PM').length - 1).toBe(1)
+    expect(html.split('data-testid="date-badge"').length - 1).toBe(2)
+    // We hold no page for a meeting to come, so its name is no link (#4912).
+    expect(html).not.toMatch(/<a [^>]*>Board/)
+  })
+
+  it('links the posted agenda on its own, and says that is what it is', () => {
+    const html = draw({ answers: [{ items: [meeting('a', '2026-12-30', { agenda_url: 'https://example.org/agenda.pdf' })], total: 1 }] })
+    expect(html).toMatch(/<a href="https:\/\/example\.org\/agenda\.pdf" target="_blank"[^>]*>View the agenda<\/a>/)
+  })
+
+  it('has the number the town’s Meetings tab shows, and opens that tab', () => {
+    const items = [meeting('a', '2026-12-30'), meeting('b', '2026-12-31'), meeting('c', '2027-01-04')]
+    const html = draw({ answers: [{ items, total: 12 }] })
+    expect(html).toMatch(/<a [^>]*href="\/jurisdiction\/testville_0100001\/meetings"[^>]*>See all 12 upcoming meetings<\/a>/)
+    expect(draw({ answers: [{ items, total: 3 }] })).not.toContain('See all')
+  })
+
+  it('is the soonest of several towns’ lists', () => {
+    const lists = [[meeting('a', '2026-12-31')], [meeting('b', '2026-12-30'), meeting('c', '2027-01-04')]]
+    expect(soonest(lists, 2).map((m) => m.upcoming_meeting_id)).toEqual(['b', 'a'])
+    expect(draw({ towns: [testville, { id: 'x', name: 'Otherton, AL' }], answers: lists.map((items) => ({ items, total: 9 })) })).toContain('>Your towns<')
+  })
+
+  it('names its scope, and says the country’s list is only a few of them', () => {
+    expect(draw({ towns: [], answers: [{ items: [meeting('a', '2026-12-30')], total: null }] })).toContain('National · a few with an agenda posted')
+    expect(draw({ towns: [], stateName: 'Alabama' })).toContain('Alabama · a few with an agenda posted')
+  })
+
+  it('shows one on a phone, and says when we hold none or could not ask', () => {
+    const items = [meeting('a', '2026-12-30'), meeting('b', '2026-12-31')]
+    const one = draw({ answers: [{ items, total: 2 }], shown: 1 })
+    expect(one).toContain('>Next public meeting</h2>')
+    expect(one).not.toContain('Board b')
+    expect(draw({})).toContain('We have no upcoming meetings on record for Testville, AL.')
+    expect(draw({ failed: true })).toMatch(/role="alert"[^>]*>The next meetings could not be loaded right now\./)
+  })
+})

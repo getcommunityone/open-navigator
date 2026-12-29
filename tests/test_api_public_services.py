@@ -1,13 +1,16 @@
-"""GET /api/public-services (#2357): how to use 311 or boat registration where a person lives."""
+"""GET /api/public-services (#2357, #5588): how to use a common public service where a person lives."""
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+from pathlib import Path
 from typing import Any
 
 import asyncpg
 import httpx
+import pytest
+import yaml
 from fastapi import FastAPI
 
 from api.routes import public_services as ps
@@ -88,6 +91,39 @@ def test_returns_rows_with_source_and_date(monkeypatch):
     item = body["items"][0]
     assert item["source_url"] and item["checked_date"] == "2026-12-07" and item["documents"] == []
     assert conn.calls[0][1][:2] == ("tuscaloosa_0177256", "311")
+
+
+@pytest.mark.parametrize(
+    "service", ["local_code", "permits", "business_license", "trash", "short_term_rental", "property_tax"]
+)
+def test_the_six_services_of_5588_are_accepted(monkeypatch, service):
+    conn = _Conn([])
+    assert _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256", "service": service}).status_code == 200
+    assert conn.calls[0][1][1] == service
+
+
+def test_a_found_link_has_its_source_and_date_and_empty_lists(monkeypatch):
+    found = {
+        **ROW, "service": "local_code", "service_name": "Municipal Code",
+        "portal_url": "https://library.municode.com/al/tuscaloosa", "source_url": "https://www.tuscaloosa.com/",
+        "steps": None, "phone": None, "checked_date": dt.date(2026, 12, 16),
+    }
+    item = _get(monkeypatch, _Conn([found]), {"jurisdiction_id": "tuscaloosa_0177256"}).json()["items"][0]
+    assert item["steps"] == [] and item["documents"] == [] and item["fees_text"] is None and item["phone"] is None
+    assert item["source_url"] == "https://www.tuscaloosa.com/" and item["checked_date"] == "2026-12-16"
+
+
+def test_the_data_contract_lists_the_same_services():
+    """The dbt test on public_service_link.service, the seed's and the API's list are one list."""
+    root = Path(__file__).resolve().parents[1] / "dbt_project"
+    for path, kind in (
+        ("models/marts/_schema_public_service_link.yml", "models"),
+        ("seeds/_schema_public_service_link_curated.yml", "seeds"),
+    ):
+        columns = yaml.safe_load((root / path).read_text(encoding="utf-8"))[kind][0]["columns"]
+        tests = next(c["tests"] for c in columns if c["name"] == "service")
+        accepted = next(t["accepted_values"]["arguments"]["values"] for t in tests if isinstance(t, dict))
+        assert tuple(accepted) == ps.SERVICES, path
 
 
 def test_no_row_is_empty_with_a_note_not_invented(monkeypatch):

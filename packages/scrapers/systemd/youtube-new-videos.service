@@ -1,7 +1,8 @@
-# Lists the day's new videos on every known channel and fetches their captions, in one bounded pass (#4444).
+# Lists the day's new videos on every known channel, fetches their captions, and spends the rest of the
+# 22-hour window working through the uncaptioned YouTube backlog best-first (0 extra API quota; #4444, #5460).
 # How to install, check and stop it: web_docs/docs/development/youtube-continuous-crawl.md
 [Unit]
-Description=YouTube new videos: one daily pass over every known channel (#4444)
+Description=YouTube new videos and caption backlog: one daily 22h pass over every known channel (#4444, #5460)
 After=network-online.target
 Wants=network-online.target
 
@@ -9,9 +10,10 @@ Wants=network-online.target
 Type=oneshot
 WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=%h/projects/open-navigator/.env
-# About one API unit a channel (4,295 on 2026-12-23), of the 20,000 a day our two keys have. No history: that would
-# spend the rest. The pass ends after 3 hours, before the 5:30 topic nightly.
-ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m scrapers.youtube.continuous --once --pass-hours 3 --history-api-budget 0 --max-history-captions 0 --wait-lock-seconds 1800 --no-wait-vpn
+# About one API unit a channel (~8,600 max) of the 20,000 a day our two keys have. --history-api-budget 0
+# spends zero extra Data API quota on older uploads; fetching historical captions uses zero API quota and
+# finishes cleanly after 22 hours (~12:15 AM CT), 2 hours ahead of the next 2:15 AM pass (#5460).
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m scrapers.youtube.continuous --once --pass-hours 22 --history-api-budget 0 --wait-lock-seconds 1800
 Nice=10
-TimeoutStartSec=4h
+TimeoutStartSec=23h
 KillSignal=SIGINT
