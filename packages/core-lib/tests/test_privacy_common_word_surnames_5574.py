@@ -103,6 +103,8 @@ def test_a_surname_that_is_mostly_a_places_stays_with_no_sign(last: str) -> None
         # The surname isn't the last word, or is an ordinary word itself
         ("Susan Hall Wood (resident) opposed it.", "Susan W. (resident) opposed it."),
         ("Susan Banks White asked.", "Susan W. asked."),
+        ("Susan Lane Quenby spoke.", "Susan Q. spoke."),
+        ("Hi, my name is Susan, Susan Lane.", "Hi, my name is Susan, Susan L."),
         ("Susan Little Wolf was reappointed.", "Susan W. was reappointed."),
         # Headlines and capitals
         ("Susan Hall Variance Approved", "Susan H. Variance Approved"),

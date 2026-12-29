@@ -246,7 +246,7 @@ _MIDDLE_NAMES = frozenset(
     "ann anne beth elizabeth ellen jane jean jo joy kay louise lynn mae marie michelle nicole ray renee rose sue".split()
 )
 _PERSON_BEFORE = re.compile(
-    r"\b(?:(?:seconded|moved|motioned|motion|second|said|asked)\s+by|(?:behalf|estate|memory)\s+of|according\s+to|the\s+late)\s+[*_]*$",
+    r"\b(?:(?:seconded|moved|motioned|motion|second|said|asked)\s+by|(?:behalf|estate|memory)\s+of|according\s+to|the\s+late|name\s+is\s+\w+,)\s+[*_]*$",
     re.IGNORECASE,
 )
 _ENDS_AN_ASIDE = re.compile(r"[*_]*(?:[,.;)]|$)")
@@ -1323,8 +1323,11 @@ class NameRedactor:
         if cue >= _CUED and title in COURTESY_TITLES and self._an_abbreviation(plain, toks, a - 1):
             cue = 0
         if after and _is_cap(after.text) and _is_cap(last.text) and after.low not in STOPWORDS:
-            if _WHO_AFTER_A_COMMA.match(plain, after.end) or self._person_sign(plain, toks, a, b + 1, after.low, [low], 0) == 3:
+            longer = self._person_sign(plain, toks, a, b + 1, after.low, [low], 0)
+            if longer == 3 or _WHO_AFTER_A_COMMA.match(plain, after.end):
                 return True  # "Susan Hall Wood (resident)"
+            if longer and _nameish(after.low) and not is_ordinary(after.low) and not self._place_sign(plain, toks, a, b, low):
+                return True  # "Susan Lane Quenby spoke"
             if (cue < _CUED or title == "miss") and self._names_a_thing(toks, b, low):
                 return False
         if not _is_cap(last.text):
