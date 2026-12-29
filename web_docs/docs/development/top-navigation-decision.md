@@ -48,7 +48,37 @@ side cards, How it works and the search section below are unchanged.
   for (the first five in our catalogue), and **Suggested topics to follow** is still in the right column.
 - **`/#town`** opens the band's weekly email block.
 
+### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
+
+The three prototypes were updated again on 28 December 2026. None of them shows a row of clips on Home any more: one
+shows a single link, "Watch Reels (13) →", in the heading of the quotes row, and the other two show one Reels card. All
+three show an **Our mission** link beside the tag line. Home follows them
+([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)):
+
+- **No row of clips under the band.** With the quotes row and the clips row, a phone reader scrolled two screens before
+  the first decision. On a 390 px phone the first card of the feed now starts 267 px sooner (1,355 px down, from 1,622).
+- **Watch Reels (N) →** is in the heading of **What people say at meetings**, at every width, and opens `/reels`. Where
+  the heading has no room beside it (below about 470 px) the link wraps under the heading, on the right.
+- N is `total` from `GET /api/reels`, the same request and the same number as **See all (N)** on the Reels card, so the
+  two can't differ. While the number loads the link reads "Watch Reels" with no number. With no clip, or a failed load,
+  there is no link.
+- **From 1200 px the Reels card stays in the right column**, with three clips. The request now asks for those three
+  (`limit=3`); it asked for eight when the row showed them.
+- A phone still reaches Reels from the bottom bar, and a wider screen from the tabs at the top.
+- **Our mission** is a link at the end of the tag line strip, on every page. It opens `/about#impact`, the section the
+  footer's **Our mission** link opens. The tag line's words are unchanged.
+  - On a wide screen the strip is as slim as it was (25 px). On a phone the tag line wraps to two lines with the link
+    on its right, so the strip is 42 px: 17 px more at the top of every page on a phone.
+  - The link is a 24 px target, underlined, white on the strip's teal.
+
+Code: `web_app/src/components/reels/ReelsStrip.tsx` (`WatchReelsLink`, `WatchReelsLinkView`, `reelsWatchLabel`,
+`stripQuery`), `web_app/src/components/home/HomeQuotes.tsx` (the `reels` slot of `HomeQuotesView`),
+`web_app/src/components/SiteHeader.tsx` (`.sh-tagline`).
+
 ### Meeting clips under the band (#5487)
+
+**Replaced for screens below 1200 px by the link in the section before this one (#5498).** What follows is kept as the
+record of what was built; the card "from 1200 px" still stands.
 
 All three prototypes show a row of meeting clips right under the headline on a phone. Home does too
 ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)):
@@ -89,7 +119,8 @@ shows **See a sample: [place]**, which opens one real edition's own page (`/this
 
 All three prototypes, after their update on 28 December 2026, show a row of quotes under the headline. Home now has it
 ([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)): **What people say at meetings**, under the
-band and before the clips, at every width. Up to six cards scroll sideways inside the row.
+band and before the feed, at every width. Up to six cards scroll sideways inside the row. Its heading links to Reels
+(#5498, the first section under this heading).
 
 A card shows the topic, which side the speaker took in the question's own words ("Wants the cameras", "Against the
 cameras"), the quote in quotation marks, "A public speaker", the place, the meeting date and one link, **Hear it at
@@ -373,6 +404,7 @@ the bar behind its own controls. The topic chip row on story pages is unchanged.
 ## Final design, 2026-12-27 (owner)
 
 - The tag line "A nonprofit, nonpartisan navigator for your local government." is a strip at the top of every page.
+  Since 28 December 2026 it ends with an **Our mission** link (#5498).
 - Home, Reels, Your Town and Maps are tabs at the top from 768px wide, and a bottom bar on a phone. "Feed" is now
   "Home".
 - The header search has a type on the left and a drop-down of types and suggested topics. It replaces both the "I'm

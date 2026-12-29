@@ -4,8 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import HomeQuotes, { HomeQuotesView, QUOTES_NOTE, QUOTES_SCOPE, SPEAKER_WORDS, quotePlace, quotesQuery } from './HomeQuotes'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
+import { stripQuery } from '../reels/ReelsStrip'
 
 vi.mock('../../api/meetingQuotes', () => ({ fetchHomeQuotes: vi.fn(async () => ({ items: [], reason: 'no quotes yet' })) }))
+vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], total: 0, limit: 3, offset: 0 })) }))
 
 // Test values only: none of this is served.
 const quote = (n: number, over: Partial<HomeQuote> = {}): HomeQuote => ({
@@ -119,6 +121,39 @@ describe('the quotes row under the band (#5492)', () => {
   })
 })
 
+describe('the link to Reels beside the heading (#5498)', () => {
+  const withLink = renderToStaticMarkup(
+    <MemoryRouter>
+      <HomeQuotesView quotes={[quote(1), quote(2)]} reels={<a href="/reels" data-testid="test-reels-link">Watch Reels (12)</a>} />
+    </MemoryRouter>,
+  )
+
+  it('is drawn in the heading, after the title and before the cards', () => {
+    const at = ['What people say at meetings', 'data-testid="test-reels-link"', 'data-testid="home-quote"'].map((t) => withLink.indexOf(t))
+    expect(at).not.toContain(-1)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+  })
+
+  it('wraps under the heading on a narrow phone instead of squeezing the title or scrolling the page', () => {
+    expect(withLink).toMatch(/<div class="[^"]*flex-wrap[^"]*"><div class="min-w-0">/)
+  })
+
+  it('the row is drawn the same without one', () => {
+    const plain = draw([quote(1), quote(2)])
+    expect(plain).not.toContain('test-reels-link')
+    expect(plain).toContain('What people say at meetings')
+    expect(plain.split('data-testid="home-quote"').length - 1).toBe(2)
+  })
+
+  it('is not drawn with no quotes, or while they load: the row draws nothing of its own then', () => {
+    const link = <a href="/reels">Watch Reels (12)</a>
+    const none = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} reels={link} /></MemoryRouter>)
+    const waiting = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} pending reels={link} /></MemoryRouter>)
+    expect(none).toBe('')
+    expect(waiting).not.toContain('Watch Reels')
+  })
+})
+
 describe('no quotes', () => {
   it('draws nothing: no heading, no empty box', () => {
     expect(draw([])).toBe('')
@@ -164,6 +199,15 @@ describe('the request', () => {
 
   it('draws nothing when the answer has no quote', () => {
     expect(page(filled([]))).toBe('')
+  })
+
+  it('draws the link to Reels in its heading, with the count the clips request gave (#5498)', () => {
+    const client = filled([quote(1), quote(2)])
+    client.setQueryData(stripQuery.queryKey, { items: [], total: 2325, limit: 3, offset: 0 })
+    const html = page(client)
+    expect(html).toContain('data-testid="home-reels-watch"')
+    expect(html).toContain('Watch Reels (2,325)')
+    expect(html.indexOf('home-reels-watch')).toBeLessThan(html.indexOf('data-testid="home-quote"'))
   })
 
   it('holds the row while the answer is on its way', () => {

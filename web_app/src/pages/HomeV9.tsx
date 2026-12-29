@@ -150,10 +150,9 @@ export default function HomeV9() {
         recordPending={Boolean(town) && townRecord.isPending}
         place={heroSearchPlace(urlParams, location, town, townRecord.data)}
       />
-      {/* What people say at meetings (#5492): a few quotes, one speaker for and one against per topic, at every width. */}
+      {/* What people say at meetings (#5492): a few quotes, one speaker for and one against per topic, at every width.
+          Its heading links to Reels (#5498), which replaced the row of clips a phone had here. */}
       <HomeQuotes />
-      {/* Below 1200px the meeting clips are one row under the band (#5487); from 1200px they are in the right column. */}
-      <ReelsStrip layout="row" />
       <div className="v9-feed">
         <aside className="v9-left" aria-label="Your place and follows">
           <YourPlace town={town} reader={reader} />
@@ -163,7 +162,8 @@ export default function HomeV9() {
           {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} />}
         </div>
         <aside className="v9-right" aria-label="Suggestions">
-          <ReelsStrip layout="column" />
+          {/* The meeting clips card (#5487), from 1200px. */}
+          <ReelsStrip />
           <SuggestedTopics live={live} reader={reader} />
           <TaxBillCard />
           <MoneyMovesTeaser

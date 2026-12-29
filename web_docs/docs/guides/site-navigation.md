@@ -193,45 +193,27 @@ Under the band at the top, Home shows a few things public speakers said at publi
 - For each topic there is one speaker for and one against, so the row never shows one side alone.
 - The quotes come from meetings across the country, not only the reader's town, and the row says so.
 - An AI sorted the quotes by side, and captions can mishear. The recording is the record.
+- **Watch Reels (N) →**, beside the heading, opens **Reels**. N is the number of clips we have
+  ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
 
 ## Meeting clips on home
 
-Home shows short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)).
+Home links to short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487),
+[#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
 
-- On a phone or tablet (below 1200 px) they are one row under the band at the top: **Watch Reels**, with up to eight
-  clips to swipe through.
-- On a wide screen they are a card in the right column, with three clips.
-- A clip opens **Reels** at that clip. **See all (N)** opens Reels; N is the number of clips we have.
-- The clips come from meetings across the country, not only the reader's town, and both the row and the card say so.
+- On every screen, **Watch Reels (N) →** in the heading of **What people say at meetings** opens **Reels**.
+- On a wide screen (from 1200 px) there is also a card in the right column, with three clips. A clip opens **Reels** at
+  that clip, and **See all (N)** opens Reels.
+- N is the number of clips we have. The link and the card always show the same number.
+- The clips come from meetings across the country, not only the reader's town, and the card says so.
+- A phone no longer shows a row of clips on Home: the list of decisions starts sooner. Reels is one tap away, in the
+  bar at the bottom of the screen.
 
-## Back returns you to your place
+## Our mission, at the top of every page
 
-Press Back, and you are where you were on the page you left, not at its top (#5496). Open the fourth card in Home's feed,
-read the meeting, press Back, and the fourth card is in front of you again. Forward works the same way, and so does a
-reload.
-
-- **A link opens a page at its start.** A change within a page (a feed pill, a filter) leaves you where you are.
-- **"Show more" is remembered for that visit.** If you loaded 30 cards on Home, Back or a reload shows 30, so the card
-  you opened is still there. A new visit to Home starts with the first 10.
-- **Search results too.** Open a result from the search on Home, press Back, and you are at that result, not at the top
-  of the search.
-- **The page lets go as soon as you move.** A page that is still loading is too short to scroll back to your place, so
-  the app waits for it, for up to 6 seconds. If you scroll, touch, click, press a key or drag the scrollbar first, it
-  stops and leaves you where you put yourself. A page that never grows long enough is left at the top, or at the
-  section its address names.
-- **A data story places itself** on its own screen and is left alone. A link to a section of a page (an address ending
-  in `#search`, say) goes to that section.
-
-How it works: `web_app/src/components/ScrollToTop.tsx` is mounted once and hands each change of address to
-`scrollKeeper` (`web_app/src/utils/scrollMemory.ts`), which decides with `scrollPlan`. `history.scrollRestoration` is
-`manual`, because the browser's own attempt ran while the page was still short: a reader who left Home 3,480 pixels down
-came back to it 283 pixels down, on a phone-sized screen.
-
-What is kept, and where: for each history entry, how far down the reader was (`c1:scroll`, the newest 50) and the
-feed's count (`c1:entry-state`, through `useEntryState` in `web_app/src/hooks/useEntryState.ts`). Both are in the
-browser tab's `sessionStorage`, gone when the tab closes, and never sent to the server. An entry is named by the
-router's key and the page's path only. The rest of the address is never stored: it can hold a sign-in token or the
-reader's search words.
+The strip at the top of every page reads "A nonprofit, nonpartisan navigator for your local government." and ends with
+an **Our mission** link ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)). The link opens the
+About page at what we aim to do, the same place as **Our mission** in the footer.
 
 ## Phone layout (no menu)
 
