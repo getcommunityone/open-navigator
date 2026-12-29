@@ -13,6 +13,10 @@ type StageProps = {
   countyDisplayByGeoid: Record<string, number | null>
   stateChoroExtent: { min: number; max: number }
   countyChoroExtent: { min: number; max: number }
+  pinnedCountyGeoid: string | null
+  onPickCounty: (c: { geoid: string }) => void
+  onPickState: (fips: string) => void
+  onResetToNation: () => void
 }
 
 let capturedStageProps: StageProps | null = null
@@ -33,11 +37,15 @@ vi.mock('./TopPlaces', () => ({
   default: () => <div data-testid="mock-top-places" />,
 }))
 
+const openState = vi.fn()
+const openCounty = vi.fn()
 vi.mock('../../hooks/useMapDrill', () => ({
-  useMapDrill: () => ({ state: currentMapState, open: vi.fn() }),
+  useMapDrill: () => ({ state: currentMapState, open: openState }),
+  useMapCounty: () => ({ county: currentCounty, open: openCounty }),
 }))
 
 let currentMapState: string | null = null
+let currentCounty: string | null = null
 
 // Minimal pre-projected Albers TopoJSON covering two Alabama counties around Birmingham & Montgomery.
 // Projection math: albersPoint(-86.8, 33.5) and albersPoint(-86.3, 32.4) fall comfortably inside these boxes.
@@ -79,7 +87,7 @@ import MeetingTopicView from './MeetingTopicView'
 import { albersPoint } from '../../lib/dotMatrix'
 
 function mockTopic() {
-  return { slug: 'data-centers', label: 'Data centers' } as never
+  return { slug: 'data-centers', label: 'Data centers', subject: 'a data center', mentioned: 'data centers' } as never
 }
 
 /** Seed a QueryClient directly so SSR renderToStaticMarkup exercises the loaded state deterministically. */
@@ -90,6 +98,8 @@ function renderLoaded({
   states,
   places,
   facts,
+  county = null,
+  counted,
 }: {
   url: string
   mapState: string | null
@@ -97,8 +107,12 @@ function renderLoaded({
   states: unknown
   places?: unknown
   facts?: unknown
+  county?: string | null
+  /** The list under the map: the governments it is asked for ('' for all) and the total it answers. */
+  counted?: { ids: string; total: number }
 }) {
   currentMapState = mapState
+  currentCounty = county
   capturedStageProps = null
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const topicId = 100001
@@ -107,6 +121,10 @@ function renderLoaded({
   qc.setQueryData(['topic-story', topicId, 'states', 0], states)
   qc.setQueryData(['meeting-topic-facts', 'data-centers', mapState ?? ''], facts ?? { meetings: 20 })
   qc.setQueryData(['us-atlas-states-albers'], MOCK_STATES_TOPO)
+  if (counted) {
+    const items = [{ video_id: 'abcdefghijk', title: 'City Council Meeting', date: '2026-12-03', jurisdiction_name: 'Testville', state_code: 'AL' }]
+    qc.setQueryData(['counted-meetings', 'data-centers', mapState ?? '', counted.ids], { pages: [{ available: true, topic_id: topicId, state_code: mapState, total: counted.total, items }], pageParams: [0] })
+  }
   if (mapState) {
     qc.setQueryData(['us-atlas-counties-albers'], MOCK_COUNTIES_TOPO)
     qc.setQueryData(['topic-story', topicId, 'places', mapState, 'public', ''], places)
@@ -170,7 +188,7 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
     expect(countyValues.some((v) => v > 0)).toBe(true)
     expect(capturedStageProps?.countyChoroExtent.max).toBeGreaterThan(0)
 
-    expect(html).toContain('Spoke against: no public speaker took that side in the meetings read')
+    expect(html).toContain('Data centers in Alabama: spoke against, no public speaker took that side in the meetings read')
     expect(html).not.toContain('tie for highest')
     expect(html).not.toContain('0.0% to 0.0%')
     expect(html).toContain('of recorded meetings')
@@ -201,7 +219,7 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
 
     expect(capturedStageProps?.stateDisplayById).toEqual({ '01': 10, '13': 30 })
     expect(capturedStageProps?.stateChoroExtent).toEqual({ min: 10, max: 30 })
-    expect(html).toContain('Spoke for: no public speaker took that side in the meetings read')
+    expect(html).toContain('Data centers in the United States: spoke for, no public speaker took that side in the meetings read')
     expect(html).not.toContain('tie for highest')
     expect(html).not.toContain('0.0% to 0.0%')
     // The key runs over the came-up shares it shades by, and says what they are a share of (#5538).
@@ -232,8 +250,131 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
 
     expect(capturedStageProps?.stateDisplayById).toEqual({ '01': 50, '13': 0 })
     expect(capturedStageProps?.stateChoroExtent).toEqual({ min: 0, max: 50 })
-    expect(html).toContain('Spoke against: highest in Alabama, 50% of meetings read')
+    expect(html).toContain('Data centers in the United States: spoke against, highest in Alabama, 50% of meetings read')
     expect(html).not.toContain('no public speaker took that side in the meetings read')
     expect(html).toContain('of meetings read')
+  })
+})
+
+/** The page's words, without tags. */
+const plain = (html: string) => html.split(/<[^>]*>/).join(' ').replace(/\s+/g, ' ')
+const NO_READS = { topic_id: 100001, question_label: null, totals: { meetings_read: 0, public_for: 0, public_against: 0, public_both: 0, votes_passed: 0, votes_failed: 0 }, areas: [] }
+// Test stand-ins, not real figures.
+const PLACES = {
+  recorded_places: [
+    { jurisdiction_id: 'testville_1', jurisdiction_type: 'city', geoid: null, county_geoid: '01073', latitude: null, longitude: null, meetings: 10, recorded_meetings: 40 },
+    { jurisdiction_id: 'testville_2', jurisdiction_type: 'county', geoid: '01073', county_geoid: '01073', latitude: null, longitude: null, meetings: 2, recorded_meetings: 20 },
+    { jurisdiction_id: 'otherton_1', jurisdiction_type: 'city', geoid: null, county_geoid: '01101', latitude: null, longitude: null, meetings: 1, recorded_meetings: 40 },
+  ],
+  by_place: [],
+}
+const STATES = {
+  states: [
+    { state_code: 'AL', state: 'Alabama', meetings: 13, recorded_meetings: 100 },
+    { state_code: 'GA', state: 'Georgia', meetings: 30, recorded_meetings: 100 },
+  ],
+}
+const base = '/data-explorer/map/meetings/data-centers'
+const mentionedIt = (html: string) => /data-measure="came_up"[^>]*><span[^>]*>([^<]*)<\/span>/.exec(html)![1]
+const listHeading = (html: string) => /Meetings that mentioned data centers in ([^:<]+?)(?:: ([\d,]+))?</.exec(html.split('<!-- -->').join(''))!
+
+describe('the map, its panel and the list under it speak for the same area (#5597)', () => {
+  it.each([
+    ['the nation', { mapState: null, county: null, facts: { meetings: 9358 }, counted: { ids: '', total: 9358 } }, 'the United States', '9,358', 'United States'],
+    ['a state', { mapState: 'AL', county: null, facts: { meetings: 91 }, counted: { ids: '', total: 91 } }, 'Alabama', '91', 'Alabama'],
+    ['a county', { mapState: 'AL', county: '01073', facts: { meetings: 91 }, counted: { ids: 'testville_1,testville_2', total: 12 } }, 'Jefferson County, Alabama', '12', 'Jefferson County, Alabama'],
+  ] as const)('%s: one name and one number', (_, o, area, number, panel) => {
+    const html = renderLoaded({ url: base, readings: NO_READS, states: STATES, places: PLACES, ...o })
+    const [, listed, count] = listHeading(html)
+    expect(listed).toBe(area)
+    expect(count).toBe(number)
+    expect(mentionedIt(html)).toBe(number)
+    expect(html).toMatch(new RegExp(`data-testid="area-panel"><div[^>]*><h2[^>]*>${panel}</h2>`))
+    expect(plain(html)).toContain(`Data centers in ${area}: came up`)
+  })
+
+  it('prints no number over the list when it is not the panel’s', () => {
+    const html = renderLoaded({ url: base, mapState: 'AL', county: '01073', readings: NO_READS, states: STATES, places: PLACES, facts: { meetings: 91 }, counted: { ids: 'testville_1,testville_2', total: 18 } })
+    expect(mentionedIt(html)).toBe('12')
+    expect(listHeading(html)[2]).toBeUndefined()
+  })
+})
+
+describe('opening a county (#5597)', () => {
+  beforeEach(() => {
+    openState.mockClear()
+    openCounty.mockClear()
+  })
+
+  it('outlines it, picks it in the County picker, gives its share and offers the way back', () => {
+    const html = renderLoaded({ url: `${base}?map_state=AL&county=01073`, mapState: 'AL', county: '01073', readings: NO_READS, states: STATES, places: PLACES })
+    expect(capturedStageProps?.pinnedCountyGeoid).toBe('01073')
+    expect(html).toMatch(/<option value="01073" selected="">Jefferson County<\/option>/)
+    expect(plain(html)).toContain('20% #1 of 1 counties')
+    expect(plain(html)).toContain('12 of 60 recorded meetings')
+    expect(html).toContain('>Show all of Alabama</button>')
+    // The key names the outline.
+    expect(html).toContain('the county that is open')
+  })
+
+  it('says when there is too little on record to compare', () => {
+    const html = renderLoaded({ url: `${base}?map_state=AL&county=01101`, mapState: 'AL', county: '01101', readings: NO_READS, states: STATES, places: PLACES })
+    expect(plain(html)).toContain('Data centers in Montgomery County, Alabama: too little on record to compare')
+    expect(plain(html)).toContain('Too little on record to compare Came up in 1 of 40 recorded meetings')
+  })
+
+  it('is one press on the map, and pressing outside goes one step back', () => {
+    renderLoaded({ url: `${base}?map_state=AL`, mapState: 'AL', readings: NO_READS, states: STATES, places: PLACES })
+    capturedStageProps!.onPickCounty({ geoid: '01101' })
+    expect(openCounty).toHaveBeenLastCalledWith('01101')
+    capturedStageProps!.onResetToNation()
+    expect(openState).toHaveBeenLastCalledWith(null)
+    renderLoaded({ url: `${base}?map_state=AL&county=01073`, mapState: 'AL', county: '01073', readings: NO_READS, states: STATES, places: PLACES })
+    capturedStageProps!.onResetToNation()
+    expect(openCounty).toHaveBeenLastCalledWith(null)
+  })
+
+  it('shows the state when the address names a county the state doesn’t have', () => {
+    const html = renderLoaded({ url: `${base}?map_state=AL&county=01999`, mapState: 'AL', county: '01999', readings: NO_READS, states: STATES, places: PLACES })
+    expect(capturedStageProps?.pinnedCountyGeoid).toBeNull()
+    expect(plain(html)).toContain('Meetings that mentioned data centers in Alabama')
+    expect(html).not.toContain('Show all of')
+  })
+})
+
+describe('the places in order (#5597)', () => {
+  const rows = (html: string) => {
+    const list = /data-testid="ranked-places"[\s\S]*?<\/ol>/.exec(html)![0]
+    return [...list.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => plain(m[1]!).trim())
+  }
+
+  it('lists the states by the shares the map is coloured with, highest first', () => {
+    const html = renderLoaded({ url: base, mapState: null, readings: NO_READS, states: STATES })
+    expect(html).toContain('States, highest first')
+    expect(rows(html)).toEqual(['Georgia 30%', 'Alabama 13%'])
+    expect(capturedStageProps?.stateDisplayById).toEqual({ '01': 13, '13': 30 })
+  })
+
+  it('leaves out a county with too little on record, and says how many', () => {
+    const html = renderLoaded({ url: `${base}?map_state=AL`, mapState: 'AL', readings: NO_READS, states: STATES, places: PLACES })
+    expect(html).toContain('Alabama counties, highest first')
+    expect(rows(html)).toEqual(['Jefferson County 20%'])
+    expect(plain(html)).toContain('1 of 2 counties left out: fewer than 20 recorded meetings, or fewer than 3 that mentioned data centers.')
+  })
+
+  it('never orders places by who spoke for or against', () => {
+    const areas = ['AL', 'GA'].map((area_id, i) => ({ area_id, name: STATES.states[i]!.state, meetings_read: 10, public_for: 0, public_against: 5 - i, public_both: 0, quotes: [] }))
+    const html = renderLoaded({ url: `${base}?show=against`, mapState: null, readings: { ...NO_READS, areas }, states: STATES })
+    expect(html).not.toContain('data-testid="ranked-places"')
+    expect(plain(html)).toContain('They are ordered only by how often the topic came up.')
+  })
+})
+
+describe('the panel while a figure is on its way', () => {
+  it('shows a bar, never "too little on record"', () => {
+    const html = renderLoaded({ url: `${base}?map_state=AL`, mapState: 'AL', readings: NO_READS, states: undefined, places: PLACES })
+    const panel = /data-testid="area-panel"[\s\S]*?<\/h2>[\s\S]*?Showing/.exec(html)![0]
+    expect(panel).toContain('data-loading')
+    expect(panel).not.toContain('Too little on record')
   })
 })

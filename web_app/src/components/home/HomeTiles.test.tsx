@@ -30,6 +30,12 @@ describe('the tiles', () => {
     expect(html).not.toMatch(/<a [^>]*data-testid="home-tile-[^>]*target=/)
   })
 
+  it('open the map on the reader’s own state once a town is saved, and on the whole country before (#5597)', () => {
+    const maps = (html: string) => /<a [^>]*data-testid="home-tile-maps"[^>]*>/.exec(html)![0]
+    expect(maps(draw({ saved: { state: 'AL' } }))).toContain(`href="${DATA_EXPLORER_ENTRY}?state=AL"`)
+    expect(maps(draw({ saved: null }))).toContain(`href="${DATA_EXPLORER_ENTRY}"`)
+  })
+
   it('show the count the API gave, and none while it loads', () => {
     expect(draw()).toContain('2,325 clips from public meetings')
     const waiting = draw({ clips: null, clipVideoId: null })

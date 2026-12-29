@@ -15,7 +15,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { useMyTowns } from '../hooks/useMyTowns'
 import { useGiveHref } from '../hooks/useGiveHref'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
-import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
+import { DATA_EXPLORER_ENTRY, mapsEntryHref } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
@@ -465,8 +465,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       : section === 'town'
         ? `/your-town${townQuery}`
         : section === 'maps'
-          // Maps opens the map itself (#5505); the page of story cards, `/maps`, is one press from it.
-          ? DATA_EXPLORER_ENTRY
+          // Maps opens the map itself (#5505), on the reader's own state (#5597); the page of story cards, `/maps`, is one
+          // press from it.
+          ? mapsEntryHref(savedLocation)
           : section === 'search'
             ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
             : `/${carried}#${section}`

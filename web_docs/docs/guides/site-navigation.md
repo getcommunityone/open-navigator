@@ -377,6 +377,23 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   browser title is "Data stories and more maps", and it opens on the heading "Data Stories".
 - Back returns you to the page you came from.
 
+**Changed 29 December 2026 ([#5597](https://github.com/getcommunityone/open-navigator/issues/5597)):**
+
+- **Maps opens on your state** once you have saved a town, from the top of the page, from home's Maps tile and from the
+  shortcuts beside the feed. With no town saved it opens the United States.
+- **Changing the kind of map keeps the place.** The state and the county that are open stay open, both ways.
+- **Under a Local government map** is the list of what its colors count: "Meetings that mentioned data centers in
+  Alabama", newest first, ten at a time. Each opens our own page for the meeting. Where we hold the words that matched,
+  the list shows them. The number in the heading is the "mentioned it" figure beside the map. When the two differ, the
+  heading has no number.
+- **Decided** comes first when something was decided on the topic itself: up to three, each with its result. An update,
+  a discussion or a delay is not listed there, and a meeting that only mentioned the topic never is.
+- **Open a county** by pressing it, from the **County** picker, or from the list of places in order. It is outlined, and
+  the map's title, the panel and the lists all name it. **Show all of Alabama**, or Back, returns to the state.
+- **States, highest first** (or a state's counties) lists places by their share of recorded meetings, as the map colors
+  them. A place needs 20 recorded meetings and 3 on the topic. The list says how many are left out.
+- **Pointing at a place** shows its figures under "Pointed at". The panel still names the place that is open.
+
 ## The feed's filters on a phone
 
 On a phone National's four filters are one line. Swipe the line sideways to reach the rest

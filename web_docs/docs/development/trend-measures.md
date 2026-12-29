@@ -65,6 +65,7 @@ it is too few to compare (#3202).
 | Story captions, "where it is rising" (`/api/topics/{slug}/caption-facts`) | The same share | Follows the rule |
 | Trending terms, "rising" ([trending terms](trending-terms-and-hot-words.md)) | Rise in the share of recorded meetings that say the term (`trending_term.share_a`, `share_b`) | Follows the rule |
 | Topic maps' meetings shading, home and story ([map colour rule](map-colour-rule.md), #3202) | `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years, same governments; plain below the minimums | Follows the rule |
+| The Local government map's ranked list, "States, highest first" (29 Dec 2026, #5597) | The map's own shares: `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years. Shown only while the map is colored by them, never for who spoke for or against; places below the minimums are left out and counted | Follows the rule |
 | Mentions per meeting (`/api/topics/yoy`, `/api/topics/{slug}/timeline`) | Per meeting in `int_transcript_keyword_topic_mentions`, averaged per place and year in `topic_meeting_year.mentions_per_meeting`; shown only where the share is comparable | Follows the rule (#2559) |
 
 ## For new work

@@ -163,6 +163,9 @@ those pages do: meeting topics and Census measures in one list, a shaded map, a 
 and how votes went. So nothing was rebuilt; the tab now points at it
 ([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
 
+- **Changed 29 December 2026 ([#5597](https://github.com/getcommunityone/open-navigator/issues/5597)):** with a saved
+  town, Maps opens the same page on that town's state (`?state=AL`), from `mapsEntryHref` in
+  `web_app/src/utils/dataExplorerPaths.ts`. The lines below hold for a reader with no saved town.
 - **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.
@@ -199,10 +202,11 @@ lone link, "Census measures". All three prototypes put a two-way switch at the t
   the list sits beside the map. On a 390 px phone the map starts 360 px down on a Census map (354 before) and 353 px
   down on a topic map (331 before).
 - **Keyboard.** Nothing clips the switch, so the site's focus outline shows whole around the button in focus.
-- **Not done here:** carrying an opened state from one kind of map to the other. The two kinds keep it in different
-  places. From a state's Census map, "Local government" opens the national topic map. "Community data" then returns
-  to the Census map as it was left, with that state still open. A state opened on a topic map is not carried to the
-  Census map.
+- **The state and county are carried across (29 December 2026,
+  [#5597](https://github.com/getcommunityone/open-navigator/issues/5597)).** The two kinds keep the state under two names
+  in the address: `state` on the Census map, `map_state` on a topic map, each with `county`. The switch moves them from
+  one to the other (`communityToGovernment` and `governmentToCommunity` in `web_app/src/utils/mapDrill.ts`), and the
+  Census map now follows an address it didn't write. When #5508 shipped, the switch did not carry them.
 
 Code: `web_app/src/components/explorer/MapKindSwitch.tsx`, `web_app/src/pages/CensusDrilldownMapPage.tsx`
 (`onPickKind`).

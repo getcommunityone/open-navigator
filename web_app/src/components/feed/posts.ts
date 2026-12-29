@@ -101,8 +101,11 @@ export function plainMeetingTitle(title?: string | null): string {
     .replace(/\.(?:mp4|mp3|m4a|mov|wmv|pdf)$/i, '')
     .replace(/_/g, ' ')
     .replace(TITLE_DATE, ' ')
+    .replace(/\(\s*\)/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/^[\s,.:;|()–-]+|[\s,.:;|(–-]+$/g, '')
+    .replace(/^[\s,.:;|()—–-]+|[\s,.:;|(—–-]+$/g, '')
+    // "Governing Body Meeting of" is what is left when the date goes.
+    .replace(/(?:\s+(?:of|on|for|from|held|dated)(?: the)?)+$/i, '')
   return /[a-z]{3}/i.test(t) ? capital(t) : ''
 }
 

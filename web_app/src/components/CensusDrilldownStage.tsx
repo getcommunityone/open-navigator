@@ -7,6 +7,7 @@ import { geoAlbersUsa, geoPath } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
 import {
   CENSUS_CHORO_FILL_TRANSITION,
+  OPEN_COUNTY_EDGE,
   bubbleFillFromT,
   BUBBLE_RADII,
   bubbleRadiusPx,
@@ -743,7 +744,7 @@ export default function CensusDrilldownStage({
                     return {
                       fill: countyFill(gid),
                       // amber for pinned, near-black for hover, neutral otherwise
-                      stroke: isPinned ? '#b45309' : isHovered ? '#0f172a' : '#9a9690',
+                      stroke: isPinned ? OPEN_COUNTY_EDGE : isHovered ? '#0f172a' : '#9a9690',
                       strokeWidth: isPinned ? 1.4 : isHovered ? 1.6 : 0.4,
                       cursor: 'pointer',
                       vectorEffect: 'non-scaling-stroke',
@@ -1125,6 +1126,15 @@ export default function CensusDrilldownStage({
                 />
               )
             })()
+          : null}
+
+        {/* The open county's edge, drawn last so its neighbours can't paint over it (#5597). */}
+        {pinnedCountyGeoid && (view === 'state' || view === 'county') && countiesInState
+          ? countiesInState
+              .filter((f) => geoid5(f.id as string | number) === pinnedCountyGeoid)
+              .map((f) => (
+                <path key="open-county" data-open-county={pinnedCountyGeoid} d={path(f as never) ?? ''} pointerEvents="none" style={{ fill: 'none', stroke: OPEN_COUNTY_EDGE, strokeWidth: 2.4, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' }} />
+              ))
           : null}
 
         {/* bubbles overlay — lives inside the zoomed <g>, so radii are
