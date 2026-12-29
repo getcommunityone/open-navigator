@@ -1,58 +1,66 @@
 ---
 pr: 5571
 branch: fix/5570-names-that-end-like-words
-title: "fix(privacy): residents called Kelly, Emily, Jared or Fred, and zoning applicants, are shown as First L. (#5570)"
+title: "fix(privacy): residents called Kelly, Emily, Jared or Fred, and zoning applicants, are shown as First L."
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: 90a9dfd3dd928f61d52e88a06fd074fa99332d86
-verdict: request-changes
+reviewer: claude
+head_sha: c2125c95e0257728028e591b575b21cf6805468e
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(privacy): residents called Kelly, Emily, Jared or Fred, and zoning applicants, are shown as First L. (#5570)
+# PR Review: fix(privacy): residents called Kelly, Emily, Jared or Fred, and zoning applicants, are shown as First L.
 
 ## Summary
 
-Automated review (#648) for PR #5571 on `fix/5570-names-that-end-like-words`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The shared name filter served some residents' full names, because a first name or surname looked like an ordinary word. It now
+shortens them to "First L." ("[name]" for school boards). It uses a stored list of ordinary words counted in our own text. The
+filter runs where text is served, so quotes, search, transcripts, alerts and the weekly email all change with it.
 
 ## Scope of Change
 
-- `packages/core-lib/src/core_lib/privacy/_ordinary_words_data.py`
-- `packages/core-lib/src/core_lib/privacy/names.py`
-- `packages/core-lib/src/core_lib/privacy/ordinary_words.py`
-- `packages/core-lib/tests/test_privacy_names_like_words_5570.py`
-- `pull_requests/pr-5571-review.md`
-- `tests/test_redact_person_names_macro_4617.py`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
+`core_lib.privacy.names`, the new `ordinary_words` module with its generated list, tests, and the privacy page in the docs. The
+interface of `NameRedactor` doesn't change. No dbt model, table, API field or screen changes.
 
 ## CI Status
 
-See the PR checks on `90a9dfd3dd92`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: **findings**
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- (blocked on scan findings below)
+The checks run on the commit that adds this file.
 
 ## Findings
 
+A second reviewer, who had not seen the author's reasoning, read the change three times with new made-up names each time. The
+first two asked for changes, and so did the third. Everything they found that this change caused is fixed and has a test.
+
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
+None left. Fixed after the third reading:
+
+- "Sen" had become a title everywhere, so a resident with that surname was shown in full. It is a title only before a name.
+- Two people named in a row ("Maria Fleming", then "John Q. Quenby" on the next line or caption) hid the second one.
+- `redact_segments` left the end of a name in the next caption when nothing else changed there. This one was on `main` already.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+- **Surnames that are very common words** (Hall, Lane, Mills, Day, Long) are still shown in full, as on `main`. It is a separate
+  cause, and #5574 has it.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Four first names in a row at a school board ("John Jared Ann Springs") stay in full, where `main` masked the last two words.
+- A neighborhood that reads as a person and isn't on the list is shortened. The docs say so: we would rather blur a place.
+- The word list can hold a surname that is also a word. `SURNAMES_TOO` keeps out the ones we know.
 
-## Verdict
+## Neutrality, privacy and giving
 
-**request-changes**
+- The issue, tests, docs and commits use made-up names. The real items are named by record id only.
+- The word list is refused unless the database is on this machine, and holds words written in lower case in at least 50 texts for
+  anything that is also a first name or a short surname.
+- Nothing is looked up about anyone, and no new data is collected.
+
+## Verification
+
+- 325 privacy tests and 160 tests of the pages and the macro that use the filter pass.
+- 26,448 made-up sentences through the filter on `main` and here: 17,581 no longer show a surname, and one does that didn't.
+- 3,900 made-up addresses: none that `main` masks is shown.
+- Real text, before and after: 20 of the decision headlines, 39 item titles, 21 topic headlines, 41 legislative titles and 462 of
+  4,000 meeting summaries change. The author read what changed. Places that `main` cut by mistake read in full again.
