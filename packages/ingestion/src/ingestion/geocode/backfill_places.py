@@ -48,6 +48,7 @@ import asyncio
 import os
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from loguru import logger
@@ -58,7 +59,7 @@ from core_lib.db import async_session
 from core_lib.logging import setup_logging
 from llm.gemini.enrich_analysis_places import _nominatim_geocode
 
-from .census_batch import CensusAddress, CensusBatchGeocoder
+from .census_batch import CensusAddress, CensusBatchGeocoder, lookup_census_block
 
 NOMINATIM_DELAY_S = 1.1
 NOMINATIM_MAX_CONSECUTIVE_ERRORS = 5
@@ -165,8 +166,16 @@ _CREATE_TABLE_SQL = text(
         longitude      DOUBLE PRECISION,
         geocode_status TEXT,
         geocode_source TEXT,
+        block_geoid    TEXT,
         geocoded_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+    """
+)
+
+_ADD_BLOCK_GEOID_COL_SQL = text(
+    """
+    ALTER TABLE bronze.place_geocode_cache
+        ADD COLUMN IF NOT EXISTS block_geoid TEXT
     """
 )
 
@@ -177,14 +186,22 @@ _CREATE_STATUS_IDX_SQL = text(
     """
 )
 
+_CREATE_BLOCK_IDX_SQL = text(
+    """
+    CREATE INDEX IF NOT EXISTS idx_place_geocode_cache_block_geoid
+        ON bronze.place_geocode_cache (block_geoid)
+        WHERE block_geoid IS NOT NULL
+    """
+)
+
 _UPSERT_SQL = text(
     """
     INSERT INTO bronze.place_geocode_cache (
         geocode_key, query_text, latitude, longitude,
-        geocode_status, geocode_source, geocoded_at
+        geocode_status, geocode_source, block_geoid, geocoded_at
     ) VALUES (
         :geocode_key, :query_text, :latitude, :longitude,
-        :geocode_status, :geocode_source, NOW()
+        :geocode_status, :geocode_source, :block_geoid, NOW()
     )
     ON CONFLICT (geocode_key) DO UPDATE SET
         query_text     = EXCLUDED.query_text,
@@ -192,7 +209,16 @@ _UPSERT_SQL = text(
         longitude      = EXCLUDED.longitude,
         geocode_status = EXCLUDED.geocode_status,
         geocode_source = EXCLUDED.geocode_source,
+        block_geoid    = COALESCE(EXCLUDED.block_geoid, bronze.place_geocode_cache.block_geoid),
         geocoded_at    = NOW()
+    """
+)
+
+_UPDATE_BLOCK_SQL = text(
+    """
+    UPDATE bronze.place_geocode_cache
+       SET block_geoid = :block_geoid
+     WHERE geocode_key = :geocode_key
     """
 )
 
@@ -319,7 +345,9 @@ async def prepare_cache_table() -> None:
     async with async_session() as session:
         await session.execute(_CREATE_SCHEMA_SQL)
         await session.execute(_CREATE_TABLE_SQL)
+        await session.execute(_ADD_BLOCK_GEOID_COL_SQL)
         await session.execute(_CREATE_STATUS_IDX_SQL)
+        await session.execute(_CREATE_BLOCK_IDX_SQL)
     logger.success("Ensured bronze.place_geocode_cache exists")
 
 
@@ -426,11 +454,11 @@ async def run_census(
     *,
     batch_size: int = CENSUS_BATCH_SIZE,
 ) -> tuple[int, int]:
-    """Geocode street-address targets via the Census batch endpoint.
+    """Geocode street-address targets via the Census batch geographies endpoint.
 
     Returns ``(ok_count, processed_count)``.
     """
-    geocoder = CensusBatchGeocoder()
+    geocoder = CensusBatchGeocoder(include_geographies=True)
     ok = 0
     processed = 0
     by_key = {t.geocode_key: t for t in targets}
@@ -480,6 +508,7 @@ async def run_census(
                         "longitude": res.longitude,
                         "geocode_status": "ok",
                         "geocode_source": "census",
+                        "block_geoid": res.block_geoid,
                     }
                 )
             else:
@@ -491,6 +520,7 @@ async def run_census(
                         "longitude": None,
                         "geocode_status": "not_found",
                         "geocode_source": "census",
+                        "block_geoid": None,
                     }
                 )
         # Any input the service silently dropped -> record as not_found so the
@@ -505,6 +535,7 @@ async def run_census(
                         "longitude": None,
                         "geocode_status": "not_found",
                         "geocode_source": "census",
+                        "block_geoid": None,
                     }
                 )
 
@@ -532,6 +563,7 @@ async def run_nominatim(
     progress_every: int = PROGRESS_EVERY,
     max_consecutive_errors: int = NOMINATIM_MAX_CONSECUTIVE_ERRORS,
     require_street: bool = False,
+    block_lookup: Callable[[float, float], str | None] | None = None,
 ) -> tuple[int, int]:
     """Geocode non-street-address targets via Nominatim at ``delay_s``/req.
 
@@ -593,6 +625,16 @@ async def run_nominatim(
 
         if geo and geo.get("latitude") is not None and (geo.get("street") or not require_street):
             ok += 1
+            block_geoid: str | None = None
+            if block_lookup is not None and geo.get("longitude") is not None:
+                try:
+                    block_geoid = block_lookup(float(geo["latitude"]), float(geo["longitude"]))
+                except (OSError, ValueError) as exc:
+                    logger.warning(
+                        "Census block lookup failed for {!r}; keeping lat/lon without block: {}",
+                        target.query_text,
+                        exc,
+                    )
             pending.append(
                 {
                     "geocode_key": target.geocode_key,
@@ -601,6 +643,7 @@ async def run_nominatim(
                     "longitude": geo["longitude"],
                     "geocode_status": "ok",
                     "geocode_source": "nominatim",
+                    "block_geoid": block_geoid,
                 }
             )
         else:
@@ -612,6 +655,7 @@ async def run_nominatim(
                     "longitude": None,
                     "geocode_status": "not_found",
                     "geocode_source": "nominatim",
+                    "block_geoid": None,
                 }
             )
         processed += 1
@@ -628,6 +672,89 @@ async def run_nominatim(
 
 
 # ---------------------------------------------------------------------------
+# 2020 Census block backfill for already-cached coordinates (#5580).
+# ---------------------------------------------------------------------------
+
+
+def build_block_backfill_query(limit: int | None = None) -> tuple[str, dict[str, object]]:
+    """Select already-geocoded cache rows missing a 15-digit 2020 Census block GEOID."""
+    params: dict[str, object] = {}
+    limit_clause = ""
+    if limit:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = int(limit)
+    sql = f"""
+        SELECT geocode_key, latitude, longitude
+        FROM bronze.place_geocode_cache
+        WHERE geocode_status = 'ok'
+          AND latitude IS NOT NULL
+          AND longitude IS NOT NULL
+          AND block_geoid IS NULL
+        ORDER BY geocoded_at DESC, geocode_key
+        {limit_clause}
+    """
+    return sql, params
+
+
+async def backfill_blocks(
+    *,
+    limit: int | None = None,
+    delay_s: float = 0.0,
+    progress_every: int = PROGRESS_EVERY,
+    max_consecutive_errors: int = NOMINATIM_MAX_CONSECUTIVE_ERRORS,
+    block_lookup: Callable[[float, float], str | None] = lookup_census_block,
+) -> tuple[int, int]:
+    """Populate ``block_geoid`` on cached ``geocode_status = 'ok'`` rows lacking one."""
+    sql, params = build_block_backfill_query(limit=limit)
+    async with async_session() as session:
+        rows = list((await session.execute(text(sql), params)).mappings())
+    if not rows:
+        logger.info("Block backfill: every cached place with coordinates already has a block_geoid.")
+        return 0, 0
+
+    ok = 0
+    processed = 0
+    consecutive_errors = 0
+    pending: list[dict[str, object]] = []
+
+    async def _flush() -> None:
+        if pending:
+            async with async_session() as session:
+                await session.execute(_UPDATE_BLOCK_SQL, list(pending))
+            pending.clear()
+
+    for row in rows:
+        try:
+            block_geoid = block_lookup(float(row["latitude"]), float(row["longitude"]))
+            consecutive_errors = 0
+        except (OSError, ValueError) as exc:
+            logger.warning("Census block lookup error for {!r}: {}", row["geocode_key"], exc)
+            consecutive_errors += 1
+            if consecutive_errors >= max_consecutive_errors:
+                logger.error(
+                    "Block backfill: {} consecutive errors; stopping after {} of {} rows",
+                    consecutive_errors,
+                    processed + 1,
+                    len(rows),
+                )
+                break
+            processed += 1
+            continue
+        if delay_s > 0:
+            await asyncio.sleep(delay_s)
+
+        if block_geoid:
+            ok += 1
+            pending.append({"geocode_key": row["geocode_key"], "block_geoid": block_geoid})
+        processed += 1
+        if processed % progress_every == 0:
+            await _flush()
+            logger.info("Block backfill progress: {}/{} processed, {} resolved", processed, len(rows), ok)
+    await _flush()
+    return ok, processed
+
+
+# ---------------------------------------------------------------------------
 # Orchestration / CLI.
 # ---------------------------------------------------------------------------
 
@@ -636,13 +763,22 @@ async def _run(args: argparse.Namespace) -> None:
     schema = resolve_schema(args.schema)
     await prepare_cache_table()
 
+    if args.backfill_blocks:
+        ok, processed = await backfill_blocks(limit=args.limit)
+        logger.success("Block backfill complete: {} of {} resolved", ok, processed)
+        return
+
     if args.places == "mentions":
         sql, params = build_mention_targets_query(args.source, args.state, args.limit)
         async with async_session() as session:
             targets = rows_to_targets((await session.execute(text(sql), params)).mappings())
         census_targets, nominatim_targets = _split_lanes(targets)
         census_ok = (await run_census(census_targets, batch_size=args.census_batch_size))[0] if census_targets else 0
-        nominatim_ok = (await run_nominatim(nominatim_targets, require_street=True))[0] if nominatim_targets else 0
+        nominatim_ok = (
+            (await run_nominatim(nominatim_targets, require_street=True, block_lookup=lookup_census_block))[0]
+            if nominatim_targets
+            else 0
+        )
         logger.success("Meeting places: {} targets, {} geocoded", len(targets), census_ok + nominatim_ok)
         return
 
@@ -689,7 +825,9 @@ async def _run(args: argparse.Namespace) -> None:
             len(nominatim_targets) * NOMINATIM_DELAY_S / 60.0,
             NOMINATIM_DELAY_S,
         )
-        nominatim_ok, _ = await run_nominatim(nominatim_targets)
+        nominatim_ok, _ = await run_nominatim(
+            nominatim_targets, block_lookup=lookup_census_block
+        )
         logger.success("Nominatim lane done: {} geocoded ok", nominatim_ok)
 
     logger.success(
@@ -717,6 +855,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["event_place", "mentions"],
         default="event_place",
         help="mentions: the places meetings mention (bronze_meeting_place)",
+    )
+    parser.add_argument(
+        "--backfill-blocks",
+        action="store_true",
+        help="Populate 15-digit 2020 Census block_geoid on already-cached ok rows missing one",
     )
     parser.add_argument("--state", default=None, help="2-letter state filter (e.g. AL)")
     parser.add_argument(
