@@ -7,6 +7,26 @@ description: How CommunityOne Navigator splits meeting captions into public comm
 
 Epic [#1232](https://github.com/getcommunityone/open-navigator/issues/1232) · phase 1 [#1233](https://github.com/getcommunityone/open-navigator/issues/1233). Decided 2026-11-26.
 
+## What the page calls each subject
+
+29 December 2026 ([#5567](https://github.com/getcommunityone/open-navigator/issues/5567)). The table below uses the names
+of the list we compared with. The site now uses plain subject names, because the words we match don't prove a complaint.
+"Rushed review" also matches "moratorium", whether the speaker wants one or not: of the 218 comments of 2026 marked
+`clear_for`, 120 were in it. The keys, the counts and the word lists did not change.
+
+| Key | Name on the site | Name in the table below |
+|---|---|---|
+| `rushed_review` | Timing and pauses | Rushed review |
+| `lack_of_transparency` | Openness and secrecy | Lack of transparency |
+| `company_distrust` | Trust in the companies | Company distrust |
+| `limited_community_benefit` | Community benefits | Limited community benefit |
+| `farmland_wildlife_loss` | Farmland and wildlife | Farmland / wildlife loss |
+| `taxpayer_subsidies` | Tax breaks | Taxpayer subsidies |
+| `few_jobs` | Few or temporary jobs | Few jobs |
+
+The names are `CONCERN_LABELS` in `api/routes/data_center_comments.py`. The "top concern" on the maps still takes its name
+from the dbt seed `comment_concern_terms`, so a few states there still say "Rushed review" until that seed is changed too.
+
 ## Theirs vs ours (2026)
 
 "Theirs" are the figures the owner read off americansentiment.com/datacenters (2026). We never fetch or copy that

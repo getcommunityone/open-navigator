@@ -69,6 +69,7 @@ export const SCOPED_ROUTE_PREFIXES = [
   '/policy-questions',
   '/data-centers',
   '/advocacy-topics',
+  '/what-people-say',
 ] as const
 
 /** True when `pathname` is one of `SCOPED_ROUTE_PREFIXES` or below it (`/stories/guns`), not a lookalike (`/stories-old`). */

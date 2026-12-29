@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import ReportMistake, { REPORT_CHOICES, ReportForm, sendReport, type MistakeAbout } from './ReportMistake'
+import ReportMistake, { QUOTE_CHOICES, REPORT_CHOICES, ReportForm, sendReport, type MistakeAbout } from './ReportMistake'
 import { reportedAnswer } from './meeting-chat/MeetingChatRuntime'
 import { reportedPage, type ReportKind } from '../api/reports'
 
@@ -92,6 +92,22 @@ describe('ReportMistake (#4284)', () => {
       expect(kinds).toEqual(expect.arrayContaining(['privacy', 'other']))
       expect(new Set(kinds).size).toBe(kinds.length)
     }
+  })
+
+  it('asks about a quote where it stands beside one, can say it is on the wrong side, and is kept as a transcript report (#5567)', async () => {
+    const quote: MistakeAbout = { recordType: 'transcript', recordId: 'side-1', quote: true }
+    const form = renderToStaticMarkup(<ReportForm about={quote} onClose={() => {}} onSaved={() => {}} />)
+    expect(form).toContain('What is wrong with this quote?')
+    expect(form).toContain('The speaker wasn’t on this side')
+    // No speaker is shown beside a quote, so there is no "wrong speaker" to report.
+    expect(form).not.toContain('The wrong speaker is shown')
+    const kinds = QUOTE_CHOICES.map(([k]) => k)
+    expect(new Set(kinds).size).toBe(kinds.length)
+    expect(kinds).toEqual(expect.arrayContaining(['privacy', 'other']))
+    await sendReport(quote, 'not_in_sources', '', { pathname: '/what-people-say', search: '' })
+    const sent = post.mock.calls[0]![1] as Record<string, unknown>
+    expect([sent.record_type, sent.record_id, sent.kind]).toEqual(['transcript', 'side-1', 'not_in_sources'])
+    expect(sent).not.toHaveProperty('quote')
   })
 
   it('never takes what a reader typed into the address', () => {

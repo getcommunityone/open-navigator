@@ -15,6 +15,9 @@ vi.mock('../hooks/useTopicStories', async () => {
   const stories = Object.fromEntries(Object.values(sites).map((s) => [s.slug, { slug: s.slug, topicId: s.topicId, title: s.name, subject: s.name, lede: '', meetings: 40 }]))
   return { useTopicStories: () => ({ stories, live: [] }) }
 })
+// #5579: the panel is loaded lazily and loads leaflet, which reads `window` as it loads. That can be after these tests have taken
+// their stand-in window away, and it fails the run after every test has passed (as in #4118).
+vi.mock('../components/stance/ConferencesPanel', () => ({ default: () => null }))
 beforeEach(() => {
   savedLocation = null
   vi.stubGlobal('window', { location: { pathname: '/', search: '', origin: 'https://x.test', href: 'https://x.test/' }, matchMedia: () => ({ matches: false }), innerWidth: 1440, innerHeight: 900, addEventListener: () => {}, removeEventListener: () => {} })
