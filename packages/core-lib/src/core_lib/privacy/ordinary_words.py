@@ -35,8 +35,9 @@ SHORT_SURNAME = 3
 # A longer text may have been cut in the middle of its last word ("approved le").
 MAX_WHOLE_TEXT = 150
 
-# Words that are surnames too, and hardly ever follow a first name as a word: "Pat Early asked", "Pat Loving spoke".
-SURNAMES_TOO = frozenset(["blessing", "bowling", "early", "freed", "lively", "loving", "sing", "speed", "wing"])
+# Words that are surnames too, and hardly ever follow a first name as a word: "Pat Early asked", "Pat Loving spoke". And Doe, the surname our
+# examples use.
+SURNAMES_TOO = frozenset(["blessing", "bowling", "doe", "early", "freed", "lively", "loving", "sing", "speed", "wing"])
 
 TEXT_SQL = """
 select headline from public.event_decision where headline is not null

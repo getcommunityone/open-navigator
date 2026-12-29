@@ -210,9 +210,6 @@ def test_macro_street_suffixes_match_names_py():
     assert m is not None
     macro_suffixes = re.findall(r"'([^']+)'", m.group(1))
     py_suffixes = privacy_names.STREET_SUFFIX.removeprefix("(?:").removesuffix(")").split("|")
-    # "Alley" counts only with its capital, and the macro reads every suffix in any case: it would blank "vacating an alley"
-    # (#5570). The API masks it, where the text is served.
-    assert py_suffixes.pop() == "(?-i:Alley)"
     assert macro_suffixes == py_suffixes
 
 

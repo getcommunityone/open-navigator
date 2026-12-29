@@ -60,6 +60,15 @@ REDACT = default_redactor().redact
         # Four words, in bold or in a list.
         ("**Maria Elena Rosa Quenby** (resident)", "**Maria Q.** (resident)"),
         ("- Maria Elena Rosa Quenby", "- Maria Q."),
+        # Two or three first names, with or without a middle initial.
+        ("Beverly Ann Q. Quenby spoke.", "Beverly Q. spoke."),
+        ("Student Emily Ann Marie Quenby won.", "Student Emily Q. won."),
+        # "Grant" as a verb, and a name inside a longer phrase.
+        ("Motion to Grant Maria A. Quenby a variance", "Motion to Grant Maria Q. a variance"),
+        ("Grant Maria Quenby Permit", "Grant Maria Q. Permit"),
+        # A town's name that the text says is a person's.
+        ("Testimony - **Holly Springs** (resident)", "Testimony - **Holly S.** (resident)"),
+        ("Applicant Holly Hill asked.", "Applicant Holly H. asked."),
         # The speaker, not Martin Luther King.
         ("My name is Dr. King and I live here.", "My name is Dr. K. and I live here."),
     ],
@@ -81,6 +90,10 @@ def test_a_name_that_looks_like_a_word_is_shortened(text: str, served: str) -> N
         ("ZBA 12-26, Michael Long: variance for a wall", "ZBA 12-26, Michael L.: variance for a wall"),
         ("ZBA Case No. 12-26, Urban Quenby: wall", "ZBA Case No. 12-26, Urban Q.: wall"),
         ("BZA 12-26 - Quenby driveway", "BZA 12-26 - Q. driveway"),
+        ("ZBA 12-26, Michael J. Long: variance for a wall", "ZBA 12-26, Michael L.: variance for a wall"),
+        ("ZBA 12-26, Holly Hill: variance for a wall", "ZBA 12-26, Holly H.: variance for a wall"),
+        ("BZA 12-26A Urban Quenby", "BZA 12-26A Urban Q."),
+        ("BZA-13-26 Doe fence", "BZA-13-26 D. fence"),
         ("ZBA 12-26 O'Quenby driveway", "ZBA 12-26 O. driveway"),
     ],
 )
@@ -97,6 +110,7 @@ def test_the_applicant_after_a_case_number_is_shortened(text: str, served: str) 
         "BZA 12-26 Quenby tree service: business use approved",
         "Case 12-0164: Well-being Check Complaint",
         "ZBA 12-26 continued to January",
+        "BZA 12-26 Special Exception", "BZA 12-26 Home Occupation", "BZA 12-26 Front Yard Reduction",
     ],
 )
 def test_a_company_or_a_matter_after_a_case_number_stays(text: str) -> None:
@@ -116,7 +130,10 @@ def test_a_company_or_a_matter_after_a_case_number_stays(text: str) -> None:
         "Grant Agreement Approved", "House Bill Tabled", "House Bill Quenby", "The Bill Passed", "Farm Bill Reauthorization",
         "Public Art Tacoma", "Art Deco post office", "Rose Garden at Main Street", "Hope Hammock Phase II",
         "Red Wing rail crossing", "the Ally Connect program", "Pierce St. paving", "Emily St. in the east", "at Pierce St. - Beach Water", "St. Paul Lutheran", "Sally Beauty store", "Fred Meyer store", "Holly Hill Mall reopens",
+        "HOPE VI program funds", "City to Mark Juneteenth", "BILL HB 1234", "Grant Thornton presented the audit",
+        "Faith Baptist food pantry", "Lake Ray Hubbard",
         # Months.
+        "April Ramadan dinner",
         "In April Tacoma voted", "since June Tacoma has", "Council May Approve Budget", "by May Tacoma will", "The April Budget Hearing", "June Hearing Set",
         # Captions: a lone first name, then an ordinary word.
         "my name is kelly speaking tonight", "my name is mark and i am a planning student",
@@ -134,6 +151,38 @@ def test_an_official_keeps_such_a_name_in_the_possessive_too() -> None:
         assert REDACT(text, official_names=keys) == text
 
 
+def test_an_official_is_known_by_the_short_name_and_a_short_title() -> None:
+    keys = official_keys(["Edward Quenby", "William Fleming"])
+    for text in ("Ed Quenby moved to approve.", "Bill Fleming seconded.", "Gov. Jared Fleming spoke", "Sen. Mark Doe spoke"):
+        assert REDACT(text, official_names=keys) == text
+    assert REDACT("Mark Quenby asked.", official_names=keys) == "Mark Q. asked."
+
+
+@pytest.mark.parametrize("school", [False, True])
+@pytest.mark.parametrize("first", ["Kelly", "Emily", "Jared", "Mark", "Rose", "Grant", "April", "Ed", "Maria"])
+def test_the_surname_never_shows(first: str, school: bool) -> None:
+    names = [
+        f"{first} {{s}}", f"{first} Ann {{s}}", f"{first} Q. {{s}}", f"{first} Ann Q. {{s}}", f"{first} Ann Marie {{s}}", f"{first} {{s}} Jr.",
+    ]
+    places = [
+        "{n} asked about parking.", "Student {n} won the contest.", "**{n}** (resident)", "my name is {n} and I live here",
+        "Thank you, {n}.", "ZBA 12-26, {n}: variance", "ZBA 12-26 {n} fence variance", "Honoring {n}", "- {n}",
+        "{n}, 12 Oak Street, objected", "The appeal of {n} was denied",
+    ]
+    for name in names:
+        for surname in ("Quenby", "Fleming", "Hills"):
+            for place in places:
+                text = place.format(n=name.format(s=surname))
+                if first.lower() in _NAMES_THAT_ARE_WORDS and surname == "Hills":
+                    continue  # "Mark Hills": a word, then a word (#5574)
+                assert surname not in (REDACT(text, school=school) or ""), text
+
+
+def test_a_home_address_goes_when_the_surname_is_a_place_word() -> None:
+    assert REDACT("Ed Church, 45 Elm Street") == "Ed Church, (address removed)"
+    assert "45 Elm" not in (REDACT("Bill Plant at 45 Elm Street asked.") or "")
+
+
 def test_a_school_board_masks_such_a_name_whole() -> None:
     assert REDACT("Emily Fleming asked.", school=True) == "[name] asked."
     assert REDACT("ZBA 12-26 Quenby driveway", school=True) == "ZBA 12-26 [name] driveway"
@@ -148,9 +197,11 @@ def test_each_name_that_is_a_word_starts_a_name(first: str) -> None:
 
 def test_an_alley_is_a_street_only_in_an_address() -> None:
     assert REDACT("Demolition of structure at 41 19th Alley") == "Demolition of structure at (address removed)"
+    assert REDACT("(resident near 41 Quenby Alley)") == "(resident near (address removed))"
     for text in (
         "Ordinance vacating 20 feet of an alley between Oak and Elm", "Vacate a 16-foot wide public alley",
         "Vacation of 120 linear feet of unimproved alley", "ALY-12-26 vacating the east 10 feet of alley",
+        "2026 Green Alley Program approved", "Ordinance 1234 Vacating Public Alley", "Vacate 10 ft Alley between Oak and Elm",
     ):
         assert REDACT(text) == text
 
