@@ -20508,6 +20508,8 @@ export interface components {
             items: components["schemas"]["ReelClip"][];
             /** Limit */
             limit: number;
+            /** Matched Scope */
+            matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
             /** Offset */
             offset: number;
             /** Place */
@@ -36655,6 +36657,14 @@ export interface operations {
                 place?: string | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
+                /** @description Optional 15-digit 2020 Census block GEOID. */
+                block?: string | null;
+                /** @description Optional 12-digit Census block group GEOID. */
+                block_group?: string | null;
+                /** @description Optional 11-digit Census tract GEOID. */
+                tract?: string | null;
+                /** @description When true with block, block_group, or tract, widen through parent Census areas (and place, if given) if a narrower level has no clips. */
+                fallback?: boolean;
                 /** @description Page size (1..60). */
                 limit?: number;
                 /** @description Pagination offset. */
