@@ -78,8 +78,8 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-/* The parts are written in the order they are read in one row (#5532): name, tabs, search, town, account. From 1360 px they are
-   one row, as in the prototypes; narrower, the search box needs the width, so the tabs and the town have a row of their
+/* The parts are written in the order of the one row (#5532): name, tabs, search, town, account. From 1360 px they are that
+   row, as in the prototypes; narrower, the search box needs the width, so the tabs and the town have a row of their
    own. On a phone the tabs are the bar at the bottom of the screen (PhoneNav.css). */
 .site-header .sh-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'brand search search actions' 'nav nav place place'; align-items: center; column-gap: 16px; row-gap: 5px; max-width: 1280px; margin: 0 auto; padding: 10px 20px 0; position: relative; z-index: 46; background: #fff; }
 .site-header .sh-brand { grid-area: brand; }

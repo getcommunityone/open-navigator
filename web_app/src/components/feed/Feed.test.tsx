@@ -19,7 +19,7 @@ vi.mock('../FollowTargetButton', () => ({
 }))
 
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
-import { feedScope, ownCounts, type FeedSource } from '../../utils/feed'
+import { feedScope, type FeedSource } from '../../utils/feed'
 import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
 import Feed, { FEED_SHOWN, FILTER_ROW, filterScrollLeft, showChosenFilter, type FilterRowBox } from './Feed'
 import type { FeedPost } from './posts'
@@ -41,14 +41,14 @@ afterEach(() => {
   reader.value = null
 })
 
-function draw(query: string, posts: FeedPost[] = [post], from: FeedSource[] = sources) {
+function draw(query: string, posts: FeedPost[] = [post], from: FeedSource[] = sources, notice: string | null = null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['feed', 'topic', 7, 10], posts)
   const params = new URLSearchParams(query)
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <Feed scope={feedScope(params, from)} params={params} own={ownCounts(from)} highlights={{ lensById: {}, lensesPending: true } as unknown as MeetingHighlightsData} />
+        <Feed scope={feedScope(params, from)} params={params} own={{ label: 'My town', list: from.length > 0 }} notice={notice} highlights={{ lensById: {}, lensesPending: true } as unknown as MeetingHighlightsData} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -85,10 +85,18 @@ describe('the two tabs: whose meetings (#5532)', () => {
     expect(html).toContain('Newest meetings · Testville, AL')
   })
 
-  it('goes by the same words as the tab on Reels', () => {
-    expect(tabs('', [town])).toContain('>My town</a>')
-    expect(tabs('', [town, { ...town, jurisdictionId: 'otherton_0100002', name: 'Otherton, AL' }])).toContain('>My towns</a>')
-    expect(tabs('', sources)).toContain('>My topics</a>')
+  it('goes by the menu’s count of towns and the words Reels uses, so a followed school district is no second town', async () => {
+    const { readFileSync } = await import('node:fs')
+    const page = readFileSync(new URL('../../pages/HomeV9.tsx', import.meta.url), 'utf8')
+    expect(page).toContain("label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length)")
+    expect(page).toContain('const { towns } = useMyTowns()')
+    // While the town is still being looked up the tab is not the town picker.
+    expect(page).toContain('list: sources.length > 0 || own.pending || reader.pending')
+  })
+
+  it('says why, over the list, when a reader with a town is shown the whole country', () => {
+    expect(draw('', [post], [], 'We have no recorded meetings for Nowhere, AL yet.').html).toMatch(/<p role="status"[^>]*data-testid="feed-notice">We have no recorded meetings for Nowhere, AL yet\.<\/p>/)
+    expect(draw('', [post], []).html).not.toContain('data-testid="feed-notice"')
   })
 
   it('opens National on the meetings with decisions, and shows its filters', () => {

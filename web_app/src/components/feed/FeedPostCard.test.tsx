@@ -97,13 +97,24 @@ describe('what a card opens (#4912)', () => {
     expect(html).not.toContain('target="_blank"')
   })
 
+  it('opens from anywhere on the picture: the link’s hit area is measured from the whole box, and the button is over it', () => {
+    const html = draw(post)
+    expect(html).toMatch(/<h3[^>]*><a [^>]*class="[^"]*after:absolute after:inset-0[^"]*"/)
+    const box = /<div class="([^"]*)" data-testid="card-picture"/.exec(html)![1].split(' ')
+    const words = /<div class="([^"]*)" data-testid="card-words"/.exec(html)![1].split(' ')
+    expect(box).toContain('relative')
+    // A positioned box of words would take the hit area for itself, and most of the picture would do nothing.
+    expect(words).not.toContain('relative')
+    expect(words).toContain('z-[1]')
+    expect(html).toMatch(/<a [^>]*class="relative [^"]*"[^>]*aria-label="Watch meeting: Test decision"|<a [^>]*aria-label="Watch meeting: Test decision"[^>]*class="relative /)
+  })
+
   it('a meeting we hold no page for has a plain headline, and a separate link that says it is the source', () => {
     const html = draw({ ...post, meetingUrl: 'https://example.org/agenda', decisionUrl: null, decisionId: null })
     expect(html).toMatch(/<h3[^>]*>Test decision<\/h3>/)
     expect(html).toMatch(/<a [^>]*href="https:\/\/example.org\/agenda"[^>]*target="_blank"|<a [^>]*target="_blank"[^>]*href="https:\/\/example.org\/agenda"/)
     expect(html).toContain('aria-label="View the source: Test decision"')
-    // There is no page of ours to share.
-    expect(html).not.toContain('>Share<')
+    expect(html).toContain('aria-label="Share: Test decision"')
   })
 
   it('the headline opens our decision page when only the meeting is on the source’s site', () => {

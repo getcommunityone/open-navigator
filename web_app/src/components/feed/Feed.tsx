@@ -8,7 +8,6 @@ import { fetchTopicMeetings } from '../../api/topics'
 import { recentMeetingsParams, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScopeLabel, feedTab, feedView, feedViewHref, mergeFeed, shownView, type FeedScope, type FeedView } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
-import { reelsTabLabel } from '../../utils/reels'
 import { widenedNote } from '../../utils/homeWindow'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { PLAIN_NAMES } from '../../utils/plainNames'
@@ -87,16 +86,21 @@ const PILLS: { id: Exclude<FeedView, 'foryou'>; label: string }[] = [
 const tab = (on: boolean) =>
   `inline-flex min-h-[44px] items-center justify-center rounded-full px-3 text-[15px] font-bold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${on ? 'bg-[#115e59] text-white' : 'text-stone-900 hover:bg-white'}`
 
+/** The reader's own tab: its words, the same as on Reels, and whether it has a list to open (or is still finding out). */
+export interface OwnTab {
+  label: string
+  list: boolean
+}
+
 /** Whose meetings: the reader's own, or everyone's. With no town yet, the first one opens the town picker. */
-function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: { places: number; topics: number } }) {
-  const mine = reelsTabLabel(own.places, own.topics)
+function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: OwnTab }) {
   const press = (id: string) => () => tracer.startSpan('feed.tab', { attributes: { 'feed.tab': id } }).end()
   return (
     <nav aria-label="Whose meetings" data-testid="feed-tabs" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f0efea] p-1">
-      {own.places + own.topics > 0 ? (
-        <Link to="/" className={tab(at === 'mine')} aria-current={at === 'mine' ? 'true' : undefined} onClick={press('mine')}>{mine}</Link>
+      {own.list ? (
+        <Link to="/" className={tab(at === 'mine')} aria-current={at === 'mine' ? 'true' : undefined} onClick={press('mine')}>{own.label}</Link>
       ) : (
-        <button type="button" className={`${tab(false)} border-0 bg-transparent`} onClick={() => { press('pick')(); window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT)) }}>{mine}</button>
+        <button type="button" className={`${tab(false)} border-0 bg-transparent`} onClick={() => { press('pick')(); window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT)) }}>{own.label}</button>
       )}
       <Link to="/?feed=decided" className={tab(at === 'national')} aria-current={at === 'national' ? 'true' : undefined} onClick={press('national')}>National</Link>
     </nav>
@@ -235,14 +239,15 @@ function LensFeed({ id, scope, highlights }: { id: 'contested' | 'flags'; scope:
   )
 }
 
-const NO_SOURCES = { places: 0, topics: 0 }
+const NO_TOWN: OwnTab = { label: 'My town', list: false }
 
-export default function Feed({ scope, params, highlights, own = NO_SOURCES }: {
+export default function Feed({ scope, params, highlights, own = NO_TOWN, notice = null }: {
   scope: FeedScope
   params: URLSearchParams
   highlights: MeetingHighlightsData
-  /** How many places and topics the reader's own tab lists. */
-  own?: { places: number; topics: number }
+  own?: OwnTab
+  /** Why a reader with a town sees the whole country (`nationalInstead`). */
+  notice?: string | null
 }) {
   const at = feedTab(scope)
   const { signedIn } = useReaderFollows()
@@ -257,6 +262,7 @@ export default function Feed({ scope, params, highlights, own = NO_SOURCES }: {
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
       <Tabs at={at} own={own} />
+      {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}
       {at !== 'mine' && <nav ref={filters} aria-label="Feed filter" className={FILTER_ROW}>
         {filtersShown.map((p) => (
           <Link

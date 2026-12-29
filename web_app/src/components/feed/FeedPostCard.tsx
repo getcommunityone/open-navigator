@@ -73,10 +73,11 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
   return (
     <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
       {/* The box keeps the picture's shape and grows when a long headline needs more. The words sit on their own dark ground,
-          so they can be read over any picture. */}
+          so they can be read over any picture. That ground is raised with a z-index and is not `relative`: the headline's hit
+          area must be measured from the whole box, so a press anywhere on the picture opens the meeting. */}
       <div className={`relative flex flex-col justify-end overflow-clip bg-[#134e4a] text-white ${video ? 'aspect-[6/5] min-[480px]:aspect-[16/10] min-[640px]:aspect-[2/1]' : ''}`} data-testid="card-picture">
         {video && <MeetingThumbnail fill videoId={video} alt="" />}
-        <div className={`relative px-4 pb-4 ${video ? "mt-14 bg-gradient-to-t from-black/90 to-black/70 pt-1 before:absolute before:inset-x-0 before:bottom-full before:h-14 before:bg-gradient-to-t before:from-black/70 before:to-transparent before:content-['']" : 'pt-4'}`}>
+        <div className={`z-[1] px-4 pb-4 ${video ? 'bg-[linear-gradient(to_top,rgba(0,0,0,0.9),rgba(0,0,0,0.7)_calc(100%-56px),transparent)] pt-[60px]' : 'pt-4'}`} data-testid="card-words">
           <h3 className="font-display text-xl font-bold leading-snug text-white [text-wrap:balance] min-[640px]:text-2xl">
             {url ? (
               // The whole picture opens the meeting: the link's hit area covers it, under the button.
@@ -120,7 +121,8 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           </To>
         )}
         {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.place, date: p.date ?? null }} />}
-        {url && <Share url={url} title={p.headline} />}
+        {/* With no page of ours, what is shared is the government's own page for the meeting. */}
+        {(url ?? p.meetingUrl) && <Share url={(url ?? p.meetingUrl)!} title={p.headline} />}
         {p.summary && (
           <button type="button" className={action} aria-expanded={open} aria-label={`Summary: ${p.headline}`} onClick={() => setOpen((v) => !v)}>
             <ChevronDown size={16} aria-hidden="true" className={`max-[419px]:hidden ${open ? 'rotate-180' : ''}`} />

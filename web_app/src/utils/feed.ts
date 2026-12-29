@@ -96,10 +96,14 @@ export function feedTab(scope: FeedScope): 'mine' | 'national' | null {
   return scope.place ? null : 'national'
 }
 
-/** How many places and topics the reader's own tab lists: it goes by the same words as the tab on Reels (`reelsTabLabel`). */
-export function ownCounts(sources: readonly FeedSource[]): { places: number; topics: number } {
-  const places = sources.filter((s) => s.kind === 'place').length
-  return { places, topics: sources.length - places }
+/**
+ * Why a reader who has a town is looking at the whole country on Home's plain address: the town's record couldn't be read, or
+ * we hold none. Null when their own list is shown, or when they asked for National.
+ */
+export function nationalInstead(params: URLSearchParams, scope: FeedScope, town: { name: string; stateCode: string } | null, failed: boolean): string | null {
+  if (!town || scope.mode !== 'all' || scope.place || feedView(params) !== 'foryou' || params.get('scope') === 'national') return null
+  const name = `${town.name}, ${town.stateCode}`
+  return failed ? `Meetings for ${name} could not be loaded right now. These are from the whole country.` : `We have no recorded meetings for ${name} yet. These are from the whole country.`
 }
 
 /** The filter in effect: the page's own address (no `?feed=`) is one of the filters too, so one is always marked. */

@@ -36,7 +36,9 @@ import HomeTiles from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { movedHomeSection } from '../utils/homeSections'
-import { addressPlace, feedScope, feedSources, ownCounts } from '../utils/feed'
+import { ownTown } from '../utils/myTowns'
+import { reelsTabLabel } from '../utils/reels'
+import { addressPlace, feedScope, feedSources, nationalInstead } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -126,6 +128,9 @@ export default function HomeV9() {
   // flashes first.
   const waiting = !addressPlace(urlParams) && (own.pending || reader.pending || (reader.follows.length > 0 && catalogPending && !catalogFailed))
 
+  // The menu's count of towns, and the words Reels uses. Until we know whether there is a list, the tab opens it all the same.
+  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending }
+
   const town = homeTown(urlParams, location)
   // Government spending and the lenses follow the feed's place, else the reader's town.
   const place = scope.mode === 'all' ? scope.place : town ? { stateCode: town.stateCode, city: town.name } : null
@@ -189,7 +194,7 @@ export default function HomeV9() {
       )}
       <div className="v9-feed">
         <div className="v9-center">
-          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} own={ownCounts(sources)} />}
+          {waiting ? <PanelSkeleton what="your feed" minHeight={420} /> : <Feed scope={scope} params={urlParams} highlights={highlights} own={ownTab} notice={nationalInstead(urlParams, scope, ownTown(location), own.failed)} />}
         </div>
         <aside className="v9-rail" aria-label="My towns, topics and taxes">
           <MyTownsCard towns={towns} reader={reader} />

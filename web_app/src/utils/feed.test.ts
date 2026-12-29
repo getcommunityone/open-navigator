@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
-import { feedScope, feedScopeLabel, feedSources, feedTab, feedView, feedViewHref, mergeFeed, ownCounts, shownView } from './feed'
+import { feedScope, feedScopeLabel, feedSources, feedTab, feedView, feedViewHref, mergeFeed, nationalInstead, shownView } from './feed'
 
 const follow = (target_type: FollowItem['target_type'], target_id: string, label: string | null = null): FollowItem => ({
   target_type,
@@ -68,7 +68,6 @@ describe('the home feed filter', () => {
     const names = new Map([['data-centers', 'Data centers'], ['t_2', 'Otherton, AL']])
     const all = feedSources([follow('topic', 'data-centers'), follow('place', 't_1', 'Testville'), follow('place', 't_2', 'Otherton')], [topic(7, 'data-centers')], names, own)
     expect(all.map((s) => s.name)).toEqual(['Testville, AL', 'Data centers', 'Otherton, AL'])
-    expect(ownCounts(all)).toEqual({ places: 2, topics: 1 })
     // A town alone, with nothing followed, is enough for the reader's own tab.
     expect(feedScope(new URLSearchParams(), feedSources([], [], names, own))).toEqual({ mode: 'following', sources: [{ kind: 'place', jurisdictionId: 't_1', name: 'Testville, AL' }] })
   })
@@ -90,6 +89,16 @@ describe('the home feed filter', () => {
     expect(shown('state=AL')).toBe('latest')
     expect(shown('state=AL&feed=decided')).toBe('latest')
     expect(shown('state=AL&feed=contested')).toBe('contested')
+  })
+
+  it('says why a reader with a town sees the whole country, and nothing when they asked for it (#5532)', () => {
+    const town = { name: 'Nowhere', stateCode: 'AL' }
+    const why = (query: string, from = [] as typeof sources, failed = false, t: typeof town | null = town) => nationalInstead(new URLSearchParams(query), scope(query, from), t, failed)
+    expect(why('')).toBe('We have no recorded meetings for Nowhere, AL yet. These are from the whole country.')
+    expect(why('', [], true)).toBe('Meetings for Nowhere, AL could not be loaded right now. These are from the whole country.')
+    for (const query of ['feed=decided', 'scope=national', 'state=GA']) expect(why(query, [], true), query).toBeNull()
+    expect(why('', sources)).toBeNull()
+    expect(why('', [], false, null)).toBeNull()
   })
 
   it('merges the followed lists newest first, one card per meeting', () => {
