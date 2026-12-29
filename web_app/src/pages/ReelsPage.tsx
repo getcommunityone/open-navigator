@@ -14,14 +14,13 @@ import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelStage from '../components/reels/ReelStage'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
-import { useOwnTowns } from '../hooks/useMyTowns'
+import { useMyTowns, useOwnTownIds } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { followTarget, reportSubscribe } from '../lib/follows'
 import { siteAlertsKey } from '../lib/siteAlerts'
 import { SAVED_PATH } from '../lib/savedDecisions'
 import { tracer } from '../instrumentation'
-import { myTowns } from '../utils/myTowns'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { emptyReelsText, followStep, myReelSources, positionLabel, reelsTabLabel, shownReels, type Swipe } from '../utils/reels'
 
@@ -46,8 +45,8 @@ export default function ReelsPage() {
   const followingTab = params.get('tab') === 'following'
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
-  const own = useOwnTowns()
-  const ownIds = [own.active?.id, own.account?.id].flatMap((id) => id ?? [])
+  const own = useOwnTownIds()
+  const { towns } = useMyTowns()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   // A town followed on this visit counts at once, before the reader's follows are read again.
@@ -59,13 +58,13 @@ export default function ReelsPage() {
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
-    () => myReelSources(ownIds, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
+    () => myReelSources(own.ids, reader.follows.filter((f) => !followedHere.includes(f.target_id))),
     // The ids themselves: the list is new on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ownIds.join(), reader.follows, followedHere],
+    [own.ids.join(), reader.follows, followedHere],
   )
   // Counted by the menu's own rule, so the two never disagree.
-  const mine = reelsTabLabel(myTowns(own.active, own.account, reader.follows).length, sources.filter((s) => s.target_type === 'topic').length)
+  const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
 
   const [index, setIndex] = useState(0)
   const [skipped, setSkipped] = useState(readSkipped)
@@ -176,7 +175,7 @@ export default function ReelsPage() {
         <>
           <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
           {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
-          {followingTab && ownIds.length === 0 && !own.failed && !reader.failed && (
+          {followingTab && own.ids.length === 0 && !own.failed && !reader.failed && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
               Choose your town
             </button>

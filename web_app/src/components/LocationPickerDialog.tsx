@@ -5,7 +5,7 @@ import type { LocationData } from '../contexts/LocationContext'
 import { useAuth } from '../contexts/AuthContext'
 import { afterPick, type PickHow } from '../contexts/accountTown'
 import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
-import { useMyTowns, useTownLocation } from '../hooks/useMyTowns'
+import { useMyTowns, useTownPick } from '../hooks/useMyTowns'
 import type { HeaderPlace } from '../utils/headerPlace'
 import type { MyTown } from '../utils/myTowns'
 import { newsletterTitle } from '../utils/newsletter'
@@ -56,35 +56,26 @@ const PLACE_CHIP = 'min-h-[44px] rounded-full border border-gray-300 bg-white px
 
 /** The reader's towns, first in the picker, from two up (#5524). The one set now is marked. */
 function MyTownsPick({ towns, onPick }: { towns: readonly MyTown[]; onPick: (loc: LocationData) => void }) {
-  const read = useTownLocation()
-  const [failed, setFailed] = useState(false)
+  const { locationOf, settle } = useTownPick()
   if (towns.length < 2) return null
-  const pick = async (id: string) => {
-    setFailed(false)
-    try {
-      onPick(await read(id))
-    } catch {
-      setFailed(true)
-    }
+  const pick = (t: MyTown) => {
+    const loc = locationOf(t)
+    onPick(loc)
+    if (!t.active) settle(t, loc)
   }
   return (
     <section aria-label="My towns" className="mb-6" data-testid="picker-my-towns">
       <h3 className="text-sm font-semibold text-gray-700 mb-2">My towns</h3>
       <ul className="flex flex-wrap gap-2">
         {towns.map((t) => (
-          <li key={t.id}>
-            <button type="button" aria-pressed={t.active} onClick={() => void pick(t.id)} className={t.active ? 'min-h-[44px] rounded-full border border-[#0f766e] bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#115e59]' : PLACE_CHIP}>
+          <li key={t.label + (t.id ?? '')}>
+            <button type="button" aria-pressed={t.active} onClick={() => pick(t)} className={t.active ? 'min-h-[44px] rounded-full border border-[#0f766e] bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#115e59]' : PLACE_CHIP}>
               {t.active && <span aria-hidden="true">✓ </span>}
-              {t.name}
+              {t.label}
             </button>
           </li>
         ))}
       </ul>
-      {failed && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          That town could not be opened. Please try again.
-        </p>
-      )}
     </section>
   )
 }
