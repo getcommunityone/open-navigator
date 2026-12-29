@@ -162,8 +162,14 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (max-width: 767px) {
   .site-header .sh-place-change { margin: 0 auto 6px 12px; }
 }
-/* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138). */
+/* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
+   Two columns as wide as their names, and a name never breaks (#5512). */
+.site-header .sh-dd-navs { display: grid; grid-template-columns: auto auto; justify-content: start; }
+.site-header .sh-dd-nav { white-space: nowrap; }
 .site-header .sh-dd-sep { display: block; height: 1px; margin: 4px 6px; background: #f5f5f4; }
+/* The header stays put when the page scrolls, so a menu taller than the screen would hide its last items. It stops
+   above the bottom of the screen and the phone's bar, and scrolls inside itself (#5512). 104px: the menu's top. */
+.site-header .sh-dd-menu { max-height: calc(100dvh - 104px - var(--phone-nav-height, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { gap: 8px; }
   .site-header .sh-brand-text { display: none; }
@@ -498,18 +504,20 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   /** The account menu leads with the site links: the bottom bar's four, How it works and Search. */
   const phoneNav = (
     <>
-      {([['feed', 'Home'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
-        <a
-          key={section}
-          href={sectionHref(section)}
-          className="sh-dd-nav"
-          aria-current={currentSection === section ? 'page' : undefined}
-          style={{ ...menuBtn, display: undefined, fontWeight: 600, color: currentSection === section ? TEAL_DARK : menuBtn.color }}
-          onClick={goSection(section)}
-        >
-          {label}
-        </a>
-      ))}
+      <div className="sh-dd-navs">
+        {([['feed', 'Home'], ['reels', 'Reels'], ['town', 'Your Town'], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+          <a
+            key={section}
+            href={sectionHref(section)}
+            className="sh-dd-nav"
+            aria-current={currentSection === section ? 'page' : undefined}
+            style={{ ...menuBtn, display: undefined, width: undefined, fontWeight: 600, color: currentSection === section ? TEAL_DARK : menuBtn.color }}
+            onClick={goSection(section)}
+          >
+            {label}
+          </a>
+        ))}
+      </div>
       {headerPlaceLabel(placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null) && (
         <button type="button" style={{ ...menuBtn, fontWeight: 600 }} onClick={openPicker}>
           Change town
@@ -597,7 +605,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 )}
               </button>
               {showLoginMenu && (
-                <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
+                <div className="sh-dd-menu" style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
                   {phoneNav}
                   {soundItem}
                   {accountLinks(menuBtn, () => setShowLoginMenu(false))}
@@ -619,7 +627,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>
               {showLoginMenu && (
-                <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
+                <div className="sh-dd-menu" style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
                   {phoneNav}
                   <button type="button" onClick={() => { setShowLoginMenu(false); navigate('/chat') }} style={menuBtn}>
                     Chat & Contact
