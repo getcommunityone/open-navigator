@@ -9,6 +9,7 @@ import { SERIES_COLOR } from '../../utils/houseTheme'
 import {
   buildTopicFinding,
   canonicalTopicMeetings,
+  clearLabelY,
   extractComparableTrend,
   factsMatchScope,
   formatAxisPct,
@@ -173,6 +174,12 @@ export default function LeadTopicChart({
 
   const xTicks = useMemo(() => pickYearTicks(allSpanYears, plotW, 11), [allSpanYears, plotW])
 
+  // The latest year's label is right-aligned over the end of the line, so it goes above the line's highest point under it.
+  const LABEL_W = 46
+  const latestX = trend.latest ? Math.min(svgW - padR, xOf(trend.latest.yearNum)) : 0
+  const latestY =
+    clearLabelY(trend.comparableYears.map((p) => ({ x: xOf(p.yearNum), y: yOf(p.share) })), latestX - LABEL_W, latestX, 10) ?? 14
+
   const showPeakLabel =
     trend.peak &&
     trend.latest &&
@@ -306,8 +313,8 @@ export default function LeadTopicChart({
                 {trend.latest && (
                   <text
                     className="sb-point-label"
-                    x={Math.min(svgW - padR, xOf(trend.latest.yearNum))}
-                    y={Math.max(14, yOf(trend.latest.share) - 10)}
+                    x={latestX}
+                    y={Math.max(14, latestY)}
                     textAnchor="end"
                   >
                     {formatSharePct(trend.latest.share)}
