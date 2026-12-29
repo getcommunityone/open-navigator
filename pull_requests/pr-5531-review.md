@@ -1,8 +1,12 @@
 ---
 pr: 5531
-title: "feat(reels): Topic map with Map, Officials, Topics and Timeline"
+branch: feat/5525-reels-topic-map
+title: "feat(reels): Topic map with Map, Officials, Topics and Timeline (#5525)"
+author: jcbowyer
+reviewed_at: 2026-12-29
+reviewer: claude
+head_sha: 4ca823f2904526665167d6862407e62ebf9b4ebd
 verdict: approve-with-nits
-reviewed_commit: 4ca823f2904526665167d6862407e62ebf9b4ebd
 ---
 
 # Review of PR 5531: the Topic map of Reels
