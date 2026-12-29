@@ -22,8 +22,8 @@ const show = (n: number | null | undefined) => (typeof n === 'number' ? n.toLoca
 
 function Group({ title, note, rows, measure, onMeasure }: { title: string; note?: string; rows: Row[] } & Pick<Props, 'measure' | 'onMeasure'>) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-2" aria-label={title}>
-      <h3 className="px-1 text-xs font-semibold text-slate-500">{title}</h3>
+    <section className="rounded-xl border border-slate-200 bg-white p-3" aria-label={title}>
+      <h3 className="px-1 !font-sans text-[15px] font-semibold text-slate-900">{title}</h3>
       <div className="mt-1 flex flex-wrap gap-1">
         {rows.map(([id, label, value]) => (
           <button
@@ -32,14 +32,14 @@ function Group({ title, note, rows, measure, onMeasure }: { title: string; note?
             data-measure={id}
             aria-pressed={id === measure}
             onClick={() => onMeasure(id)}
-            className={`rounded-md border px-2 py-1 text-left ${id === measure ? 'border-blue-700 bg-blue-50' : 'border-transparent hover:bg-slate-100'}`}
+            className={`rounded-md border px-2 py-1 text-left ${id === measure ? 'border-teal-700 bg-teal-50' : 'border-transparent hover:bg-slate-100'}`}
           >
             <span className="block text-xl font-semibold tabular-nums text-slate-900">{show(value)}</span>
-            <span className="block text-xs text-slate-600">{label}</span>
+            <span className="block text-[13px] text-slate-700">{label}</span>
           </button>
         ))}
       </div>
-      {note ? <p className="mt-1 px-1 text-[11px] leading-snug text-slate-500">{note}</p> : null}
+      {note ? <p className="mt-1 px-1 text-[13px] leading-snug text-slate-600">{note}</p> : null}
     </section>
   )
 }

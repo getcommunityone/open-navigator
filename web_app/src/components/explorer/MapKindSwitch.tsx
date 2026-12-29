@@ -43,7 +43,7 @@ export default function MapKindSwitch({ kind, onPick }: Props) {
             }}
             // 44 px tall wherever the list beside the map is hidden (phones and tablets), 36 px beside it on a computer.
             className={`relative min-h-11 flex-1 whitespace-nowrap px-3 text-sm font-semibold transition-colors first:rounded-l-lg last:rounded-r-lg focus-visible:z-10 sm:flex-none sm:px-4 xl:min-h-9 ${
-              pressed ? 'bg-[#354F52] text-white' : 'text-slate-700 hover:bg-slate-100/70'
+              pressed ? 'bg-teal-700 text-white' : 'text-slate-700 hover:bg-slate-100/70'
             }`}
           >
             {k.label}
