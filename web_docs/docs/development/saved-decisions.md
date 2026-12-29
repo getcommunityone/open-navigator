@@ -58,6 +58,11 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 - One file reads and writes it: `web_app/src/lib/savedDecisions.ts` (`listSaved()`, `isSaved(id)`,
   `toggleSaved(entry)`, and the hook `useSavedDecisions()`), so Reels, the cards and the list never disagree. A second
   tab of the same browser sees a change at once.
+- One function does a press: `pressSave(entry, onChange?)` in `web_app/src/components/SaveDecisionButton.tsx`. It saves
+  first, then tells the caller, so a press saves whether or not anything is listening. From 28 December 2026 until
+  [#5502](https://github.com/getcommunityone/open-navigator/issues/5502), Save on a Home card saved nothing: the save
+  sat inside a call to a listener the card doesn't pass, so it never ran. Reels passes one, and saved all along. A test
+  now presses the Save of a real Home card.
 - A browser that refuses storage still saves while the page is open; the list is gone on reload.
 - Clearing the browser's site data clears the list. A reader on a second device starts with an empty list.
 
