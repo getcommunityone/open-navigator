@@ -163,6 +163,75 @@ describe('the menu (#5385)', () => {
     expect(css).not.toMatch(/\.sh-tagline[^{]*\{[^}]*display:\s*none/)
   })
 
+  it('Saved is one tap away in the header, signed out too, and opens the saved list in the same tab (#5500)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const { SAVED_PATH } = await import('../lib/savedDecisions')
+    for (const path of ['/', '/maps', '/meetings/123']) {
+      const header = /<header[\s\S]*?<\/header>/.exec(render(path))![0]
+      const link = /<a [^>]*data-testid="header-saved-link"[^>]*>[\s\S]*?<\/a>/.exec(header)![0]
+      expect(link).toContain(`href="${SAVED_PATH.replace('&', '&amp;')}"`)
+      expect(link).not.toContain('target="_blank"')
+      // The word shown is inside the name a screen reader and voice control use (WCAG 2.5.3).
+      expect(link).toContain('aria-label="Saved decisions"')
+      expect(link).toContain('<span class="sh-saved-label">Saved</span>')
+      // Beside the account button, and before it.
+      const actions = /<div class="sh-actions">[\s\S]*$/.exec(header)![0]
+      expect(actions.indexOf('header-saved-link')).toBeGreaterThan(-1)
+      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Register/Login"'))
+    }
+    expect(SAVED_PATH).toBe('/settings?section=saved')
+  })
+
+  it('on a phone Saved is the bookmark alone, a 44 px target', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
+    const block = (query: string) => /^[^{]*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/.exec(css.slice(css.lastIndexOf(query)))![1]
+    const phone = block('@media (max-width: 639px)')
+    expect(phone).toContain('.site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }')
+    expect(phone).toContain('.site-header .sh-saved-label { display: none; }')
+    // The row is no taller for it: less padding, and the account button matches.
+    expect(phone).toContain('.site-header .sh-top-home { padding-top: 2px; padding-bottom: 2px; }')
+    expect(phone).toContain('.site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }')
+  })
+
+  it('beside a search box Saved shows only from 1024 px, so the box keeps its width; Home always has it', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
+    // The one rule that hides the link: pages with a header search box (every page but Home), below 1024 px.
+    const hides = [...css.matchAll(/([^{}]*\.sh-saved[^{}]*)\{[^}]*display:\s*none/g)].map((m) => m[1].trim())
+    expect(hides).toEqual(['.site-header .sh-saved-label', '.site-header .sh-top:not(.sh-top-home) .sh-saved'])
+    const at = css.lastIndexOf('.site-header .sh-top:not(.sh-top-home) .sh-saved { display: none; }')
+    expect(css.slice(0, at).trimEnd().endsWith('@media (max-width: 1023px) {')).toBe(true)
+    // Home's row is the one without a search box.
+    expect(/<div class="sh-top sh-top-home">/.test(render('/'))).toBe(true)
+    expect(render('/maps')).toContain('<div class="sh-top">')
+    expect(render('/maps')).not.toContain('<div class="sh-top sh-top-home">')
+  })
+
+  it('a narrow signed-in phone gives up the site\'s name for the bell, Saved and the profile button', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
+    expect(css).toMatch(/@media \(max-width: 399px\) \{\s*\.site-header \.sh-top-home:has\(\.sh-bell\) \.sh-brand-text \{ display: none; \}\s*\}/)
+  })
+
+  it('Saved is marked as the current page on the saved list, and only there', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const link = (path: string) => /<a [^>]*data-testid="header-saved-link"[^>]*>/.exec(render(path))![0]
+    expect(link('/settings?section=saved')).toContain('aria-current="page"')
+    expect(link('/settings')).not.toContain('aria-current')
+    expect(link('/')).not.toContain('aria-current')
+  })
+
+  it('the account menu keeps its Saved decisions item', async () => {
+    const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
+    expect(src).toContain('navigate(SAVED_PATH) }}>Saved decisions</button>')
+  })
+
   it('home has no header topic row: there is no map for a chip to switch', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
