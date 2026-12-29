@@ -93,8 +93,9 @@ describe('Back after searching (#5277)', () => {
     // Back removes `#search`: the place they searched from, or the top if they had not scrolled.
     expect(scrollPlan({ ...home, hash: '', saved: 1200 })).toEqual({ restore: 1200 })
     expect(scrollPlan({ ...home, hash: '', saved: null })).toBe('top')
-    // Forward to the search again: where they were in it.
+    // Forward to the search again, or Back to it from a result: where they were in it.
     expect(scrollPlan({ ...home, hash: '#search', saved: 5400 })).toEqual({ restore: 5400 })
+    expect(scrollPlan({ ...home, previousPath: '/meetings/1', hash: '#search', saved: 5400 })).toEqual({ restore: 5400 })
     // The search itself (a link, not Back) is the section's own glide.
     expect(scrollPlan({ ...home, returning: false, hash: '#search', saved: null })).toBe('keep')
   })

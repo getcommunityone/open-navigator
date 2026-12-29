@@ -73,7 +73,7 @@ function More({ shown, limit, onMore }: { shown: number; limit: number; onMore: 
 }
 
 function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following' }> }) {
-  const [limit, setLimit] = useEntryState(FEED_SHOWN, PAGE)
+  const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const results = useQueries({
     queries: scope.sources.map((s) => ({
       queryKey: s.kind === 'topic' ? ['feed', 'topic', s.topicId, limit] : ['feed', 'place', s.jurisdictionId, limit],
@@ -110,7 +110,7 @@ function FollowingFeed({ scope }: { scope: Extract<FeedScope, { mode: 'following
 
 /** "For you" with nothing followed, and "Latest meetings". */
 function MeetingsFeed({ scope, view }: { scope: Extract<FeedScope, { mode: 'all' }>; view: 'foryou' | 'latest' }) {
-  const [limit, setLimit] = useEntryState(FEED_SHOWN, PAGE)
+  const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const national = !scope.place
   // Nationally "For you" is the analysed meetings with decisions (#5343); "Latest meetings" is simply the newest.
   const params = recentMeetingsParams({ national, stateCode: scope.place?.stateCode, city: scope.place?.city ?? undefined })

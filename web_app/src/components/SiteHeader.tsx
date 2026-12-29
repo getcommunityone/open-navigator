@@ -331,11 +331,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     if (location.pathname !== '/') {
       const next = carriedQuery()
       const national = searchParams.get('scope') === 'national'
+      // ScrollToTop opens home at its top. Scrolling here first would be saved as the reader's place on the page they
+      // are leaving, and Back would no longer return them to it (#5496).
       navigate(`/${next || (national ? '?scope=national' : '')}`)
-    } else if (!onCleanHome && location.hash) {
-      navigate({ pathname: '/', search: location.search })
+    } else {
+      if (!onCleanHome && location.hash) navigate({ pathname: '/', search: location.search })
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
     }
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
     window.dispatchEvent(new CustomEvent('open-navigator:go-home'))
   }
   const carried = carriedQuery()
@@ -382,7 +384,14 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const goSection = (section: HomeSection) => onNavClick(() => {
     setShowLoginMenu(false)
     if (section === 'feed') return goHome()
-    if (section === 'reels' || section === 'town' || section === 'maps') return navigate(sectionHref(section))
+    if (section === 'reels' || section === 'town' || section === 'maps') {
+      const href = sectionHref(section)
+      navigate(href)
+      // A tap on the tab of the page the reader is on goes to its top, as Home's does (#5496). Another page is opened
+      // at its top by ScrollToTop; scrolling here first would be saved as the reader's place on the page they left.
+      if (href.split(/[?#]/)[0] === location.pathname) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+      return
+    }
     if (section === 'search') return openSearch()
     const el = onHome ? document.getElementById(section) : null
     navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })

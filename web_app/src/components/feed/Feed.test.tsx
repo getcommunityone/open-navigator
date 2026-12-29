@@ -20,7 +20,7 @@ vi.mock('../FollowTargetButton', () => ({
 
 import type { MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
 import { feedScope, type FeedSource } from '../../utils/feed'
-import { keepEntryValue } from '../../hooks/useEntryState'
+import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
 import Feed, { FEED_SHOWN } from './Feed'
 import type { FeedPost } from './posts'
 
@@ -115,7 +115,7 @@ describe('Back returns the reader to the feed as they left it (#5496)', () => {
   }
 
   it('shows the cards "Show more" had loaded on that visit, so the card they opened is there', () => {
-    keepEntryValue(`visited ${FEED_SHOWN}`, 30)
+    keepEntryValue(entryValueId('visited', '/', FEED_SHOWN), 30)
     const { html, limits } = back('visited', { 30: posts(30) })
     expect(html.match(/<li>/g)).toHaveLength(30)
     expect(html).toContain('Meeting number 30')
@@ -123,10 +123,11 @@ describe('Back returns the reader to the feed as they left it (#5496)', () => {
     expect(html).toContain('Show more')
   })
 
-  it('starts a new visit with the first ten', () => {
+  it('starts a new visit with the first ten, and keeps that count for the visit as it is drawn', () => {
     const { html, limits } = back('new-visit', { 10: posts(10), 30: posts(30) })
     expect(html.match(/<li>/g)).toHaveLength(10)
     expect(html).not.toContain('Meeting number 11')
     expect(limits).toEqual([10, 30])
+    expect(keptEntryValue(entryValueId('new-visit', '/', FEED_SHOWN))).toBe(10)
   })
 })

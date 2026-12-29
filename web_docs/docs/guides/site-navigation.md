@@ -210,21 +210,28 @@ Press Back, and you are where you were on the page you left, not at its top (#54
 read the meeting, press Back, and the fourth card is in front of you again. Forward works the same way, and so does a
 reload.
 
-- **A link opens a new page at the top.** A change within a page (a feed pill, a filter) leaves you where you are.
-- **"Show more" is remembered for that visit.** If you loaded 30 cards on Home, Back shows 30, so the card you opened is
-  still there. A reload, or a link to Home, starts again with the first 10.
+- **A link opens a page at its start.** A change within a page (a feed pill, a filter) leaves you where you are.
+- **"Show more" is remembered for that visit.** If you loaded 30 cards on Home, Back or a reload shows 30, so the card
+  you opened is still there. A new visit to Home starts with the first 10.
+- **Search results too.** Open a result from the search on Home, press Back, and you are at that result, not at the top
+  of the search.
 - **The page lets go as soon as you move.** A page that is still loading is too short to scroll back to your place, so
-  the app waits for it, for up to 6 seconds. If you scroll, touch, click or press a key first, it stops and leaves you
-  where you put yourself. A page that never grows long enough is left at the top.
-- **Two kinds of page place themselves** and are left alone: a link to a section of a page (an address ending in
-  `#search`, say) and a data story, which opens on its own screen.
+  the app waits for it, for up to 6 seconds. If you scroll, touch, click, press a key or drag the scrollbar first, it
+  stops and leaves you where you put yourself. A page that never grows long enough is left at the top, or at the
+  section its address names.
+- **A data story places itself** on its own screen and is left alone. A link to a section of a page (an address ending
+  in `#search`, say) goes to that section.
 
-How it works: `web_app/src/components/ScrollToTop.tsx` is mounted once and decides each change of address with
-`scrollPlan` (`web_app/src/utils/scrollMemory.ts`). Places are kept by the router's history entry, in the browser tab's
-`sessionStorage` under `c1:scroll` (the newest 50), and `history.scrollRestoration` is `manual`: the browser's own
-attempt ran while the page was still short and left the reader near the top (3,480 pixels down before, 283 after, on a
-phone-sized screen). The feed's count uses `useEntryState` (`web_app/src/hooks/useEntryState.ts`), which lasts as long
-as the page is open. Nothing is sent to the server.
+How it works: `web_app/src/components/ScrollToTop.tsx` is mounted once and hands each change of address to
+`scrollKeeper` (`web_app/src/utils/scrollMemory.ts`), which decides with `scrollPlan`. `history.scrollRestoration` is
+`manual`, because the browser's own attempt ran while the page was still short: a reader who left Home 3,480 pixels down
+came back to it 283 pixels down, on a phone-sized screen.
+
+What is kept, and where: for each history entry, how far down the reader was (`c1:scroll`, the newest 50) and the
+feed's count (`c1:entry-state`, through `useEntryState` in `web_app/src/hooks/useEntryState.ts`). Both are in the
+browser tab's `sessionStorage`, gone when the tab closes, and never sent to the server. An entry is named by the
+router's key and the page's path only. The rest of the address is never stored: it can hold a sign-in token or the
+reader's search words.
 
 ## Phone layout (no menu)
 
