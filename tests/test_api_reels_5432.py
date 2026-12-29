@@ -112,6 +112,16 @@ def test_a_topic_joins_the_clip_topics_on_its_integer_id(monkeypatch) -> None:
     assert body["items"][0]["meeting_date"] is None
 
 
+def test_a_theme_filters_the_clips_and_their_count(monkeypatch) -> None:
+    conn = _Conn([_row()], total=4)
+    body = _get(monkeypatch, conn, theme="Zoning and Land Use", limit=3).json()
+    (count_sql, count_params), (sql, params) = conn.calls
+    for q in (count_sql, sql):
+        assert reels.THEME_JOIN in q and "d.primary_theme = $1::text" in q and SAFE in q
+    assert params == ("Zoning and Land Use", 3, 0) and count_params == ("Zoning and Land Use",)
+    assert body["total"] == 4
+
+
 def test_a_topic_without_clips_is_empty_not_an_error(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(topic={"topic_id": 100001, "query_id": "quiet-topic"}), topic="100001")
     assert r.status_code == 200

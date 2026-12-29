@@ -12,9 +12,11 @@ export interface ReelQuery {
   topic?: string
   /** A place's jurisdiction_id. */
   place?: string
+  /** A theme as `GET /api/reels/overview` lists it. */
+  theme?: string
 }
 
-export async function fetchReels({ limit, offset, topic, place }: ReelQuery = {}): Promise<ReelList> {
-  const { data } = await api.get<ReelList>('/reels', { params: { limit, offset, topic, place } })
+export async function fetchReels({ limit, offset, topic, place, theme }: ReelQuery = {}): Promise<ReelList> {
+  const { data } = await api.get<ReelList>('/reels', { params: { limit, offset, topic, place, theme } })
   return data
 }
