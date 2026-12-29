@@ -143,10 +143,12 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
    On a narrow phone the words wrap to two lines and the link stays on the right. */
 .site-header .sh-tagline { display: flex; align-items: center; justify-content: center; gap: 4px 16px; margin: 0; padding: 4px 12px; background: ${TEAL_DARK}; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; }
 .site-header .sh-tagline p { margin: 0; min-width: 0; }
-/* A 24 px target (WCAG 2.5.8), pulled into the strip's padding so the strip stays as slim as it was. */
-.site-header .sh-tagline a { flex: none; display: inline-flex; align-items: center; min-height: 24px; margin: -4px 0; color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+/* A 24 px target (WCAG 2.5.8), pulled into the strip's padding so the strip stays as slim as it was. The side padding
+   is room for the focus ring, and the margin takes the same room back. */
+.site-header .sh-tagline a { flex: none; display: inline-flex; align-items: center; min-height: 24px; margin: -4px; padding: 0 4px; color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .site-header .sh-tagline a:hover { text-decoration-thickness: 2px; }
-.site-header .sh-tagline a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 2px; }
+/* The ring is drawn inside the link: outside it, its top would be off the screen and its bottom white on the white header. */
+.site-header .sh-tagline a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 2px; }
 /* The location button: beside the tabs on desktop, its own slim row on a phone. */
 .site-header .sh-row2 { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; }
 .site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 36px; margin: 0 20px 4px auto; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }

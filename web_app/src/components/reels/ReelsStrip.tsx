@@ -108,11 +108,19 @@ export const stripQuery = {
   retry: 1,
 }
 
-/** The one answer both drawings read: the clips for the card, and the number of clips the API serves for both. */
-function useStrip() {
-  const { data, isPending } = useQuery(stripQuery)
+/**
+ * What both drawings read from the one answer: the clips for the card, and the number of clips the API serves for both.
+ * No answer once the load has ended (it failed) is no clip and a total of 0, so neither is drawn.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function stripState(data: Awaited<ReturnType<typeof fetchReels>> | undefined, isPending: boolean) {
   const reels = (data?.items ?? []).flatMap((c) => reelFromClip(c) ?? [])
   return { reels, total: data?.total ?? 0, pending: isPending }
+}
+
+function useStrip() {
+  const { data, isPending } = useQuery(stripQuery)
+  return stripState(data, isPending)
 }
 
 export function WatchReelsLink() {

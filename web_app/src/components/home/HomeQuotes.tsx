@@ -63,14 +63,14 @@ const BOX = 'mx-auto max-w-[1240px] px-4 pt-4 min-[900px]:px-6'
 /**
  * The row's drawing. Pure, so it is tested without a request. While the quotes load, the row holds its room so the page
  * under it doesn't jump; once loaded with no quote (or a failed load) nothing is drawn. `reels` is the link to Reels
- * beside the heading (#5498): on a narrow phone it wraps under the heading.
+ * beside the heading (#5498): below 480 px it is on a line of its own under the heading.
  */
 export function HomeQuotesView({ quotes, pending = false, reels = null }: { quotes: HomeQuote[]; pending?: boolean; reels?: ReactNode }) {
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
-        {/* Taller on a narrow phone, where the link to Reels wraps under the heading. */}
-        <div className="h-[468px] rounded-2xl border border-stone-200 bg-white min-[470px]:h-[416px] min-[900px]:h-[400px]" />
+        {/* Taller below 480 px, where the link to Reels has a line of its own under the heading. */}
+        <div className="h-[468px] rounded-2xl border border-stone-200 bg-white min-[480px]:h-[416px] min-[900px]:h-[400px]" />
       </div>
     )
   }
@@ -83,8 +83,9 @@ export function HomeQuotesView({ quotes, pending = false, reels = null }: { quot
             <p className="m-0 text-xs font-semibold text-stone-600">{QUOTES_SCOPE}</p>
             <h2 id="home-quotes-h" className="font-display text-xl font-bold text-stone-900">What people say at meetings</h2>
           </div>
-          {/* Pulled in a little, so the 44 px target doesn't push the cards down by its full height. */}
-          {reels && <div className="-my-1 ml-auto">{reels}</div>}
+          {/* Below 480 px the link has a line of its own whatever its label says, so a count that arrives after the
+              quotes can't move the cards. Pulled in a little, so the 44 px target doesn't take its full height. */}
+          {reels && <div className="-my-1 ml-auto flex justify-end max-[479px]:basis-full">{reels}</div>}
         </div>
         {/* The padding keeps a link's focus ring inside the scrolling box, which would cut it off. */}
         <ul className="-mx-1 mt-1 flex list-none snap-x snap-proximity scroll-px-1 gap-3 overflow-x-auto overscroll-x-contain p-1 pb-2 [scrollbar-width:thin]" aria-label="Quotes from public meetings">

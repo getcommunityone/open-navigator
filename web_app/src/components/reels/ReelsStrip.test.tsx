@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import ReelsStrip, { ReelsStripView, STRIP_CLIPS, STRIP_SCOPE, WatchReelsLink, WatchReelsLinkView, clipOutcome, reelsAllLabel, reelsWatchLabel, stripQuery } from './ReelsStrip'
+import ReelsStrip, { ReelsStripView, STRIP_CLIPS, STRIP_SCOPE, WatchReelsLink, WatchReelsLinkView, clipOutcome, reelsAllLabel, reelsWatchLabel, stripQuery, stripState } from './ReelsStrip'
 import { fetchReels, type ReelClip } from '../../api/reels'
 import type { Reel } from '../../utils/reels'
 
@@ -192,6 +192,18 @@ describe('the request', () => {
 
   it('draws no link when the answer has no clip', () => {
     expect(page(filled([], 0), 'link')).toBe('')
+  })
+
+  it('after a failed request there is no answer: a total of 0 and no clip, so no link and no card', () => {
+    // A request that has ended with no answer, as a failed load leaves it.
+    const failed = stripState(undefined, false)
+    expect(failed).toEqual({ reels: [], total: 0, pending: false })
+    expect(link(failed.total, failed.pending)).toBe('')
+    expect(draw(failed.reels, failed.total)).toBe('')
+    // The same call with an answer draws both: the checks above are not passing on a missing feature.
+    const loaded = stripState({ items: [clip(1)], total: 17, limit: 3, offset: 0 }, false)
+    expect(link(loaded.total, loaded.pending)).toContain('Watch Reels (17)')
+    expect(draw(loaded.reels, loaded.total)).toContain('See all (17)')
   })
 
   it('while the answer is on its way: no card, and the link without a number', () => {

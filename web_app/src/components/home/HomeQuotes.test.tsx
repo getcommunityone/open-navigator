@@ -134,23 +134,38 @@ describe('the link to Reels beside the heading (#5498)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  it('wraps under the heading on a narrow phone instead of squeezing the title or scrolling the page', () => {
+  /** The box the link is drawn in: the element right before the link. */
+  const slot = /<div class="([^"]*)"><a href="\/reels" data-testid="test-reels-link"/.exec(withLink)?.[1] ?? ''
+
+  it('has a line of its own under the heading below 480 px, whatever its label, and is beside the heading from there', () => {
+    // The heading row wraps instead of squeezing the title or scrolling the page.
     expect(withLink).toMatch(/<div class="[^"]*flex-wrap[^"]*"><div class="min-w-0">/)
+    // A fixed breakpoint, not the label's width, decides: a count that arrives after the quotes can't move the cards.
+    expect(slot).toContain('max-[479px]:basis-full')
+    expect(slot).toContain('justify-end')
+    expect(slot).not.toMatch(/hidden/)
   })
 
-  it('the row is drawn the same without one', () => {
+  it('the room held while the quotes load is taller below the same 480 px', () => {
+    const waiting = draw([], true)
+    expect(waiting).toContain('h-[468px]')
+    expect(waiting).toContain('min-[480px]:h-[416px]')
+  })
+
+  it('without a link the heading has no empty box where one would be', () => {
     const plain = draw([quote(1), quote(2)])
-    expect(plain).not.toContain('test-reels-link')
-    expect(plain).toContain('What people say at meetings')
-    expect(plain.split('data-testid="home-quote"').length - 1).toBe(2)
+    expect(plain).not.toContain('max-[479px]:basis-full')
+    expect(plain).toMatch(/What people say at meetings<\/h2><\/div><\/div>/)
   })
 
-  it('is not drawn with no quotes, or while they load: the row draws nothing of its own then', () => {
+  it('is part of the row: with no quotes, or while they load, the row draws no link either', () => {
     const link = <a href="/reels">Watch Reels (12)</a>
     const none = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} reels={link} /></MemoryRouter>)
     const waiting = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} pending reels={link} /></MemoryRouter>)
     expect(none).toBe('')
     expect(waiting).not.toContain('Watch Reels')
+    // The same link is drawn once there are quotes: the checks above are not passing on a missing feature.
+    expect(withLink).toContain('Watch Reels (12)')
   })
 })
 

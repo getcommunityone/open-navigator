@@ -152,9 +152,13 @@ describe('the menu (#5385)', () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
     const rule = /\.site-header \.sh-tagline a \{([^}]*)\}/.exec(css)![1]
     expect(rule).toContain('min-height: 24px')
-    expect(rule).toContain('margin: -4px 0')
+    expect(rule).toContain('margin: -4px;')
     expect(rule).toContain('text-decoration: underline')
     expect(rule).toContain('white-space: nowrap')
+    // The focus ring is drawn inside the link: outside it, it would be off the screen above and white on white below.
+    const ring = /\.site-header \.sh-tagline a:focus-visible \{([^}]*)\}/.exec(css)![1]
+    expect(ring).toContain('outline: 2px solid #fff')
+    expect(ring).toContain('outline-offset: -2px')
     // The words wrap beside the link on a narrow phone; nothing is hidden at any width.
     expect(css).not.toMatch(/\.sh-tagline[^{]*\{[^}]*display:\s*none/)
   })

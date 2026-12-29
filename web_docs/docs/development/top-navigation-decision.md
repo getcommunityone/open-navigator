@@ -57,8 +57,10 @@ three show an **Our mission** link beside the tag line. Home follows them
 
 - **No row of clips under the band.** With the quotes row and the clips row, a phone reader scrolled two screens before
   the first decision. On a 390 px phone the first card of the feed now starts 267 px sooner (1,355 px down, from 1,622).
-- **Watch Reels (N) →** is in the heading of **What people say at meetings**, at every width, and opens `/reels`. Where
-  the heading has no room beside it (below about 470 px) the link wraps under the heading, on the right.
+- **Watch Reels (N) →** is in the heading of **What people say at meetings**, at every width, and opens `/reels`. Below
+  480 px, where the heading has no room beside it, the link has a line of its own under the heading, on the right. The
+  width decides, not the label, so a count that arrives after the quotes can't move the cards.
+- The link is part of the quotes row. With no quotes to show, or while they load, there is no link either.
 - N is `total` from `GET /api/reels`, the same request and the same number as **See all (N)** on the Reels card, so the
   two can't differ. While the number loads the link reads "Watch Reels" with no number. With no clip, or a failed load,
   there is no link.
@@ -69,11 +71,14 @@ three show an **Our mission** link beside the tag line. Home follows them
   footer's **Our mission** link opens. The tag line's words are unchanged.
   - On a wide screen the strip is as slim as it was (25 px). On a phone the tag line wraps to two lines with the link
     on its right, so the strip is 42 px: 17 px more at the top of every page on a phone.
-  - The link is a 24 px target, underlined, white on the strip's teal.
+  - The link is a 24 px target, underlined, white on the strip's teal. Its focus ring is drawn inside it, so the ring
+    stays on the teal.
+  - The strip's link is now the first link in the header. Code that wants the home link asks for it by name
+    (`[data-testid="header-home-link"]`), as "Back to the top" on the state comparison page does.
 
 Code: `web_app/src/components/reels/ReelsStrip.tsx` (`WatchReelsLink`, `WatchReelsLinkView`, `reelsWatchLabel`,
-`stripQuery`), `web_app/src/components/home/HomeQuotes.tsx` (the `reels` slot of `HomeQuotesView`),
-`web_app/src/components/SiteHeader.tsx` (`.sh-tagline`).
+`stripState`, `stripQuery`), `web_app/src/components/home/HomeQuotes.tsx` (the `reels` slot of `HomeQuotesView`),
+`web_app/src/components/SiteHeader.tsx` (`.sh-tagline`), `web_app/src/pages/DataExplorerMatrixPage.tsx` (`TOP_FOCUS`).
 
 ### Meeting clips under the band (#5487)
 
