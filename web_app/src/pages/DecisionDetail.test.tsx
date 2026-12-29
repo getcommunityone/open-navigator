@@ -2,10 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import DecisionDetail, { isNoActionOutcome, outcomeChipLabel } from './DecisionDetail'
+import DecisionDetail, { isNoActionOutcome } from './DecisionDetail'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../components/MeetingPlayer', () => ({ default: () => <div data-testid="player" /> }))
 vi.mock('../components/actions/RecordActions', () => ({ default: () => null }))
 vi.mock('../components/ReportMistake', () => ({ default: () => null }))
@@ -29,6 +30,9 @@ const BASE = {
   vote_tally: null,
 }
 
+/** The page as it is read, without its tags. */
+const words = (html: string) => html.replace(/<[^>]+>/g, '')
+
 function render(decision: Record<string, unknown>, transcript?: { start: number; text: string }[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['decision', ID], decision)
@@ -44,17 +48,11 @@ function render(decision: Record<string, unknown>, transcript?: { start: number;
   )
 }
 
-describe('outcomeChipLabel (release review rc.1)', () => {
-  it('labels the outcome chip, and says when none was recorded', () => {
-    expect(outcomeChipLabel('Approved')).toBe('Outcome: Approved')
-    expect(outcomeChipLabel(null)).toBe('Outcome: not recorded')
-    expect(outcomeChipLabel('')).toBe('Outcome: not recorded')
-    expect(outcomeChipLabel('  ')).toBe('Outcome: not recorded')
-  })
-
-  it('always draws the chip on the page', () => {
-    expect(render({ ...BASE, outcome: 'Approved' })).toContain('Outcome: Approved')
-    expect(render({ ...BASE, outcome: null })).toContain('Outcome: not recorded')
+describe('the outcome (release review rc.1)', () => {
+  it('is always on the page, and says when none was recorded', () => {
+    expect(words(render({ ...BASE, outcome: 'Approved' }))).toContain('Outcome: Approved')
+    expect(words(render({ ...BASE, outcome: null }))).toContain('Outcome: not recorded')
+    expect(words(render({ ...BASE, outcome: '  ' }))).toContain('Outcome: not recorded')
   })
 
   it('shows the neutrality line on the decision page (#4881)', () => {
@@ -89,11 +87,11 @@ describe('DecisionDetail page (release review rc.1)', () => {
   }
 
   // #5365 (owner, 2026-12-25) replaces the notice-first order of #4569: the decision leads, our notes follow it.
-  it('puts the outcome, headline and Watch button before the decision, and the notes after it', () => {
+  it('puts the headline, outcome and Watch button before the decision, and the notes after it', () => {
     const html = render({ ...BASE, outcome: 'Approved', smart_brevity: SB, meeting_video_id: 'vid1' })
     const order = [
-      'Outcome: Approved',
       '<h1',
+      'Outcome: ',
       'Watch the full recording',
       'data-testid="decision-statement"',
       'No agenda',
@@ -172,5 +170,88 @@ describe('DecisionDetail page (release review rc.1)', () => {
     const html = render({ ...BASE, outcome: 'Information Received', smart_brevity: null })
     expect(html).toContain('What was discussed')
     expect(html).not.toContain('The decision')
+  })
+})
+
+describe('DecisionDetail opens with the record top (#5569)', () => {
+  const FULL = {
+    ...BASE,
+    outcome: 'Denied',
+    primary_theme: 'Zoning',
+    vote_tally: { yes: 0, no: 7 },
+    event_meeting_id: 82,
+    jurisdiction_id: 'hancock_13141',
+    jurisdiction_place_name: 'Hancock County',
+    meeting_video_id: 'abcdefghijk',
+    smart_brevity: { one_big_thing: 'A big thing.' },
+    competing_views: { dominant_view: { view_label: 'Wait for a study', problem_diagnosis: 'Too little is known.' }, counter_views: [{ view_label: 'Decide now', problem_diagnosis: 'It has waited a year.' }] },
+    human_element: { emotional_tone: 'Calm' },
+    meeting_record: [{ doc_kind: 'minutes', motions: [{ text: 'Motion to deny' }] }],
+  }
+
+  it('lists every part of the page in order: the new top first, all that was there before further down', () => {
+    const html = render(FULL)
+    const parts = [
+      'data-testid="record-trail"',
+      'data-testid="record-top"',
+      'data-testid="record-picture"',
+      'Public meeting',
+      'data-testid="record-topic"',
+      '<h1',
+      'data-testid="record-town"',
+      'data-testid="record-meeting"',
+      'data-testid="outcome-chip"',
+      'data-testid="record-vote"',
+      'data-testid="record-watch"',
+      'data-testid="record-save"',
+      'data-testid="record-share"',
+      'data-testid="record-follow"',
+      'data-testid="decision-statement"',
+      'data-testid="record-source"',
+      'data-testid="decision-notes"',
+      'data-testid="ai-notice"',
+      'data-neutral-line',
+      'data-testid="also-decided"',
+      'Key Takeaways',
+      'The vote</h2>',
+      'Where they disagreed',
+      'Official record',
+      'Human Element',
+      'Watch &amp; verify',
+    ]
+    const at = parts.map((p) => html.indexOf(p))
+    expect(parts.filter((_, i) => at[i] < 0)).toEqual([])
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  })
+
+  it('opens the town and the meeting on our own pages, and shares this page', () => {
+    const html = render(FULL)
+    expect(html).toMatch(/<a[^>]*data-testid="record-town"[^>]*href="\/jurisdiction\/hancock_13141"[^>]*>Hancock County, Georgia<\/a>/)
+    expect(html).toMatch(/<a[^>]*data-testid="record-meeting"[^>]*href="\/meetings\/82"[^>]*>Planning Committee, May 18, 2026<\/a>/)
+    expect(html).toContain('0–7 vote')
+    expect(html).toContain('Turns on its weekly email')
+  })
+
+  it('gives a town we can’t vouch for as plain words, with no Follow', () => {
+    const html = render({ ...FULL, jurisdiction_id: null, jurisdiction_place_name: null })
+    expect(html).toMatch(/<span data-testid="record-town">Hancock County, Georgia<\/span>/)
+    expect(html).not.toContain('data-testid="record-follow"')
+  })
+
+  it('quotes the words at the moment only where we hold a clip of the decision', () => {
+    const talk = Array.from({ length: 60 }, (_, i) => ({
+      start: i * 10,
+      text: i === 30 ? 'the committee heard a report on data center rules and voted to deny it today' : 'thank you for coming',
+    }))
+    const held = render({ ...FULL, clip_start_seconds: 300 }, talk)
+    expect(held).toContain('data-testid="record-words"')
+    expect(held).toContain('What was said at 5:00')
+    expect(held).toContain('Watch from 5:00')
+    expect(held).toContain('t=300s')
+    expect(render({ ...FULL, clip_start_seconds: null }, talk)).not.toContain('data-testid="record-words"')
+    // A clip that starts where something else is said is not used at all.
+    const wrong = render({ ...FULL, clip_start_seconds: 100 }, talk.map((c) => ({ ...c, text: 'thank you for coming' })))
+    expect(wrong).toContain('Watch the full recording')
+    expect(wrong).not.toContain('data-testid="record-words"')
   })
 })

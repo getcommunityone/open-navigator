@@ -11612,6 +11612,8 @@ export interface components {
             c1_event_id?: string | null;
             /** City */
             city?: string | null;
+            /** Clip Start Seconds */
+            clip_start_seconds?: number | null;
             /** Competing Views */
             competing_views?: unknown | null;
             /** Decision Id */
@@ -11625,6 +11627,8 @@ export interface components {
             documents: components["schemas"]["api__routes__decisions__MeetingDocument"][];
             /** Event Decision Id */
             event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id?: number | null;
             /** Expected Minutes Date */
             expected_minutes_date?: string | null;
             /** Extracted At */
@@ -11645,8 +11649,12 @@ export interface components {
             headline?: string | null;
             /** Human Element */
             human_element?: unknown | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Legislation Refs */
@@ -15938,6 +15946,10 @@ export interface components {
             outcome?: string | null;
             /** Primary Theme */
             primary_theme?: string | null;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
         };
         /** MeetingDetail */
         MeetingDetail: {
@@ -15980,8 +15992,12 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Meeting Date */

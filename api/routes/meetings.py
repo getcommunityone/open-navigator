@@ -39,6 +39,7 @@ from api.meeting_type import (
     meeting_type_label,
 )
 from api.provenance import Provenance, build_provenance
+from api.record_place import record_place
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
 from api.privacy_redaction import (
@@ -189,6 +190,9 @@ class MeetingDecision(WithDecisionSentence):
     headline: Optional[str] = None
     outcome: Optional[str] = None
     primary_theme: Optional[str] = None
+    # The recorded count (#5569); null when the record gives none, never 0 in its place.
+    vote_yes: Optional[int] = None
+    vote_no: Optional[int] = None
 
 
 class MeetingFinancialItem(BaseModel):
@@ -264,6 +268,9 @@ class MeetingDetail(HeadlineFields):
     state_code: Optional[str] = None
     meeting_date: Optional[str] = None
     video_id: Optional[str] = None
+    # The town's page and what a follow of it is called (#5569); null unless it can be vouched for (api/record_place.py).
+    jurisdiction_id: Optional[str] = None
+    jurisdiction_place_name: Optional[str] = None
     meeting_type: Optional[str] = None  # normalized label; None when blank/UNKNOWN (#797)
     has_agenda: bool = False
     has_minutes: bool = False
@@ -313,6 +320,7 @@ _MEETING_SQL = """
         jurisdiction_type,
         state,
         state_code,
+        city,
         CASE WHEN COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
              THEN COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) END AS meeting_date,
         video_id,
@@ -485,7 +493,9 @@ def pick_summary(row: Any, openpublica_summary: str | None, claude: Any = None) 
 # Decisions / financial items share the meeting's c1_event_id (the stable cross-
 # table meeting key), so join on that rather than the per-row analysis_id.
 _MEETING_DECISIONS_SQL = """
-    SELECT event_decision_id, headline, decision_statement, outcome, primary_theme
+    SELECT event_decision_id, headline, decision_statement, outcome, primary_theme,
+           CASE WHEN vote_tally->>'yes' ~ '^[0-9]+$' THEN (vote_tally->>'yes')::int END AS vote_yes,
+           CASE WHEN vote_tally->>'no' ~ '^[0-9]+$' THEN (vote_tally->>'no')::int END AS vote_no
     FROM event_decision
     WHERE c1_event_id = $1
     ORDER BY headline
@@ -549,6 +559,10 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                 documents = await conn.fetch(
                     _MEETING_DOCUMENTS_SQL, event_meeting_id
                 )
+                town_id, town_name = await record_place(
+                    conn, event_meeting_id,
+                    state_code=row["state_code"], jurisdiction=row["jurisdiction_name"], city=row.get("city"),
+                )
                 prov_row = None
                 if row["video_id"]:
                     try:
@@ -599,6 +613,8 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             state_code=row["state_code"],
             meeting_date=_meeting_iso_date(row["meeting_date"]),
             video_id=row["video_id"],
+            jurisdiction_id=town_id,
+            jurisdiction_place_name=town_name,
             meeting_type=meeting_type_label(row["meeting_type"]),
             has_agenda=any(d.document_type == "agenda" for d in doc_models),
             has_minutes=any(d.document_type == "minutes" for d in doc_models),
@@ -610,6 +626,8 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     decision_statement=d["decision_statement"],
                     outcome=d["outcome"],
                     primary_theme=d["primary_theme"],
+                    vote_yes=d.get("vote_yes"),
+                    vote_no=d.get("vote_no"),
                 )
                 for d in decisions
             ],

@@ -1,14 +1,21 @@
 import { useState } from 'react'
 import { BillsMentioned } from '../components/bills/MeetingBillLinks'
-import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { MeetingVideoProvider, EvidenceLink, RecordingTextLink, WatchRecordingLink } from '../components/MeetingVideoContext'
+import AlsoDecided from '../components/record/AlsoDecided'
+import MomentWords from '../components/record/MomentWords'
+import { DecisionResult } from '../components/record/RecordResult'
+import RecordSource from '../components/record/RecordSource'
+import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
+import RecordTrail from '../components/record/RecordTrail'
+import { TONE_CLASS, meetingName } from '../components/record/recordText'
+import { townPath } from '../utils/townPaths'
 import {
   ArrowLeftIcon,
-  MapPinIcon,
   ChartBarIcon,
   SparklesIcon,
   UsersIcon,
@@ -27,6 +34,7 @@ import PageSkeleton from '../components/loading/PageSkeleton'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { formatDateOnly } from '../lib/dates'
+import { outcomeTone } from '../utils/decisionOutcome'
 import { viewKicker, viewPrevailed, viewsEyebrow } from '../utils/decisionViews'
 import NeutralLineNote from '../components/NeutralLineNote'
 
@@ -78,6 +86,12 @@ interface DecisionDetail {
   meeting_name?: string | null
   meeting_date?: string | null
   meeting_video_id?: string | null
+  /** The meeting's own page (`/meetings/:id`), and the town's page and name, when we can vouch for them (#5569). */
+  event_meeting_id?: number | null
+  jurisdiction_id?: string | null
+  jurisdiction_place_name?: string | null
+  /** Where `decision_clip` starts the discussion, in seconds; checked against the words before it is used. */
+  clip_start_seconds?: number | null
   /** Meeting type label; null/absent when blank or UNKNOWN (#797). */
   meeting_type?: string | null
   source_ai_model?: string | null
@@ -201,15 +215,6 @@ function JsonValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
   )
 }
 
-// Outline-pill colors for the hero status chip (uppercase mono treatment).
-function outcomePill(outcome?: string | null): string {
-  const o = (outcome || '').toLowerCase()
-  if (/(approv|pass|adopt|grant)/.test(o)) return 'border-emerald-300 bg-emerald-50 text-emerald-700'
-  if (/(defer|table|postpon|continu|hold)/.test(o)) return 'border-amber-300 bg-amber-50 text-amber-700'
-  if (/(den|reject|fail|veto|withdraw)/.test(o)) return 'border-rose-300 bg-rose-50 text-rose-700'
-  return 'border-slate-300 bg-slate-50 text-slate-600'
-}
-
 function Section({
   title,
   icon,
@@ -241,12 +246,6 @@ const VIEW_SUBFIELDS: { key: string; label: string; hint: string; emphasize?: bo
   { key: 'causal_story', label: 'Why', hint: "what's behind it?" },
   { key: 'proposed_remedy', label: 'What they want', hint: 'the proposed fix', emphasize: true },
 ]
-
-// Serif stack matching the homepage "story" typography (Newsreader → Georgia).
-const CV_SERIF = { fontFamily: "'Newsreader', Georgia, 'Times New Roman', serif" } as const
-// Body stack matching the homepage (DM Sans) so the detail page reads as the
-// same product, not a stock-Tailwind screen.
-const CV_FONT = { fontFamily: "'DM Sans', sans-serif" } as const
 
 function ViewColumn({
   side,
@@ -340,7 +339,7 @@ function ViewColumn({
         {kicker}
       </span>
       {label && (
-        <h3 className="mt-3 text-[19px] font-semibold leading-tight text-[#16201d] sm:text-[22px]" style={CV_SERIF}>
+        <h3 className="font-display mt-3 text-[19px] font-semibold leading-tight text-[#16201d] sm:text-[22px]">
           {label}
         </h3>
       )}
@@ -404,21 +403,12 @@ export function isNoActionOutcome(outcome?: string | null): boolean {
   return !!o && NO_ACTION_RE.test(o) && !ACTION_RE.test(o)
 }
 
-// The hero chip always names what it shows, and says so when no outcome was
-// recorded rather than drawing nothing (release review rc.1).
-// eslint-disable-next-line react-refresh/only-export-components
-export function outcomeChipLabel(outcome?: string | null): string {
-  const o = (outcome || '').trim()
-  return o ? `Outcome: ${o}` : 'Outcome: not recorded'
-}
-
 // Banner that frames a delay as an accountable decision (not a non-event).
 function DeferralNotice({ outcome }: { outcome?: string | null }) {
   const label = (outcome || '').trim() || 'Deferred'
   return (
     <div
       className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3.5"
-      style={CV_FONT}
     >
       <svg
         width="20"
@@ -474,7 +464,7 @@ function DecisionThread({ id }: { id: string }) {
   const anyDelay = items.some((it) => isDeferralOutcome(it.outcome))
 
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6 mb-6" style={CV_FONT}>
+    <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[12px] font-bold text-[#1d6b5f]">
           <CalendarIcon className="h-4 w-4" /> This item across {items.length} meetings
@@ -483,7 +473,7 @@ function DecisionThread({ id }: { id: string }) {
           <button
             type="button"
             onClick={() => setShowPositions((s) => !s)}
-            className="text-[12.5px] font-medium text-[#1d6b5f] hover:underline"
+            className="min-h-[44px] text-[12.5px] font-medium text-[#1d6b5f] hover:underline sm:min-h-0"
           >
             {showPositions ? 'Hide positions' : 'Show positions for / against'}
           </button>
@@ -515,7 +505,7 @@ function DecisionThread({ id }: { id: string }) {
                   <span className="text-[13px] font-semibold text-[#16201d]">{dateLabel}</span>
                   {it.outcome && (
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${outcomePill(it.outcome)}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE_CLASS[outcomeTone(it.outcome)]}`}
                     >
                       {it.outcome}
                     </span>
@@ -643,7 +633,6 @@ function CompetingViews({
       {showUnanimousContrast && (
         <div
           className="mt-3 flex items-start gap-2 rounded-lg border border-[#f6d8c8] bg-[#fdf3ee] px-3.5 py-2.5 text-[13px] font-medium leading-snug text-[#9a4422]"
-          style={CV_FONT}
         >
           <svg
             width="16"
@@ -668,7 +657,7 @@ function CompetingViews({
       {debate && (
         <div className="mt-4">
           <div className="text-[13px] text-[#5f6b66]">The debate</div>
-          <p className="mt-1 whitespace-pre-line text-[22px] leading-snug text-[#16201d]" style={CV_SERIF}>
+          <p className="font-display mt-1 whitespace-pre-line text-[22px] leading-snug text-[#16201d]">
             {debate}
           </p>
         </div>
@@ -719,7 +708,7 @@ function CompetingViews({
           </svg>
           Summarized from the meeting transcript
         </span>
-        <Link to="/search?types=meeting_documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
+        <Link to="/search?types=meeting_documents" className="inline-flex min-h-[44px] shrink-0 items-center font-medium text-[#1d6b5f] hover:underline sm:min-h-0">
           Read the discussion →
         </Link>
       </div>
@@ -926,17 +915,12 @@ function byTheNumbersText(s: string | null): string {
     .trim()
 }
 
-// The committee/council decision itself, first on the page (#5365). The neutral
-// slate accent marks it as the factual outcome, distinct from the green "why it
-// matters" callout in Key Takeaways.
+// The committee/council decision itself, right under the picture and the buttons (#5365, #5569).
 function DecisionBlock({ statement, label }: { statement: string; label: string }) {
   return (
-    <div
-      className="mb-4 rounded-xl border-l-4 border-[#94a3a0] bg-white px-4 py-3 shadow-sm"
-      data-testid="decision-statement"
-    >
-      <h2 className="mb-1 text-[13px] font-semibold text-[#56635e]" style={CV_FONT}>{label}</h2>
-      <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">{statement}</p>
+    <div data-testid="decision-statement">
+      <h2 className="m-0 text-xl font-bold text-stone-900">{label}</h2>
+      <p className="m-0 mt-1 whitespace-pre-line text-lg leading-relaxed text-stone-900">{statement}</p>
     </div>
   )
 }
@@ -948,12 +932,6 @@ function withoutDecisionText(sb: unknown, statement?: string | null): Record<str
   return Object.fromEntries(
     Object.entries(sb).filter(([, v]) => !(said && typeof v === 'string' && v.trim() === said)),
   )
-}
-
-// A long headline is set smaller on a phone, so the start of the decision stays
-// on the first screen (#5365). 114 of 12,840 headlines were this long on 2026-12-25.
-function headlinePhoneSize(headline?: string | null): string {
-  return (headline || '').length > 110 ? 'text-[1.5rem]' : 'text-[2rem]'
 }
 
 // One short line: an AI wrote this, check the recording. The model, the date and
@@ -1038,7 +1016,7 @@ function SmartBrevityBody({
   return (
     <div>
       {lead && (
-        <p className="mb-1 text-[24px] font-semibold leading-snug text-[#16201d]" style={CV_SERIF}>
+        <p className="font-display mb-1 text-[24px] font-semibold leading-snug text-[#16201d]">
           {lead}
         </p>
       )}
@@ -1084,7 +1062,7 @@ function VoteResult({ votes }: { votes: [string, number][] }) {
           {passed ? 'Passed' : 'Failed'}
         </span>
       </div>
-      <div className="flex items-end gap-2" style={CV_SERIF}>
+      <div className="flex items-end gap-2">
         <span className="text-4xl font-semibold text-emerald-600">{yes}</span>
         <span className="pb-1 text-sm text-gray-500">Yes</span>
         <span className="px-1 pb-1 text-gray-300">·</span>
@@ -1156,7 +1134,7 @@ function RelatedDecisions({ id }: { id: string }) {
               to={`/decisions/${it.event_decision_id}`}
               className="group flex flex-col rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#1d6b5f]/40 hover:bg-[#f7fafb]"
             >
-              <div className="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-[#1d6b5f]" style={CV_SERIF}>
+              <div className="font-display line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-[#1d6b5f]">
                 {it.headline || 'Decision'}
               </div>
               <div className="mt-1 text-[12px] text-gray-500">
@@ -1187,10 +1165,12 @@ function WatchAndVerify({
   videoId,
   caption,
   targetText,
+  clipStart,
 }: {
   videoId: string
   caption?: string
   targetText?: string
+  clipStart?: number | null
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -1205,7 +1185,7 @@ function WatchAndVerify({
       </summary>
       {open && (
         <div className="px-2 pb-2 sm:px-4 sm:pb-4">
-          <MeetingPlayer videoId={videoId} caption={caption} targetText={targetText} targetIsItem />
+          <MeetingPlayer videoId={videoId} caption={caption} targetText={targetText} targetIsItem clipStart={clipStart} />
         </div>
       )}
     </details>
@@ -1235,7 +1215,7 @@ function DocLinkChip({ label, type, url }: { label: string; type: string; url: s
           withSpan('decision_detail.open_document', () => {}, { 'document.type': type })
           viewer.openDocument({ url, label })
         }}
-        className="flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448]"
+        className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
       >
         <DocumentTextIcon className="h-4 w-4" />
         {label}
@@ -1250,7 +1230,7 @@ function DocLinkChip({ label, type, url }: { label: string; type: string; url: s
       onClick={() =>
         withSpan('decision_detail.open_document', () => {}, { 'document.type': type })
       }
-      className="flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448]"
+      className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
     >
       <DocumentTextIcon className="h-4 w-4" />
       {label}
@@ -1344,7 +1324,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
   const entries = Array.isArray(record) ? record.filter((e) => e && e.doc_kind) : []
   if (entries.length === 0) return null
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6 mb-6" style={CV_FONT}>
+    <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
       <div className="flex items-center gap-2 text-[12px] font-bold text-[#1d6b5f]">
         <DocumentTextIcon className="h-4 w-4" /> Official record
       </div>
@@ -1366,7 +1346,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
                   {e.meeting_body ? <span className="font-normal text-[#5f6b66]"> · {e.meeting_body}</span> : null}
                 </span>
                 {url && (
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] font-medium text-[#1d6b5f] hover:underline">
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="min-h-[44px] text-[12.5px] font-medium text-[#1d6b5f] hover:underline sm:min-h-0">
                     Source document →
                   </a>
                 )}
@@ -1446,15 +1426,6 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
 
 export default function DecisionDetail() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
-  const routerLoc = useLocation()
-  // Go back to wherever the user came from (homepage, search, a related card…),
-  // falling back to /search only on a direct/cold load with no in-app history.
-  const goBack = () => {
-    if (routerLoc.key && routerLoc.key !== 'default') navigate(-1)
-    else navigate('/search')
-  }
-
   const { data: decision, isLoading, error } = useQuery<DecisionDetail>({
     queryKey: ['decision', id],
     queryFn: async () => {
@@ -1496,7 +1467,11 @@ export default function DecisionDetail() {
     )
   }
 
-  const location = [decision.jurisdiction_name, decision.state].filter(Boolean).join(', ')
+  const townName = decision.jurisdiction_place_name || decision.jurisdiction_name || null
+  const location = [decision.jurisdiction_name || townName, expandStateName(decision.state || decision.state_code)].filter(Boolean).join(', ')
+  const meeting = meetingName(decision.meeting_name, decision.meeting_date)
+  const headline = decision.headline || 'Untitled Decision'
+  const pagePath = `/decisions/${encodeURIComponent(decision.event_decision_id)}`
   const voteEntries = decision.vote_tally
     ? Object.entries(decision.vote_tally).filter(([, v]) => typeof v === 'number')
     : []
@@ -1516,98 +1491,63 @@ export default function DecisionDetail() {
   const whatsNextAsOf = decision.meeting_date
     ? formatDateOnly(decision.meeting_date, { month: 'long', day: 'numeric', year: 'numeric' })
     : null
-  const videoCaption = [
-    decision.meeting_name,
-    decision.meeting_date ? formatDateOnly(decision.meeting_date) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
   // What the recording is searched for: the Watch button and the full player below both start at this item.
   const itemText = [decision.headline, decision.decision_statement].filter(Boolean).join('. ') || undefined
 
   return (
-    <MeetingVideoProvider videoId={decision.meeting_video_id} caption={videoCaption || undefined} itemText={itemText}>
+    <MeetingVideoProvider videoId={decision.meeting_video_id} caption={meeting} itemText={itemText} clipStart={decision.clip_start_seconds}>
     <DocumentViewerProvider>
-    <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8" style={CV_FONT}>
+    <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Back Button — returns to wherever the user came from */}
-        <div className="mb-3 sm:mb-6">
-          <button
-            type="button"
-            onClick={goBack}
-            className="inline-flex items-center gap-2 text-[14px] font-medium text-[#1a6b6b] transition-colors hover:text-[#0f2b2b]"
-          >
-            <ArrowLeftIcon className="h-4 w-4" />
-            Back
-          </button>
-        </div>
+        <RecordTrail
+          items={[
+            { label: 'Home', to: '/' },
+            ...(decision.jurisdiction_id && townName ? [{ label: townName, to: townPath(decision.jurisdiction_id) }] : []),
+            ...(decision.event_meeting_id != null ? [{ label: meeting, to: `/meetings/${decision.event_meeting_id}` }] : []),
+            { label: 'This decision' },
+          ]}
+        />
 
-        {/* Header — editorial hero on the page background (status chips → serif
-            headline → location · body · date · watch), matching the spec. */}
-        <header className="mb-4 sm:mb-6">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            {decision.primary_theme && (
-              <span className="rounded-full bg-[#1d6b5f] px-3 py-1 font-mono text-[11px] font-semibold text-white">
-                {decision.primary_theme}
-              </span>
-            )}
-            <span
-              data-testid="outcome-chip"
-              className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
-                decision.outcome,
-              )}`}
-            >
-              {outcomeChipLabel(decision.outcome)}
-            </span>
-          </div>
-          <h1
-            className={`${headlinePhoneSize(decision.headline)} font-semibold leading-tight tracking-tight text-[#0f2b2b] sm:text-[2.2rem]`}
-            style={CV_SERIF}
-          >
-            {decision.headline || 'Untitled Decision'}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
-            {location && (
-              <span className="flex items-center gap-1.5">
-                <MapPinIcon className="h-4 w-4 text-[#4f6f6f]" />
-                {location}
-              </span>
-            )}
-            {decision.meeting_name && (
-              <span className="flex items-center gap-1.5">
-                <UsersIcon className="h-4 w-4 text-[#4f6f6f]" />
-                {decision.meeting_name}
-              </span>
-            )}
-            {decision.meeting_date && (
-              <span className="flex items-center gap-1.5">
-                <CalendarIcon className="h-4 w-4 text-[#4f6f6f]" />
-                {formatDateOnly(decision.meeting_date)}
-              </span>
-            )}
-            {decision.meeting_type && (
-              <span className="flex items-center gap-1.5" data-testid="meeting-type">
-                {decision.meeting_type}
-              </span>
-            )}
-            <WatchRecordingLink />
-          </div>
-        </header>
+        {/* The picture, the headline, the town, the meeting, the result, then Watch, Save, Share and Follow (#5569). */}
+        <RecordTop
+          key={decision.event_decision_id}
+          title={headline}
+          topic={decision.primary_theme}
+          town={{ label: location, id: decision.jurisdiction_id, name: townName, stateCode: decision.state_code }}
+          meeting={
+            decision.event_meeting_id != null || decision.meeting_name || decision.meeting_date
+              ? { label: meeting, to: decision.event_meeting_id != null ? `/meetings/${decision.event_meeting_id}` : null }
+              : null
+          }
+          kind={decision.meeting_type}
+          videoId={decision.meeting_video_id}
+          result={<DecisionResult outcome={decision.outcome} yes={decision.vote_tally?.yes} no={decision.vote_tally?.no} />}
+          watch={<WatchRecordingLink className={WATCH_CLASS} />}
+          save={{ id: decision.event_decision_id, headline, place: location, date: decision.meeting_date ?? null }}
+          path={pagePath}
+        >
+          {/* The decision comes first (#5365), once, before our own notes and the AI's longer summary. */}
+          {decision.decision_statement ? (
+            <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
+          ) : (
+            <p className="m-0 text-base text-stone-700">We don’t have a sentence on record saying what was decided.</p>
+          )}
+          <MomentWords hasClip={decision.clip_start_seconds != null} about={itemText ?? ''} />
+          <RecordSource of={meeting} />
 
-        {/* The decision comes first (#5365), once, before our own notes and the AI's longer summary. */}
-        {decision.decision_statement && (
-          <DecisionBlock statement={decision.decision_statement} label={decisionLabel} />
+          {/* The notes about the page. They stay above Key Takeaways, so the AI note is still read before the AI sections. */}
+          <div className="mt-4 border-t border-stone-200 pt-3" data-testid="decision-notes">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-700">
+              <MeetingDocuments decision={decision} />
+            </div>
+            <AiNote decision={decision} />
+            <NeutralLineNote className="mt-2 text-sm text-stone-700" />
+          </div>
+        </RecordTop>
+
+        {decision.event_meeting_id != null && (
+          <AlsoDecided meetingId={decision.event_meeting_id} decisionId={decision.event_decision_id} meeting={meeting} />
         )}
-
-        {/* The notes about the page. They stay above Key Takeaways, so the AI note is still read before the AI sections. */}
-        <div className="mb-6" data-testid="decision-notes">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
-            <MeetingDocuments decision={decision} />
-          </div>
-          <AiNote decision={decision} />
-          <NeutralLineNote className="mt-2 text-sm text-[#56635e]" />
-        </div>
 
         {/* Deferral accountability: a delay is a decision — call it out up front. */}
         {isDeferralOutcome(decision.outcome) && <DeferralNotice outcome={decision.outcome} />}
@@ -1664,12 +1604,13 @@ export default function DecisionDetail() {
         {decision.meeting_video_id && (
           <WatchAndVerify
             videoId={decision.meeting_video_id}
-            caption={videoCaption || undefined}
+            caption={meeting}
             targetText={itemText}
+            clipStart={decision.clip_start_seconds}
           />
         )}
 
-        {/* #4210: contact an official of the place. The decision response has no jurisdiction_id, so no follow-place. */}
+        {/* #4210: contact an official of the place. Following the town is at the top of the page (#5569). */}
         <RecordActions
           kind="decision"
           placeName={decision.jurisdiction_name}

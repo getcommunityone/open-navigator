@@ -1,0 +1,162 @@
+// The top of a decision's and a meeting's page (#5569): its words, its picture, and what may be quoted.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import { itemMoment } from '../../lib/transcriptMatch'
+import MeetingDecisions from './MeetingDecisions'
+import RecordTop from './RecordTop'
+import { recordAddress } from './ShareRecord'
+import { mainTopic, meetingName, resultCounts, voteLabel, voteWords } from './recordText'
+import { mayQuote, spokenAt } from './momentWords'
+
+vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
+
+const PHOTO = {
+  place_photo_id: 'p', jurisdiction_id: 'example_01', image_url: 'https://upload.wikimedia.org/x.jpg', credit_author: 'A Photographer',
+  license: 'CC BY-SA 4.0', license_url: 'https://creativecommons.org/licenses/by-sa/4.0', commons_page_url: 'https://commons.wikimedia.org/x', source_property: 'P18',
+}
+
+function top(props: Partial<Parameters<typeof RecordTop>[0]>, photo?: typeof PHOTO | null) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (photo !== undefined) qc.setQueryData(['place-photo', 'example_01'], { jurisdiction_id: 'example_01', available: true, photo })
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <RecordTop
+          title="Road contract"
+          town={{ label: 'Example City, Alabama', id: 'example_01', name: 'Example City', stateCode: 'AL' }}
+          save={{ id: 'd1', headline: 'Road contract', place: 'Example City, Alabama', date: null }}
+          path="/decisions/d1"
+          {...props}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('the picture', () => {
+  it('is the recording’s own still, and says so', () => {
+    const html = top({ videoId: 'abcdefghijk' })
+    expect(html).toContain('https://i.ytimg.com/vi/abcdefghijk/')
+    expect(html).toContain('From the meeting’s recording')
+  })
+
+  it('is the town’s photo, credited, when there is no recording', () => {
+    const html = top({ videoId: null }, PHOTO)
+    expect(html).toContain(PHOTO.image_url)
+    expect(html).toContain('A Photographer')
+    expect(html).toContain('CC BY-SA 4.0')
+  })
+
+  it('is left out when there is neither', () => {
+    const html = top({ videoId: null }, null)
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('record-credit')
+  })
+})
+
+describe('the words of a result', () => {
+  it('gives a vote only when one was counted', () => {
+    expect(voteLabel(4, 0)).toBe('4–0 vote')
+    expect(voteLabel(0, 7)).toBe('0–7 vote')
+    expect(voteLabel(0, 0)).toBeNull()
+    expect(voteLabel(4, null)).toBeNull()
+    expect(voteWords('Approved', null, null)).toBe('No vote count recorded')
+    expect(voteWords('Discussed', null, null)).toBeNull()
+  })
+
+  it('names a meeting by its body and date, once', () => {
+    expect(meetingName('City Council', '2026-12-14')).toBe('City Council, December 14, 2026')
+    expect(meetingName('City Council December 14, 2026', '2026-12-14')).toBe('City Council December 14, 2026')
+    expect(meetingName('City Council', null)).toBe('City Council')
+    expect(meetingName('  ', null)).toBe('Public meeting')
+  })
+
+  it('counts every decision once, and "Not approved" is never an approval', () => {
+    const c = resultCounts([{ outcome: 'Approved' }, { outcome: 'Not approved' }, { outcome: 'Tabled' }, { outcome: null }])
+    expect(c.map((r) => `${r.count} ${r.word}`)).toEqual(['1 approved', '1 denied', '1 on hold', '1 other'])
+  })
+
+  it('gives a meeting a topic only when most of its decisions share it', () => {
+    expect(mainTopic([{ primary_theme: 'Roads' }, { primary_theme: 'Roads' }, { primary_theme: 'Zoning' }])).toBe('Roads')
+    expect(mainTopic([{ primary_theme: 'Roads' }, { primary_theme: 'Zoning' }])).toBeNull()
+    expect(mainTopic([])).toBeNull()
+  })
+})
+
+describe('Share', () => {
+  it('gives our own page, without the reader’s place in it', () => {
+    expect(recordAddress('/meetings/82196?t=754#summary', 'https://example.org')).toBe('https://example.org/meetings/82196')
+  })
+})
+
+describe('the decisions of a meeting', () => {
+  it('shows the first six and offers the rest', () => {
+    const all = Array.from({ length: 9 }, (_, i) => ({ event_decision_id: `d${i}`, headline: `Item ${i}`, outcome: 'Approved' }))
+    const html = renderToStaticMarkup(<MemoryRouter><MeetingDecisions decisions={all} /></MemoryRouter>)
+    expect(html.split('<li').length - 1).toBe(6)
+    expect(html).toContain('Show all 9')
+  })
+})
+
+describe('the words spoken (#5569)', () => {
+  const cues = [
+    { start: 0, text: 'good evening' },
+    { start: 100, text: '>> [clears throat] The next item is the paving contract' },
+    { start: 105, text: 'for the north side of the city, item four' },
+    { start: 170, text: 'later words' },
+  ]
+
+  it('are the transcript’s own, from the moment on, without speaker marks and noises', () => {
+    expect(spokenAt(cues, 100)).toBe('The next item is the paving contract for the north side of the city, item four')
+  })
+
+  it('are nothing when nothing was said there', () => {
+    expect(spokenAt(cues, 60)).toBeNull()
+    expect(spokenAt(cues, 170)).toBeNull()
+    expect(spokenAt([], 0)).toBeNull()
+  })
+
+  it.each([
+    'the house at (address removed) is next',
+    'my name is Pat and I am here tonight',
+    'we have 214 example street on the list',
+    'next is Pat Q. Example with a request',
+    'the students will read their letters now',
+    'we appointed Ms. Jane Example to the commission',
+    'Good evening, Jane Example, here about item four',
+    'Good afternoon council. I am Jane Example and I have two matters',
+    'the application is new and Pat is the agent',
+    'wells on a property located on the east side',
+  ])('are held back: %s', (quote) => {
+    expect(mayQuote(quote, 'Road contract')).toBe(false)
+  })
+
+  it.each([
+    'Good afternoon, council. Good afternoon. Today we ask to apply for a grant',
+    'Yes, sir. Good afternoon. Good afternoon, Council. This is for a service contract',
+    'the City of Example Parks Department asks for a new truck',
+  ])('may be quoted: %s', (quote) => {
+    expect(mayQuote(quote, 'Road contract')).toBe(true)
+  })
+
+  it('are held back when the decision itself is about children or an address', () => {
+    expect(mayQuote('the next item is the paving contract', 'Middle school crossing')).toBe(false)
+    expect(mayQuote('the next item is the paving contract', 'Rezoning at (address removed)')).toBe(false)
+    expect(mayQuote('the next item is the paving contract', 'Paving contract')).toBe(true)
+  })
+})
+
+describe('itemMoment (#5569)', () => {
+  const item = 'Paving contract for Maple corridor. The council awarded a paving contract for the Maple corridor.'
+  const talk = (at: number, text: string) => Array.from({ length: 100 }, (_, i) => ({ start: i * 10, text: i * 10 === at ? text : 'thank you for coming' }))
+
+  it('uses the clip’s start only when the item’s words are heard there', () => {
+    const cues = talk(500, 'paving on the maple corridor contract')
+    expect(itemMoment(cues, item, 490)?.startSeconds).toBe(490)
+    expect(itemMoment(talk(0, ''), item, 490)).toBeNull()
+    expect(itemMoment(cues, item, null)?.startSeconds ?? null).toBe(itemMoment(cues, item)?.startSeconds ?? null)
+  })
+})

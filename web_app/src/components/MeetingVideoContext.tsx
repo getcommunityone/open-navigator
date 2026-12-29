@@ -13,7 +13,8 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
-import { buildCueIndex, extractKeywords, findBestMatchIndexed, findItemStart, isConfidentMatch, type Cue } from '../lib/transcriptMatch'
+import { mayQuote } from './record/momentWords'
+import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch, itemMoment, type Cue } from '../lib/transcriptMatch'
 
 /**
  * MeetingVideoContext — "evidence links" model for the decision page.
@@ -44,9 +45,18 @@ interface MeetingVideoCtx {
   item: Resolved | null
   /** Play from that moment, or the full recording from the start when there is none. */
   playItem: () => void
+  videoId: string | null
+  /** The recording's timed words, empty while they load or when we hold none. */
+  cues: Cue[]
 }
 
 const Ctx = createContext<MeetingVideoCtx | null>(null)
+
+/** The page's recording and the moment it is about; null on a page with no `MeetingVideoProvider`. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useMeetingVideo(): MeetingVideoCtx | null {
+  return useContext(Ctx)
+}
 
 // Minimum confidence gate is shared with MeetingPlayer via isConfidentMatch (#5377).
 
@@ -59,16 +69,25 @@ function fmt(totalSeconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
 }
 
+/** The words shown under the player, or none when they may not be quoted (`mayQuote`, #5569). The video still plays. */
+const quotable = (words: string): string => (mayQuote(words, '') ? words : '')
+
 export function MeetingVideoProvider({
   videoId,
   caption,
   itemText,
+  clipStart,
+  startAt,
   children,
 }: {
   videoId?: string | null
   caption?: string
   /** The page's own agenda item (headline and decision), for the Watch button's start time. */
   itemText?: string
+  /** Where `decision_clip` starts the item, used only when its words are heard there (`itemMoment`, #5569). */
+  clipStart?: number | null
+  /** The moment a citation's link asked for (`?t=`), on a page that is about the whole meeting. */
+  startAt?: number | null
   children: ReactNode
 }) {
   const playerRef = useRef<ReactPlayer>(null)
@@ -105,7 +124,7 @@ export function MeetingVideoProvider({
         .map((i) => cueIndex.cues[i]?.text)
         .filter(Boolean)
         .join(' ')
-      return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText }
+      return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(cueText) }
     },
     [videoId, cueIndex],
   )
@@ -121,11 +140,12 @@ export function MeetingVideoProvider({
   }, [ready])
 
   const item = useMemo<Resolved | null>(() => {
-    const m = videoId && itemText ? findItemStart(cueIndex.cues, itemText) : null
+    if (videoId && startAt != null) return { seconds: startAt, label: fmt(startAt), cueText: '' }
+    const m = videoId && itemText ? itemMoment(cueIndex.cues, itemText, clipStart) : null
     if (!m) return null
     const cueText = m.windowIndices.map((i) => cueIndex.cues[i].text).join(' ')
-    return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText }
-  }, [videoId, itemText, cueIndex])
+    return { seconds: m.startSeconds, label: fmt(m.startSeconds), cueText: quotable(cueText) }
+  }, [videoId, itemText, clipStart, startAt, cueIndex])
 
   const play = useCallback(
     (moment: Resolved | null) => {
@@ -152,8 +172,8 @@ export function MeetingVideoProvider({
   }
 
   const ctx = useMemo<MeetingVideoCtx>(
-    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem }),
-    [videoId, matchText, playClip, item, playItem],
+    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem, videoId: videoId || null, cues: cueIndex.cues }),
+    [videoId, matchText, playClip, item, playItem, cueIndex],
   )
 
   return (
@@ -222,7 +242,7 @@ export function EvidenceLink({ text }: { text?: string | null }) {
     <button
       onClick={() => ctx.playClip(text)}
       title={`Jump to ${resolved.label} in the recording`}
-      className="ml-1.5 inline-flex translate-y-px items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 align-middle font-mono text-[11px] font-medium text-teal-700 transition-colors hover:border-teal-400 hover:bg-teal-100"
+      className="relative ml-1.5 inline-flex translate-y-px items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 align-middle font-mono text-[11px] font-medium text-teal-700 transition-colors hover:border-teal-400 hover:bg-teal-100 max-sm:after:absolute max-sm:after:-inset-x-1 max-sm:after:-inset-y-3 max-sm:after:content-['']"
     >
       <PlayIcon className="h-2.5 w-2.5" />
       {resolved.label}
@@ -246,18 +266,16 @@ export function RecordingTextLink({ children }: { children: ReactNode }) {
 }
 
 /**
- * The hero's Watch button (#5367). It names the time when we know where the meeting takes the item up, and plays from
- * there. Otherwise it says it plays the full recording: a wrong moment is worse than none.
+ * The Watch button at the top of a decision's or a meeting's page (#5367, #5569). It names the time when we know where the
+ * meeting takes the item up, and plays from there. Otherwise it says it plays the full recording: a wrong moment is worse
+ * than none.
  */
 export function WatchRecordingLink({ className = '' }: { className?: string }) {
   const ctx = useContext(Ctx)
   if (!ctx || !ctx.hasVideoId) return null
   return (
-    <button
-      onClick={ctx.playItem}
-      className={`flex items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] ${className}`}
-    >
-      <FilmIcon className="h-4 w-4" />
+    <button type="button" onClick={ctx.playItem} className={className} data-testid="record-watch">
+      <PlayIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
       {ctx.item ? `Watch from ${ctx.item.label}` : 'Watch the full recording'}
     </button>
   )
