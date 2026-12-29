@@ -3,60 +3,65 @@ pr: 5519
 branch: fix/5516-mission-strip-under-header
 title: "fix(web_app): the nonprofit line sits in a pale strip under the header on Home (#5516)"
 author: jcbowyer
-reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: baa63cc1f0c7e8be40600920c06954f5cd90a06e
-verdict: approve
+reviewed_at: 2026-12-28
+reviewer: claude-opus-5-6 (author's session)
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): the nonprofit line sits in a pale strip under the header on Home (#5516)
+# PR Review: the nonprofit line sits in a pale strip under the header on Home (#5516)
 
 ## Summary
 
-Automated review (#648) for PR #5519 on `fix/5516-mission-strip-under-header`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The dark strip above the logo is gone. On Home the same words and the Our mission link sit in a pale strip under the
+header and scroll away with the page, as in all three prototypes. The footer keeps the line and link on every page.
 
-## Scope of Change
+## Scope of change
 
-- `web_app/src/components/MissionStrip.test.tsx`
-- `web_app/src/components/MissionStrip.tsx`
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/pages/DataExplorerMatrixPage.topFocus.test.ts`
-- `web_app/src/pages/DataExplorerMatrixPage.tsx`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_docs/docs/development/brand-kit.md`
-- `web_docs/docs/development/top-navigation-decision.md`
-- `web_docs/docs/guides/site-navigation.md`
+- `web_app/src/components/MissionStrip.tsx` (new) and its tests; drawn by `web_app/src/pages/HomeV9.tsx`.
+- `web_app/src/components/SiteHeader.tsx`: the strip and its styles removed, room above the top row, the account menu's
+  height rule.
+- Two header test files and the Maps "Back to the top" test, which named the old link.
+- `web_docs/docs/guides/site-navigation.md`, `development/top-navigation-decision.md`, `development/brand-kit.md`.
 
-## CI Status
+## Rules checked
 
-See the PR checks on `baa63cc1f0c7`.
+- **The owner's words are unchanged**, and a test ties the strip to the footer's text.
+- **Neutral wording, no made-up data, no text forced into capitals.** Nothing new shows a number.
+- **Targets.** Our mission is 44 px tall (24 px before). Focus ring 2 px, #0f766e, outside the link.
+- **Docs with the change.** The three pages that said "at the top of every page" are corrected in this PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Checks run
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- `npx vitest run` on the changed files, the header and footer tests, Home's tests and the seven guard tests: **128
+  passed, 0 failed**. Scoped `tsc`: exit 0. `eslint`: 0 errors, one warning that was there before.
+- Local browser, signed out:
 
-## Strengths
+| Screen | Header | Strip | Headline starts | Sideways scroll |
+|---|---|---|---|---|
+| Home 1440×900 | 0 to 97 | 97 to 142 | 176 | none |
+| Home 390×844 | 0 to 97 | 97 to 153 | 173 | none |
+| Home 320×568 | 0 to 97 | 97 to 172 | 192 | none |
 
-- Automated scans found no secret/credential patterns in added lines.
+- Scrolled 400 px, the header stays at 0 and the strip is off the screen.
+- Our mission opens `/about#impact`, with that section 160 px from the top of the screen.
+- The account menu fits above the bottom of the screen or the phone's bar in all ten cases tried: signed out at 1440×900,
+  1440×600, 768×1024, 390×844, 390×667 and 320×568; signed in (a stand-in account) at 1440×900, 390×844, 390×667 and
+  320×568.
+- Reels and About show no strip, and their header is 100 to 102 px tall.
 
-## Findings
+Pictures: `pull_requests/assets/5519/`.
 
-### 🔴 Blocking (Critical)
+## Not checked
+
+A real phone, Safari, Firefox, a screen reader.
+
+## Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- On a phone at 320 px the strip is 75 px tall, because the words take three lines.
+- Claude's prototype also shows the strip on My Town and Maps. The other two show it on Home only, which is what this does.
+- On a phone the header still has a second row for the town button, which none of the prototypes have. That belongs to
+  the Home rebuild.
