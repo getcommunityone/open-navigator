@@ -16,12 +16,29 @@
     {% if waiting.columns[0].values()[0] > 0 %}
         {{ exceptions.raise_compiler_error("Homes not looked up yet. Run: python -m ingestion.geocode.home_tracts") }}
     {% endif %}
-    {#- the cache first: a stored row's cache key is gone once the row is masked #}
+    {#- bronze keeps the addresses: stored rows whose analysis ids were renumbered have no source row there #}
+    {% do run_query(save_home_places_to_bronze()) %}
+    {#- the cache next: a stored row's cache key is gone once the row is masked #}
     {% do run_query(clear_home_geocode_cache()) %}
     {% do run_query(mask_home_places()) %}
     {% do run_query(mask_home_decision_refs()) %}
     {% do run_query("commit") %}
     {{ log("home addresses removed from event_place, event_decision and the geocode cache", info=True) }}
+{% endmacro %}
+
+
+{% macro save_home_places_to_bronze() %}
+create table if not exists bronze.place_home_address as
+    select event_place_id, extraction_key, place_id, raw_text, normalized_address, street_address, geocode_query,
+           latitude, longitude, now() as saved_at
+    from gold.event_place with no data;
+insert into bronze.place_home_address
+select p.event_place_id, p.extraction_key, p.place_id, p.raw_text, p.normalized_address, p.street_address,
+       p.geocode_query, p.latitude, p.longitude, now()
+from gold.event_place as p
+where p.place_id !~ '^home_[0-9a-f]{12}$'
+  and exists (select 1 from {{ ref('stg_places__home_address') }} as h where h.is_home and h.event_place_id = p.event_place_id)
+  and not exists (select 1 from bronze.place_home_address as s where s.extraction_key = p.extraction_key)
 {% endmacro %}
 
 

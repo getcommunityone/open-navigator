@@ -130,6 +130,15 @@ def test_home_rows_lose_the_address_point_and_slug_and_stay_linked(db):
     assert db.fetchone()[0] == 5
 
 
+def test_stored_home_addresses_are_copied_to_bronze_before_they_are_blanked(db):
+    save = render("macros/mask_home_places.sql", "{{ save_home_places_to_bronze() }}")
+    db.execute(save)
+    mask(db)
+    db.execute(save)  # a second run adds nothing
+    db.execute("SELECT count(*), count(street_address) FROM bronze.place_home_address")
+    assert db.fetchone() == (5, 5)
+
+
 def test_cached_home_addresses_are_removed_and_the_business_one_stays(db):
     db.execute(render("macros/mask_home_places.sql", "{{ clear_home_geocode_cache() }}"))
     db.execute("SELECT query_text FROM bronze.place_geocode_cache")

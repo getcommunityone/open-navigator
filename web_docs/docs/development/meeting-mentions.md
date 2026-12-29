@@ -224,7 +224,7 @@ Owner, 2026-12-28: a private home is stored as its census block group and tract,
 - **Block group and tract:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps only those two
   (`bronze.place_home_tract`, shown on `event_place_geocoded`). No match means neither. The nightly job runs it.
 - **First removal from stored rows** (a person runs it, after the lookup): `dbt run-operation mask_home_addresses`. It
-  also removes home entries from the geocode cache, and refuses while any home has not been looked up.
+  first copies those rows to `bronze.place_home_address`, also removes home entries from the geocode cache, and refuses while any home has not been looked up.
 - **Not covered:** `bronze` keeps the source readings whole, and decision headlines and summaries still hold any
   address the text itself says.
 - Homes from the #5463 read save both too. Homes read before 2026-12-29 have only the tract, because their address
