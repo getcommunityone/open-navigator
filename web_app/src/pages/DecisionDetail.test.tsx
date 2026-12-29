@@ -31,7 +31,7 @@ const BASE = {
 }
 
 /** The page as it is read, without its tags. */
-const words = (html: string) => html.replace(/<[^>]+>/g, '')
+const words = (html: string) => html.split(/<[^>]*>/).join('')
 
 function render(decision: Record<string, unknown>, transcript?: { start: number; text: string }[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
