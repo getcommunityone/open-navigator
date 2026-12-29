@@ -22,6 +22,14 @@ function givesDay(name: string, date: string, day: string): boolean {
   return new RegExp(`\\b(${day.slice(0, 3)}[a-z]*\\.? 0?${d}\\b|0?${m}[/.-]0?${d}[/.-])`, 'i').test(name)
 }
 
+const MONTH = '(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*'
+const A_DAY = new RegExp(`\\b(\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}|${MONTH}\\.? \\d{1,2}(st|nd|rd|th)?|\\d{1,2}(st|nd|rd|th)? ${MONTH})\\b`, 'i')
+
+/** The day of a recording whose title gives none; null when the title already does ("Council 12/28/2026", "12 October"). */
+export function dayBeside(title: string, date: string | null | undefined): string | null {
+  return A_DAY.test(title) ? null : recordDate(date)
+}
+
 /** "City Council, December 14, 2026". A body whose own name already gives the day keeps it as it is. */
 export function meetingName(body: string | null | undefined, date: string | null | undefined): string {
   const name = body?.trim() || 'Public meeting'

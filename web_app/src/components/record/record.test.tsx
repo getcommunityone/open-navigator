@@ -7,7 +7,7 @@ import { itemMoment } from '../../lib/transcriptMatch'
 import MeetingDecisions from './MeetingDecisions'
 import RecordTop from './RecordTop'
 import { recordAddress } from './ShareRecord'
-import { mainTopic, meetingName, resultCounts, voteLabel, voteWords } from './recordText'
+import { dayBeside, mainTopic, meetingName, resultCounts, voteLabel, voteWords } from './recordText'
 import { mayQuote, spokenAt } from './momentWords'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
@@ -94,6 +94,16 @@ describe('the words of a result', () => {
     expect(meetingName('City Council May 2026', '2026-05-07')).toBe('City Council May 2026, May 7, 2026')
     expect(meetingName('City Council', null)).toBe('City Council')
     expect(meetingName('  ', null)).toBe('Public meeting')
+  })
+
+  it.each(['Council 12/28/2026', 'Council 12.02.26', '2026-12-07 Council', 'Board - 12 October 2026', 'Sept 14, 2026 Board', 'December 17th, Council'])(
+    'gives no second day beside a title that has one: %s', (title) => expect(dayBeside(title, '2026-12-29')).toBeNull(),
+  )
+
+  it('gives the day beside a title that has none', () => {
+    expect(dayBeside('City of Example Public Meeting', '2026-11-18')).toBe('November 18, 2026')
+    expect(dayBeside('Policy Committee 2026 (35th Session)', '2026-11-18')).toBe('November 18, 2026')
+    expect(dayBeside('Council', null)).toBeNull()
   })
 
   it('counts every decision once, and "Not approved" is never an approval', () => {

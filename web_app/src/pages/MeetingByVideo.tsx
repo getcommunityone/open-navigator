@@ -15,7 +15,7 @@ import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingV
 import RecordSource from '../components/record/RecordSource'
 import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
 import RecordTrail from '../components/record/RecordTrail'
-import { meetingName } from '../components/record/recordText'
+import { dayBeside, meetingName } from '../components/record/recordText'
 import { expandStateName } from '../utils/formatters'
 import { meetingEntryId } from '../lib/savedDecisions'
 import { townPath } from '../utils/townPaths'
@@ -29,6 +29,13 @@ import { townPath } from '../utils/townPaths'
 export interface MeetingByVideoLookup extends HeadlineFields {
   video_id: string
   event_meeting_id?: number | null
+  /** What a meeting list holds on a recording nobody has read yet (#5569): the same title, day and town as its card. */
+  title?: string | null
+  meeting_date?: string | null
+  jurisdiction_name?: string | null
+  state_code?: string | null
+  jurisdiction_id?: string | null
+  jurisdiction_place_name?: string | null
 }
 
 /** The recording's meeting page, or null when it has none (a 404 is "none", not an error). */
@@ -91,10 +98,15 @@ export default function MeetingByVideo() {
   })
   // #2602: a recording with no meeting page still shows the light AI summary we hold, labelled (never invented).
   const light = page ? pickHeadline(false, page) : null
-  const title = op?.title || light?.title || 'Meeting recording'
+  const title = op?.title || light?.title || page?.title || 'Meeting recording'
   useDocumentTitle(title)
   const caption = op?.body_name || op?.meeting_date ? meetingName(op.body_name, op.meeting_date) : ''
-  const place = [op?.jurisdiction_name, expandStateName(op?.state_code)].filter(Boolean).join(', ')
+  // Under an AI headline the recording's own title says which meeting it was; a title that gives no day has it beside it.
+  const own = [title !== page?.title && page?.title, dayBeside(page?.title ?? '', page?.meeting_date)].filter(Boolean).join(', ')
+  const meeting = caption || (op ? '' : own)
+  const town = op?.jurisdiction_name ? op : page
+  const place = [town?.jurisdiction_name, expandStateName(town?.state_code)].filter(Boolean).join(', ')
+  const townName = op?.jurisdiction_name || page?.jurisdiction_place_name
   const pagePath = `/meetings/video/${encodeURIComponent(videoId)}`
 
   useScrollToHash(!isLoading && !pageLoading && !redirectTo)
@@ -114,7 +126,7 @@ export default function MeetingByVideo() {
         <RecordTrail
           items={[
             { label: 'Home', to: '/' },
-            ...(op?.jurisdiction_id && op.jurisdiction_name ? [{ label: op.jurisdiction_name, to: townPath(op.jurisdiction_id) }] : []),
+            ...(town?.jurisdiction_id && townName ? [{ label: townName, to: townPath(town.jurisdiction_id) }] : []),
             { label: 'This meeting' },
           ]}
         />
@@ -122,14 +134,14 @@ export default function MeetingByVideo() {
         <RecordTop
           key={videoId}
           title={title}
-          town={{ label: place, id: op?.jurisdiction_id, name: op?.jurisdiction_name, stateCode: op?.state_code }}
-          meeting={caption ? { label: caption, to: null } : null}
+          town={{ label: place, id: town?.jurisdiction_id, name: townName, stateCode: town?.state_code }}
+          meeting={meeting ? { label: meeting, to: null } : null}
           videoId={videoId}
           watch={<WatchRecordingLink className={WATCH_CLASS} />}
-          save={{ id: meetingEntryId(pagePath), headline: title, place, date: op?.meeting_date ?? null }}
+          save={{ id: meetingEntryId(pagePath), headline: title, place, date: op?.meeting_date ?? page?.meeting_date ?? null }}
           path={pagePath}
         >
-          <RecordSource of={caption || title} />
+          <RecordSource of={meeting || title} />
         </RecordTop>
         <div className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="meeting-video">
           <h2 className="mb-4 text-lg font-bold text-gray-900">Watch the meeting</h2>

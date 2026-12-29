@@ -4637,7 +4637,8 @@ export interface paths {
          * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
          *
          *     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-         *     so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
+         *     so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+         *     headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
          */
         get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
         put?: never;
@@ -15804,6 +15805,7 @@ export interface components {
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
          *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
          *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
+         *     With no meeting page, the recording's own title, day and town come too when a meeting list holds them (#5569).
          */
         MeetingByVideo: {
             /** Event Meeting Id */
@@ -15816,6 +15818,18 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
             /** Video Id */
             video_id: string;
         };

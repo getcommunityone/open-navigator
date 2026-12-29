@@ -45,6 +45,14 @@ each with its result, and ends with the town's other latest meetings.
   counts: a motion to deny can carry 5–0. A side the record leaves out is said to be missing, never shown as 0, and
   "unanimous" needs a recorded 0.
 
+## A recording nobody has read yet
+
+`/meetings/video/:id` opens a recording with no analysed page. On 29 December 2026 the meeting lists held 55,185 of
+them, and 51,659 opened as "Meeting recording" with no town and no day. `GET /api/meeting/by-video/{id}` now gives the title, day and town
+the meeting lists already hold (`recent_transcribed_meeting`, `place_transcribed_meeting`), so the page and its card say the
+same. The day is left out when the title gives one: 7,406 of the 9,258 recent titles do, sometimes a day earlier than the
+recording's own date.
+
 ## Back, and the links to parts of the page
 
 "On this page" links go through the router and replace the current entry. A jump to the transcript is no step in the

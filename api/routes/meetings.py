@@ -39,12 +39,13 @@ from api.meeting_type import (
     meeting_type_label,
 )
 from api.provenance import Provenance, build_provenance
-from api.record_place import record_place
+from api.record_place import record_place, recording_details
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
 from api.privacy_redaction import (
     DECISION_JSON_FIELDS,
     SNIPPET_FIELDS,
+    TEXT_FIELDS,
     WithDecisionSentence,
     ensure_officials,
     officials_for,
@@ -253,9 +254,17 @@ class MeetingByVideo(HeadlineFields):
     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
+    With no meeting page, the recording's own title, day and town come too when a meeting list holds them (#5569).
     """
     video_id: str
     event_meeting_id: Optional[int] = None
+    title: Optional[str] = None
+    meeting_date: Optional[str] = None
+    jurisdiction_name: Optional[str] = None
+    state_code: Optional[str] = None
+    # The town's page and what a follow of it is called; null unless it can be vouched for (api/record_place.py).
+    jurisdiction_id: Optional[str] = None
+    jurisdiction_place_name: Optional[str] = None
 
 
 class MeetingDetail(HeadlineFields):
@@ -401,11 +410,6 @@ _HEADLINE_BY_VIDEO_SQL = f"""
     SELECT {HEADLINE_COLS}
     FROM (SELECT $1::text AS video_id) v
     {headline_join('v.video_id')}
-"""
-
-# The recording's place, so its headline is redacted with the place's rules (a school board's stricter ones, #2602).
-_PLACE_BY_VIDEO_SQL = """
-    SELECT state_code, jurisdiction_name FROM recent_transcribed_meeting WHERE video_id = $1 LIMIT 1
 """
 
 _MEETING_KEY_SQL = """
@@ -717,7 +721,8 @@ async def get_meeting_by_video(
     """The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
 
     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-    so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
+    so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+    headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
     """
     is_op = bool(_OPENPUBLICA_SOURCE_RE.match(video_id))
     if not is_op and not _VIDEO_ID_RE.match(video_id):
@@ -736,29 +741,27 @@ async def get_meeting_by_video(
                     logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
                 emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None
                 headline: dict[str, Any] = {}
-                place_row: Any = None
+                recording: dict[str, Any] = {}
                 if emid is None and _VIDEO_ID_RE.match(key):
                     try:
                         row = await conn.fetchrow(_HEADLINE_BY_VIDEO_SQL, key)
                         headline = headline_fields(row) if row is not None else {}
                     except Exception as h_err:  # noqa: BLE001 - no headline table: the page shows "No summary yet"
                         logger.warning("meeting_headline lookup failed for {}: {}", key, h_err)
-                if headline:
-                    try:
-                        place_row = await conn.fetchrow(_PLACE_BY_VIDEO_SQL, key)
-                    except Exception as p_err:  # noqa: BLE001 - redacted with no place: the default rules
-                        logger.warning("place lookup failed for {}: {}", key, p_err)
+                    recording = await recording_details(conn, key)
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)
             logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
             raise HTTPException(status_code=500, detail="Failed to look up the meeting")
+    if emid is None and not headline and not recording and not (key != video_id and _VIDEO_ID_RE.match(key)):
+        raise HTTPException(status_code=404, detail="No meeting page for this recording")
     if emid is not None:
-        return MeetingByVideo(video_id=key, event_meeting_id=int(emid))
-    if headline or (key != video_id and _VIDEO_ID_RE.match(key)):
-        # AI text is redacted like every other served headline (privacy: speaker names as "First L.")
-        return await redact_response(
-            MeetingByVideo(video_id=key, event_meeting_id=None, **headline),
-            state_code=place_row["state_code"] if place_row is not None else None,
-            jurisdiction=place_row["jurisdiction_name"] if place_row is not None else None,
-        )
-    raise HTTPException(status_code=404, detail="No meeting page for this recording")
+        found = MeetingByVideo(video_id=key, event_meeting_id=int(emid))
+    else:
+        found = MeetingByVideo(video_id=key, event_meeting_id=None, **headline, **recording)
+    # Redacted like every other served headline (privacy: speaker names as "First L."), with the place's own rules (a school
+    # board's are stricter, #2602).
+    return await redact_response(
+        found, TEXT_FIELDS | {"title"}, deep_fields=DECISION_JSON_FIELDS,
+        state_code=recording.get("state_code"), jurisdiction=recording.get("jurisdiction_name"),
+    )

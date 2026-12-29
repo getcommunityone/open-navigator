@@ -25,6 +25,15 @@ RECORD_PLACE_SQL = """
     WHERE event_meeting_id = $1 AND jurisdiction_id IS NOT NULL
 """
 
+RECORDING_SQL = tuple(
+    f"""
+    SELECT meeting_title, meeting_date::text AS meeting_date, jurisdiction_id, jurisdiction_name, city, state_code
+    FROM {table}
+    WHERE video_id = $1
+"""
+    for table in ("recent_transcribed_meeting", "place_transcribed_meeting")
+)
+
 # "Nelson City Council", "City of Mobile City Council", "Winnebago County Board": whose body it is, and of what kind.
 _BODY_OF_RE = re.compile(
     r"^(?P<who>.+?)\s+(?P<kind>city|town|village|county|borough|township)\s+(?:council|commission|board|select)", re.IGNORECASE
@@ -48,6 +57,48 @@ def _another_government(body_name: str | None, place_name: str) -> bool:
     return m["kind"].lower() in {"city", "county"} and (m["kind"].lower() == "county") != place.endswith((" county", " parish"))
 
 
+async def _vouched(
+    conn: Any, jurisdiction_id: str | None, *, state_code: str | None, jurisdiction: str | None, city: str | None
+) -> SimpleNamespace:
+    """The place as a meeting card holds it, after the cards' own check: its id is None when it can't be vouched for."""
+    card = SimpleNamespace(
+        jurisdiction_id=jurisdiction_id, jurisdiction_place_name=None, state_code=state_code, jurisdiction=jurisdiction, city=city
+    )
+    await _vouch_places(conn, [card])
+    return card
+
+
+async def recording_details(conn: Any, video_id: str) -> dict[str, Any]:
+    """What we hold on a recording nobody has read yet: its title, day and place, as its card in the meeting lists says.
+
+    {} when no list has it. The tables are the lists' own (``meeting_browse.py``), so the page and the card agree.
+    """
+    for sql in RECORDING_SQL:
+        try:
+            row = await conn.fetchrow(sql, video_id)
+        except Exception as err:  # noqa: BLE001 - a table not published yet: the page keeps its plain title
+            logger.warning("Recording lookup failed for {}: {!r}", video_id, err)
+            continue
+        if row is None:
+            continue
+        held = dict(row)
+        name, state = held.get("jurisdiction_name"), held.get("state_code")
+        try:
+            place = await _vouched(conn, held.get("jurisdiction_id"), state_code=state, jurisdiction=name, city=held.get("city"))
+        except Exception as err:  # noqa: BLE001 - unchecked, no id is served
+            logger.warning("Town lookup failed for recording {}: {!r}", video_id, err)
+            place = SimpleNamespace(jurisdiction_id=None, jurisdiction_place_name=None)
+        return {
+            "title": held.get("meeting_title"),
+            "meeting_date": held.get("meeting_date"),
+            "jurisdiction_name": name or held.get("city"),
+            "state_code": state,
+            "jurisdiction_id": place.jurisdiction_id,
+            "jurisdiction_place_name": place.jurisdiction_place_name if place.jurisdiction_id else None,
+        }
+    return {}
+
+
 async def record_place(
     conn: Any, event_meeting_id: int | None, *, state_code: str | None, jurisdiction: str | None, city: str | None,
     body_name: str | None = None,
@@ -62,11 +113,7 @@ async def record_place(
         rows = await conn.fetch(RECORD_PLACE_SQL, event_meeting_id)
         if not rows:
             return None, None, None
-        card = SimpleNamespace(
-            jurisdiction_id=rows[0]["jurisdiction_id"], jurisdiction_place_name=None,
-            state_code=state_code, jurisdiction=jurisdiction, city=city,
-        )
-        await _vouch_places(conn, [card])
+        card = await _vouched(conn, rows[0]["jurisdiction_id"], state_code=state_code, jurisdiction=jurisdiction, city=city)
     except Exception as err:  # noqa: BLE001 - an extra must never fail the page; unchecked, no id is served
         logger.warning("Town lookup failed for meeting {}: {!r}", event_meeting_id, err)
         return None, None, None
