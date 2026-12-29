@@ -8,7 +8,7 @@ import { DocumentViewerProvider, useDocumentViewer } from '../components/Documen
 import { MeetingVideoProvider, EvidenceLink, RecordingTextLink, WatchRecordingLink } from '../components/MeetingVideoContext'
 import AlsoDecided from '../components/record/AlsoDecided'
 import MomentWords from '../components/record/MomentWords'
-import { DecisionResult } from '../components/record/RecordResult'
+import { DecisionResult, OutcomePill } from '../components/record/RecordResult'
 import RecordSource from '../components/record/RecordSource'
 import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
 import RecordTrail from '../components/record/RecordTrail'
@@ -621,8 +621,8 @@ function CompetingViews({
   const dissentIsCommunity =
     /\b(resident|neighbor|communit|public|homeowner|constituent|citizen)/i.test(counterText)
   const contrastText = dissentIsCommunity
-    ? 'Passed unanimously — but residents raised objections.'
-    : 'Passed unanimously — but objections were raised in the discussion.'
+    ? 'The vote was unanimous, but residents raised objections.'
+    : 'The vote was unanimous, but objections were raised in the discussion.'
 
   return (
     <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
@@ -1038,44 +1038,40 @@ function SmartBrevityBody({
   )
 }
 
-// Visual vote result (idea from the PolicyDecision mockup): big yes/no figures,
-// a Passed/Failed badge, and a colored cell strip — from the real vote_tally.
-function VoteResult({ votes }: { votes: [string, number][] }) {
-  const get = (k: string) => votes.find(([l]) => l.toLowerCase() === k)?.[1] ?? 0
-  const yes = get('yes')
-  const no = get('no')
+// The vote as the record counts it. The result is the record's own word, as at the top of the page (#5569): a motion to deny can
+// carry 5–0, so the counts alone never say what passed. A side the record leaves out is said to be missing, never drawn as 0.
+export function VoteResult({ votes, outcome }: { votes: [string, number][]; outcome?: string | null }) {
+  if (!votes.some(([, count]) => count > 0)) return null
+  const side = (k: string) => votes.find(([l]) => l.toLowerCase() === k)?.[1] ?? null
+  const yes = side('yes')
+  const no = side('no')
   const others = votes.filter(([l]) => !['yes', 'no'].includes(l.toLowerCase()))
-  const passed = yes > no
-  const cells = [...Array(yes).fill('y'), ...Array(no).fill('n')] as string[]
+  const missing = [yes == null && 'yes', no == null && 'no'].filter(Boolean).join(' or ')
+  const figures: [string, number, string][] = [
+    ...(yes != null ? [['Yes', yes, 'text-emerald-600'] as [string, number, string]] : []),
+    ...(no != null ? [['No', no, 'text-rose-500'] as [string, number, string]] : []),
+    ...others.map(([l, c]) => [l, c, 'text-gray-500'] as [string, number, string]),
+  ]
+  const cells = [...Array(yes ?? 0).fill('y'), ...Array(no ?? 0).fill('n')] as string[]
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="bg-white rounded-lg shadow-sm p-6 mb-6" data-testid="vote-result">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
           <ChartBarIcon className="h-5 w-5 text-[#1d6b5f]" />
           The vote
         </h2>
-        <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-            passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-          }`}
-        >
-          {passed ? 'Passed' : 'Failed'}
-        </span>
+        {outcome?.trim() && <OutcomePill outcome={outcome.trim()} />}
       </div>
-      <div className="flex items-end gap-2">
-        <span className="text-4xl font-semibold text-emerald-600">{yes}</span>
-        <span className="pb-1 text-sm text-gray-500">Yes</span>
-        <span className="px-1 pb-1 text-gray-300">·</span>
-        <span className="text-4xl font-semibold text-rose-500">{no}</span>
-        <span className="pb-1 text-sm text-gray-500">No</span>
-        {others.map(([l, c]) => (
-          <span key={l} className="flex items-end gap-2">
-            <span className="px-1 pb-1 text-gray-300">·</span>
-            <span className="text-4xl font-semibold text-gray-500">{c}</span>
-            <span className="pb-1 text-sm text-gray-500 capitalize">{l}</span>
+      <div className="flex flex-wrap items-end gap-2">
+        {figures.map(([label, count, colour], i) => (
+          <span key={label} className="flex items-end gap-2">
+            {i > 0 && <span className="px-1 pb-1 text-gray-300">·</span>}
+            <span className={`text-4xl font-semibold ${colour}`}>{count}</span>
+            <span className="pb-1 text-sm text-gray-500 capitalize">{label}</span>
           </span>
         ))}
       </div>
+      {missing && <p className="mb-0 mt-2 text-sm text-gray-600">The record doesn’t say how many voted {missing}.</p>}
       {cells.length > 0 && cells.length <= 40 && (
         <div className="mt-4 flex gap-1.5">
           {cells.map((v, i) => (
@@ -1475,15 +1471,14 @@ export default function DecisionDetail() {
   const voteEntries = decision.vote_tally
     ? Object.entries(decision.vote_tally).filter(([, v]) => typeof v === 'number')
     : []
-  // Unanimous = there was support and zero recorded opposition. Used to label the
-  // competing-views card honestly (never claim "Unanimous" without vote backing).
+  // Unanimous = there was support and the record counts the opposition as zero. Used to label the
+  // competing-views card honestly (never claim "Unanimous" when the record leaves the no votes out, #5569).
   const yesVotes = voteEntries
     .filter(([k]) => /\b(yes|aye|for|favou?r)/i.test(k))
     .reduce((s, [, v]) => s + v, 0)
-  const noVotes = voteEntries
-    .filter(([k]) => /\b(no|nay|against|oppose)/i.test(k))
-    .reduce((s, [, v]) => s + v, 0)
-  const unanimousVote = yesVotes > 0 && noVotes === 0
+  const noEntries = voteEntries.filter(([k]) => /\b(no|nay|against|oppose)/i.test(k))
+  const noVotes = noEntries.reduce((s, [, v]) => s + v, 0)
+  const unanimousVote = yesVotes > 0 && noEntries.length > 0 && noVotes === 0
   // Discussion-only items say "What was discussed", not "The decision".
   const noAction = isNoActionOutcome(decision.outcome)
   const decisionLabel = noAction ? 'What was discussed' : 'The decision'
@@ -1565,7 +1560,7 @@ export default function DecisionDetail() {
 
         {/* Vote result (visual) */}
         {voteEntries.length > 0 && (
-          <VoteResult votes={voteEntries as [string, number][]} />
+          <VoteResult votes={voteEntries as [string, number][]} outcome={decision.outcome} />
         )}
 
         {/* Frame analysis: where the sides disagreed (renders its own card) */}

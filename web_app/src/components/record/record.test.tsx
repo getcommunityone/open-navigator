@@ -62,9 +62,15 @@ describe('the words of a result', () => {
     expect(voteLabel(4, 0)).toBe('4–0 vote')
     expect(voteLabel(0, 7)).toBe('0–7 vote')
     expect(voteLabel(0, 0)).toBeNull()
-    expect(voteLabel(4, null)).toBeNull()
+    expect(voteWords('Denied', 0, 0)).toBe('No vote count recorded')
     expect(voteWords('Approved', null, null)).toBe('No vote count recorded')
     expect(voteWords('Discussed', null, null)).toBeNull()
+  })
+
+  it('gives the one side the record counts, and never calls the other 0', () => {
+    expect(voteWords('Approved', 8, null)).toBe('8 yes votes recorded')
+    expect(voteWords('Approved', null, 1)).toBe('1 no vote recorded')
+    expect(voteWords('Approved', 0, null)).toBe('No vote count recorded')
   })
 
   it('names a meeting by its body and date, once', () => {

@@ -2,11 +2,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import api from '../../lib/api'
+import LoadError from '../loading/LoadError'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import MeetingDecisions, { type ListedDecision } from './MeetingDecisions'
 
 export default function AlsoDecided({ meetingId, decisionId, meeting }: { meetingId: number; decisionId: string; meeting: string }) {
   // The same request, under the same key, as the meeting's own page: the two lists can't disagree, and opening it is quick.
-  const { data } = useQuery<{ decisions?: ListedDecision[] }>({
+  const { data, isPending, isError, refetch } = useQuery<{ decisions?: ListedDecision[] }>({
     queryKey: ['meeting', String(meetingId)],
     queryFn: async () => (await api.get(`/meeting/${meetingId}`)).data,
     staleTime: 5 * 60 * 1000,
@@ -31,6 +33,8 @@ export default function AlsoDecided({ meetingId, decisionId, meeting }: { meetin
           Open the whole meeting
         </Link>
       </div>
+      {isPending && <PanelSkeleton what="the meeting’s other decisions" minHeight={160} className="mt-2" />}
+      {isError && !data && <LoadError what="the meeting’s other decisions" onRetry={() => refetch()} className="mt-2" />}
       {others && others.length > 0 && <div className="mt-2"><MeetingDecisions decisions={others} first={3} /></div>}
     </section>
   )

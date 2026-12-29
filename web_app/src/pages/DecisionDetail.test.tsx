@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import DecisionDetail, { isNoActionOutcome } from './DecisionDetail'
+import DecisionDetail, { VoteResult, isNoActionOutcome } from './DecisionDetail'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
@@ -230,6 +230,29 @@ describe('DecisionDetail opens with the record top (#5569)', () => {
     expect(html).toMatch(/<a[^>]*data-testid="record-meeting"[^>]*href="\/meetings\/82"[^>]*>Planning Committee, May 18, 2026<\/a>/)
     expect(html).toContain('0–7 vote')
     expect(html).toContain('Turns on its weekly email')
+  })
+
+  it('says the same result in the vote section as at the top', () => {
+    const vote = (votes: [string, number][], outcome: string) => words(renderToStaticMarkup(<VoteResult votes={votes} outcome={outcome} />))
+    // A motion to deny that carried 5–0, and an item put off by a vote: neither "passed".
+    expect(vote([['yes', 5], ['no', 0]], 'Denied')).toContain('Outcome: Denied')
+    expect(vote([['yes', 6], ['no', 1]], 'Tabled')).toContain('Outcome: Tabled')
+    expect(render({ ...FULL, vote_tally: { yes: 5, no: 0 } })).not.toMatch(/>\s*(Passed|Failed)\s*</)
+  })
+
+  it('never draws a side the record leaves out as 0, and shows no vote where none was counted', () => {
+    const oneSide = words(render({ ...FULL, vote_tally: { yes: 8, no: null } }))
+    expect(oneSide).toContain('8 yes votes recorded')
+    expect(oneSide).toContain('The record doesn’t say how many voted no.')
+    expect(oneSide).not.toMatch(/0No|vote was unanimous/)
+    expect(words(render({ ...FULL, vote_tally: { yes: 8, no: 0 } }))).toContain('The vote was unanimous, but')
+    const none = render({ ...FULL, vote_tally: { yes: 0, no: 0 } })
+    expect(none).toContain('No vote count recorded')
+    expect(none).not.toContain('data-testid="vote-result"')
+  })
+
+  it('says it is loading the meeting’s other decisions until they arrive', () => {
+    expect(render(FULL)).toMatch(/data-testid="also-decided"[\s\S]*?aria-busy="true"/)
   })
 
   it('gives a town we can’t vouch for as plain words, with no Follow', () => {

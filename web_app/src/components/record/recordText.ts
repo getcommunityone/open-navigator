@@ -23,10 +23,16 @@ export function meetingName(body: string | null | undefined, date: string | null
   return !day || /\b(19|20)\d{2}\b/.test(name) ? name : `${name}, ${day}`
 }
 
-/** "4–0 vote", only when the record counts at least one vote: a 0–0 count is a count nobody took. */
+/**
+ * "4–0 vote", only when the record counts at least one vote: a 0–0 count is a count nobody took. When it counts one side
+ * only, it gives that side ("8 yes votes recorded"): the other is unknown, never 0.
+ */
 export function voteLabel(yes: number | null | undefined, no: number | null | undefined): string | null {
+  if (!((yes ?? 0) + (no ?? 0) > 0)) return null
   const tally = voteTally(yes ?? null, no ?? null)
-  return tally && (yes ?? 0) + (no ?? 0) > 0 ? `${tally} vote` : null
+  if (tally) return `${tally} vote`
+  const [count, side] = yes ? [yes, 'yes'] : [no, 'no']
+  return `${count} ${side} ${count === 1 ? 'vote' : 'votes'} recorded`
 }
 
 /** The vote beside a result. A decision with no count says so; one that was only discussed says nothing. */
