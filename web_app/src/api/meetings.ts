@@ -6,11 +6,31 @@ import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 
+/** The lead decision GET /api/meetings returns for an analyzed meeting (only the fields a card shows). */
+export interface LeadDecision {
+  event_decision_id?: string | null
+  decision_headline: string
+  outcome?: string | null
+  yes?: number | null
+  no?: number | null
+}
+
 export interface MeetingCard extends HeadlineFields {
+  /** The governing body's name ('City Council'); null when unknown. */
+  body_type_label?: string | null
+  /** The analysis summary of an analyzed meeting; null when absent. */
+  meeting_summary?: string | null
+  /** Lead decision of an analyzed meeting; null when absent. */
+  lead_decision?: LeadDecision | null
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
   meeting_id: number | null
   title: string | null
   jurisdiction: string | null
+  /** The id of the meeting's place, the one `/jurisdiction/:id` and a follow use (#5479). The API serves it only when
+   *  the place table holds the place and it is in the card's state; otherwise null. */
+  jurisdiction_id?: string | null
+  /** That place's own name: what a Follow button says, so it names what is followed. */
+  jurisdiction_place_name?: string | null
   city: string | null
   state_code: string | null
   state: string | null

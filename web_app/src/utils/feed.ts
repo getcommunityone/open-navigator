@@ -1,0 +1,115 @@
+// The home feed's rules, kept pure so they are tested: what the feed is filtered to, which follows feed it, and how the
+// followed lists are merged. The label and the query both read the same `FeedScope` (web_app/CLAUDE.md, scope label rule).
+import type { TopicSummary } from '../api/topics'
+import type { FollowItem } from '../lib/follows'
+import { STATE_CODES } from '../lib/usStates'
+
+export interface FeedPlace {
+  stateCode: string
+  city: string | null
+}
+
+export interface TopicSource {
+  kind: 'topic'
+  slug: string
+  topicId: number
+  name: string
+}
+
+export interface PlaceSource {
+  kind: 'place'
+  jurisdictionId: string
+  name: string
+}
+
+export type FeedSource = TopicSource | PlaceSource
+
+/** The pills over the feed. `?feed=` names one; absent, "For you". */
+export const FEED_VIEWS = ['foryou', 'latest', 'contested', 'flags'] as const
+export type FeedView = (typeof FEED_VIEWS)[number]
+export const FEED_PARAM = 'feed'
+
+export function feedView(params: URLSearchParams): FeedView {
+  const v = params.get(FEED_PARAM)
+  return FEED_VIEWS.find((x) => x === v) ?? 'foryou'
+}
+
+export type FeedScope =
+  | { mode: 'following'; sources: FeedSource[] }
+  | { mode: 'all'; place: FeedPlace | null }
+
+/** The place the address carries (`?state=&city=`), or null. */
+export function addressPlace(params: URLSearchParams): FeedPlace | null {
+  if (params.get('scope') === 'national') return null
+  const stateCode = (params.get('state') ?? '').trim().toUpperCase()
+  if (!STATE_CODES.includes(stateCode)) return null
+  return { stateCode, city: (params.get('city') ?? '').trim() || null }
+}
+
+/** The topics and places the reader follows that the feed can list. A leader has no meeting list of their own. */
+export function feedSources(
+  follows: readonly FollowItem[],
+  topics: readonly TopicSummary[],
+  titles: ReadonlyMap<string, string>,
+): FeedSource[] {
+  const out: FeedSource[] = []
+  for (const f of follows) {
+    if (f.target_type === 'topic') {
+      const topic = topics.find((t) => t.query_id === f.target_id && (t.status === undefined || t.status === 'active'))
+      if (topic) out.push({ kind: 'topic', slug: f.target_id, topicId: topic.topic_id, name: titles.get(f.target_id) ?? topic.name })
+    } else if (f.target_type === 'place') {
+      out.push({ kind: 'place', jurisdictionId: f.target_id, name: f.label ?? 'A place you follow' })
+    }
+  }
+  return out
+}
+
+/**
+ * What the feed is filtered to. A place or "National" in the address is the reader's explicit filter and wins; else "For
+ * you" lists the follows; every other pill, and a reader who follows nothing, sees the whole country.
+ */
+export function feedScope(params: URLSearchParams, sources: FeedSource[]): FeedScope {
+  const place = addressPlace(params)
+  if (place) return { mode: 'all', place }
+  const national = params.get('scope') === 'national'
+  if (!national && feedView(params) === 'foryou' && sources.length > 0) return { mode: 'following', sources }
+  return { mode: 'all', place: null }
+}
+
+/** The address of a pill, keeping the place (and National) the feed already carries. */
+export function feedViewHref(params: URLSearchParams, view: FeedView): string {
+  const next = new URLSearchParams()
+  for (const key of ['state', 'city', 'scope']) {
+    const v = params.get(key)
+    if (v) next.set(key, v)
+  }
+  if (view !== 'foryou') next.set(FEED_PARAM, view)
+  const q = next.toString()
+  return q ? `/?${q}` : '/'
+}
+
+/** The words that name the filter in effect. */
+export function feedScopeLabel(scope: FeedScope): string {
+  if (scope.mode === 'following') return scope.sources.map((s) => s.name).join(', ')
+  if (!scope.place) return 'National'
+  return scope.place.city ? `${scope.place.city}, ${scope.place.stateCode}` : scope.place.stateCode
+}
+
+export interface Dated {
+  key: string
+  /** ISO yyyy-mm-dd, or null. */
+  date: string | null
+}
+
+/**
+ * Several followed lists as one, newest first, one entry per meeting. Each list holds its own newest `limit`, so the
+ * first `limit` of the merge are the newest of everything followed.
+ */
+export function mergeFeed<T extends Dated>(lists: readonly (readonly T[])[], limit: number): T[] {
+  const seen = new Set<string>()
+  return lists
+    .flat()
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)))
+    .slice(0, limit)
+}

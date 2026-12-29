@@ -17,7 +17,8 @@ import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
-import { WhatsNewSection } from '../../components/place/MeetingHighlights'
+import LatestMeetingsList from '../../components/place/LatestMeetingsList'
+import DateBadge from '../../components/DateBadge'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
 import { usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
@@ -25,11 +26,11 @@ import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
-import { storyPicture } from '../../utils/storyPictures'
-import { frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
+import { distinctStoryPictures, pickDistinctPicture, storyPicture, type StoryPictureName } from '../../utils/storyPictures'
+import { excludeNewsStories, frontWeeks, localIsoDate, normalizeStoryTitle, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
-import { dayLabel, weekLabel } from '../ThisWeek'
+import { weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
 import { PublicSafetyNewsSection } from './TownPublicSafety'
@@ -122,40 +123,32 @@ export function TopStories({ edition, place, compact = false, today, weeks = [],
       )}
       {visibleCards.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
       <ul className={`grid gap-4 sm:grid-cols-2 ${compact && visibleCards.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-        {visibleCards.map((c, i) => {
-          // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
-          const large = i === 0 && visibleCards.length !== 2
-          const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
-          return (
-            <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
-              {c.kind === 'news' ? (
-                <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} />
-              ) : (
-                <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} />
-              )}
-            </li>
-          )
-        })}
+        {(() => {
+          const usedPics = new Set<StoryPictureName>()
+          return visibleCards.map((c, i) => {
+            // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
+            const large = i === 0 && visibleCards.length !== 2
+            const sizes = large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'
+            const avoid = new Set(usedPics)
+            const basePic = c.kind === 'news'
+              ? storyPicture({ title: c.item.title, source_kind: 'meeting', subject: null })
+              : storyPicture(c.line)
+            const picked = pickDistinctPicture(basePic, usedPics)
+            usedPics.add(picked)
+            return (
+              <li key={c.key} className={large ? `sm:col-span-2 ${compact && visibleCards.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
+                {c.kind === 'news' ? (
+                  <NewsStoryCard item={c.item} kicker={newsLabel} index={i} sizes={sizes} picture={picked} />
+                ) : (
+                  <StoryCard line={c.line} rollup={rollup} index={i} sizes={sizes} avoidPictures={avoid} />
+                )}
+              </li>
+            )
+          })
+        })()}
       </ul>
     </section>
   )
-}
-
-function comingUpBadge(iso: string, today: string): string {
-  if (iso === today) return 'Today'
-  const [ty, tm, td] = today.slice(0, 10).split('-').map(Number)
-  const [iy, im, id] = iso.slice(0, 10).split('-').map(Number)
-  if (ty && tm && td && iy && im && id) {
-    const diffDays = Math.round((Date.UTC(iy, im - 1, id) - Date.UTC(ty, tm - 1, td)) / 86_400_000)
-    if (diffDays === 1) return 'Tomorrow'
-    return new Date(Date.UTC(iy, im - 1, id)).toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    })
-  }
-  return dayLabel(iso) ?? iso
 }
 
 const COMING_UP_PAGE_SIZE = 3
@@ -183,13 +176,15 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
       </div>
       <p className="mt-0.5 text-sm text-gray-600">Public meetings</p>
       <ul className="mt-3 space-y-3">
-        {visible.map((m) => {
-          const pic = storyPicture({ title: m.title, source_kind: 'meeting', subject: null })
-          const badge = comingUpBadge(m.date, today)
-          const dateLabel = m.date === today ? 'Today' : dayLabel(m.date)
-          const timeText = m.details[0] ?? ''
+        {(() => {
+          const pics = distinctStoryPictures(
+            visible.map((m) => storyPicture({ title: m.title, source_kind: 'meeting', subject: null })),
+          )
+          return visible.map((m, idx) => {
+            const pic = pics[idx]!
+          // The day is the badge; the line under the title is the posted time and room.
           const locationText = m.details.slice(1).join(' · ')
-          const metaLine = [dateLabel, timeText, locationText].filter(Boolean).join(' · ')
+          const metaLine = m.details.filter(Boolean).join(' · ')
           return (
             <li
               key={m.key}
@@ -201,9 +196,12 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
                 aria-hidden="true"
                 className="absolute inset-0 bg-gradient-to-t from-gray-950/95 via-gray-950/55 to-gray-950/20"
               />
-              <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2.5">
-                <span className="rounded-full bg-gray-950/80 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
-                  {badge}
+              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
+                <span className="flex items-start gap-2">
+                  <DateBadge date={m.date} className="ring-1 ring-white/40" />
+                  {m.date === today && (
+                    <span className="rounded-full bg-gray-950/80 px-2.5 py-0.5 text-xs font-semibold text-white">Today</span>
+                  )}
                 </span>
                 {m.canceled && (
                   <span className="rounded-full bg-gray-950/85 px-2.5 py-0.5 text-xs font-semibold text-white">
@@ -238,7 +236,8 @@ export function ComingUp({ items, today, place }: { items: ComingUpItem[]; today
               </div>
             </li>
           )
-        })}
+          })
+        })()}
       </ul>
       {totalPages > 1 && (
         <nav
@@ -448,10 +447,23 @@ function DataStories({ place }: { place: PlaceIdentity }) {
  * Multi-topic news overview on a town's front page (#5044): replaces the single hardcoded animal shelter block with
  * topic filter pills and a 2-column StoryCard overlay grid spanning multiple topics (round-robin under "All topics").
  */
-function TownTopicsOverview({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+function TownTopicsOverview({
+  place,
+  excludeIds,
+  excludeTitles,
+}: {
+  place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
+  excludeIds?: ReadonlySet<string>
+  excludeTitles?: ReadonlySet<string>
+}) {
   const { data } = usePlacePublicSafetyNews(place.jurisdiction_id)
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
-  const items = data?.items ?? []
+  const items = (data?.items ?? []).filter((item) => {
+    if (excludeIds?.has(item.news_item_id)) return false
+    const norm = normalizeStoryTitle(item.title)
+    if (norm && excludeTitles?.has(norm)) return false
+    return true
+  })
   if (items.length === 0) return null
 
   const counts = new Map<string, number>()
@@ -556,7 +568,7 @@ export default function TownFrontPage() {
   })
   const meetings = useQuery({
     queryKey: ['town', 'latest-meetings', id],
-    queryFn: () => fetchMeetings({ jurisdictionId: id, sort: 'recent', limit: 6 }).then((r) => r.items),
+    queryFn: () => fetchMeetings({ jurisdictionId: id, sort: 'recent', limit: 10 }).then((r) => r.items),
     staleTime: 5 * 60_000,
   })
 
@@ -580,6 +592,13 @@ export default function TownFrontPage() {
   const meetingsFailed = meetings.isError || (meetings.isPending && meetingsTimeout.timedOut)
   const upcoming = comingUp.items
   const stories = topStories(edition)
+  const showTopStories = Boolean(edition && (stories.length > 0 || weeks.length > 1))
+  const leadNews = showTopStories && hasNews ? news.data?.items[0] ?? null : null
+  const remainingNews = leadNews ? excludeNewsStories(news.data, [leadNews.news_story_id]) : news.data
+  const shownNewsIds = new Set(
+    (news.data?.items ?? []).map((i) => i.news_item_id).filter((nid): nid is string => Boolean(nid)),
+  )
+  const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing = !loading && !storiesFailed && !comingUp.isPending && !comingUpFailed && stories.length === 0 && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
 
   return (
@@ -615,7 +634,7 @@ export default function TownFrontPage() {
               today={today}
               weeks={weeks}
               onPick={setPicked}
-              leadNews={hasNews ? news.data?.items[0] ?? null : null}
+              leadNews={leadNews}
               newsLabel="Local news"
               eventsBadge={
                 events.isSuccess && (events.data?.total ?? 0) > 0
@@ -644,7 +663,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
-      {hasNews && <LatestNews data={news.data} place={place} />}
+      {hasNews && <LatestNews data={remainingNews} place={place} />}
       <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
       <p className="mt-6 text-xs text-stone-600">{NEUTRAL_LINE}</p>
       {showingStateFallback && (
@@ -671,21 +690,16 @@ export default function TownFrontPage() {
       )}
       {meetings.data && meetings.data.length > 0 && (
         <div className={rule}>
-          <div className="-mt-[30px]">
-            <WhatsNewSection
-              meetings={meetings.data}
-              placeLabel={place.name}
-              title="Latest meetings"
-              moreHref={townPath(id, 'meetings')}
-            />
-          </div>
+          <LatestMeetingsList meetings={meetings.data} place={place} />
         </div>
       )}
-      <TownTopicsOverview place={place} />
+      <TownTopicsOverview place={place} excludeIds={shownNewsIds} excludeTitles={shownNewsTitles} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
-      <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
+      <div id="town-follow">
+        <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />
+      </div>
     </div>
   )
 }

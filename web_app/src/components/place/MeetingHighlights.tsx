@@ -76,7 +76,7 @@ function Chip({
 }
 
 /** The one time-window control the sections share. */
-function WhenSelector({ data }: { data: MeetingHighlightsData }) {
+export function WhenSelector({ data }: { data: MeetingHighlightsData }) {
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
       {WHEN.map((w) => (
@@ -367,7 +367,8 @@ export function MeetingHighlightsTabs({ data, placeLabel, national = false }: {
   const [picked, setPicked] = useState<HighlightTab>('latest')
   const has = (id: 'contested' | 'flags') => data.lensesPending || lensCards(data, id).length > 0
   const tabs: { id: HighlightTab; label: string }[] = [
-    { id: 'latest', label: 'Latest meetings' },
+    // Nationally the list is the analysed meetings with decisions (#5343), not simply the newest ones.
+    { id: 'latest', label: national ? 'Meetings with decisions' : 'Latest meetings' },
     ...(has('contested') ? [{ id: 'contested' as const, label: PLAIN_NAMES.disputed }] : []),
     ...(has('flags') ? [{ id: 'flags' as const, label: PLAIN_NAMES.closerLook }] : []),
   ]

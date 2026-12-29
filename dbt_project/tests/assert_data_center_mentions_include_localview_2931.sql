@@ -1,6 +1,8 @@
 -- #2931: a recorded meeting that says "data center" is on the data center list even when its video is LocalView's and isn't
--- in our own YouTube catalog. Held-out recordings (school boards, videos that aren't meetings, gated channels) stay out.
--- Returns each recorded LocalView meeting with a data center passage and no row in data_center_meeting_mention.
+-- in our own YouTube catalog. Held-out recordings (school boards, videos that aren't meetings, gated channels) stay out,
+-- and a duplicate recording of a meeting already listed under its twin stays out (#3010, #5369).
+-- Returns each recorded LocalView meeting with a data center passage and no row (directly or via its duplicate twin) in
+-- data_center_meeting_mention.
 select r.video_id, r.title, r.state_code
 from {{ ref('int_recorded_meeting') }} as r
 where r.video_id in (
@@ -19,3 +21,9 @@ where r.video_id in (
         where lv.video_id = r.video_id
     )
     and not exists (select 1 from {{ ref('data_center_meeting_mention') }} as m where m.video_id = r.video_id)
+    and not exists (
+        select 1
+        from {{ ref('int_meeting_copy__youtube_direct') }} as d
+        inner join {{ ref('data_center_meeting_mention') }} as m on m.video_id = d.other_id
+        where d.video_id = r.video_id
+    )

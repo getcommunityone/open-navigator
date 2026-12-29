@@ -66,6 +66,8 @@ NULL on a malformed value) and rendered ISO in Python.
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Any, List, Literal, Optional
 
 import asyncpg
@@ -119,6 +121,12 @@ class MeetingCard(HeadlineFields):
     city: Optional[str] = None
     state_code: Optional[str] = None
     state: Optional[str] = None
+    # The id of the meeting's place in `public.jurisdictions` (#5479): what `/jurisdiction/{id}` and a follow use.
+    # Served only when that table holds the place and the card's own state and place name agree with it; else null.
+    jurisdiction_id: Optional[str] = None
+    # That place's name as a follow of it is listed, for a Follow button: it says what is followed, which may not be
+    # the card's wording.
+    jurisdiction_place_name: Optional[str] = None
     date: Optional[str] = None              # meeting_date coerced to ISO yyyy-mm-dd
     decision_count: int = 0
     question_count: int = 0
@@ -416,6 +424,8 @@ def _recent_union_sql(
     mb_bt_join = "JOIN meeting_body_type bt ON bt.video_id = mb.video_id" if body_type else ""
     r_bt_join = "JOIN meeting_body_type bt ON bt.video_id = r.video_id" if body_type else ""
     bt_select = ", bt.body_type, bt.body_type_label" if body_type else ""
+    # meeting_browse has no place id; its recording's meeting_body_type row does (#5479).
+    mb_place_id = "bt.jurisdiction_id" if body_type else "NULL::text"
     union = f"""
         SELECT
             TRUE AS analyzed,
@@ -426,6 +436,7 @@ def _recent_union_sql(
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
             NULL::text AS op_url,
+            {mb_place_id} AS jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
         FROM meeting_browse mb
@@ -450,6 +461,7 @@ def _recent_union_sql(
             r.evidence_start_seconds,
             NULL::text AS op_meeting_id,
             NULL::text AS op_url,
+            r.jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
         FROM recent_transcribed_meeting r
@@ -502,6 +514,7 @@ def _recent_union_sql(
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
             NULL::text AS op_url,
+            h.jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
         FROM place_transcribed_meeting h
@@ -526,6 +539,7 @@ def _recent_union_sql(
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
             NULL::text AS op_url,
+            p.jurisdiction_id,
             p.platform_meeting_id AS pf_id,
             p.platform AS pf_platform,
             p.platform_label AS pf_platform_label,
@@ -595,6 +609,7 @@ def _recent_union_sql(
             NULL::numeric AS evidence_start_seconds,
             o.meeting_id AS op_meeting_id,
             o.openpublica_url AS op_url,
+            o.jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
         FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
@@ -607,16 +622,16 @@ def _recent_union_sql(
         outer_bt_select = ""
         outer_bt_join = ""
     elif include_openpublica:
-        outer_bt_select = ", bt.body_type, bt.body_type_label"
+        outer_bt_select = ", bt.body_type, bt.body_type_label, bt.jurisdiction_id AS bt_jurisdiction_id"
         outer_bt_join = """LEFT JOIN LATERAL (
-            SELECT b.body_type, b.body_type_label FROM meeting_body_type b
+            SELECT b.body_type, b.body_type_label, b.jurisdiction_id FROM meeting_body_type b
             WHERE b.video_id = page.video_id
                OR (page.op_meeting_id IS NOT NULL AND b.video_id = 'openpublica:' || page.op_meeting_id)
             ORDER BY (b.video_id = page.video_id)
             LIMIT 1
         ) bt ON TRUE"""
     else:
-        outer_bt_select = ", bt.body_type, bt.body_type_label"
+        outer_bt_select = ", bt.body_type, bt.body_type_label, bt.jurisdiction_id AS bt_jurisdiction_id"
         outer_bt_join = "LEFT JOIN meeting_body_type bt ON bt.video_id = page.video_id"
     list_sql = f"""
         SELECT page.*{outer_bt_select}, {HEADLINE_COLS}
@@ -677,6 +692,77 @@ async def _add_lead_decisions(conn: Any, cards: list[MeetingCard]) -> None:
         )
 
 
+_PLACE_SQL = """
+    SELECT jurisdiction_id, name, display_name, state_code
+    FROM jurisdictions
+    WHERE jurisdiction_id = ANY($1::text[])
+"""
+
+
+# A Census-style record adds the legal class in lower case ("Bedford town", "Garden City city"); a capital letter is
+# part of the name ("Kansas City"). Only the lower-case word comes off. "County" and "Township" never do: a county or
+# township is another government than the city of the same name.
+_CLASS_WORD_RE = re.compile(r"\s+(city|town|village|borough|municipality|CDP)$")
+_CLASS_OF_RE = re.compile(r"^(city|town|village|borough) of\s+", re.IGNORECASE)
+_COUNTY_OF_RE = re.compile(r"^county of\s+", re.IGNORECASE)
+_SHORT_WORDS = {"st": "saint", "st.": "saint", "ft": "fort", "ft.": "fort", "mt": "mount", "mt.": "mount"}
+
+
+def _plain_name(name: str) -> str:
+    """A name for comparing: lower case, accents dropped, spaces squeezed, "St." read as "Saint"."""
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return " ".join(_SHORT_WORDS.get(word, word) for word in text.split())
+
+
+def _name_forms(name: Optional[str]) -> set[str]:
+    """The ways one place name may be written: as given, and without a Census class word or a leading "City of".
+
+    "Garden City city" and "City of Garden City" are both also "garden city". A name with no capital letter can't
+    show which word is the class, so nothing comes off it.
+    """
+    raw = " ".join((name or "").split())
+    if not raw:
+        return set()
+    forms = {_plain_name(raw)}
+    if raw != raw.lower():
+        forms.add(_plain_name(_CLASS_WORD_RE.sub("", raw)))
+    forms.add(_plain_name(_CLASS_OF_RE.sub("", raw)))
+    if _COUNTY_OF_RE.match(raw):
+        forms.add(_plain_name(_COUNTY_OF_RE.sub("", raw) + " county"))
+    return forms - {""}
+
+
+def _place_forms(place: Any) -> set[str]:
+    """Every way the place's own row names it: its name, its display name, and that name before a bracket."""
+    shown = place["display_name"] or ""
+    return _name_forms(place["name"]) | _name_forms(shown) | _name_forms(shown.split(" (")[0])
+
+
+async def _vouch_places(conn: Any, cards: list[MeetingCard]) -> None:
+    """Keep a card's place id only when it is safe to follow (#5479), in one query for the page.
+
+    A reader follows a place by this id, so it is served only when ``public.jurisdictions`` holds the place and the
+    card does not say otherwise: where the card has a state, the place is in it (a meeting linked to a town of the same
+    name in another state loses its id), and where the card names a government, or failing that a city, the name is
+    the place's (a "South Burlington" meeting linked to Burlington loses its id, and so does a "Jackson County" meeting
+    linked to the city of Jackson). The id is the record's own, never found by a name; the names only take an id
+    away. ``jurisdiction_place_name`` is the name a follow of the place is listed under (``api/routes/follows.py``).
+    """
+    ids = sorted({c.jurisdiction_id for c in cards if c.jurisdiction_id})
+    places = {r["jurisdiction_id"]: r for r in await conn.fetch(_PLACE_SQL, ids)} if ids else {}
+    for card in cards:
+        place = places.get(card.jurisdiction_id) if card.jurisdiction_id else None
+        name = ((place["display_name"] or place["name"] or "") if place else "").strip()
+        state = (place["state_code"] or "").upper() if place else ""
+        card_names = _name_forms(card.jurisdiction) or _name_forms(card.city)
+        other_state = bool(card.state_code) and state != card.state_code.upper()
+        other_name = bool(card_names) and not (card_names & _place_forms(place)) if place else False
+        if not name or other_state or other_name:
+            card.jurisdiction_id = None
+            continue
+        card.jurisdiction_place_name = name
+
+
 def _iso_date(value: Any) -> Optional[str]:
     """Render a date/value as an ISO 'YYYY-MM-DD' string, or None."""
     if value is None:
@@ -700,6 +786,11 @@ def _body_fields(row: Any) -> dict[str, Any]:
     return {"body_type": body_type, "body_type_label": label}
 
 
+def _place_id(row: Any, column: str = "jurisdiction_id") -> str | None:
+    """The row's place id, or None; never worked out from a name (#5479)."""
+    return (row[column] or None) if column in set(row.keys()) else None
+
+
 def _platform_card(row: Any) -> MeetingCard:
     """A meeting read from a meeting platform (#4605): its records and its source page, nothing more.
 
@@ -713,6 +804,7 @@ def _platform_card(row: Any) -> MeetingCard:
         city=row["city"],
         state_code=row["state_code"],
         state=row["state"],
+        jurisdiction_id=_place_id(row),
         date=_iso_date(row["meeting_date"]),
         decision_count=0,
         question_count=0,
@@ -751,6 +843,7 @@ def _build_card(row: Any) -> MeetingCard:
             city=row["city"],
             state_code=row["state_code"],
             state=row["state"],
+            jurisdiction_id=_place_id(row),
             date=_iso_date(row["meeting_date"]),
             decision_count=0,
             question_count=0,
@@ -779,6 +872,7 @@ def _build_card(row: Any) -> MeetingCard:
         city=row["city"],
         state_code=row["state_code"],
         state=row["state"],
+        jurisdiction_id=_place_id(row) or _place_id(row, "bt_jurisdiction_id"),
         date=_iso_date(row["meeting_date"]),
         decision_count=decision_count,
         question_count=int(row["question_count"] or 0),
@@ -996,7 +1090,7 @@ async def list_meetings(
                         limit_idx = len(params) + 1
                         offset_idx = len(params) + 2
                         list_sql = f"""
-                            SELECT {_CARD_COLS}, bt.body_type, bt.body_type_label,
+                            SELECT {_CARD_COLS}, bt.body_type, bt.body_type_label, bt.jurisdiction_id,
                                    {HEADLINE_COLS}
                             FROM meeting_browse mb
                             LEFT JOIN meeting_body_type bt ON bt.video_id = mb.video_id
@@ -1023,6 +1117,16 @@ async def list_meetings(
         except Exception as e:  # noqa: BLE001 — an extra must never fail the list
             span.record_exception(e)
             logger.warning("Lead decisions not added to the meetings list: {!r}", e)
+        # A place id is served only once checked. If the check can't run, no card has one.
+        try:
+            async with pool.acquire() as conn:
+                await _vouch_places(conn, items)
+        except Exception as e:  # noqa: BLE001 — an extra must never fail the list
+            span.record_exception(e)
+            logger.warning("Place ids not checked on the meetings list, so none is served: {!r}", e)
+            for card in items:
+                card.jurisdiction_id = None
+                card.jurisdiction_place_name = None
         span.set_attribute("meetings.card_count", len(items))
         logger.info(
             "🗂️ Meetings list -> {}/{} cards (sort={}, topic={}, state={}, city={})",

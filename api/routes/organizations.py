@@ -2,8 +2,10 @@
 
 Reads the small company satellites first (``mdm_organization_short_term_rental``, ``mdm_organization_data_center``),
 which are on every serving copy, then the full ``mdm_organization`` row where that table exists (the local
-warehouse; the hosted copy omits it for size). For a short-term rental platform it also lists where the company is
-named (``short_term_rental_company_mention``), newest first, each with its verbatim passage.
+warehouse). The hosted copy omits ``mdm_organization`` for size and serves ``organization_profile`` instead (#1076):
+one row per organization ``company_grant`` links, with the identity columns and no dollar figures. For a short-term
+rental platform it also lists where the company is named (``short_term_rental_company_mention``), newest first, each
+with its verbatim passage.
 
 ``GET /api/organizations/{id}/funding`` (#1073) reads ``company_grant``: the IRS 990 Schedule I grants from the
 foundations tied to the companies we track. ``funds`` is what the organization (the company, or the foundation itself)
@@ -147,9 +149,21 @@ async def organization_profile(
                 dc_row = await conn.fetchrow(
                     "SELECT * FROM mdm_organization_data_center WHERE master_org_id = $1", master_org_id
                 ) if await _table_exists(conn, "mdm_organization_data_center") else None
-                org_row = await conn.fetchrow(
-                    "SELECT * FROM mdm_organization WHERE master_org_id = $1", master_org_id
-                ) if await _table_exists(conn, "mdm_organization") else None
+                # The full master is the local warehouse. The hosted copy serves the small
+                # projection of organizations company_grant links (#1076).
+                if await _table_exists(conn, "mdm_organization"):
+                    org_row = await conn.fetchrow(
+                        "SELECT * FROM mdm_organization WHERE master_org_id = $1", master_org_id
+                    )
+                elif await _table_exists(conn, "organization_profile"):
+                    org_row = await conn.fetchrow(
+                        "SELECT master_org_id, org_name, org_type, org_subtype, ein, city_norm, "
+                        "state_code, website, first_seen_year, last_seen_year, name_history "
+                        "FROM organization_profile WHERE master_org_id = $1",
+                        master_org_id,
+                    )
+                else:
+                    org_row = None
 
                 irs_row = await conn.fetchrow(
                     "SELECT subsection_code, foundation_code, ntee_code FROM mdm_organization_nonprofit "

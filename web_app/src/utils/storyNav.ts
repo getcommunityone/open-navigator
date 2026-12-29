@@ -68,15 +68,14 @@ export function storyTopicOptions(
 
 /**
  * Where a story's Close (×) goes (#1234, owner 2026-11-27: "Just make Close go back to home and pick next story."): the
- * home page with the scope kept, on the data-stories section, with the same story card shown (`?story=` for a topic story;
- * data centers is the default card).
+ * Maps page, where the Data Stories tiles are, with the scope kept and `?story=` kept for a topic story.
  */
 export function storyCloseHref(storyId: string, query = ''): string {
   const qs = new URLSearchParams(query.replace(/^\?/, ''))
   qs.delete('screen')
   if (storyId && storyId !== 'data-centers') qs.set('story', storyId)
   const q = qs.toString()
-  return `/${q ? `?${q}` : ''}#data-stories`
+  return `/maps${q ? `?${q}` : ''}`
 }
 
 /** Where the end of a story leads: the next live story, or every data story when there is none. The scope query is kept. */

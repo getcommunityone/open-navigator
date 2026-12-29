@@ -53,7 +53,7 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
-import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, recordedCountyShares, shareBasis, shareFill, MEETINGS_NONE, shareKey, shareLine, shareScale, sharesServed, sideRowWords } from '../home/shapeMeasure'
+import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, COUNTY_NO_SIDE_RAMP, recordedCountyShares, shareBasis, shareFill, MEETINGS_NONE, shareKey, shareLine, shareScale, sharesServed, sideRowWords } from '../home/shapeMeasure'
 import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
@@ -569,7 +569,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
     if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     // #2952: no side of its own: shade by its meetings, so a few sided counties never hide the rest.
-    return shareOn ? shareFill(shares!.get(id), noSideScale) : noSideCountyFill(n, max)
+    return shareOn ? shareFill(shares!.get(id), noSideScale, COUNTY_NO_SIDE_RAMP) : noSideCountyFill(n, max, COUNTY_NO_SIDE_RAMP)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
@@ -836,13 +836,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     shown === 'comments' && !hasSides
       ? { key: [...placeRows, ...(shareOn ? shareKey(subjectWords, { ramp: MEETINGS_RAMP, plain: sharePlain(() => true) }) : meetingsKey(subjectWords, max))], reading: [] as LegendItem[] }
       : shown === 'comments'
-      ? withNoSideMeetings(splitCountyKey(fullKey, Boolean(positionReading) || anySide), shareOn ? shareKey(subjectWords, { plain: sharePlain((id) => !sidedIds.has(id)) }) : meetingsNoSideKey(subjectWords, max))
+      ? withNoSideMeetings(splitCountyKey(fullKey, Boolean(positionReading) || anySide), shareOn ? shareKey(subjectWords, { ramp: COUNTY_NO_SIDE_RAMP, plain: sharePlain((id) => !sidedIds.has(id)) }) : meetingsNoSideKey(subjectWords, max, COUNTY_NO_SIDE_RAMP))
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: pointLayer ? [...placeRows, ...pointStateKey(pointLayer, points)] : placeRows, reading: [] as LegendItem[] }
   // #1918: the outlined "no recordings" row, only when a county is drawn that way.
   const noRecRow: LegendItem[] = shown === 'comments' && noRecordings.size > 0 ? [{ key: 'no-recordings', label: COUNTY_NO_RECORDINGS_LABEL, color: COUNTY_NO_RECORDINGS_FILL, shape: 'box' }] : []
+  // #5408: a side's row only where a county is drawn in that colour, and an edge on the near-white swatches so they show.
+  const drawnSides = new Set<string>(sides.filter((s) => s === 'for' || s === 'against') as string[])
+  if (!positionReading && leanCounties > 0) drawnSides.add('against')
   const legendShown: LegendItem[] = [...legend, ...noRecRow]
+    .filter((i) => shown !== 'comments' || (i.key !== 'for' && i.key !== 'against') || drawnSides.has(i.key))
+    .map((i) => (['share-plain', 'meetings-none', 'no-recordings'].includes(i.key) ? { ...i, outline: COUNTY_NO_RECORDINGS_STROKE } : i))
   // #3202: the ⓘ beside the title says how the meetings ramp is shaded (the share, or the count where no totals are served).
   const shareSupport = shown === 'comments' ? shareBasis(subjectWords, { counted: !shareOn }) : null
   const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'datacenters')
@@ -966,7 +971,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   fill={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_FILL : colorFor(repDot.get(f.id) ?? 0, n)}
                   stroke={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_STROKE : '#ffffff'}
                   data-no-recordings={shown === 'comments' && noRecordings.has(f.id) ? '' : undefined}
-                  strokeWidth={1.25}
+                  strokeWidth={shown === 'comments' && noRecordings.has(f.id) ? 1 : 1.25}
                   vectorEffect="non-scaling-stroke"
                   opacity={dims(f.id) ? 0.3 : 1}
                   style={{ cursor: 'pointer' }}

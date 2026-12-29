@@ -525,6 +525,21 @@ outputPorts:
   contractId: open-navigator-public-job_resource
   type: table
   description: One row per American Job Center (comprehensive or affiliate), from the U.S. Department of Labor / CareerOneStop file.
+- name: county_health_care_access
+  version: 1.0.0
+  contractId: open-navigator-public-county_health_care_access
+  type: table
+  description: 'One row per U.S. county (county_fips): counts and rates per 100,000 residents (ACS population) of hospitals (HIFLD), health centers (HRSA FQHC and look-alike sites), dentists (CMS NPPES, taxonomy 1223*), mental health facilities and addiction treatment facilities (SAMHSA FindTreatment.gov), and health_care_access_index, the mean of the available measures'' percentile ranks (0-100) among counties.'
+- name: decision_clip
+  version: 1.0.0
+  contractId: open-navigator-public-decision_clip
+  type: table
+  description: 'One row per decision (event_decision_id) with a discussion window of at least 15 seconds in a YouTube recording of a public body''s meeting, and one per moment: decisions that start at the same second of a recording share one row.'
+- name: decision_clip_topic
+  version: 1.0.0
+  contractId: open-navigator-public-decision_clip_topic
+  type: table
+  description: 'One row per (decision clip, topic): the topics whose phrases the decision''s own text holds (int_decision_topic).'
 - name: public_service_link
   version: 1.0.0
   contractId: open-navigator-public-public_service_link
@@ -850,6 +865,11 @@ outputPorts:
   contractId: open-navigator-public-patient_assistance_grant
   type: table
   description: 'Public.patient_assistance_grant: free medicine paid by patient assistance programs (990 and 990-PF grant lines classified by the patient_assistance_pattern seed), kept out of `grant` (#1074, owner decision 2026-12-09).'
+- name: organization_profile
+  version: 1.0.0
+  contractId: open-navigator-public-organization_profile
+  type: table
+  description: Identity rows for organizations the site links to from company_grant (#1076).
 - name: business
   version: 1.0.0
   contractId: open-navigator-public-business
@@ -1110,6 +1130,26 @@ outputPorts:
   contractId: open-navigator-public-survey_zcta_estimate
   type: table
   description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
+- name: research_work
+  version: 1.0.0
+  contractId: open-navigator-public-research_work
+  type: table
+  description: 'One row per paper, dataset, codebook or research group CommunityOne uses or cites (#4762): title, kind, year, venue, DOI, link and license, each checked against Crossref, DataCite, OpenAlex or the publisher''s page.'
+- name: research_author
+  version: 1.0.0
+  contractId: open-navigator-public-research_author
+  type: table
+  description: One row per author or founder of a served research work (#4762), by published name only.
+- name: research_work_author
+  version: 1.0.0
+  contractId: open-navigator-public-research_work_author
+  type: table
+  description: One row per author on a served research work (#4762), in the order the work lists them.
+- name: research_work_use
+  version: 1.0.0
+  contractId: open-navigator-public-research_work_use
+  type: table
+  description: 'One row per way CommunityOne uses a research work (#4762): data we load, a method we follow, or a work we cite, in one plain sentence, with the site route where it shows.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

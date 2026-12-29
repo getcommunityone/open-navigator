@@ -25,8 +25,11 @@ class _Row(dict):
 
 
 class _Conn:
-    def __init__(self, rows=None, total=0, union_error: Exception | None = None):
+    def __init__(self, rows=None, total=0, union_error: Exception | None = None, places=None,
+                 place_error: Exception | None = None):
         self.rows = [_Row(r) for r in (rows or [])]
+        self.places = [_Row({"display_name": None, **p}) for p in (places or [])]
+        self.place_error = place_error
         self.total = total
         self.union_error = union_error
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
@@ -43,6 +46,11 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if sql == meeting_browse._LEAD_DECISION_SQL:
             return []  # the cards' extra query (#5340), tested in api/tests/test_meeting_lead_decision_5340.py
+        if sql == meeting_browse._PLACE_SQL:
+            if self.place_error:
+                raise self.place_error
+            # The cards' place check (#5479), tested in test_api_meetings_jurisdiction_id_5479.py: only the ids asked.
+            return [p for p in self.places if p["jurisdiction_id"] in params[0]]
         self.calls.append((sql, params))
         self._maybe_fail(sql)
         return self.rows

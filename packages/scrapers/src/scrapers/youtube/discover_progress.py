@@ -24,10 +24,21 @@ SCHOOL_DISTRICTS_TABLE = "bronze.bronze_jurisdictions_school_districts_scraped"
 SPECIAL_DISTRICTS_TABLE = "bronze.bronze_jurisdictions_special_districts_scraped"
 SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE, TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE)
 # Tables whose row Discover inserts when a stamp finds none. School districts are here because 2,742 of them had no
-# row, so their stamps were dropped and every run read them again (#4735).
-_INSERT_ON_STAMP = (TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE, SPECIAL_DISTRICTS_TABLE)
-# The unique key an inserted row conflicts on: the school-district table is keyed on geoid alone (#4735).
-_CONFLICT_KEYS = {SCHOOL_DISTRICTS_TABLE: "geoid"}
+# row, so their stamps were dropped and every run read them again (#4735). Counties and municipalities share the same
+# geoid PK and jurisdiction_id trigger (migration 061), so missing rows there are inserted too (#5447).
+_INSERT_ON_STAMP = (
+    COUNTIES_TABLE,
+    MUNICIPALITIES_TABLE,
+    TOWNSHIPS_TABLE,
+    SCHOOL_DISTRICTS_TABLE,
+    SPECIAL_DISTRICTS_TABLE,
+)
+# The unique key an inserted row conflicts on: migration-009 tables are keyed on geoid alone (#4735, #5447).
+_CONFLICT_KEYS = {
+    COUNTIES_TABLE: "geoid",
+    MUNICIPALITIES_TABLE: "geoid",
+    SCHOOL_DISTRICTS_TABLE: "geoid",
+}
 _DEFAULT_CONFLICT_KEY = "usps, geoid"
 _ENSURED_TABLES = (TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE, SPECIAL_DISTRICTS_TABLE)
 SPECIAL_DISTRICT_ID_PREFIX = "special_district_"

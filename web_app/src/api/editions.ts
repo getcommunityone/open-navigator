@@ -7,6 +7,7 @@ import type { components } from '../lib/api.types'
 export type EditionList = components['schemas']['EditionListResponse']
 export type EditionSummary = components['schemas']['EditionSummary']
 export type EditionDetail = components['schemas']['EditionDetailResponse']
+export type EditionSample = components['schemas']['EditionSampleResponse']
 export type EditionLine = components['schemas']['EditionLine']
 export type EditionSectionKey = keyof components['schemas']['EditionSections']
 
@@ -51,4 +52,12 @@ export async function fetchEdition(jurisdictionId: string, weekStart: string): P
     },
     { 'editions.jurisdiction_id': jurisdictionId, 'editions.week_start': weekStart },
   )
+}
+
+/**
+ * One real, published edition to show a reader who hasn't chosen a place (#5489). The API picks it by a fixed rule; its
+ * fields are null (with `reason`) when we hold no edition.
+ */
+export async function fetchEditionSample(): Promise<EditionSample> {
+  return withSpan('editions.sample', async () => (await api.get<EditionSample>('/editions/sample')).data)
 }

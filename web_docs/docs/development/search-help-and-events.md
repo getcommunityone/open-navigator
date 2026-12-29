@@ -11,7 +11,8 @@ Issue: [#5252](https://github.com/getcommunityone/open-navigator/issues/5252), s
 
 ## In short
 
-- **Search starts where you are.** From a topic's page it starts on that topic and the page's place. From a town page it
+- **Search starts where you are.** From a topic's page, picking Meetings or Decisions in the header's box with no words typed
+  starts on that topic and the page's place. From a town page it
   starts on that town. Each is a chip you can take off.
 - **Two more kinds of result**, each with its own tab, count and filter: **Public help** and **Events**.
 - **A shelter that keeps its location private stays private.** We find it by name, service and city, and show its phone.

@@ -28,6 +28,7 @@ EDITIONS_SQL = (
 
 LINES_SQL = (
     "SELECT i.jurisdiction_id, i.section, i.rank_in_section, i.title, i.source_url, i.start_seconds, i.occurred_on, "
+    "i.decision_count, "
     "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name "
     "FROM weekly_edition_item i "
     "LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, display_name, name, state_name "
@@ -37,6 +38,8 @@ LINES_SQL = (
     "AND i.title IS NOT NULL AND btrim(i.title) <> '' "
     "ORDER BY i.jurisdiction_id, i.section, i.rank_in_section"
 )
+
+LINES_NO_DECISION_COUNT_SQL = LINES_SQL.replace("i.decision_count, ", "")
 
 NAMES_SQL = (
     "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, "
@@ -163,11 +166,18 @@ def place_weeks(
         name = _one_line(e["display_name"] or names.get(jid) or "")
         if not name:
             continue
+        decision_count = int(e["decision_count"] or 0)
+        if decision_count == 0:
+            # #5337: match ThisWeek.tsx countsLine when an append-only edition row missed newly analysed decisions.
+            decision_count = sum(
+                int((r["decision_count"] if "decision_count" in r.keys() else None) or 0)  # noqa: SIM118 (asyncpg Record)
+                for r in sections.get("meetings", [])
+            )
         out[jid] = PlaceWeek(
             jurisdiction_id=jid,
             name=name,
             meeting_count=int(e["meeting_count"] or 0),
-            decision_count=int(e["decision_count"] or 0),
+            decision_count=decision_count,
             decisions=_pick(sections.get("decisions", []), rollup),
             meetings=_pick(sections.get("meetings", []), rollup),
             # The edition's next week is the week the email lands in; only items not yet past (as the place paper).
@@ -195,7 +205,15 @@ async def load_place_weeks(
     if not jurisdiction_ids:
         return {}
     editions = await conn.fetch(EDITIONS_SQL, jurisdiction_ids, week)
-    lines = await conn.fetch(LINES_SQL, jurisdiction_ids, week) if editions else []
+    if editions:
+        try:
+            lines = await conn.fetch(LINES_SQL, jurisdiction_ids, week)
+        except Exception as e:
+            if type(e).__name__ != "UndefinedColumnError":
+                raise
+            lines = await conn.fetch(LINES_NO_DECISION_COUNT_SQL, jurisdiction_ids, week)
+    else:
+        lines = []
     names = {
         r["jurisdiction_id"]: r["display_name"] or ""
         for r in await conn.fetch(NAMES_SQL, jurisdiction_ids)

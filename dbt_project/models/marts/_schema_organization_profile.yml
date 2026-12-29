@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: organization_profile
+    description: >
+      Identity rows for organizations the site links to from company_grant (#1076).
+      One row per master_org_id (the company, its foundation, or a grantee whose EIN the grant mart resolved).
+      Columns are the ones GET /api/organizations/{id} shows. Dollar figures stay on company_grant.
+      The full mdm_organization table is not copied to Neon; this projection is.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+    columns:
+      - name: master_org_id
+        description: "Primary key. FK to mdm_organization. One of the organization ids company_grant links."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: org_name
+        description: "Display name from the organization master. Null when the master row has none."
+        data_type: text
+      - name: org_type
+        data_type: text
+      - name: org_subtype
+        data_type: text
+      - name: ein
+        description: "EIN from the organization master, when the master has one."
+        data_type: text
+      - name: city_norm
+        data_type: text
+      - name: state_code
+        description: "2-letter state code from the organization master."
+        data_type: text
+      - name: website
+        data_type: text
+      - name: first_seen_year
+        description: "Earliest source year on the master. Integer calendar year."
+        data_type: integer
+      - name: last_seen_year
+        description: "Latest source year on the master. Integer calendar year."
+        data_type: integer
+      - name: name_history
+        description: >
+          The master row's name history (name, years as JSON strings, sources). Passed through so the page can
+          list the registries the record was built from. No dollar figures.
+        data_type: jsonb

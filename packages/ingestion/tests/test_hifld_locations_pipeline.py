@@ -131,3 +131,14 @@ def test_discover_files_raises_when_missing(tmp_path):
     p = HifldLocationsPipeline(parquet_file=tmp_path / "missing.parquet")
     with pytest.raises(FileNotFoundError):
         p._discover_files()
+
+
+def test_disambiguate_source_id_keeps_repeated_ids_distinct():
+    from ingestion.hifld.locations import _disambiguate_source_id
+
+    seen: set[str] = set()
+    first = _disambiguate_source_id("107", {"ID": "107", "OBJECTID": 6108}, seen)
+    again = _disambiguate_source_id("107", {"ID": "107", "OBJECTID": 7001}, seen)
+    assert first == "107"
+    assert again == "107~7001"
+    assert _disambiguate_source_id(None, {}, seen) is None

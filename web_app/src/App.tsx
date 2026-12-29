@@ -7,8 +7,9 @@ import { activeSite } from './topicSites/topicSites'
 import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
-import ScrollToTop from './components/ScrollToTop'
 import HomeV9 from './pages/HomeV9'
+import MapsPage from './pages/MapsPage'
+const ReelsPage = lazy(() => import('./pages/ReelsPage'))
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
@@ -44,6 +45,7 @@ import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
 import Corrections from './pages/Corrections'
+import Research from './pages/Research'
 import TextAlerts from './pages/TextAlerts'
 import AdvocacyTopics from './pages/AdvocacyTopics'
 import UnifiedSearch from './pages/UnifiedSearch'
@@ -262,13 +264,14 @@ function App() {
   return (
     <>
       <SkipLink />
-      <ScrollToTop />
       <RouteChangeTracer />
       <RouteMetaSync />
       <BoxFlightProvider>
       <Routes>
-      {/* v9 prototype homepage (single-column; has its own header) */}
+      {/* Home is the feed; Maps holds the data explorer and Data Stories. Both have their own header. */}
       <Route path="/" element={<HomeV9 />} />
+      <Route path="/maps" element={<MapsPage />} />
+      <Route path="/reels" element={<LazyRouteBoundary name="Reels"><ReelsPage /></LazyRouteBoundary>} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
@@ -456,6 +459,7 @@ function App() {
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
+        <Route path="research" element={<Research />} />
         <Route path="partners" element={<LazyRouteBoundary name="Partners"><PartnersPage /></LazyRouteBoundary>} />
         {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
         <Route path="text-alerts" element={<TextAlerts />} />

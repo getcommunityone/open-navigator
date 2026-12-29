@@ -13,7 +13,9 @@ pages that need it show as unavailable.
 
 Neon's free tier caps the whole project at 512 MB. The 990 money graph is about 5 GB: `grant` alone is about 2.3 GB,
 and `mdm_organization`, `mdm_organization_nonprofit`, `mdm_bridge_org_jurisdiction` and `nonprofit_sector_revenue`
-add the rest. Raw OpenStates `bills` and `bill_sponsorship` are about 1.8 GB more. The list, with sizes, is
+add the rest. Organization pages for a grantee `company_grant` links do not need that table: they read
+`organization_profile`, the small identity projection described in
+[Organization pages for linked grantees](./organization-profile.md). Dollar figures stay on `company_grant`. Raw OpenStates `bills` and `bill_sponsorship` are about 1.8 GB more. The list, with sizes, is
 `NON_SERVING` in [`sync_public_to_neon.py`](https://github.com/getcommunityone/open-navigator/blob/main/packages/hosting/src/hosting/neon/sync_public_to_neon.py).
 
 ## What users see

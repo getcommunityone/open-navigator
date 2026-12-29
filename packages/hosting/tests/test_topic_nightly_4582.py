@@ -68,6 +68,11 @@ def test_named_list_no_plus_and_in_build_order():
         < order("weekly_edition")
     )
     assert (
+        order("meeting_video_jurisdiction")
+        < order("int_civic__decision_place")
+        < order("int_weekly_edition__meeting")
+    )
+    assert (
         "weekly_edition_live_item" in tn.NIGHTLY_MODELS
     )  # the town page's week so far (#4600)
 

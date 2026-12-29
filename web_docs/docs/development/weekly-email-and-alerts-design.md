@@ -479,9 +479,19 @@ one (verified, active, no sign-in provider, so a later Google or other sign-in w
 account), turns on that one place's weekly email and deletes the pending row. It signs nobody in and shows no account
 data. A deactivated account is never turned back on (the link answers 410).
 
+**The button (#5385, owner 2026-12-25).** Every place this is offered starts as one **Subscribe** button
+(`NewsletterSignup.tsx`); no address is asked for first. Signed out, the tap shows the address field and says how often
+the email comes and how to stop it. Signed in, the tap asks to confirm: `POST /api/follows` (and
+`PUT /api/follows/notify` for a place followed with email off), with no confirmation email. "You're subscribed" shows
+only when the server says the email is on, and not for a reader who stopped all email. When `available` is false, a
+signed-out tap says we can't sign them up by email alone and offers sign-in.
+
+As of 25 December 2026 nothing sends the email by itself: the weekly job has no Monday schedule and has never run in
+`weekly-edition.yml`, and `www.communityone.com` answers 404 to `/api/newsletter/status`.
+
 - `GET /api/newsletter/status` answers `{available}`. True only when the transport is not `console` and
-  `EMAIL_TOKEN_SECRET`, `PUBLIC_SITE_URL`, `EMAIL_FROM` and `EMAIL_POSTAL_ADDRESS` are all set. When false the page keeps
-  the follow button and shows no form.
+  `EMAIL_TOKEN_SECRET`, `PUBLIC_SITE_URL`, `EMAIL_FROM` and `EMAIL_POSTAL_ADDRESS` are all set. When false the Subscribe
+  button offers sign-in and shows no form.
 - `POST /api/newsletter/subscribe` `{email, jurisdiction_id, consent_version, website}` always answers 202
   `{"status":"check_email"}`: the same for a new address, one with an account, one already subscribed, one pending, and
   a filled honeypot (`website`, which sends and stores nothing). 422 means malformed input, 404 a place we don't serve,

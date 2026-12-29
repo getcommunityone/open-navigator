@@ -201,6 +201,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/homeless-resources/shelter-points",
         "/api/homeless-resources/shelter-states",
         "/api/search/special-district-functions",
+        # #5492: Home's quotes, the same for every visitor until the next publish. Exact: nothing else under the prefix.
+        "/api/meeting-quotes/home",
     ),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
@@ -546,6 +548,8 @@ from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
 from api.routes import city_questions as city_questions_routes  # #4059
 from api.routes import reports as reports_routes  # #4284
+from api.routes import research as research_routes  # #4762
+from api.routes import health_care_access as health_care_access_routes  # #2549
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import topic_counted_meetings as topic_counted_meetings_routes
@@ -594,6 +598,14 @@ app.include_router(decisions_routes.router, prefix="/api")
 from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
+# Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import reels as reels_routes
+
+app.include_router(reels_routes.router, prefix="/api")
+# Quotes for Home's "What people say at meetings" row (#5492).
+from api.routes import meeting_quotes as meeting_quotes_routes
+
+app.include_router(meeting_quotes_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
@@ -669,6 +681,8 @@ app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
 app.include_router(city_questions_routes.router)
 app.include_router(reports_routes.router)
+app.include_router(research_routes.router)
+app.include_router(health_care_access_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 app.include_router(topic_reading_meetings_routes.router)

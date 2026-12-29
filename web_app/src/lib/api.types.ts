@@ -2427,7 +2427,7 @@ export interface paths {
         };
         /**
          * Data Center Site Structure
-         * @description The building outline matched to one site; 404 when there is no match (or the table isn't published yet).
+         * @description The building outline matched to one site (USA Structures, else OpenStreetMap); 404 when none.
          */
         get: operations["data_center_site_structure_api_data_centers_sites__data_center_site_id__structure_get"];
         put?: never;
@@ -3005,6 +3005,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sample Edition
+         * @description One real, published edition, for a reader who hasn't chosen a place (#5489). It names the place and the week, so
+         *     the site can link to that edition's own page. The pick is a fixed rule, not a recommendation: among city and town
+         *     editions of the four newest weeks that recorded a meeting, the one with the most decisions; a tie goes to the
+         *     newer week, then the most meetings, then the place id. No edition at all: 200 with null fields and a ``reason``.
+         *
+         *     Example:
+         *         GET /api/editions/sample
+         */
+        get: operations["sample_edition_api_editions_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions/{jurisdiction_id}/{week_start}": {
         parameters: {
             query?: never;
@@ -3546,6 +3572,23 @@ export interface paths {
          * @description Health check endpoint for monitoring (API path).
          */
         get: operations["api_health_check_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health-care-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Health Care Access */
+        get: operations["get_health_care_access_api_health_care_access_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4535,6 +4578,28 @@ export interface paths {
          * @description Remove a saved place: 204, or 404 when the reader hasn't saved it.
          */
         delete: operations["remove_place_api_me_places__jurisdiction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-quotes/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Quotes
+         * @description Quotes for Home's "What people say at meetings" row: for each of the newest topics with both sides on record,
+         *     the newest served quote from a public speaker for and the newest from one against, on the same question. The
+         *     speaker is not named. An empty list, with ``reason``, when there are none.
+         */
+        get: operations["home_quotes_api_meeting_quotes_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5937,6 +6002,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reels
+         * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
+         *     comes first; with a topic or a place (or both), the newest meetings' clips. A topic or place with no clips is an
+         *     empty list; an unknown topic is 404.
+         */
+        get: operations["list_reels_api_reels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -5951,6 +6038,23 @@ export interface paths {
          * @description Keep a reader's report. 201 only once it is stored, so the page can say so.
          */
         post: operations["report_mistake_api_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Research Catalogue */
+        get: operations["research_catalogue_api_research_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6469,6 +6573,23 @@ export interface paths {
          *     returned topic carries ``status`` and ``merged_into``. Search is unchanged.
          */
         get: operations["list_topics_api_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/question-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topic Question Counts */
+        get: operations["topic_question_counts_api_topics_question_counts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10310,6 +10431,50 @@ export interface components {
              */
             total: number;
         };
+        /** CountyHealthCareAccess */
+        CountyHealthCareAccess: {
+            /** Addiction Facilities */
+            addiction_facilities?: number | null;
+            /** Addiction Facilities Per 100K */
+            addiction_facilities_per_100k?: number | null;
+            /** County Fips */
+            county_fips: string;
+            /** County Jurisdiction Id */
+            county_jurisdiction_id?: string | null;
+            /** County Name */
+            county_name: string;
+            /** Dentists */
+            dentists?: number | null;
+            /** Dentists Per 100K */
+            dentists_per_100k?: number | null;
+            /** Health Care Access Index */
+            health_care_access_index?: number | null;
+            /** Health Centers */
+            health_centers?: number | null;
+            /** Health Centers Per 100K */
+            health_centers_per_100k?: number | null;
+            /** Hospitals */
+            hospitals?: number | null;
+            /** Hospitals Per 100K */
+            hospitals_per_100k?: number | null;
+            /**
+             * Measures Available
+             * @default 0
+             */
+            measures_available: number;
+            /** Mental Health Facilities */
+            mental_health_facilities?: number | null;
+            /** Mental Health Facilities Per 100K */
+            mental_health_facilities_per_100k?: number | null;
+            /** Population */
+            population?: number | null;
+            /** Sources As Of */
+            sources_as_of?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /** CountyOfCity */
         CountyOfCity: {
             /** City */
@@ -12361,6 +12526,34 @@ export interface components {
              */
             reason?: string | null;
         };
+        /** EditionSampleResponse */
+        EditionSampleResponse: {
+            /**
+             * Display Name
+             * @description The place and its state, e.g. 'Sherborn, Massachusetts'.
+             */
+            display_name?: string | null;
+            /**
+             * Jurisdiction Id
+             * @description The sample edition's place; null when we hold no edition.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Reason
+             * @description Why there is no sample; null when there is one.
+             */
+            reason?: string | null;
+            /**
+             * Week End
+             * @description Sunday of that week, ISO date.
+             */
+            week_end?: string | null;
+            /**
+             * Week Start
+             * @description Monday of the sample edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start?: string | null;
+        };
         /** EditionSections */
         EditionSections: {
             /** Analysed Since */
@@ -13628,6 +13821,18 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
         };
+        /** HealthCareAccessResponse */
+        HealthCareAccessResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Counties */
+            counties?: components["schemas"]["CountyHealthCareAccess"][];
+            /** State Code */
+            state_code?: string | null;
+        };
         /** HealthCenterClusters */
         HealthCenterClusters: {
             /**
@@ -13823,6 +14028,56 @@ export interface components {
              * @description Calendar year, as a string.
              */
             year: string;
+        };
+        /**
+         * HomeQuote
+         * @description One thing a public speaker said at a public meeting, as the read served it. The speaker is not named.
+         */
+        HomeQuote: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /** Meeting Date */
+            meeting_date: string;
+            /** Meeting Reading Side Id */
+            meeting_reading_side_id: string;
+            /** Proposition Slug */
+            proposition_slug: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /** Side Label */
+            side_label: string;
+            /**
+             * Speaker Group
+             * @constant
+             */
+            speaker_group: "public";
+            /** Start Seconds */
+            start_seconds: number;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * HomeQuotesResponse
+         * @description Home's quotes, in pairs: for each topic, one speaker for and one against. ``reason`` says why there are none.
+         */
+        HomeQuotesResponse: {
+            /** Items */
+            items: components["schemas"]["HomeQuote"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** InstanceOut */
         InstanceOut: {
@@ -15494,6 +15749,10 @@ export interface components {
             jump_url?: string | null;
             /** Jurisdiction */
             jurisdiction?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             lead_decision?: components["schemas"]["LeadDecision"] | null;
             /** Meeting Id */
             meeting_id?: number | null;
@@ -19689,6 +19948,54 @@ export interface components {
             /** Video Url */
             video_url: string;
         };
+        /** ReelClip */
+        ReelClip: {
+            /** Body Name */
+            body_name?: string | null;
+            /** End Seconds */
+            end_seconds: number;
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Headline */
+            headline: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Start Seconds */
+            start_seconds: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /** ReelList */
+        ReelList: {
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
+        };
         /** RefreshResponse */
         RefreshResponse: {
             /** Commands */
@@ -19877,6 +20184,91 @@ export interface components {
         ReportOut: {
             /** Stored */
             stored: boolean;
+        };
+        /** ResearchAuthor */
+        ResearchAuthor: {
+            /**
+             * Author Role
+             * @enum {string}
+             */
+            author_role: "author" | "founder";
+            /** Display Name */
+            display_name: string;
+            /**
+             * Orcid
+             * @description ORCID iD, set only once the author has verified; else null.
+             */
+            orcid?: string | null;
+            /** Research Author Id */
+            research_author_id: string;
+        };
+        /** ResearchCatalogue */
+        ResearchCatalogue: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Works
+             * @default []
+             */
+            works: components["schemas"]["ResearchWork"][];
+        };
+        /** ResearchUse */
+        ResearchUse: {
+            /** How We Use */
+            how_we_use: string;
+            /**
+             * Use Kind
+             * @enum {string}
+             */
+            use_kind: "data" | "method" | "cited";
+            /**
+             * Used On Path
+             * @description A public site route where the use shows; null when none.
+             */
+            used_on_path?: string | null;
+        };
+        /** ResearchWork */
+        ResearchWork: {
+            /**
+             * Authors
+             * @default []
+             */
+            authors: components["schemas"]["ResearchAuthor"][];
+            /**
+             * Bibtex
+             * @description A BibTeX entry built from the fields above.
+             */
+            bibtex: string;
+            /** Doi */
+            doi?: string | null;
+            /** License */
+            license?: string | null;
+            /** Research Work Id */
+            research_work_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["ResearchUse"][];
+            /** Venue */
+            venue?: string | null;
+            /**
+             * Work Type
+             * @enum {string}
+             */
+            work_type: "paper" | "dataset" | "codebook" | "research_group";
+            /**
+             * Year
+             * @description Calendar year as a string; null for an ongoing project.
+             */
+            year?: string | null;
         };
         /** ResolvedPlace */
         ResolvedPlace: {
@@ -20664,7 +21056,7 @@ export interface components {
         };
         /**
          * SiteStructure
-         * @description One site's matched building outline (#2557, #2663): USA Structures, CC BY 4.0.
+         * @description One site's matched building outline (#2557, #2663, #2642): USA Structures (CC BY 4.0), else OpenStreetMap (ODbL).
          */
         SiteStructure: {
             /** Attribution */
@@ -30428,6 +30820,26 @@ export interface operations {
             };
         };
     };
+    sample_edition_api_editions_sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionSampleResponse"];
+                };
+            };
+        };
+    };
     get_edition_api_editions__jurisdiction_id___week_start__get: {
         parameters: {
             query?: never;
@@ -31315,6 +31727,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_health_care_access_api_health_care_access_get: {
+        parameters: {
+            query?: {
+                /** @description Two-letter state code (e.g. AL). Omit for all counties. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareAccessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -32938,6 +33382,26 @@ export interface operations {
             };
         };
     };
+    home_quotes_api_meeting_quotes_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeQuotesResponse"];
+                };
+            };
+        };
+    };
     get_meeting_by_video_api_meeting_by_video__video_id__get: {
         parameters: {
             query?: never;
@@ -33835,7 +34299,7 @@ export interface operations {
                 state?: string | null;
                 /** @description Place name (ILIKE on jurisdiction_name). */
                 city?: string | null;
-                /** @description Free text (ILIKE) over title, body and summary. */
+                /** @description Free text (ILIKE) over title, body and topic names. */
                 q?: string | null;
                 /** @description Leave out recordings we also analysed ourselves. */
                 exclude_ours?: boolean;
@@ -35289,6 +35753,44 @@ export interface operations {
             };
         };
     };
+    list_reels_api_reels_get: {
+        parameters: {
+            query?: {
+                /** @description Optional topic slug (query_id) or numeric id. */
+                topic?: string | null;
+                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
+                place?: string | null;
+                /** @description Page size (1..60). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_mistake_api_reports_post: {
         parameters: {
             query?: never;
@@ -35318,6 +35820,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_catalogue_api_research_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchCatalogue"];
                 };
             };
         };
@@ -36183,6 +36705,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_question_counts_api_topics_question_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
                 };
             };
         };

@@ -96,13 +96,32 @@
 {#
   guard_excused_transcripts (#4523): video_ids whose transcript may leave events_text_search and event_documents on
   purpose. Its bronze transcript row still exists (it was marked excluded:/tombstone:, its text changed, or its place
-  moved out of scope), or its channel is gated as junk (#1771). A transcript whose bronze row is GONE is not excused:
+  moved out of scope), its channel is gated as junk (#1771), or it is an Open Publica row whose YouTube recording now
+  has a transcript in bronze_event_youtube_transcript (#5404, so int_event_documents__source keeps the YouTube row
+  instead of counting the meeting twice). Uses bronze sources only so events_text_search does not form a ref() cycle.
+  A transcript whose bronze row is GONE (without a matching YouTube transcript for an Open Publica row) is not excused:
   that is the loss the 2026-11-30 drop caused, and the guard stops it.
 #}
 {% macro guard_excused_transcripts() -%}
 select trim(b.video_id) from {{ source('bronze', 'bronze_event_youtube_transcript') }} b
 union
 select g.video_id from {{ ref('int_youtube_gated_video') }} g
+union
+select 'openpublica:' || trim(m.meeting_id)
+from {{ source('bronze', 'bronze_openpublica_meeting') }} m
+where nullif(trim(m.video_id), '') is not null
+  and not exists (
+    select 1 from {{ ref('int_youtube_gated_video') }} g
+    where g.video_id = trim(m.video_id)
+  )
+  and exists (
+    select 1 from {{ source('bronze', 'bronze_event_youtube_transcript') }} b
+    where trim(b.video_id) = trim(m.video_id)
+      and lower(coalesce(trim(b.transcript_source), '')) not like 'excluded:%'
+      and lower(coalesce(trim(b.transcript_source), '')) not like 'tombstone:%'
+      -- octet_length reads the TOAST header without decompressing raw_text (#5404).
+      and coalesce(octet_length(b.raw_text), 0) >= 100
+  )
 {%- endmacro %}
 
 {#

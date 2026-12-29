@@ -1,22 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
-  <!-- Circular background with gradient -->
-  <defs>
-    <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#3B82F6;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#10B981;stop-opacity:1" />
-    </linearGradient>
-  </defs>
-  
-  <!-- Main circle -->
-  <circle cx="100" cy="100" r="95" fill="url(#logoGradient)" />
-  
-  <!-- Inner white circle for contrast -->
-  <circle cx="100" cy="100" r="85" fill="white" />
-  
-  <!-- C1 text - bold and modern -->
-  <text x="100" y="125" font-family="Arial, sans-serif" font-size="80" font-weight="bold" 
-        text-anchor="middle" fill="url(#logoGradient)">C1</text>
-  
-  <!-- Subtle border -->
-  <circle cx="100" cy="100" r="95" fill="none" stroke="url(#logoGradient)" stroke-width="3" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="200" height="200">
+  <circle cx="17" cy="17" r="16" fill="#fff" stroke="#0d9488" stroke-width="2"/>
+  <g fill="#0f766e"><path transform="translate(9.200 21.537) scale(0.013000 -0.013000)" d="M316 -12Q176 -12 108.5 82.5Q41 177 41 349Q41 521 108.5 615.5Q176 710 316 710Q370 710 411.5 695.5Q453 681 483.0 655.0Q513 629 532.5 592.0Q552 555 563 509L423 475Q417 500 409.0 521.0Q401 542 388.5 557.0Q376 572 357.5 580.5Q339 589 313 589Q252 589 226.5 541.5Q201 494 201 410V288Q201 204 226.5 156.5Q252 109 313 109Q365 109 388.5 141.0Q412 173 423 223L563 189Q552 143 532.5 106.0Q513 69 483.0 42.5Q453 16 411.5 2.0Q370 -12 316 -12Z"/><path transform="translate(17.000 21.537) scale(0.013000 -0.013000)" d="M94 0V121H282V589H273L131 403L35 478L202 698H432V121H580V0Z"/></g>
 </svg>

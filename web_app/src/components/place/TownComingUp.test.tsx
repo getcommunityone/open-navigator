@@ -16,18 +16,20 @@ const html = (items: UpcomingMeeting[], total = items.length) =>
 describe('TownComingUpList', () => {
   it('lists each meeting with its day, time, notice link and Add to calendar', () => {
     const out = html([m()])
-    expect(out).toContain('Tue, Apr 1 · 6:00 PM')
-    expect(out).toContain('APR')
+    expect(out).toContain('dateTime="2031-04-01"')
+    expect(out).toContain('Tuesday, April 1, 2031')
+    expect(out).toContain('>Apr<')
     expect(out).toContain('>1<')
     expect(out).toContain('>Tue<')
+    expect(out).toContain('6:00 PM')
     expect(out).toContain('City Council Meeting')
     expect(out).toContain('href="https://example.gov/cal"')
     expect(out).toContain('Add to calendar')
   })
 
   it('says "Time not posted" when the notice gives no time, as the front page does (release review 2026-12-18)', () => {
-    expect(html([m({ time: null })])).toContain('Tue, Apr 1 · Time not posted')
-    expect(html([m({ time: null, tentative: true })])).toContain('Tue, Apr 1 · date expected, not yet posted')
+    expect(html([m({ time: null })])).toContain('Time not posted')
+    expect(html([m({ time: null, tentative: true })])).toContain('date expected, not yet posted')
   })
 
   it('marks a canceled meeting and offers no calendar entry for it', () => {

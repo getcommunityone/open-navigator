@@ -154,12 +154,20 @@ Optional environment variables:
 
 ### Morning brief timer
 
-`core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** summarizing the last
-24 hours of small-batch city loads, `topic-nightly`, and stalled jobs/low disks, with a screenshot of the local
-home page when reachable.
+`core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** (or hourly when the
+`hourly.conf` timer drop-in is installed) summarizing the 5 pipeline stages from the local API
+(`GET <api_url>/api/batch-jobs?cohort=all&detail=summary`), live `systemd --user` status for active pipeline jobs
+(`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`),
+`topic-nightly`, and stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
+
+When Pillow is installed and the local API responds, it renders a clean, mobile-readable PNG status card
+(`render_pipeline_card`, aggregate counts and status badges only — no `/admin` URLs, credentials, or personal data)
+and uploads it privately to `gdrive:open-navigator-screenshots/ntfy`; otherwise it falls back to the public `/`
+homepage screenshot.
 
 ```bash
 .venv/bin/python -m core_lib.notify.daily_brief --dry-run
+.venv/bin/python -m core_lib.notify.daily_brief --dry-run --no-pipeline
 .venv/bin/python -m core_lib.systemd_units install ntfy-daily-brief
 ```
 

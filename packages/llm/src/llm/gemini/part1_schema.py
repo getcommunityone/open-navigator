@@ -123,10 +123,46 @@ class Subject(_Row):
     primary_place_id: Optional[str] = None
 
 
+_CLOCK_RE = re.compile(r"^\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*$")
+
+
+def _parse_anchor_seconds(value: Any) -> Any:
+    """Parse ``MM:SS`` / ``HH:MM:SS`` strings to total seconds and reject negative timestamps (#5351)."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("must be non-negative seconds")
+    if isinstance(value, (int, float)):
+        if value < 0:
+            raise ValueError("must be non-negative seconds")
+        return value
+    if isinstance(value, str):
+        m = _CLOCK_RE.match(value)
+        if m:
+            hrs = int(m.group(1) or 0)
+            mins = int(m.group(2))
+            secs = int(m.group(3))
+            if secs >= 60 or (m.group(1) is not None and mins >= 60):
+                raise ValueError(f"invalid clock timestamp: {value!r}")
+            return hrs * 3600 + mins * 60 + secs
+        try:
+            num = float(value.strip())
+        except ValueError:
+            return value
+        if num < 0:
+            raise ValueError("must be non-negative seconds")
+        return value
+    return value
+
+
 class MediaAnchor(_Row):
     timestamp_start_seconds: Optional[Number] = None
     timestamp_end_seconds: Optional[Number] = None
     duration_seconds: Optional[Number] = None
+
+    _seconds = field_validator(
+        "timestamp_start_seconds", "timestamp_end_seconds", "duration_seconds", mode="before"
+    )(_parse_anchor_seconds)
 
 
 class Motion(_Row):
@@ -288,6 +324,19 @@ def validate_part1(data: Any) -> ValidationResult:
         errs = [_format_error(e) for e in exc.errors()]
         more = len(errs) - MAX_ERRORS
         return ValidationResult(ok=False, errors=errs[:MAX_ERRORS] + ([f"... and {more} more"] if more > 0 else []))
+    # Sync normalized MM:SS / HH:MM:SS strings back to integer seconds (#5351) without altering other keys.
+    for key, parsed_items in (("decisions", parsed.decisions), ("uncontested_items", parsed.uncontested_items)):
+        raw_items = data.get(key)
+        if not isinstance(raw_items, list):
+            continue
+        for raw_item, parsed_item in zip(raw_items, parsed_items, strict=True):
+            raw_anchor = raw_item.get("media_anchor") if isinstance(raw_item, dict) else None
+            if not isinstance(raw_anchor, dict) or parsed_item.media_anchor is None:
+                continue
+            for field_name in ("timestamp_start_seconds", "timestamp_end_seconds", "duration_seconds"):
+                raw_val = raw_anchor.get(field_name)
+                if isinstance(raw_val, str) and ":" in raw_val:
+                    raw_anchor[field_name] = getattr(parsed_item.media_anchor, field_name)
     return ValidationResult(ok=True, data=data, item_count=len(parsed.decisions) + len(parsed.uncontested_items))
 
 

@@ -417,6 +417,9 @@ CIVIC_SERVING = frozenset(
         "topic_company_mention",
         # grants from the foundations tied to tracked companies, 990 amounts as filed (#1073); ~0.2 MB
         "company_grant",
+        # identity of the organizations company_grant links, so a grantee page loads without
+        # mdm_organization (#1076). No dollar figures; those stay on company_grant.
+        "organization_profile",
         # businesses the meetings and decisions name, and where (#1089); small: only named businesses
         "business",
         "business_mention",
@@ -575,6 +578,10 @@ LAKEBASE_SERVING = frozenset(
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
+        "county_health_care_access",  # county supply index (#2549)
+        # decision clips and their topics for /api/reels (#5432): under 3k small rows
+        "decision_clip",
+        "decision_clip_topic",
         "facility_care_link",
         "job_resource",
         "entertainment_location",
@@ -589,6 +596,11 @@ LAKEBASE_SERVING = frozenset(
         "survey_zcta_estimate",
         "survey_measure",
         "patient_assistance_grant",
+        # the research we use or cite, for /research (#4762), a few KB
+        "research_work",
+        "research_author",
+        "research_work_author",
+        "research_work_use",
     }
 )
 

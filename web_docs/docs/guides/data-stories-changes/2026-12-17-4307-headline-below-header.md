@@ -12,3 +12,5 @@ On the home page, clicking a topic in the header scrolls to the story headline a
 The 32px skipped empty space above the headline, which has since shrunk from 28px to 10px (12px on phones). The section now stops at the header's bottom edge (`scroll-margin-top: var(--site-header-h)`), at every width. If the space above the headline changes again, the scroll needs no matching change.
 
 `web_app/e2e/home-topic-landing.check.mjs` measures both landings at three desktop widths, and the link on a phone.
+
+Removed with the home map (#5385, 2026-12-25): `home-topic-landing.check.mjs` checked a map home no longer has.
