@@ -192,7 +192,7 @@ with no parents:
 
 | Model | Check |
 | --- | --- |
-| `events_text_search`, `event_documents` | `guard_no_lost_keys('video_id', snapshot=true)`: no transcript it had may go, unless its bronze transcript row still exists (excluded, tombstoned, text changed, place out of scope) or its channel is gated as junk |
+| `events_text_search`, `event_documents` | `guard_no_lost_keys('video_id', snapshot=true)`: no transcript it had may go, unless its bronze transcript row still exists (excluded, tombstoned, text changed, place out of scope), its channel is gated as junk, or (for `event_documents`) it is an Open Publica transcript (`openpublica:<meeting_id>`) whose YouTube recording now has an eligible, ungated transcript (>=100 bytes, not `excluded:` or `tombstone:`) in `bronze_event_youtube_transcript` (#5404) |
 | `meeting_browse` | `guard_no_lost_keys('event_meeting_id')`: no meeting it had may go, unless its transcript left `event_documents` |
 | `recent_transcribed_meeting` | `guard_no_shrink()`: rows leave on purpose (age, or analysis done), so only the 80% floor |
 | `bronze_meetings_from_ai`, `bronze_decisions_from_ai`, `event_meeting`, `event_decision` | none needed: incremental appends; `trim_to_best_model` never empties a meeting |

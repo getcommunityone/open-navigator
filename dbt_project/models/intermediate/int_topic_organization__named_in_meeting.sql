@@ -1,4 +1,15 @@
-{{ config(materialized='table', tags=['intermediate', 'topic', 'organization']) }}
+{#- #1364: Postgres can't tell how many words a passage holds or how few candidates share one, so it chose to sort all
+    ~90 million passage words on disk (past temp_file_limit, 5 GB). Without merge joins it keeps the small candidate list
+    in memory and streams the words past it. The settings last only for this model's transaction. -#}
+{{ config(
+    materialized='table',
+    pre_hook=[
+      "set local jit = off",
+      "set local work_mem = '128MB'",
+      "set local enable_mergejoin = off"
+    ],
+    tags=['intermediate', 'topic', 'organization']
+) }}
 
 /*
     Nonprofits named in a recorded meeting on a curated topic, near the topic's words, in their own state (#1345).
@@ -7,20 +18,19 @@
     High precision by construction:
       1. Passages: the transcript's own words (~125 characters either side) around every hit of the topic's keyword
          phrases (topic_passage, #1364), plus the meeting's stored evidence passage (topic_transcript_link.evidence_passage). A name said elsewhere in a three-hour meeting does not count.
-      2. Candidates: nonprofits in the meeting's state whose cleaned name (Inc, Corp, The ... dropped) is at least 12
-         characters and two indexed words long, is held by no other nonprofit in that state, and has at least one
-         word that is not common in topic passages (in 2% of them or fewer; 0.1% for a two-word name), so "Health Services" or "People Place"
-         never match. A candidate must be based in the meeting's city, or already tied to the topic by a rule
+      2. Candidates (int_topic_organization__name_candidate): nonprofits in the meeting's state whose name is long
+         enough, held by no other nonprofit in that state, and has a word that is rare in topic passages. A candidate
+         must be based in the meeting's city, or already tied to the topic by a rule
          (int_topic_organization__rule_match), e.g. a statewide advocacy group.
       3. Match: the passage contains the whole name, word for word (a full-text phrase match, then a regex on the
          passage's own words).
 
+      4. Privacy: addresses and private names are masked, and on the sensitive topics a passage in the first person is
+         left out.
+
     match_text is the passage with the name and the topic's words in <mark>; match_video_id / match_source_url /
     match_date / match_place name the meeting.
 */
-
-{%- set common_share = 0.02 -%}
-{%- set common_share_two_words = 0.001 -%}
 
 with
 
@@ -52,115 +62,100 @@ topic_doc as (
     order by k.topic_id, k.video_id, k.event_date desc nulls last
 ),
 
--- Passages (#1364): every ~250-character window around each phrase hit (topic_passage, passage_no 1..100), plus the
--- topic's stored evidence passage (topic_transcript_link.evidence_passage, passage_no 0) without its <mark> tags. The
--- evidence passage is kept because ts_headline picks its own fragments and can reach words outside the fixed windows,
--- so dropping it could lose a match. Matching is case-insensitive; the quote shown is verbatim.
-passage as (
-    select
-        d.topic_id, d.video_id, d.state_code, d.city, d.event_date, d.video_url, d.place_name, r.rx,
-        p.passage_no, p.passage_text, p.passage_tsv
-    from topic_doc as d
-    inner join topic_rx as r on r.topic_id = d.topic_id
-    inner join {{ ref('topic_passage') }} as p on p.topic_id = d.topic_id and p.video_id = d.video_id
-
-    union all
-
-    select
-        d.topic_id, d.video_id, d.state_code, d.city, d.event_date, d.video_url, d.place_name, r.rx,
-        0                                                                as passage_no,
-        regexp_replace(k.evidence_passage, '</?mark>', '', 'g')         as passage_text,
-        to_tsvector('english', regexp_replace(k.evidence_passage, '</?mark>', '', 'g')) as passage_tsv
-    from topic_doc as d
-    inner join topic_rx as r on r.topic_id = d.topic_id
-    inner join {{ ref('topic_transcript_link') }} as k on k.topic_id = d.topic_id and k.video_id = d.video_id
-    where k.evidence_passage is not null
-),
-
-passage_lex as (
-    select distinct p.topic_id, p.video_id, p.passage_no, p.state_code, x.lexeme
-    from passage as p
-    cross join lateral unnest(p.passage_tsv) as x
-),
-
-lex_df as (
-    select lexeme, count(*) as n from passage_lex group by lexeme
-),
-
-n_passages as (
-    select count(*)::numeric as n from passage
-),
-
-nonprofit as (
-    select
-        o.master_org_id,
-        o.state_code,
-        o.city_norm,
-        o.org_name,
-        trim(regexp_replace(
-            regexp_replace(lower(o.org_name), '\m(inc|incorporated|corp|corporation|co|ltd|llc|the)\M', ' ', 'g'),
-            '[^a-z0-9]+', ' ', 'g'))                                     as clean
-    from {{ ref('mdm_organization') }} as o
-    inner join {{ ref('mdm_organization_nonprofit') }} as n on n.master_org_id = o.master_org_id
-    where o.state_code is not null and o.org_name is not null
-),
-
-unique_name as (
-    select *, array(select l.lexeme from unnest(to_tsvector('english', clean)) as l) as lex
-    from (
-        select *, count(*) over (partition by state_code, clean) as n_same
-        from nonprofit
-    ) as x
-    where n_same = 1 and length(clean) >= 12
-),
-
--- Each candidate's rarest word across topic passages: the key passages are looked up by.
-org_lex as (
-    select u.master_org_id, l.lexeme
-    from unique_name as u
-    cross join lateral unnest(u.lex) as l(lexeme)
-    where cardinality(u.lex) >= 2
-),
-
-org_rare as (
-    select distinct on (ol.master_org_id) ol.master_org_id, ol.lexeme, coalesce(df.n, 0) as n
-    from org_lex as ol
-    left join lex_df as df on df.lexeme = ol.lexeme
-    order by ol.master_org_id, coalesce(df.n, 0), ol.lexeme
-),
-
-candidate as (
-    select u.master_org_id, u.state_code, u.city_norm, u.org_name, u.clean, r.lexeme as rare_lexeme
-    from unique_name as u
-    inner join org_rare as r on r.master_org_id = u.master_org_id
-    cross join n_passages as np
-    -- A two-word name ("Moving Forward", "Working Together") needs a much rarer word than a longer one.
-    where r.n between 1 and greatest(1, np.n * (case when cardinality(u.lex) = 2 then {{ common_share_two_words }} else {{ common_share }} end))
-),
-
 rule_linked as (
     select distinct topic_id, master_org_id from {{ ref('int_topic_organization__rule_match') }}
 ),
 
-pairs as (
-    select c.master_org_id, c.org_name, c.clean, pl.topic_id, pl.video_id, pl.passage_no
-    from candidate as c
-    inner join passage_lex as pl
-        on pl.lexeme = c.rare_lexeme
-       and pl.state_code = c.state_code
+-- What to look for: a candidate's rarest word in its own city, or on a topic a rule ties it to. One text key each, so
+-- Postgres hashes on the word and the place together; given separate columns it compared every organization of a city
+-- with every passage there.
+word_key as (
+    select master_org_id, 'c|' || rare_lexeme || '|' || state_code || '|' || city_norm as k
+    from {{ ref('int_topic_organization__name_candidate') }}
+    where city_norm is not null
+
+    union all
+
+    select ca.master_org_id, 't|' || ca.rare_lexeme || '|' || ca.state_code || '|' || r.topic_id::text as k
+    from {{ ref('int_topic_organization__name_candidate') }} as ca
+    inner join rule_linked as r on r.master_org_id = ca.master_org_id
+),
+
+-- Passages (#1364): every ~250-character window around each phrase hit in the last 12 months (topic_passage, passage_no
+-- 1..100), plus the topic's stored evidence passage of any year (passage_no 0) without its <mark> tags. The evidence
+-- passage is kept because ts_headline picks its own fragments and can reach words outside the fixed windows, and because
+-- it covers the older meetings.
+passage as not materialized (
+    select p.topic_id, p.video_id, p.state_code, lower(nullif(trim(k.city), '')) as city, p.passage_no, p.passage_tsv
+    from {{ ref('topic_passage') }} as p
+    inner join {{ ref('topic_transcript_link') }} as k on k.topic_id = p.topic_id and k.video_id = p.video_id
+
+    union all
+
+    select
+        k.topic_id, k.video_id, k.state_code, lower(nullif(trim(k.city), '')) as city, 0 as passage_no,
+        to_tsvector('english', regexp_replace(k.evidence_passage, '</?mark>', '', 'g')) as passage_tsv
+    from {{ ref('topic_transcript_link') }} as k
+    where k.state_code is not null and k.evidence_passage is not null
+),
+
+-- Passages that hold a candidate's rarest word, there or on that topic.
+word_hit as materialized (
+    select distinct w.master_org_id, p.topic_id, p.video_id, p.passage_no
+    from passage as p
+    cross join lateral unnest(p.passage_tsv) as x
+    cross join lateral (values
+        ('c|' || x.lexeme || '|' || p.state_code || '|' || p.city),
+        ('t|' || x.lexeme || '|' || p.state_code || '|' || p.topic_id::text)
+    ) as v(k)
+    inner join word_key as w on w.k = v.k
+),
+
+-- The words of each hit, read once per hit. offset 0 keeps this a step of its own, so the text is fetched by key.
+hit_text as (
+    select h.master_org_id, h.topic_id, h.video_id, h.passage_no, t.raw_text
+    from word_hit as h
+    cross join lateral (
+        select p.passage_text as raw_text
+        from {{ ref('topic_passage') }} as p
+        where h.passage_no > 0 and p.topic_id = h.topic_id and p.video_id = h.video_id and p.passage_no = h.passage_no
+        union all
+        select regexp_replace(k.evidence_passage, '</?mark>', '', 'g') as raw_text
+        from {{ ref('topic_transcript_link') }} as k
+        where h.passage_no = 0 and k.topic_id = h.topic_id and k.video_id = h.video_id
+        offset 0
+    ) as t
+),
+
+-- Of those, the passages that hold the whole name as a phrase.
+pairs as materialized (
+    select h.master_org_id, c.org_name, c.clean, h.topic_id, h.video_id, h.passage_no, h.raw_text
+    from hit_text as h
+    inner join {{ ref('int_topic_organization__name_candidate') }} as c on c.master_org_id = h.master_org_id
+    where to_tsvector('english', h.raw_text) @@ phraseto_tsquery('english', c.clean)
 ),
 
 matched as (
     select
-        pr.topic_id, pr.master_org_id, pr.org_name, pr.passage_no, p.video_id, p.event_date, p.video_url, p.place_name, p.rx, p.passage_text,
+        pr.topic_id, pr.master_org_id, pr.org_name, pr.passage_no, d.video_id, d.event_date, d.video_url, d.place_name, r.rx,
+        q.passage_text,
         '\m' || regexp_replace(pr.clean, ' +', '\W+', 'g') || '\M'      as name_rx
     from pairs as pr
-    inner join passage as p
-        on p.topic_id = pr.topic_id and p.video_id = pr.video_id and p.passage_no = pr.passage_no
-    inner join candidate as c on c.master_org_id = pr.master_org_id
-    where (c.city_norm = p.city
-           or exists (select 1 from rule_linked as r where r.topic_id = pr.topic_id and r.master_org_id = pr.master_org_id))
-      and p.passage_tsv @@ phraseto_tsquery('english', pr.clean)
+    inner join topic_doc as d on d.topic_id = pr.topic_id and d.video_id = pr.video_id
+    inner join topic_rx as r on r.topic_id = pr.topic_id
+    -- Privacy (AGENTS.md): home addresses and private names are masked in the stored words, before the name is checked
+    -- and marked. The API masks them again when it serves match_text.
+    cross join lateral (
+        select {{ redact_person_names('pr.raw_text') }} as passage_text
+        offset 0
+    ) as q
+    -- On the sensitive topics (macros/sensitive_topic_evidence.sql) a window with "I", "my" or "me" in it may be a
+    -- resident's own story next to a shelter's or clinic's name. The window is short, so the status itself can sit just
+    -- outside it: any first person rules it out, and another meeting or an official's words can still name the group.
+    where not (
+        pr.topic_id in ({{ sensitive_topic_ids() }})
+        and q.passage_text ~* '\m(i|me|my|mine|myself)\M'
+    )
 ),
 
 verified as (

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRightIcon, ChevronLeftIcon, BookmarkIcon } from '@heroicons/react/24/outline'
 import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid'
+import { type HeadlineDecision } from './HeadlineSummary'
+import { outcomeLabel } from '../utils/decisionOutcome'
 import MeetingThumbnail from './MeetingThumbnail'
 import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { highlightSnippet } from '../lib/highlight'
 import { PLAIN_NAMES } from '../utils/plainNames'
+import { cardEntry, toggleSaved, useSavedDecisions } from '../lib/savedDecisions'
 
 // The story cards and their carousel, shared by Search, Browse Topics, the decision lists and the place page. The
 // personalized "near you" feed that used to be this file's main component was on no page any more and was removed (#4211).
@@ -117,6 +120,8 @@ export interface ApiStat {
   tone?: Tone
 }
 export interface ApiCard {
+  /** The meeting's own recorded key decision; absent ⇒ no preview. */
+  decisions?: HeadlineDecision[]
   headline: string
   stats: ApiStat[]
   jurisdiction: string
@@ -149,6 +154,7 @@ export interface ApiCard {
 
 // Normalized card the grid renders, from either live API or demo fallback.
 export interface RenderCard {
+  decisions?: HeadlineDecision[]
   h: string
   stats: Stat[]
   juris: string
@@ -302,6 +308,19 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
         )}
         {c.headline && <div className="mb-3">{c.headline}</div>}
 
+        {c.decisions?.map((d) => (
+          <div key={d.headline} className="mb-3 rounded-xl border border-[#e1ebe7] bg-[#f8faf9] p-2.5" data-testid="card-decision">
+            <p className="m-0 text-[11px] font-semibold text-[#1a6b6b]">Key decision</p>
+            <p className="m-0 mt-0.5 line-clamp-3 text-[13.5px] font-medium leading-snug text-[#1c1917]">{d.headline}</p>
+            {/* The record's own words for the outcome, as the town page shows them; none recorded ⇒ no chip. */}
+            {outcomeLabel(d.outcome) && (
+              <span className="mt-1.5 inline-flex rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                {outcomeLabel(d.outcome)}
+              </span>
+            )}
+          </div>
+        ))}
+
         <div className="mb-3 flex flex-wrap gap-2">
           {c.stats.map((s) => {
             const tone = TONES[s.tone || 'plain']
@@ -363,7 +382,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
             className={`ml-auto grid min-h-6 min-w-6 place-items-center transition-colors ${saved ? 'text-[#1d6b5f]' : 'text-[#4f6f6f] hover:text-[#1a6b6b]'}`}
             aria-pressed={saved}
             aria-label={saved ? 'Saved — tap to remove' : 'Save story'}
-            title={saved ? 'Saved to Following' : 'Save story'}
+            title={saved ? 'Saved' : 'Save story'}
           >
             {saved ? <BookmarkSolidIcon className="h-4 w-4" aria-hidden /> : <BookmarkIcon className="h-4 w-4" aria-hidden />}
           </button>
@@ -546,6 +565,7 @@ export function toRenderCards(apiCards: ApiCard[], unscoped: boolean): RenderCar
     excerptLabel: c.description && c.description_label ? c.description_label : undefined,
     badge: c.status || undefined,
     meetingType: c.meeting_type || undefined,
+    decisions: c.decisions,
   }))
   const distinctStates = new Set(base.map((c) => c.stateCode).filter(Boolean))
   const showState = unscoped || distinctStates.size > 1
@@ -594,15 +614,29 @@ export function LensCarousel({
       else next.add(key)
       return next
     })
+  // A card for one of our decision pages is saved on this device, in the list Reels and the Home cards share (#5475).
+  // Any other card keeps its star for this visit only.
+  const savedDecisions = useSavedDecisions()
   const rendered = useMemo(() => toRenderCards(cards, unscoped), [cards, unscoped])
   const cardKey = (c: RenderCard, i: number) => c.url || `${lens.id}-${c.h}-${c.juris}-${i}`
   if (rendered.length === 0) return null
+  const shownSaved = new Set(savedKeys)
+  rendered.forEach((c, i) => {
+    const entry = cardEntry(c)
+    if (entry && savedDecisions.some((d) => d.id === entry.id)) shownSaved.add(cardKey(c, i))
+  })
+  const toggle = (key: string) => {
+    const card = rendered.find((c, i) => cardKey(c, i) === key)
+    const entry = card ? cardEntry(card) : null
+    if (entry) toggleSaved(entry)
+    else toggleSave(key)
+  }
   return (
     <StoryCarousel
       cards={rendered}
       lens={{ desc: '', ...lens }}
-      savedKeys={savedKeys}
-      onToggleSave={toggleSave}
+      savedKeys={shownSaved}
+      onToggleSave={toggle}
       onOpen={(c) => {
         if (!c.url) return
         // An external link (e.g. a not-yet-analyzed meeting's recording) opens in

@@ -297,6 +297,13 @@ with no captions stays unloaded. The batch page row reads `data/cache/gemini_fre
   `24h % change not yet in API` rather than a stand-in number.
 - **Read-only free Gemini log tail:** `GET /api/batch-jobs/launch/log?step=speakers` (used by row 4, with
   `step=gemini-free-daily` also supported) tails `data/cache/gemini_free_daily/free_daily.log`. Both are
-  intentionally excluded from `_LAUNCH_STEPS`, so `/launch` cannot start a paid Gemini run.
+  intentionally excluded from `_LAUNCH_STEPS`, so `/launch` cannot start a paid Gemini run. When
+  `free_daily.log` has a live writer, `_launch_step_statuses()` reports a read-only `gemini-free-daily`
+  running entry so row 4 displays `Running now` and updates its `Last activity` clock live (with no Stop
+  button), and `_stage_added_24h_all()` populates `added_24h` for `transcripts_diarized` from
+  `bronze.bronze_meeting_pass2_turn` (`HAVING MAX(loaded_at) >= now() - interval '24 hours'`, #5392).
+- **Stage 5 trigger accuracy (#5392):** `5 · Analysis light` is labeled `Manual Run · LLM readings` because
+  `topic-nightly` only refreshes SQL/dbt keyword topics and weekly editions, not Jev or Lite Part 1 readings.
 
-Tests: `tests/test_batch_job_daily_reporting.py` and `web_app/src/components/batch/stageReporting.test.ts`.
+Tests: `tests/test_batch_job_daily_reporting.py`, `tests/test_batch_job_gemini_live_status_5392.py`, and
+`web_app/src/components/batch/stageReporting.test.ts`.

@@ -102,11 +102,19 @@ def test_state_filter_and_unpublished(monkeypatch) -> None:
 
 
 def test_state_counts_use_the_same_rule_as_the_points(monkeypatch) -> None:
-    """#5250: the National page's shelter count and the map's points can't differ, and a private shelter is in neither."""
-    conn = _Conn(rows=[{"state_code": "AL", "shelters": 3}, {"state_code": None, "shelters": 2}])
+    """#5250, #5103: the tile's count and the map's points come from the same rows, private shelters in neither."""
+    rows = [
+        _row(),
+        _row(resource_id="hsd-2", name="Second House"),
+        _row(resource_id="hsd-3", name="No State", state_code=None),
+        _row(resource_id="dv-1", name="Testville Domestic Violence Shelter", state_code="GA"),
+        _row(resource_id="dv-2", name="Safe Place", location_withheld=True),
+    ]
+    conn = _Conn(rows=rows)
     body = _get(monkeypatch, conn, path="shelter-states").json()
-    assert body == {"available": True, "total": 5, "states": [{"state_code": "AL", "shelters": 3}]}
-    assert sp._MAPPED_SHELTER in conn.calls[0][0] and sp._MAPPED_SHELTER in sp._SHELTER_POINTS_SQL
-    assert "location_withheld IS NOT TRUE" in sp._MAPPED_SHELTER
+    points = _get(monkeypatch, _Conn(rows=rows)).json()
+    assert body == {"available": True, "total": 3, "states": [{"state_code": "AL", "shelters": 2}]}
+    assert body["total"] == points["total"]
+    assert conn.calls[0] == (sp._SHELTER_POINTS_SQL, (None,))
     r = _get(monkeypatch, _Conn(missing=True), path="shelter-states")
     assert r.status_code == 200 and r.json() == {"available": False, "total": 0, "states": []}

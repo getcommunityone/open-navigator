@@ -52,7 +52,7 @@ import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { JOB_STATE_BUBBLE_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, layerClusterKey, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, toJobSite, toShelterSite, type MapSite } from '../stance/siteMarkers'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
-import { OUTLINE_CREDIT } from '../stance/siteDetails'
+import { STREET_OUTLINES_CREDIT } from '../stance/siteDetails'
 import { OUTLINE_KEY_LABEL, OUTLINE_STROKE } from '../stance/siteStreet'
 
 // #2563: the street drill loads Leaflet only when a reader opens it, so the home page's first load stays light.
@@ -1250,7 +1250,7 @@ export default function HomeShapeMap(pIn: Props) {
       })()}
       {pointLayer && (points.length > 0 || siteBubbles.length > 0) && <PointCredit layer={pointLayer} />}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
-      {street && outlineCount > 0 && <p className="stance-note" data-outline-credit="">{OUTLINE_CREDIT}</p>}
+      {street && outlineCount > 0 && <p className="stance-note" data-outline-credit="">{STREET_OUTLINES_CREDIT}</p>}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
         {readingKey.length > 0 && (

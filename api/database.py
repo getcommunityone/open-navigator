@@ -2,14 +2,15 @@
 Database connection and session management
 """
 import os
+from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import Depends
 from loguru import logger
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
-from typing import Any, Generator
+from typing import Any, AsyncGenerator, Generator
 
 from api.models import Base
 
@@ -176,6 +177,53 @@ def init_db():
     print(f"✅ Database initialized at: {DATABASE_URL}")
 
 
+def _is_postgres_bind(bind: Any) -> bool:
+    return bool(bind is not None and getattr(getattr(bind, "dialect", None), "name", None) == "postgresql")
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_rls_user_id_on_begin(session: Session, transaction: Any, connection: Any) -> None:
+    """Re-apply transaction-local ``app.user_id`` whenever a Postgres transaction starts (#4172)."""
+    uid = session.info.get("rls_user_id")
+    if uid is not None and getattr(getattr(connection, "dialect", None), "name", None) == "postgresql":
+        connection.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(int(uid))})
+
+
+def set_rls_user_id(db: Session, user_id: int) -> None:
+    """Scope a SQLAlchemy session's Postgres transactions to ``user_id`` via ``SET LOCAL app.user_id`` (#4172)."""
+    uid = int(user_id)
+    db.info["rls_user_id"] = uid
+    if db.in_transaction() and _is_postgres_bind(db.get_bind()):
+        db.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(uid)})
+
+
+@asynccontextmanager
+async def asyncpg_user_transaction(
+    pool_or_conn: Any, user_id: int | None
+) -> AsyncGenerator[Any, None]:
+    """Run an asyncpg transaction scoped to ``user_id`` via ``set_config('app.user_id', ..., true)`` (#4172).
+
+    With ``user_id=None`` no setting is applied so RLS policies fail closed (0 rows). Because
+    ``is_local=true``, Postgres automatically clears the setting when the transaction ends,
+    preventing carryover on pooled connections.
+    """
+    if hasattr(pool_or_conn, "acquire"):
+        async with pool_or_conn.acquire() as conn:
+            async with conn.transaction():
+                if user_id is not None:
+                    await conn.execute(
+                        "SELECT set_config('app.user_id', $1, true)", str(int(user_id))
+                    )
+                yield conn
+    else:
+        async with pool_or_conn.transaction():
+            if user_id is not None:
+                await pool_or_conn.execute(
+                    "SELECT set_config('app.user_id', $1, true)", str(int(user_id))
+                )
+            yield pool_or_conn
+
+
 def get_db() -> Generator[Session, None, None]:
     """
     Database session dependency for FastAPI
@@ -189,6 +237,7 @@ def get_db() -> Generator[Session, None, None]:
     try:
         yield db
     finally:
+        db.info.pop("rls_user_id", None)
         db.close()
 
 

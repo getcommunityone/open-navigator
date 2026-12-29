@@ -1,11 +1,16 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import AllResults from '../components/search/AllResults'
+import SearchPanel from '../components/search/SearchPanel'
+import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import type { PanelOption } from '../utils/searchPanel'
+import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
+import { asksForSearch, jumpToSection, SEARCH_HASH, SEARCH_OWN_STATE, SEARCH_SECTION_ID, searchScopeLabel, TOWN_LEFT_OUT, type SearchPlace } from '../utils/searchSection'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import DateFilter from '../components/search/DateFilter'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
 import SearchResultTabsMobile from '../components/search/SearchResultTabsMobile'
-import SearchStart from '../components/search/SearchStart'
 import TickBox from '../components/search/TickBox'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
@@ -13,7 +18,7 @@ import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
+import { fetchTabCounts } from '../lib/searchTabCounts'
 import { buildResultTabs, defaultTab, formatTabCount, hasUncountedType, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
@@ -545,9 +550,42 @@ function stateFromDetails(details: JurisdictionDetail[]): string {
   return ''
 }
 
-function UnifiedSearchInner() {
+/**
+ * Set when the search is the last section of another page (home, #5385) instead of `/search`. `place` holds it to one
+ * town; `quiet` shows only the box until the address holds a search. `/search` passes nothing and is unchanged.
+ */
+export interface EmbeddedSearch {
+  place?: SearchPlace
+  quiet?: boolean
+}
+
+function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, setPageSearchParams] = useSearchParams()
+  const place = section?.place
+  // As a section, every change to the address keeps `#search`, so the page doesn't jump to its top, and is marked as the
+  // search's own, so it doesn't jump to the section either (#5277).
+  const embedded = Boolean(section)
+  const setSearchParams = useCallback<typeof setPageSearchParams>(
+    (next, options) => {
+      if (!embedded) return setPageSearchParams(next, options)
+      const value = typeof next === 'function' ? next(new URLSearchParams(searchParams)) : next
+      const text = new URLSearchParams(value as URLSearchParams).toString()
+      navigate({ search: text ? `?${text}` : '', hash: SEARCH_HASH }, { ...options, state: SEARCH_OWN_STATE })
+    },
+    [embedded, setPageSearchParams, searchParams, navigate],
+  )
+  // A town's section searches only the kinds of result the API can hold to one town.
+  const allowedTypes = place ? ALL_RESULT_TYPE_KEYS.filter((t) => !TOWN_LEFT_OUT.includes(t)) : ALL_RESULT_TYPE_KEYS
+  const askedTypes = (params: URLSearchParams) => typesFromUrl(params, ALL_RESULT_TYPE_KEYS).filter((t) => allowedTypes.includes(t))
+  /** The same search over a wider area, on the Search page. */
+  const widen = (stateCode: string) => {
+    const text = withStateFilter(new URLSearchParams(window.location.search), stateCode, query).toString()
+    navigate(`/search${text ? `?${text}` : ''}`)
+  }
+  /** Back to the top of the results. */
+  const toTop = () =>
+    section ? jumpToSection(document.getElementById(SEARCH_SECTION_ID)) : window.scrollTo({ top: 0, behavior: 'smooth' })
   const routerLocation = useLocation()
   // In-app PDF popout (same react-pdf modal used on the Meeting Documents and
   // Decision Detail pages). Available because UnifiedSearch is wrapped in a
@@ -598,11 +636,11 @@ function UnifiedSearchInner() {
   const activeQuery = searchParams.get('q') || ''
   const [query, setQuery] = useState(activeQuery)
   useEffect(() => setQuery(activeQuery), [activeQuery])
-  useDocumentTitle(activeQuery.trim() ? `Search: ${activeQuery.trim()}` : 'Search')
+  useDocumentTitle(section ? null : activeQuery.trim() ? `Search: ${activeQuery.trim()}` : 'Search')
   const selectedEin = searchParams.get('ein') || ''
   // What the reader ticked. While a date range is set (#4268) only the kinds that have a date are searched.
-  const pickedTypes = typesFromUrl(searchParams, ALL_RESULT_TYPE_KEYS)
-  const typesNarrowed = pickedTypes.length !== RESULT_TYPES.length
+  const pickedTypes = askedTypes(searchParams)
+  const typesNarrowed = pickedTypes.length !== allowedTypes.length
   const dates = datesFromUrl(searchParams)
   const selectedTypes = dates ? pickedTypes.filter((t) => DATED_TYPES.includes(t)) : pickedTypes
   // Meeting-document type filter ('' = all; 'agenda' | 'minutes' | 'attachment').
@@ -652,14 +690,16 @@ function UnifiedSearchInner() {
   const detailsParam = searchParams.get('jurisdiction_details')
   const jurisdictionDetails = useMemo(() => parseJurisdictionDetails(detailsParam), [detailsParam])
   // #4144: no state in the address means All States, so the filter and the results agree.
-  const selectedState = searchParams.get('state') || stateFromDetails(jurisdictionDetails)
+  const selectedState = place ? place.stateCode : searchParams.get('state') || stateFromDetails(jurisdictionDetails)
   const [expandedJurisdictions, setExpandedJurisdictions] = useState<Set<number>>(new Set())
   const [expandedOrganizations, setExpandedOrganizations] = useState<Set<string>>(new Set())
   
   // Extract city from jurisdiction details, falling back to a plain ?city=
   // URL param so a Home-built scoped link (e.g. ?city=Tuscaloosa&state=AL)
   // filters results without needing a jurisdiction_details blob.
-  const selectedCity = jurisdictionDetails.find(j =>
+  const selectedCity = place
+    ? (place.city ?? '')
+    : jurisdictionDetails.find(j =>
     j.type === 'City' || j.type === 'city' || j.type === 'Place' || j.type === 'place'
   )?.name || searchParams.get('city') || ''
 
@@ -668,7 +708,7 @@ function UnifiedSearchInner() {
   const { data: bodiesData } = useQuery({
     queryKey: ['meeting-bodies', selectedState, selectedCity],
     queryFn: () => fetchMeetingBodies(selectedState, selectedCity),
-    enabled: !!selectedState && !!selectedCity,
+    enabled: !place && !!selectedState && !!selectedCity,
     staleTime: 5 * 60 * 1000,
   })
   const placeBodies = selectedState && selectedCity ? bodiesData?.bodies : undefined
@@ -685,20 +725,8 @@ function UnifiedSearchInner() {
   const selectedBody = selectedState ? sanitizeBody(searchParams.get('body') || '', selectedCity, placeBodies) : ''
   const selectedBodyLabel = placeBodies?.find((b) => b.body_type === selectedBody)?.body_type_label || ''
 
-  // Debounced query for autocomplete
-  const [debouncedQuery, setDebouncedQuery] = useState(query)
-  
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchContainerRef = useRef<HTMLFormElement>(null)
-
-  // Debounce the query for autocomplete (300ms delay)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(query)
-    }, 300)
-    
-    return () => clearTimeout(timer)
-  }, [query])
 
   // Close suggestions dropdown when clicking outside
   useEffect(() => {
@@ -716,69 +744,30 @@ function UnifiedSearchInner() {
     }
   }, [showSuggestions]);
 
-  // Preview/autocomplete query for search suggestions (uses debounced query)
-  const { data: previewResults, isFetching: isFetchingPreview } = useQuery<SearchResponse>({
-    queryKey: ['search-preview', debouncedQuery, selectedState, selectedCity],
-    queryFn: async () => {
-      if (!debouncedQuery || debouncedQuery.length < 2) return null
-      
-      const params: any = {
-        q: debouncedQuery,
-        // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
-        types: PREVIEW_TYPES.join(','),
-        limit: 3,
-        // Keep preview balanced across types so one high-scoring category never crowds out others.
-        per_type: 'true',
-      }
-      
-      if (selectedState) {
-        params.state = selectedState
-      }
-      if (selectedCity) {
-        params.city = selectedCity
-      }
-      
-      // Include full text if enabled
-      if (includeFullText) {
-        params.full_text = 'true'
-      }
-      
-      const response = await api.get('/search/', { params })
-      return response.data
-    },
-    enabled: debouncedQuery.length >= 2 && showSuggestions,
-    staleTime: 5000 // Cache for 5 seconds to avoid excessive requests
+  const [recent, setRecent] = useState(readRecent)
+  const { panel, loading: suggesting } = useSearchSuggestions({
+    query,
+    open: showSuggestions,
+    recent,
+    fullText: includeFullText,
+    scope: { stateCode: selectedState || undefined, city: selectedCity || undefined, countyFips: place?.countyFips },
   })
+  const panelOptions = panel.flatMap((group) => group.options)
+  const panelOpen = showSuggestions && panelOptions.length > 0
 
-  // Flat navigable list for keyboard navigation inside the typeahead dropdown
-  const previewNavItems = useMemo(() => {
-    const qTrim = query.trim()
-    if (!qTrim || qTrim.length < 2) return [] as Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }>
-    const items: Array<{ kind: 'all' } | { kind: 'result'; url?: string | null }> = [{ kind: 'all' }]
-    if (!isFetchingPreview && query === debouncedQuery && previewResults) {
-      const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
-      for (const sec of sections) {
-        const rows = previewResults.results[sec] ?? []
-        for (const r of rows.slice(0, 3)) {
-          items.push({ kind: 'result', url: r.url })
-        }
-      }
+  const pickOption = (option: PanelOption) => {
+    setShowSuggestions(false)
+    setActiveSuggestionIdx(-1)
+    searchInputRef.current?.blur()
+    if (option.url) {
+      setRecent(addRecent({ label: option.label, url: option.url, kind: option.kind }))
+      openResult(option.url)
+    } else if (option.words) {
+      setRecent(addRecent({ label: option.words }))
+      setQuery(option.words)
+      change({ q: option.words, tab: null })
     }
-    return items
-  }, [query, debouncedQuery, isFetchingPreview, previewResults])
-
-  // Index offsets for each preview section so active keyboard row highlights accurately
-  const previewSectionOffsets = useMemo(() => {
-    const offsets: Record<string, number> = {}
-    let cursor = 1 // 0 is the "Search all results for ..." row
-    if (!previewResults) return offsets
-    const sections = ['meetings', 'decisions', 'causes', 'leaders', 'persons', 'organizations', 'bills', 'topics', 'questions'] as const
-    for (const sec of sections) {
-      offsets[sec] = cursor
-      cursor += Math.min((previewResults.results[sec] ?? []).length, 3)
-    }
-    return offsets
-  }, [previewResults])
+  }
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
@@ -786,20 +775,16 @@ function UnifiedSearchInner() {
       setActiveSuggestionIdx(-1)
       return
     }
-    if (!showSuggestions || previewNavItems.length === 0) return
+    if (!panelOpen) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActiveSuggestionIdx((prev) => (prev + 1) % previewNavItems.length)
+      setActiveSuggestionIdx((prev) => (prev + 1) % panelOptions.length)
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActiveSuggestionIdx((prev) => (prev <= 0 ? previewNavItems.length - 1 : prev - 1))
-    } else if (e.key === 'Enter' && activeSuggestionIdx > 0) {
-      const target = previewNavItems[activeSuggestionIdx]
-      if (target && target.kind === 'result' && target.url) {
-        e.preventDefault()
-        setActiveSuggestionIdx(-1)
-        openResult(target.url)
-      }
+      setActiveSuggestionIdx((prev) => (prev <= 0 ? panelOptions.length - 1 : prev - 1))
+    } else if (e.key === 'Enter' && panelOptions[activeSuggestionIdx]) {
+      e.preventDefault()
+      pickOption(panelOptions[activeSuggestionIdx])
     }
   }
 
@@ -830,7 +815,10 @@ function UnifiedSearchInner() {
   // an empty box. Type-only browse modes (Browse Topics/Causes, the Home
   // quick-nav tiles, etc.) always arrive with an explicit `?types=` param, so
   // we gate that mode on the URL param instead of the always-populated state.
+  // The box alone until the address holds a search, so home stays short (owner, 2026-12-25).
+  const idle = Boolean(section?.quiet) && !asksForSearch(routerLocation.search)
   const searchEnabled =
+    (!idle || showFilters) &&
     pickedTypes.length > 0 &&
     (activeQuery.length >= 2 ||
       dates !== null ||
@@ -850,6 +838,7 @@ function UnifiedSearchInner() {
     if (selectedState) params.state = selectedState
     if (selectedCity) params.city = selectedCity
     if (countyOn && countyTarget) params.county_fips = countyTarget.fips
+    if (place?.countyFips) params.county_fips = place.countyFips
     if (sortBy && sortBy !== 'relevance') params.sort = sortBy
     if (nteeCategory) params.ntee_code = nteeCategory
     if (orgTypesKey) params.org_type = orgTypesKey
@@ -870,7 +859,7 @@ function UnifiedSearchInner() {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, place?.countyFips, countyOn, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!searchEnabled) return null
       // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
@@ -950,6 +939,12 @@ function UnifiedSearchInner() {
   // Default to the first tab, in RESULT_TABS order (Decisions first), that has results (#4567). The headline counts
   // only the tab shown, so it always matches the list under it.
   const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : defaultTab(availableTabKeys, tabCounts)
+  // As a section, unless the reader picked one list, every kind shows together, a few of each (#5277). Local laws are
+  // browsed, not searched by word, so they keep their own list.
+  const searchedKeys = availableTabKeys.filter((k) => k !== 'legislation')
+  const isAll = Boolean(section) && searchedKeys.length > 1 && !availableTabKeys.includes(activeTab)
+  /** The one list on screen; none in the All view. */
+  const listTab = isAll ? '' : effectiveTab
   // Local laws are browsed, not searched by word, so they can still be open when no word matched.
   // A type whose count didn't come back keeps its tab (#4162), so a zero total with such a type is not "nothing found".
   const nothingFound = !isLegTab && !isCountsLoading && tabCountsData?.total_results === 0 && !hasUncountedType(selectedTypes, countTotals)
@@ -967,7 +962,7 @@ function UnifiedSearchInner() {
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
   const { data: wordResults, isLoading: isSearching, error, refetch: refetchResults, isFetching: isRefetchingResults } = useQuery<SearchResponse>({
-    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, countyOn, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
+    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, place?.countyFips, countyOn, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }
@@ -1014,7 +1009,7 @@ function UnifiedSearchInner() {
   // effect no-ops.
   useEffect(() => {
     const f = searchResults?.filters
-    if (!f?.auto_detected_place) return
+    if (place || !f?.auto_detected_place) return
     const detectedState = f.state || ''
     const detectedCity = f.city || ''
     const residualQ = searchResults?.query || ''
@@ -1056,10 +1051,12 @@ function UnifiedSearchInner() {
    */
   const changeState = (next: string) => {
     setShowSuggestions(false)
+    if (place) return widen(next)
     setSearchParams((prev) => withStateFilter(prev, next, query))
   }
 
-  const removeCity = () => change({ city: null, county: null, county_fips: null, body: null, jurisdiction_details: null })
+  const removeCity = () =>
+    place ? widen(selectedState) : change({ city: null, county: null, county_fips: null, body: null, jurisdiction_details: null })
 
   /** Choose a body (#2823). */
   const changeBody = (next: string) => change({ body: next }, { replace: true })
@@ -1067,32 +1064,28 @@ function UnifiedSearchInner() {
   /** Reorder the results in place (#1009). */
   const changeSort = (next: string) => change({ sort: next === 'relevance' ? null : next }, { replace: true })
 
-  const changeTypes = (types: string[]) => change({ types: typesParam(types, ALL_RESULT_TYPE_KEYS), tab: null })
+  const changeTypes = (types: string[]) => change({ types: typesParam(types, allowedTypes), tab: null })
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault()
     setShowSuggestions(false)
+    setRecent(addRecent({ label: query }))
     change({ q: query.trim(), tab: null }) // new words start on the tab with the most results
   }
 
   const handlePageChange = (newPage: number) => {
     // The tab is written down too, so the page number stays with the list it counts.
     change({ tab: effectiveTab, page: newPage > 1 ? String(newPage) : null })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    toTop()
   }
 
-  const selectTab = (key: string) => {
+  const selectTab = (key: string | null) => {
     change({ tab: key })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const handleViewAllCategory = (category: string) => {
-    setShowSuggestions(false)
-    change({ q: query.trim(), types: category, tab: null })
+    toTop()
   }
 
   const toggleType = (type: string) => {
-    const now = typesFromUrl(new URLSearchParams(window.location.search), ALL_RESULT_TYPE_KEYS)
+    const now = askedTypes(new URLSearchParams(window.location.search))
     changeTypes(now.includes(type) ? now.filter((t) => t !== type) : [...now, type])
   }
 
@@ -1574,8 +1567,12 @@ function UnifiedSearchInner() {
           {resultType === 'leader' && result.title && (() => {
             const base = new URLSearchParams({ q: result.title })
             if (result.metadata?.state_code) base.set('state', String(result.metadata.state_code))
-            const meetingsHref = `/search?${new URLSearchParams({ ...Object.fromEntries(base), types: 'meetings' }).toString()}`
-            const newsHref = `/search?${new URLSearchParams({ ...Object.fromEntries(base), types: 'news' }).toString()}`
+            const listHref = (types: string) => {
+              const search = `?${new URLSearchParams({ ...Object.fromEntries(base), types }).toString()}`
+              return section ? { search, hash: SEARCH_HASH } : `/search${search}`
+            }
+            const meetingsHref = listHref('meetings')
+            const newsHref = listHref('news')
             return (
               <div className="flex flex-wrap items-center gap-3 mb-2 text-xs">
                 <Link
@@ -1881,11 +1878,14 @@ function UnifiedSearchInner() {
     )
   }
 
+  const stateLabel = selectedState ? (expandStateName(selectedState) || selectedState) : ''
+  const Heading = section ? 'h2' : 'h1'
+
   return (
-    <div className="min-h-screen page-bg">
-      <div className="max-w-6xl mx-auto px-6 pb-6">
+    <div className={section ? undefined : 'min-h-screen page-bg'}>
+      <div className={section ? undefined : 'max-w-6xl mx-auto px-6 pb-6'}>
         {/* Search Header */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
+        <div className={`bg-white rounded-lg shadow-sm mb-6 ${section ? 'p-4 sm:p-6' : 'p-6'}`}>
           {cameFromHome && (
             <button
               type="button"
@@ -1896,7 +1896,19 @@ function UnifiedSearchInner() {
               Back to home
             </button>
           )}
-          <h1 className="mb-4 text-3xl font-bold text-gray-900">Search</h1>
+          <Heading id={section ? 'search-heading' : undefined} className="mb-4 text-2xl font-bold text-gray-900 sm:text-3xl">
+            {section ? `Search · ${place?.label ?? searchScopeLabel(selectedState, selectedCity)}` : 'Search local meetings, transcripts and votes'}
+          </Heading>
+          {place && (
+            <p className="-mt-2 mb-3 text-sm text-gray-700" data-testid="search-town-note">
+              Only records from {place.label}. State bills and national lists are left out.{' '}
+              {place.city && stateLabel && (
+                <button type="button" onClick={() => widen(selectedState)} className="font-semibold text-teal-800 underline">
+                  Search all of {stateLabel}
+                </button>
+              )}
+            </p>
+          )}
           
           {/* Search bar and Filters share a row; on a phone Filters goes under it, so the box is wide enough to type in. */}
           <div className="flex flex-col items-stretch gap-3 sm:flex-row">
@@ -1914,12 +1926,15 @@ function UnifiedSearchInner() {
                   setActiveSuggestionIdx(-1)
                 }}
                 onFocus={() => setShowSuggestions(true)}
+                onClick={() => setShowSuggestions(true)}
+                onBlur={() => setShowSuggestions(false)}
                 onKeyDown={handleSearchKeyDown}
                 role="combobox"
-                aria-expanded={showSuggestions && query.length >= 2}
+                aria-expanded={panelOpen}
                 aria-autocomplete="list"
                 aria-activedescendant={activeSuggestionIdx >= 0 ? `search-preview-opt-${activeSuggestionIdx}` : undefined}
-                placeholder="A topic, name or place"
+                placeholder="Start typing to see recommended questions"
+                autoComplete="off"
                 className="w-full pl-4 pr-12 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg text-gray-900"
               />
 
@@ -1941,463 +1956,24 @@ function UnifiedSearchInner() {
             <button
               type="submit"
               aria-label="Search"
-              className="flex shrink-0 items-center justify-center rounded-lg bg-primary-600 px-5 text-white transition-colors hover:bg-primary-700"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3.5 sm:px-5 text-white transition-colors hover:bg-primary-700"
             >
-              <MagnifyingGlassIcon className="h-6 w-6" />
+              <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
+              <span className="text-sm font-semibold sm:text-base">Search</span>
             </button>
             </div>
 
-            {/* Rich Preview Dropdown with Grouped Results */}
-            {showSuggestions && query.length >= 2 && (
-              <div
-                role="listbox"
-                aria-label="Search suggestions"
-                className="absolute z-10 w-full mt-2 bg-white border border-gray-200 rounded-lg shadow-xl max-h-96 overflow-y-auto"
-              >
-                {/* Clickable top row: Search all results for the typed query */}
-                <button
-                  id="search-preview-opt-0"
-                  role="option"
-                  aria-selected={activeSuggestionIdx === 0}
-                  type="button"
-                  onClick={() => {
-                    setActiveSuggestionIdx(-1)
-                    handleSearch()
-                  }}
-                  className={`w-full text-left px-4 py-2.5 border-b border-gray-200 flex items-center gap-2.5 text-sm font-medium transition-colors ${
-                    activeSuggestionIdx === 0
-                      ? 'bg-primary-50 text-primary-800'
-                      : 'text-gray-900 hover:bg-gray-50'
-                  }`}
-                >
-                  <MagnifyingGlassIcon className="h-4 w-4 text-primary-600 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    Search all results for &ldquo;{query.trim()}&rdquo;
-                  </span>
-                  <span className="ml-auto text-xs text-gray-500 shrink-0">Enter</span>
-                </button>
-                
-                {/* Loading State */}
-                {(isFetchingPreview || query !== debouncedQuery) && (
-                  <div className="p-3">
-                    <PanelSkeleton what="the search results" minHeight={120} />
-                  </div>
-                )}
-                
-                {/* Results */}
-                {!isFetchingPreview && query === debouncedQuery && previewResults && previewResults.total_results > 0 && (
-                  <>
-                {/* Meetings Section */}
-                {previewResults.results.meetings && previewResults.results.meetings.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <CalendarIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Meetings</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('meetings')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.meetings.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.meetings ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <CalendarIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                          {result.description && (
-                            <div className="text-xs text-gray-500 line-clamp-2 mt-0.5">
-                              {highlightSnippet(result.description)}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Decisions Section */}
-                {previewResults.results.decisions && previewResults.results.decisions.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ScaleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Decisions</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('decisions')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.decisions.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.decisions ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <ScaleIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Causes Section */}
-                {previewResults.results.causes.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <HeartIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Causes</span>
-                      </div>
-                      {previewResults.results.causes.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('causes')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.causes.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <HeartIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Leaders Section (government officials) */}
-                {(previewResults.results.leaders ?? []).length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Officials</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleViewAllCategory('leaders')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {(previewResults.results.leaders ?? []).slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.leaders ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        {result.metadata?.photo_url ? (
-                          <img
-                            src={result.metadata.photo_url}
-                            alt={result.title}
-                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <span
-                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
-                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
-                          aria-hidden="true"
-                        >
-                          <UserIcon className="h-4 w-4" />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">
-                            {[result.metadata?.title, result.metadata?.jurisdiction]
-                              .filter(Boolean)
-                              .join(' – ') || result.subtitle}
-                          </div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* People Section (real people incl. residents/homeowners) */}
-                {(previewResults.results.persons ?? []).length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">People</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('persons')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {(previewResults.results.persons ?? []).slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        {result.metadata?.photo_url ? (
-                          <img
-                            src={result.metadata.photo_url}
-                            alt={result.title}
-                            className="h-8 w-8 rounded-full object-cover flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <span
-                          className="h-8 w-8 rounded-full flex-shrink-0 items-center justify-center bg-gray-100 text-gray-600"
-                          style={{ display: result.metadata?.photo_url ? 'none' : 'flex' }}
-                          aria-hidden="true"
-                        >
-                          <UserIcon className="h-4 w-4" />
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Organizations Section */}
-                {previewResults.results.organizations.length > 0 && (
-                  <div>
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <BuildingOfficeIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Organizations</span>
-                      </div>
-                      {previewResults.results.organizations.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('organizations')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.organizations.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors last:rounded-b-lg"
-                      >
-                        {/* Logo with fallback */}
-                        {result.metadata?.logo_url ? (
-                          <img 
-                            src={result.metadata.logo_url} 
-                            alt={result.title}
-                            className="h-10 w-10 rounded object-contain flex-shrink-0 bg-gray-100 border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none'
-                              const fallback = e.currentTarget.nextElementSibling as HTMLElement | null
-                              if (fallback) fallback.style.display = 'flex'
-                            }}
-                          />
-                        ) : null}
-                        <div 
-                          className="h-10 w-10 rounded flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
-                          style={{ 
-                            backgroundColor: '#52796F',
-                            display: result.metadata?.logo_url ? 'none' : 'flex'
-                          }}
-                        >
-                          {result.title.charAt(0)}
-                        </div>
-                        
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Bills Section */}
-                {previewResults.results.bills && previewResults.results.bills.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <DocumentTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Bills</span>
-                      </div>
-                      {previewResults.results.bills.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('bills')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.bills.slice(0, 3).map((result, idx) => {
-                      const navIdx = (previewSectionOffsets.bills ?? 1) + idx
-                      return (
-                      <button
-                        id={`search-preview-opt-${navIdx}`}
-                        role="option"
-                        aria-selected={activeSuggestionIdx === navIdx}
-                        key={idx}
-                        type="button"
-                        onClick={() => openResult(result.url)}
-                        className={`w-full text-left px-4 py-2 flex items-start gap-3 transition-colors ${
-                          activeSuggestionIdx === navIdx ? 'bg-primary-50' : 'hover:bg-gray-50'
-                        }`}
-                      >
-                        <DocumentTextIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Topics Section */}
-                {previewResults.results.topics && previewResults.results.topics.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ChatBubbleBottomCenterTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Topics</span>
-                      </div>
-                      {previewResults.results.topics.length > 0 && (
-                        <button
-                          onClick={() => handleViewAllCategory('topics')}
-                          className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                        >
-                          View All
-                        </button>
-                      )}
-                    </div>
-                    {previewResults.results.topics.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <ChatBubbleBottomCenterTextIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Questions Section (cross-jurisdiction policy questions) */}
-                {previewResults.results.questions && previewResults.results.questions.length > 0 && (
-                  <div className="border-b border-gray-200">
-                    <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <QuestionMarkCircleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700">Questions</span>
-                      </div>
-                      <button
-                        onClick={() => handleViewAllCategory('questions')}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View All
-                      </button>
-                    </div>
-                    {previewResults.results.questions.slice(0, 3).map((result, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => openResult(result.url)}
-                        className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-start gap-3 transition-colors"
-                      >
-                        <QuestionMarkCircleIcon className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-gray-900 truncate">{result.title}</div>
-                          <div className="text-sm text-gray-600 truncate">{result.subtitle}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* Footer with total results */}
-                <div className="px-4 py-2 bg-gray-50 text-center border-t border-gray-200">
-                  <button
-                    onClick={() => handleSearch()}
-                    className="text-sm text-primary-600 hover:text-primary-700 font-medium"
-                  >
-                    See all results →
-                  </button>
-                </div>
-                  </>
-                )}
-                
-                {/* No Results State */}
-                {!isFetchingPreview && query === debouncedQuery && previewResults && previewResults.total_results === 0 && (
-                  <div className="px-4 py-8 text-center">
-                    <p className="text-gray-600">No results found for "{query}"</p>
-                    <p className="text-sm text-gray-500 mt-1">Try a different search term</p>
-                  </div>
-                )}
-              </div>
+            {panelOpen && (
+              <SearchPanel
+                groups={panel}
+                active={activeSuggestionIdx}
+                loading={suggesting}
+                onPick={pickOption}
+                onClear={() => {
+                  clearRecent()
+                  setRecent([])
+                }}
+              />
             )}
           </form>
 
@@ -2465,7 +2041,7 @@ function UnifiedSearchInner() {
                     <div className="flex items-center gap-3 text-xs">
                       <button
                         type="button"
-                        onClick={() => changeTypes([...ALL_RESULT_TYPE_KEYS])}
+                        onClick={() => changeTypes([...allowedTypes])}
                         className="text-primary-600 hover:text-primary-700 font-medium"
                       >
                         Select all
@@ -2480,7 +2056,7 @@ function UnifiedSearchInner() {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    {grouped(RESULT_TYPES, (t) => t.type).map((group) => (
+                    {grouped(RESULT_TYPES.filter((t) => allowedTypes.includes(t.type)), (t) => t.type).map((group) => (
                       <div key={group.heading} className="space-y-1">
                         <p className="text-[11px] font-semibold text-gray-600">
                           {group.heading}
@@ -2766,18 +2342,13 @@ function UnifiedSearchInner() {
             place's own records, so a reader who arrives with only their town set isn't met by a long list. */}
         {!activeQuery && (otherChips.length === 0 || !searchEnabled) && !isLegTab && (
           <>
-            <SearchStart
-              stateCode={selectedState || undefined}
-              city={selectedCity || undefined}
-              onTry={(words) => change({ q: words, tab: null })}
-            />
-            <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />
+            {!section && <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />}
           </>
         )}
 
         {/* Search Results */}
         {/* Also always show when the Legislation browse tab is active (#2894). */}
-        {(searchEnabled || isLegTab) && (
+        {!idle && (searchEnabled || isLegTab) && (
           <div>
             {(isSearching || isCountsLoading) && <PanelSkeleton what="the search results" minHeight={160} />}
 
@@ -2817,7 +2388,7 @@ function UnifiedSearchInner() {
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div>
                   <h2 className="text-xl font-semibold text-gray-900">
-                    {totalLabel(
+                    {isAll ? 'Results' : totalLabel(
                       countTotals?.[effectiveTab] ?? searchResults.total_results,
                       typeof countTotals?.[effectiveTab] !== 'number',
                       tabNoun(effectiveTab),
@@ -2834,7 +2405,7 @@ function UnifiedSearchInner() {
                   />
                   </div>
                   {/* Visible sort (#1009): tailored to the active tab, synced with Filters panel. */}
-                  {(() => {
+                  {!isAll && (() => {
                     const tabSortOpts = sortOptionsForTab(effectiveTab)
                     const validSort = tabSortOpts.some((o) => o.value === sortBy) ? sortBy : 'relevance'
                     return (
@@ -2857,12 +2428,12 @@ function UnifiedSearchInner() {
                   })()}
                   </div>
                   )}
-                  {searchResults.total_results > 0 && (
+                  {!isAll && searchResults.total_results > 0 && (
                     <p className="text-sm text-gray-600 mt-1">
                       Showing {searchResults.pagination.offset + 1}–
                       {Math.min(searchResults.pagination.offset + searchResults.pagination.limit, searchResults.total_results)}
                       {' '}of {searchResults.total_results.toLocaleString()}{' '}
-                      {effectiveTab === 'meetings' && selectedBodyLabel
+                      {listTab === 'meetings' && selectedBodyLabel
                         ? meetingsScopeLabel('Meetings', selectedBodyLabel)
                         : tabLabel(effectiveTab, RESULT_TABS.find((t) => t.key === effectiveTab)?.label ?? effectiveTab).toLowerCase()}
                       {selectedCity && selectedState
@@ -3049,6 +2620,18 @@ function UnifiedSearchInner() {
                   {availableTabs.length > 0 && (
                     <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-20">
                       <nav className="space-y-4" aria-label="Kinds of result">
+                        {section && searchedKeys.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => selectTab(null)}
+                            aria-current={isAll ? 'page' : undefined}
+                            className={`flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                              isAll ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50'
+                            }`}
+                          >
+                            All
+                          </button>
+                        )}
                         {grouped(availableTabs, (t) => t.key).map((group, groupIdx) => {
                           const showHeading = group.items.length > 1 || group.items[0].label !== group.heading
                           return (
@@ -3060,7 +2643,7 @@ function UnifiedSearchInner() {
                           <h2 className="mb-1 px-3 text-xs font-semibold text-gray-600">{group.heading}</h2>
                         )}
                         {group.items.map(({ key, label }) => {
-                          const isActive = effectiveTab === key
+                          const isActive = listTab === key
                           const qTrimmed = activeQuery.trim()
                           const isBroadCount =
                             (key === 'meetings' || key === 'documents') &&
@@ -3115,21 +2698,37 @@ function UnifiedSearchInner() {
                     first. Shown below lg only; the sidebar replaces this on lg+. */}
                 {availableTabs.length > 1 && (
                   <SearchResultTabsMobile
-                    tabs={grouped(availableTabs, (t) => t.key)
-                      .flatMap((g) => g.items)
+                    tabs={[...(section && searchedKeys.length > 1 ? [{ key: 'all', label: 'All' }] : []), ...grouped(availableTabs, (t) => t.key)
+                      .flatMap((g) => g.items)]
                       .map(({ key, label }) => ({
                         key,
                         label: tabLabel(key, label),
-                        icon: getTypeIcon(key),
+                        icon: key === 'all' ? null : getTypeIcon(key),
                         count: key in tabCounts ? formatTabCount(tabCounts[key]) : undefined,
                       }))}
-                    activeKey={effectiveTab}
-                    onSelect={selectTab}
+                    activeKey={isAll ? 'all' : effectiveTab}
+                    onSelect={(key) => selectTab(key === 'all' ? null : key)}
                   />
                 )}
 
                 {/* Results by Type */}
-                {effectiveTab === 'leaders' &&
+                {isAll && (
+                  <AllResults<SearchResult>
+                    kinds={grouped(availableTabs, (t) => t.key)
+                      .flatMap((g) => g.items)
+                      .filter((t) => t.key !== 'legislation')
+                      .map(({ key, label }) => ({ key, label: tabLabel(key, label), count: formatTabCount(tabCounts[key]) }))}
+                    params={buildSearchParams()}
+                    onSeeAll={selectTab}
+                    renderRows={(key, rows) =>
+                      key === 'decisions' || key === 'meetings' ? <StoryResultGrid results={rows} />
+                      : key === 'documents' ? <TranscriptResultGrid results={rows} />
+                      : key === 'news' ? <NewsResultGrid results={rows} />
+                      : <div className="grid grid-cols-1 gap-4">{rows.map((result, idx) => <ResultCard key={idx} result={result} />)}</div>
+                    }
+                  />
+                )}
+                {listTab === 'leaders' &&
                   searchResults.results?.leaders &&
                   searchResults.results.leaders.length > 0 && (
                   <div className="mb-8">
@@ -3145,7 +2744,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'persons' &&
+                {listTab === 'persons' &&
                   searchResults.results?.persons &&
                   searchResults.results.persons.length > 0 && (
                   <div className="mb-8">
@@ -3283,7 +2882,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'meetings' && searchResults.results?.meetings && searchResults.results.meetings.length > 0 && (
+                {listTab === 'meetings' && searchResults.results?.meetings && searchResults.results.meetings.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <CalendarIcon className="h-6 w-6 text-green-600" />
@@ -3293,7 +2892,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'documents' && searchResults.results?.documents && searchResults.results.documents.length > 0 && (
+                {listTab === 'documents' && searchResults.results?.documents && searchResults.results.documents.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <DocumentMagnifyingGlassIcon className="h-6 w-6 text-cyan-600" />
@@ -3306,7 +2905,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'meeting_documents' && searchResults.results?.meeting_documents && searchResults.results.meeting_documents.length > 0 && (
+                {listTab === 'meeting_documents' && searchResults.results?.meeting_documents && searchResults.results.meeting_documents.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <DocumentTextIcon className="h-6 w-6 text-cyan-600" />
@@ -3411,7 +3010,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'organizations' && searchResults.results?.organizations && searchResults.results.organizations.length > 0 && (
+                {listTab === 'organizations' && searchResults.results?.organizations && searchResults.results.organizations.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <BuildingOfficeIcon className="h-6 w-6 text-purple-600" />
@@ -3425,7 +3024,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'causes' && searchResults.results?.causes && searchResults.results.causes.length > 0 && (
+                {listTab === 'causes' && searchResults.results?.causes && searchResults.results.causes.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <HeartIcon className="h-6 w-6 text-pink-600" />
@@ -3439,7 +3038,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'bills' && searchResults.results?.bills && searchResults.results.bills.length > 0 && (
+                {listTab === 'bills' && searchResults.results?.bills && searchResults.results.bills.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <DocumentTextIcon className="h-6 w-6 text-indigo-600" />
@@ -3456,7 +3055,7 @@ function UnifiedSearchInner() {
                 {/* Legislation browse tab (#2894) — uses /api/legislation, not the
                     keyword-search API.  Shows Type + Subtype dropdowns and a card
                     list of matching items.  Always visible when tab=legislation. */}
-                {effectiveTab === 'legislation' && (
+                {listTab === 'legislation' && (
                   <div className="mb-8">
                     {/* Type / Subtype filter row */}
                     <div className="flex flex-wrap gap-3 mb-5">
@@ -3555,7 +3154,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'topics' && searchResults.results?.topics && searchResults.results.topics.length > 0 && (
+                {listTab === 'topics' && searchResults.results?.topics && searchResults.results.topics.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <ChatBubbleBottomCenterTextIcon className="h-6 w-6 text-teal-600" />
@@ -3572,7 +3171,7 @@ function UnifiedSearchInner() {
                 {/* Questions — cross-jurisdiction policy questions. Generic
                     ResultCard handles the title/subtitle/description; result.url
                     routes to /policy-question/{id} via openResult(). */}
-                {effectiveTab === 'questions' && searchResults.results?.questions && searchResults.results.questions.length > 0 && (
+                {listTab === 'questions' && searchResults.results?.questions && searchResults.results.questions.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <QuestionMarkCircleIcon className="h-6 w-6 text-violet-600" />
@@ -3586,7 +3185,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'decisions' && searchResults.results?.decisions && searchResults.results.decisions.length > 0 && (
+                {listTab === 'decisions' && searchResults.results?.decisions && searchResults.results.decisions.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <ScaleIcon className="h-6 w-6 text-amber-600" />
@@ -3596,7 +3195,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'jurisdictions' && searchResults.results?.jurisdictions && searchResults.results.jurisdictions.length > 0 && (
+                {listTab === 'jurisdictions' && searchResults.results?.jurisdictions && searchResults.results.jurisdictions.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <MapPinIcon className="h-6 w-6 text-orange-600" />
@@ -3610,7 +3209,7 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
-                {effectiveTab === 'grants' && searchResults.results?.grants && searchResults.results.grants.length > 0 && (
+                {listTab === 'grants' && searchResults.results?.grants && searchResults.results.grants.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <BanknotesIcon className="h-6 w-6 text-emerald-600" />
@@ -3626,7 +3225,7 @@ function UnifiedSearchInner() {
 
                 {/* Grant Opportunities — open federal funding (Grants.gov).
                     Distinct from historical 990 grantmaking ("Grants") above. */}
-                {effectiveTab === 'grant_opportunities' && searchResults.results?.grant_opportunities && searchResults.results.grant_opportunities.length > 0 && (
+                {listTab === 'grant_opportunities' && searchResults.results?.grant_opportunities && searchResults.results.grant_opportunities.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <MegaphoneIcon className="h-6 w-6 text-rose-600" />
@@ -3641,7 +3240,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* News — local-government headlines (public.news_story), scoped by the same state/city filter. */}
-                {effectiveTab === 'news' && searchResults.results?.news && searchResults.results.news.length > 0 && (
+                {listTab === 'news' && searchResults.results?.news && searchResults.results.news.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <NewspaperIcon className="h-6 w-6 text-red-600" />
@@ -3656,7 +3255,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* Newsletters: past Our Town Weekly editions, each linking to its week (#4415). */}
-                {effectiveTab === 'newsletters' && searchResults.results?.newsletters && searchResults.results.newsletters.length > 0 && (
+                {listTab === 'newsletters' && searchResults.results?.newsletters && searchResults.results.newsletters.length > 0 && (
                   <div className="mb-8">
                     <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                       <EnvelopeIcon className="h-6 w-6 text-lime-700" />
@@ -3674,7 +3273,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* #4330: this type isn't available on this site yet. Say so; never show 0 results. */}
-                {resultListState(searchResults, effectiveTab) === 'unserved' && (
+                {!isAll && resultListState(searchResults, effectiveTab) === 'unserved' && (
                   <div className="text-center py-12 bg-white rounded-lg border border-gray-200" role="status">
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">Not available on this site yet</h3>
                     <p className="text-gray-600">{unservedTabMessage(effectiveTab)}</p>
@@ -3682,7 +3281,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* #4162: the list timed out. Say so and offer to try again; never "no results". */}
-                {resultListState(searchResults, effectiveTab) === 'timed_out' && (
+                {!isAll && resultListState(searchResults, effectiveTab) === 'timed_out' && (
                   <div className="text-center py-12 bg-white rounded-lg border border-gray-200" role="status">
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">This search took too long</h3>
                     <p className="text-gray-600 mb-4">
@@ -3700,7 +3299,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* No Results — never show when the active tab already returned rows (e.g. uncounted Grants). */}
-                {!isLegTab &&
+                {!isLegTab && !isAll &&
                   resultListState(searchResults, effectiveTab) === 'empty' &&
                   ((searchResults.results[effectiveTab as keyof SearchResponse['results']] ?? []) as SearchResult[]).length === 0 && (
                   <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
@@ -3713,7 +3312,7 @@ function UnifiedSearchInner() {
                 )}
 
                 {/* Pagination Controls */}
-                {searchResults.total_results > 0 && searchResults.pagination.total_pages > 1 && (
+                {!isAll && searchResults.total_results > 0 && searchResults.pagination.total_pages > 1 && (
                   <div className="mt-8 flex flex-col items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row">
                     <div className="text-sm text-gray-600">
                       Page {searchResults.pagination.page} of {searchResults.pagination.total_pages}
@@ -3790,10 +3389,10 @@ function UnifiedSearchInner() {
   )
 }
 
-export default function UnifiedSearch() {
+export default function UnifiedSearch({ section }: { section?: EmbeddedSearch } = {}) {
   return (
     <DocumentViewerProvider>
-      <UnifiedSearchInner />
+      <UnifiedSearchInner section={section} />
     </DocumentViewerProvider>
   )
 }

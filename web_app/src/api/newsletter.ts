@@ -5,7 +5,7 @@
 import api from '../lib/api'
 
 /** What the reader agreed to, kept with the sign-up. Change it when the words under the form change. */
-export const CONSENT_VERSION = '2026-12-17'
+export const CONSENT_VERSION = '2026-12-25'
 
 export interface NewsletterConfirmed {
   status: 'subscribed' | 'already'

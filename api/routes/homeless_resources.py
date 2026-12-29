@@ -21,6 +21,7 @@ Help near a place: shelters, food pantries, health centers and benefit offices (
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Annotated
 
 import asyncpg
@@ -37,8 +38,53 @@ tracer = trace.get_tracer(__name__)
 
 _TAG_RE = re.compile(r"^[a-z_]{2,40}$")
 _JID_RE = re.compile(r"^[A-Za-z0-9_:.\-]{1,120}$")
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_PRIVATE_SHELTER_RE = re.compile(
+    r"\b("
+    r"domestic (?:violence|abuse|crisis)|"
+    r"family violence|"
+    r"intimate partner|"
+    r"partner (?:violence|abuse)|"
+    r"dating (?:violence|abuse)|"
+    r"spousal abuse|"
+    r"battered (?:women|woman|spouse|partner|persons?)|"
+    r"abused (?:women|woman)|"
+    r"safe ?houses?|"
+    r"safe haven|"
+    r"sexual assault|"
+    r"rape crisis|"
+    r"violence (?:crisis|prevention|intervention|shelters?|centers?|centres?|services)|"
+    r"women['’]?s (?:crisis|safe)|"
+    r"human trafficking|"
+    r"trafficking shelter|"
+    r"survivors? of (?:domestic|family|sexual|partner|dating)|"
+    r"victims? of (?:domestic|family|sexual|partner|dating)|"
+    r"dv shelters?|"
+    r"abuse shelters?|"
+    r"violence shelter"
+    r")\b",
+    re.IGNORECASE,
+)
 MAX_LIMIT = 200
 MAX_RADIUS_MILES = 100.0
+
+
+def normalize_shelter_key(
+    name: str | None, city: str | None, state_code: str | None
+) -> tuple[str, str, str] | None:
+    """Normalized (name, city, state_code) key used to propagate withheld status across sources (#5272)."""
+    norm_name = _NON_ALNUM_RE.sub(" ", (name or "").lower()).strip()
+    norm_city = _NON_ALNUM_RE.sub(" ", (city or "").lower()).strip()
+    norm_state = (state_code or "").strip().upper()
+    if not norm_name or not norm_city or not norm_state:
+        return None
+    return (norm_name, norm_city, norm_state)
+
+
+def is_private_shelter_text(name: str | None, description: str | None = None) -> bool:
+    """True when a listing's name or description indicates a confidential/domestic-violence shelter (#5272)."""
+    combined = f"{name or ''} {description or ''}".strip()
+    return bool(combined and _PRIVATE_SHELTER_RE.search(combined))
 
 
 class Resource(BaseModel):
@@ -118,6 +164,7 @@ def build_query(
         params += [lat, lon, radius_miles]
         dist_col = f"{_DIST} AS distance_miles"
         # A cheap bounding box first (1 degree of latitude is about 69 miles), then the exact distance.
+        where.append("location_withheld IS NOT TRUE")
         where.append("latitude BETWEEN $1 - $3 / 69.0 AND $1 + $3 / 69.0")
         where.append(f"{_DIST} <= $3")
         order = "distance_miles, resource_id"
@@ -160,6 +207,50 @@ async def _fetch_tolerating_late_columns(conn, sql: str, params: list):
                 raise
             sql = sql.replace(f"{col},", f"{_LATE_COLUMNS[col]},", 1)
     return await conn.fetch(sql, *params)
+
+
+def _shape_resources(rows: list, *, is_radius_search: bool) -> tuple[list[Resource], int]:
+    """Read-time defense-in-depth for private shelters (#5272).
+
+    Propagates `location_withheld` across returned listings sharing normalized (name, city, state_code)
+    and catches expanded private-shelter names even before a warehouse rebuild. Withheld rows have
+    address, where_inside, latitude, longitude and distance_miles scrubbed, and are dropped from radius
+    searches so distances/coordinates cannot leak.
+    """
+    withheld_keys: set[tuple[str, str, str]] = set()
+    flagged_ids: set[int] = set()
+    for idx, r in enumerate(rows):
+        if bool(r["location_withheld"]) or is_private_shelter_text(r["name"], r.get("description")):
+            flagged_ids.add(idx)
+            key = normalize_shelter_key(r["name"], r["city"], r["state_code"])
+            if key is not None:
+                withheld_keys.add(key)
+
+    items: list[Resource] = []
+    dropped = 0
+    for idx, r in enumerate(rows):
+        key = normalize_shelter_key(r["name"], r["city"], r["state_code"])
+        must_withhold = idx in flagged_ids or (key is not None and key in withheld_keys)
+        if must_withhold and is_radius_search:
+            dropped += 1
+            continue
+        item = to_resource(r)
+        if must_withhold:
+            item = item.model_copy(
+                update={
+                    "address": None,
+                    "where_inside": None,
+                    "latitude": None,
+                    "longitude": None,
+                    "distance_miles": None,
+                    "location_withheld": True,
+                }
+            )
+        items.append(item)
+
+    raw_total = int(rows[0]["total"]) if rows else 0
+    total = max(0, raw_total - dropped)
+    return items, total
 
 
 def to_resource(r) -> Resource:
@@ -273,8 +364,7 @@ async def homeless_resources(
             raise HTTPException(
                 status_code=503, detail="Help listings are unavailable right now."
             ) from exc
-        items = [to_resource(r) for r in rows]
-        total = int(rows[0]["total"]) if rows else 0
+        items, total = _shape_resources(list(rows), is_radius_search=lat is not None)
         span.set_attribute("resources.total", total)
         note = None
         if not items:
@@ -394,14 +484,6 @@ class ShelterStates(BaseModel):
 _MAPPED_SHELTER = """is_shelter IS TRUE AND location_withheld IS NOT TRUE
       AND latitude IS NOT NULL AND longitude IS NOT NULL"""
 
-_SHELTER_STATES_SQL = f"""
-    SELECT state_code, count(*) AS shelters
-    FROM homeless_resource
-    WHERE {_MAPPED_SHELTER}
-    GROUP BY state_code
-    ORDER BY shelters DESC, state_code
-"""
-
 # $1 state (or null). Domestic violence shelters (location_withheld) are never selected: their locations stay private.
 _SHELTER_POINTS_SQL = f"""
     SELECT resource_id, name, latitude, longitude, state_code, city, address, phone, website_url, source, attribution,
@@ -411,6 +493,29 @@ _SHELTER_POINTS_SQL = f"""
       AND ($1::text IS NULL OR state_code = $1::text)
     ORDER BY state_code, name, resource_id
 """
+
+
+def _mapped_rows(rows) -> list:
+    """The shelter rows the site may show, for the points and their counts alike, so the two always agree (#5103).
+
+    The SQL already leaves withheld rows out; this also drops private shelters by name, and any row sharing a
+    normalized (name, city, state_code) with one before a warehouse rebuild (#5272).
+    """
+
+    def private(r) -> bool:
+        return bool(r["location_withheld"]) or is_private_shelter_text(r["name"])
+
+    withheld_keys = {
+        k
+        for r in rows
+        if private(r)
+        if (k := normalize_shelter_key(r["name"], r["city"], r["state_code"])) is not None
+    }
+    return [
+        r
+        for r in rows
+        if not private(r) and normalize_shelter_key(r["name"], r["city"], r["state_code"]) not in withheld_keys
+    ]
 
 
 @router.get("/shelter-points", response_model=ShelterPoints)
@@ -451,9 +556,7 @@ async def shelter_points(
                 attribution=r["attribution"],
                 source_url=r["source_url"],
             )
-            # The SQL already leaves withheld rows out; this guards the response if a row ever slips through.
-            for r in rows
-            if not r["location_withheld"]
+            for r in _mapped_rows(rows)
         ]
         span.set_attribute("shelters.points", len(items))
         return ShelterPoints(state_code=state_code, available=True, total=len(items), items=items)
@@ -469,7 +572,7 @@ async def shelter_states() -> ShelterStates:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_SHELTER_STATES_SQL)
+                rows = await conn.fetch(_SHELTER_POINTS_SQL, None)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("shelter states: relation not published yet ({})", e)
             return ShelterStates()
@@ -477,8 +580,13 @@ async def shelter_states() -> ShelterStates:
             logger.exception("shelter states failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Shelter counts are unavailable right now.") from exc
+        mapped = _mapped_rows(rows)
+        by_state = Counter(r["state_code"] for r in mapped if r["state_code"])
         return ShelterStates(
             available=True,
-            total=sum(int(r["shelters"]) for r in rows),
-            states=[ShelterStateCount(state_code=r["state_code"], shelters=int(r["shelters"])) for r in rows if r["state_code"]],
+            total=len(mapped),
+            states=[
+                ShelterStateCount(state_code=code, shelters=n)
+                for code, n in sorted(by_state.items(), key=lambda kv: (-kv[1], kv[0]))
+            ],
         )

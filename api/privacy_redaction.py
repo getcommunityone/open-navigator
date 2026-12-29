@@ -312,6 +312,11 @@ def redact_payload(
     return payload
 
 
+def current_officials_snapshot() -> OfficialsSnapshot:
+    """Return the currently cached officials snapshot for callers running ``redact_text`` in a worker thread."""
+    return (_cache["by_place"], _cache["by_state"])
+
+
 async def redact_response(
     payload: Any,
     fields: frozenset[str] = TEXT_FIELDS,

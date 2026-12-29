@@ -241,6 +241,10 @@
     'legislative_district_member':         "_s.state_code in {{states}}",
     'place_topic_contact':                 "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
+    'county_health_care_access':            "_s.state_code in {{states}}",
+    'decision_clip':                       "_s.state_code in {{states}}",
+    'decision_clip_topic':
+        "_s.event_decision_id in (select event_decision_id from gold.decision_clip where state_code in {{states}})",
     'public_service_link':                 "_s.state_code in {{states}}",
     'resident_money_program':              "_s.state_code in {{states}}",
     'meeting_participation':               "_s.state_code in {{states}}",
@@ -389,6 +393,8 @@
     'legislative_district', 'legislative_district_member',
     'place_topic_contact',
     'job_resource',
+    'county_health_care_access',
+    'decision_clip', 'decision_clip_topic',
     'public_service_link',
     'resident_money_program',
     'zip_centroid',
@@ -418,6 +424,7 @@
     'organization_meeting_mention',
     'conference', 'conference_topic_link', 'alpr_local_group', 'place_photo',
     'company_grant', 'patient_assistance_grant',
+    'organization_profile',
     'business', 'business_mention',
     'person_government_term',
     'data_center_meeting_lean',
@@ -447,6 +454,7 @@
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',
     'survey_measure', 'survey_area_estimate', 'survey_zcta_estimate',
+    'research_work', 'research_author', 'research_work_author', 'research_work_use',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker', 'body_member_speaking',
     'trending_term', 'trending_term_evidence',
@@ -755,6 +763,9 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
     'event_decision': [
         'create index if not exists event_decision_state_code_idx on public.event_decision (state_code)',
         'create index if not exists event_decision_search_tsv_idx on public.event_decision using gin (search_tsv)'
+    ],
+    'organization_profile': [
+        'create unique index if not exists organization_profile_pkey on public.organization_profile (master_org_id)'
     ],
     'mdm_organization': [
         'create unique index if not exists mdm_organization_pkey on public.mdm_organization (master_org_id)',

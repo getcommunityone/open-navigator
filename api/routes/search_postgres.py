@@ -17,7 +17,7 @@ import re
 from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
-from api.database import create_serving_pool
+from api.database import asyncpg_user_transaction, create_serving_pool  # noqa: F401
 
 
 def _internal_meeting_url(video_id: Optional[str], video_url: Optional[str] = None) -> str:
@@ -478,8 +478,14 @@ async def resolve_county_crosswalk(
 
 
 async def resolve_county_city_names(county_fips: Optional[str]) -> list[str]:
-    """Return just the city/town names for a county_fips (see resolve_county_crosswalk)."""
-    names, _ = await resolve_county_crosswalk(county_fips)
+    """The government names a county scope holds: its city/town names and the county's own (see resolve_county_crosswalk).
+
+    The county's own name is what keeps its commission's meetings and decisions in "all of <County>" (#5385). Empty for
+    an unresolvable county.
+    """
+    names, county_name = await resolve_county_crosswalk(county_fips)
+    if names and county_name and county_name not in names:
+        return [*names, county_name]
     return names
 
 

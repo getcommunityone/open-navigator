@@ -158,6 +158,17 @@ run on the local warehouse; step 5, and the Azure side of step 3, are the owner'
    route depends on either without `require_admin`.
 4. **Row-level security, migration 128** ([#4172](https://github.com/getcommunityone/open-navigator/issues/4172)): the policies and `SET LOCAL app.user_id`, with tests on a throwaway Postgres
    (the `db` test marker) that a reader can't read another reader's rows and that a missing id reads nothing.
+   **Done in #4172:** `packages/hosting/scripts/neon/migrations/128_row_level_security_own_rows.sql` enables RLS
+   idempotently on the `public` account/settings tables (`user`, `social_follows` on `follower_id`, `user_locations`,
+   `user_lens_prefs`, `user_signal_prefs`, `proximity_alerts`, `user_email_pref`, `user_phone`,
+   `email_unsubscribe_event`, `user_neighborhood`), the user-owned `ops` request tables (`speaker_claim`,
+   `person_claim`, `community_site_claim`, and `person_profile_edit` via `ops.person_claim`), and the anonymous
+   insert-only `ops` request tables (`contact_submission`, `obituary_removal_request`). All per-user policies parse
+   `NULLIF(current_setting('app.user_id', true), '')::int` so unset or empty values fail closed with 0 rows.
+   `api/database.py` provides `set_rls_user_id` (plus a SQLAlchemy `after_begin` hook so `app.user_id` survives commits
+   inside a request and clears on session close) and `asyncpg_user_transaction` (re-exported in
+   `api/routes/search_postgres.py`). `api/auth.py` calls `set_rls_user_id` before querying `user`. Verified by
+   `tests/db/test_rls_migration_128_4172.py`. Not applied to Neon: that is step 5, the owner's.
 5. **Neon and production rollout, owner** ([#4173](https://github.com/getcommunityone/open-navigator/issues/4173)): create the logins, store their URLs as secrets, run 126 to 128 on Neon dev,
    then production, then switch the API's env. Rollback: point both URLs back at the previous login.
 

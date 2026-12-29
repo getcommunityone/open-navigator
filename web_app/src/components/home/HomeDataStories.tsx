@@ -48,6 +48,7 @@ import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
 import HomeWorkforceFunders from './HomeWorkforceFunders'
+import HomeBusinessPrograms from './HomeBusinessPrograms'
 import { storyHref } from '../../utils/storyPath'
 
 
@@ -499,6 +500,9 @@ function HomeDataStoriesInner({ stateCode, city = null, onPlaceApply }: Props) {
           <HomeWorkforceFunders stateCode={stateCode} stateName={stateName} />
         )}
         {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && <HomeNonprofitGrants />}
+        {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && (
+          <HomeBusinessPrograms stateCode={stateCode} stateName={stateName} />
+        )}
       </div>
     </section>
   )

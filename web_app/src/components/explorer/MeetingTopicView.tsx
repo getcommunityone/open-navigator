@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
+import { fetchTopicCaptionFacts, fetchTopicPlaces, fetchTopicStates } from '../../api/topics'
 import { fetchQuestionReadings, type ReadQuote } from '../../api/questionReadings'
-import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO } from '../../lib/dotMatrix'
+import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, albersPoint, featAt, toFeats } from '../../lib/dotMatrix'
+import { recordedCountyShares } from '../home/shapeMeasure'
 import CensusDrilldownStage, { type StageHoverInfo } from '../CensusDrilldownStage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import QuoteCard from '../stance/QuoteCard'
@@ -13,6 +14,7 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import { colorFromT } from '../../utils/censusMapTransforms'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import { countyStatus } from '../../utils/countyStatus'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
 import type { MeetingTopic } from '../../utils/meetingTopics'
@@ -68,12 +70,25 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   )
   const meta = MEASURES[measure]
   const place = mapState ? STATE_CODE_TO_NAME[mapState] ?? mapState : 'United States'
-  // "Came up" needs each place's recorded meetings, which we hold by state only.
-  const noShare = measure === 'came_up' && Boolean(mapState)
+  // A county's "came up" share is the one the home map shows: its governments' topic and recorded meetings (#5103).
+  const places = useQuery({
+    queryKey: ['topic-story', data?.topic_id, 'places', mapState, 'public', ''],
+    queryFn: () => fetchTopicPlaces(data!.topic_id as number, mapState!),
+    enabled: Boolean(mapState) && data?.topic_id != null,
+    staleTime: stale,
+    retry: 1,
+  })
+  const countyShares = useMemo(() => {
+    if (!mapState || !countiesTopo.data) return null
+    const fips = CODE_TO_FIPS[mapState]
+    const feats = toFeats(countiesTopo.data, 'counties').filter((f) => fips && f.id.startsWith(fips))
+    return recordedCountyShares(places.data?.recorded_places, new Set(feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, feats)?.id ?? null)
+  }, [mapState, countiesTopo.data, places.data])
 
   /** The shares, keyed by the map's ids: state FIPS nationally, county GEOID in a state. */
-  const { shares, names, quotes } = useMemo(() => {
+  const { shares, cameUpShares, names, quotes } = useMemo(() => {
     const shares: Record<string, Share | null> = {}
+    const cameUpShares: Record<string, Share | null> = {}
     const names: Record<string, string> = {}
     const quotes: Record<string, ReadQuote[]> = {}
     for (const a of data?.areas ?? []) {
@@ -83,29 +98,43 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
       quotes[id] = a.quotes ?? []
       shares[id] = measure === 'came_up' ? null : readShare(a, measure)
     }
-    if (measure === 'came_up' && !mapState) {
+    if (!mapState) {
       for (const s of states.data?.states ?? []) {
         const id = CODE_TO_FIPS[s.state_code]
         if (!id) continue
-        names[id] = s.state ?? s.state_code
-        shares[id] = cameUpShare(s.meetings, s.recorded_meetings)
+        if (!names[id]) names[id] = s.state ?? s.state_code
+        cameUpShares[id] = cameUpShare(s.meetings, s.recorded_meetings)
+        if (measure === 'came_up') shares[id] = cameUpShares[id]
+      }
+    } else {
+      for (const [id, a] of countyShares ?? []) {
+        if (measure === 'came_up' || !names[id]) {
+          names[id] = countyNames[id] ? `${countyNames[id]} County` : (names[id] ?? 'one county')
+        }
+        cameUpShares[id] = a.case === 'share' && a.share != null && a.recorded != null ? { value: a.share * 100, n: a.topic, of: a.recorded } : null
+        if (measure === 'came_up') shares[id] = cameUpShares[id]
       }
     }
-    return { shares, names, quotes }
-  }, [data, states.data, measure, mapState, countyNames])
+    return { shares, cameUpShares, names, quotes }
+  }, [data, states.data, measure, mapState, countyNames, countyShares])
 
+  const isSide = measure === 'for' || measure === 'against' || measure === 'both'
   const values = Object.values(shares).flatMap((s) => (s ? [s.value] : []))
-  const extent = values.length ? { min: Math.min(...values), max: Math.max(...values) } : NO_EXTENT
+  // When no public speaker took the selected side in any qualifying area, shade by came-up share instead of a flat 0% map (#5383).
+  const zeroSides = isSide && values.length > 0 && values.every((v) => v === 0)
+  const mapShares = zeroSides ? cameUpShares : shares
+  const mapValues = Object.values(mapShares).flatMap((s) => (s ? [s.value] : []))
+  const mapExtent = mapValues.length ? { min: Math.min(...mapValues), max: Math.max(...mapValues) } : NO_EXTENT
   // A single comparable value still needs a range to be coloured.
-  const range = extent.max > extent.min ? extent : { min: 0, max: extent.max || 1 }
-  const display = Object.fromEntries(Object.entries(shares).map(([id, s]) => [id, s?.value ?? null]))
+  const range = mapExtent.max > mapExtent.min ? mapExtent : { min: 0, max: mapExtent.max || 1 }
+  const display = Object.fromEntries(Object.entries(mapShares).map(([id, s]) => [id, s?.value ?? null]))
   const top = Object.entries(shares)
     .flatMap(([id, s]) => (s ? [{ id, ...s }] : []))
     .sort((a, b) => b.value - a.value)[0]
 
   const tied = top ? values.filter((v) => v === top.value).length : 0
-  const title = noShare
-    ? 'Counties can\'t be compared on "came up" yet. Pick a public comment or vote figure.'
+  const title = zeroSides
+    ? `${meta.label}: no public speaker took that side in the meetings read`
     : !top
       ? `${meta.label}: ${topic.label.toLowerCase()} in ${place}`
       : tied > 1
@@ -113,15 +142,16 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         : `${meta.label}: highest in ${names[top.id]}, ${pct(top.value)} of ${meta.of}`
   // A question narrows only the public comment figures; "came up" and votes cover the whole topic.
   const asked = measure === 'for' || measure === 'against' || measure === 'both' || measure === 'none' ? data?.question_label : null
+  const shadeMeta = zeroSides ? MEASURES.came_up : meta
   const legend: LegendItem[] = [
     {
       key: 'ramp',
-      label: values.length ? `${pct(extent.min)} to ${pct(extent.max)} of ${meta.of}` : `Share of ${meta.of}`,
+      label: mapValues.length ? `${pct(mapExtent.min)} to ${pct(mapExtent.max)} of ${shadeMeta.of}` : `Share of ${shadeMeta.of}`,
       color: colorFromT(0.5),
       shape: 'ramp',
       ramp: [0, 0.25, 0.5, 0.75, 1].map((t) => colorFromT(t)),
     },
-    { key: 'none', label: `Too little on record (needs ${meta.needs})`, color: colorFromT(null) },
+    { key: 'none', label: `Too little on record (needs ${shadeMeta.needs})`, color: colorFromT(null) },
   ]
 
   const hovered = hover ? shares[hover.id] : null
@@ -134,7 +164,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   // The panel reads for the state or county pointed at, else for the map's own scope.
   const pointedArea = hover ? data?.areas?.find((a) => (mapState ? a.area_id : CODE_TO_FIPS[a.area_id]) === hover.id) : undefined
   const scopeState = hoverState ?? mapState
-  const cameUp = !hover ? facts.data?.meetings : mapState ? null : states.data?.states.find((s) => s.state_code === hoverState)?.meetings
+  const cameUp = !hover ? facts.data?.meetings : mapState ? (countyShares?.get(hover.id)?.topic ?? null) : states.data?.states.find((s) => s.state_code === hoverState)?.meetings
   const rank = hovered ? Object.values(shares).filter((s) => s && s.value > hovered.value).length + 1 : null
 
   const set = (m: MeasureId) =>
@@ -149,16 +179,17 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
 
   const level = mapState ? 'state' : 'nation'
   const areas = Object.keys(shares).length
-  const needsStates = measure === 'came_up' && !mapState
+  const needsStates = (measure === 'came_up' || zeroSides) && !mapState
+  const needsPlaces = (measure === 'came_up' || zeroSides) && Boolean(mapState)
   const map =
-    reads.isError || statesTopo.isError || (needsStates && states.isError) ? (
+    reads.isError || statesTopo.isError || (needsStates && states.isError) || (needsPlaces && places.isError) ? (
       <LoadError what="the map" />
-    ) : reads.isPending || statesTopo.isPending || (needsStates && states.isPending) ? (
+    ) : reads.isPending || statesTopo.isPending || (needsStates && states.isPending) || (needsPlaces && (places.isPending || countiesTopo.isPending)) ? (
       <p className="p-4 text-sm">
         <InlineSkeleton width="30ch" />
       </p>
     ) : (
-      <ChartFrame title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+      <ChartFrame title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}${zeroSides ? ', shaded by came up' : ''}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
         <CensusDrilldownStage
           view={mapState ? 'state' : 'nation'}
           statesTopo={statesTopo.data ?? null}
@@ -190,7 +221,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
     <ExplorerMapLayout
       map={map}
       level={level}
-      status={mapState ? `${place} · ${areas} counties with meetings read` : `${areas} states · click any to drill in`}
+      status={mapState ? countyStatus(place, areas, measure) : `${areas} states · click any to drill in`}
       onReset={() => {
         setHover(null)
         drill.open(null)
@@ -218,9 +249,11 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
                   <>
                     <div className="mt-1 flex items-start justify-between gap-2">
                       <span className="text-3xl font-bold tabular-nums text-slate-900">{pct(hovered.value)}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                        #{rank} of {values.length}
-                      </span>
+                      {!zeroSides ? (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                          #{rank} of {values.length}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="text-sm font-semibold text-slate-700">{meta.label}</p>
                     <p className="text-xs text-slate-500">

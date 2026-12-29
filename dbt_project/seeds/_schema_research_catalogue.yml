@@ -1,0 +1,103 @@
+version: 2
+
+# #4762: the academic research CommunityOne uses or cites, for the /research page. Every title, author list, year,
+# venue and DOI was checked on 2026-12-19 against Crossref, DataCite, OpenAlex or the publisher's own page; a work we
+# couldn't confirm is left out. Authors' ORCID iDs stay empty until the author verifies (see
+# web_docs/docs/development/research-and-partners.md); we store only an author's published name.
+seeds:
+  - name: research_work_seed
+    config:
+      column_types:
+        research_work_id: text
+        title: text
+        work_type: text
+        year: integer
+        venue: text
+        doi: text
+        url: text
+        license: text
+    description: "One row per paper, dataset, codebook or research group we use or cite (#4762)."
+    columns:
+      - name: research_work_id
+        tests: [not_null, unique]
+      - name: title
+        tests: [not_null]
+      - name: work_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['paper', 'dataset', 'codebook', 'research_group']
+      - name: url
+        tests: [not_null]
+
+  - name: research_author_seed
+    config:
+      column_types:
+        research_author_id: text
+        display_name: text
+        orcid: text
+    description: "One row per author or founder of a work in research_work_seed, by published name (#4762)."
+    columns:
+      - name: research_author_id
+        tests: [not_null, unique]
+      - name: display_name
+        tests: [not_null]
+
+  - name: research_work_author_seed
+    config:
+      column_types:
+        research_work_id: text
+        research_author_id: text
+        author_order: integer
+        author_role: text
+    description: "One row per author on a work, in the order the work lists them (#4762)."
+    columns:
+      - name: research_work_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('research_work_seed')
+              field: research_work_id
+      - name: research_author_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('research_author_seed')
+              field: research_author_id
+      - name: author_role
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['author', 'founder']
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [research_work_id, research_author_id]
+
+  - name: research_work_use_seed
+    config:
+      column_types:
+        research_work_use_id: text
+        research_work_id: text
+        use_kind: text
+        how_we_use: text
+        used_on_path: text
+    description: >
+      One row per way we use a work (#4762): data we load, a method we follow, or a work we cite. used_on_path is a
+      public site route where the use shows, or empty when no page shows it; tests/test_research_catalogue_4762.py
+      checks each path is a route in web_app/src/data/seo/routes.json and every work has a use.
+    columns:
+      - name: research_work_use_id
+        tests: [not_null, unique]
+      - name: research_work_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('research_work_seed')
+              field: research_work_id
+      - name: use_kind
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['data', 'method', 'cited']
+      - name: how_we_use
+        tests: [not_null]

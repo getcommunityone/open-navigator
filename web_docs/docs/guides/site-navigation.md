@@ -12,19 +12,21 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 
 ## Links
 
-| Link | Goes to | Lit on |
+| Link | Scrolls home to | Lit on |
 | --- | --- | --- |
-| Your Town | `/your-town` | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
-| Data Stories | `/stories` | `/stories*`, `/challenge*` |
-| Search | `/search` | `/search` |
+| Your Town (the town's name once known) | `/#town` | home's town section, `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| National | `/#national` | home's Data Stories tiles, `/stories*`, `/challenge*` |
+| How it works | `/#how-it-works` | home's section, `/how-it-works*` |
+| Search | `/#search` | home's section, `/search` |
 
-- Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)). Why:
-  [Top navigation decision](../development/top-navigation-decision.md).
-- **How it works**, **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the
-  anchor keeps its old id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics**
-  (`/browse-topics`) and **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
-- Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
-  (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
+- Home is one page ([#5385](https://github.com/getcommunityone/open-navigator/issues/5385)). Why:
+  [Top navigation decision](../development/top-navigation-decision.md). Home opens on "What is your local
+  government deciding?", one search box and the town's weekly email (#5484).
+- The pages `/your-town`, `/stories`, `/search` and `/how-it-works` still exist and are linked from the footer.
+- **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
+  id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
+  **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
+- `/#town`, `/#national`, `/#how-it-works`, `/#impact`, `/#search` and `/#places` are all on home.
 - **Explore community data** (the Data explorer) lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
@@ -64,25 +66,12 @@ says a person should check them.
 
 ## Place control
 
-The place control sits in the header at every width: beside the brand on desktop and phones, and on its own row on tablets (640–1023px; see below). On a page whose data follows
-`?state=&city=`, it names that page's **actual scope**
-([#1205](https://github.com/getcommunityone/open-navigator/issues/1205), CLAUDE.md scope label rule). The scope-aware
-pages are `/stories*`, `/search`, `/jurisdictions`, `/browse-topics`, `/browse-causes`, `/decisions-map`,
-`/policy-questions`, `/data-centers` and `/advocacy-topics` (`SCOPED_ROUTE_PREFIXES`).
-
-| Page state | Control |
-| --- | --- |
-| `?state=&city=` in the URL | `📍 Tuscaloosa, AL ▾`, which opens the picker |
-| No place in the URL, a town saved | `📍 National · Use Tuscaloosa, AL ▾`. **Use** applies the saved town in one click, and ▾ opens the picker |
-| No place in the URL, no town saved | `📍 National · Find your town ▾` |
-
-**Use** goes through `usePlacePick`. It writes `?state=&city=`, and the page remounts on the new address, so the label,
-the URL and the page's data change together.
-
-On home, which has its own City / State / National level picker, and on pages that don't read `?state=` (settings,
-profile, jurisdiction pages and so on), the control names the reader's town instead: the URL place, else the saved
-location, else **Find your town**. Nothing is hard-coded. The rule is one pure function, `headerPlaceState(pathname,
-search, saved)` in `web_app/src/utils/headerPlace.ts`, tested in `headerPlace.test.ts`.
+The header's **Your Town** item names the town the address carries, the town a town page is about, or the saved town
+(`HeaderPlaceScope.tsx` and `PlaceScopeToggle.tsx`, #5385). The name scrolls to the town on home; **▾** opens the picker.
+On another town's page the name is that page's town, and the link opens home for it (`/?state=…&city=…#town`), not the
+saved one. A county reader's home search is held by county (`county_fips`): the county government and its towns.
+With no town known it reads **Your Town**. **National** sits beside it and scrolls to the Data Stories tiles; it doesn't
+change the page's place.
 
 The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), the same dialog as the home page's
 **Find your town** button. The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`). (Home's first-visit box is `FindMyTown`, below.) It closes on
@@ -130,8 +119,11 @@ back to page 1.
 
 ## Home's "Find your town" box
 
-A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
-rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
+Since 28 December 2026 ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)) home has one box, the
+search box in the band at the top, and it takes a ZIP: a ZIP typed there is looked up by the rules below, and other words
+are searched. The box that asks only for a ZIP (`web_app/src/components/home/FindMyTown.tsx`, rules in
+`web_app/src/utils/findMyTown.ts`) is on **Your Town** and on the not-found page. "Don't know your ZIP? Search by city or
+county" turns that one into a name box. Both use the same lookup (`useTownFinder`).
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
   The town is all we need. The town picker, Settings and the tax steps follow the same rule. A typed "123 Main St" is not
@@ -144,8 +136,8 @@ rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by cit
   and the county. When no city is known, it says so and asks for the city's name.
 - A state alone opens the list of that state's places.
 
-A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
-same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
+A reader with a saved town sees that town's name on the weekly email button in the band, and a **Your place** card with
+its links. National, a whole state, or a drilled map never count as a town.
 
 ## What's near my home
 
@@ -174,51 +166,154 @@ going on near my home?". Each town's front page links to it. The reader presses 
 
 ## Our Town Weekly on home
 
-When home knows the reader's town and that town has a weekly edition, the town block ends with the weekly email's sign-up
-([#4278](https://github.com/getcommunityone/open-navigator/issues/4278)): one email field and one button, or the one-press
-follow for a signed-in reader. A town with no edition, a whole state, National and a first visit don't show it. Code:
-`HomeWeekly` in `web_app/src/components/home/HomeYourTown.tsx`, using the same `NewsletterSignup` as the town page.
+The weekly email is a button in the band at the top of home
+([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)).
 
-## Phone header place selector
+- With no town chosen it reads **Get your town's weekly email** and opens the town picker. It never asks for an email
+  address before a town is known.
+  Beside it, **See a sample: [place]** opens one real edition, so a reader can see what the email is before choosing a
+  town ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). The link names the place it is from.
+  It isn't shown when we have no edition to open.
+- With a town it reads **Get [town]'s weekly email** and is the same `NewsletterSignup` as the town page: no email field
+  until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line. **See this
+  week's edition** opens the town's latest edition.
+- A whole state and National show the first button. A town we hold no record of shows none.
 
-Below 640px the place selector sits in the header row beside the C1 mark; from 640 to 1023px it takes its own row under the brand, links and account controls, on every page
-([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); first asked in [#1301](https://github.com/getcommunityone/open-navigator/issues/1301); owner, 27 Nov 2026: *"the location
-selector should always be in the header on mobile … the simple pin + ZIP version … a way to quickly toggle national"*).
-On a phone narrower than 520px the "CommunityOne Navigator" name is hidden; the C1 mark stays.
+Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
+`/near-home`.)
 
-| State | Selector |
-| --- | --- |
-| No town saved or in the URL | `📍 [ZIP] Go`: a 5-digit field (numeric keyboard). The ZIP resolves through the same `resolveZipToChoices` as the picker; a ZIP that spans places lists its real choices; an unknown ZIP says so |
-| A town, scope-aware page | `[📍 Tuscaloosa, AL \| National]`. The pressed side is the page's scope: the town writes `?state=&city=`, National clears them |
-| A town, Home | The same toggle. National sets `?scope=national` (#1285), and the town side removes it |
-| A town, a page with no place scope | `📍 Tuscaloosa, AL` only (nothing to toggle) |
+## What people say at meetings, on home
 
-One tap switches sides and the saved town is kept, so going back needs no retyping. Going to National remembers the place just left for the rest of the visit (not saved), so a deep link like `/search?state=GA` with no saved town still has a one-tap way back, and the way back is the place the page had, not a different saved town. Tapping the pressed town side opens
-the ZIP field to change it (✕ keeps the current place). The toggle replaces #1285's phone-bar "× National"; desktop keeps
-"× National" beside its place control. The rules are `phonePlaceState()` and `searchForScope()` in
-`web_app/src/utils/headerPlace.ts` (tested in `headerPlacePhone.test.ts`). The component is
-`web_app/src/components/HeaderPlaceScope.tsx` (wrapping `PlaceScopeToggle.tsx`). Check it in a browser with `node web_app/e2e/phone-place-header.check.mjs`.
+Under the band at the top, Home shows a few things public speakers said at public meetings, in their own words
+([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)).
+
+- Each card shows the topic, which side the speaker took (for example "Wants the cameras" or "Against the cameras"),
+  the quote, the place and the date. It says "A public speaker". The speaker is never named.
+- **Hear it at m:ss** opens our page for that meeting, at that moment in the recording.
+- For each topic there is one speaker for and one against, so the row never shows one side alone.
+- The quotes come from meetings across the country, not only the reader's town, and the row says so.
+- An AI sorted the quotes by side, and captions can mishear. The recording is the record.
+- **Watch Reels (N) →**, beside the heading, opens **Reels**. N is the number of clips we have
+  ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
+
+## Meeting clips on home
+
+Home links to short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487),
+[#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
+
+- **Watch Reels (N) →** in the heading of **What people say at meetings** opens **Reels**, on every screen size. It
+  is part of that row, so it shows when the row does: not while the quotes load, and not when we have no quotes to show.
+- On a wide screen (from 1200 px) there is also a card in the right column, with three clips. A clip opens **Reels** at
+  that clip, and **See all (N)** opens Reels.
+- N is the number of clips we have. The link and the card always show the same number.
+- The clips come from meetings across the country, not only the reader's town, and the card says so.
+- A phone no longer shows a row of clips on Home: the list of decisions starts sooner. Reels is one tap away, in the
+  bar at the bottom of the screen.
+
+## Saved decisions, from the header
+
+A reader can save a decision from a card on Home, from a reel or from a list of decisions. **Saved**, the bookmark
+beside the account button at the top, opens the list ([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)).
+
+- On Home it is there on every screen, phone included. On other pages it is there on a wide screen (1024 px and up);
+  on a narrower one the search box takes that room, and **Saved decisions** is in the account menu.
+- The list is kept on the device. No account is needed, and nothing about it is sent to us.
+
+## Maps opens the map
+
+**Maps**, at the top of every page and in the bar at the bottom of a phone, opens the map itself
+([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
+
+- A switch over the map names its two kinds: **Local government** (what came up in public meetings, and the camera
+  locations) and **Community data** (Census measures such as income and rent). The button for the kind on screen is
+  filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
+- On a computer, the list beside the map holds both kinds. Pick one to draw it. On a phone or tablet, the meeting
+  topics open from "Meeting topics and camera locations" under **Local government**, and the Census measures from
+  the list under **Community data**.
+- Pick a state on the map to open it.
+- **Data stories**, in the row of tabs over the map, opens the page of story cards and the other national maps.
+- Back returns you to the page you came from.
+
+## The feed's filters on a phone
+
+On a phone the buttons over Home's list of decisions (For you, Latest meetings, Disputed decisions, Minutes compared
+with our video summary) are one line. Swipe the line sideways to reach the rest
+([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)).
+
+## Our mission, at the top of every page
+
+The strip at the top of every page reads "A nonprofit, nonpartisan navigator for your local government." and ends with
+an **Our mission** link ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)). The link opens the
+About page at what we aim to do, the same place as **Our mission** in the footer.
+
+## Back returns you to your place
+
+Press Back, and you are where you were on the page you left, not at its top (#5496). Open the fourth card in Home's feed,
+read the meeting, press Back, and the fourth card is in front of you again. Forward works the same way, and so does a
+reload.
+
+- **A link opens a page at its start.** A change within a page (a feed pill, a filter) leaves you where you are.
+- **"Show more" is remembered for that visit.** If you loaded 30 cards on Home, Back or a reload shows 30, so the card
+  you opened is still there. A new visit to Home starts with the first 10.
+- **Search results too.** Open a result from the search on Home, press Back, and you are at that result, not at the top
+  of the search.
+- **The page lets go as soon as you move.** A page that is still loading is too short to scroll back to your place, so
+  the app waits for it, for up to 6 seconds. If you scroll, touch, click, press a key or drag the scrollbar first, it
+  stops and leaves you where you put yourself. A page that never grows long enough is left at the top, or at the
+  section its address names.
+- **A data story places itself** on its own screen and is left alone. A link to a section of a page (an address ending
+  in `#search`, say) goes to that section.
+
+How it works: `web_app/src/components/ScrollToTop.tsx` is mounted once and hands each change of address to
+`scrollKeeper` (`web_app/src/utils/scrollMemory.ts`), which decides with `scrollPlan`. `history.scrollRestoration` is
+`manual`, because the browser's own attempt ran while the page was still short: a reader who left Home 3,480 pixels down
+came back to it 283 pixels down, on a phone-sized screen.
+
+What is kept, and where: for each history entry, how far down the reader was (`c1:scroll`, the newest 50) and the
+feed's count (`c1:entry-state`, through `useEntryState` in `web_app/src/hooks/useEntryState.ts`). Both are in the
+browser tab's `sessionStorage`, gone when the tab closes, and never sent to the server. An entry is named by the
+router's key and the page's path only. The rest of the address is never stored: it can hold a sign-in token or the
+reader's search words.
 
 ## Phone layout (no menu)
 
 There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
-used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
+used to be and make sure the local national toggle display on mobile"*). Everything stays in the header and, on a
+phone, a bar at the bottom. The menu is **Home, Reels, Your Town, Maps** at every width (final design of 27 December
+2026, [top navigation decision](../development/top-navigation-decision.md)). This section was checked in a local
+browser at 390, 700 and 1440 px on 28 December 2026
+([#5501](https://github.com/getcommunityone/open-navigator/issues/5501)).
 
-- **Phones (below 640px):** one row at the top: the C1 mark, the State/National toggle, and the profile button on the right.
-  **Home, Your Town, Data Stories and Search** are in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138), and the
-  three links are also at the top of the profile menu. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
-  screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
+From the top of the page, at every width:
+
+1. **The tag line strip**, with the **Our mission** link (#5498). On a phone the tag line takes two lines.
+2. **The top row:** the C1 mark, the search box, and the account button.
+   - Home's search box is in the band below the header (#5484), so Home's top row has the site's name beside the mark
+     and no search box.
+   - **Saved** (#5500) is beside the account button on Home at every width, and on other pages from 1024 px.
+   - The account button is a person icon below 640 px and reads "Register/Login" from 640 px.
+3. **The location button** ("Choose your town", or the reader's place).
+
+Where the menu is:
+
+- **Below 768 px:** a bar fixed to the bottom of the screen (`PhoneNav.tsx`, #4138, #5385). Its height is
+  `--phone-nav-height` on `<html>` (`0px` on wider screens): anything else pinned to the bottom sits above it with
+  `bottom: var(--phone-nav-height)`. The location button has its own row under the top row. A story hides the bar,
   because it has its own.
-- **Tablets (640–1023px):** the top row has the brand, the three links and the account control on
-  the right. The place toggle takes a second row under it.
-- **Desktop (1024px and up):** a single row: brand, place toggle, links, account.
-- The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
-  meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
+- **From 768 px:** the same four are tabs in a second row of the header, with the location button at the right end of
+  that row.
+
+Also:
+
+- The header publishes its real height as `--site-header-h` on `<html>`. In-page jumps use it for
+  `scroll-margin-top`, so a section lands just under the header whatever its height. Measured: 133 to 137 px on a
+  390 px phone, 115 to 120 px at 700 px, 117 to 122 px at 1440 px (Home is the shorter of each pair: it has no search
+  box).
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
 
-Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
+Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px).
 
 ## Sign-in recovery
 
