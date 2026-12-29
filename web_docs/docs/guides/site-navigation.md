@@ -274,18 +274,37 @@ reader's search words.
 
 There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
-used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
+used to be and make sure the local national toggle display on mobile"*). Everything stays in the header and, on a
+phone, a bar at the bottom. The menu is **Home, Reels, Your Town, Maps** at every width (final design of 27 December
+2026, [top navigation decision](../development/top-navigation-decision.md)). This section was checked in a local
+browser at 390, 700 and 1440 px on 28 December 2026
+([#5501](https://github.com/getcommunityone/open-navigator/issues/5501)).
 
-- **Phones (below 640px):** one row at the top: the C1 mark, the State/National toggle, and the profile button on the right.
-  **Your Town, National, How it works and Search** are in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138, #5385),
-  and the same four are at the top of the profile menu. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
-  screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
+From the top of the page, at every width:
+
+1. **The tag line strip**, with the **Our mission** link (#5498). On a phone the tag line takes two lines.
+2. **The top row:** the C1 mark, the search box, and the account button.
+   - Home's search box is in the band below the header (#5484), so Home's top row has the site's name beside the mark
+     and no search box.
+   - **Saved** (#5500) is beside the account button on Home at every width, and on other pages from 1024 px.
+   - The account button is a person icon below 640 px and reads "Register/Login" from 640 px.
+3. **The location button** ("Choose your town", or the reader's place).
+
+Where the menu is:
+
+- **Below 768 px:** a bar fixed to the bottom of the screen (`PhoneNav.tsx`, #4138, #5385). Its height is
+  `--phone-nav-height` on `<html>` (`0px` on wider screens): anything else pinned to the bottom sits above it with
+  `bottom: var(--phone-nav-height)`. The location button has its own row under the top row. A story hides the bar,
   because it has its own.
-- **Tablets (640–1023px):** the top row has the brand, How it works, Search and the account control on
-  the right. Your Town and National take a second row under it.
-- **Desktop (1024px and up):** a single row: brand, Your Town and National, How it works and Search, account.
-- The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (its
-  sections) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
+- **From 768 px:** the same four are tabs in a second row of the header, with the location button at the right end of
+  that row.
+
+Also:
+
+- The header publishes its real height as `--site-header-h` on `<html>`. In-page jumps use it for
+  `scroll-margin-top`, so a section lands just under the header whatever its height. Measured: 133 to 137 px on a
+  390 px phone, 115 to 120 px at 700 px, 117 to 122 px at 1440 px (Home is the shorter of each pair: it has no search
+  box).
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
 
