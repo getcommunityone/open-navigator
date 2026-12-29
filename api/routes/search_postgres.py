@@ -3901,6 +3901,19 @@ TOPIC_HAS_DECISION_SQL = (
 )
 
 
+def passage_around(text: str, query: Optional[str], length: int = 200) -> str:
+    """A long text cut to ``length`` characters round the first word typed, so the reader sees why it matched (#5568)."""
+    if len(text) <= length:
+        return text
+    words = [w for w in re.findall(r"[^\W_]+", (query or "").lower()) if w not in _NAME_STOP_WORDS]
+    found = re.search(r"\b(?:" + "|".join(map(re.escape, words)) + ")", text, re.IGNORECASE) if words else None
+    if not found or found.end() <= length - 3:
+        return text[:length - 3] + "..."
+    start = text.rfind(" ", 0, max(1, found.start() - length // 3)) + 1
+    end = start + length - 6
+    return "..." + text[start:end] + ("..." if end < len(text) else "")
+
+
 def topic_page_url(event_topic_id: str, event_meeting_id: Optional[int], has_decision: bool) -> Optional[str]:
     """The page a meeting topic opens: its decision, else its meeting. A topic has no page of its own (#4282)."""
     if has_decision:
@@ -4801,10 +4814,8 @@ async def search_grants_pg(
                     p for p in (amount_str, grantor_location) if p
                 )
 
-                # Description: amount + purpose (truncated if long).
-                purpose = row['purpose'] or ''
-                if len(purpose) > 200:
-                    purpose = purpose[:197] + "..."
+                # Description: amount + purpose (the part that matched, if long).
+                purpose = passage_around(row['purpose'] or '', query)
                 description = " • ".join(
                     p for p in (amount_str, purpose) if p
                 ) or 'Nonprofit grant'

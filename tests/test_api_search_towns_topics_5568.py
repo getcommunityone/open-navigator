@@ -129,6 +129,14 @@ def test_a_name_is_compared_in_plain_letters(typed: str, listed: str) -> None:
     assert sp._NAME_FROM.replace("'", "''") in sql and all(f"' {s} ', ' {t} '" in sql for s, t in sp._SHORT_FORMS.items())
 
 
+def test_a_long_grant_purpose_is_cut_round_the_words_that_matched() -> None:
+    purpose = "A first part about something else. " * 12 + "Water used by data centers. " + "A last part. " * 20
+    cut = sp.passage_around(purpose, "data centers")
+    assert "data centers" in cut and len(cut) <= 203 and cut.startswith("...") and cut.endswith("...")
+    assert sp.passage_around(purpose, "nothing here").startswith("A first part")
+    assert sp.passage_around("Short.", "data") == "Short."
+
+
 def test_a_zip_replaces_the_words_and_keeps_its_order() -> None:
     (place,), params = sp._jurisdiction_branches("35401", *NO_FILTERS, place_ids=["town_1", "county_1"])
     assert params[0] == ["town_1", "county_1"]
