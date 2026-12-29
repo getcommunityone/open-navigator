@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   accountTownBody,
+  afterPick,
+  forgetTownAsked,
   hasAccountTown,
   isPlace,
+  keepsWithAccount,
+  markTownAsked,
   placeFromAccount,
   saveAccountTown,
   TOWN_ASKED_KEY,
+  townAsked,
   townLabel,
   townStep,
 } from './accountTown'
@@ -138,6 +143,90 @@ describe('saving the town to the account (#5514)', () => {
   })
 })
 
+describe('which picks become the account’s town (#5514)', () => {
+  it('keeps a town looked up in the picker', () => {
+    expect(keepsWithAccount('lookup', false)).toBe(true)
+    expect(keepsWithAccount('lookup', true)).toBe(true)
+  })
+
+  it('leaves the account alone when a saved place is opened from the plain picker', () => {
+    expect(keepsWithAccount('saved', false)).toBe(false)
+  })
+
+  it('keeps any pick that answers the welcome, a saved place included', () => {
+    expect(keepsWithAccount('saved', true)).toBe(true)
+  })
+})
+
+describe('after a pick or Keep (#5514)', () => {
+  /** A browser store that holds what it is given. */
+  const store = () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    })
+    return kept
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('closes when the account kept the town', async () => {
+    store()
+    markTownAsked()
+    expect(await afterPick(Promise.resolve(true))).toBe('close')
+    expect(townAsked()).toBe(true)
+  })
+
+  it('closes when nothing was asked of the account (signed out, or a browser-only pick)', async () => {
+    store()
+    expect(await afterPick(undefined)).toBe('close')
+  })
+
+  it('stays open when the account didn’t keep it, and the next visit asks again', async () => {
+    store()
+    markTownAsked()
+    expect(townAsked()).toBe(true)
+    expect(await afterPick(Promise.resolve(false))).toBe('trouble')
+    expect(townAsked()).toBe(false)
+  })
+
+  it('a refused save is that trouble: nothing is closed over a failed request', async () => {
+    store()
+    markTownAsked()
+    const refused = saveAccountTown(tuscaloosa, async () => ({ ok: false }) as Response, 't')
+    expect(await afterPick(refused)).toBe('trouble')
+    const offline = saveAccountTown(tuscaloosa, async () => Promise.reject(new Error('offline')), 't')
+    expect(await afterPick(offline)).toBe('trouble')
+  })
+
+  it('forgets only its own key', () => {
+    const kept = store()
+    kept.set('user_location', '{}')
+    markTownAsked()
+    forgetTownAsked()
+    expect(kept.has(TOWN_ASKED_KEY)).toBe(false)
+    expect(kept.get('user_location')).toBe('{}')
+  })
+
+  it('a browser that refuses storage is never asked on every page, and forgetting doesn’t throw', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('refused')
+      },
+      setItem: () => {
+        throw new Error('refused')
+      },
+      removeItem: () => {
+        throw new Error('refused')
+      },
+    })
+    expect(townAsked()).toBe(true)
+    expect(() => forgetTownAsked()).not.toThrow()
+    expect(() => markTownAsked()).not.toThrow()
+  })
+})
+
 describe('where the rule is wired (#5514)', () => {
   const context = read('./LocationContext.tsx')
   const pick = read('../hooks/usePlacePick.ts')
@@ -148,8 +237,17 @@ describe('where the rule is wired (#5514)', () => {
 
   it('saves to the account only when the caller asks, and only for a signed-in person', () => {
     const setLocation = context.slice(context.indexOf('const setLocation = '), context.indexOf('const clearLocation = '))
-    expect(setLocation).toContain('if (opts?.withAccount && isAuthenticated) {')
+    expect(setLocation).toContain('if (!(opts?.withAccount && isAuthenticated)) return true')
     expect(context.match(/saveAccountTown\(/g)).toHaveLength(1)
+    // The browser has the place before anything is asked of the account.
+    expect(setLocation.indexOf("localStorage.setItem('user_location'")).toBeLessThan(setLocation.indexOf('saveAccountTown('))
+  })
+
+  it('saves with this tab’s own token, and answers whether the account kept it', () => {
+    const setLocation = context.slice(context.indexOf('const setLocation = '), context.indexOf('const clearLocation = '))
+    expect(setLocation).toContain('await saveAccountTown(newLocation, tracedFetch, token)')
+    expect(setLocation).not.toContain("localStorage.getItem('auth_token')")
+    expect(setLocation).toContain('return saved')
   })
 
   it('sends nothing to the account by itself at sign-in', () => {
@@ -161,10 +259,33 @@ describe('where the rule is wired (#5514)', () => {
     expect(context).toContain('const hasLocation = isPlace(location)')
   })
 
-  it('keeps a town picked in the town picker, and not a place the money game set', () => {
-    expect(pick).toContain('setLocation(loc, { withAccount: true })')
+  it('a pick keeps the town with the account only when its caller asks: not the Home box, not the money game', () => {
+    expect(pick).toContain('const kept = setLocation(loc, opts)')
+    expect(pick).not.toContain('withAccount: true')
+    expect(read('../components/home/FindMyTown.tsx')).toContain('pickPlace(loc)\n')
     expect(game).toContain('setLocation(loc)')
     expect(game).not.toContain('withAccount')
+  })
+
+  it('the header’s picker is the one caller that asks, through one rule', () => {
+    expect(header).toContain('onPicked={(loc, how) => pickPlace(loc, { withAccount: keepsWithAccount(how, welcomePicker) })}')
+    expect(dialog).toContain("onPick={(loc) => void settle(onPicked(loc, 'saved'))}")
+    expect(dialog).toContain("onLocationFound={(loc) => void settle(onPicked(loc, 'lookup'))}")
+  })
+
+  it('the picker waits for the account before it closes, and says so when the save fails', () => {
+    const settle = dialog.slice(dialog.indexOf('const settle = async'), dialog.indexOf('// Escape closes'))
+    expect(settle).toContain('const next = await afterPick(work)')
+    expect(settle).toContain("if (next === 'close') onClose()")
+    expect(settle).toContain('else setTrouble(true)')
+    expect(dialog).toContain("'We could not keep your town with your account. It is set on this browser. Please try again.'")
+    expect(dialog).toMatch(/\{trouble && \(\s*<p role="alert" data-testid="town-step-trouble"/)
+    expect(dialog).toContain('onClick={() => void settle(onKeep())}')
+    expect(dialog).toContain('disabled={keeping}')
+  })
+
+  it('starts the keyboard on Keep or the ZIP box in the welcome, never on Close', () => {
+    expect(dialog).toContain(`welcome ? '[data-testid="town-step-keep"], input' : `)
   })
 
   it('opens the picker by itself on the ask and keep steps, and marks it asked first', () => {
@@ -180,8 +301,7 @@ describe('where the rule is wired (#5514)', () => {
   })
 
   it('saves the browser’s town only when Keep is pressed', () => {
-    const keep = header.slice(header.indexOf('const keepTown = () => {'), header.indexOf('closePicker()', header.indexOf('const keepTown = () => {')))
-    expect(keep).toContain('if (savedLocation) saveTown(savedLocation, { withAccount: true })')
+    expect(header).toContain('const keepTown = () => (savedLocation ? saveTown(savedLocation, { withAccount: true }) : Promise.resolve(true))')
     expect(header.match(/withAccount: true/g)).toHaveLength(1)
     expect(header).toContain('onKeep={keepTown}')
   })

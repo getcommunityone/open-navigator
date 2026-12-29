@@ -7,7 +7,7 @@ import { fetchPlace } from '../api/places'
 import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
-import { markTownAsked, townAsked, townLabel, townStep } from '../contexts/accountTown'
+import { keepsWithAccount, markTownAsked, townAsked, townLabel, townStep } from '../contexts/accountTown'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
@@ -337,10 +337,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     setWelcomePicker(true)
     setPickerOpen(true)
   }, [authLoading, isAuthenticated, user, savedLocation])
-  const keepTown = () => {
-    if (savedLocation) saveTown(savedLocation, { withAccount: true })
-    closePicker()
-  }
+  // The picker closes itself once the account has the town, and stays open with a line when the save fails.
+  const keepTown = () => (savedLocation ? saveTown(savedLocation, { withAccount: true }) : Promise.resolve(true))
   // A story's "What you can do" screen asks the header to open the same "Find your town" picker (#1692).
   useEffect(() => {
     const open = () => {
@@ -728,7 +726,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         welcome={welcomePicker}
         onKeep={keepTown}
         current={welcomePicker ? townLabel(savedLocation) : placeLabel}
-        onPicked={pickPlace}
+        // A town looked up in the picker is the person's town, so the account keeps it; so is any pick that answers
+        // the welcome. A saved place opened from the plain picker is a visit: the account's town stays.
+        onPicked={(loc, how) => pickPlace(loc, { withAccount: keepsWithAccount(how, welcomePicker) })}
         thisWeekHref={thisWeekHref(placeState)}
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />

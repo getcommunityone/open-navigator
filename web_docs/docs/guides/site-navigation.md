@@ -93,7 +93,8 @@ The dialog traps Tab and locks the page's scroll while open.
 
 A sign-in creates the account; there is no separate register form. Right after it, a person whose account has no
 town is asked for one, in the header's town picker
-([#5514](https://github.com/getcommunityone/open-navigator/issues/5514)):
+([#5514](https://github.com/getcommunityone/open-navigator/issues/5514)). An account made before this, with no town,
+is asked the same way on its next signed-in visit:
 
 - **No town yet:** the picker opens headed "Pick your town", with the line "You are signed in. Pick your town and your
   account opens on it, on any phone or computer. This turns on no email."
@@ -110,8 +111,13 @@ What is kept with the account:
 - Nothing is sent until the person answers: **Keep**, or a town picked in the picker. A signed-out visitor's town
   stays in the browser, and the ZIP box says "Nothing stored." For a signed-in person the same box says "Your town is
   kept with your account. Your ZIP is not."
-- Later picks by a signed-in person, from the header, the home page box or Your Town, update the account too. A place
-  a page sets on its own (the money game's "where do you live") stays in the browser.
+- Later, a town looked up in the header's picker (**Change**) replaces the account's town, with its county and school
+  board. Nothing else does: the home page's town box, a saved place opened from the picker, and a place a page sets on
+  its own (the money game's "where do you live") change the browser and leave the account's town alone.
+- When the account can't keep the town (the server refuses, or the connection drops), the picker stays open and says
+  "We could not keep your town with your account. It is set on this browser. Please try again.", and the next visit
+  asks again. A re-read of the account after a save signs nobody out for a server problem: only a 401 or 403 does.
+- In the welcome, the keyboard starts on **Keep**, or on the ZIP box, never on Close.
 - On another phone or computer, the site opens on the account's town when that browser has none of its own. A browser's
   own pick wins there. The account keeps the town's name, not its record id, so a town whose name repeats within its
   state opens by name.

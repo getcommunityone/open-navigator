@@ -101,6 +101,36 @@ export function markTownAsked(): void {
   }
 }
 
+/** After a save that failed, the next visit asks again (#5514): the person meant to keep a town and the account has none. */
+export function forgetTownAsked(): void {
+  try {
+    localStorage.removeItem(TOWN_ASKED_KEY)
+  } catch {
+    /* storage refused: nothing was kept to forget */
+  }
+}
+
+/** How a place was picked in the town picker: looked up by ZIP, city or county, or opened from the saved places. */
+export type PickHow = 'lookup' | 'saved'
+
+/**
+ * Does this pick become the account's town? (#5514) A town looked up in the picker does, and so does any pick that
+ * answers the welcome. A saved place opened from the plain picker is a visit: the account's town stays as it is.
+ */
+export function keepsWithAccount(how: PickHow, welcome: boolean): boolean {
+  return welcome || how === 'lookup'
+}
+
+/**
+ * What the picker does once a pick or Keep is answered (#5514): close, or stay open and say the account didn't keep
+ * the town. After that trouble the next visit asks again.
+ */
+export async function afterPick(work: Promise<boolean> | void): Promise<'close' | 'trouble'> {
+  if ((await work) !== false) return 'close'
+  forgetTownAsked()
+  return 'trouble'
+}
+
 /** Save a picked place as the account's town. False when signed out, refused or offline; it never throws. */
 export async function saveAccountTown(
   place: LocationData,

@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AddressLookup from './AddressLookup'
 import type { LocationData } from '../contexts/LocationContext'
 import { useAuth } from '../contexts/AuthContext'
+import { afterPick, type PickHow } from '../contexts/accountTown'
 import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
 import type { HeaderPlace } from '../utils/headerPlace'
 import { newsletterTitle } from '../utils/newsletter'
@@ -18,13 +19,21 @@ export const keepLine = (town: string) =>
   `You are signed in. Keep ${town} and your account opens on it, on any phone or computer. This turns on no email.`
 /** Under the ZIP box for a signed-in person, in place of "Nothing stored." */
 export const KEPT_NOTE = 'Your town is kept with your account. Your ZIP is not.'
+/** When the account didn't keep the town (refused, or offline). The picker stays open, and the next visit asks again. */
+export const TROUBLE_LINE = 'We could not keep your town with your account. It is set on this browser. Please try again.'
+/** While the account is keeping it. */
+export const KEEPING_LINE = 'Keeping your town…'
 
 interface Props {
   open: boolean
   onClose: () => void
   /** The place set now ("Tuscaloosa, AL"), or null when none is. */
   current: string | null
-  onPicked: (loc: LocationData) => void
+  /**
+   * A place was picked: `lookup` from the ZIP, city or county search, `saved` from the person's saved places. An answer
+   * of false means the account was asked to keep it and didn't; the picker then stays open and says so (#5514).
+   */
+  onPicked: (loc: LocationData, how: PickHow) => Promise<boolean> | void
   /** The current place's weekly edition ("/this-week?state=&city="), or null when no town is set (#3514). */
   thisWeekHref?: string | null
   /** The place the header shows (#2895), so a signed-in reader can save it; null when none or a whole state. */
@@ -32,7 +41,7 @@ interface Props {
   /** Opened by itself right after a sign-in (#5514): says why we ask, and offers "Not now". */
   welcome?: boolean
   /** In the welcome, with `current` naming the town this browser already has: keep it with the account. */
-  onKeep?: () => void
+  onKeep?: () => Promise<boolean>
 }
 
 /** A saved place as the picker applies it (#2895): the same as picking that town in the geocoder. */
@@ -75,6 +84,21 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
   const { isAuthenticated } = useAuth()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  const [keeping, setKeeping] = useState(false)
+  const [trouble, setTrouble] = useState(false)
+  useEffect(() => {
+    if (open) setTrouble(false)
+  }, [open])
+  // A pick or Keep closes the picker once the account has the town (#5514). When the account didn't keep it, the
+  // picker stays open and says so, and the next visit asks again.
+  const settle = async (work: Promise<boolean> | void) => {
+    setTrouble(false)
+    setKeeping(true)
+    const next = await afterPick(work)
+    setKeeping(false)
+    if (next === 'close') onClose()
+    else setTrouble(true)
+  }
 
   // Escape closes; Tab is trapped; focus moves into the dialog on open and back to whatever opened it on close.
   useEffect(() => {
@@ -107,7 +131,10 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
     }
     document.addEventListener('keydown', onKey, true)
     const raf = requestAnimationFrame(() => {
-      const first = panelRef.current?.querySelector<HTMLElement>('input, button, [href], [tabindex]:not([tabindex="-1"])')
+      // In the welcome, focus starts on Keep, or on the ZIP box: never on Close, where a stray Enter would dismiss it.
+      const first = panelRef.current?.querySelector<HTMLElement>(
+        welcome ? '[data-testid="town-step-keep"], input' : 'input, button, [href], [tabindex]:not([tabindex="-1"])',
+      )
       first?.focus()
     })
     return () => {
@@ -116,7 +143,7 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
       cancelAnimationFrame(raf)
       if (opener && document.contains(opener)) opener.focus()
     }
-  }, [open, onClose])
+  }, [open, onClose, welcome])
 
   if (!open) return null
   return (
@@ -156,13 +183,24 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
               ? `Currently set to ${current}. Enter another ZIP code, city or county to change it.`
               : 'Enter your ZIP code to see the meetings, votes, spending, and debates near you.'}
         </p>
+        {trouble && (
+          <p role="alert" data-testid="town-step-trouble" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+            {TROUBLE_LINE}
+          </p>
+        )}
+        {keeping && (
+          <p role="status" data-testid="town-step-keeping" className="mb-4 text-sm font-semibold text-gray-700">
+            {KEEPING_LINE}
+          </p>
+        )}
         {welcome && current && onKeep && (
           <p className="mb-5">
             <button
               type="button"
-              onClick={onKeep}
+              onClick={() => void settle(onKeep())}
+              disabled={keeping}
               data-testid="town-step-keep"
-              className="min-h-11 w-full rounded-lg bg-[#0f766e] px-4 text-base font-semibold text-white hover:bg-[#115e59]"
+              className="min-h-11 w-full rounded-lg bg-[#0f766e] px-4 text-base font-semibold text-white hover:bg-[#115e59] disabled:opacity-60"
             >
               Keep {current}
             </button>
@@ -185,18 +223,10 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
             />
           </div>
         )}
-        <SavedPlaces
-          onPick={(loc) => {
-            onPicked(loc)
-            onClose()
-          }}
-        />
+        <SavedPlaces onPick={(loc) => void settle(onPicked(loc, 'saved'))} />
         <AddressLookup
           storedNote={isAuthenticated ? KEPT_NOTE : undefined}
-          onLocationFound={(loc) => {
-            onPicked(loc)
-            onClose()
-          }}
+          onLocationFound={(loc) => void settle(onPicked(loc, 'lookup'))}
         />
         {welcome && (
           <p className="mt-4 text-center">

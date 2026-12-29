@@ -25,9 +25,10 @@ interface LocationContextType {
   location: LocationData | null
   /**
    * Save the place in this browser. `withAccount` also keeps it with a signed-in person's account (#5514): only for a
-   * pick the person made as their town, never for a place a page set on its own.
+   * pick the person made as their town, never for a place a page set on its own. The answer is false only when the
+   * account was asked to keep it and didn't (refused, or offline); the browser has the place either way.
    */
-  setLocation: (location: LocationData, opts?: { withAccount?: boolean }) => void
+  setLocation: (location: LocationData, opts?: { withAccount?: boolean }) => Promise<boolean>
   clearLocation: () => void
   hasLocation: boolean
 }
@@ -47,7 +48,7 @@ function earlierPlace(): LocationData | null {
 }
 
 export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
+  const { user, isAuthenticated, isLoading: authLoading, refreshUser, token } = useAuth()
   const [location, setLocationState] = useState<LocationData | null>(earlierPlace)
 
   // Prefer the most recent manual selection from localStorage. If there is no
@@ -84,18 +85,18 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     if (fromAccount) setLocationState(fromAccount)
   }, [authLoading, isAuthenticated, user])
 
-  const setLocation = (picked: LocationData, opts?: { withAccount?: boolean }) => {
+  const setLocation = async (picked: LocationData, opts?: { withAccount?: boolean }): Promise<boolean> => {
     const newLocation = savedPlace(picked)
     setLocationState(newLocation)
     
     // Always save to localStorage (even for authenticated users as a backup)
     localStorage.setItem('user_location', JSON.stringify(newLocation))
     // #5514: a signed-in person's town is kept with the account, so the site opens on it on any phone or computer.
-    if (opts?.withAccount && isAuthenticated) {
-      void saveAccountTown(newLocation, tracedFetch, localStorage.getItem('auth_token')).then((saved) => {
-        if (saved) void refreshUser()
-      })
-    }
+    if (!(opts?.withAccount && isAuthenticated)) return true
+    // This tab's own token, so a pick never lands on an account another tab has signed in to since.
+    const saved = await saveAccountTown(newLocation, tracedFetch, token)
+    if (saved) void refreshUser()
+    return saved
   }
 
   const clearLocation = () => {
