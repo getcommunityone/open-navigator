@@ -1,12 +1,24 @@
-{{ config(materialized='table', tags=['marts', 'places'], indexes=[{'columns': ['tract_geoid']}, {'columns': ['meeting_key']}]) }}
+{{ config(
+    materialized='table',
+    tags=['marts', 'places'],
+    indexes=[
+        {'columns': ['tract_geoid']},
+        {'columns': ['block_group_geoid']},
+        {'columns': ['block_geoid']},
+        {'columns': ['event_decision_id']},
+        {'columns': ['meeting_key']},
+    ]
+) }}
 
 /*
-meeting_place_tract (#5463): one row per (meeting, place it mentions), with the census tract.
+meeting_place_tract (#5463, #5580): one row per (meeting, place it mentions), with census tract, block group, and
+2020 census block.
 
-A private home arrives from bronze with its tract and nothing else (llm.mentions.referenced.places). Any other place
-takes the tract of the block group that holds its geocoded point, in the meeting's own state. No point, or a point in
-no polygon, means no tract; a city or county center is never used. Only meetings in event_documents (junk channels
-already out) that no screen marked as not a public meeting.
+A private home arrives from bronze with its tract and nothing else (llm.mentions.referenced.places) — it never carries
+a block group or block. Any other place takes the block group (and tract) that holds its geocoded point in the
+meeting's own state, plus its 15-digit 2020 block GEOID from place_geocode_cache when consistent with that in-state
+block group. No point, or a point in no polygon, means no tract/block; a city or county center is never used. Only
+meetings in event_documents (junk channels already out) that no screen marked as not a public meeting.
 */
 
 with places as (
@@ -28,7 +40,7 @@ meetings as (
 ),
 
 points as (
-    select geocode_key, latitude, longitude
+    select geocode_key, latitude, longitude, block_geoid
     from {{ source('bronze', 'place_geocode_cache') }}
     where geocode_status = 'ok'
 )
@@ -41,6 +53,13 @@ select
     p.place_type,
     p.is_private_home,
     case when p.is_private_home then p.tract_geoid else bg.tract_geoid end as tract_geoid,
+    case when not p.is_private_home then bg.block_group_geoid end as block_group_geoid,
+    case
+        when not p.is_private_home
+         and c.block_geoid ~ '^[0-9]{15}$'
+         and left(c.block_geoid, 12) = bg.block_group_geoid
+        then c.block_geoid
+    end as block_geoid,
     p.item_label,
     p.event_decision_id,
     case when not p.is_private_home then p.quote end as quote,
@@ -57,7 +76,7 @@ left join points c
     on not p.is_private_home
    and c.geocode_key = lower(regexp_replace(trim(p.geocode_query), '\s+', ' ', 'g'))
 left join lateral (
-    select left(b.geoid, 11) as tract_geoid
+    select left(b.geoid, 11) as tract_geoid, b.geoid as block_group_geoid
     from {{ source('bronze', 'bronze_census_block_group') }} b
     where st_contains(b.geom, st_setsrid(st_makepoint(c.longitude, c.latitude), 4326))
       and b.state_code = m.state_code

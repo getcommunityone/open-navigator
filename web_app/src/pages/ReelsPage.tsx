@@ -4,7 +4,7 @@
 // keeps the decision on this device (#5475). `?map=` is the Topic map of the clip's meeting (#5525): a moment chosen there
 // plays next, and Prev goes back to the clip the reader was on.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
@@ -23,7 +23,7 @@ import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
 import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, playOrder, positionLabel, reelsTabLabel, shownReels, type PickedReel, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type PickedReel, type Reel, type Swipe } from '../utils/reels'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
 const TopicMap = lazy(() => import('../components/reels/map/TopicMap'))
@@ -46,8 +46,13 @@ const tab = (on: boolean) =>
 export default function ReelsPage() {
   useDocumentTitle('Reels')
   const [params, setParams] = useSearchParams()
+  const routerLocation = useRouterLocation()
   const navigate = useNavigate()
   const followingTab = params.get('tab') === 'following'
+  const nearBlock = useMemo(
+    () => (followingTab ? null : parseNearBlockState(routerLocation.state)),
+    [followingTab, routerLocation.state],
+  )
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
@@ -73,7 +78,11 @@ export default function ReelsPage() {
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
   const waiting = reader.pending || own.pending
-  const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? (waiting ? [] : sources) : null)
+  const { reels, total, matchedScope, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(
+    followingTab ? (waiting ? [] : sources) : null,
+    nearBlock,
+  )
+  const scopeNote = nearBlock ? nearBlockBanner(matchedScope, nearBlock) : null
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
   const shown = useMemo(() => playOrder(reels, picked, skipped, linked), [reels, picked, skipped, linked])
@@ -106,7 +115,7 @@ export default function ReelsPage() {
     setIndex(0)
     setFollowedHere([])
     setPicked([])
-  }, [followingTab])
+  }, [followingTab, nearBlock])
 
   const qc = useQueryClient()
   const follow = useMutation({
@@ -226,8 +235,16 @@ export default function ReelsPage() {
         <h1 className="sr-only">Reels</h1>
         <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
           <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
-          <Link to="/reels" className={tab(!followingTab)} aria-current={followingTab ? undefined : 'true'}>National</Link>
+          <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
         </nav>
+        {scopeNote && (
+          <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
+            {scopeNote}{' '}
+            <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
+              Show all
+            </Link>
+          </p>
+        )}
         <Notice at="line" />
         {prompt && (
           <div className="shrink-0 px-3 pb-2">

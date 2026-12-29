@@ -2854,6 +2854,8 @@ sources:
             description: "ok | not_found | skipped. Only 'ok' rows are coalesced downstream."
           - name: geocode_source
             description: "Provider/source of the coordinate (e.g. nominatim, census)."
+          - name: block_geoid
+            description: "15-digit 2020 Census block GEOID (state+county+tract+block); null until resolved."
           - name: geocoded_at
 
       - name: bronze_ballot_measures_ballotpedia
