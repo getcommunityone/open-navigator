@@ -30,7 +30,7 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
     const stops = Array.from(panel.current.querySelectorAll<HTMLElement>('a[href], button'))
     const first = stops[0]
     const last = stops[stops.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
       e.preventDefault()
       last?.focus()
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -52,10 +52,11 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
         ref={panel}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={titleId}
         data-testid="reel-details"
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 text-stone-900 shadow-2xl"
+        className="max-h-[calc(100dvh-24px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 text-stone-900 shadow-2xl focus:outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <p className="pt-2.5 text-sm font-semibold text-teal-800">{[reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>

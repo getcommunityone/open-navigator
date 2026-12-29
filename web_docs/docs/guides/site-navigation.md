@@ -254,8 +254,8 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
 [Reels](../development/reels-design.md)).
 
 - On a phone the card has the whole screen above the bottom bar, with no search box and no town button on this page.
-- The card shows the outcome and vote, the place and date, the headline, the public body and which clip this is ("3 of
-  2,325"). **Play** starts the recording at the moment the decision was discussed.
+- The card shows the outcome and vote, the place and date, the headline and the public body. **National** also says which
+  clip this is ("3 of 2,325"). **Play** starts the recording at the moment the decision was discussed.
 - **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
   town, Share and **Not for me**.
 - **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it

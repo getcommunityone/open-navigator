@@ -39,9 +39,11 @@ export default function ReelStage({ reel, playing, following, position = null, c
   onSaved?: (saved: boolean) => void
 }) {
   const [details, setDetails] = useState(false)
-  const from = useRef<{ x: number; y: number } | null>(null)
+  const from = useRef<{ x: number; y: number; onPicture: boolean } | null>(null)
   const down = (e: PointerEvent) => {
-    from.current = (e.target as HTMLElement).closest('a,button') ? null : { x: e.clientX, y: e.clientY }
+    const at = e.target as HTMLElement
+    const onPicture = !at.closest('[data-testid="reel-words"],[data-testid="reel-row"]')
+    from.current = at.closest('a,button') ? null : { x: e.clientX, y: e.clientY, onPicture }
   }
   const up = (e: PointerEvent) => {
     const start = from.current
@@ -51,7 +53,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
     const action = swipeAction(dx, dy)
     if (action) onAction(action)
     // A tap on the picture plays it, as the button in its middle does.
-    else if (!playing && Math.hypot(dx, dy) < 10) onPlay()
+    else if (!playing && start.onPicture && Math.hypot(dx, dy) < 10) onPlay()
   }
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)

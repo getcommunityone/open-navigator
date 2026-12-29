@@ -52,7 +52,8 @@ function useOwnTown() {
     staleTime: 60 * 60_000,
     retry: 1,
   })
-  return { id: town ? (town.id ?? record.data?.jurisdiction_id ?? null) : null, pending: Boolean(town && !town.id && record.isPending) }
+  const byName = Boolean(town && !town.id)
+  return { id: town ? (town.id ?? record.data?.jurisdiction_id ?? null) : null, pending: byName && record.isPending, failed: byName && record.isError }
 }
 
 export default function ReelsPage() {
@@ -83,7 +84,9 @@ export default function ReelsPage() {
   const [prompt, setPrompt] = useState<string | null>(null)
   const [notice, setNotice] = useState<React.ReactNode>('')
 
-  const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? sources : null)
+  // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
+  const waiting = reader.pending || own.pending
+  const { reels, total, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(followingTab ? (waiting ? [] : sources) : null)
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
   const shown = useMemo(() => shownReels(reels, skipped, linked), [reels, skipped, linked])
@@ -127,7 +130,7 @@ export default function ReelsPage() {
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
     setNotice('')
     setPrompt(null)
-    if (action === 'previous') return setIndex((i) => Math.max(i - 1, 0))
+    if (action === 'previous') return setIndex(Math.max(at - 1, 0))
     if (action === 'next') return next()
     if (action === 'skip') {
       const nextSkipped = [...skipped, reel.id]
@@ -137,6 +140,8 @@ export default function ReelsPage() {
       } catch {
         // Storage refused: the skip lasts while the page is open.
       }
+      // The skipped card goes, and the control the reader used goes with it: the keyboard starts again at the page.
+      document.getElementById('main-content')?.focus({ preventScroll: true })
       return
     }
     const step = followStep(reel, reader.signedIn, followed)
@@ -176,13 +181,13 @@ export default function ReelsPage() {
   let empty: React.ReactNode = null
   if (!reel) {
     empty =
-      pending || (followingTab && (reader.pending || own.pending)) ? (
+      pending || (followingTab && waiting) ? (
         <PanelSkeleton what="the clips" minHeight={320} />
       ) : (
         <>
-          <p>{emptyReelsText({ followingTab, followsFailed: reader.failed, sources: sources.length, loaded: reels.length, failed })}</p>
+          <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
           {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
-          {followingTab && !own.id && !reader.failed && (
+          {followingTab && !own.id && !own.failed && !reader.failed && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
               Choose your town
             </button>
