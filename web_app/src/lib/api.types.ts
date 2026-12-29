@@ -36562,7 +36562,7 @@ export interface operations {
             query: {
                 /** @description A city, town or county jurisdiction_id. */
                 jurisdiction_id: string;
-                /** @description 311 or boat_registration; omit for all. */
+                /** @description One of: 311, boat_registration, local_code, permits, business_license, trash, short_term_rental, property_tax. Omit for all. */
                 service?: string | null;
             };
             header?: never;
