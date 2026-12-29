@@ -107,10 +107,11 @@ A swipe starts above or below the video, not on the player.
 
 | Tab | Address | Clips |
 |---|---|---|
-| **My town** | `/reels?tab=following` | The reader's own town, with the towns and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town |
+| **My town** | `/reels?tab=following` | The reader's own town and the one kept with their account, with the towns and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town |
 | **National** | `/reels` | The whole list, and where Reels opens |
 
 The first tab reads **My towns** with two or more towns, and **My topics** when the reader follows topics but no town.
+The towns are counted by the menu's rule ([My towns](../guides/site-navigation.md#my-towns), #5524), so the two always agree.
 With no town and no follow it has a **Choose your town** button. These names replace "For you" and "Following"; the
 addresses are the same, so old links work.
 
