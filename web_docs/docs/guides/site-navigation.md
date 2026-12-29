@@ -27,7 +27,8 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 - **Take action** (`/explore`) and **Our aims** are in the footer. Our aims opens `/about#impact`; the anchor keeps its old
   id so old links work (release review v1.0.0-rc.1). The footer's index links read **All topics** (`/browse-topics`) and
   **All places** (`/jurisdictions`), beside **Data stories**, the guided view.
-- `/#town` (the weekly email) and `/#quotes` are on home. `/#national` opens `/maps`, `/#search` opens `/search`,
+- `/#town` (the weekly email) is on home, and so is `/#quotes` once a town is known (before that it opens
+  `/what-people-say`). `/#national` opens `/maps`, `/#search` opens `/search`,
   `/#how-it-works` opens `/how-it-works` and `/#impact` opens `/about#impact`.
 - **Maps** (the map explorer, named "Explore community data" before [#5510](https://github.com/getcommunityone/open-navigator/issues/5510)) also has an item in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
@@ -202,7 +203,7 @@ county" turns that one into a name box. Both use the same lookup (`useTownFinder
   own postcode is the ZIP that was typed (`resolveZipToChoices`), in every box that takes a ZIP.
 - A state alone opens the list of that state's places.
 
-A reader with a saved town sees that town's name on the weekly email button, that town's photo when we hold one, and a **My
+A reader with a saved town sees that town's name on the weekly email, that town's photo when we hold one, and a **My
 Town** card with its links. National, a whole state, or a drilled map never count as a town.
 
 ## What's near my home
@@ -233,32 +234,31 @@ going on near my home?". Each town's front page links to it. The reader presses 
 
 ## Our Town Weekly on home
 
-The weekly email is a button in the band at the top of home
-([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)).
+The weekly email is one button ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484),
+[#5566](https://github.com/getcommunityone/open-navigator/issues/5566)).
 
-- With no town chosen it reads **Get your town's weekly email** and opens the town picker. It never asks for an email
-  address before a town is known.
-- With a town it reads **Get [town]'s weekly email** and is the same `NewsletterSignup` as the town page: no email field
-  until it is pressed, and a signed-in reader only confirms. A reader who already gets it sees one line.
+- With no town chosen it reads **Get weekly email**, in the band at the top, and opens the town picker. It never asks for an
+  email address before a town is known. After a pick, home opens at that town's box.
+- With a town it is beside the list of decisions (after the first one on a phone). Signed out, **Get weekly email** opens the
+  sign-up step. Signed in, **Turn on** or **Turn off** changes it in one press, and the box says which address it goes to.
 - The **Weekly email** picture tile lower down opens the town's latest edition. With no town, or a town with no edition yet,
   it opens a sample and names the place the sample is from
   ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). With no edition to open there is no tile.
-- A signed-in reader with a town has the sign-up beside the feed (under it on a phone), because their Home opens on the feed.
 - A whole state and National show the first button. A town we hold no record of shows none.
 
-Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx`. (`HomeWeekly` in `HomeYourTown.tsx` is the block on
-`/near-home`.)
+Code: `HeroWeekly` in `web_app/src/components/home/HomeHero.tsx` and `web_app/src/components/feed/WeeklyBox.tsx`. (`HomeWeekly`
+in `HomeYourTown.tsx` is the block on `/near-home`.)
 
 ## What people say at meetings, on home
 
-Home shows a few things public speakers said at public meetings, in their own words
+Once a town is known, home shows a few things public speakers said at public meetings, in their own words, after the decisions
 ([#5492](https://github.com/getcommunityone/open-navigator/issues/5492),
 [#5532](https://github.com/getcommunityone/open-navigator/issues/5532)).
 
 - One card is one topic, with two speakers: one for and one against. Both are always on screen together. There are three
   topics.
-- **What people are talking about**, above them or in the list of decisions, gives one count we hold and opens the page behind
-  it.
+- **What people are talking about**, in the list of decisions, gives one count we hold and opens the page behind it. With no town
+  known, home has this card alone, with up to six topics.
 - Each quote has a picture from that meeting's recording, which side the speaker took (for example "Wants the cameras" or
   "Against the cameras"), the place and the date. The speaker is never named, and the picture isn't of the speaker.
 - Press a quote to open our page for that meeting, at that moment in the recording.
@@ -271,8 +271,9 @@ Home shows a few things public speakers said at public meetings, in their own wo
 
 ## Reels, Maps and the weekly email, on home
 
-Three picture tiles open **Reels**, the **map** and a **weekly email** edition
-([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)). The number on the Reels tile is how many clips we have.
+Three picture tiles after the quotes open **Reels**, the **map** and a **weekly email** edition
+([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)). With no town known, Reels and Maps are two quiet
+links instead. The number on the Reels tile is how many clips we have.
 
 ## Home's list of decisions
 

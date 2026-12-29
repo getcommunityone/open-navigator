@@ -6,22 +6,36 @@ description: Home is short until a town is known, then opens on decisions with t
 # Home, decisions first
 
 29 December 2026. Issue [#5566](https://github.com/getcommunityone/open-navigator/issues/5566). The owner compared the site
-with the newest prototypes (ChatGPT version 16, Claude version 63, Gemini version 2.8) and said features were missing and
-Home was too long. This page says what Home is now. Where the
-[top navigation decision](./top-navigation-decision.md) says something else about Home, this page stands.
+with the newest prototypes and said features were missing and Home was too long. The prototypes changed twice that day, and
+the issue with them: Home now follows ChatGPT version 19, Claude version 64 and Gemini version 2.10. This page says what Home is
+now. Where the [top navigation decision](./top-navigation-decision.md) says something else about Home, this page stands.
 
 ## Three shapes
 
 | Who | What Home is |
 | --- | --- |
-| No town known | The picture card (heading, one line, search, **Get weekly email**, **See a sample**), **What people are talking about**, three quote cards, then Reels, Maps and Weekly email. A link to recent decisions across the U.S. is the last line. |
+| No town known | One screen (783 px before the footer at 1440 wide; the issue asked for about 900). The picture card (heading, one line, search, **Get weekly email**, **See a sample**), one card **What people are talking about**, and three quiet links: Reels, Maps and decisions across the U.S. |
 | A town known, picked or signed in | Topic buttons and decision cards. Beside them: next public meetings, the weekly email, my towns, shortcuts, topics. The quotes and the three tiles come after the feed. |
 | National, picked on purpose | The same page for the whole country, labelled National. |
 
 - `homeShape` in `web_app/src/utils/feed.ts` chooses the shape.
 - On a phone the weekly email, the next meeting and the Reels strip come right after the first decision.
-- We never ask for an email address before a town is known. **Get weekly email** opens the town picker. After a pick, Home
-  opens at the weekly email box for that town. Where sign-up by email isn't open, the box says so in one line.
+- **The third quiet link** isn't in the prototypes. It is there because a reader with no town has no other link to the whole
+  country's decisions.
+- **What people are talking about** lists up to six topics (`TALKING_TOPICS`): data centers, license plate cameras, short-term
+  rentals, gun control, pickleball and water fluoridation. One shows only when it is switched on in the topic catalog, so it
+  has a page and real meetings. Today that is the first three. No topic has a count beside it.
+
+## The weekly email is one button
+
+We never ask for an email address before a town is known and the reader has pressed the button (`WeeklyBox.tsx`).
+
+| Reader | The button |
+| --- | --- |
+| No town | **Get weekly email** opens the town picker. After a pick, Home opens at that town's box, at the next step. |
+| Signed out | **Get weekly email** opens the sign-up step, which asks for the address. Where sign-up by email isn't open, one line says so, with **Sign in to get it**. |
+| Signed in | **Turn on** or **Turn off**, in one press. The box says which address it goes to. Turning it on also follows the town, and the box says so first. |
+| Signed in, all our email stopped | No button: a line says nothing is sent, with a link to Settings. |
 
 ## Topics
 
@@ -36,7 +50,7 @@ ranking, and nothing is called rising.
 | --- | --- |
 | `GET /api/meetings` | `lead_decision.topic_label` and `lead_decision.start_seconds` (from `decision_clip`). Filters `topic`, `decided` and `split` (a No vote on record). `sort=places` gives each place's newest first. |
 | `GET /api/meetings/topics` | The topics with a decision on record, for the country, a state, a city or one `jurisdiction_id`. |
-| `GET /api/meetings/upcoming` | Meetings to come from `public.upcoming_meeting`: place, title, date, time when we have it, agenda link. For one town it has the same total as the town's Meetings tab. |
+| `GET /api/meetings/upcoming` | Meetings to come from `public.upcoming_meeting`: place, title, date, time when we have it, agenda link. Days the offices are closed, news releases and bid openings are left out, and a meeting two calendars list shows once. For one town the total is the town page's own, which counts every entry. |
 
 All three pass through `redact_response`.
 
@@ -51,9 +65,14 @@ All three pass through `redact_response`.
 - **Result badges** have one look for every result, and the word is always there. "Not stated" and the like get no badge.
 - **Watch at 7:26** shows only when we hold the moment. Otherwise the button says **Watch meeting**.
 - **A card with no recording** shows the town's own photo with its credit, or a drawing marked as an illustration.
-- **The count in What people are talking about** is the data center topic page's own count, from the same request. It opens
-  `/what-people-say` once that page is on the site ([#5567](https://github.com/getcommunityone/open-navigator/issues/5567)),
-  and the quotes on Home until then.
+- **The count in What people are talking about** is the count of the page it opens, `/what-people-say`
+  ([What people are talking about](./what-people-say-page.md)), from the same request.
+- **Only a government's decision leads a card.** A town's channel also carries church services, ball games and history talks, and
+  our reading filed 21 of them as decisions. `_CAN_LEAD` in `api/routes/meeting_browse.py` leaves them out.
+- **A card names the town its link opens**, in the place table's words. A recording's channel can leave the town out.
+- **A headline is lower-cased only when all of it can be.** Otherwise it stays as recorded.
+- **My towns never waits for a followed topic.** A topic's search can take seconds, so the towns' decisions show first and the
+  topic's meetings join them.
 
 ## Where the parts that left Home are
 
@@ -63,6 +82,7 @@ All three pass through `redact_response`.
 | Our mission (`/#impact`) and the strategic plan | `/about#impact` and `/about` |
 | The search section (`/#search`, `/?q=`) | `/search`, with the same words and place |
 | Government spending | Beside the feed only, not before a town is known |
+| The quotes (`/#quotes`) and the three picture tiles | After the feed. With no town known, `/#quotes` opens `/what-people-say` |
 | Where your taxes go (the card) | A shortcut beside the feed |
 | Saved decisions (in the towns card) | A shortcut beside the feed |
 
