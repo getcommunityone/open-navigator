@@ -34,6 +34,8 @@ vi.mock('../../contexts/AuthContext', () => ({
 }))
 
 // The PDF viewer needs Promise.withResolvers, which CI's Node 20 doesn't have; these tests don't open a document.
+// No saved town: the row of the reader's towns has its own test (components/place/myTowns.test.tsx, #5524).
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: () => {} }) }))
 vi.mock('../../components/DocumentViewer', () => ({ default: () => null }))
 // The tax steps need the reader's saved place; their own tests cover them.
 vi.mock('../../components/MoneyGameModal', () => ({ default: () => null }))

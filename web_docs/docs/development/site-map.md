@@ -536,7 +536,7 @@ Explain, earn trust and invite people in.
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
 - ✅ **How to use Data stories** `/how-it-works/data-stories` (#4239)
-- ✅ **How to use Your town** `/how-it-works/your-town`
+- ✅ **How to use My Town** `/how-it-works/your-town`
 - ✅ **How to search public records** `/how-it-works/search`
 - ✅ **Where our information comes from** `/how-it-works/sources`
 - ✅ **How we count and classify decisions** `/how-it-works/counting`, and behind the ⓘ beside each claim
