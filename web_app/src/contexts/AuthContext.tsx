@@ -3,6 +3,8 @@ import { tracedFetch } from '../lib/api';
 import { clearCachedAuthUser, readCachedAuthUser, writeCachedAuthUser } from '../lib/authUserCache';
 import { failedReadSignsOut } from '../lib/authRefresh';
 import { startHeldAnalytics, trackAuthReturn } from '../lib/analytics';
+import { clearNotice } from '../lib/notice';
+import { forgetFollow, rememberFollow, type FollowToKeep } from '../lib/pendingFollow';
 
 interface User {
   id: number;
@@ -22,8 +24,9 @@ interface User {
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  /** Start sign-in; `returnTo` (a URL on this site) is where it lands afterwards, the home page by default. */
-  login: (provider: string, returnTo?: string) => void;
+  /** Start sign-in; `returnTo` (a URL on this site) is where it lands afterwards, the home page by default. `follow` is
+   *  what the reader pressed Follow on, sent once they are back (#5593). */
+  login: (provider: string, returnTo?: string, follow?: FollowToKeep) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
   isAuthenticated: boolean;
@@ -86,7 +89,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     
     // Check for stored token
     const storedToken = localStorage.getItem('auth_token');
-    
+
+    // #5593: signing in failed, or the reader came back without it: what they pressed before is not followed later.
+    if (urlError || !storedToken) forgetFollow();
+
     if (storedToken) {
       setToken(storedToken);
       // #3542: a user fetched with this token in the last hour, in this tab, is used as is.
@@ -102,11 +108,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, []);
 
+  // The browser's Back from a provider can show the page as it was left, with nothing loaded again (#5593).
+  useEffect(() => {
+    const shownAgain = (e: PageTransitionEvent) => {
+      if (e.persisted) forgetFollow();
+    };
+    window.addEventListener('pageshow', shownAgain);
+    return () => window.removeEventListener('pageshow', shownAgain);
+  }, []);
+
   // Only a 401 or 403 signs the person out, never a server problem or a dropped connection (#5514, #5518).
   const fetchUser = async (authToken: string) => {
     const signOut = () => {
       localStorage.removeItem('auth_token');
       clearCachedAuthUser();
+      forgetFollow();
       setToken(null);
     };
     try {
@@ -132,8 +148,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const login = (provider: string, returnTo?: string) => {
+  const login = (provider: string, returnTo?: string, follow?: FollowToKeep) => {
     clearCachedAuthUser();
+    // Every other sign-in drops a follow left over from one the reader gave up on.
+    if (follow) rememberFollow(follow);
+    else forgetFollow();
     // Redirect to OAuth endpoint. The API only accepts a redirect on this site's origin, so returnTo can't leave it.
     const back = returnTo && returnTo.startsWith(window.location.origin) ? returnTo : window.location.origin;
     const redirectUri = encodeURIComponent(back);
@@ -153,6 +172,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = () => {
     localStorage.removeItem('auth_token');
     clearCachedAuthUser();
+    forgetFollow();
+    clearNotice(); // its Undo was theirs
     setToken(null);
     setUser(null);
   };

@@ -5,11 +5,12 @@
 // plays next, and Prev goes back to the clip the reader was on.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import NeutralLineNote from '../components/NeutralLineNote'
+import Notice from '../components/Notice'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelStage from '../components/reels/ReelStage'
@@ -18,9 +19,8 @@ import { useAuth } from '../contexts/AuthContext'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { followTarget, reportSubscribe } from '../lib/follows'
-import { siteAlertsKey } from '../lib/siteAlerts'
-import { SAVED_PATH } from '../lib/savedDecisions'
+import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
+import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { emptyReelsText, followStep, myReelSources, playOrder, positionLabel, reelsTabLabel, shownReels, type PickedReel, type Reel, type Swipe } from '../utils/reels'
@@ -54,12 +54,6 @@ export default function ReelsPage() {
   const { towns } = useMyTowns()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  // A town followed on this visit counts at once, before the reader's follows are read again.
-  const [justFollowed, setJustFollowed] = useState<string[]>([])
-  const followed = useMemo(
-    () => new Set([...reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id), ...justFollowed]),
-    [reader.follows, justFollowed],
-  )
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
@@ -75,8 +69,7 @@ export default function ReelsPage() {
   const [skipped, setSkipped] = useState(readSkipped)
   const [picked, setPicked] = useState<PickedReel[]>([])
   const [playing, setPlaying] = useState(false)
-  const [prompt, setPrompt] = useState<string | null>(null)
-  const [notice, setNotice] = useState<React.ReactNode>('')
+  const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
   const waiting = reader.pending || own.pending
@@ -86,6 +79,19 @@ export default function ReelsPage() {
   const shown = useMemo(() => playOrder(reels, picked, skipped, linked), [reels, picked, skipped, linked])
   const at = Math.min(index, shown.length - 1)
   const reel = shown[at]
+  // A follow, or its Undo, counts at once: the button follows the server's last answer before the reader's list is read again.
+  const townId = reel?.jurisdictionId ?? ''
+  const follows = useQuery({
+    queryKey: followKeys.mine('place', townId),
+    queryFn: async () => (await fetchMyFollows('place', townId)).length > 0,
+    enabled: false,
+  }).data
+  const followed = useMemo(() => {
+    const ids = new Set(reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id))
+    if (follows) ids.add(townId)
+    if (follows === false) ids.delete(townId)
+    return ids
+  }, [reader.follows, follows, townId])
   // Counted with the skipped clips in, so the numbers don't jump back when one is skipped.
   const position = reel ? positionLabel(shownReels(reels, [], linked).findIndex((r) => r.id === reel.id) + 1, total) : null
 
@@ -104,15 +110,9 @@ export default function ReelsPage() {
 
   const qc = useQueryClient()
   const follow = useMutation({
-    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) => followTarget('place', f.placeId),
-    onSuccess: (state, f) => {
-      reportSubscribe(state, f.stateCode)
-      setJustFollowed((ids) => [...ids, f.placeId])
-      setNotice(`Following ${f.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
-      qc.invalidateQueries({ queryKey: ['follows'] })
-      qc.invalidateQueries({ queryKey: siteAlertsKey })
-    },
-    onError: () => setNotice('That follow didn’t save. Please try again.'),
+    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) =>
+      pressFollow(qc, { type: 'place', id: f.placeId, name: f.townName, stateCode: f.stateCode }),
+    onError: () => showNotice({ text: 'That follow didn’t save. Please try again.' }),
   })
 
   const next = () => {
@@ -131,7 +131,7 @@ export default function ReelsPage() {
     // With every loaded clip skipped there is no clip to act on, but "next" still asks for a failed page again.
     if (!reel) return action === 'next' ? next() : undefined
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     if (action === 'previous') return setIndex(Math.max(at - 1, 0))
     if (action === 'next') return next()
@@ -142,7 +142,7 @@ export default function ReelsPage() {
       return
     }
     const step = followStep(reel, reader.signedIn, followed)
-    if (step.kind === 'prompt') return setPrompt(step.townName)
+    if (step.kind === 'prompt') return setPrompt(step)
     // A second press while the first follow is on its way sends nothing more.
     if (step.kind === 'follow' && !(follow.isPending && follow.variables?.placeId === step.placeId)) {
       if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
@@ -175,7 +175,7 @@ export default function ReelsPage() {
   }
   const playMoment = (chosen: Reel) => {
     closeMap()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     setPlaying(true)
     if (!reel || chosen.id === reel.id) return
@@ -187,18 +187,6 @@ export default function ReelsPage() {
     setIndex(playOrder(reels, nextPicked, nextSkipped, linked).findIndex((r) => r.id === chosen.id))
     // The button that opened the map went with its card: the keyboard starts again at the page.
     document.getElementById('main-content')?.focus({ preventScroll: true })
-  }
-  const saved = (on: boolean) => {
-    setPrompt(null)
-    setNotice(
-      on ? (
-        <>
-          Saved on this device. <Link to={SAVED_PATH} className="underline">Saved decisions</Link>
-        </>
-      ) : (
-        'Taken off your saved decisions.'
-      ),
-    )
   }
 
   useEffect(() => {
@@ -240,15 +228,15 @@ export default function ReelsPage() {
           <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
           <Link to="/reels" className={tab(!followingTab)} aria-current={followingTab ? undefined : 'true'}>National</Link>
         </nav>
-        <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
+        <Notice at="line" />
         {prompt && (
           <div className="shrink-0 px-3 pb-2">
-            <SignInToFollow who={` ${prompt}`} login={login} returnTo={window.location.href} providers={providers} />
+            <SignInToFollow who={` ${prompt.townName}`} login={login} returnTo={window.location.href} follow={{ type: 'place', id: prompt.placeId, name: prompt.townName }} providers={providers} />
           </div>
         )}
         <div className="min-h-0 flex-1">
           {reel ? (
-            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} onMap={openMap} />
+            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed} onPlay={() => setPlaying(true)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} />
           ) : (
             <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
           )}

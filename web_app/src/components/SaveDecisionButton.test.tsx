@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SAVED_NOTE, listSaved, toggleSaved } from '../lib/savedDecisions'
+import { currentNotice, undoNotice } from '../lib/notice'
+import { MAX_SAVED, SAVED_NOTE, listSaved, toggleSaved } from '../lib/savedDecisions'
 import type { Reel } from '../utils/reels'
 import type { FeedPost } from './feed/posts'
 import FeedPostCard from './feed/FeedPostCard'
@@ -110,6 +111,42 @@ describe('the Save button', () => {
     expect(pressSave(entry, (on) => said.push(on))).toBe(false)
     expect(said).toEqual([false])
     expect(listSaved()).toEqual([])
+  })
+
+  it('says it is saved on this device, with the way to the list and Undo (#5593)', async () => {
+    pressSave(entry)
+    expect(currentNotice()).toMatchObject({ text: 'Saved on this device', link: { to: '/settings?section=saved', label: 'View' } })
+    await undoNotice(currentNotice()!)
+    expect(listSaved()).toEqual([])
+  })
+
+  it('says Removed, and Undo puts the row back where it was with its old date (#5593)', async () => {
+    for (const id of ['d1', 'd2', 'd3']) toggleSaved({ ...entry, id }, new Date('2026-01-03T10:00:00Z'))
+    const before = kept.get('saved-decisions')
+    pressSave({ ...entry, id: 'd2' })
+    expect(currentNotice()!.text).toBe('Removed from your saved list')
+    expect(listSaved().map((d) => d.id)).toEqual(['d3', 'd1'])
+    await undoNotice(currentNotice()!)
+    expect(kept.get('saved-decisions')).toBe(before)
+  })
+
+  it('Undo of a save on a full list brings back the one it pushed out (#5593)', async () => {
+    for (let i = 0; i < MAX_SAVED; i++) toggleSaved({ ...entry, id: `old${i}` })
+    const before = kept.get('saved-decisions')
+    pressSave(entry)
+    expect(listSaved().some((d) => d.id === 'old0')).toBe(false)
+    await undoNotice(currentNotice()!)
+    expect(kept.get('saved-decisions')).toBe(before)
+  })
+
+  it('doesn’t say “on this device” when the browser refuses to keep it (#5593)', () => {
+    window.localStorage.setItem = () => {
+      throw new Error('refused')
+    }
+    pressSave(entry)
+    expect(currentNotice()!.text).toBe('Saved until you close this page')
+    window.localStorage.setItem = (k, v) => void kept.set(k, v)
+    pressSave(entry)
   })
 
   it('never puts the save inside an optional call, where it is skipped when no one listens', () => {

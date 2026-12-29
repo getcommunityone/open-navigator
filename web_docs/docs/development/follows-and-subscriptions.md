@@ -78,11 +78,46 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 - **Counts for signed-in readers only.** The page asks for the count only when the reader is signed in. An anonymous
   page view, or a crawler running the page, then never wakes the database, so cached pages stay database-free (#3544,
   #3547). A signed-out reader sees the button with no count. `GET /api/follows/count` itself stays public.
-- **Signed out:** a click opens a small sign-in prompt (Google, Facebook, GitHub). Signing in returns to the same page.
+- **Signed out:** a click opens a small sign-in prompt (Google, Facebook, GitHub). It says what following turns on: a
+  town's weekly email, or a topic's alerts. Signing in returns to the same page, with the follow made (next section).
 - **Not a leader:** for a signed-in reader, the person page hides the button when the count answers 404, for example for
   a non-official MDM person on the private API.
 - **Lists:** People Finder loads the reader's leader follows once and passes each card's state, rather than making one
   call per card.
+
+## A follow pressed before signing in
+
+29 December 2026, [#5593](https://github.com/getcommunityone/open-navigator/issues/5593). A reader who presses Follow
+signed out, then signs in, comes back with it followed. This covers every Follow button, "Sign in to get it" for a town's
+weekly email, and Follow in Reels.
+
+- **What is remembered:** the kind (`place`, `topic` or `leader`), the id, the name and the time. No email, address or
+  token.
+- **Where:** the browser's session storage, key `pending-follow`: this tab only, never sent to us
+  (`web_app/src/lib/pendingFollow.ts`).
+- **When:** only when the reader presses a sign-in provider. Opening or closing the prompt stores nothing.
+- **For how long:** until they are back, and 15 minutes at most. It leaves storage as it is read, so a reload can't send
+  it twice. A failed or cancelled sign-in, a refused account, a plain Sign in from the header and signing out each drop it.
+- **On return** `web_app/src/hooks/useKeptFollow.ts` sends it once through the same `POST /api/follows`. A reader who
+  already followed it is told so, and nothing changes, their email setting included.
+
+## The message with Undo
+
+29 December 2026, #5593. Every follow and unfollow shows one short message, for example "Following Atlanta. Its weekly
+email is on." `showNotice({ text, undo, link })` in `web_app/src/lib/notice.ts` shows it and
+`web_app/src/components/Notice.tsx` draws it: in `Layout`, and in the pages outside it (Home, Maps, Reels). Settings draws
+it inside its own panel.
+
+- **One at a time:** the newest replaces the last, and the "new alerts" message waits for it. It stays about 8 seconds, and
+  as long as the pointer or the keyboard is on it or a dialog covers it. On a phone it sits above the bottom bar.
+- **Undo of a follow** takes it out, only if that press made it. A reader who already followed gets no Undo.
+- **Undo of an unfollow** follows again with the weekly email (or alerts) as it was: on if it was on, off if it was off.
+  The setting is read from the server just before the unfollow. If it can't be read, there is no Undo. If the email can't
+  be turned back off, the follow is taken out again, so no email comes that the reader had stopped.
+- **If an Undo fails,** the message says so and says what is true now, and the button shows the same.
+- **What Undo can't put back:** the follow is a new row, so its date is new and it is first in the Settings list. Turning
+  an email back off adds a row to `email_unsubscribe_event`, as the switch does.
+- Undo sends nothing to GA.
 
 ## Counting
 
