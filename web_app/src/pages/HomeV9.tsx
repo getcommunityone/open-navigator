@@ -18,6 +18,7 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import MissionStrip from '../components/MissionStrip'
+import Notice from '../components/Notice'
 import SiteFooter from '../components/SiteFooter'
 import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
@@ -243,6 +244,8 @@ export default function HomeV9() {
       <NeutralLineNote className="mx-auto mb-6 mt-4 max-w-[60em] px-4 text-center text-xs text-[#57534e]" />
       </main>
       <SiteFooter />
+      {/* Home is drawn outside Layout, which has the site's other one (#5593). */}
+      <Notice />
     </div>
   )
 }

@@ -116,7 +116,7 @@ export function BriefSubscribed({ placeName, settings = false, allOff = false }:
   )
 }
 
-function SignInToSubscribe({ placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
+function SignInToSubscribe({ jurisdictionId, placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const [open, setOpen] = useState(asked)
@@ -126,7 +126,7 @@ function SignInToSubscribe({ placeName, quiet, buttonLabel, asked = false }: New
       <p className="mb-2 text-gray-700">
         We can&apos;t sign you up with only an email address right now. {NEWSLETTER_NAME} is one email a week, on Mondays, and you can turn it off any time.
       </p>
-      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} providers={providers} />
+      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} follow={{ type: 'place', id: jurisdictionId, name: placeName }} providers={providers} />
     </div>
   )
 }
@@ -136,7 +136,7 @@ function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief, asked 
   const [asking, setAsking] = useState(asked)
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
-  const subscribe = useSubscribeWeekly(jurisdictionId)
+  const subscribe = useSubscribeWeekly(jurisdictionId, placeName)
   if (current.on) {
     if (brief) return <BriefSubscribed placeName={placeName} settings allOff={prefs?.all_off === true} />
     return (

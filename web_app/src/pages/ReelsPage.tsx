@@ -6,12 +6,13 @@
 // `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import NeutralLineNote from '../components/NeutralLineNote'
+import Notice from '../components/Notice'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import ReelFilterBar from '../components/reels/ReelFilterBar'
@@ -24,9 +25,8 @@ import { useAuth } from '../contexts/AuthContext'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { followTarget, reportSubscribe } from '../lib/follows'
-import { siteAlertsKey } from '../lib/siteAlerts'
-import { SAVED_PATH } from '../lib/savedDecisions'
+import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
+import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
@@ -80,12 +80,6 @@ export default function ReelsPage() {
   const { towns } = useMyTowns()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  // A town followed on this visit counts at once, before the reader's follows are read again.
-  const [justFollowed, setJustFollowed] = useState<string[]>([])
-  const followed = useMemo(
-    () => new Set([...reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id), ...justFollowed]),
-    [reader.follows, justFollowed],
-  )
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
@@ -108,8 +102,7 @@ export default function ReelsPage() {
   const playKey = choice ? listKey : 'tabs'
   const [playingIn, setPlayingIn] = useState<string | null>(null)
   const playing = playingIn === playKey
-  const [prompt, setPrompt] = useState<string | null>(null)
-  const [notice, setNotice] = useState<React.ReactNode>('')
+  const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
   const waiting = reader.pending || own.pending
@@ -126,6 +119,19 @@ export default function ReelsPage() {
   const hasEnd = Boolean(choice) && !pending && !hasMore && !moreFailed
   const at = placeIn(shown, place, hasEnd)
   const reel = shown[at]
+  // A follow, or its Undo, counts at once: the button follows the server's last answer before the reader's list is read again.
+  const townId = reel?.jurisdictionId ?? ''
+  const follows = useQuery({
+    queryKey: followKeys.mine('place', townId),
+    queryFn: async () => (await fetchMyFollows('place', townId)).length > 0,
+    enabled: false,
+  }).data
+  const followed = useMemo(() => {
+    const ids = new Set(reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id))
+    if (follows) ids.add(townId)
+    if (follows === false) ids.delete(townId)
+    return ids
+  }, [reader.follows, follows, townId])
   const ended = !reel && shown.length > 0
   // The clip the maps open from: at the end of a list, its last.
   const near = reel ?? shown[shown.length - 1]
@@ -148,15 +154,9 @@ export default function ReelsPage() {
 
   const qc = useQueryClient()
   const follow = useMutation({
-    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) => followTarget('place', f.placeId),
-    onSuccess: (state, f) => {
-      reportSubscribe(state, f.stateCode)
-      setJustFollowed((ids) => [...ids, f.placeId])
-      setNotice(`Following ${f.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
-      qc.invalidateQueries({ queryKey: ['follows'] })
-      qc.invalidateQueries({ queryKey: siteAlertsKey })
-    },
-    onError: () => setNotice('That follow didn’t save. Please try again.'),
+    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) =>
+      pressFollow(qc, { type: 'place', id: f.placeId, name: f.townName, stateCode: f.stateCode }),
+    onError: () => showNotice({ text: 'That follow didn’t save. Please try again.' }),
   })
 
   const move = (to: number) => keep({ index: to, id: shown[to]?.id ?? null })
@@ -182,7 +182,7 @@ export default function ReelsPage() {
       return action === 'next' && !ended ? next() : undefined
     }
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     if (action === 'previous') return move(Math.max(at - 1, 0))
     if (action === 'next') return next()
@@ -195,7 +195,7 @@ export default function ReelsPage() {
       return
     }
     const step = followStep(reel, reader.signedIn, followed)
-    if (step.kind === 'prompt') return setPrompt(step.townName)
+    if (step.kind === 'prompt') return setPrompt(step)
     // A second press while the first follow is on its way sends nothing more.
     if (step.kind === 'follow' && !(follow.isPending && follow.variables?.placeId === step.placeId)) {
       if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
@@ -233,7 +233,7 @@ export default function ReelsPage() {
   }
   const playMoment = (chosen: Reel) => {
     closeMap()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     setPlayingIn(playKey)
     if (!near) return
@@ -259,7 +259,7 @@ export default function ReelsPage() {
     const key = to ? choiceKey(to) : 'national'
     if (first) unskip(first.id)
     keep({ index: start, id: first?.id ?? null, picked: [] }, key)
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     setPlayingIn(to ? key : 'tabs')
     // The map or the search was a step of its own: the choice takes its place, so Back goes to the clips the reader left.
@@ -268,7 +268,7 @@ export default function ReelsPage() {
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
   const clear = () => {
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     setPlayingIn(null)
     navigate(from, { state: nearHome && { nearBlock: nearHome } })
@@ -277,7 +277,7 @@ export default function ReelsPage() {
   // The search is a step in the browser's history too, so a phone's Back closes it.
   const openSearch = () => {
     setPlayingIn(null)
-    setNotice('')
+    clearNotice()
     setPrompt(null)
     navigate(`/reels${routerLocation.search}`, { state: { ...kept, search: true } })
   }
@@ -288,18 +288,6 @@ export default function ReelsPage() {
     if (wasSearching.current && !searching && document.activeElement === document.body) document.getElementById(SEARCH_BUTTON)?.focus()
     wasSearching.current = searching
   }, [searching])
-  const saved = (on: boolean) => {
-    setPrompt(null)
-    setNotice(
-      on ? (
-        <>
-          Saved on this device. <Link to={SAVED_PATH} className="underline">Saved decisions</Link>
-        </>
-      ) : (
-        'Taken off your saved decisions.'
-      ),
-    )
-  }
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -373,15 +361,15 @@ export default function ReelsPage() {
                 </Link>
               </p>
             )}
-            <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
+            <Notice at="line" />
             {prompt && (
               <div className="shrink-0 px-3 pb-2">
-                <SignInToFollow who={` ${prompt}`} login={login} returnTo={window.location.href} providers={providers} />
+                <SignInToFollow who={` ${prompt.townName}`} login={login} returnTo={window.location.href} follow={{ type: 'place', id: prompt.placeId, name: prompt.townName }} providers={providers} />
               </div>
             )}
             <div className="min-h-0 flex-1">
               {reel ? (
-                <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={saved} onMap={openMap} />
+                <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} />
               ) : ended ? (
                 <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
               ) : (
