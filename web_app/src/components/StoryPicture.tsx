@@ -52,11 +52,14 @@ export function PictureCredit({ plural = false }: { plural?: boolean }) {
   )
 }
 
-/** The credit for a page of small tiles, too small to carry it on the picture. */
-export function PictureNote({ className = '' }: { className?: string }) {
+/**
+ * The credit for a page of small tiles, too small to carry it on the picture. When only one of them is ours, `of` names it, so
+ * a real photo beside it isn't taken for a drawing (#5552).
+ */
+export function PictureNote({ className = '', of }: { className?: string; of?: string }) {
   return (
     <p className={`text-xs text-gray-600 [&_a]:underline [&_a]:underline-offset-2 ${className}`} data-testid="picture-note">
-      Pictures: <PictureCredit plural />
+      {of ? `${of} picture` : 'Pictures'}: <PictureCredit plural={!of} />
     </p>
   )
 }

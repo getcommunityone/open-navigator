@@ -96,7 +96,7 @@ export function HomeTilesView({ clipVideoId, clips, weekly, photo }: {
           />
         )}
       </ul>
-      {drawn && <PictureNote className="mt-1.5" />}
+      {drawn && <PictureNote className="mt-1.5" of="Weekly email" />}
     </section>
   )
 }
