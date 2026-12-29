@@ -1,6 +1,6 @@
 // CommunityOne Navigator home page. Which Home a reader gets is `homeShape` (#5566, from the prototypes of 2026-12-28):
-//   short   no town known: the picture card (the question, the one search box, the weekly email), what people are talking
-//           about, three quote cards, then Reels, Maps and the weekly email's tile. One screen or two, and no feed.
+//   short   no town known: the picture card (the question, the one search box, the weekly email), one card on what people are
+//           talking about, and a row of quiet links (Reels, Maps, the whole country's decisions). One screen, and no feed.
 //   feed    a town is known, or the address asks for National, a place or a filter: decisions first, with the next meetings and
 //           the weekly email beside them (HomeFeed), then the quotes and the tiles. A signed-in reader with a town has no
 //           picture card: their search is in the header.
@@ -26,10 +26,11 @@ import NeutralLineNote from '../components/NeutralLineNote'
 import HomeHero, { heroSearchPlace, homeTown, weeklyPlaceId } from '../components/home/HomeHero'
 import HomeFeed from '../components/feed/HomeFeed'
 import HomeQuotes from '../components/home/HomeQuotes'
-import HomeTalking from '../components/home/HomeTalking'
+import HomeTalking, { TALKING_HREF_SHORT, talkingTopics } from '../components/home/HomeTalking'
 import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
+import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
@@ -59,11 +60,10 @@ html { scroll-behavior: smooth; }
 }
 `
 
-/** The weekly email's box, in the feed view, and the button that leads to it before a town is known. */
+/** The weekly email's box beside the feed, and the button that leads to it before a town is known. */
 const WEEKLY_ANCHOR = 'town'
-/** How many topics are listed under "What people are talking about". */
-const TALKING_TOPICS = 8
 const NOWHERE = new URLSearchParams()
+const QUIET = 'inline-flex min-h-[44px] items-center text-[15px] font-semibold text-teal-800 underline underline-offset-4'
 
 /**
  * Bring a section of the page into view: the one an address names (`/#quotes`), or the weekly email's box after a town was
@@ -163,23 +163,17 @@ export default function HomeV9() {
   })
   const photoWait = Boolean(town) && (townId ? townPhoto.isPending : townRecord.isPending)
   const photo = photoWait ? undefined : (townPhoto.data?.photo ?? null)
-  // The tile's own request, so the hero's "See a sample" opens the same edition.
+  // The feed view's weekly tile asks under the same key, so "See a sample" opens the same edition in both.
   const sample = useQuery({ queryKey: ['editions', 'sample'], queryFn: fetchEditionSample, enabled: shape === 'short', staleTime: 60 * 60_000, retry: 1 })
   // The reader pressed "Get weekly email" and then picked a town: they are taken to that town's box.
   const [wantsWeekly, setWantsWeekly] = useState(false)
-  useSettleAt(wantsWeekly && shape === 'feed' ? WEEKLY_ANCHOR : routerLocation.hash.replace('#', ''))
+  useSettleAt(wantsWeekly && town && shape === 'feed' ? WEEKLY_ANCHOR : routerLocation.hash.replace('#', ''))
 
   // An old link to a section that is a page of its own now.
   const moved = movedHomeSection(routerLocation.hash, routerLocation.search)
   if (moved) return <Navigate to={moved} replace />
-
-  const quotesAndTiles = (
-    <>
-      {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
-      <HomeQuotes />
-      <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
-    </>
-  )
+  // The short Home has no quotes: an old link to them opens the page or the view that does.
+  if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={TALKING_HREF_SHORT} replace />
 
   return (
     <div className="v9 font-body" style={{ background: '#fafaf9', minHeight: '100vh', color: INK }}>
@@ -208,15 +202,14 @@ export default function HomeV9() {
       {shape === 'short' ? (
         <>
           <div className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4">
-            <HomeTalking topics={live.slice(0, TALKING_TOPICS)} />
+            <HomeTalking topics={talkingTopics(live)} />
           </div>
-          {quotesAndTiles}
-          {/* The one way on to the whole country's decisions: this reader has no town, and the header offers them no National. */}
-          <p className="m-0 pt-3 text-center">
-            <Link to={NATIONAL_HREF} className="inline-flex min-h-[44px] items-center text-[15px] font-semibold text-teal-800 underline underline-offset-4" data-testid="home-national-link">
-              See recent decisions across the U.S.
-            </Link>
-          </p>
+          {/* The third is this reader's one way to the whole country: they have no town, and the header offers them no National. */}
+          <nav aria-label="More to explore" className="flex flex-wrap items-center justify-center gap-x-7 px-4 pt-2" data-testid="home-quiet-links">
+            <Link to="/reels" className={QUIET}>Watch Reels</Link>
+            <Link to={DATA_EXPLORER_ENTRY} className={QUIET}>Maps by state</Link>
+            <Link to={NATIONAL_HREF} className={QUIET} data-testid="home-national-link">Decisions across the U.S.</Link>
+          </nav>
         </>
       ) : (
         <>
@@ -236,9 +229,13 @@ export default function HomeV9() {
               reader={reader}
               live={live}
               titles={titles}
+              weeklyAsked={wantsWeekly}
+              onWeekly={() => setWantsWeekly(true)}
             />
           )}
-          {quotesAndTiles}
+          {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
+          <HomeQuotes />
+          <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
         </>
       )}
       {/* Small print only (owner, 2026-12-25). Home must still carry the line (#4881). */}

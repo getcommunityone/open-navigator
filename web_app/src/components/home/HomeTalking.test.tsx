@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 import type { LiveStory } from '../../utils/storyNav'
-import HomeTalking, { TALKING_HREF, talkingLine, talkingQuery } from './HomeTalking'
+import HomeTalking, { TALKING_HREF, TALKING_HREF_SHORT, talkingLine, talkingQuery, talkingTopics } from './HomeTalking'
 
 const topics = [{ id: 'data-centers', title: 'Data centers' }, { id: 'housing', title: 'Housing' }] as unknown as LiveStory[]
 function draw(node: React.ReactNode, metrics?: object) {
@@ -38,9 +38,22 @@ describe('the line under the heading', () => {
 })
 
 describe('the banner', () => {
-  it('opens our own page for it, or the quotes on this one', () => {
+  it('opens our own page for it, or the quotes under the feed; the short Home has none, so it never points at its own page', () => {
     expect(['/what-people-say', '#quotes']).toContain(TALKING_HREF)
-    expect(draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 })).toContain(`href="${TALKING_HREF}"`)
+    expect(['/what-people-say', '/?scope=national#quotes']).toContain(TALKING_HREF_SHORT)
+    expect(draw(<HomeTalking />, { comments: 5, governments: 2 })).toContain(`href="${TALKING_HREF}"`)
+    expect(draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 })).toContain(`href="${TALKING_HREF_SHORT}"`)
+  })
+
+  it('lists only the six topics of the short list, in its order, and only the live ones', () => {
+    const live = ['housing', 'short-term-rentals', 'data-centers', 'guns', 'schools'].map((id) => ({ id, title: id })) as unknown as LiveStory[]
+    expect(talkingTopics(live).map((t) => t.id)).toEqual(['data-centers', 'short-term-rentals', 'guns'])
+    expect(talkingTopics([])).toEqual([])
+  })
+
+  it('gives no count beside a topic: none is held here that is sure to equal its page’s', () => {
+    const list = /<ul[^>]*data-testid="home-talking-topics"[\s\S]*?<\/ul>/.exec(draw(<HomeTalking topics={topics} />, { comments: 5, governments: 2 }))![0]
+    expect(list.replace(/<[^>]+>/g, '')).not.toMatch(/\d/)
   })
 
   it('lists our topics on Home’s short page, and is one row inside the feed', () => {

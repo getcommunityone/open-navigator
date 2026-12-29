@@ -6,7 +6,7 @@ import { movedHomeSection } from '../utils/homeSections'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const src = read('./HomeV9.tsx')
 const feed = read('../components/feed/HomeFeed.tsx')
-const page = src.slice(src.indexOf('  const quotesAndTiles = ('))
+const page = src.slice(src.indexOf('  return (\n    <div className="v9 font-body"'))
 const inOrder = (text: string, marks: string[]) => {
   const places = marks.map((m) => text.indexOf(m))
   expect(places, marks.join(' | ')).not.toContain(-1)
@@ -15,21 +15,32 @@ const inOrder = (text: string, marks: string[]) => {
 const short = page.slice(page.indexOf("{shape === 'short' ? ("), page.indexOf("{shape === 'wait' ||"))
 
 describe('Home with no town known', () => {
-  it('is the picture card, what people are talking about, the quotes, the tiles, and the way to the whole country', () => {
-    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics=', '{quotesAndTiles}', 'to={NATIONAL_HREF}', '<NeutralLineNote', '<SiteFooter'])
-    inOrder(page, ['<HomeQuotes />', '<HomeTiles '])
+  it('is the picture card, what people are talking about, and a row of quiet links', () => {
+    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)} />', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
+    // The whole country's decisions have no other link this reader sees, so they are in the row beside Reels and Maps.
+    inOrder(short, ['<Link to="/reels"', '<Link to={DATA_EXPLORER_ENTRY}', '<Link to={NATIONAL_HREF}'])
   })
 
-  it('has no feed, and asks for no email address', () => {
-    for (const part of ['<HomeFeed', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+  it('has no feed, no quotes and no picture tiles, and asks for no email address', () => {
+    for (const part of ['<HomeFeed', '<HomeQuotes', '<HomeTiles', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+  })
+
+  it('sends an old link to its quotes to where they are now', () => {
+    expect(src).toContain("if (shape === 'short' && routerLocation.hash === '#quotes') return <Navigate to={TALKING_HREF_SHORT} replace />")
   })
 })
 
 describe('Home with a town, or National', () => {
   it('has the feed first, then the quotes and the tiles', () => {
     const rest = page.slice(page.indexOf("{shape === 'wait' ||"))
-    inOrder(rest, ['<HomeFeed\n', '{quotesAndTiles}'])
-    expect(page.split('{quotesAndTiles}').length - 1).toBe(2)
+    inOrder(rest, ['<HomeFeed\n', '<HomeQuotes />', '<HomeTiles '])
+    for (const part of ['<HomeQuotes />', '<HomeTiles ']) expect(page.split(part).length - 1, part).toBe(1)
+  })
+
+  it('takes a reader who asked for the weekly email first to their town’s box, and only once they have a town', () => {
+    expect(src).toContain("useSettleAt(wantsWeekly && town && shape === 'feed' ? WEEKLY_ANCHOR")
+    expect(src).toContain('weeklyAsked={wantsWeekly}')
+    expect(feed).toContain('asked={weeklyAsked} onAsk={onWeekly}')
   })
 
   it('has beside it the next meetings, the weekly email, my towns, the shortcuts and the topics', () => {

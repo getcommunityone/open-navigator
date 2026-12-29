@@ -18,7 +18,7 @@ import WeeklyBox from './WeeklyBox'
 /** Where the two columns become one (the page's own CSS changes at the same width). */
 const NARROW = '(max-width: 899px)'
 
-export default function HomeFeed({ params, sources, own, ownFailed, saved, town, townId, townPending, towns, reader, live, titles }: {
+export default function HomeFeed({ params, sources, own, ownFailed, saved, town, townId, townPending, towns, reader, live, titles, weeklyAsked, onWeekly }: {
   params: URLSearchParams
   sources: FeedSource[]
   own: OwnTab
@@ -34,6 +34,9 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   reader: ReaderFollows
   live: readonly LiveStory[]
   titles: ReadonlyMap<string, string>
+  /** The reader pressed "Get weekly email" before they had a town: its box opens at the next step. */
+  weeklyAsked: boolean
+  onWeekly: () => void
 }) {
   const narrow = useMediaQuery(NARROW)
   const scope = feedScope(params, sources)
@@ -45,7 +48,7 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   const next = place?.city && townPending ? null : (
     <NextMeetings towns={nextTowns} state={place ? { code: place.stateCode, name: expandStateName(place.stateCode) } : null} shown={narrow ? 1 : undefined} />
   )
-  const weekly = <WeeklyBox town={town} placeId={townId} pending={townPending} />
+  const weekly = <WeeklyBox town={town} placeId={townId} pending={townPending} asked={weeklyAsked} onAsk={onWeekly} />
   // Government spending follows the feed's place, else the reader's town.
   const spending = scope.mode === 'all' ? place : town ? { stateCode: town.stateCode, city: town.name } : null
   return (
