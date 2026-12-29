@@ -295,6 +295,9 @@ county governs a point, so a resident doesn't lobby a body with no say over it.
   county matters either way.
 - **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
+- **Only a government of a place** (29 Dec 2026, [#5586](https://github.com/getcommunityone/open-navigator/issues/5586)): a
+  school district and a city can have the same 7-digit number, so `lookup` reads cities, towns and counties only
+  (`GOVERNING_TYPES`). Before, 201 of 71,976 places came back with a school district's name, Fort Worth among them.
 - **Privacy (#4312, #4340):** we never ask for a street address, and a body that holds one is refused (422). The lookup is
   a `POST` whose body holds the device's point, so it is never in a link. There is no `GET` form. The answer is `no-store`.
   A failed Census call logs only the error's type, because a web error's text holds the whole Census link, point included.
