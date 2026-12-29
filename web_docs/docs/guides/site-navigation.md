@@ -172,6 +172,9 @@ county" turns that one into a name box. Both use the same lookup (`useTownFinder
 - A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). A ZIP
   with one town opens it. A ZIP the table doesn't hold (PO boxes only) gets the geocoder's cities that we have a page for,
   and the county. When no city is known, it says so and asks for the city's name.
+- An unknown ZIP offers no places ([#5486](https://github.com/getcommunityone/open-navigator/issues/5486)). Home says "We
+  couldn't find ZIP code 00000." with a button to find the town by city or county. A geocoder answer counts only when its
+  own postcode is the ZIP that was typed (`resolveZipToChoices`), in every box that takes a ZIP.
 - A state alone opens the list of that state's places.
 
 A reader with a saved town sees that town's name on the weekly email button in the band, and a **Your place** card with
