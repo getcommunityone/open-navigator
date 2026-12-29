@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_public_service_link__found
+    description: >
+      The best link our survey found for each government and service, by code rules (#5588). One row per
+      (jurisdiction_id, service). A link is kept only when it is on the government's own website or, for local_code, at a
+      known code publisher's address for the same place. public_service_link serves the services whose links passed a
+      hand check. The rules: web_docs/docs/data-sources/public-services.md.
+    columns:
+      - name: jurisdiction_id
+        description: "The city, town or county whose page had the link."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: service
+        description: "local_code, permits, business_license, trash or short_term_rental."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['local_code', 'permits', 'business_license', 'trash', 'short_term_rental']
+      - name: service_name
+        description: "The link's own label; null when it doesn't say what the page is (\"here\", a bare address)."
+      - name: portal_url
+        description: "The link, as it was on the government's page."
+        data_tests: [not_null]
+      - name: source_url
+        description: "The government's page the link was on."
+        data_tests: [not_null]
+      - name: checked_date
+        description: "The day we read source_url."
+        data_tests: [not_null]
+      - name: state_code
+        description: "2-letter state code of the place."
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, service]

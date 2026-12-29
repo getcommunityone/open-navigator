@@ -96,7 +96,7 @@ The official portal and steps for a common local service.
 | Input | Type | Notes |
 |---|---|---|
 | `place` | string | As above |
-| `service` | enum | Starts with `311` and `boat_registration`; the owner approves the list |
+| `service` | enum | `311`, `boat_registration` and, since #5588, `local_code`, `permits`, `business_license`, `trash`, `short_term_rental`, `property_tax`; the owner approves the list |
 
 Output: `{available, portal_url, steps[], documents[], fees, source_url, checked_date, version}`. The data comes from
 a curated, source-cited table (below). The server never files, pays or submits anything. "File a 311 request for

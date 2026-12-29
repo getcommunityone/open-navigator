@@ -3,8 +3,11 @@ How to use a common public service where a person lives (#2357, for the help age
 
 ``GET /api/public-services?jurisdiction_id=&service=``
     Rows from ``public.public_service_link``: the official portal, steps and documents in the page's own words, the
-    fee wording, phone, the official page read (``source_url``) and the date it was checked. ``service`` is ``311``
-    or ``boat_registration``; leave it out for every service listed for the place.
+    fee wording, phone, the official page read (``source_url``) and the date it was checked. ``service`` is one of
+    ``SERVICES`` (#5588 added the last six); leave it out for every service listed for the place.
+
+    A ``local_code`` row can be a link our survey found on the government's own page: it has ``portal_url``,
+    ``source_url`` and ``checked_date``, and no steps, documents, fees or phone.
 
     A place with no row has no checked source: the answer is ``available: true`` with no items, and the caller says
     so. A relation not published yet answers 200 with ``available: false``. Nothing is ever invented, and nothing is
@@ -26,7 +29,16 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(prefix="/public-services", tags=["public-services"])
 tracer = trace.get_tracer(__name__)
 
-SERVICES = ("311", "boat_registration")
+SERVICES = (
+    "311",
+    "boat_registration",
+    "local_code",
+    "permits",
+    "business_license",
+    "trash",
+    "short_term_rental",
+    "property_tax",
+)
 _JID_RE = re.compile(r"^[A-Za-z0-9_:.\-]{1,120}$")
 # A row read more than this many days ago is flagged stale: show its date and "check the official site".
 STALE_DAYS = 365
@@ -68,7 +80,7 @@ _SQL = """
 @router.get("", response_model=PublicServices)
 async def public_services(
     jurisdiction_id: str = Query(..., description="A city, town or county jurisdiction_id."),
-    service: str | None = Query(None, description="311 or boat_registration; omit for all."),
+    service: str | None = Query(None, description=f"One of: {', '.join(SERVICES)}. Omit for all."),
 ) -> PublicServices:
     jid = jurisdiction_id.strip()
     if not _JID_RE.match(jid):

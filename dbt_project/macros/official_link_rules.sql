@@ -1,0 +1,48 @@
+{#-
+    Rules for the government links behind public_service_link (#5588). Each returns one SQL expression.
+
+    web_host(url)            the host of an http(s) address, lower case, without "www."; null for anything else. The host is
+                             what follows any "name@" part, so https://library.municode.com@example.org is example.org.
+    host_is_on(host, site)   true when host is site or a name under it. The dot matters: notecode360.com and
+                             ecode360.com.example.org are not on ecode360.com.
+    place_letters(name)      a place's name as letters only, without its type word: "St. Louis County" -> "stlouis",
+                             so it can be looked for in an address (saint, mount and fort read as st, mt and ft).
+    link_label(text)         a link's words: lower case, "&" as "and", without "(opens in a new tab)".
+-#}
+
+{% macro web_host(url) -%}
+regexp_replace(
+    rtrim(substring(lower(btrim({{ url }})) from '^https?://(?:[^/?#@]*@)?([^/?#:@]+)'), '.'),
+    '^www[0-9]*\.', ''
+)
+{%- endmacro %}
+
+
+{% macro host_is_on(host, site) -%}
+({{ host }} = {{ site }} or right({{ host }}, length({{ site }}) + 1) = '.' || {{ site }})
+{%- endmacro %}
+
+
+{% macro place_letters(name) -%}
+replace(replace(replace(
+    regexp_replace(
+        regexp_replace(
+            replace(lower({{ name }}), '_', ' '),
+            '\m(county|parish|borough|municipality|charter|city|town|village|township|consolidated|unified|metropolitan|government|balance|and)\M',
+            ' ', 'g'
+        ),
+        '[^a-z]', '', 'g'
+    ),
+    'saint', 'st'), 'mount', 'mt'), 'fort', 'ft')
+{%- endmacro %}
+
+
+{% macro link_label(text) -%}
+btrim(regexp_replace(
+    regexp_replace(
+        replace(lower(coalesce({{ text }}, '')), '&', ' and '),
+        '\(?\m(link )?opens? (in|a|external)\M.*$|\(external[^)]*\)?', ' ', 'g'
+    ),
+    '[^a-z0-9]+', ' ', 'g'
+))
+{%- endmacro %}
