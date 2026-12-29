@@ -25,7 +25,7 @@ import time
 from typing import Any, Iterable, Optional
 
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core_lib.privacy import (
     ADDRESS_MASK,
@@ -265,6 +265,25 @@ def _context(obj: Any, inherited: Ctx) -> Ctx:
                 break
         school = school or is_school_board(juris, *(_get(src, k) for k in _SCHOOL_KEYS))
     return state, juris, school
+
+
+class WithDecisionSentence(BaseModel):
+    """For an answer that serves a decision's headline without its sentence (#5543).
+
+    The sentence often says what the headline doesn't: that the address is a home. It is read so the filter can compare
+    the two (``hide_same_addresses``), and never served.
+    """
+
+    decision_statement: Optional[str] = Field(default=None, exclude=True)
+
+
+def redact_headline(
+    headline: Optional[str], sentence: Optional[str], state_code: Optional[str], jurisdiction: Optional[str], school: bool = False
+) -> Optional[str]:
+    """A decision's headline as its own page serves it, for a route that doesn't use ``redact_response``."""
+    said = {k: v for k, v in (("headline", headline), ("sentence", sentence)) if v}
+    served = {k: redact_text(v, state_code, jurisdiction, school) or v for k, v in said.items()}
+    return {**served, **hide_same_addresses(said, served)}.get("headline")
 
 
 def hide_same_addresses(said: dict[str, str], served: dict[str, str]) -> dict[str, str]:

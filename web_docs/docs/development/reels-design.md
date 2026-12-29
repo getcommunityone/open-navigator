@@ -140,7 +140,8 @@ What it doesn't claim:
   site's privacy filter would keep it
   ([names and addresses in quoted text](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text)), and
   the address lookup found it inside the town (`may_show`). What the rules can't read counts as a house number. If the
-  headline's own address is masked, the clip has no place.
+  headline's own address is masked, the clip has no place. Nor does it when the decision's sentence, which its own page
+  shows, has an address masked (#5543): the map never gives back what the decision's page hides.
 - **A pin has to be in its town.** The place passed the checks of `decision_place_label` (#508), and its coordinates lie
   within twice the radius of a circle with the town's area. The address lookup can match the same street in the next
   town, five miles away. Such a road is listed without a pin.

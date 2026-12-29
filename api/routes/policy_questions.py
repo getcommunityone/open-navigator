@@ -30,7 +30,7 @@ from pydantic import BaseModel
 
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, WithDecisionSentence, redact_response
 
 router = APIRouter(prefix="/policy-question", tags=["policy-question"])
 tracer = trace.get_tracer(__name__)
@@ -103,7 +103,7 @@ class NearbySiteOut(BaseModel):
     owner: Optional[str] = None
 
 
-class InstanceOut(BaseModel):
+class InstanceOut(WithDecisionSentence):
     instance_id: str
     source_type: str
     source_id: str
@@ -353,13 +353,13 @@ _INSTANCES_SQL_TMPL = f"""
     select qi.instance_id, qi.source_type, qi.source_id, qi.state_code, qi.jurisdiction_name,
            qi.city, qi.outcome_raw, qi.outcome_normalized, qi.outcome_family, qi.occurred_at,
            qi.assign_score,
-           d.event_decision_id, d.headline,
+           d.event_decision_id, d.headline, d.decision_statement,
            pl.place_label,
            coalesce(cm.mentions, '[]'::jsonb)::text as company_mentions,
            coalesce(ns.sites, '[]'::jsonb)::text    as nearby_sites
     from public.question_instance qi
     left join lateral (
-        select ed.event_decision_id, ed.headline
+        select ed.event_decision_id, ed.headline, ed.decision_statement
         from public.event_decision ed
         where qi.source_type = 'local_decision' and ed.event_decision_id = qi.source_id
         order by ed.extracted_at desc

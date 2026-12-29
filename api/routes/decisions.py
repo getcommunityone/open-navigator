@@ -30,7 +30,7 @@ from api.meeting_type import (
 from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
 from api.routes.search_postgres import get_db_pool
-from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, redact_response
 
 router = APIRouter(prefix="/decision", tags=["decision"])
 
@@ -615,7 +615,7 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
 # body/jurisdiction), not by any video platform. Powers the decision page's
 # "Related decisions" rail.
 # ---------------------------------------------------------------------------
-class RelatedDecision(BaseModel):
+class RelatedDecision(WithDecisionSentence):
     event_decision_id: str
     headline: Optional[str] = None
     jurisdiction_name: Optional[str] = None
@@ -634,6 +634,7 @@ _RELATED_SQL = """
     SELECT
         e.event_decision_id,
         e.headline,
+        e.decision_statement,
         e.jurisdiction_name,
         e.state_code,
         e.primary_theme,
@@ -677,6 +678,7 @@ async def get_related_decisions(
             RelatedDecision(
                 event_decision_id=r["event_decision_id"],
                 headline=r["headline"],
+                decision_statement=r["decision_statement"],
                 jurisdiction_name=r["jurisdiction_name"],
                 state_code=r["state_code"],
                 primary_theme=r["primary_theme"],
@@ -697,7 +699,7 @@ async def get_related_decisions(
 # Ordered by meeting date; each row carries its outcome (so delays/continuances
 # show as steps) and the for/against view labels for an optional positions view.
 # ---------------------------------------------------------------------------
-class DecisionThreadItem(BaseModel):
+class DecisionThreadItem(WithDecisionSentence):
     event_decision_id: str
     headline: Optional[str] = None
     outcome: Optional[str] = None
@@ -721,6 +723,7 @@ _THREAD_SQL = """
     SELECT
         d.event_decision_id,
         d.headline,
+        d.decision_statement,
         d.outcome,
         d.primary_theme,
         d.competing_views,
@@ -790,6 +793,7 @@ async def get_decision_thread(event_decision_id: str) -> List[DecisionThreadItem
                 DecisionThreadItem(
                     event_decision_id=r["event_decision_id"],
                     headline=r["headline"],
+                    decision_statement=r["decision_statement"],
                     outcome=r["outcome"],
                     primary_theme=r["primary_theme"],
                     meeting_name=r["meeting_name"],

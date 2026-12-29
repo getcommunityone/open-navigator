@@ -37,7 +37,20 @@ None.
 None open. Found and fixed while reviewing: the new rule read back to the last full stop for each match, so captions with no
 full stops took seconds. It now looks at most 300 characters each way, with a test.
 
+Found by a second reading of tonight's changes together, and fixed:
+
+- **Reels, the Topic map and the meeting page still showed an address the decision's own page hides.** They serve a headline without
+  its sentence, so there was nothing to compare. Ten decisions depend on this. Every answer that shows a decision's headline
+  alone (Reels, the Topic map, the meeting page, related decisions, a decision's thread, policy question rows, story cards, "near
+  home", census tract records) now reads the sentence for the check and never serves it.
+- **Public comment by decision had no filter at all.** It has now, and it is on the list of routes the tests watch.
+- **A variance was not taken as a sign of a home**, so two applicants' addresses showed. It is one now.
+- **The Topic map pinned an address the decision's sentence hides.** It doesn't any more. Two pins are left of five; the
+  other places are roads and crossings.
+
 ### 🔵 Nit (Minor)
+
+- A gas station that asked for a variance loses its address too: one headline in 2,689. Hiding too much is the safe side.
 
 - A business on a numbered street loses its address when the text doesn't say it is a business ("license at Example Mart; 618
   88th Street"). The filter already did this on named streets. Hiding too much is the safe side.
@@ -55,7 +68,11 @@ full stops took seconds. It now looks at most 300 characters each way, with a te
   shops, offices or a church. It was 40.
 - Run on 60,000 transcript passages, 23,075 document passages and 3,627 meeting summaries: 198 addresses newly hidden.
   Reading them found two agenda list numbers taken for addresses ("39 Appeal of…"); the rule now leaves those alone, with a test.
-- 743 tests in every file that touches the filter, then 354 again after the last change.
+- 743 tests in every file that touches the filter, then 354 again after that change. After the second reading's fixes, all 57
+  test files that touch these routes or the filter pass.
+- Each changed route run on the local database, read only: all 709 meetings of the Topic map, a meeting page, related decisions,
+  policy question rows, a tract. The public comment table isn't in the local database, so that route was checked by its tests.
+- The published API shape is unchanged: the sentence is in no response and in no schema.
 
 ## Verdict
 

@@ -29,7 +29,7 @@ def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
         "window_start_seconds": 12.5, "clip_end_seconds": 72.5, "headline": "Council approves sidewalk repairs",
         "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "body_name": "City Council",
         "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_2500000", "outcome": "Approved", "vote_yes": 5,
-        "vote_no": 0, "primary_theme": "Transportation and Mobility", "competing_views": None,
+        "vote_no": 0, "decision_statement": None, "primary_theme": "Transportation and Mobility", "competing_views": None,
         "speaker_ids": None, "place_label": None, "latitude": None, "longitude": None, **TOWN, **over,
     }  # fmt: skip
 
@@ -165,6 +165,19 @@ def test_an_address_that_could_be_a_home_is_never_served(monkeypatch, headline, 
     r = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7")
     assert (r.json()["moments"][0]["place"] is not None) == shown
     assert ("1 Test Street" in r.text) == shown
+
+
+def test_the_map_hides_what_the_decisions_own_sentence_hides(monkeypatch) -> None:
+    """#5543: no pin and no address when the decision's page masks one, though the headline names a business."""
+    said = "The board approved outdoor seating at 1 Test Street, next to the homes on the block."
+    row = _row(headline=BAR, decision_statement=said, place_label="1 Test Street, Testville, MA", latitude=42.58, longitude=-71.09)
+    r = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7")
+    assert r.json()["moments"][0]["place"] is None
+    assert "1 Test Street" not in r.text and "decision_statement" not in r.text
+    said = "The permit for the house at 4127 Elmwood Road was deferred for two weeks."
+    seen = _row(headline="Patio permit at 4127 Elmwood deferred two weeks", decision_statement=said)
+    r = _get(monkeypatch, _Conn(meeting=[seen]), "meetings/7")
+    assert r.json()["moments"][0]["headline"] == "Patio permit at (address removed) deferred two weeks"
 
 
 @pytest.mark.parametrize(

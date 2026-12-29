@@ -59,6 +59,7 @@ HANDLERS: dict[str, list[str]] = {
     "meeting_comparison": ["get_meeting_comparison", "analyze_document_gaps"],
     "decisions": ["get_decision", "get_decision_map", "get_related_decisions", "get_decision_thread"],
     "decision_browse": ["list_decisions"],
+    "decision_stance": ["list_decision_stance", "get_decision_stance"],
     "lenses": ["get_lenses"],
     "chat_meetings": ["chat_meetings"],
     "organizations": ["organization_profile"],
@@ -419,3 +420,51 @@ def test_a_search_result_title_never_shows_the_address_its_description_hides(no_
         metadata={"state_code": "AL", "jurisdiction": "Testville"},
     ))
     assert HOUSE not in out.title and HOUSE not in out.description
+
+
+# --- 4. a headline served without its sentence (#5543) --------------------------------------------------------------
+
+# Every answer that shows a decision's headline and leaves its sentence out, with the SQL that reads the sentence.
+SENTENCE_KEPT_BACK = [
+    ("reels", "ReelClip", "_COLUMNS"),
+    ("reel_map", "Moment", "_MEETING_SQL"),
+    ("meetings", "MeetingDecision", "_MEETING_DECISIONS_SQL"),
+    ("decisions", "RelatedDecision", "_RELATED_SQL"),
+    ("decisions", "DecisionThreadItem", "_THREAD_SQL"),
+    ("decision_stance", "DecisionStance", None),
+    ("policy_questions", "InstanceOut", "_INSTANCES_SQL"),
+    ("lenses", "LensCard", None),
+]
+SAID = {
+    # Alone, the headline reads as no address: only the sentence says it is a house on a street.
+    "headline": f"Patio permit at {HOUSE} Elmwood deferred two weeks",
+    "sentence": f"The permit for the house at {HOUSE} Elmwood Road was deferred for two weeks.",
+}
+MASKED = "Patio permit at (address removed) deferred two weeks"
+
+
+@pytest.mark.parametrize("module,model,sql", SENTENCE_KEPT_BACK)
+def test_the_sentence_is_read_for_the_filter_and_never_served(module: str, model: str, sql: str | None, no_officials) -> None:
+    mod = importlib.import_module(f"api.routes.{module}")
+    if sql:
+        assert "decision_statement" in getattr(mod, sql)
+    cls = getattr(mod, model)
+    item = cls.model_construct(headline=SAID["headline"], decision_statement=SAID["sentence"])
+    pr.redact_payload(item, pr.SNIPPET_FIELDS, ("AL", "Testville", False))
+    assert item.headline == MASKED
+    assert "decision_statement" not in item.model_dump(warnings=False)
+    assert "decision_statement" not in cls.model_json_schema(mode="serialization")["properties"]
+
+
+def test_the_routes_that_clean_one_headline_at_a_time_compare_it_too(no_officials) -> None:
+    from api.routes import near_home, places_tract
+
+    row = {
+        "name": SAID["headline"], "headline": SAID["headline"], "decision_statement": SAID["sentence"],
+        "state_code": "AL", "jurisdiction_name": "Testville", "jurisdiction_type": "municipality",
+    }  # fmt: skip
+    assert near_home.decision_name(row) == places_tract._headline(row) == MASKED
+    assert "d.decision_statement" in near_home._MILE_ONLY["decision"] and "d.decision_statement" in places_tract.DECISIONS_SQL
+    alone = {**row, "decision_statement": None}
+    assert near_home.decision_name(alone) == SAID["headline"]
+    assert pr.redact_headline(None, SAID["sentence"], "AL", "Testville") is None

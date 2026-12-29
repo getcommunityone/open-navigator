@@ -15,7 +15,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.content_safety import is_unsafe, safe_sql
-from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
@@ -24,7 +24,9 @@ tracer = trace.get_tracer(__name__)
 
 _COLUMNS = """c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds, c.clip_end_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
-    c.outcome, c.vote_yes, c.vote_no"""
+    c.outcome, c.vote_yes, c.vote_no,
+    (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
+     ORDER BY e.extracted_at DESC LIMIT 1) AS decision_statement"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
@@ -60,7 +62,7 @@ def _queries(topic_id: int | None, place: str | None, theme: str | None = None) 
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
 
-class ReelClip(BaseModel):
+class ReelClip(WithDecisionSentence):
     event_decision_id: str
     event_meeting_id: int
     video_id: str
@@ -102,6 +104,7 @@ def _clip(r) -> ReelClip:
         start_seconds=float(r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         headline=r["headline"],
+        decision_statement=r["decision_statement"],
         jurisdiction_id=r["jurisdiction_id"],
         jurisdiction_name=r["jurisdiction_name"],
         state_code=r["state_code"],

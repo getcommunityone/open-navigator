@@ -255,7 +255,7 @@ _HOME_WORDS = re.compile(
     r"\b(?:i|i'm|i’m|me|my|mine|we|our|us|live|lives|living|reside|resides|residence|residential|resident|residents|"
     r"homeowners?|(?<!funeral\s)(?<!nursing\s)homes?|houses?|single[-\s]family|duplex|apartments?|condo|"
     r"townhomes?|neighbou?rs?|fence|garage|driveway|yard|backyard|deck|porch|pool|shed|carport|"
-    r"accessory|short[-\s]term\s+rentals?|airbnb|family|families)\b",
+    r"accessory|short[-\s]term\s+rentals?|airbnb|family|families|variances?)\b",
     re.I,
 )
 _SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s+[A-Z])")

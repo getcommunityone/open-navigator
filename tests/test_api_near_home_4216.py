@@ -35,7 +35,7 @@ MATCH = {
 def row(id_: str, miles: float | None = 0.24, total: int = 1, **over: Any) -> dict[str, Any]:
     return {"id": id_, "name": f"Name {id_}", "detail": None, "phone": None, "day": None, "source_url": None,
             "miles": miles, "total": total, "state_code": "ZZ", "jurisdiction_name": "Testville",
-            "jurisdiction_type": "city", **over}
+            "jurisdiction_type": "city", "decision_statement": None, **over}
 
 
 class Conn:
