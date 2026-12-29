@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_decision_speaker_side
+        description: >
+          Who spoke for or against each item of a meeting, from a full read of its transcript, with a verbatim quote,
+          its second in the recording and a note on garbled quotes and judgment calls. PK (video_id, item_number,
+          speaker_no); speaker_no 0 means nobody spoke for or against the item.
+
+models:
+  - name: stg_decision_speaker_side
+    description: One row per speaker and item, typed, with had_vote and quote_is_clear worked out from the reader's text.
+    columns:
+      - name: video_id
+        description: The recording's video id.
+        data_tests: [not_null]
+      - name: quote_is_clear
+        description: False when there is no quote, or the reader noted the caption text as garbled, unverified or broken up.
+        data_tests: [not_null]
+      - name: had_vote
+        description: False when the outcome starts with "No vote" or "No committee vote".
+        data_tests: [not_null]

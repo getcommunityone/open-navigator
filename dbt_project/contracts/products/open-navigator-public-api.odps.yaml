@@ -950,6 +950,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_decision_item
   type: table
   description: Every decided agenda item from Pass 2 meeting reads (#3354), enriched by code only (no paid model) with dollar amounts spoken in the item title or turns, place/road/project mentions, organization mentions (never private residents), and exact-match geocoded coordinates when available in event_place_geocoded.
+- name: decision_speaker_side
+  version: 1.0.0
+  contractId: open-navigator-public-decision_speaker_side
+  type: table
+  description: Who spoke for or against each item of a meeting read in full, with one clear quote per speaker where the captions allow it.
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading

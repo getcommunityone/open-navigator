@@ -6,7 +6,46 @@ import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 
+/** The one decision a meeting's card leads with: a No vote first, then a recorded view against, else the first. */
+export interface LeadDecision {
+  event_decision_id: string
+  decision_headline: string
+  decision_statement: string | null
+  outcome: string | null
+  primary_theme: string | null
+  yes: number | null
+  no: number | null
+  reason: 'split_vote' | 'both_sides' | null
+}
+
+export interface SpeakerQuote {
+  quote: string
+  speaker: string
+  speaker_group: string
+  start_seconds: number
+}
+
+/** What people argued about most at a meeting read in full, voted on or not. */
+export interface LeadItem {
+  decision_headline: string
+  /** "No vote" when none was taken. */
+  outcome: string | null
+  yes: number | null
+  no: number | null
+  spoke_for: number
+  spoke_against: number
+  /** Null when nobody spoke for that side, or their captions were garbled. */
+  quote_for: SpeakerQuote | null
+  quote_against: SpeakerQuote | null
+}
+
 export interface MeetingCard extends HeadlineFields {
+  /** Analyzed meetings only: the stored AI summary and the decision to lead with. */
+  views?: { text: string }[]
+  meeting_summary?: string | null
+  lead_decision?: LeadDecision | null
+  /** Only for meetings read in full; shown in place of lead_decision. */
+  lead_item?: LeadItem | null
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
   meeting_id: number | null
   title: string | null

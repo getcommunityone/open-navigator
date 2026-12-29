@@ -209,6 +209,7 @@ NON_SERVING = frozenset(
         "meeting_reading_side",
         "meeting_reading_turn",  # the speaker-turn transcript (#3090)
         "meeting_decision_item",  # every decided item with vote, amount, location, businesses (#3354)
+        "decision_speaker_side",  # who spoke for or against each item, with a quote
         "meeting_reading_mention",  # what each turn mentions (#3264)
         "meeting_reading_vote",
         "topic_place_reading",

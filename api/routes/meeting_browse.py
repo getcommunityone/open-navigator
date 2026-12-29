@@ -66,6 +66,8 @@ NULL on a malformed value) and rendered ISO in Python.
 """
 from __future__ import annotations
 
+import json
+
 from typing import Any, List, Literal, Optional
 
 import asyncpg
@@ -79,6 +81,7 @@ from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.place_scope import clean_place_id, place_meeting_ids_sql
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.privacy_redaction import DECISION_JSON_FIELDS, TEXT_FIELDS, redact_response
+from core_lib.privacy.names import shorten_full_name
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 
@@ -89,6 +92,52 @@ BodyType = Literal[
     "council", "county_commission", "school_board", "planning_zoning", "committee",
     "board_of_health", "parks_recreation", "housing_authority", "other_board",
 ]
+
+
+class CardView(BaseModel):
+    """One side recorded on the decision. ``text`` is in TEXT_FIELDS, so residents' names are shortened."""
+
+    text: str
+
+
+class LeadDecision(BaseModel):
+    """The one decision a meeting's card leads with (``_add_lead_decisions``)."""
+
+    event_decision_id: str
+    # Named so the privacy pass (TEXT_FIELDS) shortens residents' names in it.
+    decision_headline: str
+    decision_statement: str | None = None
+    outcome: str | None = None
+    primary_theme: str | None = None
+    yes: int | None = None
+    no: int | None = None
+    # "split_vote" (a No vote is recorded) or "both_sides" (a view against is recorded); null when neither is.
+    reason: str | None = None
+
+
+class SpeakerQuote(BaseModel):
+    """One person's own words about the lead item, and the second they say them."""
+
+    # In TEXT_FIELDS. ``speaker`` is shortened in ``_speaker_label``, which knows officials and staff from residents.
+    quote: str
+    speaker: str
+    speaker_group: str
+    start_seconds: int
+
+
+class LeadItem(BaseModel):
+    """What people argued about most at the meeting, voted on or not (``decision_speaker_side``)."""
+
+    # Named so the privacy pass (TEXT_FIELDS) covers it.
+    decision_headline: str
+    outcome: str | None = None  # "No vote" when none was taken
+    yes: int | None = None
+    no: int | None = None
+    spoke_for: int = 0
+    spoke_against: int = 0
+    # Null when nobody spoke for that side, or the captions of everyone who did were garbled.
+    quote_for: SpeakerQuote | None = None
+    quote_against: SpeakerQuote | None = None
 
 
 class MeetingCard(HeadlineFields):
@@ -137,6 +186,12 @@ class MeetingCard(HeadlineFields):
     # when the body is not known.
     body_type: Optional[str] = None
     body_type_label: Optional[str] = None
+    # The stored AI summary and the decision to lead with; analyzed meetings only.
+    meeting_summary: str | None = None
+    views: list[CardView] = []
+    lead_decision: LeadDecision | None = None
+    # Only for meetings read in full; a card shows it in place of lead_decision.
+    lead_item: LeadItem | None = None
 
 
 class BodyCount(BaseModel):
@@ -618,6 +673,102 @@ def _recent_union_sql(
     return count_sql, list_sql, params
 
 
+# A decision with a recorded No vote leads, then one with a recorded view against; otherwise the meeting's first.
+# Votes on its own agenda and minutes never lead. Time spent per decision isn't recorded, so it isn't ranked.
+_LEAD_DECISION_SQL = r"""
+    SELECT em.event_meeting_id, em.meeting_summary, d.*
+    FROM event_meeting em
+    LEFT JOIN LATERAL (
+        SELECT x.event_decision_id, x.headline AS decision_headline, x.decision_statement, x.outcome, x.primary_theme,
+               x.competing_views::text AS competing_views,
+               CASE WHEN x.vote_tally->>'yes' ~ '^[0-9]+$' THEN (x.vote_tally->>'yes')::int END AS yes,
+               CASE WHEN x.vote_tally->>'no' ~ '^[0-9]+$' THEN (x.vote_tally->>'no')::int END AS no,
+               CASE WHEN jsonb_typeof(x.competing_views->'counter_views') = 'array'
+                    THEN jsonb_array_length(x.competing_views->'counter_views') ELSE 0 END AS against
+        FROM event_decision x
+        WHERE x.c1_event_id = em.c1_event_id
+          AND x.headline IS NOT NULL
+          AND x.headline !~* '\y(agenda|minutes|adjourn|adjournment|call to order|roll call)\y'
+        ORDER BY (CASE WHEN x.vote_tally->>'no' ~ '^[1-9]' THEN 1 ELSE 0 END) DESC,
+                 against DESC, x.decision_id, x.event_decision_id
+        LIMIT 1
+    ) d ON TRUE
+    WHERE em.event_meeting_id = ANY($1::int[])
+"""
+
+
+def _views(raw: Any) -> list[CardView]:
+    """The prevailing view and the first other one, only when both are recorded."""
+    try:
+        value = json.loads(raw) if isinstance(raw, str) else raw
+        sides = [value["dominant_view"], value["counter_views"][0]]
+        texts = [": ".join(filter(None, (v.get("view_label"), v.get("problem_diagnosis")))) for v in sides]
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return []
+    return [CardView(text=t) for t in texts] if all(texts) else []
+
+
+async def _add_lead_decisions(conn: Any, cards: list[MeetingCard]) -> None:
+    """Fill ``meeting_summary`` and ``lead_decision`` on the page's analyzed meetings, in one query."""
+    by_id = {c.meeting_id: c for c in cards if c.meeting_id is not None}
+    if not by_id:
+        return
+    for row in await conn.fetch(_LEAD_DECISION_SQL, list(by_id)):
+        card = by_id[row["event_meeting_id"]]
+        card.meeting_summary = row["meeting_summary"]
+        card.views = _views(row.get("competing_views"))
+        if not row["event_decision_id"]:
+            continue
+        reason = "split_vote" if row["no"] else "both_sides" if row["against"] else None
+        card.lead_decision = LeadDecision(
+            reason=reason,
+            **{k: row[k] for k in (
+                "event_decision_id", "decision_headline", "decision_statement", "outcome", "primary_theme", "yes", "no")},
+        )
+
+
+_LEAD_ITEM_SQL = """
+    SELECT video_id, item_title, CASE WHEN had_vote THEN outcome ELSE 'No vote' END AS outcome, ayes, nays,
+           speaker_display, speaker_group, side, quote, start_seconds, quote_rank
+    FROM decision_speaker_side
+    WHERE is_lead AND video_id = ANY($1::text[])
+    ORDER BY video_id, speaker_no
+"""
+
+
+def _speaker_label(display: str, group: str) -> str:
+    """Officials and staff speak in their role and keep their name; anyone else is "First L.", group kept."""
+    if group in ("official", "staff"):
+        return display
+    name, bracket, rest = display.partition(" (")
+    return f"{shorten_full_name(name)}{bracket}{rest}"
+
+
+async def _add_lead_items(conn: Any, cards: list[MeetingCard]) -> None:
+    """Fill ``lead_item`` on the page's meetings that were read in full, in one query."""
+    by_video: dict[str, list[MeetingCard]] = {}
+    for c in cards:
+        if c.video_id:
+            by_video.setdefault(c.video_id, []).append(c)
+    if not by_video:
+        return
+    items: dict[str, LeadItem] = {}
+    for row in await conn.fetch(_LEAD_ITEM_SQL, list(by_video)):
+        item = items.setdefault(row["video_id"], LeadItem(
+            decision_headline=row["item_title"], outcome=row["outcome"], yes=row["ayes"], no=row["nays"]))
+        side = row["side"]
+        if side not in ("for", "against"):
+            continue
+        setattr(item, f"spoke_{side}", getattr(item, f"spoke_{side}") + 1)
+        if row["quote_rank"] == 1 and row["quote"] and row["start_seconds"] is not None:
+            setattr(item, f"quote_{side}", SpeakerQuote(
+                quote=row["quote"], speaker=_speaker_label(row["speaker_display"], row["speaker_group"]),
+                speaker_group=row["speaker_group"], start_seconds=row["start_seconds"]))
+    for video_id, item in items.items():
+        for card in by_video[video_id]:
+            card.lead_item = item.model_copy(deep=True)
+
+
 def _iso_date(value: Any) -> Optional[str]:
     """Render a date/value as an ISO 'YYYY-MM-DD' string, or None."""
     if value is None:
@@ -957,6 +1108,13 @@ async def list_meetings(
             raise HTTPException(status_code=500, detail="Failed to load meetings")
 
         items = [_build_card(r) for r in rows]
+        # Extras on each card: the list is still served when either can't be read.
+        for add in (_add_lead_decisions, _add_lead_items):
+            try:
+                async with pool.acquire() as conn:
+                    await add(conn, items)
+            except (asyncpg.PostgresError, OSError, KeyError) as e:
+                logger.warning("{} skipped on the meetings list: {}", add.__name__, e)
         span.set_attribute("meetings.card_count", len(items))
         logger.info(
             "🗂️ Meetings list -> {}/{} cards (sort={}, topic={}, state={}, city={})",
@@ -968,4 +1126,4 @@ async def list_meetings(
             pagination=MeetingListPagination(
                 total=total, limit=limit, offset=offset
             ),
-        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
+        ), TEXT_FIELDS | {"outcome"}, deep_fields=DECISION_JSON_FIELDS)

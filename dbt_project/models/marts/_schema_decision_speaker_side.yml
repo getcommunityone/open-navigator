@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: decision_speaker_side
+    description: >
+      Who spoke for or against each item of a meeting read in full, with one clear quote per speaker where the captions
+      allow it. The meetings list shows the lead item of each meeting. Garbled quotes are not served, and school-board
+      recordings are excluded.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      indexes:
+        - columns: [video_id]
+          type: btree
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [decision_speaker_side_id]
+      - type: foreign_key
+        columns: [video_id]
+        to: ref('meeting_video_jurisdiction')
+        to_columns: [video_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: decision_speaker_side_id
+        description: "Deterministic PK: md5(video_id || '|' || item_number || '|' || speaker_no)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null, unique]
+      - name: video_id
+        description: "The recording's video id (FK -> meeting_video_jurisdiction)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: item_number
+        description: "The agenda item's number as read, or a slug when the item was not on the agenda."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: speaker_no
+        description: "Order the person spoke in on this item; 0 when nobody spoke for or against it."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: item_title
+        description: "The item in plain words."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: is_lead
+        description: "True for the one item the meeting's card leads with."
+        data_type: boolean
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: outcome
+        description: "What happened to the item, in words."
+        data_type: text
+      - name: had_vote
+        description: "False when no vote was taken on the item."
+        data_type: boolean
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: ayes
+        description: "Ayes heard; null when no count was given."
+        data_type: integer
+      - name: nays
+        description: "Nays heard; null when no count was given."
+        data_type: integer
+      - name: speaker_display
+        description: "The speaker. Officials and staff in their role by name; everyone else as First L."
+        data_type: text
+      - name: speaker_group
+        description: "public, organization, applicant, official or staff."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['public', 'organization', 'applicant', 'official', 'staff']
+      - name: side
+        description: "for or against the item; null when nobody spoke."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against']
+      - name: quote
+        description: "The speaker's own words; null when the captions were garbled."
+        data_type: text
+      - name: start_seconds
+        description: "Second in the recording where the quote starts."
+        data_type: integer
+      - name: quote_rank
+        description: "1 for the quote to show for this side of the item; null when there is no clear quote."
+        data_type: integer
+      - name: jurisdiction_id
+        description: "The government whose meeting it is (FK -> jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
