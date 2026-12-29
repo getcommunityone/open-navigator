@@ -9,6 +9,21 @@ Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), fr
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
 
+## The header's right side follows the three mockups: 29 December 2026 (#5564)
+
+The owner said on 29 December 2026 that the site lacked most of what the newest mockups have. The header was compared with
+ChatGPT's v16, Claude's version 59 and Gemini's v2.6, which agree on these three things:
+
+- **Sign in is plain words**, not a dark button. The menu it opens is the same. Beside a search box it says "Sign in", without
+  "Register", so the box keeps its width.
+- **Saved shows how many decisions are kept** on this device, on screen and in the link's spoken name. None shows no number.
+  Beside a search box it is the bookmark and the number.
+- **Donate** is in the header, the account menu and the footer, and opens our own form in a new tab. It shows **only when the
+  reader's town is in a state where we may ask for a gift** (`useGiveHref`, `ASK_STATES`; see
+  [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md)). With no town known it doesn't show. The mockups show it
+  to everyone; doing that needs the owner's yes and the check of state fundraising rules. A phone narrower than 375 px, and a
+  page with a search box narrower than 1024 px, has it in the menu and the footer only.
+
 ## Home follows the ChatGPT prototype: 29 December 2026 (#5532)
 
 The owner said on 28 December 2026 that the quotes row on Home "looks bad" on a computer and that the site is "still far off
