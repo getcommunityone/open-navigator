@@ -9,16 +9,16 @@ vi.mock('../FollowTargetButton', () => ({
     <button data-follow={`${p.targetType}:${p.targetId}`}>{p.following ? 'Following' : 'Follow'} {p.name}</button>
   ),
 }))
-vi.mock('../NewsletterSignup', () => ({
-  default: (p: { jurisdictionId: string; buttonLabel?: string }) => <button data-signup={p.jurisdictionId}>{p.buttonLabel}</button>,
-}))
+vi.mock('../MoneyGameModal', () => ({ default: () => null }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
 
 import type { FollowItem } from '../../lib/follows'
 import { SAVED_PATH } from '../../lib/savedDecisions'
 import type { MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
 import type { ReaderFollows } from './useReaderFollows'
-import { FollowedTopics, MyTownsCard, SuggestedTopics, WeeklyEmailCard } from './FeedRails'
+import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 
 const nobody: ReaderFollows = { signedIn: false, follows: [], pending: false, failed: false }
 const testville: MyTown = { stateCode: 'AL', name: 'Testville', county: false, id: 'testville_0100001', label: 'Testville, AL', active: true }
@@ -41,7 +41,6 @@ describe('My towns on home (#5524, #5532)', () => {
     // One town needs no word saying which is the active one.
     expect(html).not.toContain('(active)')
     expect(html).toContain('>Change town</button>')
-    expect(html).toContain(`href="${SAVED_PATH}"`)
   })
 
   it('is called My Towns with two, and marks the active one', () => {
@@ -74,17 +73,23 @@ describe('My towns on home (#5524, #5532)', () => {
   })
 })
 
-describe('the weekly email beside a feed that opens the page', () => {
-  it('is the site’s own sign-up for the town, and says how often it comes', () => {
-    const html = draw(<WeeklyEmailCard town={testville} placeId={testville.id} />)
-    expect(html).toContain('id="town"')
-    expect(html).toContain('data-signup="testville_0100001"')
-    expect(html).toContain('Get Testville’s weekly email')
-    expect(html).toContain('One email a week, on Mondays.')
+describe('the shortcuts beside the feed (#5566)', () => {
+  const links = (html: string) => [...html.matchAll(/<(?:a|button) ([^>]*)>.*?<\/span>([^<]+)<\/(?:a|button)>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1]!)?.[1]?.replace(/&amp;/g, '&') ?? null])
+
+  it('lists each part of the site once, by the names the site gives them, and the officials are the town’s own', () => {
+    expect(links(draw(<Shortcuts townId="testville_0100001" />))).toEqual([
+      ['What people say', '/what-people-say'],
+      ['Reels', '/reels'],
+      // A button: it opens the calculator over the page.
+      ['Where your taxes go', null],
+      ['Maps', DATA_EXPLORER_ENTRY],
+      ['Officials and their votes', '/jurisdiction/testville_0100001/government'],
+      ['Saved decisions', SAVED_PATH],
+    ])
   })
 
-  it('is not drawn for a town we hold no record of', () => {
-    expect(draw(<WeeklyEmailCard town={testville} placeId={undefined} />)).toBe('')
+  it('opens the search for a person when no town is known', () => {
+    expect(links(draw(<Shortcuts />))).toContainEqual(['Officials and their votes', '/people'])
   })
 })
 

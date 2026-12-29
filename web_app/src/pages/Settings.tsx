@@ -11,6 +11,7 @@ import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
 import AddressLookup from '../components/AddressLookup'
 import SettingsFollowing from '../components/settings/SettingsFollowing'
+import Notice from '../components/Notice'
 import SavedDecisions from '../components/settings/SavedDecisions'
 import DeleteAccountPanel from '../components/settings/DeleteAccountPanel'
 import {
@@ -587,6 +588,7 @@ export default function Settings() {
             </div>
           </div>
         )}
+        <Notice at="panel" />
       </aside>
     </>
   )

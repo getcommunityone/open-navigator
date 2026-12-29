@@ -25,11 +25,15 @@
            city_in_county           place_city is a place inside the county;
            address_names_jurisdiction  a comma-separated part of the address is the
                                     government's name ("Tomachici Road, Spalding County, GA").
-    No geocode-inside-boundary test: the warehouse holds no jurisdiction polygons, so the
-    check is on the address text alone.
+    The label is judged on the address text alone: the warehouse holds no jurisdiction polygons.
+
+    Coordinates (#5528): the address lookup can match the same street name in another town. A
+    point outside the government (point_outside_jurisdiction: farther from its centre than
+    twice the radius of a circle of its area) is null; the row and its label stay.
 */
 
 {%- set road = named_road_regex() %}
+{%- set outside = point_outside_jurisdiction('a.latitude', 'a.longitude', 'j.latitude', 'j.longitude', 'j.area_sq_miles') %}
 
 with decisions as (
     select distinct on (event_decision_id)
@@ -134,16 +138,17 @@ agreeing as (
            or city_in_county)
 )
 
-select distinct on (event_decision_id)
-    event_decision_id::text              as event_decision_id,
-    state_code::text                     as state_code,
-    jurisdiction_id::text                as jurisdiction_id,
-    place_id::text                       as place_id,
-    place_type::text                     as place_type,
-    label_text::text                     as place_label,
-    agreement_basis::text                as agreement_basis,
-    latitude::double precision           as latitude,
-    longitude::double precision          as longitude
-from agreeing
-where agreement_basis is not null
-order by event_decision_id, is_primary desc, place_id
+select distinct on (a.event_decision_id)
+    a.event_decision_id::text              as event_decision_id,
+    a.state_code::text                     as state_code,
+    a.jurisdiction_id::text                as jurisdiction_id,
+    a.place_id::text                       as place_id,
+    a.place_type::text                     as place_type,
+    a.label_text::text                     as place_label,
+    a.agreement_basis::text                as agreement_basis,
+    case when not {{ outside }} then a.latitude end::double precision  as latitude,
+    case when not {{ outside }} then a.longitude end::double precision as longitude
+from agreeing as a
+left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = a.jurisdiction_id
+where a.agreement_basis is not null
+order by a.event_decision_id, a.is_primary desc, a.place_id

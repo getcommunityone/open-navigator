@@ -10,7 +10,8 @@ import { fetchDecisions, type DecisionSort } from '../api/decisions'
 import CardsSkeleton from './loading/CardsSkeleton'
 import { DISPUTED_DEFINITION, NO_DISPUTED_DECISIONS, defaultDecisionSort } from '../utils/decisionSort'
 import { StoryCard, toRenderCards, CONTESTED_LENS, DECISION_LENS } from './StoryLenses'
-import { cardEntry, toggleSaved, useSavedDecisions } from '../lib/savedDecisions'
+import { cardEntry, useSavedDecisions } from '../lib/savedDecisions'
+import { pressSave } from './SaveDecisionButton'
 import StateSelect from './StateSelect'
 
 /**
@@ -394,7 +395,7 @@ export default function DecisionCardList({
                   lens={decisionCardLens(sort)}
                   saved={entry ? savedDecisions.some((d) => d.id === entry.id) : savedKeys.has(key)}
                   onToggleSave={() => {
-                    if (entry) toggleSaved(entry)
+                    if (entry) pressSave(entry)
                     else toggleSave(key)
                   }}
                   onOpen={() => card.url && navigate(card.url)}

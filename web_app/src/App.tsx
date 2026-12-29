@@ -1,6 +1,7 @@
 import { lazy, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Route, Routes, Navigate, useParams, useLocation } from 'react-router-dom'
+import { useKeptFollow } from './hooks/useKeptFollow'
 import { useStorySearchParams } from './hooks/useStorySearchParams'
 import { canonicalStoryLocation } from './utils/storyPath'
 import { activeSite } from './topicSites/topicSites'
@@ -10,6 +11,7 @@ import SkipLink from './components/SkipLink'
 import HomeV9 from './pages/HomeV9'
 import MapsPage from './pages/MapsPage'
 const ReelsPage = lazy(() => import('./pages/ReelsPage'))
+const WhatPeopleSay = lazy(() => import('./pages/WhatPeopleSay'))
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
@@ -261,6 +263,7 @@ function StoryRoute() {
 }
 
 function App() {
+  useKeptFollow()
   return (
     <>
       <SkipLink />
@@ -283,6 +286,8 @@ function App() {
         <Route path="person/:id" element={<PersonDetail />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* One topic and place: what public speakers said, on both sides (#5567). */}
+        <Route path="what-people-say" element={<LazyRouteBoundary name="What people are talking about"><WhatPeopleSay /></LazyRouteBoundary>} />
         {/* Does the city, the town or the county govern where a reader lives (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}

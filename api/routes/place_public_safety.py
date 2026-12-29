@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any
 
 import asyncpg
-from core_lib.privacy.news_gate import has_initial, mostly_capitals, names_unexplained, public_figures
+from core_lib.privacy.news_gate import has_initial, is_excluded_source, mostly_capitals, names_unexplained, public_figures
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -178,6 +178,8 @@ def _filter_public_safety_news(rows: list[Any]) -> tuple[list[PublicSafetyNewsIt
             continue
         key = _headline_key(title)
         if not key or key in seen:
+            continue
+        if is_excluded_source(url, r.get("publisher")):  # a hate site or one side's own outlet (#5603): not news
             continue
         if not _passes_private_name_only_gate(title, r.get("state_code"), r.get("jurisdiction_name")):
             withheld += 1

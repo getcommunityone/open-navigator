@@ -39,6 +39,19 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
   County" meeting linked to the city of Jackson gets no Follow, and neither does a "South Burlington" meeting linked to
   Burlington. A capital "City" is part of the name, so "Kansas City" is never "Kansas".
 
+- **Meetings can be saved too** (29 December 2026, [#5569](https://github.com/getcommunityone/open-navigator/issues/5569)).
+  Save at the top of a decision's page and of a meeting's page puts it in this same list, so the cards, those pages and
+  anything that counts the list agree. A saved meeting's `id` is its own path without the first slash
+  (`meetings/82196`), and `savedPath(entry)` in `savedDecisions.ts` gives the page a row opens. Use it instead of
+  building `/decisions/<id>` by hand.
+
+- **Every press says what it did, with Undo** (29 December 2026,
+  [#5593](https://github.com/getcommunityone/open-navigator/issues/5593)). Save shows "Saved on this device", a **View**
+  link to the list and **Undo**. Taking a decision off the list, from its card or with Remove, shows "Removed from your
+  saved list" and **Undo**, which puts the row back where it was with the date it was first saved. If the browser
+  refuses to keep the list, the message says "Saved until you close this page". How the message works:
+  [Follows and subscriptions](./follows-and-subscriptions.md#the-message-with-undo).
+
 ## The decision: on the device, not on our servers
 
 - The list is kept in the browser's local storage under the key `saved-decisions`. Nothing about a saved decision is
@@ -49,17 +62,18 @@ prototypes had a Save with a list of saved decisions, and two said it needs no a
 
   | Field | What it is |
   |---|---|
-  | `id` | the decision's `event_decision_id` |
+  | `id` | the decision's `event_decision_id`, or a meeting's own path (`meetings/82196`) |
   | `headline` | the card's headline |
   | `place` | the card's place ("Testville, AL") |
   | `date` | the meeting's date as the card had it, or null |
   | `saved_at` | when it was saved, an ISO time |
 
 - One file reads and writes it: `web_app/src/lib/savedDecisions.ts` (`listSaved()`, `isSaved(id)`,
-  `toggleSaved(entry)`, and the hook `useSavedDecisions()`), so Reels, the cards and the list never disagree. A second
-  tab of the same browser sees a change at once.
-- One function does a press: `pressSave(entry, onChange?)` in `web_app/src/components/SaveDecisionButton.tsx`. It saves
-  first, then tells the caller, so a press saves whether or not anything is listening. From 28 December 2026 until
+  `toggleSaved(entry)`, `restoreSaved(entry, index)` for Undo, and the hook `useSavedDecisions()`), so Reels, the cards
+  and the list never disagree. A second tab of the same browser sees a change at once.
+- One function does a press, Remove in the list included: `pressSave(entry, onChange?)` in
+  `web_app/src/components/SaveDecisionButton.tsx`. It saves first, then shows the message and tells the caller, so a press
+  saves whether or not anything is listening. From 28 December 2026 until
   [#5502](https://github.com/getcommunityone/open-navigator/issues/5502), Save on a Home card saved nothing: the save
   sat inside a call to a listener the card doesn't pass, so it never ran. Reels passes one, and saved all along. A test
   now presses the Save of a real Home card.

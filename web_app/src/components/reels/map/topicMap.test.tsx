@@ -7,13 +7,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import type { MeetingMap, Moment, ReelsOverview } from '../../../api/reelMap'
 import { reelFromClip } from '../../../utils/reels'
-import type { MapTab } from '../../../utils/reelMap'
+import { byState, type MapTab } from '../../../utils/reelMap'
 import { NEUTRAL_LINE } from '../../../utils/neutralLine'
 import AllTowns from './AllTowns'
 import OfficialsTab from './OfficialsTab'
 import PlacesTab from './PlacesTab'
 import TopicMap from './TopicMap'
-import { townsTitle } from './TownsMap'
+import TownsMap, { townsTitle } from './TownsMap'
 
 vi.mock('../../../api/reels', () => ({ fetchReels: vi.fn() }))
 vi.mock('../../../api/reelMap', () => ({ fetchMeetingMap: vi.fn(), fetchReelsOverview: vi.fn() }))
@@ -38,12 +38,12 @@ const wrap = (node: React.ReactNode, qc = new QueryClient()) => renderToStaticMa
 function open(tab: MapTab, answer: MeetingMap | null = data) {
   const qc = new QueryClient()
   qc.setQueryData(['reels', 'meeting-map', 5], answer)
-  return wrap(<TopicMap reel={reelFromClip(data.moments[0]!)!} tab={tab} onTab={() => {}} onClose={() => {}} onPlay={() => {}} />, qc)
+  return wrap(<TopicMap reel={reelFromClip(data.moments[0]!)!} tab={tab} onTab={() => {}} onClose={() => {}} onPlay={() => {}} onChoose={() => {}} />, qc)
 }
 const towns = (tab: MapTab) => {
   const qc = new QueryClient()
   qc.setQueryData(['reels', 'overview'], overview)
-  return wrap(<AllTowns tab={tab} onTown={() => {}} {...row} />, qc)
+  return wrap(<AllTowns tab={tab} onTown={() => {}} onChoose={() => {}} {...row} />, qc)
 }
 
 it('opens on the clip’s own meeting, says which one, and marks the clip the reader was on', () => {
@@ -116,9 +116,36 @@ it('shows every town’s counts from the overview', () => {
   expect(towns('timeline')).toContain('All meetings · 1,200 moments')
 })
 
+it('loads on a dark ground: no white panel flashes in the sheet (#5589)', () => {
+  const loading = [wrap(<AllTowns tab="map" onTown={() => {}} onChoose={() => {}} {...row} />), towns('map'), towns('timeline'), wrap(<TopicMap reel={reelFromClip(data.moments[0]!)!} tab="topics" onTab={() => {}} onClose={() => {}} onPlay={() => {}} onChoose={() => {}} />)]
+  for (const html of loading) {
+    const panels = html.match(/<div class="ld-box[^"]*"/g) ?? []
+    expect(panels.length).toBeGreaterThan(0)
+    for (const panel of panels) expect(panel).toContain('[--ld-surface:#16211f]')
+  }
+})
+
 it('closes the map with the browser’s Back, and stops the video under it', () => {
   const page = readFileSync(new URL('../../../pages/ReelsPage.tsx', import.meta.url), 'utf8')
   expect(page).toContain("params.get('map')")
   expect(page).toMatch(/if \(mapOpenedHere\.current\) return navigate\(-1\)/)
-  expect(page.slice(page.indexOf('const openMap'), page.indexOf('const closeMap'))).toContain('setPlaying(false)')
+  expect(page.slice(page.indexOf('const openMap'), page.indexOf('const closeMap'))).toContain('setPlayingIn(null)')
+})
+
+it('lets the reader press a state with clips, by mouse or keyboard, and no other (#5589)', () => {
+  const square = (x: number) => [[[x, 0], [x + 9, 0], [x + 9, 9], [x, 9], [x, 0]]]
+  const qc = new QueryClient()
+  qc.setQueryData(['us-atlas-states-albers'], {
+    type: 'Topology',
+    arcs: [square(0)[0], square(20)[0]],
+    objects: { states: { type: 'GeometryCollection', geometries: [{ type: 'Polygon', id: '01', arcs: [[0]], properties: { name: 'Alabama' } }, { type: 'Polygon', id: '48', arcs: [[1]], properties: { name: 'Texas' } }] } },
+  })
+  const html = (picked: string | null) => wrap(<TownsMap towns={overview.towns} states={byState(overview.towns)} picked={picked} onPick={() => {}} />, qc)
+  expect(html(null).match(/<path/g)).toHaveLength(2)
+  expect(html(null).match(/role="button"/g)).toHaveLength(1)
+  expect(html(null)).toMatch(/<path[^>]*role="button" tabindex="0" aria-pressed="false" aria-label="Alabama, 1,200 moments"/)
+  expect(html('AL')).toContain('aria-pressed="true"')
+  // The key stays, and names the colour of the state chosen.
+  for (const label of ['Has clips', 'None yet']) expect(html(null)).toContain(label)
+  expect(html('AL')).toContain('The state listed below')
 })

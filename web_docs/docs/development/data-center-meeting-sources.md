@@ -230,6 +230,7 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `public_comment` | how a resident takes part in a meeting (#2278): the public-comment page, a request-to-speak or speaker-card form, an eComment portal | "Public Comment", "Request to Speak", "eComment", `/public-comment` |
 | `meeting_documents` | agendas, minutes or packets on an outside site we have no reader for (#4371) | PowerDMS, Google Drive, GMD Solutions |
 | `agenda_page` | the page on the government's own site that holds its agenda or minutes files (#4379) | `/government/agendas-minutes` |
+| `permits`, `business_license`, `trash`, `short_term_rental` | the government's own general page for that service (#5588) | "Building Permits", "Business Licenses", "Garbage & Trash", "Short-Term Rentals" |
 
 - **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, and agendas and minutes on a known meeting platform
   (already meeting sources). The government's own agendas page is kept once, as `agenda_page`, meeting videos, social media, and PDF or image files (an agenda PDF on an
@@ -237,7 +238,7 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
 - **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
-  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`, `meeting_documents`, `agenda_page`), `url`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`, `meeting_documents`, `agenda_page`, `permits`, `business_license`, `trash`, `short_term_rental`), `url`,
   `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
 - `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
   replaced when it is surveyed again (also when the new survey finds none).
@@ -249,6 +250,9 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
   "proposed", "received", "minutes", "news") leave it out. Where a site publishes no such link, nothing is recorded.
   This is the first slice of #2278: the dbt model `meeting_body_public_comment`, the `public_comment_url` field on the
   upcoming-meetings API and the homepage link are the next ones.
+- **Service pages (#5588, 29 December 2026).** The four service kinds are read apart from the others, so the kinds above
+  give the same results as before. How a page is picked, and what is left out:
+  [Public service links](../data-sources/public-services.md). `--links-only` renews just these four from each home page.
 - The summary, the printed report, each batch's progress line and `survey_<stamp>_links.csv` in the report directory
   give link counts by kind. The rules are rules, not a judgement: a few links will be misfiled (for example a
   "Council" link that is a youth council), so treat the table as a list of candidate pages to read next.

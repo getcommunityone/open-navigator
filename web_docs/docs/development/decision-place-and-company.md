@@ -34,8 +34,13 @@ A place is shown only when all four checks pass:
    - `city_in_county`: the city lies inside the county.
    - `address_names_jurisdiction`: one comma-separated part of the address is the government's name.
 
-The warehouse holds no jurisdiction boundary polygons, so there's no "geocode inside the boundary" test. The check
-reads the address text alone.
+The warehouse holds no jurisdiction boundary polygons, so these checks read the address text alone.
+
+**The map point has its own check** ([#5528](https://github.com/getcommunityone/open-navigator/issues/5528)). The address
+lookup can match the same street name in another town. `latitude` and `longitude` are null when the point is farther from
+the government's own centre point than twice the radius of a circle of its area (`point_outside_jurisdiction`). The row
+and its label stay. When we don't hold the government's centre or area, nothing shows the point is outside, so it's kept.
+The dbt test `assert_decision_place_label_point_in_jurisdiction_5528` fails when a served point is outside.
 
 ## Who: `decision_company_mention`
 

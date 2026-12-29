@@ -46,6 +46,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if sql == meeting_browse._LEAD_DECISION_SQL:
             return []  # the cards' extra query (#5340), tested in api/tests/test_meeting_lead_decision_5340.py
+        if sql == meeting_browse._LINKED_PLACE_SQL:
+            return []  # the place of a card that names none (#5566), tested in test_api_home_decisions_5566.py
         if sql == meeting_browse._PLACE_SQL:
             if self.place_error:
                 raise self.place_error

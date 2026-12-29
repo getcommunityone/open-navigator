@@ -1,21 +1,27 @@
-// One meeting in the feed (#5532, from the prototypes of 2026-12-28): the recording's picture with the headline, the place
-// and date, and the outcome with its vote over it; under it what to do next. A meeting with no picture is the same card on
-// plain teal, and shorter. Why the card is here (a followed topic's passage) is always in sight; the AI summary opens.
+// One decision in the feed (#5532, #5566, from the prototypes of 2026-12-28): the recording's picture with what it is, the
+// headline, the place and date and the result with its vote over it; under it what was decided in a sentence, then what to do
+// next. A meeting whose recording has no picture gets the town's own photo, or a drawing that says it is one.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, FileText, Play, Share2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { FileText, Landmark, Play, Share2 } from 'lucide-react'
+import { fetchPlacePhoto } from '../../api/placePhoto'
 import { highlightSnippet } from '../../lib/highlight'
 import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
+import { storyPicture } from '../../utils/storyPictures'
 import FollowTargetButton from '../FollowTargetButton'
 import { AiSummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
+import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import SaveDecisionButton from '../SaveDecisionButton'
+import StoryPicture, { PictureCredit } from '../StoryPicture'
 import type { FeedPost } from './posts'
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
 const action = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 min-[420px]:px-3 text-sm font-semibold text-stone-900 hover:bg-stone-100'
 const external = (url: string) => /^https?:\/\//.test(url)
+const ring = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
 function To({ url, className, label, children }: { url: string; className?: string; label?: string; children: React.ReactNode }) {
   return external(url) ? (
@@ -60,40 +66,78 @@ export function watchLabel(p: Pick<FeedPost, 'startSeconds' | 'meetingUrl'>, has
   return p.startSeconds ? `Watch at ${formatTimestamp(p.startSeconds)}` : 'Watch meeting'
 }
 
+const PICTURE = 'absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:object-cover'
+
+/** The picture of a card whose recording has none: the town's own photo when we hold one, else a drawing for its subject. */
+function useStill(p: FeedPost, wanted: boolean) {
+  const [failed, setFailed] = useState(false)
+  // The town page's key, so a photo already read isn't asked for again.
+  const q = useQuery({ queryKey: ['place-photo', p.placeId], queryFn: () => fetchPlacePhoto(p.placeId!), enabled: wanted && Boolean(p.placeId), staleTime: 60 * 60_000, retry: 1 })
+  if (!wanted || (p.placeId && q.isPending)) return null
+  const photo = failed ? null : q.data?.photo
+  return photo
+    ? { picture: <img src={photo.image_url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />, credit: <PlacePhotoCredit photo={photo} /> }
+    : {
+        picture: <StoryPicture name={storyPicture({ title: p.headline, source_kind: 'decision', subject: p.subject })} sizes="(min-width: 900px) 840px, 100vw" />,
+        // It looks like a photo, so the credit says first that it is not one.
+        credit: <p>Picture: <PictureCredit /></p>,
+      }
+}
+
 export default function FeedPostCard({ post: p, followed = NONE }: {
   post: FeedPost
   /** The ids of the places the reader follows, from the page's own list, so a card asks the server nothing. */
   followed?: ReadonlySet<string>
 }) {
-  const [open, setOpen] = useState(false)
   const video = p.videoId && YT_ID.test(p.videoId) ? p.videoId : null
+  const still = useStill(p, !video)
   // Our own page for the record; a headline never links to the source site (#4912).
   const url = [p.meetingUrl, p.decisionUrl].find((u) => u && !external(u)) ?? null
-  const where = [p.place, p.body, p.date ? formatRelativeDate(p.date) : ''].filter(Boolean).join(' · ')
+  const rest = [p.body, p.date ? formatRelativeDate(p.date) : ''].filter(Boolean).join(' · ')
+  // Our own record lists where each part of it came from, with the link to the government's page.
+  const source = p.decisionUrl ?? url
   return (
     <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-      {/* The box keeps the picture's shape and grows when a long headline needs more. The words sit on their own dark ground,
-          so they can be read over any picture. That ground is raised with a z-index and is not `relative`: the headline's hit
-          area must be measured from the whole box, so a press anywhere on the picture opens the meeting. */}
-      <div className={`relative flex flex-col justify-end overflow-clip bg-[#134e4a] text-white ${video ? 'aspect-[6/5] min-[480px]:aspect-[16/10] min-[640px]:aspect-[2/1]' : ''}`} data-testid="card-picture">
-        {video && <MeetingThumbnail fill videoId={video} alt="" />}
-        <div className={`z-[1] px-4 pb-4 ${video ? 'bg-[linear-gradient(to_top,rgba(0,0,0,0.9),rgba(0,0,0,0.7)_calc(100%-56px),transparent)] pt-[60px]' : 'pt-4'}`} data-testid="card-words">
-          <h3 className="font-display text-xl font-bold leading-snug text-white [text-wrap:balance] min-[640px]:text-2xl">
+      {/* The box keeps its height and grows when a long headline needs more. The words sit on their own dark ground, so they
+          can be read over any picture. That ground is raised with a z-index and is not `relative`: the headline's hit area
+          must be measured from the whole box, so a press anywhere on the picture opens the meeting. */}
+      <div className="relative flex min-h-[270px] flex-col justify-end overflow-clip bg-[#134e4a] text-white min-[640px]:min-h-[250px]" data-testid="card-picture">
+        {video ? <MeetingThumbnail fill videoId={video} alt="" /> : still && <span className={PICTURE} aria-hidden="true">{still.picture}</span>}
+        <div className="z-[1] bg-[linear-gradient(to_top,rgba(0,0,0,0.9),rgba(0,0,0,0.72)_calc(100%-56px),transparent)] px-4 pb-3 pt-[60px]" data-testid="card-words">
+          <p className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-bold">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#0f766e] px-2 py-0.5 text-white" data-testid="card-badge">
+              <Landmark size={13} aria-hidden="true" />
+              Public meeting
+            </span>
+            {p.topic && <span className="text-stone-100" data-testid="card-topic">{p.topic}</span>}
+          </p>
+          <h3 className="mt-1.5 font-display text-xl font-bold leading-snug text-white [text-wrap:balance] min-[640px]:text-2xl">
             {url ? (
-              // The whole picture opens the meeting: the link's hit area covers it, under the button.
-              <To url={url} className="text-white no-underline after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{p.headline}</To>
+              // The whole picture opens the meeting: the link's hit area covers it, under the town and the button.
+              <To url={url} className={`text-white no-underline after:absolute after:inset-0 after:content-[''] hover:underline ${ring}`}>{p.headline}</To>
             ) : (
               p.headline
             )}
           </h3>
-          {where && <p className="m-0 mt-1 text-sm font-semibold text-stone-100">{where}</p>}
-          <div className="mt-2 flex min-h-[44px] flex-wrap items-center gap-2">
-            {p.outcome && <span className="mr-auto text-[15px] font-bold text-[#99f6e4]" data-testid="card-outcome">{p.outcome}</span>}
+          {(p.place || rest) && (
+            <p className="m-0 mt-0.5 text-sm font-semibold text-stone-100" data-testid="card-where">
+              {/* The link is 44 px tall for a thumb and takes a line's height, so the words stay close together. */}
+              {p.place && p.placeUrl ? (
+                <Link to={p.placeUrl} className={`relative -my-3 inline-flex min-h-[44px] items-center text-white underline underline-offset-2 ${ring}`}>{p.place}</Link>
+              ) : p.place}
+              {p.place && rest && ' · '}
+              {rest}
+            </p>
+          )}
+          <div className="mt-1.5 flex min-h-[44px] flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            {/* One calm colour for every result (#5566): the word says which it is, and the colour takes no side. */}
+            {p.outcome && <span className="rounded-full bg-[#ccfbf1] px-3 py-0.5 text-sm font-bold text-[#134e4a]" data-testid="card-outcome">{p.outcome}</span>}
+            {p.vote && <span className="text-[15px] font-bold text-white" data-testid="card-vote">{p.vote}</span>}
             {p.meetingUrl && (
               <To
                 url={p.meetingUrl}
                 label={`${watchLabel(p, Boolean(video))}: ${p.headline}`}
-                className="relative ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-[#115e59] no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className={`relative ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-[#115e59] no-underline hover:bg-teal-50 ${ring}`}
               >
                 {video && <Play size={14} fill="currentColor" aria-hidden="true" />}
                 {watchLabel(p, Boolean(video))}
@@ -102,18 +146,23 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           </div>
         </div>
       </div>
-      {p.sentence && <p className="m-0 px-4 pt-3 text-[15px] leading-snug text-stone-800" data-testid="card-sentence">{p.sentence}</p>}
+      {still && <div className="px-4 pt-1 text-xs text-stone-600 [&_a]:underline [&_p]:m-0" data-testid="card-credit">{still.credit}</div>}
+      {p.why && <p className="m-0 px-4 pt-2.5 text-sm font-semibold text-teal-800" data-testid="card-why">{p.why}</p>}
+      {p.sentence && (
+        <p className={`m-0 line-clamp-3 px-4 text-[15px] leading-snug text-stone-800 ${p.why ? 'mt-1' : 'mt-2.5'}`} data-testid="card-sentence">
+          <AiSummaryLabel /> {p.sentence}
+        </p>
+      )}
       {(p.excerpt || p.note) && (
-        <div className="px-4 pt-3">
+        <div className="px-4 pt-2">
           {p.excerpt && p.excerptLabel && <p className="m-0 text-xs font-semibold text-stone-600">Mentions · {p.excerptLabel}</p>}
           {p.excerpt && <p className="m-0 line-clamp-3 text-[15px] leading-snug text-stone-700">{highlightSnippet(p.excerpt)}</p>}
           {p.note && <p className="m-0 mt-1 text-sm text-stone-600">{p.note}</p>}
         </div>
       )}
-      {/* One row when it fits. On a narrow card Follow drops to a second line, and its weekly email line and a signed-out
-          reader's sign-in prompt open under it, so no button moves. Following a town turns on its weekly email: the line
-          says so before the click (#5479). */}
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-2 py-2" data-testid="card-row">
+      {/* One row when it fits. Follow has its own line, and its weekly email line and a signed-out reader's sign-in prompt open
+          under it, so no button moves. Following a town turns on its weekly email: the line says so before the click (#5479). */}
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-2 py-1" data-testid="card-row">
         {/* With no decision record, the white button already opens the one page there is. */}
         {p.decisionUrl && (
           <To url={p.decisionUrl} className={action} label={`Details: ${p.headline}`}>
@@ -124,14 +173,13 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
         {p.decisionId && <SaveDecisionButton plain entry={{ id: p.decisionId, headline: p.headline, place: p.savedPlace ?? p.place, date: p.date ?? null }} />}
         {/* With no page of ours, what is shared is the government's own page for the meeting. */}
         {(url ?? p.meetingUrl) && <Share url={(url ?? p.meetingUrl)!} title={p.headline} />}
-        {p.summary && (
-          <button type="button" className={action} aria-expanded={open} aria-label={`Summary: ${p.headline}`} onClick={() => setOpen((v) => !v)}>
-            <ChevronDown size={16} aria-hidden="true" className={`max-[419px]:hidden ${open ? 'rotate-180' : ''}`} />
-            Summary
-          </button>
+        {source && (
+          <To url={source} className="ml-auto inline-flex min-h-[44px] items-center px-2 text-sm text-stone-700 underline underline-offset-2" label={`Source: ${video ? 'meeting recording' : 'meeting record'}, and how we read it: ${p.headline}`}>
+            Source<span className="max-[559px]:hidden">: {video ? 'meeting recording' : 'meeting record'}</span>
+          </To>
         )}
         {p.placeId && p.townName && (
-          <span className="ml-auto flex flex-wrap items-center gap-2 px-2 max-[639px]:ml-0 max-[639px]:w-full" data-testid="card-follow">
+          <span className="flex w-full flex-wrap items-center gap-2 px-2 pb-1" data-testid="card-follow">
             <FollowTargetButton
               targetType="place"
               targetId={p.placeId}
@@ -146,12 +194,6 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           </span>
         )}
       </div>
-      {open && p.summary && (
-        <div className="border-t border-stone-200 px-4 py-3" data-testid="card-summary">
-          <AiSummaryLabel />
-          <p className="m-0 mt-1 text-[15px] leading-snug text-stone-700">{p.summary}</p>
-        </div>
-      )}
     </article>
   )
 }

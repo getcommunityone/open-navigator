@@ -23,6 +23,8 @@ describe('one search box on home', () => {
     expect(header.split('<HeaderSearch ').length - 1).toBe(1)
     expect(home).toContain('const feedFirst = useHomeOpensOnFeed()')
     expect(home).toMatch(/\{feedFirst \? \(\s*<h1 className="sr-only">[^<]+<\/h1>\s*\) : \(\s*<>[\s\S]*?<HomeHero\n/)
+    // The section that had a box of its own at the end of the page is /search now (#5566).
+    expect(home).not.toContain('SearchSection')
   })
 
   it('home draws no ZIP box of its own: the band’s box takes a ZIP', () => {

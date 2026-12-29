@@ -27,6 +27,7 @@ from llm.openpublica.rewrite import _connect
 MAX_USD = 1.0
 SINCE = "2026-12-29"  # the day the job was first installed; earlier transcripts belong to the approved backlog run
 NOMINATIM_A_NIGHT = 500  # one request a second: about nine minutes
+BLOCK_BACKFILL_A_NIGHT = 500  # drains already-cached coordinates missing 2020 Census block_geoid (#5607)
 MODELS = ("meeting_place_tract", "meeting_entity_mention")
 
 NEW_SQL = f"""
@@ -66,10 +67,12 @@ def submit_new(database_url: str, since: str, max_usd: float, dry_run: bool) -> 
 
 
 def geocode_commands() -> list[list[str]]:
-    base = [sys.executable, "-m", "ingestion.geocode.backfill_places", "--places", "mentions"]
+    base = [sys.executable, "-m", "ingestion.geocode.backfill_places"]
+    mentions = [*base, "--places", "mentions"]
     return [
-        [*base, "--source", "census"],
-        [*base, "--source", "nominatim", "--limit", str(NOMINATIM_A_NIGHT)],
+        [*mentions, "--source", "census"],
+        [*mentions, "--source", "nominatim", "--limit", str(NOMINATIM_A_NIGHT)],
+        [*base, "--backfill-blocks", "--limit", str(BLOCK_BACKFILL_A_NIGHT)],
         [sys.executable, "-m", "ingestion.geocode.home_tracts"],  # older extractions' homes (#5560)
     ]
 

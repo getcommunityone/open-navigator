@@ -9,7 +9,8 @@ import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { highlightSnippet } from '../lib/highlight'
 import { PLAIN_NAMES } from '../utils/plainNames'
-import { cardEntry, toggleSaved, useSavedDecisions } from '../lib/savedDecisions'
+import { cardEntry, useSavedDecisions } from '../lib/savedDecisions'
+import { pressSave } from './SaveDecisionButton'
 
 // The story cards and their carousel, shared by Search, Browse Topics, the decision lists and the place page. The
 // personalized "near you" feed that used to be this file's main component was on no page any more and was removed (#4211).
@@ -628,7 +629,7 @@ export function LensCarousel({
   const toggle = (key: string) => {
     const card = rendered.find((c, i) => cardKey(c, i) === key)
     const entry = card ? cardEntry(card) : null
-    if (entry) toggleSaved(entry)
+    if (entry) pressSave(entry)
     else toggleSave(key)
   }
   return (

@@ -27,6 +27,14 @@
       "priority": "0.6"
     },
     {
+      "path": "/what-people-say",
+      "title": "What people are talking about",
+      "description": "What public speakers said at public meetings on data centers, license plate cameras, short-term rentals and more: both sides, in their own words, each at its moment in the recording.",
+      "sitemap": true,
+      "changefreq": "daily",
+      "priority": "0.8"
+    },
+    {
       "path": "/maps",
       "title": "Data stories and more maps",
       "description": "Map census measures and what local governments discuss, and open the data stories on data centers, license plate readers and more.",

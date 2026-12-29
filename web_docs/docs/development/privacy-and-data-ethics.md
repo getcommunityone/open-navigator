@@ -62,7 +62,7 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | In the text | Served as |
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
-| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
+| A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S."). "Dr. King" is kept: proclamations mean Martin Luther King (#5570) |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)". The mask ends at the street suffix, so the words and punctuation after the address stay in the quote (#4621). Older stored text that says `[address]` is shown the same way |
 | A street address with no such words before it, a numbered street included ("4127 88th Street demolition ordered") | "(address removed)" (#2607, #5543) |
 | A full date before a name that ends in a street word ("5-26-26 Example County Fiscal Court Meeting"); a house number after the date is still an address | kept (#5551) |
@@ -91,6 +91,29 @@ name is shortened. A fourth word is part of the name when the ones before it are
 what the person is ("Honoring", "Applicant"). A middle initial is part of the name ("John A. Smith"). An ordinary headline
 word is never a surname (`_THING_WORDS`: contract, budget, area and so on), so "Austin Lease Agreement" names no one. When a
 word is missing from these lists, add it there with a test (#5548).
+
+Some names end like ordinary words ("Kelly", "Jared", "Fleming", "Reilly"), and some are ordinary words ("Mark", "Bill",
+"Joy", "April"). A stored list tells them apart: the words our own headlines and meeting summaries also write in lower case
+(`_ordinary_words_data.py`, rebuilt with `python -m core_lib.privacy.ordinary_words --write`). "Kelly" and "Fleming" aren't on
+it, so they are names; "planning" is, so "Austin Planning" is not. After a first name that is also a word, the next word must be
+neither an ordinary word nor part of an organization's name ("Mark Smith" is shortened, "Grant Agreement" and "Art Deco" stay).
+
+A surname that ends a place's name is still a surname: "John Hills" and "Mary Falls" are shortened. Only whole pairs on a list of
+real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not even those where the text says it is a person: after
+"my name is", "Ms.", "Applicant" or a zoning case number, before "(resident)", or in a school board's text. A neighborhood that isn't on the list is shortened too: we would rather blur a place than show a person.
+
+An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
+first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
+
+When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
+still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
+
+Two people named one after the other, as in captions and lists with one name a line, are read as two ("Maria Doe John Q. Smith
+is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
+over two captions is removed from both.
+
+An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
+vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
 
 **Where it runs.**
 
@@ -327,7 +350,7 @@ in served data stay "First L." unless the person claims their comment and choose
   service in an obituary is held.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
-  and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
+  and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed
   without the address it is about. If a
   reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
   people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it

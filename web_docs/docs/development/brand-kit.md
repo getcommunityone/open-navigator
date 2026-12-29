@@ -92,7 +92,7 @@ for Every Community", the two paragraphs and a dark "Start Exploring →" button
 ## Search box (header, every page)
 
 One rounded box, 1.5px #0f766e border, 42px tall: a type drop-down ("All", #f0efea), the words, and a magnifier button.
-Placeholder: "Search meetings, officials, events…".
+Placeholder: "Search towns, meetings, officials…".
 
 Clicking it opens a white panel under the box (on a phone, across the screen):
 
@@ -101,8 +101,8 @@ Clicking it opens a white panel under the box (on a phone, across the screen):
    #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text.
 3. A line, then **"Suggested searches"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
    stories for. Never invent a suggestion, a name or a number.
-4. From two letters typed, samples replace the suggestions: "Search all results for …", recommended questions, then
-   matches, each labelled with its type.
+4. From two letters typed, what matches replaces the chips and the suggestions: the towns the words or the ZIP name
+   (#5568), "Search all results for …", recommended questions, then matches, each labelled with its type.
 
 It searches the reader's town when one is chosen, and the whole country otherwise (and on Maps). "Towns" always searches
 everywhere.

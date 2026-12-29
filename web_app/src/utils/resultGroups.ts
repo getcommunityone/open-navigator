@@ -18,3 +18,47 @@ export function grouped<T>(items: readonly T[], typeOf: (item: T) => string): { 
     items: g.types.flatMap((t) => items.filter((i) => typeOf(i) === t)),
   })).filter((g) => g.items.length > 0)
 }
+
+/**
+ * The kinds of result in the order the All view and the tabs show them (#5568): what people search for most first, long
+ * reference lists last.
+ */
+export const ALL_ORDER: readonly string[] = [
+  'decisions', 'meetings', 'topics', 'leaders', 'jurisdictions', 'documents', 'meeting_documents', 'bills', 'legislation', 'news',
+  'events', 'public_help', 'organizations', 'questions', 'newsletters', 'grants', 'grant_opportunities', 'causes', 'persons',
+]
+
+export function inAllOrder<T>(items: readonly T[], typeOf: (item: T) => string): T[] {
+  const at = (item: T) => {
+    const i = ALL_ORDER.indexOf(typeOf(item))
+    return i < 0 ? ALL_ORDER.length : i
+  }
+  return [...items].sort((a, b) => at(a) - at(b))
+}
+
+/** A place name in plain letters, as the API compares them: "O’Fallon", "Cañon City", "Ft Worth", "Saint Louis". */
+const plain = (name: string) =>
+  name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/-/g, ' ').replace(/[.,'’‘`]/g, '').trim()
+    .replace(/\bsaint /g, 'st ').replace(/\bmt /g, 'mount ').replace(/\bft /g, 'fort ')
+
+/** The everyday part of a merged city's name: "Nashville (Metro Nashville and Davidson County)", "Lexington-Fayette urban county". */
+const everyday = (title: string, type: unknown) =>
+  type === 'city' || type === 'town' ? title.split(/ \(|[/-]/)[0] : title.split(' (')[0]
+
+/**
+ * Whether the words are the place's whole name ("Nashville", "Nashville TN"), its nickname or a ZIP in it, so it leads the
+ * results.
+ */
+export function namesAPlace(
+  place: { title: string; metadata?: Record<string, unknown> | null } | undefined,
+  query: string,
+): boolean {
+  if (!place) return false
+  if (place.metadata?.zip_code) return true
+  const words = plain(query)
+  if (words === '') return false
+  const { nickname, state_code, state, type } = place.metadata ?? {}
+  const names = [place.title, everyday(place.title, type)]
+  const inState = names.flatMap((n) => [state_code, state].filter(Boolean).map((s) => `${n} ${s}`))
+  return [...names, ...inState, nickname].some((n) => typeof n === 'string' && plain(n) === words)
+}

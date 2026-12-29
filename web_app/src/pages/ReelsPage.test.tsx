@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchReels, type ReelClip } from '../api/reels'
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
-import { feedQuery, followQuery, type ReelSource } from '../components/reels/useReels'
+import { feedQuery, followQuery, nearBlockQuery, type ReelSource } from '../components/reels/useReels'
 import { reelFromClip } from '../utils/reels'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
@@ -205,5 +205,32 @@ describe('My town and National (#5520)', () => {
     const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
     expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12 })
     expect(html).toContain('Council approves a test item')
+  })
+})
+
+describe('Reels near your block (#5580)', () => {
+  it('queries with block and fallback=true from router state, shows the matched-scope banner, and never renders the GEOID', async () => {
+    const near = { block: '011250101001002', place: 'testville_1', placeName: 'Testville' }
+    vi.mocked(fetchReels).mockResolvedValue({ ...list([clip]), matched_scope: 'tract' })
+    const qc = new QueryClient()
+    await qc.prefetchInfiniteQuery(nearBlockQuery(near))
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', state: { nearBlock: near } }]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(fetchReels).toHaveBeenCalledWith({
+      block: '011250101001002',
+      block_group: undefined,
+      place: 'testville_1',
+      fallback: true,
+      limit: 12,
+      offset: 0,
+    })
+    expect(html).toContain('No Reels on your block yet — showing your census tract.')
+    expect(html).toContain('Show all')
+    expect(html).not.toContain('011250101001002')
   })
 })

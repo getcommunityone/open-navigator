@@ -22,12 +22,12 @@ describe('first-screen follow action (#5342)', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <HomeHero photo={null} town={null} />
+          <HomeHero photo={null} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
     expect(html).toContain('What is your local government deciding?')
-    expect(html).toContain('Get your town’s weekly email')
+    expect(html).toContain('Get weekly email')
     expect(html).not.toContain(newsletter.FOLLOW_UPDATES_LABEL)
     expect(html).not.toContain('type="email"')
   })

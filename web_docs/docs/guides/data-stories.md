@@ -592,6 +592,8 @@ Every figure on the **Public comments** screen that has records behind it is a b
 | Overview: meetings (#1292, seventh part) | Each meeting the topic's map counts, newest first: its title (or its place when the record has no title), the place and date, and **Open the meeting**. Only when the caption facts say `meetings_listed: true`: the tile is then `sum(topic_meeting_year.meetings)` for the nation or a state, and `topic_meeting_year` aggregates `topic_meeting`, so the list's `total` is the tile. Under a city, for data centers without v4 readings (the mention count), or when the count fell back to the transcript links or the browse marts, it is false and the tile stays plain | `GET /api/topics/{topic}/counted-meetings?state=&limit=&offset=` |
 | Topic story, **Who spoke**: each position bar (#1292) | Each meeting the AI read with that reading, newest first: its title (or its place when the record has no title), the place and date, and **Open the meeting**. The reading is of the whole meeting, so the link opens the meeting, not a moment, and the header says so. The list is read with the same side (Compare) and question as the bars, so its `total` is the bar's number | `GET /api/topics/{topic}/meetings-by-reading?reading=against\|for\|split\|silent&state=&city=&side=&proposition=&limit=&offset=` |
 
+**Changed 29 Dec 2026 ([#5585](https://github.com/getcommunityone/open-navigator/issues/5585)):** these two lists of meetings take their titles from `topic_transcript_link` (`meeting_title_sql`), and a private person's name in a title is shortened. They had asked `topic_meeting_lean` for a title column it no longer has, so the Overview's list didn't open. `tests/test_topic_meeting_lists_read_real_columns_5585.py` checks every column both lists name against the dbt schema files.
+
 The rule: **the list adds up to the number on the tile.** Each endpoint counts with the filter the figure's own endpoint uses (`/positions` scopes on `data_center_meeting_position`; `/comment-metrics` on `data_center_comment` with its `_where`), and pytest checks the filters are the same. A speaker figure counts rows, so the list has that many rows. A vote figure counts votes, not decisions: "8 votes for" opens "8 votes for in 1 decision", and the tallies listed sum to 8.
 
 What doesn't open:
@@ -1434,7 +1436,7 @@ story. A topic story is counted by state, so its news is the state's or the nati
 block says "No local-government news found for `<scope>` yet." On a phone the block waits behind "More on this screen"
 (`data-fit-extra`) so the figure keeps the room.
 
-Only headlines are held, and a headline is served only when all three tests pass:
+Only headlines are held, and a headline is served only when all four tests pass:
 
 1. **Jev's headline screen says a local government body acted** (`is_local_government_action`).
 2. **The headline contains a word of its topic** (`curated_topics.keywords`, a whole word or phrase, any case). That word
@@ -1453,13 +1455,16 @@ Only headlines are held, and a headline is served only when all three tests pass
    - the headline is **mostly capital letters**;
    - the topic is about **schools** (slug has school, education or student): no headline is served;
    - the link is not `http(s)`.
+4. **The publisher is not on the excluded list** (#5603, seed `news_excluded_source`). Two kinds of website are never served as
+   news: hate sites (`hate`), and the outlets of groups that argue for one side of a question we cover, both sides alike
+   (`advocacy`). See [Websites we never show as news](../development/news-paste-refresh.md#websites-we-never-show-as-news).
 
 The gate is conservative and errs toward withholding: a place that is also a first name ("Fort Wayne", "Tyler") withholds its headline. It
 does not look for bare surnames. A headline with a surname and no other cue ("Smith opposes the rezoning") can pass; the
 Jev screen and the incident words make that low risk. A name not in the first-name list and with no incident word
 can pass too.
 
-Tests 1 to 3 run in the `news_story` mart (macro `news_gate`, one row per news item and topic, served as `public.news_story`),
+Tests 1 to 4 run in the `news_story` mart (macro `news_gate` for test 3, one row per news item and topic, served as `public.news_story`),
 so a headline that fails never reaches the published table. `GET /api/news` runs the same rules again with the
 place's own officials (`core_lib.privacy.news_gate`, plus `NameRedactor`) as a second layer. Known answers (a Title Case
 and an ALL-CAPS name, a surname with "arrested", an unlisted given name with an incident word, a hyphenated name, initials, a

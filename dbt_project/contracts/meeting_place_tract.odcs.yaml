@@ -19,7 +19,7 @@ schema:
   name: meeting_place_tract
   physicalName: public.meeting_place_tract
   logicalType: object
-  description: One row per (meeting_key, place_norm). A private home has a tract and no name, address, quote or start second.
+  description: One row per (meeting_key, place_norm). A private home has a tract and no name, address, block group, block, quote or start second.
   dataGranularityDescription: One row per (meeting_key, place_norm).
   properties:
   - id: meeting_place_tract_id
@@ -104,7 +104,12 @@ schema:
     name: block_group_geoid
     logicalType: string
     physicalType: text
-    description: 12-digit census block group; its first 11 digits are tract_geoid. Empty when not found (#5560).
+    description: 12-digit census block group; its first 11 digits are tract_geoid. Empty when no point was found.
+  - id: block_geoid
+    name: block_geoid
+    logicalType: string
+    physicalType: text
+    description: 15-digit 2020 census block; empty until resolved and always empty for a private home.
   - id: item_label
     name: item_label
     logicalType: string

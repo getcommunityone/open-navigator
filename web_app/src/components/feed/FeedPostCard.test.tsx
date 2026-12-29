@@ -1,6 +1,7 @@
 // @vitest-environment node
 // A meeting in Home's feed (#5479, #5532). Every record here is a test stand-in.
 import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { FeedPost } from './posts'
@@ -26,25 +27,29 @@ vi.mock('../FollowTargetButton', () => ({
 import FeedPostCard, { watchLabel } from './FeedPostCard'
 
 const post: FeedPost = {
-  key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
-  excerptLabel: null, outcome: 'Approved 4–1', note: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
+  key: 'm5', date: '2026-01-02', place: 'Testville, AL', placeUrl: '/jurisdiction/testville_0100001', body: 'City Council', topic: 'Housing and zoning', headline: 'Test decision', sentence: null, excerpt: null,
+  excerptLabel: null, outcome: 'Approved', vote: '4–1 vote', note: null, subject: null, videoId: 'abcdefghijk', startSeconds: null, meetingUrl: '/meetings/5',
   decisionUrl: '/decisions/d1', decisionId: 'd1', placeId: 'testville_0100001', townName: 'Testville', stateCode: 'AL',
 }
-const draw = (p: FeedPost, followed?: ReadonlySet<string>) =>
-  renderToStaticMarkup(
-    <MemoryRouter>
-      <FeedPostCard post={p} followed={followed} />
-    </MemoryRouter>,
+const draw = (p: FeedPost, followed?: ReadonlySet<string>, photo?: unknown) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (photo !== undefined) qc.setQueryData(['place-photo', p.placeId], { photo })
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <FeedPostCard post={p} followed={followed} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+}
 
 describe('a Home card whose record names its town', () => {
-  it('shows the headline, the place and the outcome with its vote on the picture, then Details, Save, Share and Follow', () => {
-    const html = draw(post)
-    const marks = ['data-testid="card-picture"', 'data-testid="picture"', 'Test decision</a></h3>', 'Testville, AL · City Council', 'Approved 4–1', 'data-testid="card-row"', '>Details<', 'aria-label="Save: Test decision"', '>Share<', 'data-testid="follow"']
+  it('shows what it is, its topic, the headline, the place, the result and its vote on the picture, then the sentence and what to do', () => {
+    const html = draw({ ...post, sentence: 'The council approved a test decision.' })
+    const marks = ['data-testid="card-picture"', 'data-testid="picture"', 'Public meeting</span>', 'data-testid="card-topic">Housing and zoning<', 'Test decision</a></h3>', '>Testville, AL</a> · City Council', 'data-testid="card-outcome">Approved<', 'data-testid="card-vote">4–1 vote<', 'data-testid="card-sentence"', 'The council approved a test decision.', 'data-testid="card-row"', '>Details<', 'aria-label="Save: Test decision"', '>Share<', 'aria-label="Source:', 'data-testid="follow"']
     const at = marks.map((m) => html.indexOf(m))
     expect(at).not.toContain(-1)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(html.split('Approved 4–1')).toHaveLength(2)
     expect(html).toContain('>Follow Testville<')
   })
 
@@ -57,12 +62,12 @@ describe('a Home card whose record names its town', () => {
     expect(html).not.toContain('data-email="false"')
   })
 
-  it('gives Follow a line of its own on a narrow card, so its email line and sign-in prompt move no other button', () => {
+  it('gives Follow a line of its own, so its email line and sign-in prompt move no other button', () => {
     const html = draw(post)
     expect(html).toContain('data-in-row="true"')
     const row = html.slice(html.indexOf('data-testid="card-row"'))
     expect(row.indexOf('aria-label="Save: Test decision"')).toBeLessThan(row.indexOf('data-testid="card-follow"'))
-    expect(html).toMatch(/<span class="[^"]*max-\[639px\]:w-full[^"]*" data-testid="card-follow">/)
+    expect(html).toMatch(/<span class="[^"]*\bw-full\b[^"]*" data-testid="card-follow">/)
   })
 
   it('knows a town the reader already follows from the page’s own list', () => {
@@ -75,7 +80,7 @@ describe('a Home card whose record names no town id', () => {
   it('has no Follow, and keeps the vote and Save', () => {
     const html = draw({ ...post, placeId: null, townName: null })
     expect(html).not.toContain('data-testid="follow"')
-    expect(html).toContain('Approved 4–1')
+    expect(html).toContain('4–1 vote')
     expect(html).toContain('aria-label="Save: Test decision"')
   })
 
@@ -137,20 +142,54 @@ describe('what a card says about itself', () => {
     expect(html).toContain('A test note')
   })
 
-  it('keeps the AI summary behind a button that says it is closed', () => {
-    const html = draw({ ...post, summary: 'A test summary.' })
-    expect(html).toMatch(/<button [^>]*aria-expanded="false"[^>]*aria-label="Summary: Test decision"/)
-    expect(html).not.toContain('A test summary.')
-    expect(draw(post)).not.toContain('aria-expanded')
+  it('has its sentence in sight with the AI label beside it, never behind a button', () => {
+    const html = draw({ ...post, sentence: 'A test sentence.' })
+    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*AI summary.*A test sentence\.<\/p>/)
+    expect(html).not.toContain('aria-expanded')
+    // Nothing on record: no label over nothing.
+    expect(draw(post)).not.toContain('AI summary')
   })
 
-  it('has no picture box to fill when the meeting has no recording we can show: the same card, plain', () => {
+  it('gives approved and denied the same colour: the word says which it is', () => {
+    const badge = (outcome: string) => /<span class="([^"]*)" data-testid="card-outcome">([^<]*)</.exec(draw({ ...post, outcome }))!
+    const [approved, denied] = [badge('Approved'), badge('Denied')]
+    expect([approved[2], denied[2]]).toEqual(['Approved', 'Denied'])
+    expect(approved[1]).toBe(denied[1])
+    expect(approved[1]).not.toMatch(/red|green|rose|emerald/)
+  })
+
+  it('opens the town’s own page from the town’s name, over the picture’s own link', () => {
+    const html = draw(post)
+    expect(html).toMatch(/<a [^>]*href="\/jurisdiction\/testville_0100001"[^>]*>Testville, AL<\/a>|<a [^>]*class="relative [^"]*"[^>]*href="\/jurisdiction\/testville_0100001"/)
+    expect(draw({ ...post, placeUrl: null })).not.toContain('href="/jurisdiction/')
+  })
+
+  it('names its source, which opens our own page for the record', () => {
+    const html = draw(post)
+    expect(html).toMatch(/<a [^>]*aria-label="Source: meeting recording, and how we read it: Test decision"[^>]*href="\/decisions\/d1"|<a [^>]*href="\/decisions\/d1"[^>]*aria-label="Source: meeting recording/)
+  })
+
+  it('says why it is in the reader’s own list, when it is told', () => {
+    expect(draw({ ...post, why: 'Because you follow Testville' })).toContain('data-testid="card-why">Because you follow Testville</p>')
+    expect(draw(post)).not.toContain('data-testid="card-why"')
+  })
+
+  it('with no recording we can show, has the town’s own photo and its credit', () => {
+    const photo = { place_photo_id: 'photo-1', jurisdiction_id: 'testville_0100001', image_url: 'https://example.org/testville.jpg', credit_author: 'Test Photographer', license: 'CC BY 4.0', license_url: null, commons_page_url: 'https://example.org/file', source_property: null }
     for (const videoId of [null, 'facebook:123']) {
-      const html = draw({ ...post, videoId })
+      const html = draw({ ...post, videoId }, undefined, photo)
       expect(html).not.toContain('data-testid="picture"')
-      expect(html).toContain('Test decision')
-      expect(html).toContain('Approved 4–1')
-      expect(html).toMatch(/<div class="[^"]*bg-\[#134e4a\][^"]*" data-testid="card-picture">/)
+      expect(html).toContain('src="https://example.org/testville.jpg"')
+      expect(html).toMatch(/data-testid="card-credit">.*Test Photographer/)
+      expect(html).not.toContain('AI illustration')
     }
+  })
+
+  it('with no recording and no photo, has a drawing for its topic that says it is an illustration', () => {
+    const html = draw({ ...post, videoId: null }, undefined, null)
+    expect(html).toContain('data-story-picture=')
+    expect(html).toMatch(/data-testid="card-credit">.*AI illustration/)
+    // The recording's own picture needs neither.
+    expect(draw(post, undefined, null)).not.toContain('data-testid="card-credit"')
   })
 })
