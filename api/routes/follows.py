@@ -102,6 +102,9 @@ class FollowItem(BaseModel):
     created_at: datetime | None = None
     # A place: its weekly email is on. A topic: its alerts are on. Always false for a leader (#3577).
     notify: bool = False
+    # A place: city, town, county, school_district or state (#5524), so a list of towns can leave the last two out. The id
+    # can't say: a third of the school districts' ids look like a town's. None for a leader or a topic.
+    place_type: str | None = None
 
 
 class FollowList(BaseModel):
@@ -155,6 +158,19 @@ def _leader_url(person_id: str) -> str:
 
 def _topic_url(slug: str) -> str:
     return f"/stories/{quote(slug, safe='')}"
+
+
+def _place_types(db: Session, ids: list[str]) -> dict[str, str]:
+    """Kind of each served place among ``ids`` (missing ones are left out)."""
+    if not ids:
+        return {}
+    sql = text(
+        "SELECT jurisdiction_id AS id, jurisdiction_type FROM jurisdictions WHERE jurisdiction_id = ANY(:ids)"
+    )
+    with tracer.start_as_current_span("follows.place-types") as span:
+        span.set_attribute("follows.id_count", len(ids))
+        rows = db.execute(sql, {"ids": ids}).mappings().all()
+    return {r["id"]: r["jurisdiction_type"] for r in rows}
 
 
 def _labels(db: Session, target_type: str, ids: list[str]) -> dict[str, str]:
@@ -342,6 +358,7 @@ async def list_follows(
     for t in TARGET_TYPES:
         ids = sorted({r.target_uid for r in rows if r.target_type == t})
         labels[t] = _labels(db, t, ids)
+    place_types = _place_types(db, list(labels["place"]))
     return FollowList(
         follows=[
             FollowItem(
@@ -353,6 +370,9 @@ async def list_follows(
                 else None,
                 created_at=r.created_at,
                 notify=bool(r.notify),
+                place_type=place_types.get(r.target_uid)
+                if r.target_type == "place"
+                else None,
             )
             for r in rows
         ]

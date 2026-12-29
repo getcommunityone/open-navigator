@@ -6,6 +6,8 @@ import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
+import MakeMyTown from '../../components/place/MakeMyTown'
+import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import { FOLLOW_UPDATES_LABEL } from '../../utils/newsletter'
@@ -31,7 +33,7 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { sameTabPath, townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -197,7 +199,8 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
         {/* One subscribe action (release review 2026-12-18, #5342): Follow is offered in the masthead button above and
             topic alerts are linked inside the box it opens. Save stays: it is a bookmark, not a subscription. */}
-        <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+          <MakeMyTown place={place} />
           <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
         </div>
       </div>
@@ -249,6 +252,7 @@ export default function TownLayout() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
+        <MyTownsRow hrefOf={(town) => sameTabPath(pathname, town)} />
         {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />

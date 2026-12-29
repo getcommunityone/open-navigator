@@ -1,0 +1,283 @@
+"""GET /api/reels/overview and /api/reels/meetings/{id} (#5525). The DB layer is mocked: the rows are test stand-ins."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import date
+from typing import Any, Self
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from api import privacy_redaction
+from api.content_safety import safe_sql
+from api.reel_map_rules import may_show, office_of, officials_on_record
+from api.routes import reel_map, reels
+
+SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
+TOWN = {"town_latitude": 42.578, "town_longitude": -71.084, "town_area": 13.157}
+
+
+BAR = "Outdoor seating approved for The Test Bar and Grill"
+
+
+def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
+    return {
+        "event_decision_id": decision_id, "event_meeting_id": 7, "video_id": "abcdefghijk",
+        "window_start_seconds": 12.5, "clip_end_seconds": 72.5, "headline": "Council approves sidewalk repairs",
+        "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "body_name": "City Council",
+        "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_2500000", "outcome": "Approved", "vote_yes": 5,
+        "vote_no": 0, "primary_theme": "Transportation and Mobility", "competing_views": None,
+        "speaker_ids": None, "place_label": None, "latitude": None, "longitude": None, **TOWN, **over,
+    }  # fmt: skip
+
+
+class _Conn:
+    """Answers each query by a word only that query has."""
+
+    def __init__(self, **answers: Any) -> None:
+        self.answers = answers
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def fetch(self, sql: str, *params: Any) -> list[Any]:
+        self.calls.append((sql, params))
+        if self.answers.get("fail"):
+            raise RuntimeError("down")
+        for word, key in (
+            ("person_government", "roster"),
+            ("AS theme", "themes"),
+            ("latest_meeting_id", "towns"),
+            ("place_label", "meeting"),
+            ("AS moments", "town_meetings"),
+        ):
+            if word in sql:
+                return list(self.answers.get(key, []))
+        raise AssertionError(f"a query the test does not know: {sql[:80]}")
+
+    async def fetchval(self, sql: str, *params: Any) -> int:
+        self.calls.append((sql, params))
+        return self.answers.get("total", 0)
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+    def acquire(self) -> _Conn:
+        return self
+
+
+@pytest.fixture(autouse=True)
+def _no_officials_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def loaded() -> None:
+        return None
+
+    monkeypatch.setattr(privacy_redaction, "ensure_officials", loaded)
+
+
+def _get(monkeypatch: pytest.MonkeyPatch, conn: _Conn, path: str) -> httpx.Response:
+    async def pool() -> _Conn:
+        return conn
+
+    monkeypatch.setattr(reel_map, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(reels.router, prefix="/api")
+    app.include_router(reel_map.router, prefix="/api")
+
+    async def go() -> httpx.Response:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            return await c.get(f"/api/reels/{path}")
+
+    return asyncio.run(go())
+
+
+ROSTER = [
+    {"full_name": "Jim Testrell", "title": "Mayor"},
+    {"full_name": "Ana B. Sample", "title": "City Councilor"},
+    {"full_name": "Leo Sample", "title": "City Councilor"},
+    {"full_name": "Kit Example", "title": "Community Planning Commission Member"},
+]
+
+
+def _views(*held_by: str, against: tuple[str, ...] = ()) -> str:
+    return json.dumps({"dominant_view": {"held_by": list(held_by)}, "counter_views": [{"held_by": list(against)}]})
+
+
+def test_a_meeting_serves_its_moments_with_theme_and_place(monkeypatch) -> None:
+    conn = _Conn(
+        meeting=[_row(headline=BAR, place_label="1 Test St, Testville, MA", latitude=42.58, longitude=-71.09), _row("d2", primary_theme=None)],
+        town_meetings=[{"event_meeting_id": 7, "meeting_date": date(2026, 12, 1), "body_name": "City Council", "moments": 2}],
+    )  # fmt: skip
+    body = _get(monkeypatch, conn, "meetings/7").json()
+    assert body["meeting"]["meeting_date"] == "2026-12-01"
+    assert (body["meeting"]["latitude"], body["meeting"]["longitude"]) == (42.578, -71.084)
+    first, second = body["moments"]
+    assert (first["theme"], first["start_seconds"]) == ("Transportation and Mobility", 12.5)
+    assert first["place"] == {"label": "1 Test St, Testville, MA", "latitude": 42.58, "longitude": -71.09}
+    assert (second["theme"], second["place"], second["officials"]) == (None, None, [])
+    assert body["town_meetings"] == [{"event_meeting_id": 7, "meeting_date": "2026-12-01", "body_name": "City Council", "moments": 2}]
+    assert all(SAFE in sql for sql, _ in conn.calls if "decision_clip c" in sql)
+
+
+@pytest.mark.parametrize(
+    ("over", "pinned"),
+    [
+        ({}, True),
+        # The same street in the next town, 5 miles south.
+        ({"latitude": 42.5076}, False),
+        ({"latitude": None, "longitude": None}, False),
+        # Nothing to check the pin against.
+        ({"town_area": None}, False),
+    ],
+)
+def test_a_road_is_pinned_only_inside_its_town(monkeypatch, over, pinned) -> None:
+    row = _row(**{"place_label": "Test Street, Testville, MA", "latitude": 42.58, "longitude": -71.09, **over})
+    place = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7").json()["moments"][0]["place"]
+    assert place["label"] == "Test Street, Testville, MA"
+    assert (place["latitude"] is not None, place["longitude"] is not None) == (pinned, pinned)
+
+
+@pytest.mark.parametrize(
+    ("headline", "shown"),
+    [
+        (BAR, True),
+        ("Grocery store permit approved", True),
+        # Could be somebody's home: the headline's own address is masked, and the map must not give it back.
+        ("Demolition order for 1 Test Street", False),
+        ("Variance for a fence approved", False),
+        ("Resident of 1 Test Street asks about noise", False),
+        # A bank, a school and a church that are somewhere else.
+        ("Demolition approved for blighted property next to the school", False),
+        ("Lien placed on property over unpaid bank loan", False),
+        ("Special permit approved for in-law suite near the church", False),
+        ("Demolition order approved for a fire-damaged home", False),
+        # Nothing says what is at the address.
+        ("Special permit approved", False),
+    ],
+)
+def test_an_address_that_could_be_a_home_is_never_served(monkeypatch, headline, shown) -> None:
+    row = _row(headline=headline, place_label="1 Test Street, Testville, MA", latitude=42.58, longitude=-71.09)
+    r = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7")
+    assert (r.json()["moments"][0]["place"] is not None) == shown
+    assert ("1 Test Street" in r.text) == shown
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "12 Elm Street", "12 Broadway", "45 Elm Grove", "12 Elm Commons", "Twelve Elm Street", "Unit 2, 12 Elm Street",
+        "Lot 5, 12 Elm Street", "The Smith Property, 12 Elm Street", "The Smith Residence", "Elm Street 12",
+    ],
+)  # fmt: skip
+def test_a_house_number_in_any_form_is_not_a_road(label) -> None:
+    home = {"latitude": 42.58, "longitude": -71.09, "headline": "Special permit approved"}
+    assert not may_show(_row(place_label=f"{label}, Testville, MA", **home))
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Main Street", "9th Avenue", "South 316th Street and 20th Avenue South", "Highway 136", "State Route 9", "I-5", "West Third Avenue"],
+)  # fmt: skip
+def test_a_road_is_shown_with_or_without_a_pin(label) -> None:
+    assert may_show(_row(place_label=f"{label}, Testville, MA"))
+
+
+def test_a_business_address_the_lookup_did_not_find_in_town_is_left_out(monkeypatch) -> None:
+    # It may be misheard, and a wrong number can be somebody's home.
+    for nowhere in ({}, {"latitude": 42.5076, "longitude": -71.09}):
+        row = _row(headline=BAR, place_label="1 Test Street, Testville, MA", **nowhere)
+        r = _get(monkeypatch, _Conn(meeting=[row]), "meetings/7")
+        assert r.json()["moments"][0]["place"] is None and "1 Test Street" not in r.text
+
+
+def test_a_name_is_shown_only_when_office_and_name_match_the_roster(monkeypatch) -> None:
+    views = _views("jim_testrel_mayor_testville", "councilmember_ana_sample_testville", against=("lunch_later_council_member",))
+    conn = _Conn(meeting=[_row(competing_views=views), _row("d2", competing_views=views)], roster=ROSTER)
+    r = _get(monkeypatch, conn, "meetings/7")
+    # The roster's spelling, not the one heard. A misheard name repeated on two clips is still only an office.
+    assert r.json()["moments"][1]["officials"] == [
+        {"name": "Jim Testrell", "role": "Mayor"}, {"name": "Ana B. Sample", "role": "Council member"},
+        {"name": None, "role": "Council member"},
+    ]  # fmt: skip
+    assert "Lunch" not in r.text and "Testrel " not in r.text
+    # Somebody is named, so the town's roster isn't offered in their place.
+    assert r.json()["roster"] == []
+
+
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        # A resident is never the official who shares the surname, and an office with another title isn't either.
+        ("testrell_resident", []),
+        ("mrs_testrell", []),
+        ("jim_testrell_resident", []),
+        ("jim_testrell_testville", []),
+        ("testrell_police_chief", [(None, "Police chief")]),
+        ("testrell_council_member", [(None, "Council member")]),
+        # One surname, one mayor.
+        ("testrell_mayor", [("Jim Testrell", "Mayor")]),
+        # Two members share this surname.
+        ("sample_council_member", [(None, "Council member")]),
+        ("leo_sample_council_member", [("Leo Sample", "Council member")]),
+        # Not the office itself, staff, and a child.
+        ("sam_other_assistant_city_manager", []),
+        ("jim_testrell_former_mayor", []),
+        ("sam_other_staff", []),
+        ("student_mayor_jim_testrell", []),
+        # The office with no name at all.
+        ("mayor_testville", [(None, "Mayor")]),
+    ],
+)
+def test_who_the_record_names(slug, expected) -> None:
+    assert officials_on_record({"dominant_view": {"held_by": [slug]}}, None, "Testville", ROSTER) == expected
+
+
+def test_a_record_with_no_views_or_odd_ones_names_no_one() -> None:
+    for views, speakers in ((None, None), ([], "x"), ({"dominant_view": None, "counter_views": "x"}, None)):
+        assert officials_on_record(views, speakers, "Testville", ROSTER) == []
+    assert office_of("") is None
+    assert officials_on_record(None, ["jim_testrell_mayor", "jim_testrell_mayor"], None, ROSTER) == [("Jim Testrell", "Mayor")]
+
+
+def test_the_roster_stands_in_when_no_clip_has_a_confirmed_name(monkeypatch) -> None:
+    roster = [{"full_name": "Di Today", "title": "Mayor"}, {"full_name": "Di Today", "title": "Councilor"}, {"full_name": "Ed Today", "title": "Councilor"}]
+    body = _get(monkeypatch, _Conn(meeting=[_row(competing_views=_views("and_snake_mayor"))], roster=roster), "meetings/7").json()
+    assert body["moments"][0]["officials"] == [{"name": None, "role": "Mayor"}]
+    assert body["roster"] == [{"name": "Di Today", "role": "Mayor"}, {"name": "Ed Today", "role": "Councilor"}]
+
+
+def test_a_meeting_without_a_playable_or_safe_clip_is_404(monkeypatch) -> None:
+    assert _get(monkeypatch, _Conn(), "meetings/7").status_code == 404
+    unsafe = _Conn(meeting=[_row(headline="Watch free porn videos")])
+    assert _get(monkeypatch, unsafe, "meetings/7").status_code == 404
+    assert _get(monkeypatch, _Conn(), "meetings/0").status_code == 422
+
+
+def test_an_unsafe_clip_is_left_out_of_a_meeting(monkeypatch) -> None:
+    conn = _Conn(meeting=[_row(), _row("bad", headline="Watch free porn videos")])
+    assert [m["event_decision_id"] for m in _get(monkeypatch, conn, "meetings/7").json()["moments"]] == ["d1"]
+
+
+def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
+    town = {
+        "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "jurisdiction_id": "testville_2500000",
+        "moments": 3, "meetings": 2, "latest_meeting_id": 7, "latest_date": date(2026, 12, 1),
+    }  # fmt: skip
+    conn = _Conn(total=3, themes=[{"theme": "Parks", "moments": 2}], towns=[town])
+    body = _get(monkeypatch, conn, "overview").json()
+    assert body == {"total": 3, "themes": [{"theme": "Parks", "moments": 2}], "towns": [{**town, "latest_date": "2026-12-01"}]}
+    # The feed's own total and its theme filter read the same rows with the same rules.
+    assert conn.calls[0][0] == reels._queries(None, None)[0]
+    themes_sql = next(sql for sql, _ in conn.calls if "AS theme" in sql)
+    assert reels.THEME_JOIN in themes_sql and reels.THEME_JOIN in reels._queries(None, None, "Parks")[0]
+    assert all(SAFE in sql for sql, _ in conn.calls)
+
+
+@pytest.mark.parametrize("path", ["overview", "meetings/7"])
+def test_a_failed_query_is_unavailable_not_empty(monkeypatch, path) -> None:
+    assert _get(monkeypatch, _Conn(fail=True), path).status_code == 503

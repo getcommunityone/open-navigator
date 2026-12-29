@@ -44,6 +44,8 @@ export interface FollowItem {
   created_at: string | null
   /** A place: its weekly email is on. A topic: its alerts are on (#3577). */
   notify: boolean
+  /** What kind of place it is (#5524): city, town, county, school_district or state. Null for a leader or a topic. */
+  place_type?: string | null
 }
 
 /** Follows that can send email: a place's weekly email, a topic's alerts. */

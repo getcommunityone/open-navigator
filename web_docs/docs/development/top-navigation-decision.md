@@ -1,6 +1,6 @@
 ---
 title: Top navigation decision
-description: Home opens with a picture band (the headline, one search box, the town's weekly email), then the feed; the map and Data Stories are on Maps; the tabs are Home, Reels, Your Town and Maps.
+description: Home opens with a picture card (the headline, one search box, the town's weekly email), or on the feed for a signed-in reader with a town; the map and Data Stories are on Maps; the tabs are Home, Reels, My Town and Maps.
 ---
 
 # Top navigation decision
@@ -8,6 +8,43 @@ description: Home opens with a picture band (the headline, one search box, the t
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
 The whole proposed site is on the [site map](./site-map.md).
+
+## Home follows the ChatGPT prototype: 29 December 2026 (#5532)
+
+The owner said on 28 December 2026 that the quotes row on Home "looks bad" on a computer and that the site is "still far off
+from prototypes". Home was compared with the three prototypes side by side, at 390 and 1440 px, and rebuilt on the ChatGPT
+prototype's Home ([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)). Where this section
+and one below it differ, this one stands.
+
+- **Two first screens over one feed** (`web_app/src/hooks/useHomeOpensOnFeed.ts`). Signed out, or with no town: the picture card,
+  the quotes, the tiles, then the feed. Signed in with a town: the feed first, then the quotes and the tiles. The header
+  and the page read the same answer, so the page always has exactly one search box: in the card, or in the header.
+- **The header is one row from 1360 px**: name, tabs, search, town, Saved, account. The issue asked for one row from 1200 px. At
+  1200 px the search box had no room for its words, so the row breaks in two below 1360. On a phone, Home with the picture card
+  is one row too: it leaves the town button out.
+- **The picture card** is rounded and inside the page's width. It shows the reader's own town when we hold a photo of it, with that
+  photo's credit, and our city hall illustration with its credit otherwise. While the photo is looked up it shows neither, so
+  one picture never replaces another. The weekly email is one bright button; its form opens on white.
+- **Quotes:** one card is one topic with both of its speakers in it (`quotePairs`). Four text-only cards in a sideways-scrolling
+  box could show one side with the other cut off; this can't. A quote's picture is from the meeting's recording, and the line
+  under the cards says it isn't of the speaker. The whole quote is the link. "A public speaker" is said once, in the heading.
+- **Three picture tiles** (`HomeTiles.tsx`): Reels, Maps and the weekly email. They replace **Watch Reels (N)**, the Reels and Maps
+  cards, **See this week's edition** and **See a sample**. The Maps picture is the outline of the states in one colour. It
+  shows no figure, so it has no legend.
+- **The feed has two tabs**, My town and National, in place of the four buttons.
+  - My town lists what the My town tab on Reels plays: the active town, the account's town, and every place and topic the reader follows.
+    A saved town is enough; following it is no longer needed. This replaces "a town that is saved but not followed doesn't
+    filter the feed". Both tabs go by the same words (`reelsTabLabel`).
+  - National has the other lists. "Meetings with decisions" is a filter with its own address (`?feed=decided`), because the
+    reader's own tab now has the page's plain address. `latest`, `contested` and `flags` are unchanged, so old links work.
+  - A place in the address is on neither tab.
+- **A card** is a picture with the headline, the place and date and the outcome with its vote over it, then a row of Details, Save,
+  Share, Summary and Follow. A meeting with no recording is the same card on plain teal, and shorter. The reason a card
+  is there (the passage of a followed topic) is always in sight; only the AI summary opens. A headline never opens the
+  source's site (#4912): the button does, and says **View the source**.
+- **The Reels strip** is in the feed after the third card, at every width. It asks for 40 clips and shows four from different
+  places, because one long meeting can fill the newest page by itself (`variedClips`).
+- **One side column**, on the right. The left column is gone, so the pictures have the room.
 
 ## Home opens with the headline, one search box and the weekly email: 28 December 2026 (#5484)
 
@@ -237,6 +274,9 @@ The card: [Reels](reels-design.md).
 
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
+**The link and the right column's card were replaced by the Reels tile and the strip in the feed on 29 December 2026 (#5532, the
+first section on this page).** The Our mission link stands.
+
 The three prototypes were updated again on 28 December 2026. None of them shows a row of clips on Home any more: one
 shows a single link, "Watch Reels (13) →", in the heading of the quotes row, and the other two show one Reels card. All
 three show an **Our mission** link beside the tag line. Home follows them
@@ -295,6 +335,8 @@ Code: `web_app/src/components/reels/ReelsStrip.tsx` (`ReelsStripView`, `stripQue
 
 ### See a sample (#5489)
 
+**The sample is the weekly email tile since 29 December 2026 (#5532).** The rule that chooses it stands.
+
 A reader with no town can see what the weekly email is before choosing one
 ([#5489](https://github.com/getcommunityone/open-navigator/issues/5489)). Beside **Get your town's weekly email** the band
 shows **See a sample: [place]**, which opens one real edition's own page (`/this-week/<id>/<week>`).
@@ -308,6 +350,8 @@ shows **See a sample: [place]**, which opens one real edition's own page (`/this
 - A reader with a town keeps **See this week's edition** for that town.
 
 ### What people say at meetings (#5492)
+
+**The cards were redrawn on 29 December 2026 (#5532, the first section on this page).** The rules for which quotes are shown stand.
 
 All three prototypes, after their update on 28 December 2026, show a row of quotes under the headline. Home now has it
 ([#5492](https://github.com/getcommunityone/open-navigator/issues/5492)): **What people say at meetings**, under the

@@ -62,11 +62,10 @@ body:has(.story-bottombar) .phone-nav {
     position: static;
     display: flex;
     gap: 8px;
-    flex: 1;
     min-width: 0;
     height: 44px;
     margin: 0;
-    padding: 0 20px;
+    padding: 0;
     border-top: 0;
   }
   .phone-nav a {
@@ -81,14 +80,24 @@ body:has(.story-bottombar) .phone-nav {
     border-bottom-color: #0f766e;
   }
 }
+/* One row with the site's name (#5532): the tab's line sits on the header's edge. */
+@media (min-width: 1360px) {
+  .phone-nav,
+  body:has(.story-bottombar) .phone-nav {
+    height: 64px;
+    gap: 2px;
+  }
+}
 /* Reels has a dark footer (owner, 2026-12-26): the bottom bar matches the black stage. Phone only. */
 @media (max-width: 767px) {
   body:has([data-reels]) {
     background: #0c0a09;
   }
   /* The clip has the whole screen (#5520): no search box or town button above it. Home, one tap away in the bar, has both. */
-  body:has([data-reels]) .site-header .sh-top,
-  body:has([data-reels]) .site-header .sh-place-change {
+  body:has([data-reels]) .site-header .sh-top {
+    padding: 0;
+  }
+  body:has([data-reels]) .site-header .sh-top > :not(.phone-nav) {
     display: none;
   }
   body:has([data-reels]) .site-header {

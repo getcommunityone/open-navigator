@@ -2,7 +2,6 @@
 // The band at the top of home (#5484): the question, one search box and the town's weekly email. Every place is a test stand-in.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const finder = vi.hoisted(() => ({
@@ -27,31 +26,15 @@ vi.mock('./FindMyTown', async (actual) => ({
 }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
-import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, sampleQuery, weeklyPlaceId, weeklySample, WEEKLY_NO_TOWN } from './HomeHero'
+import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, possessive, weeklyPlaceId, WEEKLY_NO_TOWN } from './HomeHero'
 
 type Props = Parameters<typeof HomeHero>[0]
-/** `editions`: how many weekly editions the town's list holds, already loaded; undefined while it loads. */
-const draw = (props: Props, editions?: number, sample?: unknown) => {
-  // A load that ended in an error: no answer, and no longer on its way. (retryOnMount is off for that case only, or this
-  // one-pass render would show the retry a browser starts on a later visit, not the failure.)
-  const failed = sample === 'failed'
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: !failed } } })
-  if (failed) {
-    qc.getQueryCache().build(qc, { queryKey: ['editions', 'sample'] }).setState({ status: 'error', error: new Error('down'), fetchStatus: 'idle' })
-  } else if (sample !== undefined) qc.setQueryData(['editions', 'sample'], sample)
-  if (editions !== undefined) {
-    for (const id of ['testville_0100001', 'testtown_0100002']) {
-      qc.setQueryData(['editions', 'list', id], { editions: Array.from({ length: editions }, (_, i) => ({ week_start: `2026-12-0${i + 1}` })) })
-    }
-  }
-  return renderToStaticMarkup(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <HomeHero {...props} />
-      </MemoryRouter>
-    </QueryClientProvider>,
+const draw = (props: Omit<Props, 'photo'> & Partial<Pick<Props, 'photo'>>) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <HomeHero photo={null} {...props} />
+    </MemoryRouter>,
   ).replace(/<style>[\s\S]*?<\/style>/, '')
-}
 
 const town = { stateCode: 'AL', name: 'Testville', id: 'testville_0100001' }
 
@@ -81,10 +64,9 @@ describe('the top of home with no town chosen', () => {
     expect(html).toContain('data-testid="home-weekly-pick-town"')
     expect(html).toContain(`>${WEEKLY_NO_TOWN}</button>`)
     expect(WEEKLY_NO_TOWN).toBe('Get your town’s weekly email')
-    expect(html).toContain('To get the email, choose your town first. One a week, on Mondays.')
+    expect(html).toContain('Choose your town first. One email a week, on Mondays.')
     expect(html).not.toContain('data-signup=')
     expect(html).not.toContain('type="email"')
-    expect(html).not.toContain('data-testid="home-weekly-edition"')
   })
 
   it('shows our own city hall picture with its credit, and lets the browser choose the file by screen', () => {
@@ -106,83 +88,42 @@ describe('the top of home with no town chosen', () => {
   })
 })
 
-describe('"See a sample" beside the weekly email button (#5489)', () => {
-  // A stand-in for the API's answer: a test place, not a served one.
-  const answer = { jurisdiction_id: 'testville_0100001', display_name: 'Testville, Alabama', week_start: '2026-12-07', week_end: '2026-12-13', reason: null }
-  const none = { jurisdiction_id: null, display_name: null, week_start: null, week_end: null, reason: 'no editions yet' }
+describe('the picture behind the question (#5532)', () => {
+  const photo: NonNullable<Props['photo']> = {
+    place_photo_id: 'photo-1', jurisdiction_id: 'testville_0100001', image_url: 'https://example.org/testville.jpg', credit_author: 'Test Photographer',
+    license: 'CC BY 4.0', license_url: null, commons_page_url: 'https://example.org/file', source_property: null,
+  }
 
-  it('opens that edition’s own page and names the place it is from', () => {
-    const html = draw({ town: null }, undefined, answer)
-    expect(html).toMatch(/<a[^>]*href="\/this-week\/testville_0100001\/2026-12-07"[^>]*>See a sample: Testville, Alabama<\/a>/)
-    expect(html).toContain('data-testid="home-weekly-sample"')
-    // After the button, before the note: the button stays the first action.
-    expect(html.indexOf('home-weekly-pick-town')).toBeLessThan(html.indexOf('home-weekly-sample'))
-    expect(html.indexOf('home-weekly-sample')).toBeLessThan(html.indexOf('To get the email, choose your town first.'))
+  it('is the reader’s own town when we hold its photo, with that photo’s credit', () => {
+    const html = draw({ town, photo })
+    expect(html).toContain('src="https://example.org/testville.jpg"')
+    expect(html).toContain('Test Photographer')
+    expect(html).not.toContain('data-story-picture="city-hall"')
+    expect(html).not.toContain('AI illustration')
   })
 
-  it('is not drawn when we hold no edition, or when the load failed: no link and no held room', () => {
-    for (const html of [draw({ town: null }, undefined, none), draw({ town: null }, undefined, 'failed')]) {
-      expect(html).not.toContain('home-weekly-sample')
-      expect(html).not.toContain('See a sample')
-    }
+  it('is our own picture when the town has no photo', () => {
+    expect(draw({ town, photo: null })).toContain('data-story-picture="city-hall"')
   })
 
-  it('holds the link’s room while the answer loads, hidden from a screen reader, so nothing jumps when it arrives', () => {
-    const html = draw({ town: null })
-    expect(html).toMatch(/<span class="hh-sample hh-sample-wait" aria-hidden="true" data-testid="home-weekly-sample-wait"><\/span>/)
-    expect(html).not.toContain('See a sample')
-    expect(html).not.toContain('data-testid="home-weekly-sample"')
-  })
-
-  it('is asked for only when no town is chosen', () => {
-    expect(sampleQuery(null).enabled).toBe(true)
-    expect(sampleQuery(town).enabled).toBe(false)
-    expect(sampleQuery(null).queryKey).toEqual(['editions', 'sample'])
-  })
-
-  it('says the note is about the email, so it is not read as being about the sample', () => {
-    expect(draw({ town: null }, undefined, answer)).toContain('To get the email, choose your town first. One a week, on Mondays.')
-  })
-
-  it('is not drawn for a reader with a town: they get their own town’s edition', () => {
-    const html = draw({ town }, 2, answer)
-    expect(html).not.toContain('home-weekly-sample')
-    expect(draw({ town }, 2)).not.toContain('home-weekly-sample-wait')
-    expect(html).toContain('data-testid="home-weekly-edition"')
-  })
-
-  it('needs a place and a week: half an answer is no link', () => {
-    expect(weeklySample(undefined)).toBeNull()
-    expect(weeklySample(none)).toBeNull()
-    expect(weeklySample({ ...answer, week_start: null })).toBeNull()
-    expect(weeklySample({ ...answer, jurisdiction_id: null })).toBeNull()
-  })
-
-  it('says only "See a sample" when the record has no name for the place', () => {
-    expect(weeklySample({ ...answer, display_name: null })).toEqual({ to: '/this-week/testville_0100001/2026-12-07', label: 'See a sample' })
-    expect(weeklySample(answer)).toEqual({ to: '/this-week/testville_0100001/2026-12-07', label: 'See a sample: Testville, Alabama' })
+  it('is neither while the photo is looked up, so one picture never replaces another in front of the reader', () => {
+    const html = draw({ town, photo: undefined })
+    expect(html).toContain('<div class="hh-pic" aria-hidden="true"></div>')
+    expect(html).not.toContain('AI illustration')
   })
 })
 
 describe('the top of home with a town', () => {
-  it('names the town on the button, which is the site’s own weekly email sign-up, and links its edition', () => {
-    const html = draw({ town, place: { stateCode: 'AL', city: 'Testville' } }, 3)
+  it('names the town on the button, which is the site’s own weekly email sign-up', () => {
+    const html = draw({ town, place: { stateCode: 'AL', city: 'Testville' } })
     expect(html).toContain('data-signup="testville_0100001"')
     expect(html).toContain('>Get Testville’s weekly email</button>')
     expect(html).toContain('data-brief="true"')
+    // Its edition is the weekly email tile's (HomeTiles.test.tsx).
     expect(html).toContain('data-edition-link="false"')
-    expect(html).toMatch(/<a[^>]*data-testid="home-weekly-edition"[^>]*href="\/this-week\/testville_0100001"|<a[^>]*href="\/this-week\/testville_0100001"[^>]*data-testid="home-weekly-edition"/)
     expect(html).not.toContain('data-testid="home-weekly-pick-town"')
     expect(html).not.toContain('type="email"')
     expect(html).toContain('data-city="Testville"')
-  })
-
-  it('links the edition only for a town that has one: none while the list loads, none for an empty list', () => {
-    expect(draw({ town })).not.toContain('data-testid="home-weekly-edition"')
-    expect(draw({ town }, 0)).not.toContain('data-testid="home-weekly-edition"')
-    expect(draw({ town }, 1)).toContain('data-testid="home-weekly-edition"')
-    // The sign-up doesn't wait for the list.
-    expect(draw({ town })).toContain('data-signup="testville_0100001"')
   })
 
   it('uses the record’s id for a town the address names, when it is a city or a town', () => {
@@ -196,7 +137,6 @@ describe('the top of home with a town', () => {
       const html = draw({ town: { stateCode: 'AL', name: 'Nowhere' }, record })
       expect(html).not.toContain('data-signup=')
       expect(html).not.toContain('data-testid="home-weekly-pick-town"')
-      expect(html).not.toContain('data-testid="home-weekly-edition"')
       expect(html).toContain('id="town"')
     }
   })

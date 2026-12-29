@@ -54,11 +54,11 @@ const click = { stopPropagation: () => {} }
 const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
 
 const reel: Reel = {
-  id: 'd1', videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
+  id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1,
   jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL', bodyName: null, date: '2026-01-02',
   meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
 }
-const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} />
+const stage = (r: Reel, following = false) => <ReelStage reel={r} playing={false} following={following} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />
 
 const post: FeedPost = {
   key: 'm5', date: '2026-01-02', place: 'Testville, AL', body: 'City Council', headline: 'Test decision', summary: null, excerpt: null,
@@ -132,7 +132,7 @@ describe('a Reels clip', () => {
 
   it('follows from the button and stays on the clip', () => {
     const asked: unknown[][] = []
-    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a) }))
+    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a), onMap: () => {} }))
     handler(tree, 'Follow Testville')!(click)
     handler(tree, 'Next clip')!(click)
     expect(asked).toEqual([['follow', true], ['next']])
@@ -152,14 +152,11 @@ describe('a Reels clip', () => {
 })
 
 describe('a Home decision card', () => {
-  it('shows the outcome with its vote and Save in one row above the picture', () => {
+  it('has Save in the row under the picture, after Details', () => {
     const html = draw(<FeedPostCard post={post} />)
-    const row = html.indexOf('data-testid="card-row"')
-    expect(row).toBeGreaterThan(-1)
-    expect(html.indexOf('Approved 4–1')).toBeGreaterThan(row)
-    expect(html.indexOf('Approved 4–1')).toBeLessThan(html.indexOf('aria-label="Save: Test decision"'))
-    expect(html.indexOf('aria-label="Save: Test decision"')).toBeLessThan(html.indexOf('data-testid="picture"'))
-    expect(html.split('Approved 4–1')).toHaveLength(2)
+    const at = ['data-testid="card-picture"', 'data-testid="card-row"', 'aria-label="Details: Test decision"', 'aria-label="Save: Test decision"'].map((m) => html.indexOf(m))
+    expect(at).not.toContain(-1)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
   // #5502: the press goes through the card's own Save, with exactly what the card gives it.
@@ -179,7 +176,7 @@ describe('a Home decision card', () => {
   it('has no Save on a card with no decision', () => {
     const html = draw(<FeedPostCard post={{ ...post, outcome: null, decisionUrl: null, decisionId: null }} />)
     expect(html).not.toContain('data-testid="save-decision"')
-    expect(html).not.toContain('data-testid="card-row"')
+    expect(html).not.toContain('>Details<')
   })
 })
 

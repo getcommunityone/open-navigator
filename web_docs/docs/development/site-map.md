@@ -415,26 +415,20 @@ On every page, and the front door.
     - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
-  - ✅ Your Town: opens /your-town
-  - ✅ Data Stories: opens /stories
-  - ✅ Search: opens /search
-  - ✅ Register/Login or profile
+  - ✅ Home, Reels, My Town and Maps: tabs, or a bar at the bottom of a phone
+  - ✅ Search box, with a type list *(added)*
+  - ✅ Sign in / Register, or profile
+  - ✅ Saved decisions *(added)*
   - ✅ Row of topics under the header *(added)*
-  - ✅ Phone menu *(added)*
-  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
-- ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find your town: a ZIP, or a city or county (#4306)
-  - ✅ What's happening in your town *(added)*: for a reader with a saved town
-  - ✅ Three doors: Your Town, Data Stories, Search
-  - ✅ Data stories
-    - ✅ Topic map: nation, state, county *(added)*
-    - ✅ Numbers card *(added)*: Coming up, Votes, State bills, Ballot measures, News, Data center sites
-    - ✅ Meeting pop-up *(added)*: Summary, Transcript, Watch video
-    - ✅ Nonprofit grants for the topic *(added)*
-  - ✅ From the meetings: latest, disputed, worth a closer look
-  - ✅ Where your taxes go banner
-  - ✅ Government spending *(added)*
-  - ✅ How we know *(added)*: links to How it works and the sources
+- ✅ **Home** `/`: a picture card with the question, or the reader's feed when they are signed in with a town (#5532)
+  - ✅ Search: a town, ZIP, topic or decision (#5484)
+  - ✅ The town's weekly email
+  - ✅ What people say at meetings *(added)*: one speaker for and one against, by topic (#5492)
+  - ✅ Three tiles: Reels, Maps, Weekly email
+  - ✅ Meetings: My town, or National (with decisions, latest, disputed, minutes compared)
+  - ✅ A strip of Reels in the list
+  - ✅ My Town, topics to follow, Where your taxes go and Government spending, beside the list
+  - ✅ How it works, and the sources
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works
@@ -537,7 +531,7 @@ Explain, earn trust and invite people in.
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
 - ✅ **How to use Data stories** `/how-it-works/data-stories` (#4239)
-- ✅ **How to use Your town** `/how-it-works/your-town`
+- ✅ **How to use My Town** `/how-it-works/your-town`
 - ✅ **How to search public records** `/how-it-works/search`
 - ✅ **Where our information comes from** `/how-it-works/sources`
 - ✅ **How we count and classify decisions** `/how-it-works/counting`, and behind the ⓘ beside each claim
