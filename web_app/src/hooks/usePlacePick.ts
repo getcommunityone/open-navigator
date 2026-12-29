@@ -21,7 +21,8 @@ export function usePlacePick(): (loc: LocationData) => void {
   const routerLocation = useLocation()
   return useCallback(
     (loc: LocationData) => {
-      setLocation(loc)
+      // #5514: a place picked here is the person's town, so a signed-in person's account keeps it.
+      setLocation(loc, { withAccount: true })
       // #2426: entries from before this pick keep the picked place when reached with Back.
       markPlacePicked()
       // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves the picked ?state= into the path.

@@ -89,6 +89,38 @@ A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 
 The dialog traps Tab and locks the page's scroll while open.
 
+## Your town, right after sign-in
+
+A sign-in creates the account; there is no separate register form. Right after it, a person whose account has no
+town is asked for one, in the header's town picker
+([#5514](https://github.com/getcommunityone/open-navigator/issues/5514)):
+
+- **No town yet:** the picker opens headed "Pick your town", with the line "You are signed in. Pick your town and your
+  account opens on it, on any phone or computer. This turns on no email."
+- **A town picked before the sign-in:** the picker opens headed "Keep Tuscaloosa, AL?", with a **Keep Tuscaloosa, AL**
+  button and the town search under it, to pick another.
+- **Not now** (or Close) is always there. The picker opens by itself once per browser (the browser remembers under
+  `town_asked_after_sign_in`); after that the header's own **Choose your town** button is the way in.
+- An account that already has a town isn't asked, and its town is never replaced at sign-in.
+
+What is kept with the account:
+
+- The state, county, city and school board of the town (`PATCH /api/auth/profile`). Never a street address, a ZIP,
+  coordinates, or anything else about where a person is.
+- Nothing is sent until the person answers: **Keep**, or a town picked in the picker. A signed-out visitor's town
+  stays in the browser, and the ZIP box says "Nothing stored." For a signed-in person the same box says "Your town is
+  kept with your account. Your ZIP is not."
+- Later picks by a signed-in person, from the header, the home page box or Your Town, update the account too. A place
+  a page sets on its own (the money game's "where do you live") stays in the browser.
+- On another phone or computer, the site opens on the account's town when that browser has none of its own. A browser's
+  own pick wins there. The account keeps the town's name, not its record id, so a town whose name repeats within its
+  state opens by name.
+
+Picking a town turns on no email: the weekly email is its own choice, on a town's page.
+
+Code: `web_app/src/contexts/accountTown.ts` (the rule: `townStep`), `LocationContext.tsx`, `SiteHeader.tsx`,
+`LocationPickerDialog.tsx`. Tests: `web_app/src/contexts/accountTown.test.ts`.
+
 ## Search keeps its filters
 
 The search page's address holds every filter, and nothing else does

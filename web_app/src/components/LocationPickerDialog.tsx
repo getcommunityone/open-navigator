@@ -10,6 +10,15 @@ import SaveFavoritePlaceButton from './SaveFavoritePlaceButton'
 
 const TEAL_DARK = '#0f766e'
 
+/** Why the picker opened by itself after a sign-in, and what it doesn't do (#5514). */
+export const WELCOME_LINE =
+  'You are signed in. Pick your town and your account opens on it, on any phone or computer. This turns on no email.'
+/** The same, for a person whose browser already has a town from before the sign-in. */
+export const keepLine = (town: string) =>
+  `You are signed in. Keep ${town} and your account opens on it, on any phone or computer. This turns on no email.`
+/** Under the ZIP box for a signed-in person, in place of "Nothing stored." */
+export const KEPT_NOTE = 'Your town is kept with your account. Your ZIP is not.'
+
 interface Props {
   open: boolean
   onClose: () => void
@@ -20,6 +29,10 @@ interface Props {
   thisWeekHref?: string | null
   /** The place the header shows (#2895), so a signed-in reader can save it; null when none or a whole state. */
   currentPlace?: HeaderPlace | null
+  /** Opened by itself right after a sign-in (#5514): says why we ask, and offers "Not now". */
+  welcome?: boolean
+  /** In the welcome, with `current` naming the town this browser already has: keep it with the account. */
+  onKeep?: () => void
 }
 
 /** A saved place as the picker applies it (#2895): the same as picking that town in the geocoder. */
@@ -58,7 +71,8 @@ function SavedPlaces({ onPick }: { onPick: (loc: LocationData) => void }) {
  * (AddressLookup → api/routes/geocode.py → Nominatim). Opened from the header's place control and the home page.
  * No place is suggested or hard-coded: any town the geocoder finds can be picked.
  */
-export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null, currentPlace = null }: Props) {
+export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null, currentPlace = null, welcome = false, onKeep }: Props) {
+  const { isAuthenticated } = useAuth()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -116,12 +130,12 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 max-w-2xl w-full text-left"
+        className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 max-w-2xl w-full text-left max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
           <h2 id={titleId} className="text-2xl font-bold" style={{ color: TEAL_DARK, fontFamily: 'Playfair Display, Georgia, serif' }}>
-            {current ? 'Change your location' : 'Find your community'}
+            {welcome ? (current ? `Keep ${current}?` : 'Pick your town') : current ? 'Change your location' : 'Find your community'}
           </h2>
           <button
             type="button"
@@ -133,19 +147,36 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
             ✕
           </button>
         </div>
-        <p className="text-gray-600 mb-6">
-          {current
-            ? `Currently set to ${current}. Enter another ZIP code, city or county to change it.`
-            : 'Enter your ZIP code to see the meetings, votes, spending, and debates near you.'}
+        <p className="text-gray-600 mb-6" data-testid={welcome ? 'town-step-why' : undefined}>
+          {welcome
+            ? current
+              ? keepLine(current)
+              : WELCOME_LINE
+            : current
+              ? `Currently set to ${current}. Enter another ZIP code, city or county to change it.`
+              : 'Enter your ZIP code to see the meetings, votes, spending, and debates near you.'}
         </p>
-        {current && thisWeekHref && (
+        {welcome && current && onKeep && (
+          <p className="mb-5">
+            <button
+              type="button"
+              onClick={onKeep}
+              data-testid="town-step-keep"
+              className="min-h-11 w-full rounded-lg bg-[#0f766e] px-4 text-base font-semibold text-white hover:bg-[#115e59]"
+            >
+              Keep {current}
+            </button>
+            <span className="mt-4 block text-sm font-semibold text-gray-700">Or pick another town:</span>
+          </p>
+        )}
+        {!welcome && current && thisWeekHref && (
           <p className="mb-4">
             <Link to={thisWeekHref} onClick={onClose} className="font-semibold text-[#1d6b5f] hover:underline" data-testid="this-week-link">
               {newsletterTitle(current)}
             </Link>
           </p>
         )}
-        {currentPlace?.city && (
+        {!welcome && currentPlace?.city && (
           <div className="mb-4">
             <SaveFavoritePlaceButton
               target={{ state_code: currentPlace.stateCode, city: currentPlace.city }}
@@ -161,11 +192,24 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
           }}
         />
         <AddressLookup
+          storedNote={isAuthenticated ? KEPT_NOTE : undefined}
           onLocationFound={(loc) => {
             onPicked(loc)
             onClose()
           }}
         />
+        {welcome && (
+          <p className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={onClose}
+              data-testid="town-step-not-now"
+              className="min-h-11 rounded-lg px-4 text-sm font-semibold text-[#1d6b5f] underline hover:bg-stone-100"
+            >
+              Not now
+            </button>
+          </p>
+        )}
       </div>
     </div>
   )
