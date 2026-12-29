@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Save on a Reels clip, on a Home card and in the saved list (#5475). Every record here is a test stand-in.
+import { readFileSync } from 'node:fs'
 import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -9,7 +10,7 @@ import type { Reel } from '../utils/reels'
 import type { FeedPost } from './feed/posts'
 import FeedPostCard from './feed/FeedPostCard'
 import ReelStage from './reels/ReelStage'
-import SaveDecisionButton from './SaveDecisionButton'
+import SaveDecisionButton, { pressSave } from './SaveDecisionButton'
 import SavedDecisions, { NO_SAVED } from './settings/SavedDecisions'
 import { LensCarousel, type ApiCard } from './StoryLenses'
 
@@ -42,6 +43,12 @@ function handler(node: ReactNode, label: string): Press | undefined {
   if (Array.isArray(node)) return node.map((n) => handler(n, label)).find(Boolean)
   if (!isValidElement<{ 'aria-label'?: string; onClick?: Press; children?: ReactNode }>(node)) return undefined
   return node.props['aria-label'] === label ? node.props.onClick : handler(node.props.children, label)
+}
+/** The props an element of this component is given, wherever it sits in the tree. */
+function find<P>(node: ReactNode, component: (props: P) => ReactNode): P | undefined {
+  if (Array.isArray(node)) return node.map((n) => find(n, component)).find(Boolean)
+  if (!isValidElement<{ children?: ReactNode }>(node)) return undefined
+  return node.type === component ? (node.props as P) : find(node.props.children, component)
 }
 const click = { stopPropagation: () => {} }
 const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
@@ -84,6 +91,29 @@ describe('the Save button', () => {
     handler(treeOf(() => SaveDecisionButton({ entry, onChange: (on) => said.push(on) })), 'Saved: Test decision. Press to take it off your list.')!(click)
     expect(listSaved()).toEqual([])
     expect(said).toEqual([true, false])
+  })
+
+  // #5502: a Home card passes no `onChange`, and the press saved nothing there.
+  it('saves on a press when nobody is listening', () => {
+    handler(treeOf(() => SaveDecisionButton({ entry })), 'Save: Test decision')!(click)
+    expect(listSaved().map((d) => d.id)).toEqual(['d1'])
+    expect(draw(<SaveDecisionButton entry={entry} />)).toMatch(/>Saved<\/button>/)
+    handler(treeOf(() => SaveDecisionButton({ entry })), 'Saved: Test decision. Press to take it off your list.')!(click)
+    expect(listSaved()).toEqual([])
+  })
+
+  it('pressSave saves first, then tells the caller which way it went', () => {
+    expect(pressSave(entry)).toBe(true)
+    expect(listSaved().map((d) => d.id)).toEqual(['d1'])
+    const said: boolean[] = []
+    expect(pressSave(entry, (on) => said.push(on))).toBe(false)
+    expect(said).toEqual([false])
+    expect(listSaved()).toEqual([])
+  })
+
+  it('never puts the save inside an optional call, where it is skipped when no one listens', () => {
+    const source = readFileSync(new URL('./SaveDecisionButton.tsx', import.meta.url), 'utf8')
+    expect(source).not.toMatch(/\?\.\(\s*toggleSaved/)
   })
 })
 
@@ -130,6 +160,20 @@ describe('a Home decision card', () => {
     expect(html.indexOf('Approved 4–1')).toBeLessThan(html.indexOf('aria-label="Save: Test decision"'))
     expect(html.indexOf('aria-label="Save: Test decision"')).toBeLessThan(html.indexOf('data-testid="picture"'))
     expect(html.split('Approved 4–1')).toHaveLength(2)
+  })
+
+  // #5502: the press goes through the card's own Save, with exactly what the card gives it.
+  it('saves the decision when its Save is pressed, and takes it off on the next press', () => {
+    const saveOf = () => {
+      const save = find(treeOf(() => FeedPostCard({ post })), SaveDecisionButton)
+      expect(save).toBeDefined()
+      return treeOf(() => SaveDecisionButton(save!))
+    }
+    handler(saveOf(), 'Save: Test decision')!(click)
+    expect(listSaved()).toEqual([expect.objectContaining({ id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' })])
+    expect(draw(<FeedPostCard post={post} />)).toContain('aria-label="Saved: Test decision. Press to take it off your list."')
+    handler(saveOf(), 'Saved: Test decision. Press to take it off your list.')!(click)
+    expect(listSaved()).toEqual([])
   })
 
   it('has no Save on a card with no decision', () => {
