@@ -65,22 +65,58 @@ With a topic or a place, it is newest meeting first.
 
 The video is the government's public recording, shown as the record shows it.
 
-## Controls
+## The card
 
-One row above the video holds the decision's outcome (with its vote, when the record counts one), **Save** and
-**Follow [town]** ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a
-long town name, the two buttons go on a second line so neither is cut.
+Reels shows one clip as one full card ([#5520](https://github.com/getcommunityone/open-navigator/issues/5520), after the
+ChatGPT prototype; owner, 28 December 2026: "still far off from prototypes"). On a phone the card has the whole screen
+above the bottom bar: this page's header, with the search box and the town button, is hidden below 768 px. On a wider
+screen the header stays and the card is at most 465 px wide.
+
+From the top of the card:
+
+1. **One row:** the decision's outcome (with its vote, when the record counts one), **Save** and **Follow [town]**
+   ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a long town name,
+   the two buttons go on a second line so neither is cut.
+2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
+   own player takes its place at its own shape (16:9), and nothing covers it.
+3. **The words:** place and date, the clip's number ("3 of 2,325"), the headline, which opens the decision, then the body
+   and "AI summary". A value the record lacks is left out.
+4. **Three buttons:** **Prev**, **Details** and **Next**. Prev is off on the first clip.
+
+The number is the clip's place in the list, out of `total` from `GET /api/reels`, the same number as **Watch Reels (N)**
+on Home. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
+has no total, so it shows no number.
+
+**Details** opens a sheet over the card, so the reader keeps their place: the headline with a line saying an AI wrote the
+summary, the body with the outcome and vote, the clip's length and start, the full meeting from that moment, the
+decision with its sources, more from the town, **Share** and **Not for me** (skip). Escape, Close or a tap outside closes
+it.
 
 | Gesture | Button | Effect |
 |---|---|---|
-| Swipe right | Follow [town], above the video | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
-| | Save, above the video | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
-| Swipe left | X | Skips the clip for this visit |
-| Swipe up / down | Down arrow button, arrow keys | Next clip (the button and swipe up), previous clip (swipe down) |
+| Swipe right | Follow [town] | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
+| | Save | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
+| Swipe left | Not for me, in Details | Skips the clip for this visit |
+| Swipe up, down arrow key | Next | The next clip |
+| Swipe down, up arrow key | Prev | The clip before |
+| Tap on the picture | Play | Plays the clip |
 
 A swipe starts above or below the video, not on the player.
 
-**For you** is the whole list. **Following** is the clips of the towns and topics the reader follows.
+### The two tabs
+
+| Tab | Address | Clips |
+|---|---|---|
+| **My town** | `/reels?tab=following` | The reader's own town, with the towns and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town |
+| **National** | `/reels` | The whole list, and where Reels opens |
+
+The first tab reads **My towns** with two or more towns, and **My topics** when the reader follows topics but no town.
+With no town and no follow it has a **Choose your town** button. These names replace "For you" and "Following"; the
+addresses are the same, so old links work.
+
+Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
+`useReels`), `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`, `myReelSources`),
+`web_app/src/components/PhoneNav.css` (the hidden phone header).
 
 ## Known limits (local warehouse, 28 December 2026)
 
@@ -90,5 +126,7 @@ A swipe starts above or below the video, not on the player.
   meetings aren't linked to a place yet: [#5470](https://github.com/getcommunityone/open-navigator/issues/5470).
 - **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
-- **Following shows each followed town's or topic's 12 newest clips.** It doesn't load more yet.
-- How it works is in the account menu on phones, so the bottom bar holds five items.
+- **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
+- **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said
+  (the player's own captions show when YouTube has them).
+- The account menu isn't on Reels on a phone. It is one tap away, on Home.

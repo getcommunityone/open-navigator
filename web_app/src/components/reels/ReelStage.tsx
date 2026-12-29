@@ -1,18 +1,21 @@
-// One reel, full height: the clip, its caption and the actions. The video is YouTube's own player, loaded only when the
-// reader presses Play, and nothing covers it: swipes start on the space above and below it. One row above the video
-// holds the outcome with its vote, Save and Follow (#5475).
-import { useRef, type PointerEvent } from 'react'
+// One reel as a full card (#5520): the recording's still fills it, with the place, the headline and the vote on top and
+// Previous, Details and Next at the bottom. The video is YouTube's own player, loaded only when the reader presses Play,
+// and nothing covers it. The outcome with its vote, Save and Follow are one row at the top of the card (#5475).
+import { useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronDown, ExternalLink, Play, Share2, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Play, UserPlus } from 'lucide-react'
 import { youtubeClipEmbedUrl } from '../../lib/youtubeEmbed'
+import { formatDateOnly } from '../../lib/dates'
 import { formatTimestamp } from '../../lib/timestamp'
-import { formatRelativeDate } from '../../utils/relativeDate'
 import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
-import { swipeAction, voteTally, type Reel, type Swipe } from '../../utils/reels'
+import { CLIP_DATE, swipeAction, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import SaveDecisionButton from '../SaveDecisionButton'
+import ReelDetails from './ReelDetails'
+import ReelStill from './ReelStill'
 
-const side = 'flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-1 text-xs font-semibold text-white'
 const pill = 'inline-flex min-h-[44px] min-w-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold'
+const step = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[15px] font-bold text-white'
+const quiet = 'bg-[#292524] hover:bg-[#44403c] disabled:cursor-default disabled:text-stone-400 disabled:hover:bg-[#292524]'
 
 /** The colours of the decision cards' outcome chip (components/place/StoryCard.css). */
 const TONE: Record<OutcomeTone, string> = {
@@ -22,118 +25,141 @@ const TONE: Record<OutcomeTone, string> = {
   neutral: 'bg-[#e7e5e4] text-[#1c1917]',
 }
 
-export default function ReelStage({ reel, playing, following, onPlay, onAction, onSaved }: {
+export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, onPlay, onAction, onSaved }: {
   reel: Reel
   playing: boolean
   following: boolean
+  /** "3 of 2,325", or null when the list has no total. */
+  position?: string | null
+  canPrevious?: boolean
+  canNext?: boolean
   onPlay: () => void
   /** `stay` keeps the reader on this clip: the Follow button follows and stays, a right swipe follows and moves on. */
   onAction: (action: Exclude<Swipe, null>, stay?: boolean) => void
   onSaved?: (saved: boolean) => void
 }) {
-  const from = useRef<{ x: number; y: number } | null>(null)
+  const [details, setDetails] = useState(false)
+  const from = useRef<{ x: number; y: number; onPicture: boolean } | null>(null)
   const down = (e: PointerEvent) => {
-    from.current = (e.target as HTMLElement).closest('a,button') ? null : { x: e.clientX, y: e.clientY }
+    const at = e.target as HTMLElement
+    const onPicture = !at.closest('[data-testid="reel-words"],[data-testid="reel-row"]')
+    from.current = at.closest('a,button') ? null : { x: e.clientX, y: e.clientY, onPicture }
   }
   const up = (e: PointerEvent) => {
     const start = from.current
     from.current = null
     if (!start) return
-    const action = swipeAction(e.clientX - start.x, e.clientY - start.y)
+    const [dx, dy] = [e.clientX - start.x, e.clientY - start.y]
+    const action = swipeAction(dx, dy)
     if (action) onAction(action)
+    // A tap on the picture plays it, as the button in its middle does.
+    else if (!playing && start.onPicture && Math.hypot(dx, dy) < 10) onPlay()
   }
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
   const summary = `AI summary: ${reel.headline}`
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
-  const share = () => {
-    const url = new URL(reel.decisionUrl, window.location.origin).toString()
-    // A closed share sheet or a refused clipboard shares nothing, and nothing is claimed.
-    void (navigator.share ? navigator.share({ title: reel.headline, url }) : navigator.clipboard.writeText(url)).catch(() => {})
-  }
   return (
-    <article
-      className="flex h-full select-none flex-col bg-stone-950 text-white"
-      style={{ touchAction: 'none' }}
-      onPointerDown={down}
-      onPointerUp={up}
-      aria-label={`Clip: ${summary}`}
-      data-testid="reel"
-    >
-      <div className="min-h-0 flex-1" />
-      {/* One row when it fits; a long outcome beside a long town name puts the buttons on a second line, so neither is cut. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2" data-testid="reel-row">
-        {outcome && (
-          <div
-            role="img"
-            aria-label={`Outcome: ${outcome}${tally ? `, ${reel.voteYes} to ${reel.voteNo}` : ''}`}
-            className="flex min-w-0 max-w-full items-center gap-2"
-            data-testid="reel-outcome"
-          >
-            <span className={`line-clamp-1 min-w-0 rounded-full px-2 py-0.5 text-xs font-bold ${TONE[outcomeTone(reel.outcome)]}`}>{outcome}</span>
-            {tally && <span className="shrink-0 text-sm font-bold">{tally}</span>}
+    <>
+      <article
+        className="relative flex h-full select-none flex-col overflow-hidden bg-stone-950 text-white md:rounded-2xl"
+        style={{ touchAction: 'none' }}
+        onPointerDown={down}
+        onPointerUp={up}
+        aria-label={`Clip: ${summary}`}
+        data-testid="reel"
+      >
+        {!playing && <ReelStill videoId={reel.videoId} />}
+        {/* One row when it fits; a long outcome beside a long town name puts the buttons on a second line, so neither is cut. */}
+        <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2 pt-3" data-testid="reel-row">
+          {outcome && (
+            <div
+              role="img"
+              aria-label={`Outcome: ${outcome}${tally ? `, ${reel.voteYes} to ${reel.voteNo}` : ''}`}
+              className="flex min-w-0 max-w-full items-center gap-2"
+              data-testid="reel-outcome"
+            >
+              <span className={`line-clamp-1 min-w-0 rounded-full px-2.5 py-1 text-sm font-bold ${TONE[outcomeTone(reel.outcome)]}`}>{outcome}</span>
+              {tally && <span className="shrink-0 text-base font-bold">{tally}</span>}
+            </div>
+          )}
+          <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+            <SaveDecisionButton entry={{ id: reel.id, headline: reel.headline, place: reel.place, date: reel.date }} dark onChange={onSaved} />
+            {town &&
+              (following ? (
+                <span className={`${pill} border border-white/40 text-stone-200`} data-testid="reel-following">
+                  <Check size={16} aria-hidden="true" className="shrink-0" />
+                  <span className="line-clamp-1">Following {town}</span>
+                </span>
+              ) : (
+                <button type="button" onClick={() => onAction('follow', true)} aria-label={`Follow ${town}`} className={`${pill} bg-[#0f766e] text-white`}>
+                  <UserPlus size={16} aria-hidden="true" className="shrink-0" />
+                  <span className="line-clamp-1">Follow {town}</span>
+                </button>
+              ))}
+          </div>
+        </div>
+        {playing ? (
+          <div className="relative my-auto aspect-video w-full shrink-0 bg-black">
+            <iframe
+              key={reel.id}
+              title={`Video clip: ${summary}`}
+              src={youtubeClipEmbedUrl(reel.videoId, reel.start, reel.end)}
+              className="h-full w-full border-0"
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <div className="relative grid min-h-[72px] flex-1 place-items-center">
+            <button
+              type="button"
+              onClick={onPlay}
+              aria-label={`Play clip from ${formatTimestamp(reel.start)}`}
+              className="grid h-16 w-16 place-items-center rounded-full border-2 border-white bg-[#0f766e] shadow-lg hover:bg-[#115e59]"
+            >
+              <Play size={28} fill="currentColor" aria-hidden="true" className="ml-1" />
+            </button>
           </div>
         )}
-        <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
-          <SaveDecisionButton entry={{ id: reel.id, headline: reel.headline, place: reel.place, date: reel.date }} dark onChange={onSaved} />
-          {town &&
-            (following ? (
-              <span className={`${pill} border border-white/40 text-stone-200`} data-testid="reel-following">
-                <Check size={16} aria-hidden="true" className="shrink-0" />
-                <span className="line-clamp-1">Following {town}</span>
-              </span>
-            ) : (
-              <button type="button" onClick={() => onAction('follow', true)} aria-label={`Follow ${town}`} className={`${pill} bg-[#0f766e] text-white`}>
-                <UserPlus size={16} aria-hidden="true" className="shrink-0" />
-                <span className="line-clamp-1">Follow {town}</span>
-              </button>
-            ))}
+        {/* Its own dark ground over the still, so the words read on a pale picture too. */}
+        <div className={`relative shrink-0 ${playing ? 'pt-3' : 'bg-gradient-to-t from-black/90 via-black/75 via-75% to-transparent pt-12'}`} data-testid="reel-words">
+          <div className="flex items-baseline justify-between gap-3 px-4 text-sm">
+            <p className="min-w-0 font-semibold">{[reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>
+            {position && <p className="shrink-0 text-stone-200" data-testid="reel-position">{position}</p>}
+          </div>
+          <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2' : 'line-clamp-4'}`}>
+            <Link to={reel.decisionUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
+          </h2>
+          <p className="mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200">{[reel.bodyName, 'AI summary'].filter(Boolean).join(' · ')}</p>
+          <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+            <button type="button" onClick={() => onAction('previous')} disabled={!canPrevious} aria-label="Prev: the clip before" className={`${step} ${quiet}`}>
+              <ArrowLeft size={18} aria-hidden="true" />Prev
+            </button>
+            <button type="button" onClick={() => setDetails(true)} aria-haspopup="dialog" className={`${step} bg-[#0f766e] hover:bg-[#115e59]`}>Details</button>
+            <button type="button" onClick={() => onAction('next')} disabled={!canNext} aria-label="Next clip" className={`${step} ${quiet}`}>
+              Next<ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="px-4 py-2 text-center text-xs leading-snug text-stone-200 md:hidden">
+            {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
+          </p>
+          <p className="hidden px-4 py-2 text-center text-xs leading-snug text-stone-200 md:block">
+            {town ? `Following ${town} turns on its weekly email · ` : ''}Up and down arrow keys change the clip
+          </p>
         </div>
-      </div>
-      <div className="relative aspect-video w-full shrink-0 bg-black">
-        {playing ? (
-          <iframe
-            key={reel.id}
-            title={`Video clip: ${summary}`}
-            src={youtubeClipEmbedUrl(reel.videoId, reel.start, reel.end)}
-            className="h-full w-full border-0"
-            allow="autoplay; encrypted-media; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <button type="button" onClick={onPlay} className="relative h-full w-full" aria-label={`Play clip from ${formatTimestamp(reel.start)}`}>
-            <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg`} alt="" className="h-full w-full object-cover" />
-            <span className="absolute inset-0 grid place-items-center">
-              <span className="grid h-16 w-16 place-items-center rounded-full bg-black/70"><Play size={28} aria-hidden="true" /></span>
-            </span>
-          </button>
-        )}
-      </div>
-      <div className="min-h-0 flex-1" />
-      <div className="flex shrink-0 items-end gap-3 px-4 pt-3">
-        <div className="min-w-0 flex-1 overflow-hidden">
-          <p className="font-semibold">{[reel.place, reel.date ? formatRelativeDate(reel.date) : ''].filter(Boolean).join(' · ')}</p>
-          {reel.bodyName && <p className="line-clamp-1 text-sm text-stone-300">{reel.bodyName}</p>}
-          <Link to={reel.decisionUrl} className="line-clamp-2 text-sm underline-offset-2 hover:underline">{summary}</Link>
-          <p className="mt-1 text-xs text-stone-400">{reel.end - reel.start} seconds, from {formatTimestamp(reel.start)}</p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-3">
-          <Link to={reel.meetingUrl} className={side}><ExternalLink size={22} aria-hidden="true" />Full meeting</Link>
-          <button type="button" className={side} onClick={share}><Share2 size={22} aria-hidden="true" />Share</button>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center justify-center gap-10 pt-3">
-        <button type="button" onClick={() => onAction('skip')} aria-label="Skip: not interested" className="grid h-14 w-14 place-items-center rounded-full border-2 border-white">
-          <X size={26} aria-hidden="true" />
-        </button>
-        <button type="button" onClick={() => onAction('next')} aria-label="Next clip" className="grid h-14 w-14 place-items-center rounded-full border-2 border-white">
-          <ChevronDown size={26} aria-hidden="true" />
-        </button>
-      </div>
-      <p className="shrink-0 px-4 py-2 text-center text-xs text-stone-400">
-        {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
-      </p>
-    </article>
+      </article>
+      {details && (
+        <ReelDetails
+          reel={reel}
+          onClose={() => setDetails(false)}
+          onSkip={() => {
+            setDetails(false)
+            onAction('skip')
+          }}
+        />
+      )}
+    </>
   )
 }

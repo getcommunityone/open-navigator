@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, nextOffset, reelFromClip, shownReels, swipeAction, voteTally } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextOffset, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, voteTally } from './reels'
 
 const clip: ReelClip = {
   event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
@@ -84,9 +84,9 @@ describe('why there is no clip', () => {
   it('says the rest only when true', () => {
     expect(emptyReelsText(none)).toBe('No clips to show yet.')
     expect(emptyReelsText({ ...none, failed: true })).toBe('Clips could not be loaded right now.')
-    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Follow a town to fill this tab. Tap Follow on a clip under For you.')
+    expect(emptyReelsText({ ...none, followingTab: true })).toBe('Choose your town, or follow one, to fill this tab.')
     expect(emptyReelsText({ ...none, followingTab: true, followsFailed: true })).toBe('Clips could not be loaded right now.')
-    expect(emptyReelsText({ ...none, followingTab: true, sources: 1 })).toBe('No clips yet from the towns and topics you follow.')
+    expect(emptyReelsText({ ...none, followingTab: true, sources: 1 })).toBe('No clips yet from your towns and topics.')
   })
 })
 
@@ -112,5 +112,36 @@ describe('the clips Reels plays', () => {
   })
   it('changes nothing for a link to a clip that is not loaded', () => {
     expect(ids(['b'], 'zzz')).toEqual(['a', 'c'])
+  })
+})
+
+describe('the clip’s number (#5520)', () => {
+  it('counts from one, with the total', () => {
+    expect(positionLabel(1, 2325)).toBe('1 of 2,325')
+    expect(positionLabel(2325, 2325)).toBe('2,325 of 2,325')
+  })
+  it('is left out when the total isn’t known or doesn’t fit', () => {
+    expect(positionLabel(1, null)).toBeNull()
+    expect(positionLabel(0, 5)).toBeNull()
+    expect(positionLabel(6, 5)).toBeNull()
+  })
+})
+
+describe('the reader’s own tab (#5520)', () => {
+  it('is My town, My towns with two or more, My topics with topics alone', () => {
+    expect(reelsTabLabel(0, 0)).toBe('My town')
+    expect(reelsTabLabel(1, 3)).toBe('My town')
+    expect(reelsTabLabel(2, 0)).toBe('My towns')
+    expect(reelsTabLabel(0, 1)).toBe('My topics')
+  })
+  it('starts with their own town, then what they follow, each once, and only places and topics', () => {
+    const follows = [
+      { target_type: 'place', target_id: 'b_1' }, { target_type: 'official', target_id: 'x' },
+      { target_type: 'place', target_id: 'a_1' }, { target_type: 'topic', target_id: 'a_1' },
+    ]
+    expect(myReelSources('a_1', follows)).toEqual([
+      { target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'b_1' }, { target_type: 'topic', target_id: 'a_1' },
+    ])
+    expect(myReelSources(null, [])).toEqual([])
   })
 })

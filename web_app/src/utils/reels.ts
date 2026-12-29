@@ -54,6 +54,9 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   }
 }
 
+/** "Dec 15, 2026" on a clip. */
+export const CLIP_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
+
 /** "4–1", only when the record has both counts. */
 export function voteTally(yes: number | null, no: number | null): string | null {
   return typeof yes === 'number' && typeof no === 'number' ? `${yes}–${no}` : null
@@ -103,14 +106,47 @@ export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, sign
   return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
 }
 
+/**
+ * "3 of 2,325": the clip's place in the list as it plays, skipped clips counted, so a number is never used twice. Null
+ * while the total isn't known, or for a list with no total of its own (My town).
+ */
+export function positionLabel(position: number, total: number | null): string | null {
+  if (!total || position < 1 || position > total) return null
+  return `${position.toLocaleString('en-US')} of ${total.toLocaleString('en-US')}`
+}
+
+/** The tab of the reader's own clips (#5520): one town, two or more, or only topics. */
+export function reelsTabLabel(places: number, topics: number): 'My town' | 'My towns' | 'My topics' {
+  if (places > 1) return 'My towns'
+  return places === 0 && topics > 0 ? 'My topics' : 'My town'
+}
+
+/** What fills that tab: the reader's own town first, then every place and topic they follow, each once. */
+export function myReelSources<T extends { target_type: string; target_id: string }>(
+  ownTownId: string | null,
+  follows: readonly T[],
+): { target_type: 'place' | 'topic'; target_id: string }[] {
+  const all = [
+    ...(ownTownId ? [{ target_type: 'place', target_id: ownTownId }] : []),
+    ...follows.filter((f) => f.target_type === 'place' || f.target_type === 'topic'),
+  ]
+  const seen = new Set<string>()
+  return all.flatMap(({ target_type, target_id }) => {
+    const key = `${target_type}:${target_id}`
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [{ target_type: target_type as 'place' | 'topic', target_id }]
+  })
+}
+
 /** Why there is no clip to show, once loading is over. A failed load is said before "you skipped every clip". */
 export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolean; sources: number; loaded: number; failed: boolean }): string {
   const couldNot = 'Clips could not be loaded right now.'
   if (s.followingTab && s.followsFailed) return couldNot
-  if (s.followingTab && s.sources === 0) return 'Follow a town to fill this tab. Tap Follow on a clip under For you.'
+  if (s.followingTab && s.sources === 0) return 'Choose your town, or follow one, to fill this tab.'
   if (s.failed) return couldNot
   if (s.loaded > 0) return 'You skipped every clip here.'
-  return s.followingTab ? 'No clips yet from the towns and topics you follow.' : 'No clips to show yet.'
+  return s.followingTab ? 'No clips yet from your towns and topics.' : 'No clips to show yet.'
 }
 
 export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | null
