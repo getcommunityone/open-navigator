@@ -1,10 +1,10 @@
 ---
-title: What people say at meetings
+title: What people are talking about
 description: The page at /what-people-say, which numbers and quotes it shows, where each comes from, and what it leaves out (#5567).
-sidebar_label: What people say page
+sidebar_label: What people are talking about
 ---
 
-# What people say at meetings
+# What people are talking about
 
 29 December 2026. Issue: [#5567](https://github.com/getcommunityone/open-navigator/issues/5567).
 

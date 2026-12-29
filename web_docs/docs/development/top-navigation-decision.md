@@ -412,7 +412,7 @@ What was decided, and why:
   needs only a few quotes.
 - **Quotes of 40 to 160 characters**, so a card holds the whole quote. Nothing is cut short.
 - **One count, in the heading's link (29 December 2026, #5567).** The heading opens
-  [What people say at meetings](what-people-say-page.md) and gives the number of speakers, meetings and local governments
+  [What people are talking about](what-people-say-page.md) and gives the number of speakers, meetings and local governments
   on data centers. It is the same answer that page prints, so the two can't differ. While it loads, or if it fails, the
   link shows no number. Until then the row had no count.
 - The line under the cards reads "For each topic, one speaker for and one against, sorted by AI. Speakers aren't named.
@@ -425,7 +425,7 @@ Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home`, `HOME_SQL`
 `web_app/src/api/meetingQuotes.test.ts`.
 
 Not built yet: officials' quotes (see above). The page that lists more quotes was added on 29 December 2026:
-[What people say at meetings](what-people-say-page.md) (#5567).
+[What people are talking about](what-people-say-page.md) (#5567).
 
 ## Home is a feed, and Maps is its own page: owner's request of 26 December 2026 (#5429)
 

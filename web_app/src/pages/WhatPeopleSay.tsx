@@ -1,4 +1,4 @@
-// What people say at meetings (#5567): one topic, one place, and what public speakers said there. It brings together what the
+// "What people are talking about" (#5567): one topic, one place, and what public speakers said there. It brings together what the
 // site already serves: the comment counts, the question readings, the quotes. Every word on it comes from the URL's topic and
 // state, so what is written always matches what is picked. It never says what a place or the country thinks.
 import { useEffect, useRef, useState } from 'react'
@@ -210,8 +210,8 @@ export default function WhatPeopleSay() {
   }, [s.topic.slug])
   return (
     <div data-testid="what-people-say" className={`mx-auto w-full max-w-[1240px] px-4 pb-12 pt-1 min-[900px]:px-6 min-[900px]:pt-6 ${TOUCH}`}>
-      <PageBreadcrumb className="mb-0 text-sm text-stone-600 max-[899px]:[&_a]:inline-flex max-[899px]:[&_a]:min-h-[44px] max-[899px]:[&_a]:items-center min-[900px]:mb-3" items={[{ label: 'Home', to: '/' }, { label: 'What people say' }]} />
-      <h1 className="m-0 font-display text-3xl font-bold leading-tight text-stone-900 min-[900px]:text-4xl">What people say at meetings</h1>
+      <PageBreadcrumb className="mb-0 text-sm text-stone-600 max-[899px]:[&_a]:inline-flex max-[899px]:[&_a]:min-h-[44px] max-[899px]:[&_a]:items-center min-[900px]:mb-3" items={[{ label: 'Home', to: '/' }, { label: 'What people are talking about' }]} />
+      <h1 className="m-0 font-display text-3xl font-bold leading-tight text-stone-900 min-[900px]:text-4xl">What people are talking about</h1>
 
       <nav ref={row} aria-label="Topic" data-testid="wps-topic" className="-mx-4 mt-4 overflow-x-auto px-4 min-[900px]:mx-0 min-[900px]:px-0">
         <ul className="m-0 flex w-max list-none gap-2 p-0 py-1 min-[900px]:w-auto min-[900px]:flex-wrap">
