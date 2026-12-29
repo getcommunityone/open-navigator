@@ -315,6 +315,14 @@ Also:
   box).
 - On a desktop, what follows a story screen's map or chart waits behind **More on this screen**, so the screen has one scrollbar (#5281).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
+- The account menu leads with six page links, in two columns: Home and Reels, Your Town and Maps, How it works and
+  Search. Each name stays on one line. They used to break in the middle ("Your" over "Town"), because the style rule
+  for them was lost in #5451 ([#5512](https://github.com/getcommunityone/open-navigator/issues/5512)).
+- The account menu never runs past the screen. The header stays put when the page scrolls, so on a short phone
+  (667 px tall) the menu's last items, the sign-in choices, sat under the bottom bar and could not be reached. The
+  menu now stops above the bar and scrolls inside itself
+  ([#5512](https://github.com/getcommunityone/open-navigator/issues/5512)). Measured, signed out: 662 px of menu; on
+  an 844 px phone it all shows, and on a 667 px phone it shows 506 px and scrolls to the rest.
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px).
 
