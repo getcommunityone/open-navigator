@@ -6052,10 +6052,50 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic or a place (or both), the newest meetings' clips. A topic or place with no clips is an
-         *     empty list; an unknown topic is 404.
+         *     comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
+         *     no clips is an empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/meetings/{event_meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reels Meeting
+         * @description One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip.
+         */
+        get: operations["reels_meeting_api_reels_meetings__event_meeting_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reels Overview
+         * @description Every playable clip counted by theme and by town, newest town first.
+         */
+        get: operations["reels_overview_api_reels_overview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13278,6 +13318,8 @@ export interface components {
              * @default false
              */
             notify: boolean;
+            /** Place Type */
+            place_type?: string | null;
             /** Target Id */
             target_id: string;
             /**
@@ -15639,6 +15681,36 @@ export interface components {
              */
             verified: number;
         };
+        /** MapMeeting */
+        MapMeeting: {
+            /** Body Name */
+            body_name?: string | null;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
+        /** MapOfficial */
+        MapOfficial: {
+            /** Name */
+            name?: string | null;
+            /** Role */
+            role: string;
+        };
         /** MarkedRead */
         MarkedRead: {
             /** Marked */
@@ -16064,6 +16136,16 @@ export interface components {
             items: components["schemas"]["MeetingCard"][];
             pagination: components["schemas"]["MeetingListPagination"];
         };
+        /** MeetingMap */
+        MeetingMap: {
+            meeting: components["schemas"]["MapMeeting"];
+            /** Moments */
+            moments: components["schemas"]["Moment"][];
+            /** Roster */
+            roster: components["schemas"]["MapOfficial"][];
+            /** Town Meetings */
+            town_meetings: components["schemas"]["TownMeeting"][];
+        };
         /**
          * MeetingOpenPublicaCopy
          * @description Open Publica's copy of the same meeting (#3218): their AI summary and topics, credited with a link.
@@ -16325,6 +16407,53 @@ export interface components {
             id: string;
             /** Status */
             status: string;
+        };
+        /** Moment */
+        Moment: {
+            /** Body Name */
+            body_name?: string | null;
+            /** End Seconds */
+            end_seconds: number;
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Headline */
+            headline: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Officials */
+            officials?: components["schemas"]["MapOfficial"][];
+            /** Outcome */
+            outcome?: string | null;
+            place?: components["schemas"]["MomentPlace"] | null;
+            /** Start Seconds */
+            start_seconds: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Theme */
+            theme?: string | null;
+            /** Video Id */
+            video_id: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /** MomentPlace */
+        MomentPlace: {
+            /** Label */
+            label: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
         };
         /** MoneyAndTalkResponse */
         MoneyAndTalkResponse: {
@@ -20055,6 +20184,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ReelsOverview */
+        ReelsOverview: {
+            /** Themes */
+            themes: components["schemas"]["ThemeCount"][];
+            /** Total */
+            total: number;
+            /** Towns */
+            towns: components["schemas"]["TownCount"][];
+        };
         /** RefreshResponse */
         RefreshResponse: {
             /** Commands */
@@ -22536,6 +22674,13 @@ export interface components {
             /** Requested At */
             requested_at?: string | null;
         };
+        /** ThemeCount */
+        ThemeCount: {
+            /** Moments */
+            moments: number;
+            /** Theme */
+            theme: string;
+        };
         /** ThemeRow */
         ThemeRow: {
             /** Cofog Code */
@@ -24626,6 +24771,36 @@ export interface components {
             spend_amount: number;
             /** Spend Count */
             spend_count: number;
+        };
+        /** TownCount */
+        TownCount: {
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Latest Date */
+            latest_date?: string | null;
+            /** Latest Meeting Id */
+            latest_meeting_id: number;
+            /** Meetings */
+            meetings: number;
+            /** Moments */
+            moments: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** TownMeeting */
+        TownMeeting: {
+            /** Body Name */
+            body_name?: string | null;
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Moments */
+            moments: number;
         };
         /** TractClip */
         TractClip: {
@@ -35927,6 +36102,8 @@ export interface operations {
                 topic?: string | null;
                 /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
                 place?: string | null;
+                /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
+                theme?: string | null;
                 /** @description Page size (1..60). */
                 limit?: number;
                 /** @description Pagination offset. */
@@ -35954,6 +36131,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_meeting_api_reels_meetings__event_meeting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_meeting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingMap"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_overview_api_reels_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelsOverview"];
                 };
             };
         };

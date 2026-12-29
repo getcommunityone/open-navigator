@@ -1,6 +1,7 @@
 // One reel as a full card (#5520): the recording's still fills it, with the place, the headline and the vote on top and
 // Previous, Details and Next at the bottom. The video is YouTube's own player, loaded only when the reader presses Play,
-// and nothing covers it. The outcome with its vote, Save and Follow are one row at the top of the card (#5475).
+// and nothing covers it. The outcome with its vote, Save and Follow are one row at the top of the card (#5475). Map,
+// Officials, Topics and Timeline open the Topic map of the clip's meeting (#5525).
 import { useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Play, UserPlus } from 'lucide-react'
@@ -9,9 +10,11 @@ import { formatDateOnly } from '../../lib/dates'
 import { formatTimestamp } from '../../lib/timestamp'
 import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
 import { CLIP_DATE, swipeAction, voteTally, type Reel, type Swipe } from '../../utils/reels'
+import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import SaveDecisionButton from '../SaveDecisionButton'
 import ReelDetails from './ReelDetails'
 import ReelStill from './ReelStill'
+import { TAB_ICON } from './map/tabIcons'
 
 const pill = 'inline-flex min-h-[44px] min-w-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold'
 const step = 'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[15px] font-bold text-white'
@@ -25,7 +28,7 @@ const TONE: Record<OutcomeTone, string> = {
   neutral: 'bg-[#e7e5e4] text-[#1c1917]',
 }
 
-export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, onPlay, onAction, onSaved }: {
+export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, onPlay, onAction, onSaved, onMap }: {
   reel: Reel
   playing: boolean
   following: boolean
@@ -37,6 +40,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
   /** `stay` keeps the reader on this clip: the Follow button follows and stays, a right swipe follows and moves on. */
   onAction: (action: Exclude<Swipe, null>, stay?: boolean) => void
   onSaved?: (saved: boolean) => void
+  onMap: (tab: MapTab) => void
 }) {
   const [details, setDetails] = useState(false)
   const from = useRef<{ x: number; y: number; onPicture: boolean } | null>(null)
@@ -60,6 +64,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
   const summary = `AI summary: ${reel.headline}`
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
+  // On a short phone the buttons stay on the card and the words give way, sooner while the video takes its share of it.
+  const shortHide = playing ? '[@media(max-height:720px)]:hidden' : '[@media(max-height:620px)]:hidden'
   return (
     <>
       <article
@@ -129,11 +135,21 @@ export default function ReelStage({ reel, playing, following, position = null, c
             <p className="min-w-0 font-semibold">{[reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>
             {position && <p className="shrink-0 text-stone-200" data-testid="reel-position">{position}</p>}
           </div>
-          <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2' : 'line-clamp-4'}`}>
+          <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2 [@media(max-height:720px)]:text-[20px] [@media(max-height:620px)]:line-clamp-1' : 'line-clamp-4 [@media(max-height:620px)]:line-clamp-2 [@media(max-height:620px)]:text-[20px]'}`}>
             <Link to={reel.decisionUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
           </h2>
-          <p className="mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200">{[reel.bodyName, 'AI summary'].filter(Boolean).join(' · ')}</p>
-          <div className="grid grid-cols-3 gap-2 px-4 pt-3">
+          <p className={`mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200 ${shortHide}`}>{[reel.bodyName, 'AI summary'].filter(Boolean).join(' · ')}</p>
+          <div role="group" aria-label="Topic map of this meeting" className="grid grid-cols-4 gap-1.5 px-4 pt-2.5" data-testid="reel-map-buttons">
+            {MAP_TABS.map((t) => {
+              const Icon = TAB_ICON[t]
+              return (
+                <button key={t} type="button" onClick={() => onMap(t)} aria-haspopup="dialog" className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border border-white/25 bg-black/50 text-[13px] font-semibold leading-none text-white hover:bg-[#292524]">
+                  <Icon size={17} aria-hidden="true" />{MAP_TAB_LABEL[t]}
+                </button>
+              )
+            })}
+          </div>
+          <div className="grid grid-cols-3 gap-2 px-4 pt-2 [@media(max-height:720px)]:pb-2">
             <button type="button" onClick={() => onAction('previous')} disabled={!canPrevious} aria-label="Prev: the clip before" className={`${step} ${quiet}`}>
               <ArrowLeft size={18} aria-hidden="true" />Prev
             </button>
@@ -142,7 +158,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
               Next<ArrowRight size={18} aria-hidden="true" />
             </button>
           </div>
-          <p className="px-4 py-2 text-center text-xs leading-snug text-stone-200 md:hidden">
+          <p className={`px-4 py-2 text-center text-xs leading-snug text-stone-200 md:hidden ${shortHide}`}>
             {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
           </p>
           <p className="hidden px-4 py-2 text-center text-xs leading-snug text-stone-200 md:block">

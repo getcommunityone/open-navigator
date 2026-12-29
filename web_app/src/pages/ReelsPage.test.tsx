@@ -38,10 +38,10 @@ const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
     </QueryClientProvider>,
   )
 const draw = (over: Partial<ReelClip> = {}, playing = false) =>
-  wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} />)
+  wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />)
 
 /** The Following tab with the given follows, each already answered with `items`. */
-async function following(follows: ReelSource[], items: ReelClip[] = []) {
+async function following(follows: (ReelSource & { label?: string; place_type?: string })[], items: ReelClip[] = []) {
   reader.signedIn = true
   reader.follows = follows
   vi.mocked(fetchReels).mockResolvedValue(list(items))
@@ -54,6 +54,15 @@ beforeEach(() => {
   Object.assign(reader, { signedIn: false, follows: [], pending: false, failed: false })
   saved.location = null
   vi.mocked(fetchReels).mockReset()
+})
+
+describe('the Topic map’s buttons (#5525)', () => {
+  it('offers Map, Officials, Topics and Timeline on every card, still or playing', () => {
+    for (const html of [draw(), draw({}, true)]) {
+      const row = html.slice(html.indexOf('reel-map-buttons'), html.indexOf('Prev: the clip before'))
+      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics', 'Timeline'])
+    }
+  })
 })
 
 describe('/reels', () => {
@@ -143,7 +152,7 @@ describe('the full card (#5520)', () => {
   it('has the whole phone screen: no search box or town button above it there', () => {
     const css = readFileSync(new URL('../components/PhoneNav.css', import.meta.url), 'utf8')
     const phone = css.slice(css.lastIndexOf('@media (max-width: 767px)'))
-    expect(phone).toMatch(/body:has\(\[data-reels\]\) \.site-header \.sh-top,\s*body:has\(\[data-reels\]\) \.site-header \.sh-place-change \{\s*display: none;/)
+    expect(phone).toMatch(/body:has\(\[data-reels\]\) \.site-header \.sh-top > :not\(\.phone-nav\) \{\s*display: none;/)
   })
 })
 
@@ -177,8 +186,16 @@ describe('My town and National (#5520)', () => {
   const tabs = (html: string) => Array.from(html.matchAll(/<a[^>]*href="(\/reels[^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => [m[1], m[2]])
   it('names the tab for one town, two or more, or only topics; the addresses are the ones it always had', async () => {
     expect(tabs(await following([]))).toEqual([['/reels?tab=following', 'My town'], ['/reels', 'National']])
-    expect(tabs(await following([{ target_type: 'place', target_id: 'a_1' }, { target_type: 'place', target_id: 'b_1' }]))[0]![1]).toBe('My towns')
+    expect(tabs(await following([{ target_type: 'place', target_id: 'a_0100001', label: 'A', place_type: 'city' }, { target_type: 'place', target_id: 'b_0100002', label: 'B', place_type: 'city' }]))[0]![1]).toBe('My towns')
+    // A school district followed is no second town: the menu's rule (#5524).
+    expect(tabs(await following([{ target_type: 'place', target_id: 'a_0100001', label: 'A', place_type: 'city' }, { target_type: 'place', target_id: 'a_public_schools_0100030', label: 'A School District', place_type: 'school_district' }]))[0]![1]).toBe('My town')
     expect(tabs(await following([{ target_type: 'topic', target_id: 'test-topic' }]))[0]![1]).toBe('My topics')
+  })
+  it('counts the reader’s own town with the ones they follow, as the menu does', async () => {
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_0100001' }
+    expect(tabs(await following([{ target_type: 'place', target_id: 'b_0100002', label: 'B', place_type: 'city' }]))[0]![1]).toBe('My towns')
+    expect(tabs(await following([{ target_type: 'place', target_id: 'testville_0100001', label: 'Testville', place_type: 'city' }]))[0]![1]).toBe('My town')
+    saved.location = null
   })
   it('plays the reader’s own town with no follow and no sign-in', async () => {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }

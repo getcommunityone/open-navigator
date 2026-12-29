@@ -8,6 +8,7 @@ export const MAX_CLIP_SECONDS = 60
 export interface Reel {
   /** The decision's id. */
   id: string
+  meetingId: number
   videoId: string
   start: number
   end: number
@@ -36,6 +37,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
   return {
     id: clip.event_decision_id,
+    meetingId: clip.event_meeting_id,
     videoId: clip.video_id,
     start,
     end,
@@ -88,6 +90,32 @@ export function shownReels(reels: readonly Reel[], skipped: readonly string[], l
   return linked ? [...kept.filter((r) => r.id === linked), ...kept.filter((r) => r.id !== linked)] : kept
 }
 
+/** A clip the reader chose in the Topic map, and the clip they were on when they chose it. */
+export interface PickedReel {
+  reel: Reel
+  after: string
+}
+
+/** The list with each chosen clip right after the one the reader was on, so Prev goes back to where they were (#5525). */
+export function withPicked(reels: readonly Reel[], picked: readonly PickedReel[]): Reel[] {
+  let out = [...reels]
+  for (const { reel, after } of picked) {
+    if (reel.id === after) continue
+    out = out.filter((r) => r.id !== reel.id)
+    const at = out.findIndex((r) => r.id === after)
+    out.splice(at < 0 ? out.length : at + 1, 0, reel)
+  }
+  return out
+}
+
+/**
+ * The clips in the order they play: the linked one first, then each moment chosen in the Topic map after the clip it was
+ * chosen from. Skipped clips are taken out last, so skipping a clip never moves the moments chosen from it.
+ */
+export function playOrder(reels: readonly Reel[], picked: readonly PickedReel[], skipped: readonly string[], linked: string | null): Reel[] {
+  return withPicked(shownReels(reels, [], linked), picked).filter((r) => r.id === linked || !skipped.includes(r.id))
+}
+
 /** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
 export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
   return offset + limit < total ? offset + limit : undefined
@@ -121,13 +149,13 @@ export function reelsTabLabel(places: number, topics: number): 'My town' | 'My t
   return places === 0 && topics > 0 ? 'My topics' : 'My town'
 }
 
-/** What fills that tab: the reader's own town first, then every place and topic they follow, each once. */
+/** What fills that tab: the reader's own towns first (the active one, then the account's), then every place and topic they follow, each once. */
 export function myReelSources<T extends { target_type: string; target_id: string }>(
-  ownTownId: string | null,
+  ownTownIds: readonly string[],
   follows: readonly T[],
 ): { target_type: 'place' | 'topic'; target_id: string }[] {
   const all = [
-    ...(ownTownId ? [{ target_type: 'place', target_id: ownTownId }] : []),
+    ...ownTownIds.map((id) => ({ target_type: 'place', target_id: id })),
     ...follows.filter((f) => f.target_type === 'place' || f.target_type === 'topic'),
   ]
   const seen = new Set<string>()

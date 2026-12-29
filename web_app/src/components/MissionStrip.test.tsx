@@ -42,7 +42,8 @@ describe('the nonprofit line under the header (#5516)', () => {
 
   it('sits on Home right under the header, outside it, so it scrolls away and the header alone stays', () => {
     const home = read('../pages/HomeV9.tsx')
-    expect(home).toMatch(/<SiteHeader \/>\s*<MissionStrip \/>/)
+    // A signed-in reader whose Home opens on their own feed (#5532) has read the line already: the feed comes first there.
+    expect(home).toMatch(/<SiteHeader \/>\s*\{!feedFirst && <MissionStrip \/>\}/)
     const header = read('./SiteHeader.tsx')
     expect(header).not.toContain('sh-tagline')
     expect(header).not.toContain('<MissionStrip')

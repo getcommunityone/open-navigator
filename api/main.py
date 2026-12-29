@@ -602,6 +602,10 @@ app.include_router(decision_stance_routes.router, prefix="/api")
 from api.routes import reels as reels_routes
 
 app.include_router(reels_routes.router, prefix="/api")
+# The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
+from api.routes import reel_map as reel_map_routes
+
+app.include_router(reel_map_routes.router, prefix="/api")
 # Quotes for Home's "What people say at meetings" row (#5492).
 from api.routes import meeting_quotes as meeting_quotes_routes
 

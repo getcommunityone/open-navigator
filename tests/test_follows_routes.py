@@ -24,9 +24,17 @@ from api.routes import follows
 
 # Synthetic targets (not real places or people).
 SERVED = {
-    "place": {"test_place_al": "Testville"},
+    "place": {
+        "test_place_al": "Testville",
+        # A district whose id reads like a town's: a third of the real ones do (#5524).
+        "test_public_schools_0100030": "Test Public Schools",
+    },
     "leader": {"ocd-person/test-0001": "Pat T."},
     "topic": {"data-centers": "Data centers"},
+}
+PLACE_TYPES = {
+    "test_place_al": "town",
+    "test_public_schools_0100030": "school_district",
 }
 
 
@@ -56,6 +64,11 @@ def session(monkeypatch):
         return {i: SERVED[target_type][i] for i in ids if i in SERVED[target_type]}
 
     monkeypatch.setattr(follows, "_labels", fake_labels)
+    monkeypatch.setattr(
+        follows,
+        "_place_types",
+        lambda _db, ids: {i: PLACE_TYPES[i] for i in ids if i in PLACE_TYPES},
+    )
     try:
         yield db
     finally:
@@ -291,6 +304,26 @@ async def test_list_returns_the_readers_follows_with_names_and_pages(session) ->
     assert [i["target_id"] for i in places.json()["follows"]] == ["test_place_al"]
     assert len(one.json()["follows"]) == 1
     assert none.json() == {"follows": []}
+
+
+@pytest.mark.asyncio
+async def test_list_says_what_kind_of_place_each_is(session) -> None:
+    """The site's list of my towns leaves a school district out by this, never by its id (#5524)."""
+    async with _client(_app(session)) as client:
+        for kind, target in (
+            ("place", "test_place_al"),
+            ("place", "test_public_schools_0100030"),
+            ("topic", "data-centers"),
+        ):
+            await client.post(
+                "/api/follows", json={"target_type": kind, "target_id": target}
+            )
+        listed = (await client.get("/api/follows")).json()["follows"]
+    assert {i["target_id"]: i["place_type"] for i in listed} == {
+        "test_place_al": "town",
+        "test_public_schools_0100030": "school_district",
+        "data-centers": None,
+    }
 
 
 @pytest.mark.asyncio
