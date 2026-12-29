@@ -121,10 +121,14 @@ lone link, "Census measures". All three prototypes put a two-way switch at the t
 - **Below 1280 px** the "Census measures" link is gone, and the list of topics shows under "Local government" only,
   where its topics belong. Every topic, every question and the camera locations still open from it. On a computer the
   list beside the map is unchanged and still holds both kinds.
-- **What it costs.** On a 390 px phone the buttons are 44 px tall, and the map starts 360 px down on a Census map
-  (354 before) and 353 px down on a topic map (331 before). On a computer the switch is 36 px tall.
-- **Not done here:** carrying a state the reader has opened from one kind of map to the other. The two kinds keep
-  that state in different places, so the switch opens the national map of the other kind.
+- **What it costs.** The buttons are 44 px tall below 1280 px (phones and tablets) and 36 px from 1280 px, where
+  the list sits beside the map. On a 390 px phone the map starts 360 px down on a Census map (354 before) and 353 px
+  down on a topic map (331 before).
+- **Keyboard.** Nothing clips the switch, so the site's focus outline shows whole around the button in focus.
+- **Not done here:** carrying an opened state from one kind of map to the other. The two kinds keep it in different
+  places. From a state's Census map, "Local government" opens the national topic map. "Community data" then returns
+  to the Census map as it was left, with that state still open. A state opened on a topic map is not carried to the
+  Census map.
 
 Code: `web_app/src/components/explorer/MapKindSwitch.tsx`, `web_app/src/pages/CensusDrilldownMapPage.tsx`
 (`onPickKind`).

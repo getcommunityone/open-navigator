@@ -52,9 +52,18 @@ describe('MapKindSwitch (#5508)', () => {
     expect(press('government', 'government')).not.toHaveBeenCalled()
   })
 
-  it('is tall enough for a thumb on a phone', () => {
+  it('is tall enough for a thumb on a phone and a tablet, and smaller only beside the list on a computer', () => {
     const html = renderToStaticMarkup(<MapKindSwitch kind="community" onPick={() => {}} />)
-    expect(html.match(/min-h-11/g)).toHaveLength(2)
+    // The plain class, not one behind a width such as sm:min-h-11, which would leave a phone short.
+    expect(html.match(/(?<![\w:-])min-h-11(?![\w-])/g)).toHaveLength(2)
+    expect(html.match(/(?<![\w-])xl:min-h-9(?![\w-])/g)).toHaveLength(2)
+    expect(html).not.toMatch(/(?<![\w-])(sm|md|lg):min-h-/)
+  })
+
+  it('clips nothing, so the keyboard focus outline shows whole around a button', () => {
+    const html = renderToStaticMarkup(<MapKindSwitch kind="community" onPick={() => {}} />)
+    expect(html).not.toContain('overflow-hidden')
+    expect(html.match(/focus-visible:z-10/g)).toHaveLength(2)
   })
 })
 
@@ -78,9 +87,22 @@ describe('mapKindOf (#5508)', () => {
 describe('the map page draws the switch for both kinds of map (#5508)', () => {
   const page = readFileSync(fileURLToPath(new URL('../../pages/CensusDrilldownMapPage.tsx', import.meta.url)), 'utf8')
 
-  it('draws it in the meeting view and in the Census view', () => {
+  // The page has two returns: the meeting and camera view, then the Census view.
+  const start = page.indexOf('if (meeting || cameras) {\n    return (')
+  const censusReturn = page.indexOf('\n  return (', start)
+  const meetingView = page.slice(start, censusReturn)
+  const censusView = page.slice(censusReturn)
+
+  it('finds both views in the page', () => {
+    expect(start).toBeGreaterThan(-1)
+    expect(censusReturn).toBeGreaterThan(start)
+  })
+
+  it('draws it as the first row of the meeting view and of the Census view', () => {
     expect(page.match(/\{kindSwitch\}/g)).toHaveLength(2)
     expect(page).toMatch(/<MapKindSwitch kind=\{mapKindOf\(searchParams\)\} onPick=\{onPickKind\} \/>/)
+    expect(meetingView).toMatch(/^if \(meeting \|\| cameras\) \{\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
+    expect(censusView).toMatch(/^\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
   })
 
   it('opens the first topic for local government and the Census measure for community data', () => {
@@ -88,8 +110,14 @@ describe('the map page draws the switch for both kinds of map (#5508)', () => {
     expect(page).toMatch(/else onMetricChange\(metricSlug\)/)
   })
 
-  it('no longer needs the lone Census measures link, and keeps the topics list under local government only', () => {
+  it('no longer needs the lone Census measures link', () => {
     expect(page).not.toMatch(/>\s*Census measures\s*</)
-    expect(page.match(/<SmallScreenTopics>/g)).toHaveLength(1)
+  })
+
+  it('keeps the topics list in the meeting view, above its map, and out of the Census view', () => {
+    const list = meetingView.indexOf('<SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>')
+    expect(list).toBeGreaterThan(meetingView.indexOf('{kindSwitch}'))
+    expect(list).toBeLessThan(meetingView.indexOf('<MeetingTopicView'))
+    expect(censusView).not.toContain('<SmallScreenTopics')
   })
 })
