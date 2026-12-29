@@ -7,8 +7,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import { townsKey, usePaused, useTownOffers } from '../../hooks/useSearchSuggestions'
 import { typedZip } from '../../utils/findMyTown'
-import { looksLikeStreetAddress, NO_STREET_ADDRESS } from '../../utils/resolvePlace'
-import { lookForTown, lookHere, LOOKUP_FAILED, NO_SUCH_PLACE, townsTitle, type Look } from '../../utils/findYourTown'
+import { lineWhileTyping, lookForTown, lookHere, LOOKUP_FAILED, rowsWhileTyping, type Look } from '../../utils/findYourTown'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 import { optionKey, stepOption, type PanelGroup, type PanelOption } from '../../utils/searchPanel'
 import { fetchTowns } from '../../utils/townSuggestions'
 import SearchPanel from '../search/SearchPanel'
@@ -39,7 +39,6 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const id = useId()
-  const box = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -52,8 +51,8 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
 
   const paused = usePaused(query)
   const offers = useTownOffers(query, paused, true)
-  const offered = offers.offered ?? []
-  const groups: PanelGroup[] = answer ? [answer] : offered.length > 0 ? [{ title: townsTitle(offered, query), options: offered }] : []
+  // A state is a finished word only once the reader pauses: "or" is also the start of Orlando.
+  const groups = answer ? [answer] : rowsWhileTyping(query === paused ? query : '', offers.offered ?? [])
   const options = groups.flatMap((g) => g.options)
   const active = options.findIndex((o) => optionKey(o) === highlighted)
   const loading = !answer && query.trim().length >= 2 && offers.looking
@@ -97,9 +96,7 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unknownZip])
 
-  const said =
-    note ||
-    (looksLikeStreetAddress(query) ? NO_STREET_ADDRESS : offers.failed ? LOOKUP_FAILED : offers.none && !unknownZip ? NO_SUCH_PLACE : '')
+  const said = note || lineWhileTyping(query, offers)
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" data-testid="find-town">
@@ -107,7 +104,7 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
       <p className="mt-2 text-base text-gray-900">{line}</p>
       <form
         role="search"
-        aria-label={title}
+        aria-label={PLAIN_NAMES.findTown}
         className="mt-4 flex flex-col gap-2.5 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault()
@@ -119,7 +116,6 @@ export default function FindTown({ title, line, openAt = (url) => url }: {
         <div className="relative min-w-0 flex-1">
           <MapPinIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-teal-700" aria-hidden="true" />
           <input
-            ref={box}
             type="text"
             role="combobox"
             aria-label={BOX_WORDS}

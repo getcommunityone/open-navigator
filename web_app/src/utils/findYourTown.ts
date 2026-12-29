@@ -7,12 +7,17 @@ import { whichPlace, townDoor } from '../components/home/FindMyTown'
 import { askDevicePoint, noPointLine } from './devicePoint'
 import { findTown, typedState, typedZip } from './findMyTown'
 import type { GoverningBodyResponse } from './governingBody'
+import { PLAIN_NAMES } from './plainNames'
 import { looksLikeStreetAddress, NO_STREET_ADDRESS } from './resolvePlace'
-import type { PanelOption } from './searchPanel'
+import type { PanelGroup, PanelOption } from './searchPanel'
+import { STATE_CODE_TO_NAME } from './stateMapping'
 import { mayNameTown, townsFromZip } from './townSuggestions'
 import { townPath } from './townPaths'
 
 export const TYPE_A_PLACE = 'Type a city, a county or a ZIP code.'
+export const WHOLE_ZIP = 'Type a 5-digit ZIP code.'
+/** While the reader types: Enter still looks for what the search doesn't hold, such as a neighborhood. */
+export const LOOK_FURTHER = 'We don’t have a town by that name. Check the spelling, or press Enter to look further.'
 export const NO_SUCH_PLACE = 'We couldn’t find that place. Try a city and state, like “Tuscaloosa, AL”.'
 export const NO_SUCH_ZIP = 'We couldn’t find that ZIP code. Try your city and state instead.'
 export const LOOKUP_FAILED = 'We couldn’t look that up right now. Please try again.'
@@ -33,16 +38,43 @@ export function townsTitle(options: readonly PanelOption[], typed: string): stri
   return zip && options.length > 1 ? `ZIP code ${zip} can cover more than one place. Which one is home?` : 'Towns'
 }
 
-/** "Tuscaloosa" out of "Tuscaloosa, AL". */
-const named = (o: PanelOption) => o.label.replace(/, [A-Z]{2}$/, '').toLowerCase()
+/** A state typed alone, as a row that opens the list of its places: what Enter opens is on the screen before it is pressed. */
+export function statePlaces(typed: string): PanelOption | null {
+  const state = typedState(typed)
+  if (!state) return null
+  return { label: `${PLAIN_NAMES.allPlaces} in ${STATE_CODE_TO_NAME[state]}`, icon: 'town', url: townDoor({ state, county: '', city: '' }) }
+}
+
+/** The rows under the box while the reader types. */
+export function rowsWhileTyping(typed: string, offered: readonly PanelOption[]): PanelGroup[] {
+  const state = statePlaces(typed)
+  return [
+    { options: state ? [state] : [] },
+    { title: townsTitle(offered, typed), options: [...offered] },
+  ].filter((g) => g.options.length > 0)
+}
+
+/** The line under the box while the reader types; '' when the rows, or the lookup of a whole ZIP, are the answer. */
+export function lineWhileTyping(typed: string, offers: { failed: boolean; none: boolean }): string {
+  if (looksLikeStreetAddress(typed)) return NO_STREET_ADDRESS
+  if (offers.failed) return LOOKUP_FAILED
+  return offers.none && !typedZip(typed) && !typedState(typed) ? LOOK_FURTHER : ''
+}
+
+const plain = (words: string) => words.toLowerCase().replace(/[\s,]+/g, ' ').trim()
+/** "tuscaloosa" out of "Tuscaloosa, AL". */
+const named = (o: PanelOption) => plain(o.label.replace(/, [A-Z]{2}$/, ''))
 const stateOf = (o: PanelOption) => /, ([A-Z]{2})$/.exec(o.label)?.[1]
+/** Its whole name, with the state's letters or its name: "Tuscaloosa, AL" or "Tuscaloosa Alabama". */
+const isWhole = (o: PanelOption, text: string) =>
+  text === plain(o.label) || text === `${named(o)} ${(STATE_CODE_TO_NAME[stateOf(o) ?? ''] ?? '').toLowerCase()}`
 
 /** The one town the words can only mean: the only match, its whole name with the state, or its name when every match is in one state. */
 export function onlyTown(options: readonly PanelOption[], typed: string): PanelOption | null {
   if (options.length === 1) return options[0]!
-  const text = typed.trim().toLowerCase()
+  const text = plain(typed)
   if (typedZip(text)) return null
-  const whole = options.filter((o) => o.label.toLowerCase() === text)
+  const whole = options.filter((o) => isWhole(o, text))
   if (whole.length === 1) return whole[0]!
   const byName = options.filter((o) => named(o) === text)
   return byName.length === 1 && options.every((o) => stateOf(o) === stateOf(byName[0]!)) ? byName[0]! : null
@@ -60,12 +92,18 @@ export async function lookForTown(
   const text = typed.trim()
   if (!text) return say(TYPE_A_PLACE)
   if (looksLikeStreetAddress(text)) return say(NO_STREET_ADDRESS)
-  if (!typedState(text) && mayNameTown(text)) {
-    const offered = await towns(text).catch(() => [])
-    const one = onlyTown(offered, text)
+  const state = statePlaces(text)
+  if (state) return { kind: 'open', url: state.url! }
+  // The geocoder reads part of a ZIP as a house number and answers with cities anywhere ("3540" gave Ames, IA).
+  if (/^[\d\s-]+$/.test(text) && !typedZip(text)) return say(WHOLE_ZIP)
+  if (mayNameTown(text)) {
+    const offered = await towns(text).catch(() => null)
+    const one = offered && onlyTown(offered, text)
     if (one) return { kind: 'open', url: one.url! }
-    if (offered.length > 0) return { kind: 'choose', title: townsTitle(offered, text), options: offered }
-  }
+    if (offered?.length) return { kind: 'choose', title: townsTitle(offered, text), options: offered }
+    // The geocoder takes three letters or more.
+    if (text.length < 3) return say(offered ? NO_SUCH_PLACE : LOOKUP_FAILED)
+  } else if (text.length < 3) return say(TYPE_A_PLACE)
   const answer = await find(text)
   if (answer.kind === 'found') return { kind: 'open', url: townDoor(answer.loc) }
   if (answer.kind === 'none') return say(typedZip(text) ? NO_SUCH_ZIP : NO_SUCH_PLACE)

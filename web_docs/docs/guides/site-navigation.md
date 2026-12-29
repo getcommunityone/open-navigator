@@ -215,8 +215,12 @@ is one box for a city, a county or a ZIP code, with **Use my location** beside i
 straight to its page.
 
 - **Towns come up as the reader types**, from the search the header uses (`useTownOffers`, #5568). Choosing one opens its page.
-- **Enter** opens the one town the words can mean. When they fit several, the first is highlighted and Enter again opens it.
-  A state alone opens the list of its places.
+- **Enter** opens the one town the words can mean ("Tuscaloosa, AL" and "Tuscaloosa, Alabama" both do). When they fit several,
+  the first is highlighted and Enter again opens it. A state alone opens the list of its places, and a row says so first
+  ("All places in Texas").
+- **A name we don't have** says so while the reader types, and that Enter looks further: the geocoder knows neighborhoods our
+  list doesn't. Part of a ZIP asks for all five digits; it is never looked up, because the geocoder answers it with cities
+  anywhere.
 - **A ZIP** opens its town. The reader is asked which place is home only when the ZIP is split. A ZIP our table doesn't hold
   (PO boxes only) is looked up as soon as its five digits are typed.
 - **Use my location** asks the device once and sends the point, rounded to about 11 meters, in the body of

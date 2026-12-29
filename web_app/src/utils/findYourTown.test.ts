@@ -7,7 +7,8 @@ vi.mock('../lib/api', () => ({ default: calls }))
 
 import { askDevicePoint, LOCATION_FAILED, LOCATION_LATE, LOCATION_REFUSED, LOCATION_ROUGH } from './devicePoint'
 import {
-  LOCATION_LOOKUP_FAILED, lookForTown, lookHere, noPageHere, NO_SUCH_PLACE, NO_SUCH_ZIP, NO_TOWN_HERE, onlyTown, townsTitle, TYPE_A_PLACE,
+  LOCATION_LOOKUP_FAILED, LOOK_FURTHER, LOOKUP_FAILED, lineWhileTyping, lookForTown, lookHere, noPageHere, NO_SUCH_PLACE, NO_SUCH_ZIP,
+  NO_TOWN_HERE, onlyTown, rowsWhileTyping, statePlaces, townsTitle, TYPE_A_PLACE, WHOLE_ZIP,
 } from './findYourTown'
 import { NO_STREET_ADDRESS } from './resolvePlace'
 import type { PanelOption } from './searchPanel'
@@ -31,6 +32,12 @@ describe('the words in the box, when Enter is pressed', () => {
     expect(await lookForTown('Testville', async () => [city, county])).toEqual({ kind: 'open', url: '/jurisdiction/testville_01' })
     expect(await lookForTown('testville, oh', async () => [city, other])).toEqual({ kind: 'open', url: '/jurisdiction/testville_39' })
     expect(await lookForTown('00001', async () => [city])).toEqual({ kind: 'open', url: '/jurisdiction/testville_01' })
+  })
+  it('knows a town by its state’s name too, with its county beside it', async () => {
+    for (const typed of ['Testville, AL', 'testville al', 'Testville, Alabama', ' Testville  alabama ']) {
+      expect(await lookForTown(typed, async () => [city, county, other])).toEqual({ kind: 'open', url: '/jurisdiction/testville_01' })
+    }
+    expect(onlyTown([city, county, other], 'Testville, Georgia')).toBeNull()
   })
   it('offers the towns when a name fits several, and never picks one of two with the same name', async () => {
     expect(await lookForTown('Testville', async () => [city, other])).toEqual({ kind: 'choose', title: 'Towns', options: [city, other] })
@@ -63,6 +70,34 @@ describe('the words in the box, when Enter is pressed', () => {
     expect(await lookForTown('  ', towns, none)).toEqual({ kind: 'say', line: TYPE_A_PLACE })
     expect(towns).not.toHaveBeenCalled()
     expect(none).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the page says before anything is pressed, and after', () => {
+  it('shows what Enter opens for a state, first, and never says a state was not found', async () => {
+    const row = statePlaces('tx')!
+    expect(row).toMatchObject({ label: 'All places in Texas', url: '/jurisdictions?state=TX' })
+    expect(await lookForTown('tx', async () => [])).toEqual({ kind: 'open', url: row.url })
+    expect(rowsWhileTyping('Alabama', [other]).flatMap((g) => g.options.map((o) => o.label))).toEqual(['All places in Alabama', 'Testville, OH'])
+    expect(lineWhileTyping('TX', { failed: false, none: true })).toBe('')
+    expect(rowsWhileTyping('testv', [city])).toEqual([{ title: 'Towns', options: [city] }])
+    expect(rowsWhileTyping('zzzz', [])).toEqual([])
+  })
+  it('says a name isn’t in our list, and that Enter looks further', () => {
+    expect(lineWhileTyping('Testwood', { failed: false, none: true })).toBe(LOOK_FURTHER)
+    expect(lineWhileTyping('Testwood', { failed: false, none: false })).toBe('')
+    expect(lineWhileTyping('Testwood', { failed: true, none: false })).toBe(LOOKUP_FAILED)
+    expect(lineWhileTyping('12 Test Road', { failed: false, none: false })).toBe(NO_STREET_ADDRESS)
+    // A whole ZIP our table doesn't hold is being looked up already.
+    expect(lineWhileTyping('00002', { failed: false, none: true })).toBe('')
+  })
+  it('never guesses a city from part of a ZIP, a letter or two', async () => {
+    const guess = vi.fn(async () => ({ kind: 'choose' as const, choices: [] }))
+    for (const [typed, line] of [['3540', WHOLE_ZIP], ['354011', WHOLE_ZIP], ['a', TYPE_A_PLACE], ['qq', NO_SUCH_PLACE]] as const) {
+      expect(await lookForTown(typed, async () => [], guess)).toEqual({ kind: 'say', line })
+    }
+    expect(await lookForTown('qq', async () => Promise.reject(new Error('down')), guess)).toEqual({ kind: 'say', line: LOOKUP_FAILED })
+    expect(guess).not.toHaveBeenCalled()
   })
 })
 
