@@ -193,16 +193,28 @@ Under the band at the top, Home shows a few things public speakers said at publi
 - For each topic there is one speaker for and one against, so the row never shows one side alone.
 - The quotes come from meetings across the country, not only the reader's town, and the row says so.
 - An AI sorted the quotes by side, and captions can mishear. The recording is the record.
+- **Watch Reels (N) →**, beside the heading, opens **Reels**. N is the number of clips we have
+  ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
 
 ## Meeting clips on home
 
-Home shows short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487)).
+Home links to short clips of meeting decisions ([#5487](https://github.com/getcommunityone/open-navigator/issues/5487),
+[#5498](https://github.com/getcommunityone/open-navigator/issues/5498)).
 
-- On a phone or tablet (below 1200 px) they are one row under the band at the top: **Watch Reels**, with up to eight
-  clips to swipe through.
-- On a wide screen they are a card in the right column, with three clips.
-- A clip opens **Reels** at that clip. **See all (N)** opens Reels; N is the number of clips we have.
-- The clips come from meetings across the country, not only the reader's town, and both the row and the card say so.
+- **Watch Reels (N) →** in the heading of **What people say at meetings** opens **Reels**, on every screen size. It
+  is part of that row, so it shows when the row does: not while the quotes load, and not when we have no quotes to show.
+- On a wide screen (from 1200 px) there is also a card in the right column, with three clips. A clip opens **Reels** at
+  that clip, and **See all (N)** opens Reels.
+- N is the number of clips we have. The link and the card always show the same number.
+- The clips come from meetings across the country, not only the reader's town, and the card says so.
+- A phone no longer shows a row of clips on Home: the list of decisions starts sooner. Reels is one tap away, in the
+  bar at the bottom of the screen.
+
+## Our mission, at the top of every page
+
+The strip at the top of every page reads "A nonprofit, nonpartisan navigator for your local government." and ends with
+an **Our mission** link ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)). The link opens the
+About page at what we aim to do, the same place as **Our mission** in the footer.
 
 ## Back returns you to your place
 

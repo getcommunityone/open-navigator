@@ -11,6 +11,7 @@
  *    point, not a separate hamburger.
  */
 
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -128,6 +129,38 @@ describe('the menu (#5385)', () => {
     expect(header).toContain('class="phone-nav"')
     expect(header).toContain('data-testid="header-change-location"')
     expect(header).toContain('A nonprofit, nonpartisan navigator for your local government.')
+  })
+
+  it('the tag line strip links to our mission, on every page, where the footer\'s link goes (#5498)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    for (const path of ['/', '/maps', '/meetings/123']) {
+      const strip = /<div class="sh-tagline">[\s\S]*?<\/div>/.exec(render(path))![0]
+      // The owner's words, unchanged, then the link.
+      expect(strip).toContain('<p>A nonprofit, nonpartisan navigator for your local government.</p>')
+      expect(strip).toMatch(/<a[^>]*href="\/about#impact"[^>]*>Our mission<\/a>/)
+      expect(strip).toContain('data-testid="header-mission-link"')
+      expect(strip).not.toContain('target="_blank"')
+    }
+    const footer = readFileSync(new URL('./SiteFooter.tsx', import.meta.url), 'utf8')
+    expect(footer).toMatch(/to="\/about#impact"[\s\S]{0,400}Our mission/)
+  })
+
+  it('the mission link is a target of 24 px that does not make the strip taller on a wide screen', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
+    const rule = /\.site-header \.sh-tagline a \{([^}]*)\}/.exec(css)![1]
+    expect(rule).toContain('min-height: 24px')
+    expect(rule).toContain('margin: -4px;')
+    expect(rule).toContain('text-decoration: underline')
+    expect(rule).toContain('white-space: nowrap')
+    // The focus ring is drawn inside the link: outside it, it would be off the screen above and white on white below.
+    const ring = /\.site-header \.sh-tagline a:focus-visible \{([^}]*)\}/.exec(css)![1]
+    expect(ring).toContain('outline: 2px solid #fff')
+    expect(ring).toContain('outline-offset: -2px')
+    // The words wrap beside the link on a narrow phone; nothing is hidden at any width.
+    expect(css).not.toMatch(/\.sh-tagline[^{]*\{[^}]*display:\s*none/)
   })
 
   it('home has no header topic row: there is no map for a chip to switch', async () => {

@@ -4,8 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import HomeQuotes, { HomeQuotesView, QUOTES_NOTE, QUOTES_SCOPE, SPEAKER_WORDS, quotePlace, quotesQuery } from './HomeQuotes'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
+import { stripQuery } from '../reels/ReelsStrip'
 
 vi.mock('../../api/meetingQuotes', () => ({ fetchHomeQuotes: vi.fn(async () => ({ items: [], reason: 'no quotes yet' })) }))
+vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], total: 0, limit: 3, offset: 0 })) }))
 
 // Test values only: none of this is served.
 const quote = (n: number, over: Partial<HomeQuote> = {}): HomeQuote => ({
@@ -119,6 +121,54 @@ describe('the quotes row under the band (#5492)', () => {
   })
 })
 
+describe('the link to Reels beside the heading (#5498)', () => {
+  const withLink = renderToStaticMarkup(
+    <MemoryRouter>
+      <HomeQuotesView quotes={[quote(1), quote(2)]} reels={<a href="/reels" data-testid="test-reels-link">Watch Reels (12)</a>} />
+    </MemoryRouter>,
+  )
+
+  it('is drawn in the heading, after the title and before the cards', () => {
+    const at = ['What people say at meetings', 'data-testid="test-reels-link"', 'data-testid="home-quote"'].map((t) => withLink.indexOf(t))
+    expect(at).not.toContain(-1)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+  })
+
+  /** The box the link is drawn in: the element right before the link. */
+  const slot = /<div class="([^"]*)"><a href="\/reels" data-testid="test-reels-link"/.exec(withLink)?.[1] ?? ''
+
+  it('has a line of its own under the heading below 480 px, whatever its label, and is beside the heading from there', () => {
+    // The heading row wraps instead of squeezing the title or scrolling the page.
+    expect(withLink).toMatch(/<div class="[^"]*flex-wrap[^"]*"><div class="min-w-0">/)
+    // A fixed breakpoint, not the label's width, decides: a count that arrives after the quotes can't move the cards.
+    expect(slot).toContain('max-[479px]:basis-full')
+    expect(slot).toContain('justify-end')
+    expect(slot).not.toMatch(/hidden/)
+  })
+
+  it('the room held while the quotes load is taller below the same 480 px', () => {
+    const waiting = draw([], true)
+    expect(waiting).toContain('h-[468px]')
+    expect(waiting).toContain('min-[480px]:h-[416px]')
+  })
+
+  it('without a link the heading has no empty box where one would be', () => {
+    const plain = draw([quote(1), quote(2)])
+    expect(plain).not.toContain('max-[479px]:basis-full')
+    expect(plain).toMatch(/What people say at meetings<\/h2><\/div><\/div>/)
+  })
+
+  it('is part of the row: with no quotes, or while they load, the row draws no link either', () => {
+    const link = <a href="/reels">Watch Reels (12)</a>
+    const none = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} reels={link} /></MemoryRouter>)
+    const waiting = renderToStaticMarkup(<MemoryRouter><HomeQuotesView quotes={[]} pending reels={link} /></MemoryRouter>)
+    expect(none).toBe('')
+    expect(waiting).not.toContain('Watch Reels')
+    // The same link is drawn once there are quotes: the checks above are not passing on a missing feature.
+    expect(withLink).toContain('Watch Reels (12)')
+  })
+})
+
 describe('no quotes', () => {
   it('draws nothing: no heading, no empty box', () => {
     expect(draw([])).toBe('')
@@ -164,6 +214,15 @@ describe('the request', () => {
 
   it('draws nothing when the answer has no quote', () => {
     expect(page(filled([]))).toBe('')
+  })
+
+  it('draws the link to Reels in its heading, with the count the clips request gave (#5498)', () => {
+    const client = filled([quote(1), quote(2)])
+    client.setQueryData(stripQuery.queryKey, { items: [], total: 2325, limit: 3, offset: 0 })
+    const html = page(client)
+    expect(html).toContain('data-testid="home-reels-watch"')
+    expect(html).toContain('Watch Reels (2,325)')
+    expect(html.indexOf('home-reels-watch')).toBeLessThan(html.indexOf('data-testid="home-quote"'))
   })
 
   it('holds the row while the answer is on its way', () => {
