@@ -8,7 +8,10 @@ const initials = (label: string) =>
   label.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
 
 /** The drop-down under the search box. `active` counts across every group, in order. */
-export default function SearchPanel({ groups, active, loading, onPick, onClear, header, footer }: {
+export default function SearchPanel({ groups, active, loading, onPick, onClear, header, footer, id, label = 'Search suggestions' }: {
+  /** For the box's `aria-controls`. */
+  id?: string
+  label?: string
   header?: ReactNode
   footer?: ReactNode
   groups: PanelGroup[]
@@ -24,8 +27,9 @@ export default function SearchPanel({ groups, active, loading, onPick, onClear, 
   let next = 0
   return (
     <div
+      id={id}
       role="listbox"
-      aria-label="Search suggestions"
+      aria-label={label}
       // Keeps focus in the box, so a click lands before the drop-down closes.
       onMouseDown={(e) => e.preventDefault()}
       className="absolute left-0 right-0 z-20 mt-2 max-h-[28rem] overflow-y-auto rounded-lg border border-gray-200 bg-white py-2 text-left shadow-xl"

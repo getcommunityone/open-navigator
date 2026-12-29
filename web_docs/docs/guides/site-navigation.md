@@ -187,9 +187,8 @@ back to page 1.
 Since 28 December 2026 ([#5484](https://github.com/getcommunityone/open-navigator/issues/5484)) home has one box, the
 search box in the band at the top, and it takes a ZIP: a ZIP typed there is looked up by the rules below, and other words
 are searched. The box that asks only for a ZIP (`web_app/src/components/home/FindMyTown.tsx`, rules in
-`web_app/src/utils/findMyTown.ts`) is on **My Town** (`/your-town`) and on the not-found page. On `/your-town` an
-example of a real town's page sits under it ([rules](../development/your-town-pages.md#the-example-before-a-town-is-chosen), #5542). "Don't know your ZIP? Search by city or
-county" turns that one into a name box. Both use the same lookup (`useTownFinder`).
+`web_app/src/utils/findMyTown.ts`) is on the not-found page. "Don't know your ZIP? Search by city or county" turns that
+one into a name box. Both use the same lookup (`useTownFinder`). **My Town** has [its own box](#find-your-town-on-my-town).
 
 - **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
   The town is all we need. The town picker, Settings and the tax steps follow the same rule. A typed "123 Main St" is not
@@ -207,6 +206,28 @@ county" turns that one into a name box. Both use the same lookup (`useTownFinder
 
 A reader with a saved town sees that town's name on the weekly email, that town's photo when we hold one, and a **My
 Town** card with its links. National, a whole state, or a drilled map never count as a town.
+
+## Find your town, on My Town
+
+Since 29 December 2026 ([#5601](https://github.com/getcommunityone/open-navigator/issues/5601)) `/your-town` with no town known
+is one box for a city, a county or a ZIP code, with **Use my location** beside it
+(`web_app/src/components/place/FindTown.tsx`, rules in `web_app/src/utils/findYourTown.ts`). A reader with a town still goes
+straight to its page.
+
+- **Towns come up as the reader types**, from the search the header uses (`useTownOffers`, #5568). Choosing one opens its page.
+- **Enter** opens the one town the words can mean. When they fit several, the first is highlighted and Enter again opens it.
+  A state alone opens the list of its places.
+- **A ZIP** opens its town. The reader is asked which place is home only when the ZIP is split. A ZIP our table doesn't hold
+  (PO boxes only) is looked up as soon as its five digits are typed.
+- **Use my location** asks the device once and sends the point, rounded to about 11 meters, in the body of
+  `POST /api/governing-body`. It is in no URL, log, analytics event or storage. Outside a city it opens the town or county.
+- **When there is no town to open**, one line says why and the box stays ready: the reader said no, the device took too long or
+  only knows roughly (more than 250 meters), or the point is in no city, town or county we know.
+- **Looking keeps nothing.** It doesn't follow or save a town, and turns on no email, so My Town asks again next time.
+  **Make this my town** on the town's page is what My Town remembers.
+- **The example** is one small card that opens a real town's page
+  ([rules](../development/your-town-pages.md#the-example-before-a-town-is-chosen)). "Browse all places" is now **All places** in
+  the footer.
 
 ## What's near my home
 
