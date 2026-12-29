@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import pytest
-from core_lib.privacy.names import default_redactor, official_keys
+from core_lib.privacy.names import (
+    _NAMES_THAT_ARE_WORDS,
+    _NOT_A_PERSON,
+    default_redactor,
+    official_keys,
+)
 from core_lib.privacy.ordinary_words import (
     SURNAMES_TOO,
+    check_local,
     choose,
     count_words,
     is_ordinary,
@@ -38,6 +44,24 @@ REDACT = default_redactor().redact
         ("Resolution honoring Rose Quenby", "Resolution honoring Rose Q."),
         ("Director Bill Quenby presented the plan.", "Director Bill Quenby presented the plan."),  # in a public role
         ("Architect Grant Quenby presented the plan.", "Architect Grant Q. presented the plan."),
+        ("Homeowner Bill Quenby asked.", "Homeowner Bill Q. asked."),
+        ("Ed Quenby and Ally Quenby asked.", "Ed Q. and Ally Q. asked."),
+        ("MARK QUENBY asked about parking.", "MARK Q. asked about parking."),
+        ("Mark St. Quenby asked and Emily St. Quenby agreed.", "Mark Q. asked and Emily Q. agreed."),
+        # A month that is a first name.
+        ("April Quenby asked and June Quenby agreed.", "April Q. asked and June Q. agreed."),
+        ("my name is april quenby and i live here", "my name is April Q. and i live here"),
+        # A surname that ends a place's name.
+        ("Marlo Hills, Emily Falls and Maria Plaza asked.", "Marlo H., Emily F. and Maria P. asked."),
+        ("my name is John Springs", "my name is John S."),
+        ("Testimony - **Mary Shores** (resident)", "Testimony - **Mary S.** (resident)"),
+        ("Mr. Heights and Ms. Holly Hill asked.", "Mr. H. and Ms. Holly H. asked."),
+        ("My name is Holly Hill and I live here.", "My name is Holly H. and I live here."),
+        # Four words, in bold or in a list.
+        ("**Maria Elena Rosa Quenby** (resident)", "**Maria Q.** (resident)"),
+        ("- Maria Elena Rosa Quenby", "- Maria Q."),
+        # The speaker, not Martin Luther King.
+        ("My name is Dr. King and I live here.", "My name is Dr. K. and I live here."),
     ],
 )
 def test_a_name_that_looks_like_a_word_is_shortened(text: str, served: str) -> None:
@@ -54,6 +78,10 @@ def test_a_name_that_looks_like_a_word_is_shortened(text: str, served: str) -> N
         ("BZA 12-26 Quenby setbacks approved separately", "BZA 12-26 Q. setbacks approved separately"),
         ("ZBA 12-26 Marlo nonconforming structure variance", "ZBA 12-26 M. nonconforming structure variance"),
         ("ZBA 12-26 Marlo and Emily Quenby: home office", "ZBA 12-26 Marlo and Emily Q.: home office"),
+        ("ZBA 12-26, Michael Long: variance for a wall", "ZBA 12-26, Michael L.: variance for a wall"),
+        ("ZBA Case No. 12-26, Urban Quenby: wall", "ZBA Case No. 12-26, Urban Q.: wall"),
+        ("BZA 12-26 - Quenby driveway", "BZA 12-26 - Q. driveway"),
+        ("ZBA 12-26 O'Quenby driveway", "ZBA 12-26 O. driveway"),
     ],
 )
 def test_the_applicant_after_a_case_number_is_shortened(text: str, served: str) -> None:
@@ -80,14 +108,16 @@ def test_a_company_or_a_matter_after_a_case_number_stays(text: str) -> None:
     [
         # Places whose first word is a first name.
         "Holly Springs approved the budget", "Beverly Hills adopted the plan", "Sandy Springs adopted the plan",
-        "Houses in Hillman Gardens", "Ruby Hill residents asked", "Home occupation at Kelly Ridge",
+        "Ruby Hill residents asked", "Home occupation at Kelly Ridge",
         # A place's name before an ordinary word in capitals.
         "Austin Planning Commission met", "Austin Zoning Approved", "Charlotte Approved the budget",
         "Madison Housing Plan", "Jackson Parking Update", "Austin Monthly report",
         # Words that are first names too.
         "Grant Agreement Approved", "House Bill Tabled", "House Bill Quenby", "The Bill Passed", "Farm Bill Reauthorization",
         "Public Art Tacoma", "Art Deco post office", "Rose Garden at Main Street", "Hope Hammock Phase II",
-        "Red Wing rail crossing", "St. Paul Lutheran", "Sally Beauty store", "Fred Meyer store",
+        "Red Wing rail crossing", "the Ally Connect program", "Pierce St. paving", "Emily St. in the east", "at Pierce St. - Beach Water", "St. Paul Lutheran", "Sally Beauty store", "Fred Meyer store", "Holly Hill Mall reopens",
+        # Months.
+        "In April Tacoma voted", "since June Tacoma has", "Council May Approve Budget", "by May Tacoma will", "The April Budget Hearing", "June Hearing Set",
         # Captions: a lone first name, then an ordinary word.
         "my name is kelly speaking tonight", "my name is mark and i am a planning student",
         # Martin Luther King.
@@ -107,10 +137,27 @@ def test_an_official_keeps_such_a_name_in_the_possessive_too() -> None:
 def test_a_school_board_masks_such_a_name_whole() -> None:
     assert REDACT("Emily Fleming asked.", school=True) == "[name] asked."
     assert REDACT("ZBA 12-26 Quenby driveway", school=True) == "ZBA 12-26 [name] driveway"
+    for name in ("Emily Hills", "Marlo Falls", "Holly Hill", "Ed Quenby", "Maria Plaza"):
+        assert REDACT(f"{name} won the spelling bee.", school=True) == "[name] won the spelling bee."
 
 
-def test_an_alley_is_a_street() -> None:
+@pytest.mark.parametrize("first", sorted(_NAMES_THAT_ARE_WORDS))
+def test_each_name_that_is_a_word_starts_a_name(first: str) -> None:
+    assert REDACT(f"{first.title()} Quenby asked about parking.") == f"{first.title()} Q. asked about parking."
+
+
+def test_an_alley_is_a_street_only_in_an_address() -> None:
     assert REDACT("Demolition of structure at 41 19th Alley") == "Demolition of structure at (address removed)"
+    for text in (
+        "Ordinance vacating 20 feet of an alley between Oak and Elm", "Vacate a 16-foot wide public alley",
+        "Vacation of 120 linear feet of unimproved alley", "ALY-12-26 vacating the east 10 feet of alley",
+    ):
+        assert REDACT(text) == text
+
+
+def test_only_whole_town_names_are_kept_and_none_reads_as_a_full_name() -> None:
+    assert all(len(pair.split()) == 2 for pair in _NOT_A_PERSON)
+    assert not _NOT_A_PERSON & {"james hill", "john hills", "mary falls", "harris hill", "wesley hills"}
 
 
 def test_the_stored_words_hold_words_and_not_names() -> None:
@@ -119,6 +166,7 @@ def test_the_stored_words_hold_words_and_not_names() -> None:
     assert {"planning", "approved", "monthly", "hearing"} <= words
     assert not words & {"kelly", "emily", "jared", "fred", "fleming", "reilly", "king", "johnson"}
     assert not words & SURNAMES_TOO
+    assert not words & {"le", "li", "ho", "vo", "retarded", "gypsy"}
     assert is_ordinary("re-sanding") and is_ordinary("drive-thru") and not is_ordinary("quenby-reed")
 
 
@@ -127,3 +175,17 @@ def test_a_word_is_kept_when_it_is_a_word_more_often_than_a_surname() -> None:
     assert seen["planning"] == 3  # once a text, and not inside an email address
     assert choose(seen, {"king": 40}) == ["planning"]
     assert "planning" in render(["planning"])
+
+
+def test_a_slip_or_a_cut_word_is_not_a_word() -> None:
+    assert choose({"emily": 40, "mark": 400, "ho": 40, "go": 90}, {"ho": 2, "go": 2}) == ["go", "mark"]
+    assert "appr" not in count_words(["the plan was appr…", "the plan was appr...", "the plan " * 30 + "was appr"])
+    assert count_words(["the plan was approved"])["approved"] == 1
+    assert "quenbyfarm" not in count_words(["see quenbyfarm.example for more"])
+
+
+@pytest.mark.parametrize("url", ["postgresql://u:p@db.example.com/x", "postgresql://u:p@ep-1.neon.example/x", "postgresql:///x"])
+def test_the_list_is_built_only_from_a_database_on_this_machine(url: str) -> None:
+    with pytest.raises(SystemExit):
+        check_local(url)
+    check_local("postgresql://u:p@localhost:5433/x")

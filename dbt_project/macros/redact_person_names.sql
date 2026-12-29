@@ -8,7 +8,7 @@
         "i live on", "i reside at", "i'm at", "i am at", "my address is", "home address is", "my home is at",
         "my house is at", "lives at", "residing at", "resides at", "address of"), prepositions "of / at / from / on",
         sign-up-sheet "Name, <address>", bare house-number addresses (excluding measurement/count words such as acres,
-        homes, units), caption-split house numbers ("160. 60 Brierfield Avenue"), and the full 40-suffix street list.
+        homes, units), caption-split house numbers ("160. 60 Brierfield Avenue"), and the full 39-suffix street list.
         All addresses become "(address removed)" (#4420), and the mask ends at the street suffix so words and
         punctuation after the address stay (#4621);
       - a name after a strong cue ("my name is", "name's", "next speaker is", "speaker will be"): first word kept,
@@ -32,7 +32,7 @@
     'street', 'st', 'avenue', 'ave', 'road', 'rd', 'drive', 'dr', 'lane', 'ln', 'court', 'ct',
     'boulevard', 'blvd', 'way', 'place', 'pl', 'circle', 'cir', 'parkway', 'pkwy',
     'highway', 'hwy', 'terrace', 'ter', 'trail', 'trl', 'loop', 'run', 'pike',
-    'square', 'sq', 'crossing', 'xing', 'cove', 'cv', 'ridge', 'point', 'pt', 'alley'
+    'square', 'sq', 'crossing', 'xing', 'cove', 'cv', 'ridge', 'point', 'pt'
 ] -%}
 {%- set street_suffix = '(?:' ~ (suffix_words | join('|')) ~ ')' -%}
 {%- set ci_ns = namespace(words=[]) -%}

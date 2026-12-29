@@ -93,12 +93,20 @@ word is never a surname (`_THING_WORDS`: contract, budget, area and so on), so "
 word is missing from these lists, add it there with a test (#5548).
 
 Some names end like ordinary words ("Kelly", "Jared", "Fleming", "Reilly"), and some are ordinary words ("Mark", "Bill",
-"Joy"). A stored list tells them apart: the words our own headlines and meeting summaries also write in lower case
+"Joy", "April"). A stored list tells them apart: the words our own headlines and meeting summaries also write in lower case
 (`_ordinary_words_data.py`, rebuilt with `python -m core_lib.privacy.ordinary_words --write`). "Kelly" and "Fleming" aren't on
 it, so they are names; "planning" is, so "Austin Planning" is not. After a first name that is also a word, the next word must be
-neither an ordinary word nor part of a place's or a thing's name ("Mark Smith" is shortened, "Grant Agreement" and "Art Deco"
-stay). An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
-first name is, and to an initial when only the surname is given; a company there stays (#5570).
+neither an ordinary word nor part of an organization's name ("Mark Smith" is shortened, "Grant Agreement" and "Art Deco" stay).
+
+A surname that ends a place's name is still a surname: "John Hills" and "Mary Falls" are shortened. Only whole pairs on a list of
+real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not even those after "my name is" or "Ms.", or in a
+school board's text. A neighborhood that isn't on the list is shortened too: we would rather blur a place than show a person.
+
+An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
+first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
+
+"Alley" ends an address only with its capital ("41 19th Alley"), so an ordinance vacating an alley keeps its words. The dbt macro
+below can't tell the two apart and leaves both as they are; the API masks the address when it serves the text.
 
 **Where it runs.**
 

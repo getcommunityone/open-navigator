@@ -117,8 +117,8 @@ ENTITY_WORDS = frozenset(
     cafe grill pharmacy energy power electric water gas oil solar wind utilities media news press times gazette
     tribune herald journal post radio tv network studios studio games team center's hall's
     shelter rescue alliance coalition partnership initiative campaign festival fair parade conference summit
-    animal animals affairs relations resources works safety transit transportation housing mall plaza phase beauty
-    baptist catholic episcopal lutheran methodist presbyterian
+    animal animals affairs relations resources works safety transit transportation housing phase
+    catholic episcopal lutheran methodist presbyterian
     """.split()
 )
 
@@ -145,39 +145,66 @@ AMBIGUOUS_GIVEN = frozenset(
     rose sterling summer will april august autumn ivy jewel penny amber crystal ruby pearl angel honor patience
     glory harmony hunter mason cooper carter marshall miles pierce reed noble justice royal queen baby young brown
     white black green gray grey long short little star sky victory destiny trinity duke lord prince christian
-    junior senior georgia carolina virginia santa san
+    junior senior georgia carolina virginia santa san ed ally
     """.split()
 )
 # The ones people are commonly called: they start a name on their own too when a surname that is no ordinary word follows
 # ("Mark Doe asked", not "Grant Agreement") (#5570). Left out: titles, colours, states and words that open a headline ("Will",
-# "May", "Long").
+# "Long").
 _NAMES_THAT_ARE_WORDS = frozenset(
     """
-    amber angel april art bill carter chase christian cooper crystal dawn faith grant guy hope hunter ivy jewel joy june
-    mark marshall mason miles pearl penny pierce ray reed rich rose ruby sterling
+    ally amber angel april art bill carter chase christian cooper crystal dawn ed faith grant guy hope hunter ivy jewel joy june
+    mark marshall mason may miles pearl penny pierce precious ray reed rich rose ruby sterling
     """.split()
 )
 # The ones that are things as well: a capitalised word before them makes a longer name of a thing ("Public Art Tacoma", "House
 # Bill Quenby"), unless it says who the person is ("Director Bill Doe").
 _NAMES_THAT_ARE_THINGS = frozenset(
-    "angel art bill chase christian cooper crystal faith grant hope hunter ivy jewel pearl pierce rose ruby sterling".split()
+    "ally angel art bill chase christian cooper crystal ed faith grant hope hunter ivy jewel pearl pierce rose ruby sterling".split()
 )
 _WHO_THEY_ARE = OFFICE_TITLES | frozenset(
     """
-    applicant architect captain chair citizen consultant coordinator engineer father member mother owner parent pastor planner
-    president principal resident reverend speaker student teacher treasurer
+    applicant architect captain chair citizen commenter consultant coordinator engineer father homeowner member mother neighbor
+    neighbour owner parent pastor planner president principal resident reverend speaker student teacher treasurer veteran
     """.split()
 )
-# After a first name, these end a place's name: "Holly Springs", "Beverly Hills", "Sterling Heights" (#5570). Not "Hill",
-# "Woods" or "Meadows", which are surnames as well.
-_PLACE_ENDINGS = frozenset("acres falls gardens heights hills ridge shores springs terrace valley".split())
-# Pairs that look like a person and are not: neighbourhoods, a store, a style of building, a talk.
-_NOT_A_PERSON = frozenset(
-    ["art deco", "crystal hill", "fred meyer", "holly hill", "rose hill", "ruby hill", "sterling downs", "ted talk", "ted talks"]
+# Months that are first names: a name only with a surname after it, and not after a word that makes it a date (#5570).
+_MONTHS_THAT_ARE_NAMES = frozenset({"april", "june", "may"})
+_BEFORE_A_MONTH = frozenset(
+    "after before by during each early every for from in last late mid next of on since the this through thru to until".split()
 )
+# Pairs that look like a person and are not: real towns whose first word is a first name (from ``public.jurisdictions``), a few
+# neighbourhoods, stores, a style of building, a talk. Whole pairs only, never an ending: "Mary Falls" and "John Hills" are
+# people (#5570). Left out: towns that read as a person ("James Hill", "Wesley Hills").
+_NOT_A_PERSON = frozenset(
+    pair.strip()
+    for pair in """
+    ash hill, ash valley, ashley heights, augusta springs, baxter springs, belle valley, bennett springs, benton heights,
+    beverly hills, beverly shores, bonita springs, bradley gardens, brooklyn heights, carolina shores, carroll valley,
+    carson valley, carter springs, chapel hill, cherry hill, cherry hills, cherry ridge, cherry valley, chester heights,
+    chino hills, chino valley, clay springs, cleo springs, cleveland heights, clifton gardens, clifton heights, clifton springs,
+    clinton falls, crystal falls, crystal hill, crystal springs, dakota ridge, dalton gardens, dawson springs, diamond ridge,
+    diamond springs, edgar springs, erin springs, ford heights, franklin springs, glen acres, glen ridge, glenn heights,
+    glenn springs, gordon heights, grant valley, grayson valley, heath springs, holly hill, holly hills, holly ridge,
+    holly springs, hope valley, houston acres, ivy hill, jackson heights, jackson springs, jefferson heights, jefferson hills,
+    jordan valley, kelly ridge, kent acres, la valley, lake hill, lake ridge, lake valley, lamar heights, laurel heights,
+    laurel hill, laurel springs, lawson heights, leon valley, leona valley, lincoln heights, lincoln valley, long hill,
+    long valley, madison heights, maggie valley, marion heights, mitchell heights, morgan heights, myrtle springs, norton shores,
+    ocean acres, ocean ridge, ocean shores, ocean springs, oliver springs, patrick springs, perry heights, porter heights,
+    preston heights, queen valley, red hill, red springs, rich valley, rocky hill, rocky ridge, rocky springs, roosevelt gardens,
+    rose hill, rose hills, rose valley, ruby hill, rush springs, rush valley, russell gardens, russell springs, sandy ridge,
+    sandy springs, sandy valley, schuyler falls, sharon springs, shaw heights, sierra ridge, sterling downs, sterling heights,
+    taft heights, taylor springs, temple hills, temple terrace, vernon hills, vernon springs, vernon valley, virginia gardens,
+    walker valley, warner valley, wayne heights, woodson terrace,
+    ally financial, art deco, fred meyer, sally beauty, ted talk, ted talks
+    """.replace("\n", " ").split(",")
+)
+_STREET_SHORT = frozenset("st ave rd dr ln ct pl blvd hwy".split())
 # Words that end like these are mostly ordinary ("planning", "monthly", "denied"), and some are names ("Fleming", "Kelly",
 # "Jared"). The stored list of ordinary words tells which (#5570).
 _WORD_ENDING = re.compile(r"(?:ed|ly|ing|ful|ous|ness)$")
+# Names the list can't settle: they are words, or parts of words, as well.
+_NAMES_WITH_THAT_ENDING = frozenset({"ally", "ed", "precious"})
 
 _SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
 # What a headline may say in capitals right before a person's name: "Approve Jane Doe Settlement", "Resolution Honoring Jane
@@ -224,9 +251,10 @@ _THING_WORDS = _MATTER_WORDS | frozenset(
     """.split()
 )
 
+# "Alley" only with its capital: an ordinance that vacates "20 feet of an alley" gives no address (#5570).
 STREET_SUFFIX = (
     r"(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|place|pl|circle|cir|parkway|"
-    r"pkwy|highway|hwy|terrace|ter|trail|trl|loop|run|pike|square|sq|crossing|xing|cove|cv|ridge|point|pt|alley)"
+    r"pkwy|highway|hwy|terrace|ter|trail|trl|loop|run|pike|square|sq|crossing|xing|cove|cv|ridge|point|pt|(?-i:Alley))"
 )
 # #2607: captions split a house number ("160. 60 Brierfield Avenue", "1 20 Oak St"), so a second short group of digits after
 # a period, comma or space still belongs to the number.
@@ -485,8 +513,14 @@ _GREETING_CUE = re.compile(
     r"good\s+(?:evening|morning|afternoon))[,:]?\s+(?:(?:uh|um|er|ah)[,.]?\s+)?",
     re.I,
 )
-# The applicant right after a zoning board's case number: "ZBA 12-26, Jane Doe: variance …", "BZA-13-26 Doe fence" (#5570).
-_BOARD_CASE = re.compile(r"\b(?:ZBA|BZA|ZBOA|BOZA)[-\s#]*\d[\d\-/]*[,:]?\s+(?=[A-Z][a-z])")
+# The applicant right after a zoning board's case number: "ZBA 12-26, Jane Doe: variance …", "BZA-13-26 Doe fence", "ZBA Case No.
+# 12-26 - Doe" (#5570).
+_BOARD_CASE = re.compile(
+    r"\b(?:ZBA|BZA|ZBOA|BOZA)(?:\s+(?:Case|Appeal|Application|Docket|File|Petition))?(?:\s+(?:No\.?|Number))?[-\s#]*"
+    r"\d[\d\-/]*(?:\s*[,:]|\s+[-–—])?\s+(?=[A-Z]['’]?[A-Za-z])"
+)
+# What makes "Dr. King" the speaker and not Martin Luther King.
+_INTRODUCES = re.compile(r"\b(?:name(?:'s|’s|\s+is)|speaker(?:\s+is|\s+will\s+be)?|i'm|i’m|i\s+am)[,:]?\s+$", re.IGNORECASE)
 _COURTESY_RE = re.compile(r"\b(" + "|".join(COURTESY_TITLES) + r")(\.?)\s+", re.I)
 
 
@@ -685,7 +719,8 @@ class NameRedactor:
                 continue
             a, b = span
             words = [toks[k] for k in range(a, b + 1)]
-            if self._keep(plain, toks, a, b, officials, courtesy=True):
+            speaks = bool(_INTRODUCES.search(plain[max(0, m.start() - 40):m.start()]))
+            if self._keep(plain, toks, a, b, officials, courtesy=True, person=speaks):
                 taken.update(range(a, b + 1))
                 continue
             if school:
@@ -733,7 +768,7 @@ class NameRedactor:
                     continue
             elif t.low not in self.given:
                 continue
-            if t.low in STOPWORDS or t.low in ROLE_WORDS:
+            if t.low in STOPWORDS or (t.low in ROLE_WORDS and t.low not in _MONTHS_THAT_ARE_NAMES):
                 continue
             span = self._span(plain, toks, i, strong=False, need_cap=True, officials=officials)
             if span and span[1] > span[0]:
@@ -741,21 +776,38 @@ class NameRedactor:
         return edits
 
     @staticmethod
-    def _surname_follows(plain: str, toks: list[_Tok], i: int) -> bool:
+    def _saint(plain: str, toks: list[_Tok], k: int) -> bool:
+        """Whether token ``k`` starts a surname in two words: "Jane St. Clair", not "James St. paving" (#5570)."""
+        if k + 1 >= len(toks) or toks[k].low.rstrip(".") != "st" or not _is_cap(toks[k].text):
+            return False
+        after = toks[k + 1]
+        low = _possessive(after.low)[0]
+        return (
+            _is_cap(after.text) and plain[toks[k].end:after.start].strip() in ("", ".")
+            and not (is_ordinary(low) or _is_entity(low) or low in STOPWORDS | ROLE_WORDS)
+        )
+
+    def _surname_follows(self, plain: str, toks: list[_Tok], i: int) -> bool:
         """Whether token ``i``, a first name that is also a word, has a surname after it: "Mark Doe asked", and not "Grant
         Agreement", "Rose Garden" or "Public Art Tacoma" (#5570)."""
         if i + 1 >= len(toks):
             return False
         last = toks[i + 1]
-        if plain[toks[i].end:last.start].strip() or not _is_cap(last.text) or (last.text.isupper() and len(last.text) > 1):
+        if plain[toks[i].end:last.start].strip() or not _is_cap(last.text):
             return False
+        if last.text.isupper() and len(last.text) > 1 and not toks[i].text.isupper():
+            return False
+        if toks[i].low in _MONTHS_THAT_ARE_NAMES and i and toks[i - 1].low in _BEFORE_A_MONTH:
+            return False  # "in June Quenby asked"
         if i and not plain[toks[i - 1].end:toks[i].start].strip() and _is_cap(toks[i - 1].text):
             if toks[i].low in _NAMES_THAT_ARE_THINGS and (
                 toks[i - 1].low not in STOPWORDS | RESULT_WORDS | _BEFORE_A_NAME | _WHO_THEY_ARE
             ):
                 return False
         low = _possessive(last.low)[0]
-        return not (is_ordinary(low) or _is_entity(low) or low in _THING_WORDS | RESULT_WORDS | _PLACE_ENDINGS)
+        if low.rstrip(".") in _STREET_SHORT:  # "Pierce St. paving", not "Mark St. Clair"
+            return self._saint(plain, toks, i + 1)
+        return not (is_ordinary(low) or _is_entity(low) or low in _THING_WORDS | RESULT_WORDS)
 
     def _applicant(
         self, plain: str, toks: list[_Tok], i: int, officials: frozenset[str], edits: list[tuple[int, int, str]],
@@ -781,6 +833,13 @@ class NameRedactor:
             return
         if any(_is_entity(t.low) for t in toks[a + 1:a + 3]):
             return
+        # "Michael Long": a surname no other rule takes, because it is a very common word.
+        if toks[a].low in self.given and a + 1 < len(toks) and toks[a + 1].low in AMBIGUOUS_GIVEN:
+            last = toks[a + 1]
+            if _is_cap(last.text) and not plain[toks[a].end:last.start].strip():
+                taken.update((a, a + 1))
+                edits.append((toks[a].start, last.end, NAME_MASK if school else _first_l(toks[a].text, last.text)))
+                return
         taken.add(a)
         edits.append((toks[a].start, toks[a].end, NAME_MASK if school else _initial(toks[a].text)))
 
@@ -800,7 +859,8 @@ class NameRedactor:
         if i >= len(toks):
             return None
         first = toks[i]
-        if not _nameish(first.low) or len(first.low) < 2 or (_is_entity(first.low) and first.low != "bill"):
+        month = first.low in _MONTHS_THAT_ARE_NAMES and (strong or after_title or self._surname_follows(plain, toks, i))
+        if not (month or _nameish(first.low)) or len(first.low) < 2 or (_is_entity(first.low) and first.low != "bill"):
             return None
         if not strong and not after_title and not (_is_cap(first.text) or first.low in self.given):
             return None
@@ -822,6 +882,9 @@ class NameRedactor:
             if low in _SUFFIXES:
                 j += 1
                 continue
+            if j == i and self._saint(plain, toks, j + 1):
+                j += 2
+                break
             if j == i and self._middle_initial(plain, toks, j + 1, spoken=strong and not case_locked):
                 j += 2
                 break
@@ -874,7 +937,7 @@ class NameRedactor:
         and no "the" introduces it ("the Sandy Creek Park"), as they do an entity's name (#5548)."""
         gap = plain[toks[i - 1].end:toks[i].start] if i else plain[:toks[i].start]
         if gap.strip():
-            return gap.strip()[-1] in ",;:.(–—\"“‘'"
+            return gap.strip()[-1] in ",;:.(–—\"“‘'*•#>[-"
         if not i:
             return True
         before = toks[i - 1]
@@ -943,12 +1006,17 @@ class NameRedactor:
         after = toks[k]
         return not _is_cap(after.text) or after.low in STOPWORDS or after.low in RESULT_WORDS
 
-    def _keep(self, plain: str, toks: list[_Tok], a: int, b: int, officials: frozenset[str], *, courtesy: bool = False) -> bool:
+    def _keep(
+        self, plain: str, toks: list[_Tok], a: int, b: int, officials: frozenset[str], *, courtesy: bool = False,
+        person: bool = False,
+    ) -> bool:
+        """Whether the name from token ``a`` to ``b`` is served as said. ``person``: it can only be a person's (after "my name
+        is", a title, or in a school board's text), so it is never read as a town's name."""
         words = [toks[k].low for k in range(a, b + 1) if toks[k].low.rstrip(".") not in _SUFFIXES]
         if not words:
             return True  # "Dr. Sr": a title and a suffix, no name.
         words[-1] = _possessive(words[-1])[0]  # an official's motion is still the official's
-        if courtesy and words == ["king"] and toks[a - 1].low in ("dr", "doctor"):
+        if courtesy and not person and words == ["king"] and toks[a - 1].low in ("dr", "doctor"):
             return True  # Martin Luther King, as a proclamation says it.
         full = " ".join(words)
         key = f"{words[0]} {words[-1]}" if len(words) >= 2 else None
@@ -973,8 +1041,11 @@ class NameRedactor:
             return True
         if b > a and toks[a + 1].low in _THING_WORDS and _is_cap(toks[a + 1].text):
             return True  # "Austin Lease Agreement Approved" names no one.
-        if b == a + 1 and (words[-1] in _PLACE_ENDINGS or full in _NOT_A_PERSON):
-            return True  # "Holly Springs", "Beverly Hills"
+        # "Holly Springs", "Beverly Hills", "Holly Hill Mall"
+        if not (courtesy or person) and " ".join(words[:2]) in _NOT_A_PERSON and all(is_ordinary(w) for w in words[2:]):
+            return True
+        if not (courtesy or person) and len(words) == 2 and words[-1] in _STREET_SHORT:
+            return True  # "James St. paving"
         nb = b + 1
         while nb < len(toks) and toks[nb].low.rstrip(".") in _SUFFIXES:
             nb += 1
@@ -1008,7 +1079,7 @@ class NameRedactor:
             if school and cued and not self._keep(plain, toks, a, b, officials):
                 edits.append((toks[a].start, toks[a].end, NAME_MASK))
             return
-        if self._keep(plain, toks, a, b, officials):
+        if self._keep(plain, toks, a, b, officials, person=cued or school):
             return
         # The last real word (generational suffixes trimmed by _span) is the surname.
         new = NAME_MASK if school else _first_l(toks[a].text, toks[b].text)
@@ -1045,7 +1116,7 @@ def _nameish(low: str) -> bool:
         and w not in ROLE_WORDS
         and w not in OFFICE_TITLES
         and w not in COURTESY_TITLES
-        and not (_WORD_ENDING.search(w) and is_ordinary(w))
+        and (w in _NAMES_WITH_THAT_ENDING or not (_WORD_ENDING.search(w) and is_ordinary(w)))
     )
 
 
