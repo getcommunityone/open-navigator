@@ -123,28 +123,34 @@ interface Counted {
   count: number
 }
 
-/** The top one's name, or both names when two are level. Null when nothing was counted, or three or more are level. */
-export function topWords(items: readonly Counted[]): string | null {
+/** The ones with the highest count: one, or two or more when they are level. */
+function leaders(items: readonly Counted[]): Counted[] {
   const max = Math.max(0, ...items.map((i) => i.count))
-  const top = items.filter((i) => i.count === max && max > 0)
+  return items.filter((i) => i.count === max && max > 0)
+}
+
+/** The top one's name, or both names when two are level. Null when nothing was counted, or three or more are level.
+ *  A company keeps its capital in the middle of a sentence; a subject doesn't. */
+export function topWords(items: readonly Counted[], names = false): string | null {
+  const top = leaders(items)
   if (top.length === 0 || top.length > 2) return null
-  return top.map((t, i) => (i === 0 ? t.label : t.label.charAt(0).toLowerCase() + t.label.slice(1))).join(' and ')
+  return top.map((t, i) => (i === 0 || names ? t.label : t.label.charAt(0).toLowerCase() + t.label.slice(1))).join(' and ')
 }
 
 export function concernsTitle(m: DataCenterCommentMetrics): string {
   const top = topWords(m.concerns)
   const year = m.year ?? COMMENT_YEAR
   if (!top) return `What ${count(m.comments, 'speaker')} brought up in ${year}`
-  const n = Math.max(...m.concerns.map((c) => c.count))
-  return `${top} came up most: ${fmt(n)}${top.includes(' and ') ? ' each' : ''} of ${count(m.comments, 'speaker')} in ${year}`
+  const level = leaders(m.concerns)
+  return `${top} came up most: ${fmt(level[0]!.count)}${level.length > 1 ? ' each' : ''} of ${count(m.comments, 'speaker')} in ${year}`
 }
 
 export function companiesTitle(m: DataCenterCommentMetrics): string {
-  const top = topWords(m.companies)
+  const top = topWords(m.companies, true)
   const year = m.year ?? COMMENT_YEAR
   if (!top) return `Companies that ${count(m.comments, 'speaker')} named in ${year}`
-  const n = Math.max(...m.companies.map((c) => c.count))
-  return `${top} ${top.includes(' and ') ? 'were' : 'was'} named most: by ${fmt(n)}${top.includes(' and ') ? ' each' : ''} of ${count(m.comments, 'speaker')} in ${year}`
+  const level = leaders(m.companies)
+  return `${top} ${level.length > 1 ? 'were' : 'was'} named most: by ${fmt(level[0]!.count)}${level.length > 1 ? ' each' : ''} of ${count(m.comments, 'speaker')} in ${year}`
 }
 
 export interface SideRow {
@@ -162,7 +168,8 @@ export interface SideRow {
 
 export const BOTH_COLOR = readingColor('neutral')
 
-/** One row a question, the most sided meetings first; a question nobody took a side on is left out. */
+/** One row a question. The question the line at the top counts leads, so the chart's title and that line give the same meetings;
+ *  then the most sided first. A question nobody took a side on is left out. */
 export function sideRows(d: TopicQuestionReadings | undefined): SideRow[] {
   return (d?.questions ?? [])
     .flatMap((q) => {
@@ -178,10 +185,10 @@ export function sideRows(d: TopicQuestionReadings | undefined): SideRow[] {
         onlyFor, both, onlyAgainst, sided, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict),
       }]
     })
-    .sort((a, b) => b.sided - a.sided)
+    .sort((a, b) => Number(b.slug === d!.question) - Number(a.slug === d!.question) || b.sided - a.sided)
 }
 
-/** What the biggest row says, as a count of the meetings we read. Never a word about a place. */
+/** What the first row says, as a count of the meetings we read. Never a word about a place. */
 export function sidesTitle(rows: readonly SideRow[]): string {
   const r = rows[0]
   if (!r) return 'Which side public speakers took'

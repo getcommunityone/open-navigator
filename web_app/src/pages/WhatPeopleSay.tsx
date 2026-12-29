@@ -149,7 +149,7 @@ function Body({ s }: { s: SayScope }) {
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] min-[1100px]:grid-rows-[auto_1fr]">
           <section className={`${CARD} min-[1100px]:col-start-2 min-[1100px]:row-start-1`} data-testid="wps-sides" aria-labelledby="wps-sides-h">
             <h2 id="wps-sides-h" className={H2}>Which side speakers took</h2>
-            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides key={at} d={reads.data} subject={subject} />}
+            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides key={at} d={reads.data} subject={subject} topIsYear={m && m.meetings > 0 ? (m.year ?? null) : null} />}
           </section>
 
           <section className={`${CARD} min-[1100px]:col-start-1 min-[1100px]:row-span-2 min-[1100px]:row-start-1`} data-testid="wps-quotes" aria-labelledby="wps-quotes-h">

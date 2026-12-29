@@ -136,6 +136,14 @@ describe('the counts are the topic page’s and the map’s (#5103)', () => {
     expect(text(map)).toContain('From the 1,449 meetings')
   })
 
+  it('says why the sides chart and the top line give different meetings, only where they count different things', () => {
+    const dc = text(part(html, 'wps-sides'))
+    expect(dc).toContain('They are from every year, and some were read by Open Publica. The line at the top of the page is 2026 only, from the captions of our own recordings')
+    const own = { ...reads, totals: { ...reads.totals, includes_openpublica: false } }
+    expect(text(part(draw({ metrics, reads: own, quotes }), 'wps-sides'))).toContain('They are from every year. The line at the top')
+    expect(text(draw({ reads, quotes, search: '?topic=short-term-rentals', topic: 'short-term-rentals' }))).not.toContain('The line at the top')
+  })
+
   it('counts the speakers who took a side on a topic whose comments we have not sorted, and says on what', () => {
     const str = text(part(draw({ reads, quotes, search: '?topic=short-term-rentals', topic: 'short-term-rentals' }), 'wps-counts'))
     expect(str).toContain('210 speakers who took a side at 131 meetings of 44 local governments.')

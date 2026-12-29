@@ -56,6 +56,11 @@ describe('the words', () => {
     expect(topWords([])).toBeNull()
     expect(companiesTitle(metrics({ companies: [{ key: 'x', label: 'Test Co', count: 3 }] }))).toBe('Test Co was named most: by 3 of 40 speakers in 2026')
   })
+  it('counts who is level, never the word “and” in a name, and keeps a company’s capital', () => {
+    expect(concernsTitle(metrics({ concerns: [{ key: 'a', label: 'Test farms and fields', count: 9 }, { key: 'b', label: 'Test roads', count: 4 }] }))).toBe('Test farms and fields came up most: 9 of 40 speakers in 2026')
+    expect(concernsTitle(metrics({ concerns: [{ key: 'a', label: 'Test noise', count: 4 }, { key: 'b', label: 'Test water', count: 4 }] }))).toBe('Test noise and test water came up most: 4 each of 40 speakers in 2026')
+    expect(companiesTitle(metrics({ companies: [{ key: 'x', label: 'Test Co', count: 3 }, { key: 'y', label: 'Other Co', count: 3 }] }))).toBe('Test Co and Other Co were named most: by 3 each of 40 speakers in 2026')
+  })
   it('has no banner count without a count', () => {
     expect(bannerLine(undefined)).toBeNull()
     expect(bannerLine(metrics({ comments: 0 }))).toBeNull()
@@ -67,6 +72,11 @@ describe('the sides', () => {
   const d = readings({ x: [3, 2, 25], y: [40, 1, 4], z: [0, 0, 0] }, [q('x'), q('y'), q('z')])
   it('is a row a question, the most meetings first, and none for a question nobody took a side on', () => {
     expect(sideRows(d).map((r) => [r.slug, r.sided])).toEqual([['y', 45], ['x', 30]])
+  })
+  it('leads with the question the line at the top counts, so the two give the same meetings', () => {
+    const asked = { ...d, question: 'x' }
+    expect(sideRows(asked).map((r) => r.slug)).toEqual(['x', 'y'])
+    expect(sidesTitle(sideRows(asked))).toContain('of 30 meetings')
   })
   it('titles the biggest row by its count of meetings, in the question’s own words, never as a verdict on a place', () => {
     expect(sidesTitle(sideRows(d))).toBe('At 40 of 45 meetings, public speakers who took a side all took the same one: “Wants it”')

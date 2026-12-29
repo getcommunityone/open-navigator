@@ -38,6 +38,12 @@ and the page says so.
   numbers. A subject's list of meetings counts with the same filter as its bar, and a test checks that too.
 - **The counts for other topics are smaller by design.** They are the public speakers who took a side on one question, and
   the line under the count names the question.
+- **Two totals for data centers.** The line at the top is 2026 only, from the captions of our own recordings. The sides
+  chart is every meeting we have read, of any year, and some that Open Publica read, so the two give different numbers of
+  meetings. The page says so under the chart.
+- **The chart's first question is the one the top line counts**, so on the other topics both give the same meetings.
+- **Subjects are named without a complaint** the matched words don't prove
+  ([names](data-center-comment-level.md#what-the-page-calls-each-subject)).
 - **Meetings, not opinion.** The sides chart counts meetings. "Only for" means every public speaker who took a side on that
   question was for it. The page says it isn't a poll, and never says what a place thinks.
 - **No bar under 20 meetings.** The counts are shown alone.
