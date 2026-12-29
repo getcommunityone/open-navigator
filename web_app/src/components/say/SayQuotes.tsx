@@ -26,7 +26,7 @@ function Side({ label, total, quotes, first }: { label: string; total: number; q
           {quotes.slice(0, first).map((q) => (
             <li key={q.meeting_reading_side_id} className="rounded-xl border border-stone-200" data-testid="wps-quote">
               <QuoteLink q={q} testId="wps-quote" showPlay />
-              <ReportMistake about={{ recordType: 'transcript', recordId: q.meeting_reading_side_id, stateCode: q.state_code, place: quotePlace(q) }} className="px-3 pb-1" />
+              <ReportMistake about={{ recordType: 'transcript', recordId: q.meeting_reading_side_id, stateCode: q.state_code, place: quotePlace(q), quote: true }} className="px-3 pb-1" />
             </li>
           ))}
         </ul>
