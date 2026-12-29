@@ -12,7 +12,7 @@ interface Timeline {
 const W = 640
 const H = 120
 const PAD = 24
-const LINE = '#1d4ed8'
+const LINE = '#0f766e'
 
 /** The topic's share of recorded meetings by year (the last ten with enough on record), for the country or one state. */
 export function useMeetingYears(topic: string, stateCode: string | null, enabled = true) {

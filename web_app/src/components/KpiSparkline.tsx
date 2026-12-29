@@ -33,12 +33,12 @@ export default function KpiSparkline({
       <path
         d={d}
         fill="none"
-        stroke="#0284c7"
+        stroke="#0f766e"
         strokeWidth={1.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={lx} cy={ly} r={2} fill="#0284c7" />
+      <circle cx={lx} cy={ly} r={2} fill="#0f766e" />
     </svg>
   )
 }

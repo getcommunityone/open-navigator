@@ -504,6 +504,7 @@ data" until the Maps tab began to open it
 - ✅ **Map view** `/data-explorer/map/us/2024/median_household_income`
   - ✅ Address search *(added)*
   - ✅ Pinned meetings *(added)*
+  - ✅ The places in order beside the map: states, counties, cities and towns, ZIP codes (#5538) *(added)*
 - ✅ **Analysis** `/data-explorer/matrix`
   - ✅ Where things stand *(added)*
   - ✅ What changed *(added)*
@@ -518,7 +519,7 @@ data" until the Maps tab began to open it
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Map** | Measure (22), year, filled map or bubbles, color scale, actual value or % change or % vs. nation, ZIP outlines | ✅ |
+| **Map** | Measure (22), state, county, year; under More map options: the figure, its change or how it compares with the U.S., filled map or bubbles, color spread; ZIP outlines | ✅ |
 | **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ |
 | **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ |
 
