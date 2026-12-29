@@ -71,6 +71,11 @@ describe('headerPlaceState (#1205)', () => {
     expect(headerPlaceState('/what-people-say', sp('topic=data-centers'), saved).kind).toBe('national-saved')
     expect(headerPlaceState('/what-people-say', sp('topic=data-centers&state=GA'), saved)).toEqual({ kind: 'scoped', place: { stateCode: 'GA', city: null } })
     expect(isScopeAwarePath('/profile')).toBe(false)
+    // #5596: the Meetings page is held to a state; one meeting's page isn't.
+    expect(isScopeAwarePath('/meetings')).toBe(true)
+    for (const one of ['/meetings/7', '/meetings/video/abc', '/meetings/openpublica/abc']) expect(isScopeAwarePath(one)).toBe(false)
+    expect(headerPlaceState('/meetings', sp('state=GA&topic=x'), saved)).toEqual({ kind: 'scoped', place: { stateCode: 'GA', city: null } })
+    expect(headerPlaceState('/meetings', sp('scope=national'), saved).kind).toBe('national-saved')
   })
 })
 

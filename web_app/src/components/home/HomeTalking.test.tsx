@@ -33,10 +33,23 @@ describe('the line under the heading', () => {
 
   it('is the count of the page it opens, and of the data center topic page: one request, under one key', () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-    expect(read('./HomeTalking.tsx')).toContain('useQuery(commentMetricsQuery(null))')
+    expect(read('./HomeTalking.tsx')).toContain('useQuery(commentMetricsQuery(state ?? null))')
     expect(read('../../pages/WhatPeopleSay.tsx')).toContain('commentMetricsQuery(s.state)')
     expect(read('../stance/CommentMetricsBlock.tsx')).toContain("queryKey: ['dc-comment-metrics'")
     expect(commentMetricsQuery(null).queryKey).toEqual(['dc-comment-metrics', 2026, 'national', ''])
+  })
+})
+
+describe('on a page about one state (#5596)', () => {
+  it('gives that state’s count, names the state, and opens the page on it', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(commentMetricsQuery(null).queryKey, { comments: 999, governments: 99 } as never)
+    qc.setQueryData(commentMetricsQuery('AL').queryKey, { comments: 12, governments: 3 } as never)
+    const html = (state: string | null) => renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><HomeTalking state={state} /></MemoryRouter></QueryClientProvider>)
+    expect(html('AL')).toContain('12 speakers on data centers, at 3 local governments in Alabama, 2026')
+    expect(html('AL')).toContain('href="/what-people-say?topic=data-centers&amp;state=AL"')
+    expect(html(null)).toContain('999 speakers on data centers, at 99 local governments in 2026')
+    expect(html(null)).toContain('href="/what-people-say"')
   })
 })
 

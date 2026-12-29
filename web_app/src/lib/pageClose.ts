@@ -93,6 +93,7 @@ export const HUBS: ReadonlySet<string> = new Set([
   '/settings',
   '/stories',
   '/what-people-say',
+  '/meetings',
   '/search',
   '/browse-topics',
   '/jurisdictions',

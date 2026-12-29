@@ -4887,6 +4887,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meetings/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Meetings
+         * @description The next public meetings, soonest first.
+         *
+         *     Examples:
+         *         GET /api/meetings/next?limit=3
+         *         GET /api/meetings/next?state_code=AL
+         *         GET /api/meetings/next?jurisdiction_id=tuscaloosa_0177256
+         */
+        get: operations["next_meetings_api_meetings_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meetings/topics": {
         parameters: {
             query?: never;
@@ -4920,15 +4945,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Next Meetings
-         * @description The next public meetings, soonest first.
+         * Coming Meetings
+         * @description Public meetings from today on, soonest first.
+         *
+         *     ``total`` can be a little more than the list holds: it counts every entry on the calendars, as a town's page does.
          *
          *     Examples:
-         *         GET /api/meetings/upcoming?limit=3
-         *         GET /api/meetings/upcoming?state_code=AL
-         *         GET /api/meetings/upcoming?jurisdiction_id=tuscaloosa_0177256
+         *         GET /api/meetings/upcoming?state=AL&limit=5
+         *         GET /api/meetings/upcoming?limit=20&offset=5
          */
-        get: operations["next_meetings_api_meetings_upcoming_get"];
+        get: operations["coming_meetings_api_meetings_upcoming_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6149,8 +6175,8 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
-         *     no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
+         *     Census area, or known topic with no clips is an empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -10015,6 +10041,20 @@ export interface components {
             jurisdiction_name: string;
             /** Level */
             level: string;
+        };
+        /** ComingMeetings */
+        ComingMeetings: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["PlacedMeeting"][];
+            /**
+             * Total
+             * @description Every meeting from today on that we hold for the scope, before the limit.
+             * @default 0
+             */
+            total: number;
         };
         /** CommentMeeting */
         CommentMeeting: {
@@ -15114,6 +15154,8 @@ export interface components {
             reason?: string | null;
             /** Start Seconds */
             start_seconds?: number | null;
+            /** Theme */
+            theme?: string | null;
             /** Topic Label */
             topic_label?: string | null;
             /** Yes */
@@ -18709,6 +18751,69 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * PlacedMeeting
+         * @description A town's coming meeting, with the town.
+         */
+        PlacedMeeting: {
+            /**
+             * Agenda Url
+             * @description The posted agenda; null until one is posted.
+             */
+            agenda_url?: string | null;
+            /**
+             * Body Name
+             * @description The board or council that meets.
+             */
+            body_name?: string | null;
+            /**
+             * Canceled
+             * @description The notice says the meeting is canceled.
+             * @default false
+             */
+            canceled: boolean;
+            /**
+             * Date
+             * @description ISO date, in the place's own time zone.
+             */
+            date: string;
+            /**
+             * Jurisdiction Id
+             * @description The place's page is /jurisdiction/{jurisdiction_id}.
+             */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Source Url
+             * @description The agenda, meeting page or livestream the meeting was read from.
+             */
+            source_url?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Tentative
+             * @description The date is expected but not yet posted.
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The start time the notice gives, as written; null when it gives none.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Upcoming Meeting Id
+             * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
+             */
+            upcoming_meeting_id: string;
         };
         /** PlacesResponse */
         PlacesResponse: {
@@ -34425,6 +34530,12 @@ export interface operations {
                 decided?: boolean;
                 /** @description Keep only meetings where a No vote is on record for a decision; each card leads with it. */
                 split?: boolean;
+                /** @description Keep only read meetings with at least one decision, each with one its card can lead with. With theme, that decision is on the theme. */
+                has_decisions?: boolean;
+                /** @description Keep only meetings with a decision that has at least one No vote; each card leads with it (as split). */
+                split_vote?: boolean;
+                /** @description ISO date — keep only meetings held on that day or later. */
+                since?: string | null;
                 /** @description Policy-question id — keep only meetings that instantiate it (public.meeting_question_link). */
                 question_id?: string | null;
                 /** @description 2-letter code or full state name (normalized). */
@@ -34508,6 +34619,41 @@ export interface operations {
             };
         };
     };
+    next_meetings_api_meetings_next_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Two-letter code or full name; ignored with jurisdiction_id. */
+                state_code?: string | null;
+                /** @description One place's own meetings: a jurisdiction_id, or a census geoid. */
+                jurisdiction_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextMeetings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_meeting_topics_api_meetings_topics_get: {
         parameters: {
             query?: {
@@ -34544,14 +34690,15 @@ export interface operations {
             };
         };
     };
-    next_meetings_api_meetings_upcoming_get: {
+    coming_meetings_api_meetings_upcoming_get: {
         parameters: {
             query?: {
-                limit?: number;
-                /** @description Two-letter code or full name; ignored with jurisdiction_id. */
-                state_code?: string | null;
-                /** @description One place's own meetings: a jurisdiction_id, or a census geoid. */
+                /** @description Two-letter code or full name; every state when left out. */
+                state?: string | null;
+                /** @description One place, by its exact id; its total is the one on its Meetings tab. */
                 jurisdiction_id?: string | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -34565,7 +34712,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NextMeetings"];
+                    "application/json": components["schemas"]["ComingMeetings"];
                 };
             };
             /** @description Validation Error */

@@ -11,6 +11,7 @@ import HomeV9 from './pages/HomeV9'
 import MapsPage from './pages/MapsPage'
 const ReelsPage = lazy(() => import('./pages/ReelsPage'))
 const WhatPeopleSay = lazy(() => import('./pages/WhatPeopleSay'))
+const MeetingsPage = lazy(() => import('./pages/MeetingsPage'))
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
@@ -413,6 +414,8 @@ function App() {
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
         <Route path="decisions/:id" element={<DecisionDetail />} />
+        {/* What is coming up and what past meetings decided, by state (#5596). */}
+        <Route path="meetings" element={<LazyRouteBoundary name="Meetings"><MeetingsPage /></LazyRouteBoundary>} />
         <Route path="meetings/:id" element={<MeetingDetail />} />
         {/* Open Publica meetings: summary, transcript and links (#2191). */}
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
