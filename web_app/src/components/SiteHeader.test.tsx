@@ -122,7 +122,8 @@ describe('the menu (#5385)', () => {
       ['Home', `/${q}`],
       ['Reels', '/reels'],
       ['Your Town', `/your-town${q}`],
-      ['Maps', '/maps'],
+      // Maps opens the map itself (#5505), the same page as every other "explore the map" link.
+      ['Maps', '/data-explorer/map/us/2024/median_household_income'],
     ])
     const header = /<header[\s\S]*?<\/header>/.exec(html)![0]
     expect(header).toContain('class="sh-search"')
@@ -296,6 +297,7 @@ describe('Your Town on another town’s page (#5385)', () => {
     )
     const phoneBar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     expect(phoneBar).toContain('href="/your-town?state=GA&amp;city=Otherville"')
-    expect(phoneBar).toContain('href="/maps"')
+    expect(phoneBar).toContain('href="/data-explorer/map/us/2024/median_household_income"')
+    expect(phoneBar).not.toContain('href="/maps"')
   })
 })

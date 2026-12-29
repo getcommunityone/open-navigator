@@ -400,7 +400,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       : section === 'town'
         ? `/your-town${townQuery}`
         : section === 'maps'
-          ? '/maps'
+          // Maps opens the map itself (#5505); the page of story cards, `/maps`, is one press from it.
+          ? DATA_EXPLORER_ENTRY
           : section === 'search'
             ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
             : `/${carried}#${section}`

@@ -80,6 +80,29 @@ Two more differences from the prototypes as updated on 28 December 2026
 Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
 `web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`, `showChosenFilter`).
 
+### The Maps tab opens the map (#5505)
+
+On 26 December 2026 the owner asked for "the map data explorer kept and called **Maps**". The first build gave Maps a
+page of cards (`/maps`), with the map one more press away. All three prototypes, as updated on 28 December 2026, open
+Maps straight on a map with a switch between local government and community data. Our map explorer already does what
+those pages do: meeting topics and Census measures in one list, a shaded map, a state drill-down, what speakers said
+and how votes went. So nothing was rebuilt; the tab now points at it
+([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
+
+- **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
+  (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
+  is marked as the current page on the explorer and on `/maps`.
+- **Home's Maps card** ("Open Maps") opens the same page.
+- **Data stories**, a link in the explorer's row of tabs (`data-testid="explorer-stories-link"`), opens `/maps`. That
+  page keeps its address and everything on it: the story cards, and the links to Compare communities, the decisions
+  map, State bills by topic and All places. `/#national`, `/#data-stories` and `/?story=` still open it.
+- On a 390 px phone the map starts 354 px down the first screen, and the four tabs fit on one line.
+- **Not done here:** the prototypes' two-way switch as its own control. The explorer's list holds both kinds already
+  (topics first, then Census groups); on a phone a topic's map has a "Census measures" link back.
+
+Code: `web_app/src/components/SiteHeader.tsx` (`sectionHref`), `web_app/src/components/feed/FeedRails.tsx`
+(`MapsCard`), `web_app/src/components/DataExplorerLayout.tsx`.
+
 ### A link to Reels replaces the row of clips, and Our mission joins the tag line (#5498)
 
 The three prototypes were updated again on 28 December 2026. None of them shows a row of clips on Home any more: one
@@ -230,7 +253,8 @@ review** and isn't merged until he says so.
   #5474; the section above replaces that.)
 - **`/maps`** holds the data map, the Data Stories tiles, the decisions and state-bill maps, moved from home unchanged.
   `/#national`, `/#data-stories`, `/?map_state=` and `/?story=` open `/maps` with the same parameters. A story's Close goes
-  to `/maps`.
+  to `/maps`. (From 28 December 2026 the Maps tab opens the map itself and `/maps` is one press from it:
+  "The Maps tab opens the map", #5505.)
 - **No longer on home:** the town's story block (`HomeYourTown`); it is on the town's page.
 
 ## One page with no map: owner's decision of 25 December 2026 (#5385)

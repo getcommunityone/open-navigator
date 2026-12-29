@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import type { LiveStory } from '../../utils/storyNav'
 import { townSearchPlace } from '../../utils/searchSection'
+import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import type { HomeTown } from '../home/HomeHero'
@@ -121,7 +122,7 @@ export function MapsCard() {
     <section className={card} aria-labelledby="feed-maps-h">
       <h2 id="feed-maps-h" className={heading}>Explore Maps</h2>
       <p className="mt-1 text-sm text-stone-600">See census measures and meeting topics on a map.</p>
-      <Link to="/maps" className={link}>Open Maps →</Link>
+      <Link to={DATA_EXPLORER_ENTRY} className={link} data-testid="feed-maps-link">Open Maps →</Link>
     </section>
   )
 }

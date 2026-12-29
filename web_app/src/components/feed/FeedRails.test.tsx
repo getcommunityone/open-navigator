@@ -12,7 +12,8 @@ vi.mock('../FollowTargetButton', () => ({
 
 import type { FollowItem } from '../../lib/follows'
 import type { ReaderFollows } from './useReaderFollows'
-import { FollowedTopics, YourPlace } from './FeedRails'
+import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { FollowedTopics, MapsCard, YourPlace } from './FeedRails'
 
 const nobody: ReaderFollows = { signedIn: false, follows: [], pending: false, failed: false }
 const town = { stateCode: 'AL', name: 'Testville', id: 'testville_0100001' }
@@ -81,5 +82,15 @@ describe('Topics you follow on home', () => {
     const html = draw(<FollowedTopics reader={reader} titles={new Map([['data-centers', 'Data centers']])} />)
     expect(html).toContain('href="/stories/data-centers"')
     expect(html).toContain('Following Data centers')
+  })
+})
+
+describe('the Maps card on home (#5505)', () => {
+  it('opens the map itself, in the same tab, where the Maps tab opens', () => {
+    const html = draw(<MapsCard />)
+    const link = /<a [^>]*data-testid="feed-maps-link"[^>]*>/.exec(html)![0]
+    expect(link).toContain(`href="${DATA_EXPLORER_ENTRY}"`)
+    expect(link).not.toContain('target=')
+    expect(DATA_EXPLORER_ENTRY).toBe('/data-explorer/map/us/2024/median_household_income')
   })
 })
