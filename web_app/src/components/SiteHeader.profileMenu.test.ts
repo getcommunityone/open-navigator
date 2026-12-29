@@ -83,7 +83,7 @@ describe('SiteHeader section links stay whole (#5512)', () => {
 describe('SiteHeader account menu fits the screen (#5512)', () => {
   it('stops above the bottom of the screen and the phone bar, and scrolls inside itself', () => {
     expect(src).toMatch(
-      /\n\.site-header \.sh-dd-menu \{ max-height: calc\(100dvh - 104px - var\(--phone-nav-height, 0px\)\); overflow-y: auto; overscroll-behavior: contain; \}\n/,
+      /\n\.site-header \.sh-dd-menu \{ max-height: calc\(100dvh - 68px - var\(--phone-nav-height, 0px\)\); overflow-y: auto; overscroll-behavior: contain; \}\n/,
     )
   })
 

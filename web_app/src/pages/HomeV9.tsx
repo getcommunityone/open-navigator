@@ -17,6 +17,7 @@ import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
+import MissionStrip from '../components/MissionStrip'
 import SiteFooter from '../components/SiteFooter'
 import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -140,6 +141,7 @@ export default function HomeV9() {
 
       {/* ── Shared header ── */}
       <SiteHeader />
+      <MissionStrip />
       <AuthErrorBanner />
 
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>

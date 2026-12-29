@@ -75,7 +75,7 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 46; background: #fff; }
+.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px 5px; position: relative; z-index: 46; background: #fff; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
@@ -143,16 +143,6 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-search { position: static; }
   .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }
 }
-/* The tag line: a slim teal strip above the logo, on every screen, with the link to our mission beside it (#5498).
-   On a narrow phone the words wrap to two lines and the link stays on the right. */
-.site-header .sh-tagline { display: flex; align-items: center; justify-content: center; gap: 4px 16px; margin: 0; padding: 4px 12px; background: ${TEAL_DARK}; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; }
-.site-header .sh-tagline p { margin: 0; min-width: 0; }
-/* A 24 px target (WCAG 2.5.8), pulled into the strip's padding so the strip stays as slim as it was. The side padding
-   is room for the focus ring, and the margin takes the same room back. */
-.site-header .sh-tagline a { flex: none; display: inline-flex; align-items: center; min-height: 24px; margin: -4px; padding: 0 4px; color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.site-header .sh-tagline a:hover { text-decoration-thickness: 2px; }
-/* The ring is drawn inside the link: outside it, its top would be off the screen and its bottom white on the white header. */
-.site-header .sh-tagline a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 2px; }
 /* The location button: beside the tabs on desktop, its own slim row on a phone. */
 .site-header .sh-row2 { display: flex; align-items: center; max-width: 1280px; margin: 0 auto; }
 .site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 100%; min-height: 36px; margin: 0 20px 4px auto; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -169,8 +159,8 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 .site-header .sh-dd-nav { white-space: nowrap; }
 .site-header .sh-dd-sep { display: block; height: 1px; margin: 4px 6px; background: #f5f5f4; }
 /* The header stays put when the page scrolls, so a menu taller than the screen would hide its last items. It stops
-   above the bottom of the screen and the phone's bar, and scrolls inside itself (#5512). 104px: the menu's top. */
-.site-header .sh-dd-menu { max-height: calc(100dvh - 104px - var(--phone-nav-height, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+   above the bottom of the screen and the phone's bar, and scrolls inside itself (#5512). 68px: the menu's lowest top (60) and 8 px of room (#5516). */
+.site-header .sh-dd-menu { max-height: calc(100dvh - 68px - var(--phone-nav-height, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { gap: 8px; }
   .site-header .sh-brand-text { display: none; }
@@ -182,9 +172,9 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
   /* Saved on a phone (#5500): the bookmark alone, a 44 px target. Only Home's header has it there (see below). */
   .site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }
   .site-header .sh-saved-label { display: none; }
-  /* With Saved, the 44 px buttons set the row's height: less padding keeps the row as short as it was. The account
-     button beside it is the same size there. */
-  .site-header .sh-top-home { padding-top: 2px; padding-bottom: 2px; }
+  /* With Saved, the 44 px buttons set the row's height, so there is little padding under them. Above them there is room
+     from the edge of the screen (#5516). The account button beside Saved is the same size there. */
+  .site-header .sh-top-home { padding-top: 8px; padding-bottom: 2px; }
   .site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }
 }
 /* Saved beside a search box (#5500): only from 1024 px, where the box keeps its width. Narrower than that the box
@@ -561,12 +551,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <>
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
-      {/* Owner, 2026-12-26: the tag line sits at the top of every page. The brand page quotes it word for word. */}
-      <div className="sh-tagline">
-        <p>A nonprofit, nonpartisan navigator for your local government.</p>
-        {/* Our mission (#5498): the same page and section as the footer's link. */}
-        <Link to="/about#impact" data-testid="header-mission-link">Our mission</Link>
-      </div>
+      {/* The nonprofit line is not in the header (#5516): Home draws it in a pale strip right under it (MissionStrip). */}
       <div className={onHome ? 'sh-top sh-top-home' : 'sh-top'}>
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="C1, CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #4392: the name starts with what a phone shows, the C1 badge, so voice control can say it (WCAG 2.5.3). */}

@@ -129,39 +129,20 @@ describe('the menu (#5385)', () => {
     expect(header).toContain('class="sh-search"')
     expect(header).toContain('class="phone-nav"')
     expect(header).toContain('data-testid="header-change-location"')
-    expect(header).toContain('A nonprofit, nonpartisan navigator for your local government.')
+    // The nonprofit line is not in the header, which stays on screen: Home draws it under the header (#5516).
+    expect(header).not.toContain('nonpartisan navigator')
   })
 
-  it('the tag line strip links to our mission, on every page, where the footer\'s link goes (#5498)', async () => {
+  it('nothing sits above the logo, on any page, and the top row keeps clear of the edge of the screen (#5516)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     for (const path of ['/', '/maps', '/meetings/123']) {
-      const strip = /<div class="sh-tagline">[\s\S]*?<\/div>/.exec(render(path))![0]
-      // The owner's words, unchanged, then the link.
-      expect(strip).toContain('<p>A nonprofit, nonpartisan navigator for your local government.</p>')
-      expect(strip).toMatch(/<a[^>]*href="\/about#impact"[^>]*>Our mission<\/a>/)
-      expect(strip).toContain('data-testid="header-mission-link"')
-      expect(strip).not.toContain('target="_blank"')
+      const html = render(path)
+      expect(html).not.toContain('Our mission</a>')
+      expect(html.slice(html.indexOf('</style>') + '</style>'.length)).toMatch(/^<div class="sh-top[ "]/)
     }
-    const footer = readFileSync(new URL('./SiteFooter.tsx', import.meta.url), 'utf8')
-    expect(footer).toMatch(/to="\/about#impact"[\s\S]{0,400}Our mission/)
-  })
-
-  it('the mission link is a target of 24 px that does not make the strip taller on a wide screen', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
-    const rule = /\.site-header \.sh-tagline a \{([^}]*)\}/.exec(css)![1]
-    expect(rule).toContain('min-height: 24px')
-    expect(rule).toContain('margin: -4px;')
-    expect(rule).toContain('text-decoration: underline')
-    expect(rule).toContain('white-space: nowrap')
-    // The focus ring is drawn inside the link: outside it, it would be off the screen above and white on white below.
-    const ring = /\.site-header \.sh-tagline a:focus-visible \{([^}]*)\}/.exec(css)![1]
-    expect(ring).toContain('outline: 2px solid #fff')
-    expect(ring).toContain('outline-offset: -2px')
-    // The words wrap beside the link on a narrow phone; nothing is hidden at any width.
-    expect(css).not.toMatch(/\.sh-tagline[^{]*\{[^}]*display:\s*none/)
+    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 5px')
   })
 
   it('Saved is one tap away in the header, signed out too, and opens the saved list in the same tab (#5500)', async () => {
@@ -192,8 +173,8 @@ describe('the menu (#5385)', () => {
     const phone = block('@media (max-width: 639px)')
     expect(phone).toContain('.site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }')
     expect(phone).toContain('.site-header .sh-saved-label { display: none; }')
-    // The row is no taller for it: less padding, and the account button matches.
-    expect(phone).toContain('.site-header .sh-top-home { padding-top: 2px; padding-bottom: 2px; }')
+    // Little padding under the 44 px buttons, room above them, and the account button matches.
+    expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 2px; }')
     expect(phone).toContain('.site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }')
   })
 

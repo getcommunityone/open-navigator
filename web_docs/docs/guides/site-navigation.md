@@ -281,11 +281,12 @@ On a phone the buttons over Home's list of decisions (For you, Latest meetings, 
 with our video summary) are one line. Swipe the line sideways to reach the rest
 ([#5500](https://github.com/getcommunityone/open-navigator/issues/5500)).
 
-## Our mission, at the top of every page
+## Our mission, under the header on Home
 
-The strip at the top of every page reads "A nonprofit, nonpartisan navigator for your local government." and ends with
-an **Our mission** link ([#5498](https://github.com/getcommunityone/open-navigator/issues/5498)). The link opens the
-About page at what we aim to do, the same place as **Our mission** in the footer.
+On Home, a pale strip under the header reads "A nonprofit, nonpartisan navigator for your local government." and ends
+with an **Our mission** link ([#5516](https://github.com/getcommunityone/open-navigator/issues/5516)). It scrolls away
+with the page; the header stays. The link opens the About page at what we aim to do, the same place as **Our mission** in
+the footer. The footer carries the same line and link on every page.
 
 ## Back returns you to your place
 
@@ -328,13 +329,15 @@ browser at 390, 700 and 1440 px on 28 December 2026
 
 From the top of the page, at every width:
 
-1. **The tag line strip**, with the **Our mission** link (#5498). On a phone the tag line takes two lines.
-2. **The top row:** the C1 mark, the search box, and the account button.
+1. **The top row:** the C1 mark, the search box, and the account button.
    - Home's search box is in the band below the header (#5484), so Home's top row has the site's name beside the mark
      and no search box.
    - **Saved** (#5500) is beside the account button on Home at every width, and on other pages from 1024 px.
    - The account button is a person icon below 640 px and reads "Register/Login" from 640 px.
-3. **The location button** ("Choose your town", or the reader's place).
+2. **The location button** ("Choose your town", or the reader's place).
+
+On Home the tag line strip, with the **Our mission** link, comes next, under the header (#5516). On a phone the tag line
+takes two lines.
 
 Where the menu is:
 
