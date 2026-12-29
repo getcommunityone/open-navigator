@@ -219,6 +219,16 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   on a narrower one the search box takes that room, and **Saved decisions** is in the account menu.
 - The list is kept on the device. No account is needed, and nothing about it is sent to us.
 
+## Maps opens the map
+
+**Maps**, at the top of every page and in the bar at the bottom of a phone, opens the map itself
+([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
+
+- The list beside the map holds meeting topics (data centers, license plate readers and more) and Census measures
+  (income, rent and more). Pick one to draw it. Pick a state on the map to open it.
+- **Data stories**, in the row of tabs over the map, opens the page of story cards and the other national maps.
+- Back returns you to the page you came from.
+
 ## The feed's filters on a phone
 
 On a phone the buttons over Home's list of decisions (For you, Latest meetings, Disputed decisions, Minutes compared
