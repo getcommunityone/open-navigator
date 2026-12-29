@@ -1,66 +1,30 @@
 ---
 pr: 5609
 branch: feat/5588-official-links
-title: "feat(data): official links for local code, permits, licenses, trash, short-term rentals and property tax (#5588)"
+title: "feat(data): official links for local code, permits, licenses, trash, short-term rentals and property tax"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: aff00aad3c94c39bcf61c22772b1b82ed7b1baae
-verdict: approve
+reviewer: claude
+head_sha: 305d8dd98386151f7eb6fc054f707793dec60391
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(data): official links for local code, permits, licenses, trash, short-term rentals and property tax (#5588)
+# PR Review: Official links
 
 ## Summary
 
-Automated review (#648) for PR #5609 on `feat/5588-official-links`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`public_service_link` grows from 2,481 rows (311 and boat registration) to about 8,250. The new rows are the code of ordinances for
+3,699 cities, 677 towns and 332 counties, from links our survey of government websites already held; five places' own pages read by hand;
+and Alabama's list of county property tax offices. No page looks different yet: My Block (#5587) will read it.
 
 ## Scope of Change
 
-- `api/routes/public_services.py`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/public_service_link.odcs.yaml`
-- `dbt_project/macros/official_link_rules.sql`
-- `dbt_project/models/intermediate/_schema_int_public_service_link__found.yml`
-- `dbt_project/models/intermediate/int_public_service_link__found.sql`
-- `dbt_project/models/marts/_schema_public_service_link.yml`
-- `dbt_project/models/marts/public_service_link.sql`
-- `dbt_project/models/staging/_schema_stg_jurisdiction_page_link.yml`
-- `dbt_project/models/staging/_sources_website_survey.yml`
-- `dbt_project/models/staging/stg_jurisdiction_page_link.sql`
-- `dbt_project/seeds/_schema_public_service_link_curated.yml`
-- `dbt_project/seeds/public_service_link_curated.csv`
-- `packages/mcp-server/src/navigator_mcp/help.py`
-- `packages/mcp-server/src/navigator_mcp/server.py`
-- `packages/mcp-server/tests/test_get_service.py`
-- `packages/scrapers/src/scrapers/discovery/meeting_source_fingerprints.py`
-- `packages/scrapers/src/scrapers/discovery/page_links.py`
-- `packages/scrapers/src/scrapers/discovery/survey_meeting_sources.py`
-- `packages/scrapers/tests/test_service_links_5588.py`
-- `packages/scrapers/tests/test_survey_meeting_sources.py`
-- `tests/db/test_official_links_5588.py`
-- `tests/test_api_public_services.py`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/data-sources/how-to-actions.md`
-- `web_docs/docs/data-sources/public-services.md`
-- `web_docs/docs/development/data-center-meeting-sources.md`
-- `web_docs/docs/development/help-agent-design.md`
-- `web_docs/docs/development/mcp-server.md`
-- `web_docs/docs/integrations/mcp-server.md`
+One staging model, one view, the rules in one macro file, the served table, the hand-read seed, the survey's link rules, the API and MCP
+service names, tests and docs.
 
 ## CI Status
 
-See the PR checks on `aff00aad3c94`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All required checks passed on the commit before this file. They run again on the commit that adds it.
 
 ## Findings
 
@@ -70,12 +34,29 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None left. The independent reviewer found and fixed six, each with a test:
+
+- Three links carried a code for one person's mailing or visit, and one source page had a name before its address. Those parts are cut.
+- Nine places pointed at the wrong book (zoning, meeting papers, a charter alone, one law). Three are fixed and six left out.
+- About 60 code links opened at one chapter instead of the front of the code.
+- The survey would have waited out a "One moment, please" bot check in a browser. It now stops there.
+- Links on pages that set their own base address were built wrong.
+- 44 places had been left out by mistake.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Two served links are known to be off: one city's code page now answers 404, and one county's "County Code" opens its land use code.
+- 31 places have only an unclear link to one chapter, so they get no row.
+- Not every checked link could be opened: 13 of the first 100 and 19 of the second 89 refused an automated read or did not answer.
 
-## Verdict
+## Neutrality, privacy and content safety
 
-**approve**
+Links to governments' own pages and code publishers only, with the page and the date they were read. The law is linked, never copied.
+No person's name or address is in the table. A site that refused us gives no row.
+
+## Verification
+
+- The finished query, run read-only on the real data: 8,251 rows, 8,251 different ids, none missing a source or a date.
+- 86 of 87 links right on a random draw, 67 of 70 on a second draw aimed at the riskier ones.
+- 139 related tests passed after the last merge of `main`; 582 more passed during review.
+- Not run yet: the table's own dbt tests. They run when I rebuild it on the local database after the merge.
