@@ -154,11 +154,17 @@ def test_a_school_boards_title_gives_no_name_at_all():
 
 
 def test_every_fallback_reads_what_that_database_has():
-    full, (no_count, no_sentence, neither) = editions.LINES_SQL, editions.LINES_FALLBACK_SQL
-    for sql, count, sentence in ((full, 1, 1), (no_count, 0, 1), (no_sentence, 1, 0), (neither, 0, 0)):
-        assert ("i.decision_count" in sql) == bool(count)
-        for part in ("d.decision_statement", "event_decision", "jurisdiction_type", "i.body_name"):
-            assert (part in sql) == bool(sentence), (part, count, sentence)
+    has = [
+        ("i.decision_count" in sql, "d.decision_statement" in sql, "jurisdiction_type" in sql)
+        for sql in (editions.LINES_SQL, *editions.LINES_FALLBACK_SQL)
+    ]
+    assert has == [
+        (True, True, True), (False, True, True), (True, False, True), (False, False, True), (True, False, False),
+        (False, False, False),
+    ]
+    for sql, (_count, sentence, context) in zip(editions.LINES_FALLBACK_SQL, has[1:], strict=True):
+        assert ("event_decision" in sql) == sentence
+        assert ("i.body_name" in sql) == ("j.state_code" in sql) == context
 
 
 def test_a_database_without_decisions_keeps_its_decision_counts():

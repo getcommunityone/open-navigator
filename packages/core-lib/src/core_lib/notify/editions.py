@@ -35,15 +35,14 @@ EDITIONS_SQL = (
 )
 
 
-def _lines_sql(*, decision_count: bool = True, sentence: bool = True) -> str:
-    """The editions' lines. ``decision_count=False``: for an item table without that column. ``sentence=False``: for a
-    serving database with no ``event_decision``, or older tables without what the filter compares a title with (the
-    place's state and type, the body's name); the titles are still filtered, each on its own."""
+def _lines_sql(*, decision_count: bool = True, sentence: bool = True, context: bool = True) -> str:
+    """The editions' lines, without what an older serving database lacks: the item table's ``decision_count``, the
+    decisions (``sentence``), or what tells the filter whose officials to keep and that a school board is one
+    (``context``: the place's state and type, the body's name). The titles are always filtered."""
     count = "i.decision_count, " if decision_count else ""
-    context = (
-        "i.body_name, d.decision_statement, j.state_code, j.jurisdiction_type, " if sentence else ""
-    )
-    place = "state_code, jurisdiction_type, " if sentence else ""
+    said = "d.decision_statement, " if sentence else ""
+    whose = "i.body_name, j.state_code, j.jurisdiction_type, " if context else ""
+    place = "state_code, jurisdiction_type, " if context else ""
     decisions = (
         "LEFT JOIN event_decision d ON i.source_kind = 'decision' AND d.event_decision_id = i.source_id "
         if sentence
@@ -51,7 +50,7 @@ def _lines_sql(*, decision_count: bool = True, sentence: bool = True) -> str:
     )
     return (
         "SELECT i.jurisdiction_id, i.section, i.rank_in_section, i.title, i.source_url, i.start_seconds, i.occurred_on, "
-        f"{count}{context}j.name AS jurisdiction_name, "
+        f"{count}{said}{whose}j.name AS jurisdiction_name, "
         "concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS from_name "
         "FROM weekly_edition_item i "
         f"LEFT JOIN (SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, {place}display_name, name, state_name "
@@ -69,8 +68,10 @@ LINES_FALLBACK_SQL = (
     _lines_sql(decision_count=False),
     _lines_sql(sentence=False),
     _lines_sql(decision_count=False, sentence=False),
+    _lines_sql(sentence=False, context=False),
+    _lines_sql(decision_count=False, sentence=False, context=False),
 )
-"""What ``_fetch_lines`` tries next, in order: a database without the decisions still gives its decision counts."""
+"""What ``_fetch_lines`` tries next, in order: each keeps all that the one after it has to give up."""
 
 NAMES_SQL = (
     "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, "
