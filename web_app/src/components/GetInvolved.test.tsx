@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { CONTACT_EMAIL } from '../utils/contact'
-import GetInvolved, { DEMOCRACYLAB_PROJECT_URL, DONATE_NOT_ASKED_LINE, GET_INVOLVED, GetInvolvedView, VOLUNTEER_DOCS_URL } from './GetInvolved'
+import { PAYPAL_DONATE_URL } from './actions/DollarAsk'
+import GetInvolved, { DEMOCRACYLAB_PROJECT_URL, DONATE_PAYPAL_LINE, GET_INVOLVED, GetInvolvedView, VOLUNTEER_DOCS_URL } from './GetInvolved'
 
 // #2069: three real ways to help; no placeholder links.
 it('shows Get involved with an idea email, the DemocracyLab project and a donation email', () => {
@@ -32,14 +33,15 @@ it('leaves Donate out when the reader has no saved town in a state where we may 
   expect(html).toContain('Volunteer on DemocracyLab')
 })
 
-// Release review v1.0.0-rc.1: where Donate is left out, one plain line says why (no link, no button).
-it('says why there is no Donate card, and only when there is none', () => {
+// #5572: the same plain Donate link as the header's.
+it('has the PayPal Giving Fund link where there is no Donate card, and only there', () => {
   const without = renderToStaticMarkup(<GetInvolvedView canAsk={false} />)
-  expect(without).toContain(DONATE_NOT_ASKED_LINE)
+  expect(without).toContain(DONATE_PAYPAL_LINE)
+  expect(without).toContain(`href="${PAYPAL_DONATE_URL}"`)
   expect(without).not.toContain('Donate</h3>')
   const withCard = renderToStaticMarkup(<GetInvolvedView canAsk />)
   expect(withCard).toContain('Donate</h3>')
-  expect(withCard).not.toContain(DONATE_NOT_ASKED_LINE)
+  expect(withCard).not.toContain(DONATE_PAYPAL_LINE)
 })
 
 it('links how volunteering works next to the DemocracyLab link', () => {

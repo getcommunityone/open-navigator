@@ -22,7 +22,7 @@ prove we meet every law. The last section lists what a lawyer should confirm.
 | Legislation | Some lobbying is allowed, but too much can cost the exemption. Urging the public to contact lawmakers about a bill, or calling for a bill to pass or fail, is lobbying. Educational material is not ([IRS](https://www.irs.gov/charities-non-profits/lobbying)). | **Stricter than the law:** we don't take a side at all. |
 | Ballot measures | They count as legislation, and the voters count as the legislature ([26 CFR 56.4911-2(b)(1)(iii)](https://www.ecfr.gov/current/title-26/section-56.4911-2)). | Same as legislation. |
 | Places of worship | Churches that meet the 501(c)(3) tests are exempt without applying, and don't have to file a yearly return ([IRS](https://www.irs.gov/charities-non-profits/churches-integrated-auxiliaries-and-conventions-or-associations-of-churches)). "Church" here covers every faith. | A missing IRS listing or return is never shown as a fault. |
-| Asking for gifts | Many states require registration before asking their residents for money ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-solicitation-state-requirements)). | We ask only in the states listed under [Where we may ask for gifts](#where-we-may-ask-for-gifts). A new way to give waits for the owner's yes and a written check. |
+| Asking for gifts | Many states require registration before asking their residents for money ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-solicitation-state-requirements)). | Our own form and the $1 a year card show only in the states listed under [Where we may ask for gifts](#where-we-may-ask-for-gifts). Elsewhere the Donate link opens PayPal Giving Fund ([why](#does-paypal-handle-this-for-us)). A new way to give waits for the owner's yes and a written check. |
 | Helping others raise money | California requires charitable fundraising platforms to register, and to raise money only for charities in good standing ([California Attorney General](https://oag.ca.gov/charities/pl)). | We link to a payment service and never hold another organization's money. Whether our give links make us a platform is an open question below. |
 | Receipts | A donor needs a written acknowledgment for a gift of $250 or more ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-contributions-written-acknowledgments)). | The organization that receives the gift, or its payment service, sends it. For gifts to CommunityOne, that is us. |
 
@@ -95,7 +95,14 @@ Since 18 December 2026 (#4622) our PayPal link (`PAYPAL_DONATE_URL` in `DollarAs
 charity of its own, which then grants the money to us
 ([its donor terms](https://www.paypal.com/us/webapps/mpp/givingfund/policies/donor-terms-of-service), read 18 December 2026).
 Whether our own request to give that way still counts as our solicitation in a state is question 6 for a lawyer, so the
-ask stays in the states listed above.
+$1 a year card stays in the states listed above.
+
+**Decision (owner, 29 December 2026, [#5572](https://github.com/getcommunityone/open-navigator/issues/5572)):** the plain
+Donate link in the header, the account menu and the footer shows to every reader, in every state. In the states listed above it
+opens our own Zeffy form. Everywhere else, and when we don't know the reader's town, it opens the PayPal Giving Fund page. The
+owner decided this knowing that question 6 is still open and that many states want a charity to register before it asks their
+residents for money. If a lawyer answers that the link counts as our own request, take it off in the states where we haven't
+registered: `useGiveHref` in `web_app/src/hooks/useGiveHref.ts` is the one place that decides.
 
 ### Adding a state
 
@@ -190,7 +197,8 @@ groups against the cameras only, that we have no list of groups in favor on reco
 
 ## To confirm with a lawyer
 
-Agents don't answer these. Until each one is answered, the cautious choice stands.
+Agents don't answer these. Until each one is answered, the cautious choice stands, except where the owner has decided
+otherwise (question 6).
 
 1. Do give links to other organizations make CommunityOne a charitable fundraising platform in California or in another
    state, or does that fall only on Every.org?
@@ -199,7 +207,8 @@ Agents don't answer these. Until each one is answered, the cautious choice stand
 3. Should CommunityOne make the 501(h) election, which measures lobbying by spending?
 4. May we ever offer a give link to a place of worship, and under what conditions?
 5. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?
-6. Does asking readers to give through PayPal Giving Fund count as CommunityOne's own solicitation in a state? If not, the
-   PayPal button could show in states where we haven't registered.
+6. Does asking readers to give through PayPal Giving Fund count as CommunityOne's own solicitation in a state? The Donate link
+   has opened that page in every state outside the list since 29 December 2026, by the owner's decision (#5572), so this one
+   comes first.
 
 See also [Donations](./donations.md) and [Privacy and data ethics](./privacy-and-data-ethics.md).
