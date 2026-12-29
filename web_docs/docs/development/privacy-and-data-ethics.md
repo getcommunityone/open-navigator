@@ -86,7 +86,10 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
 A headline in Title Case capitalises what happened as well ("John Smith Settlement Authorized"). A result word right after a
 name (`RESULT_WORDS`: settlement, lawsuit, variance, approved, denied and so on) doesn't make it an entity's name, so the
 name is shortened. A fourth word is part of the name when the ones before it are given names and the capitals end there
-("Maria Ann Rose Smith"). Neither rule applies when "the" or another capitalised word runs into the name (#5548).
+("Maria Ann Rose Smith"). Neither rule applies when "the" or another capitalised word runs into the name, except a verb or
+what the person is ("Honoring", "Applicant"). A middle initial is part of the name ("John A. Smith"). An ordinary headline
+word is never a surname (`_THING_WORDS`: contract, budget, area and so on), so "Austin Lease Agreement" names no one. When a
+word is missing from these lists, add it there with a test (#5548).
 
 **Where it runs.**
 
