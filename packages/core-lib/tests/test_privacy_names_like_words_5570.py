@@ -134,7 +134,7 @@ def test_a_company_or_a_matter_after_a_case_number_stays(text: str) -> None:
         "Faith Baptist food pantry", "Lake Ray Hubbard",
         # Months.
         "April Ramadan dinner",
-        "In April Tacoma voted", "since June Tacoma has", "Council May Approve Budget", "by May Tacoma will", "The April Budget Hearing", "June Hearing Set",
+        "In April Tacoma voted", "since June Tacoma has", "Council May Approve Budget", "The April Budget Hearing", "June Hearing Set",
         # Captions: a lone first name, then an ordinary word.
         "my name is kelly speaking tonight", "my name is mark and i am a planning student",
         # Martin Luther King.

@@ -182,9 +182,7 @@ _SHORT_FOR = {
     "art": ("arthur",), "bill": ("william",), "ed": ("edgar", "edmund", "edward", "edwin"), "fred": ("alfred", "frederick"),
     "kelly": ("kelley",), "penny": ("penelope",), "ray": ("raymond",), "rich": ("richard",), "rose": ("rosemary",),
 }
-_BEFORE_A_MONTH = frozenset(
-    "after before by during each early every for from in last late mid next of on since the this through thru to until".split()
-)
+_BEFORE_A_MONTH = frozenset("during each early every in last late mid next since the this through thru until".split())
 # Pairs that look like a person and are not: real towns whose first word is a first name (from ``public.jurisdictions``), a few
 # neighborhoods, companies, a style of building, a talk. Whole pairs only, never an ending: "Mary Falls" and "John Hills" are
 # people. Left out: towns that read as a person ("James Hill", "Taylor Springs", "Patrick Springs"). A pair is not kept where the
