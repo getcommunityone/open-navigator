@@ -27,6 +27,13 @@ vi.mock('../contexts/AuthContext', () => ({
 const saved = vi.hoisted(() => ({ location: null as object | null }))
 vi.mock('../contexts/LocationContext', () => ({
   useLocation: () => ({ location: saved.location }),
+  useSavedState: () => (saved.location as { state?: string } | null)?.state ?? null,
+}))
+
+const kept = vi.hoisted(() => ({ count: 0 }))
+vi.mock('../lib/savedDecisions', async (original) => ({
+  ...(await original<typeof import('../lib/savedDecisions')>()),
+  useSavedDecisions: () => Array.from({ length: kept.count }, (_, i) => ({ id: String(i) })),
 }))
 
 vi.mock('../hooks/useHotTopics', () => ({
@@ -186,7 +193,12 @@ describe('the menu (#5385)', () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
     // The one rule that hides the link: pages with a header search box (every page but Home), below 1024 px.
     const hides = [...css.matchAll(/([^{}]*\.sh-saved[^{}]*)\{[^}]*display:\s*none/g)].map((m) => m[1].trim())
-    expect(hides).toEqual(['.site-header .sh-saved-label', '.site-header .sh-top:not(.sh-top-home) .sh-saved'])
+    expect(hides).toEqual([
+      '.site-header .sh-saved-label',
+      '.site-header .sh-top:not(.sh-top-home) .sh-saved',
+      // Only the word: the bookmark and its count stay (#5564).
+      '.site-header .sh-top:not(.sh-top-home) :is(.sh-saved-label, .sh-account-label)',
+    ])
     const at = css.lastIndexOf('.site-header .sh-top:not(.sh-top-home) .sh-saved { display: none; }')
     expect(css.slice(0, at).trimEnd().endsWith('@media (max-width: 1023px) {')).toBe(true)
     // Home's row is the one without a search box.
@@ -214,6 +226,49 @@ describe('the menu (#5385)', () => {
   it('the account menu keeps its Saved decisions item', async () => {
     const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
     expect(src).toContain('navigate(SAVED_PATH) }}>Saved decisions</button>')
+  })
+
+  it('Saved says how many are kept, on screen and in its name; none shows no number (#5564)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const link = () => /<a [^>]*data-testid="header-saved-link"[^>]*>[\s\S]*?<\/a>/.exec(render('/'))![0]
+    expect(link()).not.toContain('header-saved-count')
+    expect(link()).toContain('aria-label="Saved decisions"')
+    kept.count = 2
+    try {
+      expect(link()).toContain('aria-label="Saved decisions, 2"')
+      expect(link()).toMatch(/data-testid="header-saved-count" aria-hidden="true">2<\/span>/)
+    } finally {
+      kept.count = 0
+    }
+  })
+
+  it('Sign in is quiet words with a 44 px target, not a dark button (#5564)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/')
+    const css = /<style>([\s\S]*?)<\/style>/.exec(html)![1]
+    const rule = /\.site-header \.sh-account-login \{([^}]*)\}/.exec(css)![1]
+    expect(rule).toContain('background: transparent')
+    expect(rule).toContain('min-height: 44px')
+    expect(html).not.toContain('sh-btn-solid')
+  })
+
+  it('Donate is in the header only when the reader\'s town is in a state where we may ask (#5564, #4339)', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const { ZEFFY_FORM_URL } = await import('./actions/DollarAsk')
+    const link = () => /<a [^>]*data-testid="header-donate-link"[^>]*>/.exec(render('/'))?.[0]
+    expect(link()).toBeUndefined()
+    try {
+      saved.location = { state: 'GA', city: 'Exampleton' }
+      expect(link()).toBeUndefined()
+      saved.location = { state: 'AL', city: 'Exampleton' }
+      expect(link()).toContain(`href="${ZEFFY_FORM_URL}"`)
+      expect(link()).toContain('rel="noopener noreferrer"')
+    } finally {
+      saved.location = null
+    }
   })
 
   it('home has no header topic row: there is no map for a chip to switch', async () => {
