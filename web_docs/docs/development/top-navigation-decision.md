@@ -48,6 +48,24 @@ side cards, How it works and the search section below are unchanged.
   for (the first five in our catalogue), and **Suggested topics to follow** is still in the right column.
 - **`/#town`** opens the band's weekly email block.
 
+### The tag line moves under the header, on Home (#5516)
+
+The owner said on 28 December 2026 that the dark strip above the logo "is not in the right location". All three
+prototypes draw the line in a pale strip **under** the header, and it scrolls away with the page. Home now does the same
+([#5516](https://github.com/getcommunityone/open-navigator/issues/5516)). This replaces "a strip at the top of every
+page" in the final design of 27 December and the strip described under #5498 below.
+
+- **The strip:** #f0fdfa with #115e59 words, bold, 15 px (14 px on a phone), and a thin rule before **Our mission →**. The
+  link is a 44 px target and opens `/about#impact`, as before. The words are unchanged.
+- **Home only.** Two of the three prototypes show it on Home alone. Other pages have the same line and link in the footer.
+- **The header is shorter on every page**, because nothing sits above the logo and the header is the part that stays on
+  screen. The top row has at least 8 px of room from the edge of the screen. On Home the header is 97 px at 1440 and at
+  390 px wide.
+- The account menu opens higher, so it may be 36 px taller before it scrolls inside itself (`68px` in its height rule,
+  which was `104px`, #5512).
+
+Code: `web_app/src/components/MissionStrip.tsx`, drawn by `web_app/src/pages/HomeV9.tsx` under the header.
+
 ### Saved in the header, and the feed's filters on one line on a phone (#5500)
 
 Two more differences from the prototypes as updated on 28 December 2026
@@ -174,7 +192,7 @@ three show an **Our mission** link beside the tag line. Home follows them
 - **From 1200 px the Reels card stays in the right column**, with three clips. The request now asks for those three
   (`limit=3`); it asked for eight when the row showed them.
 - A phone still reaches Reels from the bottom bar, and a wider screen from the tabs at the top.
-- **Our mission** is a link at the end of the tag line strip, on every page. It opens `/about#impact`, the section the
+- (Replaced by #5516: the strip is now under the header, on Home.) **Our mission** is a link at the end of the tag line strip, on every page. It opens `/about#impact`, the section the
   footer's **Our mission** link opens. The tag line's words are unchanged.
   - On a wide screen the strip is as slim as it was (25 px). On a phone the tag line wraps to two lines with the link
     on its right, so the strip is 42 px: 17 px more at the top of every page on a phone.
@@ -185,7 +203,7 @@ three show an **Our mission** link beside the tag line. Home follows them
 
 Code: `web_app/src/components/reels/ReelsStrip.tsx` (`WatchReelsLink`, `WatchReelsLinkView`, `reelsWatchLabel`,
 `stripState`, `stripQuery`), `web_app/src/components/home/HomeQuotes.tsx` (the `reels` slot of `HomeQuotesView`),
-`web_app/src/components/SiteHeader.tsx` (`.sh-tagline`), `web_app/src/pages/DataExplorerMatrixPage.tsx` (`TOP_FOCUS`).
+`web_app/src/pages/DataExplorerMatrixPage.tsx` (`TOP_FOCUS`).
 
 ### Meeting clips under the band (#5487)
 
@@ -517,7 +535,8 @@ the bar behind its own controls. The topic chip row on story pages is unchanged.
 ## Final design, 2026-12-27 (owner)
 
 - The tag line "A nonprofit, nonpartisan navigator for your local government." is a strip at the top of every page.
-  Since 28 December 2026 it ends with an **Our mission** link (#5498).
+  Since 28 December 2026 it ends with an **Our mission** link (#5498), and it sits in a pale strip under the header, on
+  Home only (#5516).
 - Home, Reels, Your Town and Maps are tabs at the top from 768px wide, and a bottom bar on a phone. "Feed" is now
   "Home".
 - The header search has a type on the left and a drop-down of types and suggested topics. It replaces both the "I'm

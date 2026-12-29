@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // "Back to the top" on Maps puts the keyboard on the header's home link (#5498). It used to take the first link in the
-// header, which was the home link until the tag line strip above it got its Our mission link.
+// header, which has not always been the home link: a strip above the logo held an Our mission link until #5516.
 const page = readFileSync(new URL('./DataExplorerMatrixPage.tsx', import.meta.url), 'utf8')
 const header = readFileSync(new URL('../components/SiteHeader.tsx', import.meta.url), 'utf8')
 
@@ -13,11 +13,7 @@ describe('Back to the top on Maps', () => {
     expect(page).not.toContain("'header.site-header a, header.site-header button'")
   })
 
-  it('names a link the header really has, which is no longer its first', () => {
-    const home = header.indexOf('data-testid="header-home-link"')
-    const mission = header.indexOf('data-testid="header-mission-link"')
-    expect(home).toBeGreaterThan(-1)
-    expect(mission).toBeGreaterThan(-1)
-    expect(mission).toBeLessThan(home)
+  it('names a link the header really has', () => {
+    expect(header.match(/data-testid="header-home-link"/g)).toHaveLength(1)
   })
 })

@@ -270,7 +270,7 @@ export default function DataExplorerMatrixPage() {
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
     setPos(SCREENS[0]!.domId)
     setManyRef.current({ chapter: null, layout: null })
-    // The home link by name: the first link in the header is now Our mission, in the tag line strip (#5498).
+    // The home link by name, not the first link in the header: what comes first there has changed before (#5498, #5516).
     document.querySelector<HTMLElement>(TOP_FOCUS)?.focus({ preventScroll: true })
   }
   /** Back to the sentence heading so the reader can change the measure. */

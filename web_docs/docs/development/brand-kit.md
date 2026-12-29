@@ -40,9 +40,10 @@ Rules:
 
 A nonprofit, nonpartisan navigator for your local government.
 
-It goes at the **top of every page**, above the logo: a full-width strip, #0f766e with white text, 13px, weight 600,
-centred. An **Our mission** link follows it in the strip (underlined, white), and opens `/about#impact` (#5498). On a
-narrow phone the words wrap to two lines on the left and the link stays on the right.
+On Home it goes **under the header**, in a full-width pale strip: #f0fdfa with #115e59 words, bold, 15px (14px on a
+phone), centred. An **Our mission** link follows it after a thin rule, and opens `/about#impact`. The strip scrolls away
+with the page (#5516). On a narrow phone the words wrap to two lines on the left and the link stays on the right. The
+footer has the same line and link on every page. Nothing goes above the logo.
 
 ## Browser tab and phone icons (the ring alone)
 Files: `favicon.ico` (16, 32, 48, 64), `communityone_logo.svg`, `communityone_logo_64.png`, and on a white square for
