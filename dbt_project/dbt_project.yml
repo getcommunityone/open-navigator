@@ -195,7 +195,8 @@ models:
       int_decision_cause: {+tags: [protected_after_drop]}
       int_decision_topic: {+tags: [protected_after_drop]}
       int_event_decision__jurisdiction: {+tags: [protected_after_drop]}
-      int_event_youtube__jurisdiction_resolved: {+tags: [protected_after_drop]}
+      # int_event_youtube__jurisdiction_resolved released on #5735 (owner, 2026-12-30): rebuilt by hosting.topic_nightly
+      # under its 10% row-count guard so new YouTube videos resolve before meeting_video_jurisdiction and Reels.
       int_events_channels_enriched: {+tags: [protected_after_drop]}
       int_events_channels_registry: {+tags: [protected_after_drop]}
       int_events_civicsearch__localview_xref: {+tags: [protected_after_drop]}
