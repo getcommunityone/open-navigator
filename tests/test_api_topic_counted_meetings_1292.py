@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+from decimal import Decimal
 from typing import Any
 
 import asyncpg
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from api.routes import topic_counted_meetings as tcm
@@ -85,6 +87,8 @@ ROW = {
     "meeting_date": dt.date(2026, 3, 2),
     "jurisdiction_name": "Testville",
     "state_code": "ZZ",
+    "excerpt": None,
+    "start_seconds": None,
 }
 
 
@@ -100,6 +104,8 @@ def test_total_and_rows_for_a_state(monkeypatch):
         "date": "2026-03-02",
         "jurisdiction_name": "Testville",
         "state_code": "ZZ",
+        "excerpt": None,
+        "start_seconds": None,
     }
     assert d["items"][1]["title"] is None
     count_call = next(c for c in conn.calls if c[0] == tcm.COUNT_SQL)
@@ -153,6 +159,36 @@ def test_an_unsafe_or_student_title_is_left_out_and_the_meeting_still_counts(mon
     d = _get(monkeypatch, _Conn(rows=rows, total=2)).json()
     assert [i["title"] for i in d["items"]] == [None, None]
     assert d["total"] == 2
+
+
+def test_each_meeting_brings_the_words_that_matched(monkeypatch):
+    # #5597: a list under a topic shows why each meeting is in it, for the nation too.
+    said = "rules for a <mark>data center</mark> on the north side"
+    items = _get(monkeypatch, _Conn(rows=[{**ROW, "excerpt": said, "start_seconds": Decimal("125.4")}], total=1)).json()["items"]
+    assert items[0]["excerpt"] == said and items[0]["start_seconds"] == 125.4
+    assert "event_title" not in items[0]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"title": "Honors Night 2026", "excerpt": "about the <mark>shelter</mark>"},
+        {"title": "Test council meeting", "excerpt": "that <mark>shelter</mark> is bullshit"},
+    ],
+)
+def test_the_words_of_a_student_event_or_unsafe_words_are_never_quoted(monkeypatch, row):
+    d = _get(monkeypatch, _Conn(rows=[{**ROW, **row, "start_seconds": Decimal(9)}], total=1)).json()
+    assert d["total"] == 1
+    assert d["items"][0]["excerpt"] is None and d["items"][0]["start_seconds"] is None
+
+
+def test_the_words_are_served_through_the_privacy_filter(monkeypatch):
+    said = "Next is Johnathan Pemberton of 4127 Elmwood Street about the <mark>shelter</mark>."
+    text = _get(monkeypatch, _Conn(rows=[{**ROW, "excerpt": said}], total=1)).json()["items"][0]["excerpt"]
+    assert "Pemberton" not in text and "4127" not in text and "<mark>shelter</mark>" in text
+    # A school board is known by its title as well as by its place, so a student's first name goes.
+    school = {**ROW, "title": "Board of Education Meeting", "excerpt": "Thank you to Ethan for his talk on the <mark>shelter</mark>."}
+    assert "Ethan" not in _get(monkeypatch, _Conn(rows=[school], total=1)).json()["items"][0]["excerpt"]
 
 
 def test_named_governments_narrow_the_count_and_the_list_alike(monkeypatch):

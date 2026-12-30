@@ -13,10 +13,11 @@ meeting, and ``topic_meeting_year`` aggregates it, so ``total`` here is that num
   so ``total`` is the sum of the ``meetings`` those rows carry: the number the map colours the county by.
 
 Each row is the meeting's place and date, newest first, with its title where ``topic_transcript_link`` holds one
-(``meeting_title_sql``, #5585). Nothing is estimated: a missing title is null. A title with unsafe words, or one naming a
-student event, is left out the same way: the meeting still counts, so the list keeps adding up. Until ``topic_meeting`` is published the
-route answers ``available: false`` and no rows, never a stand-in total. A count of meetings is a size, not a trend
-(CLAUDE.md, Trends Are Shares).
+(``meeting_title_sql``, #5585), and the verbatim passage that matched, from the same table (#5597), so a list can show why
+each meeting is in it. Nothing is estimated: a missing title or passage is null. A title with unsafe words, or one naming a
+student event, is left out with its passage, and so is a passage with unsafe words: the meeting still counts, so the list
+keeps adding up. Until ``topic_meeting`` is published the route answers ``available: false`` and no rows, never a stand-in
+total. A count of meetings is a size, not a trend (CLAUDE.md, Trends Are Shares).
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
-from api.content_safety import is_unsafe
+from api.content_safety import is_unsafe, is_unsafe_speech
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import get_db_pool
@@ -47,17 +48,21 @@ MAX_PLACE_IDS = 300
 # $1 topic id, $2 state or null. Only meetings with a state: the nation's count is the states' sum.
 _WHERE = "m.topic_id = $1 AND m.state_code IS NOT NULL AND ($2::text IS NULL OR m.state_code = $2::text)"
 COUNT_SQL = f"SELECT count(*)::int FROM topic_meeting m WHERE {_WHERE}"
+# The recording's one row for this topic: the passage that matched, and its second.
+_LINK = "FROM topic_transcript_link l WHERE l.topic_id = m.topic_id AND l.video_id = m.video_id LIMIT 1"
 # $3 limit, $4 offset.
 LIST_SQL = f"""
-    SELECT m.video_id, {meeting_title_sql("m.video_id")} AS title, m.meeting_date, m.jurisdiction_name, m.state_code
+    SELECT m.video_id, {meeting_title_sql("m.video_id")} AS title, m.meeting_date, m.jurisdiction_name, m.state_code,
+           (SELECT l.evidence_passage {_LINK}) AS excerpt, (SELECT l.start_seconds {_LINK}) AS start_seconds
     FROM topic_meeting m
     WHERE {_WHERE}
     ORDER BY m.meeting_date DESC, m.video_id
     LIMIT $3 OFFSET $4
 """
-# The same list without titles, for a serving copy without topic_transcript_link.
+# The same list without titles or passages, for a serving copy without topic_transcript_link.
 LIST_NO_TITLE_SQL = f"""
-    SELECT m.video_id, NULL::text AS title, m.meeting_date, m.jurisdiction_name, m.state_code
+    SELECT m.video_id, NULL::text AS title, m.meeting_date, m.jurisdiction_name, m.state_code,
+           NULL::text AS excerpt, NULL::numeric AS start_seconds
     FROM topic_meeting m
     WHERE {_WHERE}
     ORDER BY m.meeting_date DESC, m.video_id
@@ -87,6 +92,15 @@ PLACES_LIST_SQL = LIST_SQL.replace(_WHERE, f"{_WHERE} AND {_IN_PLACES.format(n=5
 PLACES_LIST_NO_TITLE_SQL = LIST_NO_TITLE_SQL.replace(_WHERE, f"{_WHERE} AND {_IN_PLACES.format(n=5)}")
 
 
+class CountedMeeting(ReadingMeeting):
+    excerpt: str | None = Field(
+        None, description="Verbatim passage that matched the topic, matched words wrapped in <mark>. Null when we hold none."
+    )
+    start_seconds: float | None = Field(None, description="Where the passage starts in the recording.")
+    # The privacy filter reads this to know a school board's meeting by its title. Never served.
+    event_title: str | None = Field(None, exclude=True)
+
+
 class CountedMeetingList(BaseModel):
     available: bool = Field(False, description="False until public.topic_meeting is published.")
     topic_id: int | None = None
@@ -96,7 +110,7 @@ class CountedMeetingList(BaseModel):
         description="Meetings in scope: caption-facts' meetings for the nation or the state, or the sum of the named "
         "governments' `recorded_places` meetings. Null when unavailable.",
     )
-    items: list[ReadingMeeting] = Field(default_factory=list)
+    items: list[CountedMeeting] = Field(default_factory=list)
 
 
 async def _rows(conn: Any, params: list[Any], names: list[str] | None) -> list[Any]:
@@ -111,10 +125,14 @@ async def _rows(conn: Any, params: list[Any], names: list[str] | None) -> list[A
         return list(await conn.fetch(no_title, *args))
 
 
-def _item(row: Any) -> ReadingMeeting:
-    item = to_item(row)
-    if is_unsafe(item.title) or is_student_event_title(item.title):
+def _item(row: Any) -> CountedMeeting:
+    title, excerpt, start = row["title"], row["excerpt"], row["start_seconds"]
+    item = CountedMeeting(**to_item(row).model_dump(), event_title=title)
+    if is_unsafe(title) or is_student_event_title(title):
         item.title = None
+    elif excerpt and not is_unsafe_speech(excerpt):
+        item.excerpt = excerpt
+        item.start_seconds = float(start) if start is not None else None
     return item
 
 

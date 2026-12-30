@@ -23,7 +23,6 @@ function draw(o: {
   place?: string
   county?: CountyGovernments | null
   decisions?: TopicDecision[]
-  passages?: Record<string, { text: string; start: number | null }>
   available?: boolean
   ready?: boolean
 }) {
@@ -32,7 +31,6 @@ function draw(o: {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (o.items) qc.setQueryData(['counted-meetings', topic.slug, state ?? '', scope], { pages: [{ available: o.available ?? true, topic_id: 1, state_code: state, total: o.total ?? null, items: o.items }], pageParams: [0] })
   if (o.decisions) qc.setQueryData(['map-decisions', 1, state], { topic_id: 1, total: 0, on_topic_total: 0, in_passing_total: 0, on_topic: o.decisions, in_passing: [decision({ event_decision_id: 'passing', title: 'Budget approved', relevance: 'in_passing' })] })
-  if (o.passages) qc.setQueryData(['map-passages', 1, state, scope], o.passages)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -77,11 +75,17 @@ describe('the meetings that mentioned the topic', () => {
   })
 
   it('shows the words that matched where we hold them, marked, and opens the meeting at that moment', () => {
-    const html = draw({ items: meetings(2), total: 2, panelCount: 2, passages: { vid00000000: { text: 'rules for a <mark>data center</mark> here ... ', start: 125.4 } } })
+    const [first, second] = meetings(2)
+    const html = draw({ items: [{ ...first, excerpt: 'rules for a <mark>data center</mark> here ... ', start_seconds: 125.4 }, second], total: 2, panelCount: 2 })
     expect(html).toMatch(/<mark[^>]*>data center<\/mark>/)
     expect(html).toContain('href="/meetings/video/vid00000000?t=125"')
     expect(plain(html)).toContain('here …”')
     expect(html).toContain('href="/meetings/video/vid00000001"')
+  })
+
+  it('shows them for the whole country too', () => {
+    const html = draw({ state: null, place: 'the United States', items: [{ ...meetings(1)[0], excerpt: 'a <mark>data center</mark> here' }], total: 1, panelCount: 1 })
+    expect(html).toMatch(/<mark[^>]*>data center<\/mark>/)
   })
 
   it('says a mention is not a decision', () => {

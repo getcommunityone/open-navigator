@@ -10604,6 +10604,32 @@ export interface components {
              */
             share?: number | null;
         };
+        /** CountedMeeting */
+        CountedMeeting: {
+            /**
+             * Date
+             * @description ISO date of the meeting, when on record.
+             */
+            date?: string | null;
+            /**
+             * Excerpt
+             * @description Verbatim passage that matched the topic, matched words wrapped in <mark>. Null when we hold none.
+             */
+            excerpt?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Start Seconds
+             * @description Where the passage starts in the recording.
+             */
+            start_seconds?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
         /** CountedMeetingList */
         CountedMeetingList: {
             /**
@@ -10613,7 +10639,7 @@ export interface components {
              */
             available: boolean;
             /** Items */
-            items?: components["schemas"]["ReadingMeeting"][];
+            items?: components["schemas"]["CountedMeeting"][];
             /** State Code */
             state_code?: string | null;
             /** Topic Id */

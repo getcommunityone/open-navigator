@@ -1,9 +1,9 @@
 import { useId, useMemo, type ReactNode } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { fetchCountedMeetings, fetchTopicDecisions, fetchTopicMeetings, fetchTopicPlaceMeetings, type CountedMeeting, type TopicDecision } from '../../api/topics'
+import { fetchCountedMeetings, fetchTopicDecisions, type CountedMeeting, type TopicDecision } from '../../api/topics'
 import { formatDateOnly } from '../../lib/dates'
-import { excerptAroundMark, highlightSnippet } from '../../lib/highlight'
+import { excerptAroundMark, hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { meetingPageHref } from '../../lib/meetingHref'
 import { readableCase } from '../../lib/readableCase'
 import { isDecidedOutcome } from '../../utils/decisionViews'
@@ -111,20 +111,6 @@ export default function MeetingsBehindMap({ topic, topicId, state, place, county
     staleTime: stale,
     retry: 1,
   })
-  // The words themselves, where the topic's own lists hold the passage. The count never comes from them.
-  const passages = useQuery({
-    queryKey: ['map-passages', topicId, state, scope],
-    queryFn: async () => {
-      const out: Record<string, { text: string; start: number | null }> = {}
-      if (ids) for (const m of (await fetchTopicPlaceMeetings(topicId!, state!, [...ids], 50)).items) if (m.snippet) out[m.meeting_id] = { text: m.snippet, start: m.start_seconds ?? null }
-      if (!ids) for (const m of (await fetchTopicMeetings(topicId!, { state: state!, limit: 60 })).items) if (m.excerpt && m.excerpt_source !== 'openpublica_summary') out[m.video_id] = { text: m.excerpt, start: m.start_seconds ?? null }
-      return out
-    },
-    enabled: ready && has && topicId != null && Boolean(state),
-    staleTime: stale,
-    retry: 1,
-  })
-
   const decided = useMemo(() => (ready && state ? decidedHere(decisions.data?.on_topic ?? [], county) : []), [ready, state, decisions.data, county])
   const mentioned = topic.mentioned ?? topic.subject
   const first = list.data?.pages[0]
@@ -180,20 +166,19 @@ export default function MeetingsBehindMap({ topic, topicId, state, place, county
           <p className="mt-1 text-[15px] text-slate-700">{none}</p>
         ) : (
           <>
-            <p className="m-0 mt-0.5 text-[13px] leading-snug text-slate-600">Newest first. The words came up at least once. That doesn’t mean anything was decided.</p>
+            <p className="m-0 mt-0.5 text-[13px] leading-snug text-slate-600">Newest recordings first. The words came up at least once. That doesn’t mean anything was decided.</p>
             <ul className={ROWS}>
               {rows.map((m) => {
-                const said = passages.data?.[m.video_id]
                 const title = readableCase(plainMeetingTitle(m.title))
                 return (
                   <Row
                     key={m.video_id}
-                    href={meetingPageHref({ videoId: m.video_id, startSeconds: said?.start })}
+                    href={meetingPageHref({ videoId: m.video_id, startSeconds: m.start_seconds })}
                     title={title || (m.jurisdiction_name ? `Meeting in ${m.jurisdiction_name}` : 'Meeting')}
                     where={townOf(m)}
                     date={m.date}
                   >
-                    {said ? <p className="m-0 mt-0.5 text-[14px] leading-snug text-slate-800">“{highlightSnippet(passage(said.text))}”</p> : null}
+                    {hasQuoteText(m.excerpt) ? <p className="m-0 mt-0.5 text-[14px] leading-snug text-slate-800">“{highlightSnippet(passage(m.excerpt))}”</p> : null}
                   </Row>
                 )
               })}
