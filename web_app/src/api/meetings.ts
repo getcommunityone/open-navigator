@@ -21,6 +21,8 @@ export interface LeadDecision {
   primary_theme?: string | null
   /** The topic of the short list that subject belongs to ("Housing and zoning", #5566); null when it belongs to none. */
   topic_label?: string | null
+  /** The one of the 18 themes that subject belongs to, by its slug (utils/meetingsPage.ts names it, #5596); null when none. */
+  theme?: string | null
   /** The second in the meeting's recording where the decision comes up; null when we don't hold it. */
   start_seconds?: number | null
 }
@@ -97,6 +99,14 @@ export interface MeetingListParams {
   decided?: boolean
   /** Only meetings where a No vote is on record for a decision, which the card leads with. */
   split?: boolean
+  /** The kind of public body that met (`body_type`, #2822). */
+  bodyType?: string
+  /** Only read meetings with at least one decision (#5596). With `theme`, that decision is on it and leads the card. */
+  hasDecisions?: boolean
+  /** Only meetings with a decision that has at least one No vote, which the card leads with. */
+  splitVote?: boolean
+  /** ISO date: only meetings held on that day or later. */
+  since?: string
   /** Free-text filter over meeting title / jurisdiction. */
   q?: string
   sort?: MeetingSort
@@ -125,6 +135,10 @@ export async function fetchMeetings(params: MeetingListParams = {}): Promise<Mee
       topic: params.topic || undefined,
       decided: params.decided || undefined,
       split: params.split || undefined,
+      body_type: params.bodyType,
+      has_decisions: params.hasDecisions || undefined,
+      split_vote: params.splitVote || undefined,
+      since: params.since,
       q: params.q,
       sort: params.sort,
       include_openpublica: params.includeOpenpublica || undefined,
@@ -172,8 +186,18 @@ export type NextMeetings = components['schemas']['NextMeetings']
 
 /** The next public meetings, soonest first: one place's, with the number its page shows, or a few across a state or the country. */
 export async function fetchNextMeetings(o: { limit: number; jurisdictionId?: string; stateCode?: string }): Promise<NextMeetings> {
-  const res = await api.get<NextMeetings>('/meetings/upcoming', {
+  const res = await api.get<NextMeetings>('/meetings/next', {
     params: { limit: o.limit, jurisdiction_id: o.jurisdictionId, state_code: o.stateCode },
   })
+  return res.data
+}
+
+/** One public meeting still to come, with its town (#5596): the fields a town's own page has, and which town it is. */
+export type PlacedMeeting = components['schemas']['PlacedMeeting']
+export type ComingMeetings = components['schemas']['ComingMeetings']
+
+/** Every public meeting from today on, soonest first: a state's, or the country's. `total` is counted as a town's page counts. */
+export async function fetchComingMeetings(o: { state?: string; limit: number; offset?: number }): Promise<ComingMeetings> {
+  const res = await api.get<ComingMeetings>('/meetings/upcoming', { params: { state: o.state, limit: o.limit, offset: o.offset } })
   return res.data
 }

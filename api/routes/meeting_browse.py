@@ -20,6 +20,11 @@ Filters are all query-time (no new dbt models):
                  that decision, so its label is always the topic asked for.
 - decided     -> meetings with a decision the card can lead with (#5566), and no others
 - split       -> the same, where a No vote on it is on record; the card leads with that decision
+- has_decisions -> /meetings' past meetings (#5596): the meetings `decided` keeps, so its total is Home's. With
+                 theme, that decision is on the theme, and the card leads with it. Each card's
+                 decision_count is the number the meeting's own page lists (`_add_held_counts`).
+- split_vote  -> `split` by the name /meetings gives it
+- since       -> meetings held on that day or later; a meeting with no date is left out
 - body_type   -> the governing body that held the meeting (#2822): joins the served
                  public.meeting_body_type view on video_id for every leg of the list
                  (meeting_browse, recent_transcribed_meeting, and Open Publica, whose
@@ -76,6 +81,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 from typing import Any, List, Literal, Optional
 
 import asyncpg
@@ -86,6 +92,7 @@ from pydantic import BaseModel
 
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
+from api.decision_themes import theme_of, wordings_for
 from api.decision_topics import DECISION_TOPICS, themes_for, topic_by_slug, topic_of
 from api.place_scope import clean_place_id, place_meeting_ids_sql
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
@@ -117,6 +124,8 @@ class LeadDecision(BaseModel):
     reason: str | None = None
     # The topic primary_theme belongs to, in plain words ("Housing and zoning", api/decision_topics.py); null when none.
     topic_label: str | None = None
+    # The one of the 18 themes (api/decision_themes.py) primary_theme belongs to, by the slug ?theme= takes; null when none.
+    theme: str | None = None
     # The second in the meeting's recording where the decision comes up (public.decision_clip); null when not known.
     start_seconds: int | None = None
 
@@ -296,6 +305,7 @@ def _build_filters(
     themes: Optional[List[str]] = None,
     decided: bool = False,
     split: bool = False,
+    since: Optional[date] = None,
 ) -> tuple[str, List[Any]]:
     """
     Build the WHERE predicate + ordered params over ``meeting_browse mb``.
@@ -384,6 +394,11 @@ def _build_filters(
             idx += 1
         clauses.append(f"EXISTS (SELECT 1 FROM event_decision x WHERE {one})")
 
+    if since:
+        clauses.append(f"{_MEETING_DATE_SORT} >= ${idx}::date")
+        params.append(since)
+        idx += 1
+
     where_sql = " AND ".join(clauses) if clauses else "TRUE"
     return where_sql, params
 
@@ -453,6 +468,7 @@ def _recent_union_sql(
     body_type: Optional[str] = None,
     jurisdiction_id: Optional[str] = None,
     include_place_legs: bool = True,
+    since: Optional[date] = None,
 ) -> tuple[str, str, List[Any]]:
     """
     (count_sql, list_sql, params) for sort=recent with no content filter: analyzed
@@ -683,6 +699,9 @@ def _recent_union_sql(
         {o_bt_join}
         WHERE {o_where}
     """
+    if since:
+        params.append(since)
+        union = f"SELECT * FROM ({union}) held WHERE held.meeting_date >= ${len(params)}::date"
     count_sql = f"SELECT COUNT(*) FROM ({union}) cards"
     n = len(params)
     if body_type:
@@ -754,12 +773,35 @@ async def _add_lead_decisions(conn: Any, cards: list[MeetingCard], themes: list[
             continue
         reason = "split_vote" if row["no"] else "both_sides" if row["against"] else None
         topic = topic_of(row["primary_theme"])
+        theme = theme_of(row["primary_theme"])
         card.lead_decision = LeadDecision(
             reason=reason,
             topic_label=topic.label if topic else None,
+            theme=theme.slug if theme else None,
             **{k: row[k] for k in (
                 "event_decision_id", "decision_headline", "decision_statement", "outcome", "primary_theme", "yes", "no")},
         )
+
+
+# The decisions the meeting's own page lists (api/routes/meetings.py). meeting_browse.decision_count is worked out earlier,
+# so it can be lower, or 0 for a meeting read since.
+_HELD_SQL = """
+    SELECT em.event_meeting_id, count(*)::int AS held
+    FROM event_meeting em
+    JOIN event_decision x ON x.c1_event_id = em.c1_event_id
+    WHERE em.event_meeting_id = ANY($1::int[])
+    GROUP BY em.event_meeting_id
+"""
+
+
+async def _add_held_counts(conn: Any, cards: list[MeetingCard]) -> None:
+    """Give each card the number of decisions its own page shows (#5596)."""
+    by_id = {c.meeting_id: c for c in cards if c.meeting_id is not None}
+    if not by_id:
+        return
+    for row in await conn.fetch(_HELD_SQL, list(by_id)):
+        card = by_id[row["event_meeting_id"]]
+        card.decision_count, card.has_decisions = row["held"], row["held"] > 0
 
 
 _MOMENTS_SQL = """
@@ -1126,6 +1168,16 @@ async def list_meetings(
     split: bool = Query(
         False, description="Keep only meetings where a No vote is on record for a decision; each card leads with it.",
     ),
+    has_decisions: bool = Query(
+        False, description="Keep only read meetings with at least one decision, each with one its card can lead with. With "
+                           "theme, that decision is on the theme.",
+    ),
+    split_vote: bool = Query(
+        False, description="Keep only meetings with a decision that has at least one No vote; each card leads with it (as split).",
+    ),
+    since: Optional[date] = Query(
+        None, description="ISO date — keep only meetings held on that day or later.",
+    ),
     question_id: Optional[str] = Query(
         None, description="Policy-question id — keep only meetings that "
                           "instantiate it (public.meeting_question_link).",
@@ -1184,6 +1236,10 @@ async def list_meetings(
     asked = topic_by_slug(topic) if topic and topic.strip() else None
     if topic and topic.strip() and asked is None:
         raise HTTPException(status_code=422, detail=f"topic must be one of {[t.slug for t in DECISION_TOPICS]}")
+    # One rule each (#5596): what /meetings asks for is what Home's `decided` and `split` ask for.
+    decided, split = decided or has_decisions, split or split_vote
+    # Under a theme, a meeting with decisions is one with a decision on that theme.
+    led_by_theme = (theme or "").strip() if has_decisions or split_vote else ""
 
     with tracer.start_as_current_span("meetings-list") as span:
         span.set_attribute("meetings.jurisdiction_id", place_id or "")
@@ -1197,6 +1253,8 @@ async def list_meetings(
         span.set_attribute("meetings.topic", asked.slug if asked else "")
         span.set_attribute("meetings.decided", decided)
         span.set_attribute("meetings.split", split)
+        span.set_attribute("meetings.has_decisions", has_decisions)
+        span.set_attribute("meetings.since", since.isoformat() if since else "")
         span.set_attribute("meetings.body_type", body_type or "")
         span.set_attribute("meetings.limit", limit)
         span.set_attribute("meetings.offset", offset)
@@ -1218,10 +1276,17 @@ async def list_meetings(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 with tracer.start_as_current_span("meetings-list.query") as qspan:
-                    if asked:
-                        themes = themes_for(asked.slug, [r["primary_theme"] for r in await conn.fetch(_THEMES_SQL)])
+                    if asked or led_by_theme:
+                        themes = [r["primary_theme"] for r in await conn.fetch(_THEMES_SQL)]
+                        if asked:
+                            themes = themes_for(asked.slug, themes)
+                        if led_by_theme:
+                            themes = wordings_for(led_by_theme, themes)
                     where_sql, params = _build_filters(
-                        topic_id, theme, question_id, state_code, city, q, body_type, place_id, themes, decided, split
+                        # The decision itself says its theme. meeting_topic_link is built later than the decisions are
+                        # read, so the newest meetings aren't in it yet, and they are the first the reader looks for.
+                        topic_id, None if led_by_theme else theme, question_id,
+                        state_code, city, q, body_type, place_id, themes, decided, split, since,
                     )
                     rows = None
                     # A place's own list first tries its two extra legs (#4605); a
@@ -1230,7 +1295,7 @@ async def list_meetings(
                     for place_legs in attempts if include_unanalyzed else []:
                         u_count, u_list, u_params = _recent_union_sql(
                             state_code, city, q, include_openpublica, body_type, place_id,
-                            include_place_legs=place_legs,
+                            include_place_legs=place_legs, since=since,
                         )
                         try:
                             total = int(await conn.fetchval(u_count, *u_params) or 0)
@@ -1286,6 +1351,13 @@ async def list_meetings(
         except Exception as e:  # noqa: BLE001 — an extra must never fail the list
             span.record_exception(e)
             logger.warning("Lead decisions not added to the meetings list: {!r}", e)
+        if has_decisions:
+            try:
+                async with pool.acquire() as conn:
+                    await _add_held_counts(conn, items)
+            except Exception as e:  # noqa: BLE001 — an extra must never fail the list
+                span.record_exception(e)
+                logger.warning("Decision counts not checked on the meetings list: {!r}", e)
         try:
             async with pool.acquire() as conn:
                 await _add_moments(conn, items)

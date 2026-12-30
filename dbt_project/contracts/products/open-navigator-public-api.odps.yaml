@@ -540,6 +540,21 @@ outputPorts:
   contractId: open-navigator-public-decision_clip_topic
   type: table
   description: 'One row per (decision clip, topic): the topics whose phrases the decision''s own text holds (int_decision_topic).'
+- name: meeting_roll_call_item
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_roll_call_item
+  type: table
+  description: 'One row per recorded vote we hold from the government''s own record: Legistar''s published votes, and a clerk''s meeting record.'
+- name: meeting_roll_call
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_roll_call
+  type: table
+  description: 'One row per recorded vote and official: how the record says they voted.'
+- name: meeting_roll_call_topic
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_roll_call_topic
+  type: table
+  description: 'One row per recorded vote and topic: the item''s title says one of the topic''s phrases.'
 - name: public_service_link
   version: 1.0.0
   contractId: open-navigator-public-public_service_link

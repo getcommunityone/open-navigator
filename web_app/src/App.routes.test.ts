@@ -29,7 +29,7 @@ const SERVED: string[] = [
   'jurisdiction-quality', 'jurisdiction-quality', 'jurisdiction/:jurisdictionId',
   'jurisdiction/:jurisdictionId/meetings/:eventMeetingId/compare', 'jurisdictions', 'lighthouse-report',
   'lighthouse-report', 'map', 'map-legacy/*', 'map-v2/*', 'map/place/:stateFips/:vintage/:metric',
-  'map/state/:stateFips/:vintage/:metric', 'map/us/:vintage/:metric', 'matrix', 'meeting-kinds', 'meetings',
+  'map/state/:stateFips/:vintage/:metric', 'map/us/:vintage/:metric', 'matrix', 'meeting-kinds', 'meetings', 'meetings',
   'meetings/:id', 'meetings/openpublica/:meetingId', 'meetings/video/:videoId', 'money', 'money-and-talk',
   'near-home', 'news', 'news-refresh', 'news/:newsStoryId', 'newsletter/confirm', 'nonprofits', 'obituaries',
   'obituaries/:slug', 'obituaries/open-data', 'obituaries/submit', 'opensource', 'ordinances/:ordinanceUid',

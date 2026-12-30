@@ -1,5 +1,8 @@
 """
-The next public meetings beside Home's feed (#5566): ``GET /api/meetings/upcoming``.
+The next public meetings beside Home's feed (#5566): ``GET /api/meetings/next``.
+
+It was at ``/api/meetings/upcoming`` until #5596, which gives that address to the whole list behind /meetings
+(``upcoming_meetings.py``).
 
 Reads ``public.upcoming_meeting``. With a ``jurisdiction_id`` it lists that place's next meetings through the same query
 as the town page (``town_upcoming_meetings.fetch_upcoming``), so ``total`` is the number the town page shows. Without
@@ -27,7 +30,7 @@ from api.content_safety import is_unsafe
 from api.place_scope import clean_place_id, place_by_id
 from api.privacy_redaction import redact_response
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.routes.town_upcoming_meetings import fetch_upcoming
+from api.routes.town_upcoming_meetings import CANCELED, fetch_upcoming
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 tracer = trace.get_tracer(__name__)
@@ -75,17 +78,16 @@ WITH_AGENDA_SQL = """
     LIMIT $2
 """
 
-# "Canceled", "CANCELLED", "Notice of Cancellation". A hearing about a cancellation fee is not canceled.
-_CANCELED = re.compile(r"\bcancel+ed\b|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
 # Not a public meeting of its own: a social event some members may attend, the opening of sealed bids, a day the offices
-# are closed, or a news item on the same calendar.
-_NOT_A_MEETING = re.compile(
-    r"\bquorum\b|\bbid openings?\b|\boffices? (?:are |will be )?(?:- )?closed\b|^\W*holiday\b|\b(?:news|press) release\b|\bbreakfast\b",
+# are closed, a news item on the same calendar, or an entry the calendar's own staff made to try it out.
+NOT_A_MEETING = re.compile(
+    r"\bquorum\b|\bbid openings?\b|\boffices? (?:are |will be )?(?:- )?closed\b|^\W*holiday\b|\b(?:news|press) release\b|\bbreakfast\b"
+    r"|\bdo not use\b",
     re.IGNORECASE,
 )
 _LABELS = re.compile(r"^(?:(?:meetn?i?ng )?name|meetn?i?ng|event)\s*,\s*", re.IGNORECASE)
 _WHEN = re.compile(
-    r"\s*[-–,]?\s*\b(?:on\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}([/.])\d{1,2}\1\d{2,4}"
+    r"\s*[-–,]?\s*\b(?:on\s+)?(?:\d{4}-\d{2}-\d{2}|\d{1,2}([/.-])\d{1,2}\1\d{2,4}"
     r"|(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2},? \d{4})"
     r"(?:\s+\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?)?",
     re.IGNORECASE,
@@ -116,11 +118,11 @@ def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
         if is_unsafe(r["title"], r["body_name"]):
             continue
         said = f"{r['title'] or ''} {r['body_name'] or ''}"
-        canceled = bool(_CANCELED.search(said))
+        canceled = bool(CANCELED.search(said))
         title = plain_title(r["title"], r["body_name"])
         home = place or r
         day = r["item_date"]
-        if _NOT_A_MEETING.search(said):
+        if NOT_A_MEETING.search(said):
             continue
         if place is None:
             if canceled or title is None or home["jurisdiction_id"] in places:
@@ -148,7 +150,7 @@ def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
     return out
 
 
-@router.get("/upcoming", response_model=NextMeetings)
+@router.get("/next", response_model=NextMeetings)
 async def next_meetings(
     limit: int = Query(3, ge=1, le=20),
     state_code: str | None = Query(None, description="Two-letter code or full name; ignored with jurisdiction_id."),
@@ -158,16 +160,16 @@ async def next_meetings(
     The next public meetings, soonest first.
 
     Examples:
-        GET /api/meetings/upcoming?limit=3
-        GET /api/meetings/upcoming?state_code=AL
-        GET /api/meetings/upcoming?jurisdiction_id=tuscaloosa_0177256
+        GET /api/meetings/next?limit=3
+        GET /api/meetings/next?state_code=AL
+        GET /api/meetings/next?jurisdiction_id=tuscaloosa_0177256
     """
     try:
         jid = clean_place_id(jurisdiction_id)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
     state = normalize_state_input(state_code) if state_code and state_code.strip() else None
-    with tracer.start_as_current_span("meetings-upcoming") as span:
+    with tracer.start_as_current_span("meetings-next") as span:
         span.set_attribute("meetings_upcoming.jurisdiction_id", jid or "")
         span.set_attribute("meetings_upcoming.state_code", state or "")
         total: int | None = None

@@ -313,3 +313,13 @@ def test_census_geoids_are_never_placed_on_trace_spans(monkeypatch) -> None:
     assert r.status_code == 200
     assert all("011250101001002" not in str(v) for _, v in recorded)
     assert ("reels.geo_scope", "block") in recorded
+
+
+@pytest.mark.parametrize("clip_start, start", [("30.250", 30.25), ("0.000", 0.0), (None, 12.5)])
+def test_a_clip_starts_where_the_table_says_or_at_the_window_before_it_does(monkeypatch, clip_start, start) -> None:
+    """#5591: the column and the code don't arrive at the same moment, so a table without it still plays."""
+    conn = _Conn([_row(clip_start_seconds=clip_start)], total=1)
+    assert _get(monkeypatch, conn).json()["items"][0]["start_seconds"] == start
+    sql = conn.calls[1][0]
+    # Read through the row's JSON: naming the column itself fails on a table that lacks it.
+    assert "to_jsonb(c) ->> 'clip_start_seconds'" in sql and "c.clip_start_seconds" not in sql

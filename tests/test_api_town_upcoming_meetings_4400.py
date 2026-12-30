@@ -144,6 +144,9 @@ def test_falls_back_to_topic_meetings_where_the_new_table_is_not_published(get) 
         ("CANCELED - City Council Meeting", True),
         ("Canceled - Board of Appeals Hearing - 12/24/2026", True),
         ("Planning Commission (Cancelled)", True),
+        # Two ways calendars write it that went unmarked (#5596).
+        ("CANCELED_Economic Development Board Meeting", True),
+        ("Village Council Regular Meeting Notice of Meeting Cancellation", True),
         ("Hearing on the cancellation fee schedule", False),
         ("Planning Commission Meeting", False),
     ],

@@ -4,6 +4,8 @@
 #5432: no clip is from a school meeting (a student may be on video), from a recording that shows students at an event
 or is not a meeting, shorter than 15 seconds, or without a YouTube video id. Playback stops 15 to 60 seconds after it
 starts and never past the window; no moment appears twice; each meeting's clips are numbered 1, 2, 3 with no gap.
+#5591: playback starts inside the window, never after the recording's last caption, and never more than 12 hours into a
+recording we hold no timed captions for.
 
 It repeats every exclusion the model applies, reading the meeting and its linked government afresh, with the word
 patterns from macros/decision_clip_minor_filters.sql.
@@ -39,6 +41,8 @@ left join {{ ref('event_meeting_jurisdiction') }} as mj
     on mj.event_meeting_id = c.event_meeting_id
 left join {{ ref('jurisdictions') }} as j
     on j.jurisdiction_id = mj.jurisdiction_id
+left join {{ ref('int_recording_last_caption') }} as lc
+    on lc.video_id = c.video_id
 where concat_ws(' ', c.jurisdiction_name, j.name, m.jurisdiction_name, c.body_name)
         ~* {{ decision_clip_school_name_pattern() }}
    or concat_ws(' ', m.jurisdiction_type, j.jurisdiction_type) ~* 'school'
@@ -55,7 +59,11 @@ where concat_ws(' ', c.jurisdiction_name, j.name, m.jurisdiction_name, c.body_na
         (select event_meeting_id from {{ ref('event_meeting_type') }} where meeting_type ilike '%school%')
    or c.window_end_seconds - c.window_start_seconds < 15
    or c.video_id !~ '^[A-Za-z0-9_-]{11}$'
-   or c.clip_end_seconds - c.window_start_seconds not between 15 and 60
+   or c.clip_start_seconds is null
+   or c.clip_start_seconds not between c.window_start_seconds and c.window_end_seconds
+   or c.clip_start_seconds > lc.last_caption_seconds
+   or (lc.video_id is null and c.clip_start_seconds > 12 * 3600)
+   or c.clip_end_seconds - c.clip_start_seconds not between 15 and 60
    or c.clip_end_seconds > c.window_end_seconds
    or c.clips_at_moment > 1
    or c.meeting_clip_number <> c.expected_number

@@ -38,7 +38,9 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
     "tract": "tract_geoid",
 }
 
+# ``clip_start_seconds`` came with #5591. Read through the row's JSON it is null, not an error, where the table was built before.
 _COLUMNS = """c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds, c.clip_end_seconds,
+    to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no,
     (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
@@ -149,6 +151,7 @@ class ReelClip(WithDecisionSentence):
     event_decision_id: str
     event_meeting_id: int
     video_id: str
+    #: Where the page starts playing: ``decision_clip.clip_start_seconds``, or the window's start before that column is there.
     start_seconds: float
     #: Where the page stops playing: at most 60 seconds after ``start_seconds``.
     end_seconds: float
@@ -199,7 +202,7 @@ def _clip(r) -> ReelClip:
         event_decision_id=r["event_decision_id"],
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
-        start_seconds=float(r["window_start_seconds"]),
+        start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         headline=r["headline"],
         decision_statement=r["decision_statement"],
