@@ -381,11 +381,13 @@ beside the account button at the top, opens the list ([#5500](https://github.com
 
 - **Maps opens on your state** once you have saved a town, from the top of the page, from home's Maps tile and from the
   shortcuts beside the feed. With no town saved it opens the United States.
+- **Picking a town at the top of the page** while a Local government map is open turns the map to that town's state.
 - **Changing the kind of map keeps the place.** The state and the county that are open stay open, both ways.
 - **Under a Local government map** is the list of what its colors count: "Meetings that mentioned data centers in
-  Alabama", newest first, ten at a time. Each opens our own page for the meeting. Where we hold the words that matched,
-  the list shows them. The number in the heading is the "mentioned it" figure beside the map. When the two differ, the
-  heading has no number.
+  Alabama", newest recordings first, ten at a time. Each opens our own page for the meeting. Where we hold the words that
+  matched, the list shows them, for the whole country too. The number in the heading is the "mentioned it" figure beside
+  the map. When the two differ, the heading has no number. Some governments post old recordings years later. When the
+  recording's own title gives an earlier day, the list shows that day, so an old meeting can sit among new ones.
 - **Decided** comes first when something was decided on the topic itself: up to three, each with its result. An update,
   a discussion or a delay is not listed there, and a meeting that only mentioned the topic never is.
 - **Open a county** by pressing it, from the **County** picker, or from the list of places in order. It is outlined, and
