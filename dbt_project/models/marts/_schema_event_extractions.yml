@@ -75,7 +75,7 @@ models:
     description: "Meeting identifier the AI wrote in the analysis (meeting.meeting_id), a free-form string that may end in the meeting date as YYYY-MM-DD."
     data_type: text
   - name: body_name
-    description: "Name of the meeting body as the AI read it from the recording (meeting.body_name), for example a city council or planning commission."
+    description: "Name of the meeting body as the AI read it from the recording (meeting.body_name), for example a city council or planning commission. Null when it names Tuscaloosa and neither the meeting's place nor its city does: a leftover demo label (#5549)."
     data_type: text
   - name: meeting_date
     description: "Meeting date as text YYYY-MM-DD. The AI's meeting.meeting_date when it is a valid date in 1990-2035, else a date at the end of meeting_id, else null (coerce_plausible_meeting_date macro)."

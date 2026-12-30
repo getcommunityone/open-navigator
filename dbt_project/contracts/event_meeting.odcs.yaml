@@ -86,7 +86,7 @@ schema:
     name: body_name
     logicalType: string
     physicalType: text
-    description: Name of the meeting body as the AI read it from the recording (meeting.body_name), for example a city council or planning commission.
+    description: 'Name of the meeting body as the AI read it from the recording (meeting.body_name), for example a city council or planning commission. Null when it names Tuscaloosa and neither the meeting''s place nor its city does: a leftover demo label (#5549).'
   - id: meeting_date
     name: meeting_date
     logicalType: string

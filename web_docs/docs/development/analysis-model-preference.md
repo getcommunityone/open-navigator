@@ -41,6 +41,10 @@ To change the order, edit the seed and rebuild the event marts.
 - **`event_meeting` refreshes its summary** (post_hook `refresh_meeting_to_best_model`) when the preferred
   analysis comes from a better-ranked model than the one the row was built from. The meeting keeps its id and
   `extracted_at`.
+- **A leftover demo label is cleared from `event_meeting.body_name`** (post_hook `clear_demo_body_name`, last,
+  [#5549](https://github.com/getcommunityone/open-navigator/issues/5549)). When `body_name` names Tuscaloosa and neither
+  the meeting's place nor its city does, it becomes null. The table is append-only, so the rule runs on the stored rows.
+  Other bodies keep their names. `assert_event_meeting_jurisdiction_not_tuscaloosa_demo` fails when one is left.
 
 ## Analysis ID sequence guard (#4841)
 
