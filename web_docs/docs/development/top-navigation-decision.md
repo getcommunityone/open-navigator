@@ -24,6 +24,12 @@ The owner compared the header with the mockups and asked for what they show and 
   how many are kept, and **Mission**. The town can also be changed in the follow card on Home.
 - **Donate** is at the bottom of the About page, which **Our mission** opens, and in the footer.
 - **One town at a time** is My Town, so the tab never says My Towns. The feed and Reels still play every place a reader follows.
+- **My Town opens** the town a reader has selected, else their account's, else the only town they follow (`readerPlace` in
+  `web_app/src/utils/myTowns.ts`). A whole state saved as a place hides none of them. A reader who follows two or more towns and has
+  selected none picks one on `/your-town`. Home, Reels and the account menu use the same answer.
+- **One width**: the header, Home, a town's page and the footer are 1240 px with 24 px at the sides, so they start at one edge. The
+  header is one row from 1080 px, now that the town button is gone (it was 1360 px).
+- **The footer** is a row of the main sections with the social links at its right, a quieter row of the rest, then the small print.
 - **Home's side column has one follow card**: the town, the topics followed, then topics to follow. **Explore** is under it.
 - **A town's front page** has the news at the top of its side column and a **News** tab, when we hold a story. **Laws and bills** is
   under the latest decisions: the town's three newest laws and the state's three newest bills.
