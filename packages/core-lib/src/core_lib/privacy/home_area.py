@@ -54,9 +54,12 @@ _NUMBERS = r"(?:\d+[A-Za-z]?(?:\s*,\s*\d+[A-Za-z]?)*(?:\s+1/|\s*[-–/]\s*|\s*,?
 _LEADS = "".join(rf"|(?<=\b{w} )" for w in ("at", "for", "of", "on", "from", "and", "to", "between", "property", "properties"))
 _LEAD_NUMBERS = re.compile(rf"(?:(?:^|(?<=: ){_LEADS})({_NUMBERS})|(?<=\bat )(\d+[A-Za-z]?\s+))$", re.IGNORECASE)
 _RUN = re.compile(rf"{_M}(?:\s*(?:,\s*(?:and\b|or\b|&)?|\band\b|\bor\b|&|/|;\s*(?:and\b)?)\s*(?:{_NUMBERS})?{_M})*")
-#: What can be left of the address after a mask: a unit, or the street's compass word.
+#: What can be left of the address after a mask: a unit, the rest of a street that is a number ("… 7800 South", "Highway 25"),
+#: or the street's compass word.
 _REST = re.compile(
     r"(?:,?\s*(?:(?i:unit|apt|apartment|suite|ste)\b\.?\s*#?(?:[A-Z]?\d[\w-]*|[A-Z])\b|#\s?\w+))"
+    r"|\s+\d{1,5}\s+(?:North|South|East|West|[NSEW])\b(?:\.(?=\s+[a-z(]|,))?"
+    r"|\s+\d{1,5}(?=$|\s*[;:()]|[.,](?!\d))"
     r"|\s+(?:North|South|East|West)(?:east|west)?\b(?!\s+(?:Side|End|Park|Street|Avenue|Road|District))"
     r"|\s+(?:NE|NW|SE|SW|[NSEW])\b(?:\.(?=\s+[a-z(]|,))?"
 )

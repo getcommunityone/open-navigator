@@ -403,7 +403,7 @@ CIVIC_SERVING = frozenset(
         "data_center_hearing_verified",
         # question dashboard: place label, company named, nearby tracked site (#508), ~0.5 MB (#528)
         "decision_place_label",
-        "event_decision_home",  # the area said in place of a home's address (#5560); under 1,000 small rows
+        "event_decision_home",  # the area said in place of a home's address (#5560); about 1,300 small rows
         "decision_company_mention",
         "decision_nearby_data_center_site",
         # data center companies (MDM satellite) and projects with their companies,

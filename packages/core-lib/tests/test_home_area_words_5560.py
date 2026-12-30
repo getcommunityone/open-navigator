@@ -204,6 +204,22 @@ def test_the_filter_and_the_words_together_leave_no_part_of_the_address() -> Non
     assert said == f"Council approves a fence at a home in {AREA}, despite an objection."
 
 
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (f"Fence at {M} 7800 South approved", f"Fence at a home in {AREA} approved"),
+        (f"The parcel at {M} 53 E. was rezoned", f"The parcel in {AREA} was rezoned"),
+        (f"Annexation of the lot at {M} 25.", f"Annexation of the lot in {AREA}."),
+        (f"The lot at {M} 81 (Example Road) was annexed", f"The lot in {AREA} (Example Road) was annexed"),
+        # a number that is not the street's stays
+        (f"Demolition at {M} 30 days after notice", f"Demolition at a home in {AREA} 30 days after notice"),
+        (f"Fence at {M} 5.5 feet high", f"Fence at a home in {AREA} 5.5 feet high"),
+    ],
+)
+def test_the_rest_of_a_numbered_street_goes_with_the_address(text: str, said: str) -> None:
+    assert address_in_words(text, IN_AREA) == said
+
+
 def test_a_dollar_amount_is_not_a_house_number() -> None:
     redact = default_redactor().redact
     assert redact("Council approves $1,500 Example Oak Street repairs.") == "Council approves $1,500 Example Oak Street repairs."
