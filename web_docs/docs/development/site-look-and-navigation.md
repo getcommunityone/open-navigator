@@ -478,3 +478,15 @@ From the release review of v1.0.0-rc.1:
   scrollbar. The edge where more is hidden fades
   (`hooks/useScrollEdges.ts` sets `data-more-left` / `data-more-right`; the rule is in `index.css`), and the fade goes
   when the reader reaches that end. Nothing is added, so the phone home layout keeps its height.
+
+## Decision (30 Dec 2026, #5679): a playing recording moves out of the way when you scroll
+
+On a meeting's or a decision's page, **Watch** opened the recording in the middle of the screen, and it stayed there while
+the page scrolled behind it. The owner: "this scrolling is awkward and bad".
+
+- It still opens large. Once the page scrolls more than 60 px it moves to the bottom-left corner (the bottom edge on a
+  phone) and keeps playing from the same second.
+- It is on the left because the Back button is at the bottom right.
+- **Make the video bigger**, in its bar, makes it large again. Close works at both sizes.
+- Code: `lib/recordingPopup.ts` (`scrolledAway`, `popupPlace`) and `components/MeetingVideoContext.tsx`. Only class names
+  change when it moves: moving the player in the page would restart the video.
