@@ -13,7 +13,6 @@ serialize to the client as real objects/arrays instead of double-encoded strings
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from datetime import date, timedelta
 from typing import Any, List, Optional
@@ -636,10 +635,12 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
             school = is_school_board(
                 place, data.get("meeting_name"), data.get("headline"), jurisdiction_type=data.get("jurisdiction_type")
             )
-            detail = await redact_response(DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS)
-            # The speaker ids, and what the site's filter left of a resident the ids name (#5610).
-            return await asyncio.to_thread(
-                hide_residents, detail, place=place, school_board=school, officials=officials_for(data["state_code"], place)
+            # Last, the speaker ids and what the filter left of a resident they name (#5610).
+            return await redact_response(
+                DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS,
+                then=lambda detail: hide_residents(
+                    detail, place=place, school_board=school, officials=officials_for(data["state_code"], place)
+                ),
             )
 
         except HTTPException:
