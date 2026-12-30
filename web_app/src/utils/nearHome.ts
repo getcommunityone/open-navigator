@@ -64,6 +64,11 @@ export function distanceLabel(miles: number | null | undefined, scope: NearHome[
   return `${miles.toFixed(1)} ${miles === 1 ? 'mile' : 'miles'} ${middle ? 'from the middle' : 'away'}`
 }
 
+/** How far away an item is. A decision about a private home is known only by its area, so it has no distance (#5560). */
+export function whereLabel(item: NearItem, scope: NearHome['scope'] = 'mile'): string | null {
+  return item.location_is_approximate ? 'Approximate location' : distanceLabel(item.distance_miles, scope)
+}
+
 /** Directions to a listing's own street address. The reader's location is never in the link. */
 export function directionsUrl(item: NearItem): string | null {
   if (item.kind === 'decision' || item.kind === 'data_center' || !item.detail || !/\d/.test(item.detail)) return null

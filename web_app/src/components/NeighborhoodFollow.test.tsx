@@ -17,7 +17,7 @@ const near: NearHome = {
   matched: true, scope: 'neighborhood', radius_miles: 3.4, block_group_geoid: GEOID,
   governing: { jurisdiction_id: 'testville_1', name: 'Testville', geoid: '9900100' }, county: null,
   counts: { food: 1, jobs: 0 },
-  items: [{ kind: 'food', id: 'f1', name: 'Test Pantry', detail: null, phone: null, day: null, distance_miles: 0.4, source_url: null }],
+  items: [{ kind: 'food', id: 'f1', name: 'Test Pantry', detail: null, phone: null, day: null, distance_miles: 0.4, location_is_approximate: false, source_url: null }],
   unavailable: [], left_out: 'We measure from the middle.',
 }
 const html = (el: JSX.Element, saved?: Neighborhood) => {

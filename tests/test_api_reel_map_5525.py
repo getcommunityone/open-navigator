@@ -31,7 +31,8 @@ def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
         "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "body_name": "City Council",
         "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_2500000", "outcome": "Approved", "vote_yes": 5,
         "vote_no": 0, "decision_statement": None, "primary_theme": "Transportation and Mobility", "competing_views": None,
-        "speaker_ids": None, "place_label": None, "latitude": None, "longitude": None, **TOWN, **over,
+        "speaker_ids": None, "place_label": None, "latitude": None, "longitude": None,
+        "location_is_approximate": False, **TOWN, **over,
     }  # fmt: skip
 
 
@@ -119,7 +120,7 @@ def test_a_meeting_serves_its_moments_with_theme_and_place(monkeypatch) -> None:
     assert (body["meeting"]["latitude"], body["meeting"]["longitude"]) == (42.578, -71.084)
     first, second = body["moments"]
     assert (first["theme"], first["start_seconds"]) == ("Transportation and Mobility", 12.5)
-    assert first["place"] == {"label": "1 Test St, Testville, MA", "latitude": 42.58, "longitude": -71.09}
+    assert first["place"] == {"label": "1 Test St, Testville, MA", "latitude": 42.58, "longitude": -71.09, "location_is_approximate": False}
     assert (second["theme"], second["place"], second["officials"]) == (None, None, [])
     assert body["town_meetings"] == [{"event_meeting_id": 7, "meeting_date": "2026-12-01", "body_name": "City Council", "moments": 2}]
     assert all(SAFE in sql for sql, _ in conn.calls if "decision_clip c" in sql)

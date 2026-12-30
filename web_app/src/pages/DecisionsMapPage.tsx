@@ -8,6 +8,7 @@ import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { STATE_CODES } from '../lib/usStates'
+import { approximateLine, pinSpots } from '../utils/decisionPins'
 import 'leaflet/dist/leaflet.css'
 
 /**
@@ -36,6 +37,9 @@ interface DecisionPin {
   event_date: string | null
   normalized_address: string | null
   is_primary: boolean | null
+  /** A private home: the point is the middle of its Census block group, named in `area_name` (#5560). */
+  location_is_approximate?: boolean
+  area_name?: string | null
 }
 
 /**
@@ -58,10 +62,65 @@ const THEME_COLORS: Record<string, string> = {
   Transportation: '#dc2626',
 }
 const FALLBACK_COLOR = '#475569'
+/** A dot that holds decisions on more than one theme. */
+const MIXED_COLOR = '#0f172a'
 
 function themeColor(theme: string | null): string {
   if (!theme) return FALLBACK_COLOR
   return THEME_COLORS[theme] ?? FALLBACK_COLOR
+}
+
+/** One theme's colour, or the "more than one theme" colour for a dot that holds several. */
+function spotColor(pins: readonly DecisionPin[]): string {
+  return pins.some((p) => p.primary_theme !== pins[0].primary_theme) ? MIXED_COLOR : themeColor(pins[0].primary_theme)
+}
+
+const isApproximate = (pins: readonly DecisionPin[]): boolean => pins.every((p) => p.location_is_approximate)
+
+/** One decision in a dot's popup. */
+function DecisionDetails({ p }: { p: DecisionPin }) {
+  const meetingsHref = decisionMeetingsHref(p.geoid)
+  const place = approximateLine(p) ?? p.normalized_address
+  return (
+    <div className="py-2 first:pt-0 last:pb-0">
+      <h4 className="font-bold text-gray-900">{p.headline || 'Untitled decision'}</h4>
+      {p.primary_theme && (
+        <p className="mt-2 text-sm text-gray-700">
+          <strong>Theme:</strong> {p.primary_theme}
+        </p>
+      )}
+      {p.outcome && (
+        <p className="text-sm text-gray-700">
+          <strong>Outcome:</strong> {p.outcome}
+        </p>
+      )}
+      {p.vote_tally && (
+        <p className="text-sm text-gray-700">
+          <strong>Vote:</strong> {p.vote_tally}
+        </p>
+      )}
+      {p.jurisdiction_name && (
+        <p className="text-sm text-gray-700">
+          <strong>Jurisdiction:</strong> {p.jurisdiction_name}
+          {p.state_code ? `, ${expandStateName(p.state_code)}` : ''}
+        </p>
+      )}
+      {p.event_date && (
+        <p className="text-sm text-gray-700">
+          <strong>Date:</strong> {p.event_date}
+        </p>
+      )}
+      {place && <p className="mt-1 text-xs text-gray-600">{place}</p>}
+      {meetingsHref && (
+        <Link
+          to={meetingsHref}
+          className="mt-2.5 block rounded-md bg-teal-600 px-3 py-2 text-center text-sm font-semibold text-white no-underline hover:bg-teal-700"
+        >
+          Open meetings →
+        </Link>
+      )}
+    </div>
+  )
 }
 
 /** Center of the contiguous US, matching the Heatmap reference. */
@@ -120,6 +179,8 @@ export default function DecisionsMapPage() {
       ),
     [pins],
   )
+
+  const spots = useMemo(() => pinSpots(geocoded), [geocoded])
 
   // Theme legend: the canonical themes that actually appear in the data, so the
   // legend stays relevant as the geocode backfill grows.
@@ -211,12 +272,25 @@ export default function DecisionsMapPage() {
         legend={
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             <span>Larger dots mark primary decisions.</span>
+            {spots.some((s) => s.pins.length > 1) && <span>The largest dots hold several decisions. Select one to read them all.</span>}
+            {spots.some((s) => isApproximate(s.pins)) && (
+              <span className="flex items-center gap-2">
+                <i className="h-3 w-3 rounded-full border border-dashed border-slate-700" />
+                Approximate location of a private home: the middle of its neighborhood
+              </span>
+            )}
             {[...presentThemes, ...(geocoded.some((p) => !p.primary_theme) ? [null] : [])].map((theme) => (
               <span key={theme ?? 'no-theme'} className="flex items-center gap-2">
                 <i className="h-3 w-3 rounded-full" style={{ backgroundColor: themeColor(theme) }} />
                 {theme ?? 'No theme recorded'}
               </span>
             ))}
+            {spots.some((s) => spotColor(s.pins) === MIXED_COLOR) && (
+              <span className="flex items-center gap-2">
+                <i className="h-3 w-3 rounded-full" style={{ backgroundColor: MIXED_COLOR }} />
+                More than one theme
+              </span>
+            )}
           </div>
         }
       >
@@ -232,65 +306,33 @@ export default function DecisionsMapPage() {
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            {geocoded.map((p, idx) => {
-              const meetingsHref = decisionMeetingsHref(p.geoid)
+            {spots.map(({ key, latitude, longitude, pins: here }) => {
+              const approximate = isApproximate(here)
+              const color = spotColor(here)
               return (
-              <CircleMarker
-                key={`${p.event_decision_id}-${p.geoid ?? ''}-${p.latitude}-${p.longitude}-${idx}`}
-                center={[p.latitude, p.longitude]}
-                radius={p.is_primary ? 9 : 7}
-                pathOptions={{
-                  fillColor: themeColor(p.primary_theme),
-                  fillOpacity: 0.75,
-                  color: themeColor(p.primary_theme),
-                  weight: 2,
-                }}
-              >
-                <Popup {...DECISION_POPUP_OPTIONS}>
-                  <div className="min-w-[260px] p-1">
-                    <h4 className="font-bold text-gray-900">
-                      {p.headline || 'Untitled decision'}
-                    </h4>
-                    {p.primary_theme && (
-                      <p className="mt-2 text-sm text-gray-700">
-                        <strong>Theme:</strong> {p.primary_theme}
-                      </p>
-                    )}
-                    {p.outcome && (
-                      <p className="text-sm text-gray-700">
-                        <strong>Outcome:</strong> {p.outcome}
-                      </p>
-                    )}
-                    {p.vote_tally && (
-                      <p className="text-sm text-gray-700">
-                        <strong>Vote:</strong> {p.vote_tally}
-                      </p>
-                    )}
-                    {p.jurisdiction_name && (
-                      <p className="text-sm text-gray-700">
-                        <strong>Jurisdiction:</strong> {p.jurisdiction_name}
-                        {p.state_code ? `, ${expandStateName(p.state_code)}` : ''}
-                      </p>
-                    )}
-                    {p.event_date && (
-                      <p className="text-sm text-gray-700">
-                        <strong>Date:</strong> {p.event_date}
-                      </p>
-                    )}
-                    {p.normalized_address && (
-                      <p className="mt-1 text-xs text-gray-500">{p.normalized_address}</p>
-                    )}
-                    {meetingsHref && (
-                      <Link
-                        to={meetingsHref}
-                        className="mt-2.5 block rounded-md bg-teal-600 px-3 py-2 text-center text-sm font-semibold text-white no-underline hover:bg-teal-700"
-                      >
-                        Open meetings →
-                      </Link>
-                    )}
-                  </div>
-                </Popup>
-              </CircleMarker>
+                <CircleMarker
+                  key={key}
+                  center={[latitude, longitude]}
+                  radius={here.length > 1 ? 12 : here[0].is_primary ? 9 : 7}
+                  pathOptions={{
+                    fillColor: color,
+                    fillOpacity: approximate ? 0.35 : 0.75,
+                    color,
+                    weight: 2,
+                    dashArray: approximate ? '4 4' : undefined,
+                  }}
+                >
+                  <Popup {...DECISION_POPUP_OPTIONS} maxHeight={320}>
+                    <div className="min-w-[260px] divide-y divide-gray-200 p-1">
+                      {here.length > 1 && (
+                        <p className="pb-2 text-sm font-semibold text-gray-700">{here.length.toLocaleString()} decisions at this point</p>
+                      )}
+                      {here.map((p, i) => (
+                        <DecisionDetails key={`${p.event_decision_id}-${p.place_id ?? ''}-${i}`} p={p} />
+                      ))}
+                    </div>
+                  </Popup>
+                </CircleMarker>
               )
             })}
           </MapContainer>

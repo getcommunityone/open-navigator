@@ -30,6 +30,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe
+from api.home_places import fetch_places
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.reel_map_rules import in_town, may_show
 from api.reel_officials import officials_in_meeting
@@ -46,6 +47,7 @@ TOWN_MEETINGS_LIMIT = 300
 _MEETING_SQL = f"""
     SELECT {_COLUMNS}, d.competing_views::text AS competing_views,
            s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
+           p.location_is_approximate AS location_is_approximate,
            j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
     FROM decision_clip c
     LEFT JOIN LATERAL (
@@ -96,6 +98,8 @@ class MomentPlace(BaseModel):
     #: Null when the address has no coordinates in the town: it is listed, not drawn.
     latitude: float | None = None
     longitude: float | None = None
+    #: A private home's point is the middle of its Census block group (#5560).
+    location_is_approximate: bool = False
 
 
 class MapOfficial(BaseModel):
@@ -192,6 +196,7 @@ def _place(row: Any) -> MomentPlace | None:
         label=row["place_label"],
         latitude=float(lat) if both else None,
         longitude=float(lon) if both else None,
+        location_is_approximate=bool(row["location_is_approximate"]),
     )
 
 
@@ -256,7 +261,7 @@ async def reels_meeting(
             async with pool.acquire() as conn:
                 rows = [
                     r
-                    for r in await conn.fetch(_MEETING_SQL, event_meeting_id)
+                    for r in await fetch_places(conn, _MEETING_SQL, event_meeting_id)
                     if _is_safe(r)
                 ]
                 if not rows:

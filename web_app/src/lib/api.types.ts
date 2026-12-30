@@ -2702,6 +2702,9 @@ export interface paths {
          *     (decision, geocoded place); primary places are ordered first. All filters
          *     are optional, supporting nation -> state -> viewport drill-down.
          *
+         *     A private home's pin is the middle of its Census block group, and says so
+         *     (``location_is_approximate``, #5560). Several homes can share that point.
+         *
          *     Example::
          *
          *         GET /api/decision/map?state=AL&theme=Housing&limit=2000
@@ -11941,6 +11944,8 @@ export interface components {
          * @description A single geocoded civic-decision pin for the map.
          */
         DecisionMapPin: {
+            /** Area Name */
+            area_name?: string | null;
             /** Decision Id */
             decision_id?: string | null;
             /** Event Date */
@@ -11960,6 +11965,11 @@ export interface components {
             jurisdiction_name?: string | null;
             /** Latitude */
             latitude: number;
+            /**
+             * Location Is Approximate
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Longitude */
             longitude: number;
             /** Normalized Address */
@@ -16700,6 +16710,11 @@ export interface components {
             label: string;
             /** Latitude */
             latitude?: number | null;
+            /**
+             * Location Is Approximate
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Longitude */
             longitude?: number | null;
         };
@@ -16968,7 +16983,7 @@ export interface components {
             detail?: string | null;
             /**
              * Distance Miles
-             * @description Straight line, rounded to a tenth. Null in a ZIP answer.
+             * @description Straight line, rounded to a tenth. Null in a ZIP answer, and when the location is approximate.
              */
             distance_miles?: number | null;
             /** Id */
@@ -16978,6 +16993,12 @@ export interface components {
              * @enum {string}
              */
             kind: "decision" | "data_center" | "health" | "food" | "shelter" | "jobs";
+            /**
+             * Location Is Approximate
+             * @description A decision about a private home, placed at the middle of its Census block group.
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Name */
             name: string;
             /** Phone */

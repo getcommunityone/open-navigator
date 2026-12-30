@@ -5,8 +5,11 @@ history. We never ask for a street address (owner, #4340), and a body that holds
 names the block group and the government a point is in. The point is used for this one answer: never stored, logged, put
 on a span or cached (AGENTS.md, "Our users' data").
 
-Only a record with a real point of its own is measured. A data center site placed at its town, a decision about a whole
-road or a whole town, and a meeting (which has no point at all) are left out, and ``left_out`` says so. A shelter that
+Only a record with a real point of its own is measured, with one exception: a decision about a private home. We never say
+where that home is, so it stands at the middle of its Census block group (#5560). It is listed when that middle is within the
+mile, marked ``location_is_approximate``, and with no distance, because the home itself can be nearer or farther. A data
+center site placed at its town, a decision about a whole road or a whole town, and a meeting (which has no point at all) are
+left out, and ``left_out`` says so. A shelter that
 keeps its location private is never returned. A ZIP code is an area with no point, so a ZIP answer lists what has that
 ZIP in its address and gives no distance.
 """
@@ -25,6 +28,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from api.home_places import fetch_places
 from api.privacy_redaction import ensure_officials, redact_headline
 from api.routes.governing_body import (
     LAYERS,
@@ -78,7 +82,12 @@ class NearItem(BaseModel):
     detail: str | None = Field(None, description="The listing's own street address, or a decision's government and outcome.")
     phone: str | None = None
     day: str | None = Field(None, description="A decision's meeting date, YYYY-MM-DD.")
-    distance_miles: float | None = Field(None, description="Straight line, rounded to a tenth. Null in a ZIP answer.")
+    distance_miles: float | None = Field(
+        None, description="Straight line, rounded to a tenth. Null in a ZIP answer, and when the location is approximate."
+    )
+    location_is_approximate: bool = Field(
+        False, description="A decision about a private home, placed at the middle of its Census block group."
+    )
     source_url: str | None = None
 
 
@@ -98,8 +107,9 @@ class NearHome(BaseModel):
 
 
 LEFT_OUT_MILE = (
-    "Only records with an exact location are here. Meetings have none, and most data center sites are known only by "
-    "town, so they are left out. Shelters that keep their location private are never shown."
+    "Records with an exact location are here. A decision about a private home is placed at the middle of its Census area, "
+    "never at the home. Meetings have no location, and most data center sites are known only by town, so they are left out. "
+    "Shelters that keep their location private are never shown."
 )
 LEFT_OUT_NEIGHBORHOOD = (
     "We measure from the middle of your neighborhood, because we don't keep your location. " + LEFT_OUT_MILE
@@ -149,7 +159,8 @@ _MILE_ONLY: dict[Kind, str] = {
         "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, d.decision_statement, "
         "nullif(concat_ws(' · ', nullif(d.jurisdiction_name, ''), nullif(d.outcome, '')), '') AS detail, NULL::text AS phone, "
         "CASE WHEN m.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left(m.meeting_date, 10) END AS day, "
-        "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, {dist} AS miles "
+        "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, "
+        "h.location_is_approximate AS location_is_approximate, {dist} AS miles "
         "FROM event_place_geocoded h "
         "JOIN event_decision_place p ON p.place_id = h.place_id "
         # A place slug repeats across meetings: the place must be from the decision's own meeting (#5459).
@@ -157,7 +168,8 @@ _MILE_ONLY: dict[Kind, str] = {
         "LEFT JOIN event_meeting m ON m.c1_event_id = d.c1_event_id "
         "WHERE {where} AND nullif(d.headline, '') IS NOT NULL "
         "AND h.place_type IN ('street_address', 'facility', 'park', 'campus', 'intersection') "
-        "ORDER BY d.event_decision_id, miles"
+        # a public place of its own comes before a home's area
+        "ORDER BY d.event_decision_id, location_is_approximate, miles"
     ),
     "data_center": (
         "SELECT h.data_center_site_id AS id, h.site_name AS name, "
@@ -218,7 +230,7 @@ async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple
     async with pool.acquire() as conn:
         for kind in kinds:
             try:
-                rows = await conn.fetch(sql_of(kind), *args)
+                rows = await fetch_places(conn, sql_of(kind), *args)
             except (asyncpg.PostgresError, OSError) as e:
                 # The error text could quote a value, so only its type is logged.
                 logger.warning("near home: {} could not be read ({})", kind, type(e).__name__)
@@ -227,13 +239,14 @@ async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple
             answer.counts[kind] = int(rows[0]["total"]) if rows else 0
             answer.items.extend(
                 NearItem(
+                    location_is_approximate=(approximate := kind == "decision" and bool(r["location_is_approximate"])),
                     kind=kind,
                     id=str(r["id"]),
                     name=decision_name(r) if kind == "decision" else r["name"] or "Unnamed",
                     detail=r["detail"],
                     phone=r["phone"],
                     day=r["day"],
-                    distance_miles=None if r["miles"] is None else round(float(r["miles"]), 1),
+                    distance_miles=None if approximate or r["miles"] is None else round(float(r["miles"]), 1),
                     source_url=web_link(r["source_url"]),
                 )
                 for r in rows

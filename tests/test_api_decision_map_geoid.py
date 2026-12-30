@@ -55,6 +55,8 @@ def _row(**overrides):
         "geoid": "0177256",
         "event_date": "2026-11-10",
         "normalized_address": "100 Main St, Testville, AL",
+        "location_is_approximate": False,
+        "area_name": None,
         "is_primary": True,
     }
     base.update(overrides)
