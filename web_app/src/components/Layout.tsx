@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import AuthErrorBanner from './AuthErrorBanner'
+import Notice from './Notice'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
 import PageClose from './PageClose'
@@ -38,6 +39,8 @@ export default function Layout() {
         </main>
         <SiteFooter />
       </div>
+      {/* Settings is a panel over the page, with the message inside it. */}
+      {!/^\/settings\/*$/.test(routerLocation.pathname) && <Notice />}
     </div>
   )
 }

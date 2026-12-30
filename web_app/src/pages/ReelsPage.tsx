@@ -2,28 +2,35 @@
 // everywhere; "My town" is the reader's own town with the places and topics they follow, and reads "My towns" with two or
 // more. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569), the same one the feed lists. Save
 // keeps the decision on this device (#5475). `?map=` is the Topic map of the clip's meeting (#5525): a moment chosen there
-// plays next, and Prev goes back to the clip the reader was on.
+// plays next, and Prev goes back to the clip the reader was on. One choice at a time (#5589: `?theme=`, `?place=`, `?state=`,
+// `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Search } from 'lucide-react'
 import { SIGN_IN_PROVIDERS, SignInToFollow } from '../components/FollowTargetButton'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import NeutralLineNote from '../components/NeutralLineNote'
+import Notice from '../components/Notice'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
+import ReelFilterBar from '../components/reels/ReelFilterBar'
+import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
+import ReelsEnd from '../components/reels/ReelsEnd'
 import ReelStage from '../components/reels/ReelStage'
+import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { followTarget, reportSubscribe } from '../lib/follows'
-import { siteAlertsKey } from '../lib/siteAlerts'
-import { SAVED_PATH } from '../lib/savedDecisions'
+import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
+import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type PickedReel, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
 const TopicMap = lazy(() => import('../components/reels/map/TopicMap'))
@@ -40,31 +47,39 @@ function readSkipped(): string[] {
   }
 }
 
+/** The button that opens the search: the magnifier beside the tabs, or "Search" on the bar. */
+const SEARCH_BUTTON = 'reels-search-button'
+/** The button on the bar that opens where another choice is made. A meeting is chosen in its own map, on the card. */
+const CHANGE: Partial<Record<ReelChoice['kind'], string>> = { theme: 'Topics', place: 'Map', state: 'Map', q: 'Search' }
+
+/** What a step in the browser's history carries: the search is open, and the list a choice was made from. */
+interface ReelsState {
+  search?: boolean
+  from?: string
+  nearBlock?: NearBlockFilter
+}
+
 const tab = (on: boolean) =>
   `inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-4 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#292524]'}`
 
 export default function ReelsPage() {
-  useDocumentTitle('Reels')
   const [params, setParams] = useSearchParams()
   const routerLocation = useRouterLocation()
   const navigate = useNavigate()
-  const followingTab = params.get('tab') === 'following'
-  const nearBlock = useMemo(
-    () => (followingTab ? null : parseNearBlockState(routerLocation.state)),
-    [followingTab, routerLocation.state],
-  )
+  const { search: searching = false, from = '/reels' } = (routerLocation.state ?? {}) as ReelsState
+  const choice = readChoice(params)
+  const followingTab = !choice && params.get('tab') === 'following'
+  // The reader's block comes from /near-home in the history step alone, never the address (#5580). Each step made here hands
+  // it on, so the map, the search and Clear come back to the same clips.
+  const nearHome = useMemo(() => parseNearBlockState(routerLocation.state), [routerLocation.state])
+  const nearBlock = choice || followingTab ? null : nearHome
+  const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
-  // A town followed on this visit counts at once, before the reader's follows are read again.
-  const [justFollowed, setJustFollowed] = useState<string[]>([])
-  const followed = useMemo(
-    () => new Set([...reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id), ...justFollowed]),
-    [reader.follows, justFollowed],
-  )
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
   const sources = useMemo(
@@ -76,57 +91,81 @@ export default function ReelsPage() {
   // Counted by the menu's own rule, so the two never disagree.
   const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
 
-  const [index, setIndex] = useState(0)
+  // Each list keeps the clip the reader was on while the page is open, so leaving a choice returns to it.
+  // Another town picked in the header is another list.
+  const listKey = choice ? choiceKey(choice) : followingTab ? `following:${own.towns.map((t) => t.id)}` : nearBlock ? `near:${nearBlock.block ?? nearBlock.blockGroup}` : 'national'
+  const [places, setPlaces] = useState<Record<string, ListPlace>>({})
+  const place = places[listKey] ?? LIST_START
+  const keep = (next: Partial<ListPlace>, key = listKey) => setPlaces((all) => ({ ...all, [key]: { ...(all[key] ?? LIST_START), ...next } }))
   const [skipped, setSkipped] = useState(readSkipped)
-  const [picked, setPicked] = useState<PickedReel[]>([])
-  const [playing, setPlaying] = useState(false)
-  const [prompt, setPrompt] = useState<string | null>(null)
-  const [notice, setNotice] = useState<React.ReactNode>('')
+  // The two tabs play on from one to the other; a choice plays only while it is on.
+  const playKey = choice ? listKey : 'tabs'
+  const [playingIn, setPlayingIn] = useState<string | null>(null)
+  const playing = playingIn === playKey
+  const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
   const waiting = reader.pending || own.pending
   const { reels, total, matchedScope, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(
     followingTab ? (waiting ? [] : sources) : null,
+    choice,
     nearBlock,
   )
   const scopeNote = nearBlock ? nearBlockBanner(matchedScope, nearBlock) : null
   const linked = params.get('reel')
   // A clip opened from home's strip comes first, even one skipped earlier.
-  const shown = useMemo(() => playOrder(reels, picked, skipped, linked), [reels, picked, skipped, linked])
-  const at = Math.min(index, shown.length - 1)
+  const shown = useMemo(() => playOrder(reels, place.picked, skipped, linked), [reels, place.picked, skipped, linked])
+  // A chosen list says when it is over; a tab stays on its last clip.
+  const hasEnd = Boolean(choice) && !pending && !hasMore && !moreFailed
+  const at = placeIn(shown, place, hasEnd)
   const reel = shown[at]
+  // A follow, or its Undo, counts at once: the button follows the server's last answer before the reader's list is read again.
+  const townId = reel?.jurisdictionId ?? ''
+  const follows = useQuery({
+    queryKey: followKeys.mine('place', townId),
+    queryFn: async () => (await fetchMyFollows('place', townId)).length > 0,
+    enabled: false,
+  }).data
+  const followed = useMemo(() => {
+    const ids = new Set(reader.follows.filter((f) => f.target_type === 'place').map((f) => f.target_id))
+    if (follows) ids.add(townId)
+    if (follows === false) ids.delete(townId)
+    return ids
+  }, [reader.follows, follows, townId])
+  const ended = !reel && shown.length > 0
+  // The clip the maps open from: at the end of a list, its last.
+  const near = reel ?? shown[shown.length - 1]
   // Counted with the skipped clips in, so the numbers don't jump back when one is skipped.
   const position = reel ? positionLabel(shownReels(reels, [], linked).findIndex((r) => r.id === reel.id) + 1, total) : null
 
   // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
   // at the last loaded clip.
   useEffect(() => {
-    if (hasMore && shown.length - 1 - index <= 2) loadMore()
+    if (hasMore && shown.length - 1 - at <= 2) loadMore()
     // loadMore is new on each render; asking follows the reader's place in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMore, loaded, shown.length, index])
+  }, [hasMore, loaded, shown.length, at])
   useEffect(() => {
-    setIndex(0)
     setFollowedHere([])
-    setPicked([])
-  }, [followingTab, nearBlock])
+  }, [followingTab])
+
+  const label = choice && choiceLabel(choice, reels[0])
+  useDocumentTitle(label?.name ? `Reels: ${label.name}` : 'Reels')
 
   const qc = useQueryClient()
   const follow = useMutation({
-    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) => followTarget('place', f.placeId),
-    onSuccess: (state, f) => {
-      reportSubscribe(state, f.stateCode)
-      setJustFollowed((ids) => [...ids, f.placeId])
-      setNotice(`Following ${f.townName}.${state.weekly_email ? ' Its weekly email is on.' : ''}`)
-      qc.invalidateQueries({ queryKey: ['follows'] })
-      qc.invalidateQueries({ queryKey: siteAlertsKey })
-    },
-    onError: () => setNotice('That follow didn’t save. Please try again.'),
+    mutationFn: (f: { placeId: string; townName: string; stateCode: string | null }) =>
+      pressFollow(qc, { type: 'place', id: f.placeId, name: f.townName, stateCode: f.stateCode }),
+    onError: () => showNotice({ text: 'That follow didn’t save. Please try again.' }),
   })
 
+  const move = (to: number) => keep({ index: to, id: shown[to]?.id ?? null })
   const next = () => {
-    if (moreFailed && index >= shown.length - 1) loadMore()
-    setIndex((i) => Math.min(i + 1, Math.max(shown.length - 1, 0)))
+    if (moreFailed && at >= shown.length - 1) loadMore()
+    const to = Math.min(at + 1, hasEnd ? shown.length : Math.max(shown.length - 1, 0))
+    move(to)
+    // The card goes at the end of a list, and the control the reader used with it.
+    if (to === shown.length) document.getElementById('main-content')?.focus({ preventScroll: true })
   }
   const keepSkipped = (ids: string[]) => {
     setSkipped(ids)
@@ -138,20 +177,25 @@ export default function ReelsPage() {
   }
   const act = (action: Exclude<Swipe, null>, stay = false) => {
     // With every loaded clip skipped there is no clip to act on, but "next" still asks for a failed page again.
-    if (!reel) return action === 'next' ? next() : undefined
+    if (!reel) {
+      if (ended && action === 'previous') move(shown.length - 1)
+      return action === 'next' && !ended ? next() : undefined
+    }
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
-    if (action === 'previous') return setIndex(Math.max(at - 1, 0))
+    if (action === 'previous') return move(Math.max(at - 1, 0))
     if (action === 'next') return next()
     if (action === 'skip') {
+      // The next clip takes its number in the list.
+      keep({ index: at, id: null })
       keepSkipped([...skipped, reel.id])
       // The skipped card goes, and the control the reader used goes with it: the keyboard starts again at the page.
       document.getElementById('main-content')?.focus({ preventScroll: true })
       return
     }
     const step = followStep(reel, reader.signedIn, followed)
-    if (step.kind === 'prompt') return setPrompt(step.townName)
+    if (step.kind === 'prompt') return setPrompt(step)
     // A second press while the first follow is on its way sends nothing more.
     if (step.kind === 'follow' && !(follow.isPending && follow.variables?.placeId === step.placeId)) {
       if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
@@ -163,58 +207,98 @@ export default function ReelsPage() {
   const mapTab = readMapTab(params.get('map'))
   // The browser's Back closes a map opened here. One opened by its link has no step to go back to.
   const mapOpenedHere = useRef(false)
-  const openMap = (to: MapTab) => {
+  const [mapOnAll, setMapOnAll] = useState(false)
+  const openMap = (to: MapTab, onAll = false) => {
     if (!mapTab) {
       mapOpenedHere.current = true
+      setMapOnAll(onAll)
       tracer.startSpan('reels.action', { attributes: { 'reels.action': `map-${to}` } }).end()
       // The sheet covers the player, so the clip stops.
-      setPlaying(false)
+      setPlayingIn(null)
     }
     setParams((p) => {
       p.set('map', to)
       return p
-    }, { replace: Boolean(mapTab) })
+    }, { replace: Boolean(mapTab), state: kept })
   }
   const closeMap = () => {
     if (mapOpenedHere.current) return navigate(-1)
     setParams((p) => {
       p.delete('map')
       return p
-    }, { replace: true })
+    }, { replace: true, state: kept })
+  }
+  const unskip = (id: string) => {
+    if (skipped.includes(id)) keepSkipped(skipped.filter((x) => x !== id))
   }
   const playMoment = (chosen: Reel) => {
     closeMap()
-    setNotice('')
+    clearNotice()
     setPrompt(null)
-    setPlaying(true)
-    if (!reel || chosen.id === reel.id) return
-    const nextPicked = [...picked, { reel: chosen, after: reel.id }]
+    setPlayingIn(playKey)
+    if (!near) return
+    if (chosen.id === near.id) return move(shown.indexOf(near))
+    const nextPicked = [...place.picked, { reel: chosen, after: near.id }]
     // A clip skipped earlier comes back: the reader asked for it.
-    const nextSkipped = skipped.filter((id) => id !== chosen.id)
-    setPicked(nextPicked)
-    if (nextSkipped.length < skipped.length) keepSkipped(nextSkipped)
-    setIndex(playOrder(reels, nextPicked, nextSkipped, linked).findIndex((r) => r.id === chosen.id))
+    unskip(chosen.id)
+    keep({ index: at + 1, id: chosen.id, picked: nextPicked })
     // The button that opened the map went with its card: the keyboard starts again at the page.
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
-  const saved = (on: boolean) => {
-    setPrompt(null)
-    setNotice(
-      on ? (
-        <>
-          Saved on this device. <Link to={SAVED_PATH} className="underline">Saved decisions</Link>
-        </>
-      ) : (
-        'Taken off your saved decisions.'
-      ),
-    )
+
+  /** The address of the tab the reader is on, or was on when they made the choice. */
+  const tabAddress = () => {
+    if (choice) return from
+    const here = new URLSearchParams(params)
+    here.delete('map')
+    return here.size > 0 ? `/reels?${here}` : '/reels'
   }
+  /** Plays a chosen list, from its first clip or from one the reader pressed. A null choice is the main feed. */
+  const choose = (to: ReelChoice | null, start = 0, first?: Reel) => {
+    tracer.startSpan('reels.action', { attributes: { 'reels.action': `choose-${to?.kind ?? 'national'}` } }).end()
+    const key = to ? choiceKey(to) : 'national'
+    if (first) unskip(first.id)
+    keep({ index: start, id: first?.id ?? null, picked: [] }, key)
+    clearNotice()
+    setPrompt(null)
+    setPlayingIn(to ? key : 'tabs')
+    // The map or the search was a step of its own: the choice takes its place, so Back goes to the clips the reader left.
+    const overlay = searching || (mapTab !== null && mapOpenedHere.current)
+    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  const clear = () => {
+    clearNotice()
+    setPrompt(null)
+    setPlayingIn(null)
+    navigate(from, { state: nearHome && { nearBlock: nearHome } })
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  // The search is a step in the browser's history too, so a phone's Back closes it.
+  const openSearch = () => {
+    setPlayingIn(null)
+    clearNotice()
+    setPrompt(null)
+    navigate(`/reels${routerLocation.search}`, { state: { ...kept, search: true } })
+  }
+  const closeSearch = () => navigate(-1)
+  // Closed there or with the browser's Back, the field goes: the keyboard returns to the button that opened the search.
+  const wasSearching = useRef(searching)
+  useEffect(() => {
+    if (wasSearching.current && !searching && document.activeElement === document.body) document.getElementById(SEARCH_BUTTON)?.focus()
+    wasSearching.current = searching
+  }, [searching])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const does = searching ? null : reelKey(e)
+      if (does === 'next' || does === 'previous') {
         e.preventDefault()
-        act(e.key === 'ArrowDown' ? 'next' : 'previous')
+        act(does)
+      } else if (does === 'map' && near) openMap('map')
+      else if (does === 'play' && reel && !playing) {
+        e.preventDefault()
+        setPlayingIn(playKey)
       }
     }
     window.addEventListener('keydown', key)
@@ -222,10 +306,12 @@ export default function ReelsPage() {
   })
 
   let empty: React.ReactNode = null
-  if (!reel) {
+  if (!reel && !ended) {
     empty =
       pending || (followingTab && waiting) ? (
-        <PanelSkeleton what="the clips" minHeight={320} />
+        <PanelSkeleton className={DARK_LOADING} what="the clips" minHeight={320} />
+      ) : choice?.kind === 'q' && total === 0 ? (
+        <NoClips words={choice.value} />
       ) : (
         <>
           <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
@@ -245,35 +331,57 @@ export default function ReelsPage() {
       <AuthErrorBanner />
       <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[465px] flex-col bg-stone-950 focus:outline-none md:rounded-b-2xl" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 440 }}>
         <h1 className="sr-only">Reels</h1>
-        <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
-          <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
-          <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
-        </nav>
-        {scopeNote && (
-          <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
-            {scopeNote}{' '}
-            <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
-              Show all
-            </Link>
-          </p>
+        {searching ? (
+          <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} />
+        ) : (
+          <>
+            {choice && label ? (
+              <ReelFilterBar
+                {...label}
+                total={total}
+                change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
+                changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
+                onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
+                onClear={clear}
+              />
+            ) : (
+              <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
+                <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
+                <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
+                <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
+                  <Search size={22} aria-hidden="true" />
+                </button>
+              </nav>
+            )}
+            {scopeNote && (
+              <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
+                {scopeNote}{' '}
+                <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
+                  Show all
+                </Link>
+              </p>
+            )}
+            <Notice at="line" />
+            {prompt && (
+              <div className="shrink-0 px-3 pb-2">
+                <SignInToFollow who={` ${prompt.townName}`} login={login} returnTo={window.location.href} follow={{ type: 'place', id: prompt.placeId, name: prompt.townName }} providers={providers} />
+              </div>
+            )}
+            <div className="min-h-0 flex-1">
+              {reel ? (
+                <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} />
+              ) : ended ? (
+                <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
+              ) : (
+                <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
+              )}
+            </div>
+          </>
         )}
-        <p role="status" className="shrink-0 text-center text-sm font-semibold text-teal-300">{notice}</p>
-        {prompt && (
-          <div className="shrink-0 px-3 pb-2">
-            <SignInToFollow who={` ${prompt}`} login={login} returnTo={window.location.href} providers={providers} />
-          </div>
-        )}
-        <div className="min-h-0 flex-1">
-          {reel ? (
-            <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed} onPlay={() => setPlaying(true)} onAction={act} onSaved={saved} onMap={openMap} />
-          ) : (
-            <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
-          )}
-        </div>
       </main>
-      {mapTab && reel && (
+      {mapTab && near && !searching && (
         <Suspense fallback={null}>
-          <TopicMap reel={reel} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playMoment} />
+          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playMoment} onChoose={choose} choice={choice} startAll={mapOnAll} />
         </Suspense>
       )}
       <footer>

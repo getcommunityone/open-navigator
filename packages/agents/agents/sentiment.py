@@ -3,7 +3,7 @@ Sentiment Analyzer Agent for determining policy stance and debate intensity.
 """
 import asyncio
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import BaseAgent, AgentRole, AgentMessage, MessageType, AgentStatus
@@ -185,7 +185,7 @@ class SentimentAnalyzerAgent(BaseAgent):
             "urgency_score": urgency_score,
             "advocacy_urgency": advocacy_urgency,
             "key_arguments": arguments,
-            "analyzed_at": datetime.utcnow().isoformat()
+            "analyzed_at": datetime.now(UTC).isoformat()
         }
         
         return analysis
