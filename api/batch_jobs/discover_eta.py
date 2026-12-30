@@ -26,9 +26,10 @@ SEARCHES_RESUME_NOTE = "Today's YouTube searches are used up; searches resume af
 
 # Fewer checks than this in a day is a list running dry or a run just started, not a pace (#5149).
 MIN_PACE_PLACES = 20
-# Our two YouTube keys allow 100 searches a day each. VidNavigator's monthly credits can add thousands in one day (4,721
-# places on 2026-12-23) and then run out, so the pace never counts on more than the daily allowance (#5149).
-DAILY_SEARCHES = 200
+# YouTube allows our approved project 2,100 searches a day until 2027-06-30, when it has to be renewed (#2858).
+# VidNavigator's monthly credits can add thousands in one day (4,721 places on 2026-12-23) and then run out, so the
+# pace never counts on more than the daily allowance (#5149).
+DAILY_SEARCHES = 2100
 
 
 def hours_until_searches_resume(now: datetime | None = None) -> float:
@@ -92,7 +93,7 @@ def apply_discover_eta(payload: dict[str, Any], quota_out: bool) -> dict[str, An
         eta = discover_eta(int(row.get("not_searched") or 0), searched, quota_out, resume_in)
         if capped and eta["eta_basis"] == "last_24h":
             resume = (" " + SEARCHES_RESUME_NOTE) if quota_out else ""
-            eta["eta_note"] = f"At the {DAILY_SEARCHES} YouTube searches a day our keys allow." + resume
+            eta["eta_note"] = f"At the {DAILY_SEARCHES:,} YouTube searches a day our keys allow." + resume
         # #4686: separate estimates for free checks left and places waiting only for a YouTube search.
         total = max(0, int(row.get("total") or 0))
         site_checked = max(0, int(row.get("site_checked") or 0))

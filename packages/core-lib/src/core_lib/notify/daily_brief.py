@@ -1,7 +1,7 @@
 """Morning/hourly update sent to the owner through ntfy, with a status card image (#4904, #5381).
 
 Modeled on Research Forge (``healthtransformationlab/gemma-developer-agent``, ``analysis/daily_brief.py``).
-Summarizes the last 24 hours of small-batch city loads, nightly topic runs, stalled/low-disk alerts, and the
+Summarizes the last 24 hours of small-batch city loads, nightly topic and local news runs, stalled/low-disk alerts, and the
 5-stage pipeline snapshot (read-only API summary + active systemd units) with a mobile-readable PNG status card
 (no database write, no LLM call, never starts a job, never captures ``/admin`` routes).
 
@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -49,12 +50,26 @@ _SHORT_STAGE_LABELS: dict[str, str] = {
     "transcripts_diarized": "Speakers",
     "analyses_light": "Analysis",
 }
+# The least each stage should produce in 24 hours, about half or less of an ordinary day in December 2026: 2,250 places
+# searched, 700 to 1,800 videos, 1,000 to 2,150 transcripts and 150 speaker-labelled meetings (#5666). Fixed numbers, not
+# an average of the last days: after a week of failure the average is low too.
+MIN_24H: dict[str, tuple[str, str, int]] = {
+    "discover": ("places searched", "pace_search_24h", 1500),
+    "videos": ("new videos", "added_24h", 100),
+    "transcripts": ("new transcripts", "added_24h", 500),
+    "transcripts_diarized": ("meetings with speakers labelled", "added_24h", 50),
+}
+_URGENT_STAMP = "ntfy_brief/too_low_urgent_on.txt"
+URGENT_FROM_HOUR = 7  # Central; the brief can run every hour, and nobody should be woken for this
 _DEFAULT_UNITS: tuple[str, ...] = (
     "discover-watch.service",
     "openpublica-nightly.service",
     "gemini-free-daily.service",
     "topic-nightly.service",
+    "news-nightly.service",
 )
+#: The local news job runs once a night (#5673): with no good run for this long, a night was missed or failed.
+NEWS_OVERDUE_HOURS = 26
 _FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _FONT_REGULAR_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -221,6 +236,39 @@ def _pipeline_line(
     return "Pipeline: " + " · ".join(parts) + "."
 
 
+def too_low(pipeline: dict | None) -> list[str]:
+    """Stages that produced less than ``MIN_24H`` in the last day: a job can end with "success" and still do nothing.
+
+    A stage the API gave no number for is left out, and so is Discover once no place is left to search.
+    """
+    stages = (pipeline or {}).get("stages") or {}
+    low: list[str] = []
+    for key, (words, field, least) in MIN_24H.items():
+        row = stages.get(key) or {}
+        made = row.get(field)
+        if made is None or (key == "discover" and not row.get("not_searched")):
+            continue
+        if int(made) < least:
+            low.append(f"{int(made):,} {words} in 24 hours, expected {least:,} or more")
+    return low
+
+
+def urgent_is_due(cache_root: Path, now: datetime) -> bool:
+    """True once a day, from ``URGENT_FROM_HOUR`` Central: the first brief that finds a stage too low is loud."""
+    here = now.astimezone(ZoneInfo("America/Chicago"))
+    try:
+        last = (cache_root / _URGENT_STAMP).read_text(encoding="utf-8").strip()
+    except OSError:
+        last = ""
+    return here.hour >= URGENT_FROM_HOUR and last != here.date().isoformat()
+
+
+def note_urgent_sent(cache_root: Path, now: datetime) -> None:
+    path = cache_root / _URGENT_STAMP
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(now.astimezone(ZoneInfo("America/Chicago")).date().isoformat(), encoding="utf-8")
+
+
 def _pipeline_meaning(pipeline: dict) -> str:
     stages = pipeline.get("stages") or {}
     deltas: list[str] = []
@@ -270,6 +318,43 @@ def _topic_nightly_line(
     if not rows:
         return "Topic nightly (24h): no run recorded."
     return f"Topic nightly (24h): last run {last_status}."
+
+
+def _news_runs(cache_root: Path) -> list[dict]:
+    return _read_recent_jsonl(cache_root / "news_nightly" / "runs.jsonl", since=datetime.min.replace(tzinfo=UTC))
+
+
+def news_overdue(cache_root: Path, now: datetime) -> bool:
+    """True when the local news job has run, but not well in the last ``NEWS_OVERDUE_HOURS`` (#5673).
+
+    False before its first run line: a job that isn't installed yet is not a missed night.
+    """
+    rows = _news_runs(cache_root)
+    if not rows:
+        return False
+    good = [r for r in rows if r.get("status") == "ok"]
+    age = _age_hours(good[-1].get("finished_at"), now) if good else None
+    return age is None or age > NEWS_OVERDUE_HOURS
+
+
+def _news_line(cache_root: Path, now: datetime, *, active_units: set[str] | None = None) -> str:
+    """When the local news job last ran and how many headlines it added (#5673)."""
+    rows = _news_runs(cache_root)
+    running = bool(active_units and "news-nightly.service" in active_units)
+    if not rows:
+        return "Local news: running now." if running else "Local news: no run recorded yet."
+    last = rows[-1]
+    new = (last.get("new_from_feeds") or 0) + (last.get("new_from_archive") or 0)
+    status = str(last.get("status") or "unknown")
+    how = f" and {status} at the {last.get('failed_step')} step" if status != "ok" else ""
+    parts = [f"Local news: last ran {_fmt_age(last.get('finished_at'), now)}{how}, {new:,} new headlines."]
+    if running:
+        parts.append("Running now.")
+    if news_overdue(cache_root, now):
+        parts.append(f"No good run in over {NEWS_OVERDUE_HOURS} hours.")
+    if last.get("archive_problem"):
+        parts.append(f"Internet Archive: {last['archive_problem']}.")
+    return " ".join(parts)
 
 
 def _jobs_line(cache_root: Path) -> str:
@@ -470,6 +555,7 @@ def build_message(
     since = now - timedelta(hours=24)
     city_line = _city_batch_line(cache_root, since)
     topic_line = _topic_nightly_line(cache_root, since, active_units=active_units)
+    news_line = _news_line(cache_root, now, active_units=active_units)
     jobs_line = _jobs_line(cache_root)
     pipeline_line = _pipeline_line(pipeline, now=now, active_units=active_units)
 
@@ -486,12 +572,22 @@ def build_message(
         meaning = "No small-batch city loads ran in the last 24 hours."
 
     detail_parts: list[str] = []
+    need = "nothing"
+    low = too_low(pipeline)
+    if low:
+        detail_parts.append(meaning)
+        meaning = "Too low: " + "; ".join(low) + "."
+        need = "ask Claude why, and to fix it"
+    elif news_overdue(cache_root, now):
+        detail_parts.append(meaning)
+        meaning = f"Local news: no good run in over {NEWS_OVERDUE_HOURS} hours."
+        need = "ask Claude why, and to fix it"
     if pipeline_line:
         detail_parts.append(pipeline_line)
     if batch_rows or not pipeline_line:
         detail_parts.append(city_line)
-    detail_parts.extend([topic_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
-    return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need="nothing")
+    detail_parts.extend([topic_line, news_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
+    return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need=need)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -563,7 +659,14 @@ def main(argv: list[str] | None = None) -> int:
 
     attach = screenshot if ntfy.ntfy_token(os.environ) else None
     try:
-        sent = ntfy.daily(message, screenshot=attach, env=os.environ)
+        low = too_low(pipeline)
+        if (low or news_overdue(args.root, now)) and urgent_is_due(args.root, now):
+            title = "Pipeline: too little done" if low else "Local news: a night was missed"
+            sent = ntfy.needs_you(title, message, screenshot=attach, env=os.environ)
+            if sent:
+                note_urgent_sent(args.root, now)
+        else:
+            sent = ntfy.daily(message, screenshot=attach, env=os.environ)
         if not sent:
             logger.warning("NTFY_TOPIC / JOB_WATCH_NTFY_TOPIC is not set: logged only")
             print(message)

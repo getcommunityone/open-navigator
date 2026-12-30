@@ -73,7 +73,21 @@ Check **only**:
 
 Leave unchecked: `youtube.videos.insert` and every caption / comment / live / upload / write method.
 
-### Quota
+### Granted (2026-12-30)
+
+YouTube API Services approved the revised request in full by email on 2026-12-30, for 6 months ([#2858](https://github.com/getcommunityone/open-navigator/issues/2858)). The revised request, sent on 2026-12-18, asked for 50,000 more units and 2,000 more searches a day.
+
+| Daily limit | Before | Now |
+|-------|--------|--------|
+| General calls | 10,000 units | **60,000 units** |
+| `search.list` (its own limit, 1 unit a call) | 100 | **2,100** |
+
+- **Renewal: 2027-06-30**, six months from the approval email. We may have to reapply then.
+- The limits cover only the use described in the application. A different use needs a new request.
+- Google may ask for a compliance audit, and may change the limits based on our use and on whether we follow the terms.
+- Approval is not an endorsement by YouTube. Any mention of YouTube follows its Branding Guidelines.
+
+### Quota (first request, November 2026)
 
 | Field | Value |
 |-------|--------|

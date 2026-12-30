@@ -19,7 +19,7 @@ schema:
   name: place_local_news
   physicalName: public.place_local_news
   logicalType: object
-  description: The local government stories from each place's own local news site (#4916), served on its Local News tab. One row per story and place. A story is here when it came from an Internet Archive local news site that serves one city or town (#4896), Jev's headline screen says a local government body acted (#5024), and it passes news_gate. Sports, obituaries and opinion paths are left out. Headlines only.
+  description: The local government stories from each place's own local news site (#4916), served on its Local News tab. One row per story and place. A story is here when it came from a local news site that serves one city or town, found on an Internet Archive saved homepage (#4896) or in the paper's own feed (#5673); Jev's headline screen says a local government body acted (#5024) or, with no Jev answer, the free word rule does (#5673); and it passes news_gate and the content-safety words. Sports, obituaries and opinion paths are left out. Headlines only.
   dataGranularityDescription: One row per story and place.
   properties:
   - id: place_local_news_id
@@ -66,12 +66,12 @@ schema:
     name: title
     logicalType: string
     physicalType: text
-    description: The headline as the site printed it (link text, or the headline field of its page data).
+    description: The headline as the site printed it (link text, the headline field of its page data, or its feed's title).
   - id: match_text
     name: match_text
     logicalType: string
     physicalType: text
-    description: The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when Jev approved the headline without a keyword match.
+    description: The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when the headline passed without one of those words.
   - id: url
     name: url
     logicalType: string
@@ -81,7 +81,7 @@ schema:
     name: archive_url
     logicalType: string
     physicalType: text
-    description: The Internet Archive's saved copy of the homepage that listed the story.
+    description: The Internet Archive's saved copy of the homepage that listed the story; null for a story from the paper's own feed.
   - id: author
     name: author
     logicalType: string
@@ -96,12 +96,12 @@ schema:
     name: story_at
     logicalType: timestamp
     physicalType: timestamptz
-    description: The date in the story's URL, else when a saved homepage first listed it.
+    description: The date in the story's URL or the feed, else when we first saw it listed.
   - id: story_at_precision
     name: story_at_precision
     logicalType: string
     physicalType: text
-    description: '''exact'' when the URL dates the story, ''about'' when the date is when a homepage first listed it.'
+    description: '''exact'' when the URL or the feed dates the story, ''about'' when the date is when we first saw it listed.'
     quality:
     - type: library
       metric: invalidValues

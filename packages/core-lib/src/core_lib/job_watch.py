@@ -1,5 +1,7 @@
 """Alert the admin's phone when a long job stalls, crashes or ends, or a disk is nearly full (#4344).
 
+It also says when a scheduled job still runs an old version after its fix merged (``core_lib.systemd_units``).
+
 ``python -m core_lib.job_watch`` is one check; a systemd timer runs it every 15 minutes, so it needs neither the API
 nor the Batch jobs page. A job is any process that holds a ``.log`` under ``data/cache`` open for writing, whoever
 started it. What the last check saw is kept in ``data/cache/job_watch/state.json``.
@@ -24,7 +26,7 @@ import re
 import shutil
 import time
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -32,6 +34,7 @@ from loguru import logger
 
 from core_lib.paths import repo_root
 from core_lib.redact import redact_secrets
+from core_lib.systemd_units import default_unit_dir, outdated_units
 
 LONG_JOB_SECONDS = 3600  # shorter jobs are never reported
 QUIET_SECONDS = 3600  # the Batch jobs page calls a job stalled after the same time
@@ -71,6 +74,7 @@ class News:
 class State:
     jobs: dict[str, Job] = field(default_factory=dict)
     low_disks: list[str] = field(default_factory=list)
+    old_units: list[str] = field(default_factory=list)  # installed jobs that don't match the merged version
 
 
 def running_jobs(root: Path, proc: Path = Path("/proc")) -> dict[str, Job]:
@@ -183,7 +187,11 @@ def ended(log: str, ran: float) -> News:
 
 
 def compare(
-    before: State, now_jobs: Mapping[str, Job], free_gb: Mapping[str, float], now: float
+    before: State,
+    now_jobs: Mapping[str, Job],
+    free_gb: Mapping[str, float],
+    now: float,
+    old_units: Sequence[str] = (),
 ) -> tuple[State, list[News]]:
     """The new state, and what changed since ``before``."""
     after, news = State(), []
@@ -213,6 +221,12 @@ def compare(
                 news.append(News(f"Disk low: {disk_name(disk)} has {free:.0f} GB free", True))
         elif was_low:
             news.append(News(f"Disk fine again: {disk_name(disk)} has {free:.0f} GB free"))
+    after.old_units = sorted(old_units)
+    for unit in after.old_units:
+        if unit not in before.old_units:
+            fix = f"python -m core_lib.systemd_units install {unit}"
+            news.append(News(f"Old version: {unit} doesn't match the merged one. To update it: {fix}", True))
+    news += [News(f"Up to date: {unit}") for unit in before.old_units if unit not in after.old_units]
     return after, news
 
 
@@ -228,7 +242,8 @@ def free_space() -> dict[str, float]:
 def load_state(path: Path) -> State:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return State({k: Job(**v) for k, v in raw["jobs"].items()}, list(raw["low_disks"]))
+        jobs = {k: Job(**v) for k, v in raw["jobs"].items()}
+        return State(jobs, list(raw["low_disks"]), list(raw.get("old_units", [])))
     except (OSError, ValueError, KeyError, TypeError):
         return State()
 
@@ -277,6 +292,7 @@ def check(
     send: Callable[[str, str, bool], bool] = send_ntfy,
     jobs: Mapping[str, Job] | None = None,
     free_gb: Mapping[str, float] | None = None,
+    old_units: Sequence[str] | None = None,
     now: float | None = None,
 ) -> list[News]:
     """One check. The new state is kept only once the alert is out, so a failed send is tried again next time."""
@@ -287,6 +303,7 @@ def check(
         running_jobs(root) if jobs is None else jobs,
         free_space() if free_gb is None else free_gb,
         now,
+        outdated_units(repo_root(__file__), default_unit_dir()) if old_units is None else old_units,
     )
     news.sort(key=lambda n: not n.bad)
     for item in news:

@@ -59,7 +59,7 @@ export default function OpenPublicaPanel({
             className="min-h-[44px] text-sm font-medium text-gray-700 hover:text-gray-900 sm:min-h-0"
             aria-expanded={openSummary}
           >
-            {openSummary ? '▾' : '▸'} AI summary by Open Publica
+            {openSummary ? '▾' : '▸'} Summary by Open Publica
           </button>
           {openSummary ? (
             <div className="mt-2">

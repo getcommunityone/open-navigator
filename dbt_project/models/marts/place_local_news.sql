@@ -10,13 +10,18 @@
     md5(news_item_id | jurisdiction_id).
 
     A story is here when:
-      1. it came from an Internet Archive local news site (stg_news_item.source = 'ia_local_news', #4896) that
-         serves one city or town (int_ia_local_news_site__place), and
-      2. Jev's headline screen says a local government body acted (stg_jev__news_headline_screen.is_local_government_action,
-         #5024, the same gate as news_story). match_text is the first local government word in the headline when present,
-         kept as optional highlight evidence (nullable).
+      1. it came from a local news site that serves one city or town (int_ia_local_news_site__place), found either
+         on an Internet Archive saved homepage (stg_news_item.source = 'ia_local_news', #4896; outlet_key is the
+         site's host) or in the paper's own feed (source = 'outlet_rss', #5673; outlet_key is the feed seed's, and
+         news_outlet.website_url gives the host). archive_url is null for a feed story.
+      2. it reports a local government acting: Jev's headline screen says so (stg_jev__news_headline_screen
+         .is_local_government_action, #5024, the same gate as news_story) or, when Jev has not answered for the link,
+         the free word rule local_government_headline does (#5673). A Jev answer always wins over the rule.
+         match_text is the first local government word in the headline when present, kept as optional highlight
+         evidence (nullable).
       3. it passes news_gate, the same headline gate as news_story (no given name, initial, withheld term or
-         all-capitals headline; topic_slug is 'local-news', which is not a school topic).
+         all-capitals headline; topic_slug is 'local-news', which is not a school topic), and its headline says
+         nothing that is kept off pages made for everyone (not_for_a_general_audience_regex).
     jurisdiction_id is assigned by matching the headline against exact county, city, and town names in the outlet's
     state (#5015; counties rank before cities/towns; exact names only so "Maryland City" never matches "Maryland";
     city names followed by County/Parish/Borough are skipped). When no place in the state is named in the headline,
@@ -24,7 +29,8 @@
     another state (headline_names_other_state, #5243); then the story is left out: it isn't about this place.
     Sports, obituaries and opinion pages are left out by their path. The API runs the private-name gate again
     when it serves, like every other news story. Headlines only; no article text is held.
-    story_at_precision: 'exact' when the URL dates the story, else 'about' (the day a saved homepage first listed it).
+    story_at_precision: 'exact' when the URL or the feed dates the story, else 'about' (the day we first saw it
+    listed). A link found both ways keeps a dated row.
 */
 
 with screened as (
@@ -54,6 +60,15 @@ outlet_names as (
     order by host, o.outlet_name
 ),
 
+-- the papers' own feeds carry the feed seed's outlet_key; the site they are is their website's host (#5673)
+feed_outlets as (
+    select
+        outlet_key,
+        regexp_replace(lower(split_part(regexp_replace(website_url, '^https?://', ''), '/', 1)), '^www\.', '') as host
+    from {{ ref('news_outlet') }}
+    where website_url is not null
+),
+
 outlet_stories as (
     select
         n.news_item_id,
@@ -71,16 +86,19 @@ outlet_stories as (
         coalesce(outlet.outlet_name, site.home_site_name, sp.site_key)  as publisher
     from {{ ref('stg_news_item') }} as s
     join {{ ref('news_item') }} as n on n.url = s.url
-    join screened on screened.news_item_id = n.news_item_id
-    join {{ ref('int_ia_local_news_site__place') }} as sp on sp.site_key = s.outlet_key
+    left join screened on screened.news_item_id = n.news_item_id
+    left join feed_outlets as feed on s.source = 'outlet_rss' and feed.outlet_key = s.outlet_key
+    join {{ ref('int_ia_local_news_site__place') }} as sp on sp.site_key = coalesce(feed.host, s.outlet_key)
     join {{ ref('jurisdictions') }} as jh on jh.jurisdiction_id = sp.jurisdiction_id
     left join {{ ref('stg_ia_local_news__site') }} as site on site.site_key = sp.site_key
     left join outlet_names as outlet on outlet.host = split_part(sp.site_key, '/', 1)
-    where s.source = 'ia_local_news'
-      and screened.is_local_government_action
+    where s.source in ('ia_local_news', 'outlet_rss')
       and s.title is not null
+      -- Jev's answer when there is one, else the free word rule.
+      and coalesce(screened.is_local_government_action, {{ local_government_headline('s.title') }})
+      and s.title !~* '{{ not_for_a_general_audience_regex() }}'
       -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
-      and split_part(s.outlet_key, '/', 1) not in (
+      and split_part(sp.site_key, '/', 1) not in (
           'patch.com', 'americansentiment.com', 'prophecygov.com', 'groundvue.org',
           'uslege.ai', 'myhamlet.com', 'govwell.com', 'citizenportal.ai',
           'mytownview.com', 'aware-lens.com', 'fiscalnote.com', 'civictally.com'
@@ -235,7 +253,7 @@ candidates as (
         j.state_name
     from reassigned as r
     join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = r.jurisdiction_id
-    order by r.news_item_id, r.jurisdiction_id, r.story_at
+    order by r.news_item_id, r.jurisdiction_id, (r.published_at is null), r.story_at
 ),
 
 gated as (

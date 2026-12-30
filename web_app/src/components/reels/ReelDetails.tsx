@@ -52,7 +52,7 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
           </button>
         </div>
         <h2 id={titleId} className="mt-1 font-display text-2xl font-bold leading-tight">{reel.headline}</h2>
-        <p className="mt-1 text-sm text-stone-600">AI summary of what the meeting decided. Check it against the recording.</p>
+        <p className="mt-1 text-sm text-stone-600">Summary of what the meeting decided. Check it against the recording.</p>
         {reel.summary && <p className="mt-2 text-[17px] leading-snug" data-testid="reel-summary">{reel.summary}</p>}
         {(reel.bodyName || outcome) && (
           <p className="mt-3 text-[15px]">

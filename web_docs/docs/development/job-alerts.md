@@ -23,6 +23,7 @@ agent or a timer. A job needs no setup beyond writing its log there. Jobs that r
 | Finished, or Stopped by hand | Its `.exit` file holds 0, or 130 or 143 |
 | Ended | A job that keeps no `.exit` file is gone, so we can't say whether it worked |
 | Disk low | C: or the Linux disk has under 10 GB free; "fine again" comes at 15 GB |
+| Old version | A scheduled job's installed file no longer matches the merged one, so a fix isn't running yet. It names the job and the command that updates it, once; "up to date" comes when it is done. A job that was never installed isn't reported |
 
 Each change is sent once, and changes found in the same check go in one alert. If an alert can't be sent, the next
 check tries again.
@@ -157,8 +158,26 @@ Optional environment variables:
 `core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** (or hourly when the
 `hourly.conf` timer drop-in is installed) summarizing the 5 pipeline stages from the local API
 (`GET <api_url>/api/batch-jobs?cohort=all&detail=summary`), live `systemd --user` status for active pipeline jobs
-(`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`),
-`topic-nightly`, and stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
+(`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`,
+`news-nightly.service`), `topic-nightly`, local news, and stalled jobs/low disks (plus `city_batch_load` when runs exist
+in the last 24 hours).
+
+**Local news (#5673).** The "Local news:" line says when [`news-nightly`](../data-sources/local-news-nightly.md) last ran
+and how many headlines it added, and passes on a problem at the Internet Archive. With no good run for more than 26
+hours, the brief starts with "Local news: no good run in over 26 hours.", and the first such brief from 7 a.m. Central is
+sent as urgent. Before the job's first run the line says no run is recorded, and nothing is urgent.
+
+**Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
+from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum
+(`MIN_24H` in `daily_brief.py`) and starts with "Too low:" when a stage is under it. The first such brief from 7 a.m.
+Central is sent as urgent, once a day; the others stay quiet.
+
+| Stage | Least in 24 hours |
+|---|---|
+| Places searched (until none are left) | 1,500 |
+| New videos | 100 |
+| New transcripts | 500 |
+| Meetings with speakers labelled | 50 |
 
 When Pillow is installed and the local API responds, it renders a clean, mobile-readable PNG status card
 (`render_pipeline_card`, aggregate counts and status badges only — no `/admin` URLs, credentials, or personal data)

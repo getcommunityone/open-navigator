@@ -196,9 +196,16 @@ def test_the_pace_is_over_every_place_not_the_filters_own_5149():
     }
     apply_discover_eta({"stage_report": {"rows": [row]}}, quota_out=False)
     assert row["site_eta_hours"] == 0.0  # 4 places at 100 an hour
-    # 4,721 was one day's VidNavigator credits: the pace counts on the 200 searches a day the keys allow.
-    assert row["eta_hours"] == 0.5
-    assert row["eta_note"] == "At the 200 YouTube searches a day our keys allow."
+    # 4,721 was one day's VidNavigator credits: the pace counts on the 2,100 searches a day the keys allow (#5657).
+    assert row["rate_per_hour"] == 87.5
+    assert row["eta_note"] == "At the 2,100 YouTube searches a day our keys allow."
+
+
+def test_the_finish_date_uses_the_limit_youtube_raised_5657():
+    """2,268 places searched on 2026-12-30 with 58,073 left is 28 days, not the 290 that 200 a day gave."""
+    row = {"scope": "ALL", "stage": "discover", "total": 91767, "not_searched": 58073, "pace_search_24h": 2268}
+    apply_discover_eta({"stage_report": {"rows": [row]}}, quota_out=False)
+    assert row["eta_hours"] / 24 == pytest.approx(27.7, abs=0.1)
 
 
 def test_too_few_checks_give_no_eta_5149():

@@ -61,7 +61,8 @@ class NewsItem(BaseModel):
         None,
         description=(
             "The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's "
-            "own news site (source 'ia_local_news', #4916), else null."
+            "own news site found there (source 'ia_local_news', #4916), else null. A story from the paper's own feed "
+            "(source 'outlet_rss', #5673) has none."
         ),
     )
 
@@ -70,6 +71,13 @@ class NewsResponse(BaseModel):
     items: list[NewsItem]
     total: int = Field(..., description="Stories served in scope after the name gate (before the limit).")
     checked_through: datetime | None = Field(None, description="The newest story date held.")
+    checked_at: datetime | None = Field(
+        None,
+        description=(
+            "When the place's own local news sites were last read (#5673). Set only for a request by jurisdiction_id "
+            "with no topic; null when unknown."
+        ),
+    )
     topic_tracked: bool | None = Field(
         None,
         description=(
@@ -82,6 +90,10 @@ class NewsResponse(BaseModel):
 
 #: Whether the topic has any story at all, anywhere (#2674). One indexed probe, not a count.
 TOPIC_TRACKED_SQL = "SELECT EXISTS (SELECT 1 FROM news_story WHERE topic_slug = $1::text)"
+
+
+#: When a place's local news sites were last read (``place_local_news_check``, #5673).
+NEWS_CHECKED_SQL = "SELECT checked_at FROM place_local_news_check WHERE jurisdiction_id = $1::text"
 
 
 def mark_title(title: str, match_text: str | None) -> str:
@@ -239,7 +251,9 @@ def build_local_news_query(
         exact = "      AND l.jurisdiction_id = $5::text\n"
     sql = """
     SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
-           l.url, 'article' AS url_kind, 'ia_local_news' AS source, l.publisher, l.author, l.story_at, l.story_at_precision,
+           l.url, 'article' AS url_kind,
+           CASE WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source,
+           l.publisher, l.author, l.story_at, l.story_at_precision,
            l.state_code, j.name AS jurisdiction_name, l.archive_url
     FROM place_local_news l
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
@@ -268,7 +282,9 @@ async def news(
 ) -> NewsResponse:
     """Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
-    (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
+    (``place_local_news``, #4916), with the government word marked and, when the story was found there, a link to the
+    Internet Archive's saved copy. A request by ``jurisdiction_id`` also says when those sites were last read
+    (``checked_at``, #5673).
 
     Example:
         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -302,6 +318,12 @@ async def news(
                         local_rows = []  # not published here yet (#4916): the other stories still serve
                     rows = newest_first([*rows, *local_rows])
                     span.set_attribute("news.local_site_candidates", len(local_rows))
+                checked_at = None
+                if place_id and not topic_clean and not topics_list:
+                    try:
+                        checked_at = await conn.fetchval(NEWS_CHECKED_SQL, place_id)
+                    except asyncpg.exceptions.UndefinedTableError:
+                        pass  # not published here yet (#5673): the page says nothing about the time
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
                 tracked = bool(await conn.fetchval(TOPIC_TRACKED_SQL, topic_clean)) if topic_clean else None
                 rationale = await fetch_jev_rationale(conn, (r.get("news_item_id") for r in rows))
@@ -340,7 +362,9 @@ async def news(
             )
             for r in kept[:limit]
         ]
-        return NewsResponse(items=items, total=len(kept), checked_through=latest, topic_tracked=tracked)
+        return NewsResponse(
+            items=items, total=len(kept), checked_through=latest, checked_at=checked_at, topic_tracked=tracked
+        )
 
 
 class NewsCitation(BaseModel):

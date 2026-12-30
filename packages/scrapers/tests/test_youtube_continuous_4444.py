@@ -667,3 +667,71 @@ def test_daily_timer_runs_one_bounded_pass() -> None:
     assert "--no-wait-vpn" not in service
     assert "TimeoutStartSec=23h" in service
     assert "OnCalendar=*-*-* 02:15:00 America/Chicago" in (units / "youtube-new-videos.timer").read_text(encoding="utf-8")
+
+
+def _first_check(known: set[str], ages: list[int], next_page: str | None = "P2") -> tuple[Any, list[str]]:
+    """``check_channel_new_videos`` over a first page whose uploads are ``ages`` days old."""
+    kept: list[str] = []
+    adapter = object.__new__(c.PostgresYouTubeAdapter)
+    adapter._known_video_ids = lambda channel_id: known
+    now = datetime.now(UTC)
+    items = [
+        {"snippet": {"resourceId": {"videoId": f"v{d}"}, "publishedAt": (now - timedelta(days=d)).isoformat()}}
+        for d in ages
+    ]
+    adapter._api_get = lambda path, params: ({"items": items, **({"nextPageToken": next_page} if next_page else {})}, 1)
+
+    def upsert(channel: Any, new_items: list[dict[str, Any]]) -> tuple[list[Any], int]:
+        kept.extend(i["video_id"] for i in new_items)
+        return [], 0
+
+    adapter._enrich_and_upsert = upsert
+    channel = c.ChannelRef(channel_id="UCnew", jurisdiction_id="arlington_0102956", state_code="AL")
+    return adapter.check_channel_new_videos(channel, None), kept
+
+
+def test_first_check_of_a_channel_with_nothing_stored_keeps_only_recent_uploads() -> None:
+    """#5659: thousands of cataloged channels join the pass; their old videos must not flood the caption queue."""
+    result, kept = _first_check(set(), [3, 44, 46, 900])
+    assert kept == ["v3", "v44"]
+    # The older uploads aren't lost: history hasn't started, so it begins at the first page.
+    assert result.initial_history_page_token is None
+    assert result.history_exhausted is False
+
+
+def test_a_channel_with_stored_videos_keeps_everything_newer_than_what_we_hold() -> None:
+    _, kept = _first_check({"v900"}, [3, 46, 900])
+    assert kept == ["v3", "v46"]
+
+
+def test_first_check_with_only_recent_uploads_moves_on_to_the_next_page() -> None:
+    result, kept = _first_check(set(), [1, 2])
+    assert kept == ["v1", "v2"]
+    assert result.initial_history_page_token == "P2"
+
+
+def test_cataloged_channels_only_add_to_the_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#5659: a channel the registry already ties to a place keeps that place."""
+    from scrapers.youtube import catalog_channels as cc
+
+    def place(jid: str, *channels: str) -> dict[str, Any]:
+        return {"jurisdiction_id": jid, "state_code": "AL", "youtube_channels": [{"channel_id": ch} for ch in channels]}
+
+    monkeypatch.setattr(cc, "excluded_channel_ids", lambda cur: ["UCexcluded"])
+    monkeypatch.setattr(cc, "registry_channel_rows", lambda cur, **_: [place("a_town", "UC1"), place("b_town", "UC1")])
+    monkeypatch.setattr(cc, "stored_channel_rows", lambda cur, **_: [])
+    monkeypatch.setattr(
+        cc, "catalog_only_channel_rows", lambda cur, **_: [place("b_town", "UC1", "UC2", "UC3", "UCexcluded")]
+    )
+
+    class Conn:
+        def cursor(self, **_: Any) -> Any:
+            return type("Cur", (), {"close": lambda self: None})()
+
+    adapter = object.__new__(c.PostgresYouTubeAdapter)
+    adapter.conn = Conn()
+    assert [(ch.channel_id, ch.jurisdiction_id) for ch in adapter.list_channels(None)] == [
+        ("UC1", "a_town"),
+        ("UC2", "b_town"),
+        ("UC3", "b_town"),
+    ]

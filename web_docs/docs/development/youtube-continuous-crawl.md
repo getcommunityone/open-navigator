@@ -44,6 +44,11 @@ titles first, then newest year first).
    uploads playlist (`UU...`), stopping at videos already stored in bronze.
    Updates `last_new_check_at` and `newest_listed_at` in
    `bronze.bronze_youtube_channel_crawl`.
+   "Known" is the verified registry, the channels that already have a stored video, and the cataloged channels
+   neither of those lists (#5659, about 3,400 on 2026-12-30): new ones with no stored video yet, and special
+   districts. A cataloged channel counts only when it is tied to one
+   place and wasn't guessed from its name. The first check of a channel with nothing stored keeps the last 45 days
+   (`FIRST_CHECK_DAYS`); its older videos wait for the history step.
 2. **Captions for newly listed videos**, one request at a time through
    `vpn_guard`.
 3. **History** until the next pass is due (`started_at + --pass-hours`):
@@ -130,6 +135,9 @@ captions spends **zero** extra YouTube Data API quota. Without the daily new-vid
 - **Cost:** one unit per channel, plus one for each channel with new videos: at most about 8,600 units for 4,295
   channels (2026-12-23). On that date the four configured keys were two distinct ones, so the allowance is 20,000 units
   a day, not the 40,000 in the baseline. Four full passes a day with the default history budget would pass it.
+  The cataloged channels the other two sources miss (#5659) add about 3,400 units a pass.
+  On 2026-12-30 YouTube raised our approved project to 60,000 units and 2,100 searches a day, for 6 months
+  ([what was granted](../data-sources/youtube-api-audit.md#granted-2026-12-30)).
 - **Lock:** it waits 30 minutes for the shared YouTube lock, then gives up with exit code 75 until the next day.
 
 ```bash

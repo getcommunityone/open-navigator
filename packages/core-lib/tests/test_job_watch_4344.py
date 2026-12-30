@@ -30,8 +30,41 @@ class Phone:
         return self.on
 
 
-def run(root, phone, jobs=(), now=NOW, disks=None):
-    return w.check(root, send=phone, jobs={j.log: j for j in jobs}, free_gb=disks or {}, now=now)
+def run(root, phone, jobs=(), now=NOW, disks=None, old_units=()):
+    return w.check(
+        root, send=phone, jobs={j.log: j for j in jobs}, free_gb=disks or {}, old_units=old_units, now=now
+    )
+
+
+def test_a_job_on_an_old_version_is_reported_once_and_again_when_it_is_updated(tmp_path):
+    """The 22-hour caption run merged and was never installed; nothing said so for two days."""
+    phone, unit = Phone(), "youtube-new-videos.service"
+    fix = f"python -m core_lib.systemd_units install {unit}"
+    for units in ([], [unit], [unit], []):
+        run(tmp_path, phone, old_units=units)
+    assert [(t, u) for _, t, u in phone.sent] == [
+        (f"Old version: {unit} doesn't match the merged one. To update it: {fix}", True),
+        (f"Up to date: {unit}", False),
+    ]
+
+
+def test_a_state_saved_before_old_versions_were_tracked_still_loads(tmp_path):
+    path = tmp_path / "state.json"
+    path.write_text('{"jobs": {}, "low_disks": ["/"]}')
+    assert w.load_state(path) == w.State({}, ["/"], [])
+
+
+def test_only_an_installed_unit_that_differs_counts_as_old(tmp_path):
+    from core_lib.systemd_units import outdated_units
+
+    source, installed = tmp_path / "packages" / "x" / "systemd", tmp_path / "installed"
+    source.mkdir(parents=True)
+    installed.mkdir()
+    for name, merged, here in (("a", "new", "old"), ("b", "same", "same"), ("c", "never installed", None)):
+        (source / f"{name}.service").write_text(merged)
+        if here:
+            (installed / f"{name}.service").write_text(here)
+    assert outdated_units(tmp_path, installed) == ["a.service"]
 
 
 def test_a_stalled_job_is_reported_once_and_again_when_it_moves(tmp_path):

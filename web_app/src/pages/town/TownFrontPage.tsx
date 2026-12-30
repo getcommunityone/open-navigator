@@ -33,6 +33,7 @@ import { usePlacePublicSafetyNews } from '../../hooks/usePlacePublicSafety'
 import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
+import { newsCheckedLabel } from '../../utils/newsChecked'
 import { storyHref } from '../../utils/storyPath'
 import { distinctStoryPictures, pickDistinctPicture, storyPicture, topicPicture, type StoryPictureName } from '../../utils/storyPictures'
 import { aboutPrivatePerson, frontWeeks, justDecided, localIsoDate, nextUp, normalizeStoryTitle, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
@@ -330,6 +331,7 @@ export function LatestNews({
   const start = currentPage * NEWS_PAGE_SIZE
   const visible = data.items.slice(start, start + NEWS_PAGE_SIZE)
   const end = start + visible.length
+  const checked = newsCheckedLabel(data.checked_at)
 
   return (
     <section className={first ? undefined : rule} aria-labelledby="town-news" data-testid="latest-news">
@@ -338,6 +340,11 @@ export function LatestNews({
           <h2 id="town-news" className="text-xl font-bold text-gray-900">
             {title ?? `${place.name} in the news`}
           </h2>
+          {checked && (
+            <p className="mt-1 text-sm text-gray-600" data-testid="news-checked">
+              {checked}
+            </p>
+          )}
           {subtitle && <p className="mt-1 text-sm text-gray-600">{subtitle}</p>}
         </div>
         <span className="text-xs font-medium text-gray-600" data-testid="latest-news-count">

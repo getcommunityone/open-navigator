@@ -202,6 +202,8 @@ NON_SERVING = frozenset(
         # Local government stories from each place's own news site, via the Internet Archive (#4916): local only
         # until the owner chooses to publish them; the API serves nothing from it where it is missing.
         "place_local_news",
+        # When each place's local news sites were last read (#5673): goes with place_local_news.
+        "place_local_news_check",
         # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
         "meeting_internet_archive",
         # Places and public figures per meeting (#5463): local only until the owner chooses to publish them; they hold

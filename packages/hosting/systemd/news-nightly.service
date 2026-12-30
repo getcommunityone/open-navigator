@@ -1,0 +1,21 @@
+# Reads local news from the papers' own feeds and the Internet Archive's nightly read, then rebuilds the town pages'
+# news (#5673). Install, check and turn off: web_docs/docs/development/start-all.md ("Nightly timers").
+[Unit]
+Description=News nightly: local news feeds to the town pages (#5673)
+After=openpublica-nightly.service openpublica-nightly-dbt.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# The job-alert topic (JOB_WATCH_NTFY_TOPIC) lives outside the repo; the run still works without it.
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.news_nightly
+Nice=10
+TimeoutStartSec=2h
+# A stop sends SIGINT: dbt cancels its queries (a killed dbt leaves them running with their locks), and the run writes
+# its line and sends the alert before systemd gives up on it.
+KillSignal=SIGINT
+TimeoutStopSec=90s

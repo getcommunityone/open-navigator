@@ -44,7 +44,7 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
 
 const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
-const clipName = (r: Reel) => [r.place, `Clip: AI summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
+const clipName = (r: Reel) => [r.place, `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
 const frame = 'relative block aspect-[3/4] overflow-hidden rounded-xl bg-[#134e4a]'
 
 function Clip({ reel, list }: { reel: Reel; list: string }) {

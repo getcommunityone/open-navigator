@@ -525,7 +525,7 @@ export default function QuoteCard({
           )}
           {summaryShown && (
             <div className="qcard-summary">
-              <span className="qcard-summary-label">AI summary</span>
+              <span className="qcard-summary-label">Summary</span>
               <p className="qcard-summary-text">{summaryShown}</p>
             </div>
           )}

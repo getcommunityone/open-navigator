@@ -143,8 +143,7 @@ export default function MeetingByVideo() {
         >
           <RecordSource of={meeting || title} />
         </RecordTop>
-        <div className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="meeting-video">
-          <h2 className="mb-4 text-lg font-bold text-gray-900">Watch the meeting</h2>
+        <div className="xl:-mx-24" data-testid="meeting-video">
           <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} />
         </div>
         <OpenPublicaPanel videoId={videoId} />
