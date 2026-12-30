@@ -74,6 +74,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     # recording without a row in meeting_body_type makes no clip.
     "int_school_board_recording",
     "int_not_a_meeting_recording",
+    "stg_jev__meeting_body",  # a view meeting_body_type reads; it was missing here once, and that stops everything after it
     "meeting_body_type",
     "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first
     "int_reel_topic_clip",
@@ -97,11 +98,14 @@ NIGHTLY_MODELS: tuple[str, ...] = (
 
 #: Tests left out of the topics step (#5103). dbt picks them up because they read the counts above, but each compares
 #: them with a table this job doesn't rebuild, so ordinary drift would fail the morning: the trending terms (rebuilt by
-#: hand one state at a time, trending-terms-and-hot-words.md) and two models still tagged protected_after_drop. They
-#: still run whenever those tables are rebuilt.
+#: hand one state at a time, trending-terms-and-hot-words.md) and two models still tagged protected_after_drop. The school
+#: board test reads the trending terms' quotes and the data center tables too: a recording newly known as a school board's stays
+#: in them until they are rebuilt (#5698). The clips of Reels have their own check. They still run whenever those tables are
+#: rebuilt.
 TOPICS_EXCLUDED_TESTS: tuple[str, ...] = (
     "assert_trending_meeting_base_matches_recorded_year",
     "assert_topic_meeting_lean_within_topic_meeting_year",
+    "assert_school_board_recording_held_out_of_data_center",
 )
 
 #: The guarded meeting and transcript rebuild (#4523), without the three topic tests dbt's eager test selection pulls in

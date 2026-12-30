@@ -104,7 +104,8 @@ unit_tests:
       Only a public body's own meeting makes a topic clip, and every rule has a recording that only it keeps out: too few
       mentions, a held-back topic, too short, a school's body, name, government type, list or title, a student event, not a
       meeting, no body row, no government, a link that left, a youth word in the title or the words, a speaker's own
-      status, a home address, strong language. Two topics in the same minute share the clip of the one said more, and a
+      status, a home address, a name with a street address, strong language, a second upload of a meeting, and the same
+      minute in another recording. Two topics in the same minute share the clip of the one said more, and a
       topic said where a decision clip already plays goes on that clip.
     model: int_reel_topic_clip
     given:
@@ -136,7 +137,11 @@ unit_tests:
             ('youthwords1', 100001, 5, 100, 160, 'the children asked about the data center'),
             ('ownstatus01', 100001, 5, 100, 160, 'i am homeless and the data center is near me'),
             ('homeaddres1', 100001, 5, 100, 160, 'my name is pat and i live at oak street'),
-            ('strongword1', 100001, 5, 100, 160, 'this damn data center')
+            ('strongword1', 100001, 5, 100, 160, 'this damn data center'),
+            ('nameaddres1', 100001, 7, 100, 160, 'the data center. Pat Doe, 45 Oak Circle, about the data center'),
+            ('ourhouse001', 100001, 7, 100, 160, 'the data center is behind our house'),
+            ('copyvideo01', 100001, 8, 100, 160, 'staff said the data center plan uses water'),
+            ('keep9999999', 100001, 9, 905, 965, 'staff said the data center plan uses water')
           ) as v(video_id, topic_id, n_mentions, start_seconds, end_seconds, minute_text)
       - input: ref('topic_transcript_link')
         rows:
@@ -161,6 +166,10 @@ unit_tests:
           - {video_id: 'ownstatus01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'homeaddres1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'strongword1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'keep9999999', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-03'}
+          - {video_id: 'copyvideo01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'ourhouse001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'nameaddres1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
       - input: ref('meeting_video_jurisdiction')
         rows:
           - {video_id: 'keep0000001', jurisdiction_id: 'town'}
@@ -182,6 +191,10 @@ unit_tests:
           - {video_id: 'ownstatus01', jurisdiction_id: 'town'}
           - {video_id: 'homeaddres1', jurisdiction_id: 'town'}
           - {video_id: 'strongword1', jurisdiction_id: 'town'}
+          - {video_id: 'nameaddres1', jurisdiction_id: 'town'}
+          - {video_id: 'ourhouse001', jurisdiction_id: 'town'}
+          - {video_id: 'copyvideo01', jurisdiction_id: 'town'}
+          - {video_id: 'keep9999999', jurisdiction_id: 'town'}
       - input: ref('jurisdictions')
         rows:
           - {jurisdiction_id: 'town', name: 'Springfield', jurisdiction_type: 'city'}
@@ -208,6 +221,10 @@ unit_tests:
           - {video_id: 'ownstatus01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'homeaddres1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'strongword1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'nameaddres1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'ourhouse001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'copyvideo01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'keep9999999', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
       - input: ref('int_school_board_recording')
         rows:
           - {video_id: 'schoollist1'}
@@ -217,6 +234,9 @@ unit_tests:
       - input: ref('int_not_a_meeting_recording')
         rows:
           - {video_id: 'notmeeting1'}
+      - input: ref('int_meeting_copy__youtube')
+        rows:
+          - {video_id: 'copyvideo01', main_id: 'keep0000001'}
       - input: ref('decision_clip')
         rows:
           - {event_decision_id: 'decision1', video_id: 'keep0000002', clip_start_seconds: 910}

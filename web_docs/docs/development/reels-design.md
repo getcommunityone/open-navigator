@@ -30,13 +30,17 @@ topics is said most.
   vote and no summary, because we have read none.
 - **Said four times or more.** The first mention is usually the agenda being read out: two blind judges found 59 of 120 clips
   that started there to be about their topic. With the busiest minute, 4 or more mentions and seven topics held back, 105 of
-  120 clips from meetings nobody had looked at were (30 December 2026).
+  120 clips from meetings nobody had looked at were. Of the clips as built, judged blind again on 30 December 2026, one judge
+  found 110 of 120 about their topic (91.7%) and the stricter one 108 (90.0%). The mark to go on the page is 9 in 10 from both.
 - **Held-back topics:** Parks funding, Animal shelters, Gas stations, Swimming pools, Entertainment, Viral, and Children, youth and
   childcare. Their phrases often mean something else, or the topic is about minors. The list is `reel_held_topic_ids` in
   `dbt_project/macros/reel_topic_rules.sql`.
 - **Left out for safety,** on top of the rules under [What is left out](#what-is-left-out): a recording whose body or
   government we don't know, and a minute in which a speaker gives a home address or their own health, housing or immigration status,
   or uses strong language. The recording can't be redacted, so the whole clip goes.
+- **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
+  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often.
+- **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
 `topic-nightly` reads the new recordings and rebuilds the clips each morning.

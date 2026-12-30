@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
-from api.reel_search import search_clips
+from api.reel_search import search_clips, search_words
 from api.routes.search_postgres import get_db_pool
 from api.routes.topics import _DETAIL_SQL
 
@@ -72,6 +72,15 @@ THEME_JOIN = """ JOIN LATERAL (
     ) d ON true"""
 
 
+# A topic clip holds only our topic names and where it is from, none of it changed by the name filter, so the database can drop
+# those a search can't find: a word that is nowhere in them. ``search_clips`` still decides, with its own word rule.
+_TOPIC_CLIP_HAS_WORDS = """(c.kind <> 'topic' OR NOT EXISTS (
+        SELECT 1 FROM unnest(${n}::text[]) AS asked(word)
+        WHERE concat_ws(' ', c.headline, c.jurisdiction_name, c.body_name, c.state, c.state_code,
+            (SELECT string_agg(ct.name, ' ') FROM reel_topic x JOIN civicsearch_topic ct ON ct.topic_id = x.topic_id
+             WHERE x.reel_id = c.reel_id)) NOT ILIKE '%' || asked.word || '%'))"""
+
+
 def _queries(
     topic_id: int | None,
     place: str | None,
@@ -83,9 +92,11 @@ def _queries(
     meeting: int | None = None,
     newest: bool = False,
     kinds: Sequence[ReelKind] = ("decision",),
+    words: Sequence[str] = (),
 ) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
-    ``newest`` asks for the newest meetings first with no filter, as a search does.
+    ``newest`` asks for the newest meetings first with no filter, as a search does. ``words`` are the search's: they only narrow
+    the topic clips to read.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
@@ -118,6 +129,9 @@ def _queries(
     filtered = bool(params) or newest
     params.append(list(kinds))
     where.append(f"c.kind = ANY(${len(params)}::text[])")
+    if words and "topic" in kinds:
+        params.append(list(words))
+        where.append(_TOPIC_CLIP_HAS_WORDS.format(n=len(params)))
     body = f"FROM {source} WHERE {' AND '.join(where)}"
     order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
@@ -360,7 +374,10 @@ async def list_reels(
                 with tracer.start_as_current_span("reels-list.query"):
                     if len(steps) == 1:
                         label, census_scope, geoid, step_place = steps[0]
-                        count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
+                        words = search_words(q) if q is not None else []
+                        count_sql, items_sql, params = _queries(
+                            topic_id, step_place, theme, census_scope, geoid, words=words, **chosen
+                        )
                         total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
                         rows = await conn.fetch(items_sql, *params, *page)
                         if label is not None and (total > 0 or rows):

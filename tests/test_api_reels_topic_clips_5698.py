@@ -148,7 +148,8 @@ def test_a_town_with_no_meeting_page_is_in_the_overview(monkeypatch) -> None:
     assert (body["kinds"], body["total"], body["themes"]) == (["topic"], 2, [])
     # Recordings are counted, so a town with no meeting page isn't at 0, and only a real page is named.
     assert "count(DISTINCT c.video_id) AS meetings" in reel_map._TOWNS_SQL
-    assert "FILTER (WHERE c.event_meeting_id IS NOT NULL))[1] AS latest_meeting_id" in reel_map._TOWNS_SQL
+    # ... and only one with a decision, which is what its map draws.
+    assert "FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id" in reel_map._TOWNS_SQL
 
 
 @pytest.mark.parametrize(("query", "kinds"), [("", DECISIONS), ("?kinds=topic", ["topic"]), ("?kinds=decision,topic", BOTH)])
@@ -242,3 +243,15 @@ def test_an_unpublished_table_is_unavailable_never_the_old_one(monkeypatch, path
     assert _map(monkeypatch, conn, path).status_code == 503
     assert _get(monkeypatch, _Conn(fail=True), kinds="topic").status_code == 503
     assert all("decision_clip" not in sql for sql, _ in conn.calls)
+
+
+def test_a_search_leaves_out_topic_clips_without_the_words_in_the_database(monkeypatch) -> None:
+    """The words are bound, never in the SQL, and only narrow what is read: decisions are all still read (their words are filtered)."""
+    conn = _Conn([_topic_row("topic-1")], total=1)
+    _get(monkeypatch, conn, q="Data, centers", kinds="decision,topic")
+    ((sql, params),) = conn.calls
+    assert "c.kind <> 'topic' OR NOT EXISTS" in sql and "unnest($2::text[])" in sql and "centers" not in sql
+    assert params == (BOTH, ["data", "centers"], None, 0)
+    conn = _Conn([_row()], total=1)
+    _get(monkeypatch, conn, q="data")
+    assert "unnest" not in conn.calls[0][0]

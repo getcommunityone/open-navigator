@@ -10,8 +10,11 @@
     landmarks; Parks funding (100016) and Swimming pools (100131) both catch any splash pad. Children, youth and childcare
     (100143) is held back for minors' privacy as well. Viral (100902) isn't a topic of public business.
 
+    The third round, of the clips as built (30 December 2026): 110 and 108 of 120 (91.7% and 90.0%).
+
     reel_home_words_pattern: a speaker giving a home address or saying where they live. The recording can't be redacted,
-    so the clip is left out.
+    so the clip is left out. reel_name_and_address_pattern is the way it is said at a New England town meeting, a name and
+    a street number ("Pat Doe, 45 Oak Circle"). It needs the capitals, so use it with !~ and not !~*.
 
     reel_unsafe_speech_pattern: the words api/content_safety.py keeps out of speakers' own words (UNSAFE_SPEECH_PG_PATTERN).
     tests/test_reel_topic_rules_5698.py fails when the two differ.
@@ -26,7 +29,11 @@
 {%- endmacro %}
 
 {% macro reel_home_words_pattern() -%}
-'\m(my (home )?address|my name is .{0,60}\m(address|i live|i reside|resident (of|at))\M|i (live|reside) (at|on|off)|we (live|reside) (at|on|off)|(reside|residing|lives) at|name and address)\M'
+'\m(my (home )?address|my name is .{0,60}\m(address|i live|i reside|resident (of|at))\M|i (live|reside) (at|on|off)|we (live|reside) (at|on|off)|(reside|residing|lives) at|name and address|(my|our) (own )?(house|home|street|driveway|(front |back ?)?yard))\M'
+{%- endmacro %}
+
+{% macro reel_name_and_address_pattern() -%}
+'(^|[>.?!] *|\m(Uh|Um|Hi|Hello|I''m),? )([A-Z][a-z]+,? ){2,3}(from |of |at )?[0-9]{1,5} ([A-Z][A-Za-z]+ ){1,3}(Street|St|Avenue|Ave|Road|Rd|Drive|Lane|Court|Circle|Way|Boulevard|Place|Terrace)\M'
 {%- endmacro %}
 
 {% macro reel_unsafe_speech_pattern() -%}

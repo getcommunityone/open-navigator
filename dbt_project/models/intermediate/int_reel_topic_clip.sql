@@ -25,14 +25,22 @@
       - we can't tell: the recording has no meeting_body_type row, or no government;
       - the government is a school district, or a school word is in the government's, body's or recording's name;
       - the recording's title, or anything said in the clip, has a youth word (decision_clip_youth_pattern), a speaker's own
-        status (first_person_status_regex), a home address being given (reel_home_words_pattern), or strong or explicit
-        language (reel_unsafe_speech_pattern).
+        status (first_person_status_regex), a home address being given (reel_home_words_pattern, reel_name_and_address_pattern),
+        or strong or explicit language (reel_unsafe_speech_pattern);
+      - it is a second upload of a meeting we have (int_meeting_copy__youtube), or the same place said the same phrases of the
+        topic as often within three days, in another recording: the same minute twice. The first video id stays.
 */
 
-with candidate as (
+with allowed as (
     select
         m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
-        g.jurisdiction_id, l.event_date as meeting_date, b.body_name
+        g.jurisdiction_id, b.body_name,
+        -- the date in the title, when the link's date is that of an upload some days later ("... December 21, 2026", put up on the 29th)
+        case
+            when {{ date_in_title('l.event_title') }} between l.event_date - 60 and l.event_date + 7
+                then {{ date_in_title('l.event_title') }}
+            else l.event_date
+        end::date as meeting_date
     from {{ ref('int_topic_busiest_minute') }} as m
     -- live links only: a link that left the topic is not served
     inner join {{ ref('topic_transcript_link') }} as l on l.video_id = m.video_id and l.topic_id = m.topic_id
@@ -48,10 +56,27 @@ with candidate as (
       and concat_ws(' ', l.event_title, m.minute_text) !~* {{ decision_clip_youth_pattern() }}
       and m.minute_text !~* {{ first_person_status_regex() }}
       and m.minute_text !~* {{ reel_home_words_pattern() }}
+      and m.minute_text !~ {{ reel_name_and_address_pattern() }}
       and concat_ws(' ', l.event_title, m.minute_text) !~* {{ reel_unsafe_speech_pattern() }}
       and not exists (select 1 from {{ ref('int_school_board_recording') }} as v where v.video_id = m.video_id)
       and not exists (select 1 from {{ ref('student_event_video') }} as v where v.video_id = m.video_id)
       and not exists (select 1 from {{ ref('int_not_a_meeting_recording') }} as v where v.video_id = m.video_id)
+      and not exists (select 1 from {{ ref('int_meeting_copy__youtube') }} as v where v.video_id = m.video_id)
+),
+
+candidate as (
+    select a.*
+    from allowed as a
+    where not exists (
+        select 1
+        from allowed as o
+        where o.jurisdiction_id = a.jurisdiction_id
+          and o.topic_id = a.topic_id
+          and o.n_mentions = a.n_mentions
+          and o.matched_phrases = a.matched_phrases
+          and abs(o.meeting_date - a.meeting_date) <= 3
+          and o.video_id < a.video_id
+    )
 ),
 
 -- a decision clip that shares at least half the minute already plays this moment
