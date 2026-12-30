@@ -55,7 +55,7 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (id: string, over: Partial<ReelClip> = {}): ReelClip => ({
-  event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50,
   headline: 'A test item', jurisdiction_id: `${id}_place`, jurisdiction_name: 'Testville city', state_code: 'AL', ...over,
 })
 
@@ -73,7 +73,7 @@ function press(label: string): void {
 
 /** The page with the feed's first page already loaded. */
 async function open(items: ReelClip[], url = '/reels', total = items.length) {
-  vi.mocked(fetchReels).mockResolvedValue({ items, total, limit: 12, offset: 0 })
+  vi.mocked(fetchReels).mockResolvedValue({ items, total, kinds: [], limit: 12, offset: 0 })
   const qc = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
   await qc.prefetchInfiniteQuery(feedQuery)
   const draw = () =>
@@ -152,7 +152,7 @@ describe('Follow on a clip', () => {
 describe('everyone’s clips from the search, for a reader with a town (#5637)', () => {
   it('opens their list at its own address, in the search’s step of the history', async () => {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
-    vi.mocked(fetchReels).mockResolvedValue({ items: [clip('d1')], total: 1, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValue({ items: [clip('d1')], total: 1, kinds: [], limit: 12, offset: 0 })
     const qc = new QueryClient()
     // The page gives the keyboard back to itself after a choice; there is no page here to focus.
     vi.stubGlobal('document', { getElementById: () => null })

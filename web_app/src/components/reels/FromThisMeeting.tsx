@@ -7,7 +7,7 @@ import { numbered } from '../../utils/meetingTrack'
 import type { Reel } from '../../utils/reels'
 import LoadError from '../loading/LoadError'
 import PanelSkeleton from '../loading/PanelSkeleton'
-import { ONLY_CLIP } from './MeetingPanel'
+import { NO_DECISION_CLIPS, ONLY_CLIP } from './MeetingPanel'
 import { useMeetingMap } from './useMeetingMap'
 
 export default function FromThisMeeting({ reel, onPlay }: { reel: Reel; onPlay: (reel: Reel) => void }) {
@@ -18,7 +18,9 @@ export default function FromThisMeeting({ reel, onPlay }: { reel: Reel; onPlay: 
   return (
     <section aria-labelledby={titleId} className="mt-5" data-testid="from-this-meeting">
       <h3 id={titleId} className="m-0 text-[17px] font-bold">From this meeting</h3>
-      {isPending ? (
+      {reel.kind === 'topic' && data === null ? (
+        <p className="m-0 mt-1 text-[15px] text-stone-700">{NO_DECISION_CLIPS}</p>
+      ) : isPending ? (
         <PanelSkeleton what="the other moments" minHeight={104} />
       ) : all.length === 0 ? (
         <LoadError what="the other moments" onRetry={() => void refetch()} />
