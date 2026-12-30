@@ -19,6 +19,7 @@ import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import JustDecided from '../../components/place/JustDecided'
 import LawsAndBills from '../../components/place/LawsAndBills'
+import VotesCard from '../../components/place/VotesCard'
 import LatestMeetingsList from '../../components/place/LatestMeetingsList'
 import NextUp from '../../components/place/NextUp'
 import DateBadge from '../../components/DateBadge'
@@ -635,7 +636,7 @@ export default function TownFrontPage() {
           }
         />
       )}
-      <div className={`grid gap-8 ${side && !nothing ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-10' : ''}`}>
+      <div className={`grid gap-8 ${side && !nothing ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10' : ''} lg:gap-y-0`}>
         {!nothing && (
           <div className="min-w-0">
             {rollup ? (
@@ -674,11 +675,11 @@ export default function TownFrontPage() {
                 )}
               </>
             )}
-            <LawsAndBills place={place} />
+            <VotesCard key={id} placeId={id} placeName={place.name} section />
           </div>
         )}
         {side && (
-          <div className="min-w-0 space-y-8">
+          <div className={`min-w-0 space-y-8 ${nothing ? '' : 'lg:col-start-2 lg:row-span-2 lg:row-start-1'}`}>
             {/* News first (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
             {hasNews && <LatestNews data={news.data} place={place} first />}
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
@@ -696,6 +697,8 @@ export default function TownFrontPage() {
             )}
           </div>
         )}
+        {/* Last on a phone (#5633): it has the state's bills, and the town's own news comes before those. */}
+        {!nothing && <div className="min-w-0 empty:hidden max-lg:[&>section]:mt-0"><LawsAndBills place={place} /></div>}
       </div>
       <div id="town-follow">
         <TownFollow place={place} kind={(list.data?.editions.length ?? 0) > 0 ? 'weekly' : 'follow'} />

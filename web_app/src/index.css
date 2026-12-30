@@ -25,6 +25,11 @@
     font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
+  /* The display face pulls some letters across the space between two words: "How your" read as "Howyour" at 18 px (#5633). */
+  :where(h1, h2:not([class*='text-xs']):not([class*='text-sm']):not([class*='text-base'])),
+  .font-display {
+    word-spacing: 0.08em;
+  }
 }
 
 html {

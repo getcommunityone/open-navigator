@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
-import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, mergeFeed, nationalInstead, shownView, townParts, type FeedSource } from './feed'
+import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, shownView, townParts, type FeedSource } from './feed'
 
 const follow = (target_type: FollowItem['target_type'], target_id: string, label: string | null = null): FollowItem => ({
   target_type,
@@ -160,5 +160,20 @@ describe('which Home the reader gets (#5566)', () => {
   it('waits for a signed-in reader whose towns are still being read, so neither is drawn and then swapped', () => {
     expect(shape('', { ...nobody, pending: true })).toBe('wait')
     expect(shape('scope=national', { ...nobody, pending: true })).toBe('feed')
+  })
+})
+
+describe('the state Home’s quotes and speaker count are held to (#5633)', () => {
+  const at = (q: string, town: string | null = 'AL') => homeState(new URLSearchParams(q), town)
+  it('is the reader’s own, or the one in the address', () => {
+    expect(at('')).toBe('AL')
+    expect(at('feed=split')).toBe('AL')
+    expect(at('state=GA')).toBe('GA')
+    expect(at('state=GA&city=Testville')).toBe('GA')
+  })
+  it('is none on National, and none with no town', () => {
+    expect(at('scope=national')).toBeNull()
+    expect(at('scope=national&state=GA')).toBeNull()
+    expect(at('', null)).toBeNull()
   })
 })

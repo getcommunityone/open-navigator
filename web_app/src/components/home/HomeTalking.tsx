@@ -32,10 +32,14 @@ const row = 'flex h-full min-h-[48px] items-center justify-between gap-2 px-4 py
 
 /** `topics`: the list under the banner, on the short Home. Without it the banner is one row in the feed. `waiting`: the topic
  *  list is still being read, so its room is held instead of showing part of it. `state`: the page is about one state or all of
- *  them (/meetings, #5596), so the count and the page it opens are that state's. */
-export default function HomeTalking({ topics, waiting = false, state }: { topics?: readonly LiveStory[]; waiting?: boolean; state?: string | null }) {
-  const q = useQuery(commentMetricsQuery(state ?? null))
-  const Title = topics || state !== undefined ? 'h2' : 'h3'
+ *  them (/meetings, #5596), so the count and the page it opens are that state's. `inFeed`: a row between two decisions (#5633),
+ *  where a state with no speaker on record gives way to the whole country. */
+export default function HomeTalking({ topics, waiting = false, state: asked = null, inFeed = false }: { topics?: readonly LiveStory[]; waiting?: boolean; state?: string | null; inFeed?: boolean }) {
+  const own = useQuery(commentMetricsQuery(asked))
+  const none = inFeed && asked !== null && (own.isError || (own.isSuccess && !(own.data.comments > 0)))
+  const country = useQuery({ ...commentMetricsQuery(null), enabled: none })
+  const [q, state] = none ? [country, null] : [own, asked]
+  const Title = inFeed ? 'h3' : 'h2'
   const inside = (
     <>
       <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-[#0f766e] text-white" aria-hidden="true"><MessageSquareQuote size={20} /></span>

@@ -31,11 +31,11 @@ import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { SAY_PATH } from '../components/say/sayWords'
-import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
+import { mapsEntryHref } from '../utils/dataExplorerPaths'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
-import { addressPlace, feedSources, homeShape, NATIONAL_HREF } from '../utils/feed'
+import { addressPlace, feedSources, homeShape, homeState, NATIONAL_HREF } from '../utils/feed'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 const INK = '#1c1917'
@@ -209,7 +209,7 @@ export default function HomeV9() {
           {/* The third is this reader's one way to the whole country: they have no town, and the header offers them no National. */}
           <nav aria-label="More to explore" className="flex flex-wrap items-center justify-center gap-x-7 px-4 pt-2" data-testid="home-quiet-links">
             <Link to="/reels" className={QUIET}>Watch Reels</Link>
-            <Link to={DATA_EXPLORER_ENTRY} className={QUIET}>Maps by state</Link>
+            <Link to={mapsEntryHref(null)} className={QUIET}>Maps by state</Link>
             <Link to={NATIONAL_HREF} className={QUIET} data-testid="home-national-link">Decisions across the U.S.</Link>
           </nav>
         </>
@@ -236,7 +236,7 @@ export default function HomeV9() {
             />
           )}
           {/* What people say at meetings (#5492): one card a topic, with one speaker for and one against. */}
-          <HomeQuotes />
+          <HomeQuotes state={homeState(urlParams, town?.stateCode)} />
           <HomeTiles town={town} placeId={town ? weeklyPlaceId(town, townRecord.data) : undefined} photo={photo} />
         </>
       )}

@@ -28,12 +28,12 @@ describe('the line under the heading', () => {
   it('has no number when we hold none, and nothing while it loads', () => {
     expect(talkingLine(undefined)).toBe('Public speakers, in their own words')
     expect(talkingLine({ comments: 0, governments: 0 })).not.toMatch(/\d/)
-    expect(draw(<HomeTalking />)).toMatch(/data-testid="talking-line"><\/span>/)
+    expect(draw(<HomeTalking inFeed />)).toMatch(/data-testid="talking-line"><\/span>/)
   })
 
   it('is the count of the page it opens, and of the data center topic page: one request, under one key', () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-    expect(read('./HomeTalking.tsx')).toContain('useQuery(commentMetricsQuery(state ?? null))')
+    expect(read('./HomeTalking.tsx')).toContain('useQuery(commentMetricsQuery(asked))')
     expect(read('../../pages/WhatPeopleSay.tsx')).toContain('commentMetricsQuery(s.state)')
     expect(read('../stance/CommentMetricsBlock.tsx')).toContain("queryKey: ['dc-comment-metrics'")
     expect(commentMetricsQuery(null).queryKey).toEqual(['dc-comment-metrics', 2026, 'national', ''])
@@ -50,6 +50,26 @@ describe('on a page about one state (#5596)', () => {
     expect(html('AL')).toContain('href="/what-people-say?topic=data-centers&amp;state=AL"')
     expect(html(null)).toContain('999 speakers on data centers, at 99 local governments in 2026')
     expect(html(null)).toContain('href="/what-people-say"')
+  })
+})
+
+describe('in the feed of a reader with a town (#5633)', () => {
+  const inFeed = (al: object) => {
+    const qc = new QueryClient()
+    qc.setQueryData(commentMetricsQuery(null).queryKey, { comments: 999, governments: 99 } as never)
+    qc.setQueryData(commentMetricsQuery('AL').queryKey, al as never)
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><HomeTalking inFeed state="AL" /></MemoryRouter></QueryClientProvider>)
+  }
+  it('gives the count of the reader’s state', () => {
+    const html = inFeed({ comments: 12, governments: 3 })
+    expect(html).toContain('in Alabama, 2026')
+    expect(html).toMatch(/<h3[^>]*>What people are talking about<\/h3>/)
+  })
+  it('gives the whole country’s, and opens it, when the state has no speaker on record', () => {
+    const html = inFeed({ comments: 0, governments: 0 })
+    expect(html).toContain('999 speakers on data centers, at 99 local governments in 2026')
+    expect(html).toContain('href="/what-people-say"')
+    expect(html).not.toContain('Alabama')
   })
 })
 
@@ -82,7 +102,7 @@ describe('the banner', () => {
     expect(html).toContain('href="/stories/data-centers"')
     expect(html).toContain('href="/stories/housing"')
     expect(html).toMatch(/<h2[^>]*>What people are talking about<\/h2>/)
-    const row = draw(<HomeTalking />)
+    const row = draw(<HomeTalking inFeed />)
     expect(row).not.toContain('data-testid="home-talking-topics"')
     expect(row).toMatch(/<h3[^>]*>What people are talking about<\/h3>/)
   })

@@ -18,7 +18,7 @@ describe('Home with no town known', () => {
   it('is the picture card, what people are talking about, and a row of quiet links', () => {
     inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
     // The whole country's decisions have no other link this reader sees, so they are in the row beside Reels and Maps.
-    inOrder(short, ['<Link to="/reels"', '<Link to={DATA_EXPLORER_ENTRY}', '<Link to={NATIONAL_HREF}'])
+    inOrder(short, ['<Link to="/reels"', '<Link to={mapsEntryHref(null)}', '<Link to={NATIONAL_HREF}'])
   })
 
   it('has no feed, no quotes and no picture tiles, and asks for no email address', () => {
@@ -33,8 +33,8 @@ describe('Home with no town known', () => {
 describe('Home with a town, or National', () => {
   it('has the feed first, then the quotes and the tiles', () => {
     const rest = page.slice(page.indexOf("{shape === 'wait' ||"))
-    inOrder(rest, ['<HomeFeed\n', '<HomeQuotes />', '<HomeTiles '])
-    for (const part of ['<HomeQuotes />', '<HomeTiles ']) expect(page.split(part).length - 1, part).toBe(1)
+    inOrder(rest, ['<HomeFeed\n', '<HomeQuotes state={homeState(', '<HomeTiles '])
+    for (const part of ['<HomeQuotes ', '<HomeTiles ']) expect(page.split(part).length - 1, part).toBe(1)
   })
 
   it('takes a reader who asked for the weekly email first to their town’s box, and only once they have a town', () => {
@@ -43,13 +43,13 @@ describe('Home with a town, or National', () => {
     expect(feed).toContain('asked={weeklyAsked} onAsk={onWeekly}')
   })
 
-  it('has beside it the next meetings, the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
-    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+  it('has beside it the next meetings, how officials voted (#5633), the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
+    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && votes}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
   })
 
-  it('draws the weekly email and the next meetings once: on a phone, under the first decision', () => {
-    expect(feed).toContain('afterFirst={narrow ? <>{weekly}{next}</> : null}')
-    for (const part of ['<WeeklyBox ', '<NextMeetings ']) expect(feed.split(part).length - 1, part).toBe(1)
+  it('draws the weekly email and the next meetings once: on a phone, under the first decision, and the votes under the second', () => {
+    expect(feed).toContain('afterFirst: narrow ? <>{weekly}{next}</> : null, afterSecond: narrow ? votes : null')
+    for (const part of ['<WeeklyBox ', '<NextMeetings ', '<VotesCard ']) expect(feed.split(part).length - 1, part).toBe(1)
     // The two columns become one at the same width as the page's own CSS.
     expect(feed).toContain("const NARROW = '(max-width: 899px)'")
     expect(src).toContain('@media (min-width: 900px) {\n  .v9 .v9-feed { grid-template-columns')
