@@ -10,7 +10,9 @@
       house number followed by a named street.
     - A facility with a name of its own ("Oak Hall, 12 Main St"), or a public body's building, is a public place.
     - Places of worship count the same way for every faith.
-    - Words inside a street name ("Center Street", "Park Avenue") and the place's own city ("Menlo Park") don't count.
+    - Words inside a street name ("Center Street", "Park Avenue") and the place's own city ("Menlo Park") don't count. Nor does
+      the name of a street said without its "Street": "12 Brooks Park", "450 College".
+    - A short-term rental is a house that is rented, so it says home.
     - A decision's words count only when it is about that address: its text gives the house number, or the address is its
       main place. A speaker's own address doesn't become a business because the item was about one.
 
@@ -27,6 +29,8 @@
 {%- set road_number = "\\m(highway|hwy|road|route|rte|rt|sr|cr|us|i|interstate|exit)[ .-]*\\d+[a-z]?\\M" %}
 {%- set road_types = "('corridor', 'intersection', 'street', 'bridge', 'road', 'highway')" %}
 {%- set named_types = "('facility', 'campus', 'school', 'park', 'government_agency', 'infrastructure')" %}
+{#- the street's own name: its first word, and a second one that streets often end in #}
+{%- set street_name = "'((north|south|east|west|[ns]?[ew]|[ns])\\.?\\s+)?' || n.street_word || '(\\s+(park|college|center|centre|station|market|plant|school|university|airport))?\\M'" %}
 
 with places as (
     select distinct on (event_place_id)
@@ -83,14 +87,29 @@ said as (
     group by 1
 ),
 
+-- the city's name goes first ("Gold Bar" is not a bar), then the names of streets
+plain as (
+    select
+        n.*,
+        coalesce(n.place_type, '') in {{ named_types }} or n.street_word is null as keeps_name,
+{%- for column, text in [('address_words', 'n.address_text'), ('decision_words', 's.decisions')] %}
+        regexp_replace(
+            replace(lower({{ text }}), coalesce(nullif(lower(btrim(n.city)), ''), '|'), ' '),
+            '([a-z0-9]+\s+){1,2}{{ suffix }}\M', ' ', 'g') as {{ column }}{{ ',' if not loop.last }}
+{%- endfor %}
+    from numbered as n
+    left join said as s using (event_place_id)
+),
+
 words as (
     select
         n.*,
-        -- the city's name goes first ("Gold Bar" is not a bar), then the street names
-        regexp_replace(
-            replace(lower(concat_ws(' | ', n.address_text, s.decisions)),
-                    coalesce(nullif(lower(btrim(n.city)), ''), '|'), ' '),
-            '([a-z0-9]+\s+){1,2}{{ suffix }}\M', ' ', 'g') as words,
+        -- a street said without its "Street": anywhere in the address, and after the house number in a decision's text
+        concat_ws(' | ',
+            case when n.keeps_name then n.address_words else regexp_replace(n.address_words, '\m' || {{ street_name }}, ' ', 'g') end,
+            case when n.keeps_name then n.decision_words
+                 else regexp_replace(n.decision_words, '\m' || n.house_number || '[a-z]?(\s*(-|/|&|and|to)\s*\d+[a-z]?)?\s+' || {{ street_name }}, ' ', 'g') end
+        ) as words,
         -- the reading calls it a facility and gives it a name, not only an address or a part of someone's property
         (
             coalesce(n.place_type, '') in {{ named_types }}
@@ -99,8 +118,7 @@ words as (
         )
         or n.address_text ~* '\m(city|town|village|county|municipal|government|public|police|fire|sheriff\S*|civic|community)\s+(safety\s+)?(hall|building|department|dept|offices?|annex|complex|headquarters)\M'
             as is_named_public_place
-    from numbered as n
-    left join said as s using (event_place_id)
+    from plain as n
 )
 
 select
@@ -121,6 +139,6 @@ select
             is_named_public_place
             or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
         )
-        and words !~* '\m(residence|residents? of|residential|home|homes|house(?! of worship)|dwelling|single[- ]family|duplex|townho\w+|apartments?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
+        and words !~* '\m(residence|residents? of|residential|home|homes|house(?! of worship)|dwelling|single[- ]family|duplex|townho\w+|apartments?|short[- ]term rentals?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
     ) as is_home
 from words

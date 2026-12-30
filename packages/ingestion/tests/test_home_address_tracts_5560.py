@@ -315,6 +315,13 @@ def test_a_numbered_address_is_a_home_unless_it_is_clearly_a_business(db):
             "Mobile",
             False,
         ),
+        # a street said without its "Street" is still a street, whatever its name
+        ("street_address", "12 Fern Park", "12 Fern Park", "Mobile", True),
+        ("street_address", "450 South College", "450 South College", "Mobile", True),
+        ("street_address", "30 Church", "30 Church", "Mobile", True),
+        ("street_address", "30 Temple", "30 Temple", "Mobile", True),
+        ("street_address", "12 Fern Water Company", "12 Fern", "Mobile", False),
+        ("park", "12 Fern Park", "12 Fern Park", "Mobile", False),
     ],
 )
 def test_what_counts_as_a_house_number_and_a_public_place(
@@ -355,6 +362,11 @@ def test_a_place_of_worship_is_a_public_place_for_every_faith(db, word):
             False,
         ),  # the text gives this address
         ("case", "Approve the hotel", False),  # it is the decision's main place
+        (
+            "case",
+            "Short-term rental at 2 Birch Avenue run by Fern Company",
+            True,
+        ),  # a house that is rented
     ],
 )
 def test_a_decisions_words_count_only_when_it_is_about_that_address(
@@ -500,6 +512,36 @@ def test_the_decision_its_place_and_its_label_carry_the_same_random_id(db):
         "SELECT i.subject_key FROM public.item_interestingness i JOIN public.event_decision d USING (event_decision_id) WHERE i.subject_key = d.subject_id",
     )
     assert len(keys) == len(HOMES)  # money_flow.py still groups a home's items together
+
+
+@pytest.mark.parametrize(
+    ("street", "written"),
+    [
+        ("12 Stony Brook", "12_stonybrook"),  # one word in the id, two in the address
+        ("12 to 14 East Fern", "12_to_14_east_fern"),
+        ("12 Fern Street", "12a_n_fern_st"),
+    ],
+)
+def test_an_id_that_spells_a_homes_address_another_way_is_not_served(
+    db, street, written
+):
+    add_place(db, "case", street)
+    add_decision(
+        db,
+        "case",
+        f"Variance at {street}",
+        "case",
+        ["case"],
+        subject=f"variance_{written}_mobile",
+        laws=[f"variance_{written}", "ordinance_2026_12"],
+    )
+    build(db)
+    [(subject, primary, laws)] = rows(
+        db,
+        "SELECT subject_id, primary_place_id, legislation_refs FROM public.event_decision WHERE event_decision_id='case'",
+    )
+    assert subject == primary and primary.startswith("place_home_")
+    assert laws == ["ordinance_2026_12"]
 
 
 def test_an_id_is_random_has_no_digits_and_stays_the_same(db):

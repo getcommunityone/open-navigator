@@ -25,9 +25,11 @@
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
-{#- An id written like an address ("rezoning_12_n_oak_st"), and one that holds this place's own address. #}
+{#- An id written like an address ("rezoning_12_n_oak_st"), and one that holds this place's own address. A home's is looked for more
+    widely, because an id can spell it another way: "12_to_14_n_oak", or "12_stonybrook" for "12 Stony Brook". #}
 {%- set like_an_address = "'(^|_)[0-9]{1,6}[a-z]?_([a-z0-9]+_){1,4}" ~ suffix ~ "(_|$)'" %}
 {%- set own_address = "'(^|[^0-9])' || house_number || '[a-z]?(_[a-z0-9]+)?_' || street_word || '(_|$)'" %}
+{%- set home_address = "'(^|[^0-9])' || house_number || '[a-z]?_([a-z0-9]+_){0,3}' || street_word || case when length(street_word) < 4 then '(_|$)' else '' end" %}
 {%- set any_home = "coalesce(s.home_like, 'no home')" %}
 {%- set as_array = "case when jsonb_typeof({0}) = 'array' then {0} else '[]'::jsonb end" %}
 
@@ -77,8 +79,8 @@ shown as (
              then max(block_group_geoid) filter (where is_said) end                       as block_group_geoid,
         max(area_name) filter (where is_said)                                             as area_name,
         -- the addresses its places have, to find them in the decision's other ids
-        coalesce(jsonb_agg(jsonb_build_object('id', home_id, 'like', {{ own_address }})) filter (where is_home), '[]') as homes,
-        string_agg({{ own_address }}, '|') filter (where is_home)                                                      as home_like,
+        coalesce(jsonb_agg(jsonb_build_object('id', home_id, 'like', {{ home_address }})) filter (where is_home), '[]') as homes,
+        string_agg({{ home_address }}, '|') filter (where is_home)                                                     as home_like,
         string_agg({{ own_address }}, '|') filter (where not is_home)                                                  as public_like
     from judged
     group by event_decision_id
