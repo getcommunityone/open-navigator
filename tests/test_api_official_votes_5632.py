@@ -193,3 +193,11 @@ def test_before_the_tables_are_published_the_answer_is_empty_not_an_error():
 def test_a_failure_says_nothing_about_the_database():
     r = get(Conn(error=RuntimeError("secret host")))
     assert r.status_code == 500 and "secret" not in r.text
+
+
+def test_a_title_the_privacy_step_gives_nothing_back_for_is_not_served(monkeypatch):
+    from api.routes import official_votes
+
+    monkeypatch.setattr(official_votes, "redact_text", lambda *a, **k: None)
+    item = official_votes._item(row(item_title="Pat Sample of 12 Test Lane"), None)
+    assert item.title == official_votes.TITLE_NOT_SHOWN

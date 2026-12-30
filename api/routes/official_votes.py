@@ -38,6 +38,8 @@ SOURCE_LABELS = {
     "legistar": "The government’s published votes",
     "clerk_record": "The clerk’s meeting record",
 }
+# When the privacy step gives nothing back, the title it was given is never served instead.
+TITLE_NOT_SHOWN = "A recorded vote (title not shown)"
 _SLUG_RE = re.compile(r"^[a-z0-9-]{1,80}$")
 
 
@@ -172,7 +174,7 @@ def _item(r: dict[str, Any], officials: OfficialsSnapshot) -> OfficialVoteItem:
             r["jurisdiction_name"],
             _officials=officials,
         )
-        or r["item_title"]
+        or TITLE_NOT_SHOWN
     )
     named = bool(r["names_known"])
     return OfficialVoteItem(
