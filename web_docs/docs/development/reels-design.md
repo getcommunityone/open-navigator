@@ -103,8 +103,8 @@ From the top of the card:
 On a short phone the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
 swipe hint.
 
-The number is the clip's place in the list, out of `total` from `GET /api/reels`, the same number as **Watch Reels (N)**
-on Home. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
+The number is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all (N)** on
+Home read too. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
 has no total, so it shows no number.
 
 **Details** opens a sheet over the card, so the reader keeps their place: the headline with a line saying an AI wrote the
