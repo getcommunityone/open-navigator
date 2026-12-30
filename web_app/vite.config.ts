@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
 import path from 'path'
 import { adminOnlyData } from './adminOnlyData'
+import { pdfCmaps } from './pdfCmaps'
 
 /** Local writable @assistant-ui tree when root-owned node_modules blocks npm (#630). */
 const auiVendor = path.resolve(__dirname, 'vendor/aui-nm/node_modules/@assistant-ui/react')
@@ -33,6 +34,7 @@ export default defineConfig({
   plugins: [
     adminOnlyData(), // #4146: the website quality file is never served or built as a public file
     react(),
+    pdfCmaps(), // #5714: the PDF viewer's character maps come from our own site
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {

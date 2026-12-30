@@ -18,6 +18,7 @@ import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingVideoContext'
+import OfficialDocuments from '../components/record/OfficialDocuments'
 import RecordSource from '../components/record/RecordSource'
 import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
 import RecordTrail from '../components/record/RecordTrail'
@@ -79,6 +80,8 @@ export default function OpenPublicaMeeting() {
   const title = data.title || 'Untitled meeting'
   const when = data.body_name || data.meeting_date ? meetingName(data.body_name, data.meeting_date) : ''
   const pagePath = `/meetings/openpublica/${encodeURIComponent(meetingId)}`
+  // The key its agenda and minutes are filed under (#5714): this meeting's main copy. A YouTube copy redirected above.
+  const recordKey = page?.video_id?.startsWith('openpublica:') ? page.video_id : `openpublica:${meetingId}`
   return (
     <MeetingVideoProvider videoId={isYt ? data.video_id : null} caption={title} startAt={startAt}>
     <div className="min-h-screen page-bg">
@@ -107,6 +110,9 @@ export default function OpenPublicaMeeting() {
           save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
           path={pagePath}
         >
+          <div className="mb-3">
+            <OfficialDocuments videoId={recordKey} townName={data.jurisdiction_name} townId={data.jurisdiction_id} />
+          </div>
           <div className="flex flex-wrap gap-2 text-sm">
             {data.source_url && (
               <a

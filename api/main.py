@@ -501,6 +501,7 @@ from api.routes import policy_questions as policy_questions_routes
 from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
+from api.routes import meeting_official_documents as meeting_official_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import council_districts as council_districts_routes
 from api.routes import community_sites as community_sites_routes
@@ -621,6 +622,7 @@ app.include_router(meeting_quotes_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
+app.include_router(meeting_official_documents_routes.router, prefix="/api")  # #5714
 app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(council_districts_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
