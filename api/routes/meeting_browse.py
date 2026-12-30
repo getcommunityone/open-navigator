@@ -90,6 +90,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.content_safety import safe_sql
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.decision_themes import theme_of, wordings_for
@@ -573,7 +574,8 @@ def _recent_union_sql(
             p_clauses.append(f"p.body_type = ${body_idx}")
         p_where = " AND ".join(
             p_clauses
-            + ["p.meeting_date <= current_date"]
+            # A platform's own words are a third party's: unsafe ones are never listed or counted (#5716).
+            + ["p.meeting_date <= current_date", safe_sql("p.meeting_title", "p.body_name")]
             + (["p.openpublica_meeting_id IS NULL"] if include_openpublica else [])
         )
         p_bt_select = ", p.body_type, p.body_type_label" if body_type else ""

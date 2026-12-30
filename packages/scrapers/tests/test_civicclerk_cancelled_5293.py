@@ -54,11 +54,11 @@ def test_dbt_models_exclude_cancelled_and_empty_past_meetings() -> None:
     upcoming = (REPO_ROOT / "dbt_project/models/marts/upcoming_meeting.sql").read_text(encoding="utf-8")
     assert "stg_bronze_platform_meeting" in upcoming
     assert "is_canceled" in upcoming
-    assert "cancell?ed" in upcoming
+    assert "canceled_meeting_title_regex()" in upcoming
 
     place_pm = (REPO_ROOT / "dbt_project/models/marts/place_platform_meeting.sql").read_text(encoding="utf-8")
     assert "stg_bronze_platform_meeting" in place_pm
     assert "is_canceled" in place_pm
-    assert "cancell?ed" in place_pm
+    assert "canceled_meeting_title_regex()" in place_pm
     # Empty past events (no agenda, minutes, or video) must remain excluded.
     assert "agenda_url is not null or minutes_url is not null or video_url is not null" in place_pm

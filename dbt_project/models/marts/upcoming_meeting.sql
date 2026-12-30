@@ -27,7 +27,8 @@ Three sources, in order of preference when two describe the same meeting:
               day the place already has a posted meeting is taken to be that meeting and left out.
 
 The same place, date and body name (lowercased, without a trailing date or "meeting") counts once; the kept row takes
-the agenda link from any row of the group. Only dates from the build day to a year ahead are kept: a calendar row dated
+the agenda link from any row of the group. A CivicPlus row is one file, keyed by the file's own id and never by its
+board's name (platform_meeting_file_key, #5716). Only dates from the build day to a year ahead are kept: a calendar row dated
 2126 is a typo, not a plan. The API shows meeting_date >= today, so a row that passed between builds is never shown.
 Rule and coverage: web_docs/docs/development/upcoming-meetings.md.
 */
@@ -59,7 +60,10 @@ platform_rows as (
         p.platform_meeting_id,
         null::text                                                                  as event_meeting_document_id,
         null::text                                                                  as video_id,
-        p.fetched_at::timestamptz                                                   as source_updated_at
+        p.fetched_at::timestamptz                                                   as source_updated_at,
+        case when p.platform = 'civicplus_agenda_center'
+            then {{ platform_meeting_file_key('p.agenda_url', 'p.minutes_url', 'p.platform_meeting_id') }}
+        end                                                                         as file_key
     from {{ ref('platform_meeting') }} as p
     left join {{ ref('stg_bronze_platform_meeting') }} as s
         on s.platform_meeting_id = p.platform_meeting_id
@@ -67,7 +71,7 @@ platform_rows as (
       and p.meeting_date between current_date and current_date + 365
       and coalesce(p.agenda_url, p.detail_url, p.portal) is not null
       and not coalesce(s.is_canceled, false)
-      and coalesce(p.title, '') !~* '\m(cancell?ed)\M'
+      and coalesce(p.title, '') !~* '{{ canceled_meeting_title_regex() }}'
 ),
 
 agenda_rows as (
@@ -90,13 +94,14 @@ agenda_rows as (
         null::text                                                                  as platform_meeting_id,
         d.event_meeting_document_id,
         null::text                                                                  as video_id,
-        d.created_at::timestamptz                                                   as source_updated_at
+        d.created_at::timestamptz                                                   as source_updated_at,
+        null::text                                                                  as file_key
     from {{ ref('event_meeting_document') }} as d
     where d.document_type = 'agenda'
       and d.document_url is not null
       and d.jurisdiction_id is not null
       and d.doc_date between current_date and current_date + 365
-      and coalesce(d.meeting_title, '') !~* '\m(cancell?ed)\M'
+      and coalesce(d.meeting_title, '') !~* '{{ canceled_meeting_title_regex() }}'
 ),
 
 youtube_video as (
@@ -136,7 +141,8 @@ livestream_rows as (
         null::text                                                                  as platform_meeting_id,
         null::text                                                                  as event_meeting_document_id,
         v.video_id,
-        v.updated_at::timestamptz                                                   as source_updated_at
+        v.updated_at::timestamptz                                                   as source_updated_at,
+        null::text                                                                  as file_key
     from youtube_video as v
     -- The same filter topic_upcoming uses: a livestream not yet held has no length; a government meeting, not a
     -- ceremony, webinar or celebration the same channel streams.
@@ -145,7 +151,7 @@ livestream_rows as (
       and v.jurisdiction_id is not null
       and v.title ~* '(meeting|session|council|commission|board|hearing|committee|assembly|supervisors|\mboc\M)'
       and v.title !~* '(ceremony|webinar|reflection|celebration|parade|holiday|tree lighting|awards?|graduation)'
-      and v.title !~* '\m(cancell?ed)\M'
+      and v.title !~* '{{ canceled_meeting_title_regex() }}'
 ),
 
 posted as (
@@ -176,7 +182,7 @@ keyed as (
         c.*,
         -- "Board of Appeals Hearing - 12/17/2026" and "Board of Appeals Hearing Meeting" are one body. A row with no
         -- body or title keeps its own key: two untitled meetings the same day are not taken to be one.
-        coalesce(nullif(trim(regexp_replace(regexp_replace(regexp_replace(
+        coalesce(c.file_key, nullif(trim(regexp_replace(regexp_replace(regexp_replace(
             lower(coalesce(c.body_name, c.title, '')),
             '\s*[-–]?\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''),
             '[^a-z0-9]+', ' ', 'g'),
