@@ -692,6 +692,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/website-lookup/save-page/tasks/{task_id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Page Address
+         * @description The government's website is at another address: keep it and mark the task done.
+         */
+        post: operations["save_page_address_api_admin_website_lookup_save_page_tasks__task_id__address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/website-lookup/save-page/tasks/{task_id}/previous": {
         parameters: {
             query?: never;
@@ -8292,6 +8312,11 @@ export interface components {
             state?: string | null;
             /** Zip */
             zip?: string | null;
+        };
+        /** AddressIn */
+        AddressIn: {
+            /** Url */
+            url: string;
         };
         /** AddressMatch */
         AddressMatch: {
@@ -21783,12 +21808,22 @@ export interface components {
         };
         /** SavePageTask */
         SavePageTask: {
+            /**
+             * Correct Url
+             * @description The government's right address, when this one is old.
+             */
+            correct_url?: string | null;
             /** Kind */
             kind: string;
             /** Links Found */
             links_found?: number | null;
             /** Look For */
             look_for: string;
+            /**
+             * Other Url
+             * @description Another address we hold for the same government, not checked.
+             */
+            other_url?: string | null;
             /** Reason */
             reason?: string | null;
             /** Saved Path */
@@ -28493,6 +28528,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavePageView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_page_address_api_admin_website_lookup_save_page_tasks__task_id__address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
