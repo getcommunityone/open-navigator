@@ -109,18 +109,29 @@ first name is, and to an initial when only the surname is given. A company whose
 name, usually first name first but not always. "First L." made from the first word of "whitfield_karen" would show the whole last
 name. `core_lib.privacy.name_order` tells the order from the two words: a stored list says how much more often each word is a first
 name than a last name (single words carried by at least 4 people, no person in it; rebuilt with
-`python -m core_lib.privacy.name_order --write`). When the words don't settle it, no name is shown. On 48,382 two-word names of
-current officials, whose order is known, it kept 95.1% as they are, left out 4.7% and turned 0.3% round by mistake. With the same names
-written last name first it turned 88.0% round, left out 10.4% and missed 1.6%.
+`python -m core_lib.privacy.name_order --write`). A name is turned round only when its second word is known as a first name. When
+the words don't settle it, no name is shown. We checked it on names the list had not seen: 9,622 two-word names of current
+officials, one in five, with the list rebuilt from the other four. Written first name first, 94.0% stayed as they are, 5.7% were
+left out and 0.2% were turned round by mistake. Written last name first, 79.7% were turned round, 18.4% were left out and 1.9%
+would still show the last name.
 
-**The people inside a decision's record (#5610).** Before a decision is served, `api/decision_voices.py` shortens the residents in
-its `human_element` and `competing_views`. A resident's id keeps the first name and an initial. An official's id stays. The id says
-exactly what the resident is called, so the same name in the text ("Whitfield said") is shortened too. At a school board no
-resident's id is served.
+**The people inside a decision's record (#5610).** `api/decision_voices.py` reads a decision last, after the site's name filter:
 
-**A sensitive detail never stands beside a name (#5610).** In a decision's record, a text about health, disability, age, faith,
-immigration, orientation, a criminal record or money troubles (`core_lib.privacy.sensitive`) reads "a resident" where a private
-name stood, and a resident's story of that kind loses its id. What was said stays.
+- **Ids.** A resident's id keeps the first name and an initial, or only the role when the order can't be told. An official's id
+  stays: the titles are one list, `_ROLE_PHRASES` and `LEAD_TITLES` in `api/routes/decision_people.py`, and
+  `web_app/src/lib/speakers.ts` has the same ones. At a school board no resident's id is served, on the page, on the cards or in
+  search. An id written from what the item is about ("lien_karen_whitfield") loses the name too.
+- **Text.** It stays as the site's filter left it. If the full name of a resident the ids name is still there, first and last name
+  next to each other in either order, it reads "[name]". A single word is never touched: it can be the town's name, a business's
+  or somebody else's. The name also stays when it belongs to an official, a council or board member, staff, somebody the text
+  says was appointed or elected, or an organization or place in the decision.
+- **Cards.** Search results, maps and lists don't carry the ids the text rule needs. They show what the site's filter leaves.
+
+**A sensitive detail never stands beside a name (#5610).** A resident's story in that record about health, disability, age, faith,
+race or ethnicity, immigration, orientation, being a victim, a criminal record or money troubles (`core_lib.privacy.sensitive`)
+loses its id, and the name in it reads "[name]", in its headline too. So does the same person's name in another text of the
+decision that touches such a subject. What was said stays. A child loses the name and the id in the whole decision, whether the id
+says "student" or the text gives an age under 18 or a school grade.
 
 When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
 still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
