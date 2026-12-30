@@ -3,7 +3,7 @@ import { useSavedState } from '../contexts/LocationContext'
 import { contactMailto } from '../utils/contact'
 import { docsUrl } from '../utils/docsLinks'
 import { mayAsk } from '../utils/givingStates'
-import { PAYPAL_DONATE_URL } from './actions/DollarAsk'
+import { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './actions/DollarAsk'
 
 /** CommunityOne's volunteer project on DemocracyLab (#2069). */
 export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1951'
@@ -11,7 +11,7 @@ export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1
 /** How volunteering works, on the docs site: read it before applying on DemocracyLab. */
 export const VOLUNTEER_DOCS_URL = docsUrl('/volunteers')
 
-/** Shown in place of the Donate card where we don't ask for a gift ourselves (#4339): the plain Donate link, as in the header
+/** What the Donate card says where we don't ask for a gift ourselves (#4339): who takes it, as with the footer's Donate link
  *  (owner, 2026-12-29, #5572). */
 export const DONATE_PAYPAL_LINE = 'PayPal Giving Fund, a separate charity, takes gifts for CommunityOne and passes them on to us.'
 
@@ -24,7 +24,7 @@ type Card = {
   external: boolean
   Icon: typeof HeartIcon
   /** An optional second link, under the button. */
-  more?: { label: string; href: string }
+  more?: { label: string; href: string; external?: boolean }
 }
 
 /** The three ways to help, in display order (#2069). Every link is real: no placeholders. */
@@ -55,13 +55,25 @@ export const GET_INVOLVED: readonly Card[] = [
     title: 'Donate',
     body:
       'CommunityOne Navigator is a 501(c)(3) nonprofit (EIN 42-2467803), so donations are tax-deductible to the ' +
-      'extent the law allows. To give, email us and put "Donation" in the subject.',
-    cta: 'Email about a donation',
-    href: contactMailto('Donation'),
-    external: false,
+      'extent the law allows. Give by card on our own form, or with PayPal.',
+    cta: 'Donate by card ↗',
+    href: ZEFFY_FORM_URL,
+    external: true,
     Icon: HeartIcon,
+    more: { label: 'Donate with PayPal ↗', href: PAYPAL_DONATE_URL, external: true },
   },
 ]
+
+/** The Donate card outside `ASK_STATES`, and with no town known: PayPal only. */
+const DONATE_PAYPAL: Card = {
+  key: 'donate',
+  title: 'Donate',
+  body: DONATE_PAYPAL_LINE,
+  cta: 'Donate with PayPal ↗',
+  href: PAYPAL_DONATE_URL,
+  external: true,
+  Icon: HeartIcon,
+}
 
 /**
  * Get involved (#2069): share an idea, volunteer or donate. It was on the old Support page and moved to About when
@@ -72,16 +84,16 @@ export default function GetInvolved() {
   return <GetInvolvedView canAsk={mayAsk(state, state)} />
 }
 
-/** The cards. The Donate card shows only when the reader's saved town is in a state where we may ask for a gift (#4339);
- *  anyone else gets the plain Donate link (#5572). */
+/** The cards. Donate offers our own form and PayPal when the reader's saved town is in a state where we may ask for a gift
+ *  (#4339), and PayPal alone everywhere else (#5572). */
 export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
-  const cards = GET_INVOLVED.filter((c) => c.key !== 'donate' || canAsk)
+  const cards = GET_INVOLVED.map((c) => (c.key === 'donate' && !canAsk ? DONATE_PAYPAL : c))
   return (
     <section id="get-involved" className="mt-8" aria-labelledby="get-involved-heading">
       <h2 id="get-involved-heading" className="mb-4 text-2xl font-bold" style={{ color: '#354F52' }}>
         Get involved
       </h2>
-      <ul className={`grid gap-6 ${canAsk ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+      <ul className="grid gap-6 md:grid-cols-3">
         {cards.map(({ key, title, body, cta, href, external, Icon, more }) => (
           <li key={key} className="bg-white rounded-xl shadow p-6 flex flex-col">
             <Icon className="h-8 w-8 mb-3" style={{ color: '#354F52' }} aria-hidden="true" />
@@ -98,21 +110,13 @@ export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
               {cta}
             </a>
             {more ? (
-              <a href={more.href} className="mt-3 text-center text-sm font-semibold underline" style={{ color: '#354F52' }}>
+              <a href={more.href} {...(more.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-3 text-center text-sm font-semibold underline" style={{ color: '#354F52' }}>
                 {more.label}
               </a>
             ) : null}
           </li>
         ))}
       </ul>
-      {canAsk ? null : (
-        <p className="mt-4 text-sm text-gray-600" data-testid="donate-paypal">
-          {DONATE_PAYPAL_LINE}{' '}
-          <a href={PAYPAL_DONATE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline" style={{ color: '#354F52' }}>
-            Donate ↗
-          </a>
-        </p>
-      )}
     </section>
   )
 }
