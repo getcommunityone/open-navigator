@@ -83,7 +83,8 @@ recording_day as materialized (
 ),
 
 document as materialized (
-    select distinct on (d.jurisdiction_id, d.doc_date, d.document_url)
+    -- one file is listed under its address with and without "www." (3,962 in the other files of the day, 30 December 2026)
+    select distinct on (d.jurisdiction_id, d.doc_date, regexp_replace(d.document_url, '^https?://(www\.)?', '', 'i'))
         d.jurisdiction_id,
         d.doc_date,
         d.document_url,
@@ -102,7 +103,8 @@ document as materialized (
       and d.document_url ~* '^https?://'
       and d.source <> 'swagit'
       and coalesce(d.meeting_title, '') !~* '\mcancell?(ed|ation)\M'
-    order by d.jurisdiction_id, d.doc_date, d.document_url, (e.video_id is not null) desc, (d.meeting_title is not null) desc
+    order by d.jurisdiction_id, d.doc_date, regexp_replace(d.document_url, '^https?://(www\.)?', '', 'i'),
+        (e.video_id is not null) desc, (d.meeting_title is not null) desc, d.document_url
 ),
 
 -- each name is read once, however many files carry it

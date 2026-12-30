@@ -180,6 +180,7 @@ unit_tests:
           - {document_url: 'https://g.granicus.com/AgendaViewer.php?view_id=1&clip_id=7', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-12-12', meeting_title: 'Council Afternoon', source: 'granicus'}
           - {document_url: 'https://g.granicus.com/AgendaViewer.php?view_id=1&clip_id=8', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-12-12', meeting_title: 'City Council', source: 'granicus'}
           - {document_url: 'https://i.gov/1', document_type: 'agenda', jurisdiction_id: 'i', doc_date: '2026-12-14', meeting_title: 'City Council', source: 'legistar'}
+          - {document_url: 'https://www.i.gov/1', document_type: 'agenda', jurisdiction_id: 'i', doc_date: '2026-12-14', source: 'civicplus_agenda_center'}
           - {document_url: 'https://j.gov/1', document_type: 'agenda', jurisdiction_id: 'j', doc_date: '2026-12-15', meeting_title: 'City Council Meeting', source: 'suiteone', event_meeting_id: 1}
           - {document_url: 'https://k.gov/3', document_type: 'agenda', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: '5:00 p.m. Community Development Committee Meeting', source: 'granicus'}
           - {document_url: 'https://k.gov/1', document_type: 'agenda', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: 'Community Development Committee', source: 'suiteone', event_meeting_id: 2}

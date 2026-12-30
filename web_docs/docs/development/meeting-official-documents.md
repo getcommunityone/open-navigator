@@ -57,11 +57,22 @@ said no when they should. The mark to call a file this meeting's is 95 in 100.
 
 | Way to tie them | Right, of those that could be decided | Used? |
 |---|---|---|
-| Same board | 38 of 40 (second sample; 34 of 36 in the first) | Yes |
-| The only meeting recorded that day, file names no board | 29 of 32 (both samples) | No: under the mark |
+| Same board, on the day we recorded | 28 of 29 (third sample), 20 of 20 (fourth) | Yes |
+| Same board, on the day in the recording's title | 26 of 29 (third sample), then 25 of 26 after the fix below (fourth) | Yes |
+| The only meeting recorded that day, file names no board | 29 of 32 (first two samples) | No: under the mark |
 
-One of the two misses was a "post-agenda" meeting taken for the council meeting before it. The rule for sittings now tells
-them apart.
+- **The third sample changed the rule.** Two titles named a later day than the one recorded, and one named an earlier event
+  ("Canvass of November 3, 2026 General Election Results"), so three files went to the wrong meeting. The title's day now
+  counts only when it is the recorded day or up to 10 days before it. The fourth sample was drawn from the table built
+  after that.
+- **How the fourth sample was counted.** A pair is right when at least one reviewer said "same meeting" and neither found
+  a different day or board on the file. Both reviewers said "same" for 18 of the 20 recorded-day pairs and 24 of the 26
+  title-day pairs. We read the last two ourselves. One is a county meeting that went back into session for the item on its agenda: right. In the other, the
+  automatic caption says "Monday, May 26th", a Tuesday, while the town's title and agenda both say Monday, May 18. It is
+  almost certainly right, and it is counted as the one miss.
+- **Files from another meeting:** both reviewers refused all 11 in the fourth sample.
+- Earlier, one miss was a "post-agenda" meeting taken for the council meeting before it. The rule for sittings now tells
+  them apart.
 
 Of 72 files opened with our own viewer's code, 69 opened. A few are pictures of pages, which we show but can't search.
 
