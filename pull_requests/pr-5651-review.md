@@ -5,7 +5,7 @@ title: "feat(web_app): Home, a town's page and Maps start with the reader's own 
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 13ec5d10d13dfcc2e1c419ce3864b5053ec54f43
+head_sha: db91117310b2dc5738e9740d82392ad4d07bb65f
 verdict: approve-with-nits
 ---
 
@@ -27,6 +27,8 @@ Maps on local issues. The whole country is one press away.
 
 ## CI Status
 Read on the PR's Checks tab; merged only with every required check green.
+
+The code scan flagged one line of a test, which escaped only the first `&` of a link; fixed.
 
 ## Findings
 ### 🔴 Blocking
