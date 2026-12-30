@@ -5,7 +5,7 @@ title: "feat(backup): the warehouse copies itself to Google Drive every night in
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: github-actions
-head_sha: dc450d56bdc1b578840b29bdc03f664cfe5bdf8d
+head_sha: 521351972594a5b4e0b045c81d71f9f38f42c965
 verdict: request-changes
 ---
 
@@ -22,13 +22,14 @@ Automated review (#648) for PR #5696 on `feat/5464-scheduled-warehouse-backup`. 
 - `packages/hosting/systemd/warehouse-backup.service`
 - `packages/hosting/systemd/warehouse-backup.timer`
 - `packages/hosting/tests/test_full_pieces_backup_5464.py`
+- `pull_requests/pr-5696-review.md`
 - `web_docs/docs/deployment/backups.md`
 - `web_docs/docs/development/data-size-and-storage.md`
 - `web_docs/docs/development/start-all.md`
 
 ## CI Status
 
-See the PR checks on `dc450d56bdc1`.
+See the PR checks on `521351972594`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
