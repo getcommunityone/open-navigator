@@ -28,16 +28,18 @@ topics is said most.
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
-- **Said four times or more.** The first mention is usually the agenda being read out: two blind judges found 59 of 120 clips
-  that started there to be about their topic. With the busiest minute, 4 or more mentions and seven topics held back, 105 of
-  120 clips from meetings nobody had looked at were. Of the clips as built, judged blind again on 30 December 2026, one judge
-  found 110 of 120 about their topic (91.7%) and the stricter one 108 (90.0%). The mark to go on the page is 9 in 10 from both.
+- **Said five times or more, or four times in at least three different phrases.** The first mention is usually the agenda being
+  read out: two blind judges found 59 of 120 clips that started there to be about their topic. So a clip is the busiest
+  minute. With 4 or more mentions, whatever the phrases, the stricter judge found 103 of 120 about their topic (85.8%), under
+  our mark of 9 in 10 from both judges. The misses were mostly one phrase said four times: a name ("solid waste coalition"), or
+  a list being read. With the rule as it is now, checked on 30 December 2026 on 160 clips from meetings nobody had looked at,
+  one judge found 158 about their topic (98.8%) and the stricter one 154 (96.2%).
 - **Held-back topics:** Parks funding, Animal shelters, Gas stations, Swimming pools, Entertainment, Viral, and Children, youth and
   childcare. Their phrases often mean something else, or the topic is about minors. The list is `reel_held_topic_ids` in
   `dbt_project/macros/reel_topic_rules.sql`.
 - **Left out for safety,** on top of the rules under [What is left out](#what-is-left-out): a recording whose body or
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
-  or uses strong language. The recording can't be redacted, so the whole clip goes.
+  or uses strong language, or in which an age under 18 is said. The recording can't be redacted, so the whole clip goes.
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
   a recording from the same place, within three days, whose minute on the topic has the same phrases said as often.
 - **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
@@ -130,7 +132,7 @@ From the top of the card:
 2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
    own player takes its place at its own shape (16:9), and nothing covers it.
 3. **The words:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
-   list, and no tag for the 16 clips without a topic); then place and date, the clip's number ("3 of 2,242"), the headline,
+   list, and no tag for a clip without a topic); then place and date, the clip's number ("3 of 6,504"), the headline,
    which opens the decision, then the body and "Summary". A value the record lacks is left out.
 4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map). From
    1,024 px there is no Timeline button: the panel beside the card is the timeline.
@@ -154,7 +156,7 @@ the meeting's other moments, each a button that plays it. Escape, Close or a tap
 **Said in this clip**, in Details, is the caption lines that start between the clip's start and end, marked "Machine-made
 captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026).
 
-- It is there only when we hold timed captions with words in the clip that we can show: 279 of the 2,242 clips. While they
+- It is there only when we hold timed captions with words in the clip that we can show: 279 of the 2,242 decision clips. While they
   load, their room is kept, so the links below don't move. If the load fails, it says so, with **Try again**.
 - The lines come from `GET /api/meeting/{video_id}/transcript`, asked for when Details opens, with that route's name and address
   filter. Captions are cut and misheard, so that filter misses some. A line that may still name a resident, give an address
@@ -355,9 +357,16 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 `api/routes/reel_map.py`, `api/reel_map_rules.py`, `api/reel_officials.py`,
 `web_app/src/components/PhoneNav.css` (the hidden phone header).
 
-## Known limits (local warehouse, 29 December 2026)
+## Known limits (local warehouse, 30 December 2026)
 
-The counts are for `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
+- **6,504 clips from 4,268 meetings in 817 places, in every state and DC:** 2,242 decision clips and 4,262 topic clips. 4,406 of
+  them have a topic, and 67 topics have a clip. Before the topic clips it was 2,242 clips in 15 places, 143 with a topic.
+- **Topic clips only come from YouTube recordings with timed captions.** Archive.org is
+  [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
+- **The outcome of a topic clip isn't known.** We have read no decision for it, so its card says only the topic, place and date.
+- **A few topic clips are not about their topic:** about 2 to 4 in 100, by the two judges' count.
+
+The rest is about `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
 
 - **2,242 clips from 701 meetings in 15 places and 7 states.** Only meetings whose AI read marked the decision's place in
   the recording can be clipped. 212 clips are from 2026; most are from 2017 to 2022.
@@ -365,7 +374,7 @@ The counts are for `decision_clip` with the rules of #5591, which took it from 2
   [#5470](https://github.com/getcommunityone/open-navigator/issues/5470)): 190 clips, all from Atlanta and
   Tuscaloosa, had none. A meeting's link comes from `event_meeting_jurisdiction`, rebuilt each night right after
   `event_meeting`. `decision_clip` is rebuilt by hand.
-- **Few clips have a topic:** 143 of 2,242. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
+- **Few decision clips have a topic:** 144 of 2,242. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
 - **Very few meetings have a pin:** 2 of 2,242 clips, each in its own meeting, in two places. 47
   clips name a road or place we may show. Every other meeting's Map tab shows the town.
 - **Not every meeting has a picture of its officials** (29 December 2026, counted before #5591 held clips out). 1,237 clips, in 466 of the 709 meetings, name an

@@ -19,8 +19,8 @@ schema:
   name: reel
   physicalName: public.reel
   logicalType: object
-  description: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (4 or more mentions of the topic in the clip, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
-  dataGranularityDescription: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (4 or more mentions of the topic in the clip, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
+  description: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
+  dataGranularityDescription: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
   properties:
   - id: reel_id
     name: reel_id

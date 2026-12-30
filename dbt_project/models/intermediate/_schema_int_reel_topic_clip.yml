@@ -104,8 +104,8 @@ unit_tests:
   - name: int_reel_topic_clip_holds_out_unsafe_moments_5698
     description: >
       Only a public body's own meeting makes a topic clip, and every rule has a recording that only it keeps out: too few
-      mentions, a held-back topic, too short, a school's body, name, government type, list or title, a student event, not a
-      meeting, no body row, no government, a link that left, a youth word in the title or the words, a speaker's own
+      mentions, four mentions in only two phrases, a held-back topic, too short, a school's body, name, government type, list or title, a student event, not a
+      meeting, no body row, no government, a link that left, a youth word in the title or the words, an age under 18, a speaker's own
       status or story, a home address in each way it is said, strong language, a second upload of a meeting, and the same
       minute in another recording. Two topics in the same minute share the clip of the one said more, and a
       topic said where a decision clip already plays goes on that clip.
@@ -115,14 +115,19 @@ unit_tests:
       - input: ref('int_topic_busiest_minute')
         format: sql
         rows: |
-          select v.video_id, v.topic_id, v.n_mentions, array['data center']::text[] as matched_phrases,
+          select v.video_id, v.topic_id, v.n_mentions,
+                 case when v.video_id = 'keep0000004' then array['data center', 'data centers', 'server farm']
+                      when v.video_id = 'twophrases1' then array['data center', 'data centers']
+                      else array['data center'] end::text[] as matched_phrases,
                  v.start_seconds::numeric as start_seconds, v.end_seconds::numeric as end_seconds, v.minute_text
           from (values
             ('keep0000001', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('keep0000001', 100002, 6, 300, 360, 'staff said the data center plan uses water'),
-            ('keep0000001', 100003, 4, 320, 380, 'staff said the data center plan uses water'),
+            ('keep0000001', 100003, 5, 320, 380, 'staff said the data center plan uses water'),
             ('keep0000002', 100001, 9, 900, 960, 'staff said the data center plan uses water'),
             ('few00000001', 100001, 3, 100, 160, 'staff said the data center plan uses water'),
+            ('twophrases1', 100001, 4, 100, 160, 'staff said the data center plan uses water'),
+            ('keep0000004', 100001, 4, 100, 160, 'staff said the data center plan uses water'),
             ('held0000001', 100017, 5, 100, 160, 'staff said the data center plan uses water'),
             ('short000001', 100001, 5, 100, 110, 'staff said the data center plan uses water'),
             ('schoolbody1', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
@@ -137,6 +142,7 @@ unit_tests:
             ('nolink00001', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('youthtitle1', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('youthwords1', 100001, 5, 100, 160, 'the children asked about the data center'),
+            ('youngage001', 100001, 5, 100, 160, 'a 15-year-old was hurt near the data center'),
             ('ownstatus01', 100001, 5, 100, 160, 'i am homeless and the data center is near me'),
             ('homeaddres1', 100001, 5, 100, 160, 'my name is pat and i live at oak street'),
             ('strongword1', 100001, 5, 100, 160, 'this damn data center'),
@@ -149,7 +155,7 @@ unit_tests:
             ('ownstory001', 100001, 7, 100, 160, 'i got arrested over the data center'),
             ('ownstory002', 100001, 7, 100, 160, 'my husband is a disabled veteran and the data center took his parking'),
             ('ownstory003', 100001, 7, 100, 160, 'this last time i went to prison there was no data center'),
-            ('keep0000003', 100001, 7, 100, 160, 'staff said the rezoning at 100 Oak Street is for a data center. deputies arrested two people. eviction help is funded'),
+            ('keep0000003', 100001, 7, 100, 160, 'staff said the rezoning at 100 Oak Street is for a data center. deputies arrested two people in a 25-year-old building. eviction help is funded'),
             ('copyvideo01', 100001, 8, 100, 160, 'staff said the data center plan uses water'),
             ('keep9999999', 100001, 9, 905, 965, 'staff said the data center plan uses water')
           ) as v(video_id, topic_id, n_mentions, start_seconds, end_seconds, minute_text)
@@ -160,6 +166,8 @@ unit_tests:
           - {video_id: 'keep0000001', topic_id: 100003, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'keep0000002', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'few00000001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'twophrases1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'keep0000004', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'held0000001', topic_id: 100017, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'short000001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'schoolbody1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
@@ -173,6 +181,7 @@ unit_tests:
           - {video_id: 'nogovernme1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'youthtitle1', topic_id: 100001, event_title: 'Youth Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'youthwords1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'youngage001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'ownstatus01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'homeaddres1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'strongword1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
@@ -193,6 +202,8 @@ unit_tests:
           - {video_id: 'keep0000001', jurisdiction_id: 'town'}
           - {video_id: 'keep0000002', jurisdiction_id: 'town'}
           - {video_id: 'few00000001', jurisdiction_id: 'town'}
+          - {video_id: 'twophrases1', jurisdiction_id: 'town'}
+          - {video_id: 'keep0000004', jurisdiction_id: 'town'}
           - {video_id: 'held0000001', jurisdiction_id: 'town'}
           - {video_id: 'short000001', jurisdiction_id: 'town'}
           - {video_id: 'schoolbody1', jurisdiction_id: 'town'}
@@ -206,6 +217,7 @@ unit_tests:
           - {video_id: 'nolink00001', jurisdiction_id: 'town'}
           - {video_id: 'youthtitle1', jurisdiction_id: 'town'}
           - {video_id: 'youthwords1', jurisdiction_id: 'town'}
+          - {video_id: 'youngage001', jurisdiction_id: 'town'}
           - {video_id: 'ownstatus01', jurisdiction_id: 'town'}
           - {video_id: 'homeaddres1', jurisdiction_id: 'town'}
           - {video_id: 'strongword1', jurisdiction_id: 'town'}
@@ -231,6 +243,8 @@ unit_tests:
           - {video_id: 'keep0000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'keep0000002', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'few00000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'twophrases1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'keep0000004', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'held0000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'short000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'schoolbody1', body_type: 'school_board', body_name: 'City Council', jurisdiction_name: 'Springfield'}
@@ -244,6 +258,7 @@ unit_tests:
           - {video_id: 'nolink00001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'youthtitle1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'youthwords1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'youngage001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'ownstatus01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'homeaddres1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'strongword1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
@@ -281,5 +296,7 @@ unit_tests:
         - {video_id: 'keep0000001', topic_id: 100002, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: true}
         - {video_id: 'keep0000001', topic_id: 100003, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: false}
         - {video_id: 'keep0000002', topic_id: 100001, reel_id: 'decision1', is_clip: false}
+        # four mentions are enough when they are three different phrases; in two phrases they are not
+        - {video_id: 'keep0000004', topic_id: 100001, reel_id: 'topic-0c3267fdaca47e4b6dd9524fa3476446', is_clip: true}
         # a street in the staff's words, and arrests and evictions nobody tells as their own, stay
         - {video_id: 'keep0000003', topic_id: 100001, reel_id: 'topic-a9320d1b79b76317ea26aedb7ac45166', is_clip: true}

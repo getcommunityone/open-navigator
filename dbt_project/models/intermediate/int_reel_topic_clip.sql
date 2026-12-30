@@ -18,13 +18,14 @@
     to it, because their minute shares at least half of it: a better topic minute of the same recording, or a decision clip.
 
     RULES (AGENTS.md, "Minors and students", "Privacy and data ethics" and "Content safety"). A minute is left out when:
-      - the topic is said fewer than reel_topic_min_mentions times in it, or is a held-back topic (macros/reel_topic_rules.sql);
+      - the topic isn't said often enough in it (reel_topic_said_enough), or is a held-back topic (macros/reel_topic_rules.sql);
       - it lasts under 15 seconds;
       - the recording is a school board's (int_school_board_recording, body type school_board), shows a student event
         (student_event_video), or isn't a public body's meeting (int_not_a_meeting_recording);
       - we can't tell: the recording has no meeting_body_type row, or no government;
       - the government is a school district, or a school word is in the government's, body's or recording's name;
-      - the recording's title, or anything said in the clip, has a youth word (decision_clip_youth_pattern), a speaker's own
+      - the recording's title, or anything said in the clip, has a youth word (decision_clip_youth_pattern) or an age
+        under 18 (reel_young_age_pattern), a speaker's own
         status or a relative's (first_person_status_regex, reel_own_story_pattern), a home address being given
         (reel_home_words_pattern, reel_name_and_address_pattern, reel_spoken_address_pattern),
         or strong or explicit language (reel_unsafe_speech_pattern);
@@ -48,13 +49,14 @@ with allowed as (
     inner join {{ ref('meeting_video_jurisdiction') }} as g on g.video_id = m.video_id
     inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = g.jurisdiction_id
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
-    where m.n_mentions >= {{ reel_topic_min_mentions() }}
+    where {{ reel_topic_said_enough('m.n_mentions', 'm.matched_phrases') }}
       and m.topic_id not in ({{ reel_held_topic_ids() }})
       and m.end_seconds - m.start_seconds >= 15
       and b.body_type is distinct from 'school_board'
       and coalesce(j.jurisdiction_type, '') !~* 'school'
       and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, l.event_title) !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', l.event_title, m.minute_text) !~* {{ decision_clip_youth_pattern() }}
+      and m.minute_text !~* {{ reel_young_age_pattern() }}
       and m.minute_text !~* {{ first_person_status_regex() }}
       and m.minute_text !~* {{ reel_home_words_pattern() }}
       and m.minute_text !~ {{ reel_name_and_address_pattern() }}

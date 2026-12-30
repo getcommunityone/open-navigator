@@ -10,7 +10,15 @@
     landmarks; Parks funding (100016) and Swimming pools (100131) both catch any splash pad. Children, youth and childcare
     (100143) is held back for minors' privacy as well. Viral (100902) isn't a topic of public business.
 
-    The third round, of the clips as built (30 December 2026): 110 and 108 of 120 (91.7% and 90.0%).
+    The third round, of the clips as built (30 December 2026): 110 and 108 of 120 (91.7% and 90.0%). The fourth, of the
+    clips after the safety rules: 108 and 103 of 120 (90.0% and 85.8%), under the mark of 9 in 10 from both.
+
+    reel_topic_said_enough: so 4 mentions are enough only when they are at least 3 different phrases, and 5 always are. In
+    the third and fourth rounds, clips with 4 mentions in fewer phrases were about their topic 8 times in 10: the phrase was
+    often a name (a solid waste coalition paying a fee) or a list being read. The rest were 96.6% and 95.2%. Checked on 160
+    clips from meetings nobody had looked at: 158 and 154 were about their topic (98.8% and 96.2%).
+
+    reel_young_age_pattern: an age under 18 ("a 15-year-old"), which decision_clip_youth_pattern has no word for.
 
     reel_home_words_pattern: a speaker giving a home address or saying where they live. The recording can't be redacted,
     so the clip is left out. reel_name_and_address_pattern is the way it is said at a New England town meeting, a name and
@@ -31,8 +39,16 @@
 4
 {%- endmacro %}
 
+{% macro reel_topic_said_enough(mentions, phrases) -%}
+({{ mentions }} >= 5 or ({{ mentions }} >= {{ reel_topic_min_mentions() }} and cardinality({{ phrases }}) >= 3))
+{%- endmacro %}
+
 {% macro reel_held_topic_ids() -%}
 100016, 100017, 100107, 100131, 100143, 100146, 100902
+{%- endmacro %}
+
+{% macro reel_young_age_pattern() -%}
+'\m([1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[- ]?years?[- ]olds?\M'
 {%- endmacro %}
 
 {% macro reel_home_words_pattern() -%}
