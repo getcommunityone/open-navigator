@@ -56,6 +56,7 @@ describe('showsPageClose', () => {
   it('skips the hubs reached from the site menu or the footer (#4568, #4594)', () => {
     for (const p of [
       '/stories',
+      '/meetings',
       '/search',
       '/browse-topics',
       '/jurisdictions',

@@ -10,7 +10,9 @@ models:
       of a public body's meeting, and one per moment: decisions that start at the same second of a recording share one
       row. School meetings, recordings that show students at an event, recordings that are
       not meetings, and moments whose decision headline, outcome or statement has a youth word (student, youth, child, scout,
-      graduation and the like) are held out. The window is the whole discussion the analysis found, often longer than a minute.
+      graduation and the like) are held out. So is a clip that starts after the last timed caption of its recording, or
+      more than 12 hours into a recording we hold no timed captions for (#5591): we can't trust such a start. The
+      window is the whole discussion the analysis found, often longer than a minute.
     config:
       materialized: table
       on_schema_change: fail
@@ -22,7 +24,10 @@ models:
             combination_of_columns: [video_id, window_start_seconds]
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "clip_end_seconds between window_start_seconds + 15 and window_start_seconds + 60"
+            expression: "clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "clip_start_seconds between window_start_seconds and window_end_seconds"
     columns:
       - name: event_decision_id
         description: "Primary key. The decision (event_decision.event_decision_id)."
@@ -78,8 +83,15 @@ models:
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
+      - name: clip_start_seconds
+        description: >
+          Where the page starts playing (#5591): inside the window, and window_start_seconds unless the start was moved. No
+          start is moved today.
+        data_type: numeric(12, 3)
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
       - name: clip_end_seconds
-        description: "Where playback stops: window_end_seconds, or 60 seconds after the start if that is sooner."
+        description: "Where playback stops: window_end_seconds, or 60 seconds after clip_start_seconds if that is sooner."
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
@@ -183,8 +195,9 @@ unit_tests:
   - name: decision_clip_holds_out_unsafe_moments_5432
     description: >
       Only clean moments of public meetings become clips: school names, types and recordings, youth words (in the
-      clip's own decision or another at the same moment), short windows and non-YouTube ids are held out; a repeat
-      keeps the lowest id; playback stops after 60 seconds; a meeting's clips are numbered without gaps.
+      clip's own decision or another at the same moment), short windows and non-YouTube ids are held out, and so are
+      starts after the last caption, or 12 hours into a recording with none (#5591); a repeat keeps the lowest id;
+      playback stops after 60 seconds; a meeting's clips are numbered without gaps.
     model: decision_clip
     given:
       - input: ref('stg_decision_media_anchor')
@@ -208,6 +221,11 @@ unit_tests:
           - {analysis_id: 9, decision_id: 'not_a_meeting', window_start_seconds: 0, window_end_seconds: 100}
           - {analysis_id: 10, decision_id: 'school_board_meeting_type', window_start_seconds: 0, window_end_seconds: 100}
           - {analysis_id: 11, decision_id: 'not_youtube', window_start_seconds: 0, window_end_seconds: 100}
+          - {analysis_id: 12, decision_id: 'after_last_caption', window_start_seconds: 600.5, window_end_seconds: 700}
+          - {analysis_id: 12, decision_id: 'at_last_caption', window_start_seconds: 600, window_end_seconds: 700}
+          - {analysis_id: 13, decision_id: 'past_12_hours', window_start_seconds: 43201, window_end_seconds: 43300}
+          - {analysis_id: 13, decision_id: 'at_12_hours', window_start_seconds: 43200, window_end_seconds: 43300}
+          - {analysis_id: 13, decision_id: 'before_it', window_start_seconds: 10, window_end_seconds: 40}
       - input: ref('event_decision')
         rows:
           - {event_decision_id: 'keep1', analysis_id: 1, decision_id: 'keep1', headline: 'Repave Main Street', outcome: 'Approved'}
@@ -229,6 +247,11 @@ unit_tests:
           - {event_decision_id: 'not_a_meeting', analysis_id: 9, decision_id: 'not_a_meeting', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'school_board_meeting_type', analysis_id: 10, decision_id: 'school_board_meeting_type', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'not_youtube', analysis_id: 11, decision_id: 'not_youtube', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'after_last_caption', analysis_id: 12, decision_id: 'after_last_caption', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'at_last_caption', analysis_id: 12, decision_id: 'at_last_caption', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'past_12_hours', analysis_id: 13, decision_id: 'past_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'at_12_hours', analysis_id: 13, decision_id: 'at_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'before_it', analysis_id: 13, decision_id: 'before_it', headline: 'Repave Main Street', outcome: 'Approved'}
       - input: ref('event_meeting')
         rows:
           - {event_meeting_id: 1, video_id: 'video000001', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
@@ -242,6 +265,8 @@ unit_tests:
           - {event_meeting_id: 9, video_id: 'video000009', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 10, video_id: 'video000010', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 11, video_id: 'not-yout', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 12, video_id: 'video000012', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 13, video_id: 'video000013', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
       - input: ref('event_meeting_jurisdiction')
         rows:
           - {event_meeting_id: 5, jurisdiction_id: 'district'}
@@ -263,7 +288,13 @@ unit_tests:
       - input: ref('event_meeting_type')
         rows:
           - {event_meeting_id: 10, meeting_type: 'School Board'}
+      - input: ref('int_recording_last_caption')
+        rows:
+          - {video_id: 'video000012', last_caption_seconds: 600}
     expect:
       rows:
-        - {event_decision_id: 'keep1', clip_end_seconds: 60, meeting_clip_number: 1}
-        - {event_decision_id: 'keep2', clip_end_seconds: 830, meeting_clip_number: 2}
+        - {event_decision_id: 'keep1', clip_start_seconds: 0, clip_end_seconds: 60, meeting_clip_number: 1}
+        - {event_decision_id: 'keep2', clip_start_seconds: 800, clip_end_seconds: 830, meeting_clip_number: 2}
+        - {event_decision_id: 'at_last_caption', clip_start_seconds: 600, clip_end_seconds: 660, meeting_clip_number: 1}
+        - {event_decision_id: 'before_it', clip_start_seconds: 10, clip_end_seconds: 40, meeting_clip_number: 1}
+        - {event_decision_id: 'at_12_hours', clip_start_seconds: 43200, clip_end_seconds: 43260, meeting_clip_number: 2}

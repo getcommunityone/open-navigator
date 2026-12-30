@@ -68,9 +68,12 @@ export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds:
   return `${videoUrl}${videoUrl.includes('?') ? '&' : '?'}t=${Math.floor(startSeconds)}s`
 }
 
-/** A clip of the recording: the same privacy-enhanced embed, playing from `start` to `end`. Nothing is copied or re-hosted. */
+/**
+ * A clip of the recording: the same privacy-enhanced embed, playing from `start` to `end`. Nothing is copied or re-hosted.
+ * `cc_load_policy=1` opens it with YouTube's own captions on, where the recording has them (#5591); its CC button turns them off.
+ */
 export function youtubeClipEmbedUrl(videoId: string, start: number, end: number): string {
-  return `${youtubeEmbedUrl(videoId, start)}&end=${Math.ceil(end)}`
+  return `${youtubeEmbedUrl(videoId, start)}&end=${Math.ceil(end)}&cc_load_policy=1`
 }
 
 /**

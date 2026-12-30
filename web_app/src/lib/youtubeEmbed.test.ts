@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockTime, quoteWatchUrl, youtubeEmbedUrl, youtubeHoverEmbedUrl, youtubeVideoId } from './youtubeEmbed'
+import { clockTime, quoteWatchUrl, youtubeClipEmbedUrl, youtubeEmbedUrl, youtubeHoverEmbedUrl, youtubeVideoId } from './youtubeEmbed'
 
 describe('youtubeVideoId (#972)', () => {
   it('reads watch, short and embed URLs', () => {
@@ -70,5 +70,15 @@ describe('youtubeHoverEmbedUrl sound (#2975)', () => {
     expect(loud).toContain('enablejsapi=1')
     expect(loud).toContain('mute=0')
     expect(loud).not.toContain('mute=1')
+  })
+})
+
+describe('youtubeClipEmbedUrl (#5591)', () => {
+  it('opens a clip with YouTube’s own captions on, between its start and end', () => {
+    const q = new URL(youtubeClipEmbedUrl('7VghnjHd_1w', 12.5, 72.5)).searchParams
+    expect([q.get('start'), q.get('end'), q.get('cc_load_policy')]).toEqual(['12', '73', '1'])
+  })
+  it('leaves the other embeds as they are', () => {
+    expect(youtubeEmbedUrl('7VghnjHd_1w', 10) + youtubeHoverEmbedUrl('7VghnjHd_1w', 10)).not.toContain('cc_load_policy')
   })
 })

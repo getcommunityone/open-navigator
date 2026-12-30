@@ -12,6 +12,10 @@ describe('EXPLORE_LINKS', () => {
     expect(new Set(EXPLORE_LINKS.map((l) => l.href)).size).toBe(EXPLORE_LINKS.length)
   })
 
+  it('leads to the Meetings page (#5596)', () => {
+    expect(EXPLORE_LINKS).toContainEqual({ label: 'Meetings', href: '/meetings' })
+  })
+
   it('folds Topics into Data stories (owner, 2026-12-18, #4588)', () => {
     const hrefs = EXPLORE_LINKS.map((l) => l.href)
     expect(hrefs).toContain('/stories')

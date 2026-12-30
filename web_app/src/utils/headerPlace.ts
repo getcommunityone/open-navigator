@@ -79,10 +79,11 @@ export const SCOPED_ROUTE_PREFIXES = [
   '/what-people-say',
 ] as const
 
-/** True when `pathname` is one of `SCOPED_ROUTE_PREFIXES` or below it (`/stories/guns`), not a lookalike (`/stories-old`). */
+/** True when `pathname` is one of `SCOPED_ROUTE_PREFIXES` or below it (`/stories/guns`), not a lookalike (`/stories-old`). Of
+ *  /meetings only the page itself is (#5596): the pages of one meeting below it are not about a scope. */
 export function isScopeAwarePath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/'
-  return SCOPED_ROUTE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))
+  return path === '/meetings' || SCOPED_ROUTE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))
 }
 
 export type HeaderPlaceState =
