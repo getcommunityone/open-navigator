@@ -75,6 +75,8 @@ class LensCard(WithDecisionSentence):
     description: Optional[str] = None
     # Meeting type label ("City Council"), normalized from the stored value; None when blank/UNKNOWN (#797).
     meeting_type: Optional[str] = None
+    # The record's own words for the result ("Approved with conditions"); selected by the decision list only (#5595).
+    outcome: Optional[str] = None
 
 
 class Lens(BaseModel):
@@ -403,6 +405,7 @@ def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:
         description=row.get("snippet"),
         # Selected only by the decision list (meeting_type_subquery); None elsewhere.
         meeting_type=meeting_type_label(row.get("meeting_type")),
+        outcome=(row.get("outcome") or "").strip() or None,
     )
 
 

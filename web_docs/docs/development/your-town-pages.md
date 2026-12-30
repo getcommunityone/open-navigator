@@ -15,7 +15,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 
 | Address | Page |
 |---|---|
-| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, [Find your town](../guides/site-navigation.md#find-your-town-on-my-town) shows one box, Use my location and, under them, [a card that opens an example](#the-example-before-a-town-is-chosen) (#5601). A place we have no page for comes back here, says so and keeps the box. |
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, [Find your town](../guides/site-navigation.md#find-your-town-on-my-town) shows one box, Use my location and, under them, [a card that opens an example](#the-example-before-a-town-is-chosen) (#5601). A place we have no page for comes back here, says so and keeps the box. `?find=1` (Find another town, #5595) shows the box whatever town is saved, and changes nothing the reader has saved. |
 | `/jurisdiction/:id` | Front Page |
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
@@ -39,6 +39,9 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 - **The line under the photo** ([#5542](https://github.com/getcommunityone/open-navigator/issues/5542), `WeeklyStrip`): "One
   email a week about [town]" with **Get weekly updates**, then **Make this my town** and **Save**. It is on every tab. On a
   phone the photo is 190 pixels high and the tagline is left out, so the first story starts on the first screen.
+- **Three small links beside them** ([#5595](https://github.com/getcommunityone/open-navigator/issues/5595), `TownLinks`): **Map**
+  opens the map on this state and county (the state alone when no county is on record), **Find another town**, and, signed in,
+  **Manage towns and topics**.
 - **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): **Get weekly updates** opens the box on the Front
   Page at its next step (#5542): the email field, the question to confirm for a signed-in reader, or sign-in while the server
   can't send email. A reader who scrolls to the box finds one **Subscribe** button and no email field, since no address is
@@ -73,7 +76,12 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 | | Other meetings: the latest ones not already on a card ("Latest meetings" on a county's page) | `GET /api/meetings?jurisdiction_id=` | None recorded, or all are on the cards |
 | | Animal shelter in the town's meetings: the newest three meetings of this government whose captions or meeting minutes and agendas use the topic's words, each with the quote and a "Watch at m:ss" link to that second ("Open the meeting" when we hold no time, or "Open the minutes" / "Open the agenda" for a document with no "Watch at"), linked to the topic's story (#4632, #4636). When a meeting has both minutes and an agenda on the same day, the minutes are shown. The ⓘ says these are phrase matches in automatic captions or printed documents; residents show as "First L." and home addresses are removed | `GET /api/topics/100017/meetings-by-place?jurisdiction_ids=&include_documents=true`, from `topic_transcript_link` and `topic_document_link` | None of the town's own meetings or documents match |
 | | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
-| | Money, Government and Community teasers, data stories | Links | Never |
+| | Who decides: the first four current members of the main body, with photo or initials, office and district, all drawn alike and in the Government tab's order (#5595). "Show all" gives the number of cards on that tab. A community with no government of its own shows the government that governs it, by name | `GET /api/jurisdictions/{id}/bodies` | No current member on record |
+| | What the town decided, by topic ([rules](#decisions-by-topic), #5595) | `GET /api/places/{id}/decision-topics`, then `GET /api/decisions?jurisdiction_id=&topic=&sort=recent` | We have read no decision of this government |
+| | Where your taxes go: the five largest shares of what this government spent, with the fiscal year and the source (#5595) | `GET /api/local-finance?state=&jurisdiction_id=`, which answers for that government only | Never. A government with no figures of its own shows the way to the taxes tab and no figure |
+| | Results of the latest meetings: approved, denied, on hold and other, in the newest six meetings that we have read (#5595; it was a strip and a pink chart before) | `GET /api/meetings?jurisdiction_id=`, `GET /api/meeting/{id}` | No decision read in them |
+| | Public safety in the news: four headlines, one topic after another, without those already under In the news (#5044, #5595) | `GET /api/news?jurisdiction_id=&topics=` | None |
+| | More about the town (Government, Community, Near my home, Who governs where I live), data stories | Links | Never |
 | Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |
 | Government | Who governs, Officials heard most recently | `GET /api/jurisdictions/{id}/bodies` ([Governing bodies](./governing-bodies.md)) | Says when none is on file |
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
@@ -116,6 +124,32 @@ decisions, on the card Home's feed uses, and beside them what is coming up. The 
 - **Coming up** (`nextUp`, `nextUpFirst`) opens with five rows: the soonest, but at least two meetings and two events when the
   town has both. "Show more" lists up to 15; the tabs hold the rest, and the links say how many, from the same totals. An event
   that began before today is left out.
+
+### Decisions by topic
+
+Since 30 December 2026 ([#5595](https://github.com/getcommunityone/open-navigator/issues/5595)) the front page says what a town
+decided, by topic (`DecisionTopics.tsx`).
+
+- **One table and one list of topics.** The counts and the list both read `public.item_interestingness` (one row per decision
+  read from a recorded meeting) by the government's exact id, and both sort its themes with `api/decision_topics.py`, the
+  short list Home and Meetings use. So a button's number is always the total of the list it opens; a test checks it.
+- **The buttons** are the six largest topics, then All decisions, which starts pressed. The pressed topic is kept in the
+  address as `?topic=<slug>`. A smaller topic named in the address gets a button of its own.
+- **Fewer than five decisions:** no buttons, only the list.
+- **The list** shows three, then ten more at a time, newest first. Each row opens our page for the decision. A result longer
+  than 48 characters stands under the title, not on a chip. Results are cleaned of names and addresses like headlines.
+- **`sort=recent` matters:** the default order of `GET /api/decisions` keeps only disputed decisions.
+- **Behind the ⓘ:** how many recorded meetings they come from, that AI names the subjects, and how many fit no topic.
+- **`GET /api/places/{id}/decisions` counts something else** (items read out of the meeting record, for the Meetings tab), so
+  its total differs.
+- The table is built from each recording's place. When recordings are moved to another place, rebuild it after, or the counts
+  stay with the old one.
+
+### On a phone
+
+Below the topics, each section starts folded with its name showing (`PhoneFold`), and is always open on a wider screen. The
+past weekly issues are left out, because "View previous editions" opens the same list. Tuscaloosa's page went from 8,962 to 7,743
+pixels at 390 wide.
 
 ### The example before a town is chosen
 

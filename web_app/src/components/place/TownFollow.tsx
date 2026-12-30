@@ -72,7 +72,8 @@ export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind
             </Link>
           </p>
           {recentWeeks.length > 0 && (
-            <div className="mt-3">
+            // Not on a phone (#5595): "View previous editions" opens the same list, and the page is long enough.
+            <div className="mt-3 max-sm:hidden">
               <p className="mb-2 text-xs font-bold tracking-wider text-gray-600">
                 Recent &amp; prior weekly issues
               </p>

@@ -7,6 +7,7 @@ import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import MakeMyTown from '../../components/place/MakeMyTown'
 import NicknameLine from '../../components/place/PlaceNickname'
+import TownLinks from '../../components/place/TownLinks'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import type { StoryPictureName } from '../../utils/storyPictures'
@@ -145,6 +146,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save stays:
           it is a bookmark, not a subscription. */}
       <WeeklyStrip place={place}>
+        <TownLinks place={place} />
         <MakeMyTown place={place} />
         <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
       </WeeklyStrip>

@@ -44,6 +44,8 @@ export interface LocalFinanceParams {
   state: string
   city?: string
   county?: string
+  /** One government, by its exact id: its own figures, or a 404 when it has none on file (#5595). */
+  jurisdictionId?: string
   /** Drill into a single government level instead of the combined view.
    *  Omit for the location's default (best-matching) level. A level with no
    *  data for the location returns 404 — surface it as an explicit empty state. */
@@ -55,6 +57,7 @@ export async function fetchLocalFinance(params: LocalFinanceParams): Promise<Loc
   if (params.city) q.city = params.city
   if (params.county) q.county = params.county
   if (params.level) q.level = params.level
+  if (params.jurisdictionId) q.jurisdiction_id = params.jurisdictionId
   const res = await api.get<LocalFinance>('/local-finance', { params: q })
   return res.data
 }

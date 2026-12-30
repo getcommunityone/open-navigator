@@ -4,7 +4,7 @@ import { initials, memberCards, speakingLine, type JurisdictionBodies, type Memb
 import HowCalculated from '../stance/HowCalculated'
 
 /** A photo from the official's own government site; initials when there is none or it won't load. */
-function Face({ card }: { card: MemberCard }) {
+export function Face({ card }: { card: MemberCard }) {
   const [broken, setBroken] = useState(false)
   if (card.photo_url && !broken) {
     return (

@@ -3,20 +3,13 @@
 import { Link } from 'react-router-dom'
 import type { MeetingCard } from '../../api/meetings'
 import type { PlaceIdentity } from '../../api/places'
-import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
+import { OUTCOME_CHIP, outcomeLabel, outcomeTone } from '../../utils/decisionOutcome'
 import { latestMeetingRows } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
 import { NOT_ANALYZED, isPlatformMeeting, meetingHref } from '../../utils/whatsNewCard'
 import DateBadge from '../DateBadge'
 import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
-
-const CHIP: Record<OutcomeTone, string> = {
-  approved: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  denied: 'border-rose-200 bg-rose-50 text-rose-900',
-  held: 'border-amber-200 bg-amber-50 text-amber-900',
-  neutral: 'border-slate-200 bg-slate-50 text-slate-700',
-}
 
 export default function LatestMeetingsList({ meetings, place, skip = [] }: {
   meetings: MeetingCard[]
@@ -76,7 +69,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
                     <span className="text-xs font-semibold text-gray-600">Key decision:</span>
                     <span className="line-clamp-2 min-w-0">{plainDecisionTitle(lead.decision_headline, null)}</span>
                     {chip && (
-                      <span className={`inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${CHIP[outcomeTone(lead.outcome)]}`}>
+                      <span className={`inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${OUTCOME_CHIP[outcomeTone(lead.outcome)]}`}>
                         {chip}
                       </span>
                     )}

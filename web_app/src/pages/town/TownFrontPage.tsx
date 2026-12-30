@@ -11,7 +11,11 @@ import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
 import StoryPicture from '../../components/StoryPicture'
-import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
+import DecisionTopics from '../../components/place/DecisionTopics'
+import LatestResults from '../../components/place/LatestResults'
+import WhereTaxesGo from '../../components/place/WhereTaxesGo'
+import WhoDecides from '../../components/place/WhoDecides'
+import PhoneFold from '../../components/PhoneFold'
 import LocalEventList from '../../components/place/LocalEventList'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
@@ -30,21 +34,21 @@ import { useTownComingUp } from '../../hooks/useTownComingUp'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
 import { storyHref } from '../../utils/storyPath'
-import { distinctStoryPictures, pickDistinctPicture, storyPicture, type StoryPictureName } from '../../utils/storyPictures'
+import { distinctStoryPictures, pickDistinctPicture, storyPicture, topicPicture, type StoryPictureName } from '../../utils/storyPictures'
 import { aboutPrivatePerson, frontWeeks, justDecided, localIsoDate, nextUp, normalizeStoryTitle, storyWeeks, topStories, weekAgo, type ComingUpItem } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
 import { newsTopicLabel } from '../../components/place/PlaceNewsList'
-import { PublicSafetyNewsSection } from './TownPublicSafety'
-import { PLAIN_NAMES } from '../../utils/plainNames'
+import { PublicSafetyTile } from './TownPublicSafety'
+import type { PublicSafetyNewsItem } from '../../api/placePublicSafety'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 
 /**
- * A town's front page (#4204, #5542): what was just decided, with what's coming up and the news beside it, then the weekly
- * email; after them the other meetings, how much was discussed, the topics, the money banner, short ways into the sections,
- * and the data stories. Every item is a real record of this place; a block with no records isn't drawn.
+ * A town's front page (#4204, #5542, #5595): what was just decided, with what's coming up and the news beside it, then the
+ * weekly email; after them the other meetings, who decides, what was decided by topic, where the taxes go, the latest results,
+ * the public-safety news, short ways into the sections, and the data stories. Every item is a real record of this place; a block with no records isn't drawn.
  */
 
 /** How many of the town's newest meetings the page reads: enough to find two with a decision between the ones without. */
@@ -374,27 +378,6 @@ export function LatestNews({
   )
 }
 
-function MoneyBanner({ place }: { place: PlaceIdentity }) {
-  return (
-    <section className={rule} aria-labelledby="town-money">
-      <div className="flex flex-col gap-4 rounded-2xl border border-teal-300 bg-emerald-50 p-5 sm:flex-row sm:items-center">
-        <div className="flex-1">
-          <h2 id="town-money" className="text-xl font-bold text-gray-900">
-            How much of your money is on the line?
-          </h2>
-          <p className="mt-1 text-gray-700">See what you pay, where it goes and what it means for your grandkids.</p>
-        </div>
-        <Link
-          to={townPath(place.jurisdiction_id, 'money')}
-          className="shrink-0 rounded-full bg-[#0f766e] px-6 py-3 text-center font-bold text-white hover:bg-[#115e59]"
-        >
-          {PLAIN_NAMES.taxes} →
-        </Link>
-      </div>
-    </section>
-  )
-}
-
 export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
   const teasers = [
     { to: townPath(place.jurisdiction_id, 'government'), title: 'Government', line: 'Who governs, who was heard from lately, and the local laws on file.' },
@@ -403,21 +386,21 @@ export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdic
     { to: '/who-governs', title: 'Who governs where I live', line: 'Whether the city or the county makes the decisions where you live.' },
   ]
   return (
-    <section className={rule} aria-label="More from this town">
-      <ul className="grid gap-6 sm:grid-cols-2">
+    <PhoneFold title={`More about ${place.name}`} testId="town-teasers">
+      <ul className="m-0 mt-3 grid list-none gap-6 p-0 sm:grid-cols-2">
         {teasers.map((t) => (
           <li key={t.title}>
-            <h2 className="text-xl font-bold text-gray-900">
+            <h3 className="m-0 text-lg font-bold text-gray-900">
               <Link to={t.to} className="hover:underline">
                 {t.title} <span aria-hidden="true">→</span>
               </Link>
-            </h2>
+            </h3>
             <p className="mt-1 text-gray-700">{t.line}</p>
           </li>
         ))}
       </ul>
       <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-    </section>
+    </PhoneFold>
   )
 }
 
@@ -428,16 +411,8 @@ function DataStories({ place }: { place: PlaceIdentity }) {
   const query = new URLSearchParams()
   if (city) query.set('city', city)
   return (
-    <section className={rule} aria-labelledby="town-stories">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="town-stories" className="text-xl font-bold text-gray-900">
-          Explore data stories
-        </h2>
-        <Link to="/stories" className="font-semibold text-teal-800 hover:underline">
-          All data stories →
-        </Link>
-      </div>
-      <ul className="flex flex-wrap gap-3">
+    <PhoneFold title="Explore data stories" testId="town-stories" link={{ to: '/stories', label: 'All data stories' }}>
+      <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
         {live.slice(0, 6).map((s) => (
           <li key={s.id}>
             <Link
@@ -449,107 +424,46 @@ function DataStories({ place }: { place: PlaceIdentity }) {
           </li>
         ))}
       </ul>
-    </section>
+    </PhoneFold>
   )
 }
 
-/**
- * Multi-topic news overview on a town's front page (#5044): replaces the single hardcoded animal shelter block with
- * topic filter pills and a 2-column StoryCard overlay grid spanning multiple topics (round-robin under "All topics").
- */
-function TownTopicsOverview({
-  place,
-  excludeIds,
-  excludeTitles,
-}: {
+const SAFETY_SHOWN = 4
+
+/** The newest public-safety headlines, one topic after another so that no topic fills the list (#5044, #5595). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function safetyHeadlines(items: readonly PublicSafetyNewsItem[], max = SAFETY_SHOWN): PublicSafetyNewsItem[] {
+  const byTopic = new Map<string, PublicSafetyNewsItem[]>()
+  for (const item of items) byTopic.set(item.topic_slug, [...(byTopic.get(item.topic_slug) ?? []), item])
+  const lanes = [...byTopic.values()].sort((a, b) => b.length - a.length)
+  const longest = Math.max(0, ...lanes.map((l) => l.length))
+  return Array.from({ length: longest }, (_, round) => lanes.flatMap((l) => l[round] ?? [])).flat().slice(0, max)
+}
+
+/** Crime, fire and police headlines: news, so it stands under a news title and never among the town's own topics (#5595). */
+function SafetyNews({ place, excludeIds, excludeTitles }: {
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
-  excludeIds?: ReadonlySet<string>
-  excludeTitles?: ReadonlySet<string>
+  excludeIds: ReadonlySet<string>
+  excludeTitles: ReadonlySet<string>
 }) {
   const { data } = usePlacePublicSafetyNews(place.jurisdiction_id)
-  const [selectedTopic, setSelectedTopic] = useState<string | null>(null)
-  const items = (data?.items ?? []).filter((item) => {
-    if (excludeIds?.has(item.news_item_id)) return false
-    const norm = normalizeStoryTitle(item.title)
-    if (norm && excludeTitles?.has(norm)) return false
-    return true
-  })
-  if (items.length === 0) return null
-
-  const counts = new Map<string, number>()
-  for (const item of items) counts.set(item.topic_slug, (counts.get(item.topic_slug) ?? 0) + 1)
-  const topics = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-
-  let shown = items
-  if (selectedTopic && counts.has(selectedTopic)) {
-    shown = items.filter((item) => item.topic_slug === selectedTopic).slice(0, 4)
-  } else {
-    // Round-robin across topics so multiple topics are visible at once instead of one topic filling all 4 cards.
-    const buckets = topics.map(([slug]) => items.filter((i) => i.topic_slug === slug))
-    const picked: typeof items = []
-    let round = 0
-    while (picked.length < 4) {
-      let added = false
-      for (const b of buckets) {
-        if (round < b.length && picked.length < 4) {
-          picked.push(b[round])
-          added = true
-        }
-      }
-      if (!added) break
-      round += 1
-    }
-    shown = picked
-  }
-
+  const shown = safetyHeadlines((data?.items ?? []).filter((item) => !excludeIds.has(item.news_item_id) && !excludeTitles.has(normalizeStoryTitle(item.title))))
+  if (shown.length === 0) return null
+  const pictures = distinctStoryPictures(shown.map((item) => topicPicture({ query_id: item.topic_slug, name: newsTopicLabel(item.topic_slug) })))
   return (
-    <section className={rule} aria-labelledby="topics-in-town" data-testid="town-topics-overview">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="topics-in-town" className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>
-          Topics in {place.name}
-        </h2>
-        <div className="flex flex-wrap gap-4 text-sm font-semibold">
-          <Link to={townPath(place.jurisdiction_id, 'public-safety')} className="text-teal-800 underline">
-            See public safety
-          </Link>
-          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-teal-800 underline">
-            See all local news
-          </Link>
-        </div>
-      </div>
-
-      {topics.length > 1 && (
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter stories by topic">
-          <button
-            type="button"
-            onClick={() => setSelectedTopic(null)}
-            aria-pressed={selectedTopic === null}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${
-              selectedTopic === null ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
-            }`}
-          >
-            All topics ({items.length})
-          </button>
-          {topics.map(([slug, n]) => (
-            <button
-              key={slug}
-              type="button"
-              onClick={() => setSelectedTopic(slug)}
-              aria-pressed={selectedTopic === slug}
-              className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                selectedTopic === slug ? 'bg-teal-800 text-white' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
-              }`}
-            >
-              {newsTopicLabel(slug)} ({n})
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="mt-4">
-        <PublicSafetyNewsSection items={shown} place={place} />
-      </div>
-    </section>
+    <PhoneFold title="Public safety in the news" testId="town-safety-news" link={{ to: townPath(place.jurisdiction_id, 'public-safety'), label: 'Public safety' }}>
+      <p className="m-0 mt-1 text-sm text-gray-600">Headlines from local newsrooms. Those naming private people are left out.</p>
+      <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+        {shown.map((item, i) => (
+          <li key={`${item.news_item_id}-${item.topic_slug}`}>
+            <PublicSafetyTile item={item} picture={pictures[i]} />
+          </li>
+        ))}
+      </ul>
+      <Link to={townPath(place.jurisdiction_id, 'news')} className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-teal-800 hover:underline">
+        All local news →
+      </Link>
+    </PhoneFold>
   )
 }
 
@@ -730,11 +644,16 @@ export default function TownFrontPage() {
           <LatestMeetingsList meetings={meetings.data} place={place} skip={shown} />
         </div>
       )}
-      <DiscussionBreakdown jurisdictionId={id} placeName={place.name} />
-      <TownTopicsOverview place={place} excludeIds={shownNewsIds} excludeTitles={shownNewsTitles} />
-      <MoneyBanner place={place} />
-      <SectionTeasers place={place} />
-      <DataStories place={place} />
+      <WhoDecides place={place} />
+      <DecisionTopics key={id} place={place} />
+      {/* From here each section starts folded on a phone (#5595). */}
+      <div className="max-sm:mt-10 max-sm:border-b max-sm:border-gray-300">
+        <WhereTaxesGo place={place} />
+        <LatestResults jurisdictionId={id} placeName={place.name} />
+        <SafetyNews place={place} excludeIds={shownNewsIds} excludeTitles={shownNewsTitles} />
+        <SectionTeasers place={place} />
+        <DataStories place={place} />
+      </div>
     </div>
   )
 }

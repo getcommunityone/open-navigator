@@ -2,6 +2,14 @@
 
 export type OutcomeTone = 'approved' | 'denied' | 'held' | 'neutral'
 
+/** The colours of the chip a list row says the result on, by group. */
+export const OUTCOME_CHIP: Record<OutcomeTone, string> = {
+  approved: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  denied: 'border-rose-200 bg-rose-50 text-rose-900',
+  held: 'border-amber-200 bg-amber-50 text-amber-900',
+  neutral: 'border-slate-200 bg-slate-50 text-slate-700',
+}
+
 /** "Discussion held", "Public hearing held": it took place. Nothing was put off. */
 const TOOK_PLACE = /\b(discussion|hearing|reading|session|meeting|workshop) held\b/g
 const NEGATED = /\bnot (approved|passed|adopted|granted|carried|confirmed)\b/g

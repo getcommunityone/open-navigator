@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, LatestNews, TopStories } from '../../pages/town/TownFrontPage'
-import DiscussionBreakdown from '../../components/place/DiscussionBreakdown'
+import LatestResults from '../../components/place/LatestResults'
 import { excludeNewsStories, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews, useStateNews } from '../../hooks/usePlaceNews'
@@ -134,7 +134,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           place={place.data}
         />
       )}
-      {place.data && <DiscussionBreakdown jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
+      {place.data && <LatestResults jurisdictionId={place.data.jurisdiction_id} placeName={place.data.name} />}
       {place.data && showingStateFallback && (
         <LatestNews
           data={stateNews.data}
