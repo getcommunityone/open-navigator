@@ -1,0 +1,292 @@
+"""The nightly warehouse backup carries on where it stopped, checks every copy and deletes nothing on Drive (#5464)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+from hosting.backup import full_pieces as fp
+
+MB = 1024**2
+GB = 1024**3
+NOW = datetime(2026, 12, 30, 22, 0, tzinfo=fp.CENTRAL)
+URL = "postgresql://user:secret@localhost:5433/open_navigator"
+
+
+class FakeDrive:
+    """rclone against a dict: ``{path: bytes}``. ``drop`` makes the next uploads fail, ``spoil`` changes what is stored."""
+
+    def __init__(self, permissions=None, owner="owner@communityone.com"):
+        self.files: dict[str, bytes] = {}
+        self.calls: list[list[str]] = []
+        self.drop = 0
+        self.spoil = False
+        self.meta = {
+            "owner": owner,
+            "permissions": json.dumps(permissions or [{"type": "user", "role": "owner"}]),
+        }
+
+    def __call__(self, args, timeout=None):
+        self.calls.append(list(args))
+        if args[0] == "copyto":
+            if self.drop:
+                self.drop -= 1
+                return 1, ""
+            data = Path(args[1]).read_bytes()
+            self.files[args[2]] = data + b"x" if self.spoil else data
+            return 0, ""
+        if "--dirs-only" in args:
+            return 0, json.dumps([{"Name": "backups", "Metadata": self.meta}])
+        folder, name = args[3], args[5].lstrip("/")
+        data = self.files.get(f"{folder}/{name}")
+        if data is None:
+            return 0, "[]"
+        return 0, json.dumps(
+            [{"Name": name, "Size": len(data), "Hashes": {"sha256": hashlib.sha256(data).hexdigest()}}]
+        )
+
+
+@pytest.fixture
+def lock(tmp_path, monkeypatch):
+    monkeypatch.setenv("DBT_BUILD_LOCK", str(tmp_path / "dbt.lock"))
+
+
+@pytest.fixture
+def pg_bin(tmp_path):
+    """A stand-in ``pg_dump`` that writes COPY text, and a ``pg_restore`` that gives it back."""
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    (folder / "pg_dump").write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys, time\n"
+        "names = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == '-t']\n"
+        "if any('broken' in n for n in names): sys.exit(1)\n"
+        "if any('slow' in n for n in names): time.sleep(30)\n"
+        "assert os.environ['PGPASSWORD'] == 'secret' and 'secret' not in ' '.join(sys.argv)\n"
+        "for n in names: sys.stdout.write(f'COPY {n} (a) FROM stdin;\\n' + 'row\\n' * 1000 + '\\\\.\\n')\n"
+    )
+    (folder / "pg_restore").write_text("#!/bin/sh\nexec cat\n")
+    for f in folder.iterdir():
+        f.chmod(0o755)
+    return folder
+
+
+def a_round(tmp_path, *names: str) -> fp.Round:
+    rnd = fp.Round(tmp_path / "source_data_20261230")
+    rnd.folder.mkdir()
+    blank = {"status": "pending", "parts": [], "rows": {}, "bytes": 0, "sha256": "", "at": "", "failed": 0}
+    rnd.state = {
+        "started_at": NOW.isoformat(),
+        "pieces": [
+            {"name": n, "args": ["-a", "-t", f"bronze.{n}"], "tables": [f"bronze.{n}"], "raw": 0, **blank} for n in names
+        ],
+    }
+    rnd.save()
+    return rnd
+
+
+def night(rnd, drive, pg_bin, seconds=20.0, **kw):
+    return fp.run_night(
+        rnd,
+        URL,
+        "gdrive:backups/db",
+        deadline=time.time() + seconds,
+        part_bytes=kw.pop("part_bytes", 1500),
+        uploads=2,
+        min_free=0,
+        private=kw.pop("private", lambda: None),
+        run=drive,
+        pg_bin=pg_bin,
+        exists=kw.pop("exists", lambda url, tables: set(tables)),
+    )
+
+
+def test_the_plan_takes_every_table_once_and_the_most_changed_big_ones_first():
+    tables = [
+        fp.Table("bronze", "big_still", 9 * GB, 0),
+        fp.Table("bronze", "big_busy", 2 * GB, 500),
+        *(fp.Table("bronze", f"small_{i}", 400 * MB, 9) for i in range(5)),
+        fp.Table("seeds", "tiny", MB, 1),
+    ]
+    plan = fp.make_plan(tables, [("bronze", "a_id_seq")])
+    names = [p["name"] for p in plan]
+    assert names[:2] == ["00_structure", "01_sequences"] and names[-1] == "99_indexes_and_keys"
+    assert names.index("bronze__big_busy") < names.index("bronze__big_still")
+    assert names.index("seeds__bundle_01") < names.index("bronze__big_busy")
+    held = [t for p in plan for t in p.get("tables", [])]
+    assert sorted(held) == sorted(t.pattern for t in tables)
+
+
+def test_a_night_copies_every_piece_checks_it_and_clears_the_local_parts(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one", "two"), FakeDrive()
+    assert night(rnd, drive, pg_bin) is True
+    for piece in fp.Round(rnd.folder).pieces():
+        assert piece["status"] == "done" and piece["rows"] == {f"bronze.{piece['name']}": 1000}
+        assert len(piece["parts"]) > 1
+        whole = b"".join(drive.files[f"gdrive:backups/db/{rnd.name}/{p['name']}"] for p in piece["parts"])
+        assert hashlib.sha256(whole).hexdigest() == piece["sha256"] and len(whole) == piece["bytes"]
+    assert not list(rnd.folder.glob("*.dump.*"))
+
+
+def test_nothing_is_ever_deleted_on_drive(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one"), FakeDrive()
+    night(rnd, drive, pg_bin)
+    fp.finish(rnd, "gdrive:backups/db", drive)
+    assert {c[0] for c in drive.calls} == {"lsjson", "copyto"}
+    assert all("--immutable" in c for c in drive.calls if c[0] == "copyto" and ".dump." in c[2])
+    assert fp.Round(rnd.folder).finished
+
+
+def test_the_next_night_uploads_only_the_parts_that_are_missing(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one"), FakeDrive()
+    drive.drop = 2  # both workers' first upload fails, and the night is over before another try
+    assert night(rnd, drive, pg_bin, seconds=5) is False
+    again = fp.Round(rnd.folder)
+    piece = again.pieces("dumped")[0]
+    left = [p for p in piece["parts"] if not p["uploaded"]]
+    assert left and all((rnd.folder / p["name"]).exists() for p in left)
+    drive.calls.clear()
+    assert night(again, drive, pg_bin) is True
+    sent = [c[2].rsplit("/", 1)[1] for c in drive.calls if c[0] == "copyto"]
+    assert sorted(sent) == sorted(p["name"] for p in left)
+
+
+def test_a_part_already_on_drive_is_not_sent_again(tmp_path):
+    local = tmp_path / "a.dump.0000"
+    local.write_bytes(b"abc")
+    drive = FakeDrive()
+    drive.files["gdrive:backups/db/r/a.dump.0000"] = b"abc"
+    part = {"name": local.name, "bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest(), "uploaded": False}
+    assert fp.upload_part(local, "gdrive:backups/db/r/a.dump.0000", part, drive)
+    assert part["uploaded"] and not local.exists() and all(c[0] != "copyto" for c in drive.calls)
+
+
+def test_a_copy_that_differs_on_drive_stops_the_run_and_keeps_ours(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one"), FakeDrive()
+    drive.spoil = True
+    with pytest.raises(SystemExit, match="differs from ours"):
+        night(rnd, drive, pg_bin)
+    assert list(rnd.folder.glob("one.dump.*"))
+    assert not fp.Round(rnd.folder).pieces("done")
+
+
+def test_a_piece_that_fails_does_not_hold_up_the_others(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "broken", "good"), FakeDrive()
+    with pytest.raises(RuntimeError, match="1 piece.s. could not be copied: broken"):
+        night(rnd, drive, pg_bin)
+    state = {p["name"]: p for p in fp.Round(rnd.folder).pieces()}
+    assert state["good"]["status"] == "done"
+    assert state["broken"]["status"] == "pending" and state["broken"]["failed"] == 1
+
+
+def test_a_dump_still_running_when_the_night_ends_is_dropped_and_waits(tmp_path, pg_bin, lock):
+    rnd = a_round(tmp_path, "slow")
+    began = time.time()
+    assert night(rnd, FakeDrive(), pg_bin, seconds=2) is False
+    assert time.time() - began < 15
+    assert fp.Round(rnd.folder).pieces()[0]["status"] == "pending"
+    assert not list(rnd.folder.glob("slow.dump.*"))
+
+
+def test_a_table_dropped_since_the_plan_is_left_out(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "gone", "here"), FakeDrive()
+    assert night(rnd, drive, pg_bin, exists=lambda url, tables: {t for t in tables if "gone" not in t}) is True
+    assert {p["name"]: p["parts"] == [] for p in rnd.pieces("done")} == {"gone": True, "here": False}
+
+
+def test_the_dbt_lock_is_free_while_a_piece_uploads(tmp_path, pg_bin, lock):
+    seen = []
+    drive = FakeDrive()
+
+    def run(args, timeout=None):
+        if args[0] == "copyto":
+            fd = fp.acquire(fp.lock_path(), ["test"], 5)
+            seen.append(fd is not None)
+            if fd is not None:
+                fp.os.close(fd)
+        return drive(args, timeout)
+
+    assert night(a_round(tmp_path, "one"), run, pg_bin, part_bytes=10**6) is True
+    assert seen == [True]
+
+
+@pytest.mark.parametrize(
+    ("permissions", "owner"),
+    [
+        ([{"type": "user", "role": "owner"}, {"type": "anyone", "role": "reader"}], "owner@communityone.com"),
+        ([{"type": "user", "role": "owner"}, {"type": "user", "role": "reader"}], "owner@communityone.com"),
+        ([{"type": "user", "role": "owner"}], "owner@example.com"),
+    ],
+)
+def test_a_shared_folder_or_another_account_stops_the_run(permissions, owner):
+    with pytest.raises(SystemExit, match="not private"):
+        fp.check_private("gdrive:backups/db", "communityone.com", FakeDrive(permissions, owner))
+
+
+def test_a_private_folder_passes_and_a_missing_one_stops():
+    fp.check_private("gdrive:backups/db", "communityone.com", FakeDrive())
+    with pytest.raises(SystemExit, match="no folder other"):
+        fp.check_private("gdrive:other/db", "communityone.com", FakeDrive())
+
+
+def test_a_dropped_line_is_asked_again_and_then_given_up():
+    waits = []
+    with pytest.raises(RuntimeError, match="could not be reached"):
+        fp.ask_until_private("gdrive:backups/db", "x", lambda *a, **k: (1, ""), waits.append)
+    assert waits == [30, 120, 300]
+
+
+def test_a_new_round_starts_a_week_after_the_last_and_an_unfinished_one_goes_on(tmp_path):
+    first = fp.pick_round(tmp_path, NOW, 7)
+    assert first.name == "source_data_20261230"
+    first.folder.mkdir()
+    first.state = {"pieces": [], "started_at": NOW.isoformat()}
+    first.save()
+    assert fp.pick_round(tmp_path, NOW + timedelta(days=3), 7).name == first.name
+    first.state["finished_at"] = (NOW + timedelta(days=2)).isoformat()
+    first.save()
+    assert fp.pick_round(tmp_path, NOW + timedelta(days=8), 7) is None
+    assert fp.pick_round(tmp_path, NOW + timedelta(days=9), 7).name == "source_data_20270108"
+
+
+def test_rows_are_counted_per_table_and_a_line_of_data_that_says_copy_is_a_row():
+    text = b'SET x;\nCOPY bronze.a (t) FROM stdin;\nCOPY me\nb\n\\.\n\nCOPY "b".c (t) FROM stdin;\n\\.\n'
+    assert fp.count_rows(iter(text.splitlines(keepends=True))) == {"bronze.a": 2, '"b".c': 0}
+
+
+@pytest.mark.parametrize("url", ["", "postgresql://u:p@db.example.com/open_navigator"])
+def test_only_the_local_warehouse_is_copied(url):
+    with pytest.raises(SystemExit, match="must be the local warehouse"):
+        fp.local_url({"NEON_DATABASE_URL_DEV": url})
+
+
+def test_the_night_ends_at_the_next_ten_to_two():
+    assert fp.end_of_window("01:50", NOW) == datetime(2026, 12, 31, 1, 50, tzinfo=fp.CENTRAL)
+    late = datetime(2026, 12, 31, 0, 30, tzinfo=fp.CENTRAL)
+    assert fp.end_of_window("01:50", late) == datetime(2026, 12, 31, 1, 50, tzinfo=fp.CENTRAL)
+
+
+def test_a_failure_sends_one_alert_without_the_error_text(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(fp, "alert", lambda *a: sent.append(a))
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", URL)
+
+    def boom(*a):
+        raise RuntimeError("password secret")
+
+    monkeypatch.setattr(fp, "read_tables", boom)
+    assert fp.main(["--home", str(tmp_path / "h"), "--alert"]) == 1
+    assert len(sent) == 1 and sent[0][2] is True and "secret" not in " ".join(map(str, sent[0]))
+
+
+def test_the_timer_runs_in_the_quiet_hours_and_ends_before_the_nightly_jobs():
+    units = Path(fp.__file__).resolve().parents[3] / "systemd"
+    service = (units / "warehouse-backup.service").read_text()
+    assert "-m hosting.backup.full_pieces --until 01:50 --alert" in service
+    timer = (units / "warehouse-backup.timer").read_text()
+    assert "OnCalendar=*-*-* 22:00:00 America/Chicago" in timer and "Persistent=false" in timer

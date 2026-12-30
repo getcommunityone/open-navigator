@@ -1,19 +1,80 @@
 ---
 sidebar_position: 17
 title: Backups
-description: What each backup command copies, where the file goes, how long it is kept, how to restore it, and the private command for the tables the live app writes.
+description: The nightly copy of the warehouse to Google Drive, what each backup command copies, where the file goes, how long it is kept, how to restore it, and the private command for the tables the live app writes.
 ---
 
 # Backups
 
 This page says what is backed up today, where each file goes, how long it is kept and how to restore it. It also says
-what is backed up apart from the rest: the tables the live app writes. The commands are the `backup*` and `restore*` targets
+what is backed up apart from the rest: the tables the live app writes. The `make` commands are the `backup*` and `restore*` targets
 in the [`Makefile`](https://github.com/getcommunityone/open-navigator/blob/main/Makefile); the
 [quickstart](../quickstart.md#database-backups) covers the one-time Drive setup. Tracking issue:
 [#1775](https://github.com/getcommunityone/open-navigator/issues/1775).
 
 How big everything is, and where each kind of data should live:
 [Data size and storage](../development/data-size-and-storage.md).
+
+## The nightly copy of the warehouse
+
+`warehouse-backup.timer` copies the local warehouse to Google Drive **every night from 10:00 p.m. to 1:50 a.m. Central**,
+the quiet hours before the nightly jobs start at 2:05 (owner, 30 December 2026,
+[#5464](https://github.com/getcommunityone/open-navigator/issues/5464)). One full copy takes a few nights. A new one
+starts seven days after the last one finished.
+
+It replaces a hand-run script that stopped at piece 53 of 76 on 18 December 2026 and told nobody. **The newest full
+backup before it is from 2 December 2026** (31.6 GB on Drive).
+
+- **What it copies:** the source data, which can't be made again (`bronze`, `seeds`, `public` and the `recovery_*`
+  schemas), and the structure, indexes and keys of the whole database. `gold`, `intermediate` and `staging` are left out:
+  dbt builds them from the source data. On 30 December 2026 that was 439 tables, 85 GB in the database, in 35 pieces.
+- **Where it goes:** `open-navigator-backups/db/source_data_<date>/` on the owner's Drive. The run stops if anyone but
+  the owner can open the folder.
+- **What proves a copy is good:** each file is read back and its rows counted before it is sent, and its size and SHA-256
+  are compared with Google's after it arrives. Only then is the local file removed.
+- **It deletes nothing on Drive** and never writes over a file that differs. A person removes old copies.
+- **If a night ends early,** the next one sends only what is missing. The source tables that changed most go first.
+- **It never blocks a rebuild for long:** it holds the dbt build lock while it reads a piece, and lets go while it uploads.
+- **It tells you.** One [job alert](../development/job-alerts.md) when a run fails, when a copy finishes, and when a copy
+  is still unfinished after five nights.
+
+```bash
+python -m core_lib.systemd_units install warehouse-backup   # install and turn on
+python -m hosting.backup.full_pieces --status               # how far the copy is
+python -m hosting.backup.full_pieces --dry-run              # the pieces and their size; copies nothing
+systemctl --user start warehouse-backup.service             # run now, until 1:50 a.m.
+journalctl --user -u warehouse-backup.service -n 20         # what happened
+systemctl --user disable --now warehouse-backup.timer       # turn off
+```
+
+The record of each copy is `~/projects/open-navigator-private-backup/source_data_<date>/state.json`: every piece with its
+tables, rows, size and SHA-256. A copy of the record goes to Drive when the round is whole.
+
+### Restoring the nightly copy
+
+Into an empty Postgres of its own, never the warehouse. Each piece is one `pg_dump` archive cut into parts, so join the
+parts first. Load the structure, then the data pieces, then the indexes and keys:
+
+```bash
+W=$(mktemp -d); PG=/usr/lib/postgresql/16/bin; R=/usr/lib/postgresql/17/bin/pg_restore
+rclone copy gdrive-work:open-navigator-backups/db/source_data_20261230 "$W/drive"
+$PG/initdb -D "$W/data" -A trust -U check
+$PG/pg_ctl -D "$W/data" -o "-k $W -c listen_addresses=''" -l "$W/log" -w start
+DB="host=$W user=check dbname=postgres"
+cd "$W/drive"
+for piece in $(ls *.dump.* | sed 's/[.]dump[.][0-9]*$//' | sort -u); do cat "$piece".dump.* > "../$piece.dump"; done
+cd ..
+$R --no-owner --no-privileges -d "$DB" 00_structure.dump
+for f in 01_sequences.dump $(ls *__*.dump); do $R --data-only --no-owner --no-privileges -d "$DB" "$f"; done
+$R --no-owner --no-privileges -d "$DB" 99_indexes_and_keys.dump
+```
+
+Each restore reports one harmless error, `unrecognized configuration parameter "transaction_timeout"`, on a Postgres 16
+server.
+
+**Tried on 30 December 2026** with the first pieces of that night's trial, downloaded from Drive: the structure of every
+table, the sequences, and one bundle of 27 tables. All 2,120,532 rows came back, and every table's count matched the
+record. The indexes and keys, and a whole copy, haven't been restored yet.
 
 ## What each command copies
 
@@ -43,7 +104,7 @@ include accounts and other app tables. It stays there, outside `CommunityOne` (o
 ## How long it is kept
 
 Nothing deletes old `make backup-*` dumps, and none of them runs on a schedule. Each is made by hand and stays in the
-Drive folder until a person removes it. The app's own tables, below, are backed up once a day and kept for 30 days.
+Drive folder until a person removes it. The nightly copies of the warehouse stay until a person removes them, too. The app's own tables, below, are backed up once a day and kept for 30 days.
 
 ## How to restore
 
