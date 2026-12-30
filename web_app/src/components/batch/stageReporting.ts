@@ -101,6 +101,7 @@ export const TRIGGER_BADGE_CLASS: Record<TriggerKind, string> = {
 /** Compact daily-schedule reference shown above the stage table. */
 export const DAILY_TRIGGER_SUMMARY = [
   { name: 'discover-watch', cadence: 'Continuous daemon', feeds: '1 · Discover' },
+  { name: 'archive-meetings-nightly', cadence: '2:00 AM CT', feeds: 'archive.org meetings & transcripts' },
   { name: 'youtube-new-videos', cadence: '2:15 AM CT (22h pass)', feeds: '2 · Videos & 3 · Transcripts' },
   { name: 'gemini-free-daily', cadence: '2:30 AM CT', feeds: '4 · Speaker-labelled' },
   { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos & 3 · Transcripts' },

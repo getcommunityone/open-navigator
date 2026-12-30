@@ -1,0 +1,20 @@
+# Lists the town meetings put on archive.org since the last run, gives each its town, and loads their transcripts
+# (#5699). Install, check and turn off: web_docs/docs/development/start-all.md ("Nightly timers").
+[Unit]
+Description=Archive meetings nightly: new town meetings and transcripts from archive.org (#5699)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+# The job-alert topic (JOB_WATCH_NTFY_TOPIC) lives outside the repo; the run still works without it.
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+# `run` starts the job from a jobs checkout at the current origin/main (#4933), another one if a running job holds the
+# first on older code (#5077). A failed fetch or checkout stops the run.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.archive_meetings_nightly
+Nice=10
+TimeoutStartSec=4h
+# A stop sends SIGINT: dbt cancels its queries (a killed dbt leaves them running with their locks), and the run writes
+# its line and sends the alert before systemd gives up on it.
+KillSignal=SIGINT
+TimeoutStopSec=90s
