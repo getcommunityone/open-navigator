@@ -15,7 +15,7 @@ MACRO_SQL = REPO_ROOT / "dbt_project/macros/guard_no_lost_keys.sql"
 # and the documents table it reads (docs).
 SETUP = """
 CREATE SCHEMA IF NOT EXISTS g4523;
-DROP TABLE IF EXISTS g4523.ets, g4523.bronze_t, g4523.bronze_op_meeting, g4523.gated, g4523.mb, g4523.mb__dbt_backup, g4523.docs;
+DROP TABLE IF EXISTS g4523.ets, g4523.bronze_t, g4523.bronze_op_meeting, g4523.bronze_ia, g4523.gated, g4523.mb, g4523.mb__dbt_backup, g4523.docs;
 CREATE TABLE g4523.bronze_t (video_id text, transcript_source text, raw_text text);
 INSERT INTO g4523.bronze_t VALUES
   ('a', 'youtube_transcript_api', repeat('x', 120)),
@@ -33,6 +33,8 @@ INSERT INTO g4523.bronze_op_meeting VALUES
   ('op_short', 'yt_short'),
   ('op_null_text', 'yt_null_text'),
   ('op_gated', 'z');
+CREATE TABLE g4523.bronze_ia (identifier text);
+INSERT INTO g4523.bronze_ia VALUES ('held');
 CREATE TABLE g4523.gated (video_id text);
 INSERT INTO g4523.gated VALUES ('z');
 CREATE TABLE g4523.ets (video_id text);
@@ -67,6 +69,7 @@ def _macros(identifier: str, allow: object = False):
         source=lambda _s, t: {
             "bronze_event_youtube_transcript": "g4523.bronze_t",
             "bronze_openpublica_meeting": "g4523.bronze_op_meeting",
+            "bronze_internet_archive_transcript": "g4523.bronze_ia",
         }[t],
         ref=lambda name: {"int_youtube_gated_video": "g4523.gated", "event_documents": "g4523.docs"}[name],
         exceptions=_Exceptions,
@@ -158,8 +161,8 @@ def test_the_meeting_list_lets_a_meeting_go_with_its_transcript(cur) -> None:
 
 
 @pytest.mark.db
-@pytest.mark.parametrize("video_id", ["openpublica:op_promoted", "openpublica:op_padded"])
-def test_openpublica_promoted_to_youtube_is_excused(cur, video_id: str) -> None:
+@pytest.mark.parametrize("video_id", ["openpublica:op_promoted", "openpublica:op_padded", "ia:held"])
+def test_another_source_leaving_for_its_youtube_recording_is_excused(cur, video_id: str) -> None:
     cur.execute("INSERT INTO g4523.ets VALUES (%s)", (video_id,))
     cur.connection.commit()
     snap, check = _incremental()
@@ -180,6 +183,7 @@ def test_openpublica_promoted_to_youtube_is_excused(cur, video_id: str) -> None:
         "openpublica:op_short",
         "openpublica:op_null_text",
         "openpublica:op_gated",
+        "ia:gone",
     ],
 )
 def test_unpromoted_openpublica_loss_rolls_the_run_back(cur, video_id: str) -> None:
