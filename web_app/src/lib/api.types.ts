@@ -16471,7 +16471,7 @@ export interface components {
         };
         /**
          * MeetingDocumentGroup
-         * @description All scraped documents for a single meeting (doc_date + body_name).
+         * @description All scraped documents for a single meeting (doc_date + the board's name, see ``board_name``).
          */
         MeetingDocumentGroup: {
             /** Body Name */
