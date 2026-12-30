@@ -5822,6 +5822,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/official-votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Official Votes
+         * @description Recorded votes on our topics, with each official's own vote where the record names them (#5632).
+         */
+        get: operations["get_official_votes_api_places__jurisdiction_id__official_votes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/public-safety": {
         parameters: {
             query?: never;
@@ -17470,6 +17490,114 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** OfficialVoteItem */
+        OfficialVoteItem: {
+            /**
+             * Action
+             * @description The action as recorded, which says what a Yes was a vote for.
+             */
+            action?: string | null;
+            /** Body Name */
+            body_name?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Split
+             * @default false
+             */
+            is_split: boolean;
+            /** Meeting Date */
+            meeting_date: string;
+            /**
+             * Meeting Href
+             * @description Our page for the meeting, when one recording of it is certain.
+             */
+            meeting_href?: string | null;
+            /** Members */
+            members?: components["schemas"]["OfficialVoteMember"][];
+            /** Names Known */
+            names_known: boolean;
+            /**
+             * No
+             * @description Members named as voting no; null when the record names no one.
+             */
+            no?: number | null;
+            /** Result */
+            result?: ("passed" | "failed") | null;
+            /** Source Label */
+            source_label: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Title */
+            title: string;
+            /** Topics */
+            topics?: components["schemas"]["OfficialVoteTopic"][];
+            /**
+             * Yes
+             * @description Members named as voting yes; null when the record names no one.
+             */
+            yes?: number | null;
+        };
+        /** OfficialVoteMember */
+        OfficialVoteMember: {
+            /**
+             * Name
+             * @description The official's name as the record prints it.
+             */
+            name: string;
+            /**
+             * Vote
+             * @enum {string}
+             */
+            vote: "yes" | "no" | "abstain" | "absent" | "recused";
+        };
+        /** OfficialVoteTopic */
+        OfficialVoteTopic: {
+            /** Query Id */
+            query_id: string;
+            /** Title */
+            title: string;
+        };
+        /** OfficialVoteTopicCount */
+        OfficialVoteTopicCount: {
+            /** Query Id */
+            query_id: string;
+            /**
+             * Split
+             * @description Of those, how many had members on both sides.
+             */
+            split: number;
+            /** Title */
+            title: string;
+            /**
+             * Votes
+             * @description Recorded votes on this topic here.
+             */
+            votes: number;
+        };
+        /** OfficialVotesResponse */
+        OfficialVotesResponse: {
+            /** Items */
+            items?: components["schemas"]["OfficialVoteItem"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Split Total
+             * @description Of those, how many had members on both sides.
+             * @default 0
+             */
+            split_total: number;
+            /** Topic */
+            topic?: string | null;
+            /** Topics */
+            topics?: components["schemas"]["OfficialVoteTopicCount"][];
+            /**
+             * Total
+             * @description Recorded votes on our topics here (on the picked topic, when one is picked).
+             * @default 0
+             */
+            total: number;
         };
         /** OfficialsRequest */
         OfficialsRequest: {
@@ -36205,6 +36333,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingParticipationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_official_votes_api_places__jurisdiction_id__official_votes_get: {
+        parameters: {
+            query?: {
+                /** @description One of our topics, by its slug. Every topic when left out. */
+                topic?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialVotesResponse"];
                 };
             };
             /** @description Validation Error */

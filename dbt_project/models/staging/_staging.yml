@@ -2727,6 +2727,14 @@ sources:
         columns:
           - name: jurisdiction_id
             description: "The government (jurisdictions.jurisdiction_id)."
+      - name: bronze_meeting_roll_call_item
+        description: >
+          One row per action with a vote in a clerk's meeting record (#5632), written by
+          `python -m ingestion.meetings.clerk_record` from bronze_meeting_document_text; nothing is fetched.
+          item_text is the record's own words, whole.
+      - name: bronze_meeting_roll_call
+        description: >
+          One row per official and item (#3299): the vote the record gives them, yes, no, abstain, absent or recused.
       - name: bronze_platform_meeting
         description: >
           Meetings read from Granicus portals and the Legistar Web API (#536), one row per

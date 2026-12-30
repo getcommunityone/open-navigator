@@ -36,6 +36,8 @@ on-run-start:
   - "{{ ensure_meeting_source_history_table() }}"
   # pasted Google News results; empty until someone saves a paste on /admin/news-refresh (#3199)
   - "{{ ensure_news_paste_tables() }}"
+  # votes by name read from clerks' records; empty until ingestion.meetings.clerk_record runs (#5632)
+  - "{{ ensure_meeting_roll_call_tables() }}"
   # ballot-measure location candidates and checks; empty until the loader runs (#2110)
   - "{{ ensure_ballot_location_tables() }}"
 
