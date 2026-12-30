@@ -449,6 +449,10 @@ conflict, the rule wins: stop and ask the owner.
     - **Granicus and PrimeGov tenant sweeps (owner, 2026-12-19, #4448):** allowed — polite subdomain/tenant sweeps to
       discover public government portals, still identifying as `open-navigator`, one request at a time, stopping on
       403/429/bot check, never logging in.
+    - **PrimeGov meetings (owner, 2026-12-30, #5748):** a portal's public meeting lists, and the agendas and minutes they
+      link, may be read although PrimeGov's robots.txt shuts out every crawler. Nothing else on the portal. As
+      `open-navigator`, one portal at a time, at least 2 seconds between requests; a login page, bot check, 403 or 429
+      means stop.
     - **IQM2 tenant sweep (owner, 2026-12-19, #4448):** full sweep skipped (`Crawl-delay: 60` ≈ 49 days violates the
       3-day rule); any future run must use a short capped list (≤ 4,320 requests = 3 days max).
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
