@@ -2,7 +2,7 @@
 
 ``GET /api/reels?kinds=&topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
 
-Reads ``public.reel`` (one row per playable YouTube clip), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
+Reads ``public.reel`` (one row per playable YouTube or Open Publica file clip), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
 clip's topics, and ``public.meeting_place_tract`` when a Census block (15 digits), block group (12 digits), or tract (11
 digits) is asked. All are dbt models: nothing is derived here. ``kinds`` chooses the clips (#5698): ``decision``, the
 default, is a decision on record; ``topic`` is the minute of a recording where a topic is said most. A topic clip is not a
@@ -37,6 +37,7 @@ tracer = trace.get_tracer(__name__)
 
 ReelKind = Literal["decision", "topic"]
 REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
+ReelPlayer = Literal["youtube", "file"]
 KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision and topic.")]
 
 GeoScope = Literal["block", "block_group", "tract", "place"]
@@ -48,7 +49,9 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
 }
 
 # ``clip_start_seconds`` came with #5591. Read through the row's JSON it is null, not an error, where the table was built before.
-_COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds,
+_COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
+    to_jsonb(c) ->> 'player' AS player, to_jsonb(c) ->> 'media_url' AS media_url,
+    c.window_start_seconds,
     c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
@@ -198,6 +201,10 @@ class ReelClip(WithDecisionSentence):
     #: Null when the recording has no meeting page.
     event_meeting_id: int | None
     video_id: str
+    #: ``youtube`` (YouTube embed) or ``file`` (HTML5 video for Open Publica MP4s, #5702).
+    player: ReelPlayer = "youtube"
+    #: Direct http(s) video URL for ``file`` clips; null for ``youtube`` clips.
+    media_url: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
     #: Where the page stops playing: at most 60 seconds after ``start_seconds``.
@@ -268,6 +275,8 @@ def _clip(r) -> ReelClip:
         event_decision_id=r["event_decision_id"],
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
+        player="file" if r.get("player") == "file" else "youtube",
+        media_url=r.get("media_url"),
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         headline=r["headline"],

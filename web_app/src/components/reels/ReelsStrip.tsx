@@ -54,7 +54,9 @@ function Clip({ reel, list }: { reel: Reel; list: string }) {
       {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
       <Link to={clipHref(list, reel.id)} state={{ opened: reel }} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
         {/* YouTube's still has black bars over and under a wide picture: the scale crops them. */}
-        <img src={still(reel.videoId)} alt="" className="h-full w-full scale-[1.34] object-cover" loading="lazy" decoding="async" />
+        {reel.player === 'youtube' && (
+          <img src={still(reel.videoId)} alt="" className="h-full w-full scale-[1.34] object-cover" loading="lazy" decoding="async" />
+        )}
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent px-2 pb-2 pt-8 text-white">
           <Play size={16} fill="currentColor" aria-hidden="true" />
           {reel.place && <span className="mt-1 line-clamp-2 text-xs font-semibold leading-tight min-[640px]:text-sm">{reel.place}</span>}

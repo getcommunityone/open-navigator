@@ -2,6 +2,7 @@
 // `GET /api/reels` serves it, and what a swipe means.
 // Nothing is estimated: a value the record lacks stays null.
 import type { ReelClip, ReelTopic } from '../api/reels'
+import { isSafeMediaUrl } from '../components/reels/fileReelPlayer'
 import { meetingPageHref } from '../lib/meetingHref'
 import { plainTownName } from './myTowns'
 import { STATE_FIPS_TO_CODE } from './stateFips'
@@ -19,6 +20,10 @@ export interface Reel {
   /** Null when the recording has no meeting page. */
   meetingId: number | null
   videoId: string
+  /** 'youtube' embed or 'file' HTML5 video for Open Publica MP4s (#5702). */
+  player: 'youtube' | 'file'
+  /** Direct http(s) media URL for 'file' clips; null for 'youtube' clips. */
+  mediaUrl: string | null
   start: number
   end: number
   headline: string
@@ -52,16 +57,24 @@ const YT_ID = /^[A-Za-z0-9_-]{11}$/
 export function reelFromClip(clip: ReelClip): Reel | null {
   const start = Math.floor(clip.start_seconds)
   const end = Math.floor(clip.end_seconds)
-  if (end - start < MIN_CLIP_SECONDS || !YT_ID.test(clip.video_id)) return null
+  const player: Reel['player'] = clip.player === 'file' ? 'file' : 'youtube'
+  const mediaUrl = player === 'file' && isSafeMediaUrl(clip.media_url) ? clip.media_url! : null
+  if (end - start < MIN_CLIP_SECONDS) return null
+  if (player === 'youtube' && !YT_ID.test(clip.video_id)) return null
+  if (player === 'file' && (!mediaUrl || !clip.video_id)) return null
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
   // A topic clip is not a decision: whatever it came with, it has no outcome, vote, theme or sentence on what was decided.
   const decision = clip.kind === 'topic' ? null : clip
   const meetingId = clip.event_meeting_id ?? null
+  const meetingUrl = meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start }) : `/meetings/${meetingId}?t=${start}`
+  if (!meetingUrl) return null
   return {
     id: clip.reel_id,
     kind: clip.kind,
     meetingId,
     videoId: clip.video_id,
+    player,
+    mediaUrl,
     start,
     end,
     headline: clip.headline,
@@ -79,8 +92,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     topics: clip.topics ?? [],
     topicMentions: clip.topic_mentions ?? null,
     matchedPhrases: clip.matched_phrases ?? [],
-    // With no meeting page, our own page for the recording; the video id was checked above, so there is one.
-    meetingUrl: meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start })! : `/meetings/${meetingId}?t=${start}`,
+    meetingUrl,
     decisionUrl: decision?.event_decision_id ? `/decisions/${encodeURIComponent(decision.event_decision_id)}` : null,
   }
 }

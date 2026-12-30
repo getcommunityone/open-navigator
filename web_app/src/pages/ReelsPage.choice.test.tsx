@@ -27,7 +27,7 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (over: Partial<ReelClip> = {}): ReelClip => ({
-  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
+  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
   jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: '2026-01-02', ...over,
 })
 const COUNT = { theme: 411, place: 399, state: 505, meeting: 9 }

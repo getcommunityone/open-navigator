@@ -25,7 +25,7 @@ const bo: Official = { name: 'Bostwick', role: 'Council member', heard: true }
 const cy: Official = { name: 'Cyrano', role: 'Council member', heard: true }
 const office: Official = { name: null, role: 'Council member', heard: false }
 const m = (id: string, start: number, ...officials: Official[]): Moment => ({
-  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
   jurisdiction_name: 'Testville city', state_code: 'AL', meeting_date: '2026-01-02', theme: 'Parks', officials,
 })
 const three = [m('a', 10, mayor, bo), m('b', 75, mayor, bo, cy), m('c', 140, office)]

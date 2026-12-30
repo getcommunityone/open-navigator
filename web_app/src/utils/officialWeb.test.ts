@@ -5,7 +5,7 @@ import { between, circleSize, fullName, hasRoom, lineWidth, MOST_CIRCLES, offici
 
 type Official = NonNullable<Moment['officials']>[number]
 const m = (id: string, ...officials: Official[]): Moment => ({
-  reel_id: id, kind: 'decision' as const, event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials,
+  reel_id: id, kind: 'decision' as const, event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube' as const, start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials,
 })
 const member = (name: string): Official => ({ name, role: 'Council member', heard: true })
 const [ann, bo, cy, di] = ['Ansel', 'Bostwick', 'Cyrano', 'Dimmock'].map(member) as [Official, Official, Official, Official]
