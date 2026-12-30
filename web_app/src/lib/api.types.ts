@@ -7256,7 +7256,8 @@ export interface paths {
         };
         /**
          * Topic Local Actions
-         * @description Meetings where the local body voted on the topic or put it off, by state and year (#1274).
+         * @description Meetings where the local body voted on the topic or put it off, by state and year (#1274): the same rows as
+         *     ``/outcomes`` counts, one per meeting (#5615, ``api/topic_actions.py``).
          */
         get: operations["topic_local_actions_api_topics__topic__local_actions_get"];
         put?: never;
@@ -11332,12 +11333,12 @@ export interface components {
             ai_official_action?: ("for" | "against") | null;
             /**
              * Ai Outcome
-             * @description AI reading (#1140, data_center_meeting_lean.dc_outcome) of what officials did with the item: approved, denied, tabled_or_deferred, moratorium or discussed_no_action. Null when not screened or no item.
+             * @description AI reading of what officials did with the item: approved, denied, tabled_or_deferred or moratorium (the actions every screen counts, #5615), else discussed_no_action (#1140). Null when not screened or no item.
              */
             ai_outcome?: string | null;
             /**
              * Ai Public Lean
-             * @description AI reading of whether the public mostly opposed, mostly supported or split at that meeting (data_center_meeting_lean.public_lean): mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center. Null when not screened.
+             * @description AI reading of whether the public mostly opposed, mostly supported or split at that meeting (the count every screen shares, #5615): mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center. Null when not read.
              */
             ai_public_lean?: string | null;
             /**
@@ -15297,8 +15298,9 @@ export interface components {
         };
         /**
          * LeanTotals
-         * @description National totals of Jev's meeting readings (#1122), from ``data_center_meeting_lean``. AI readings of the
-         *     transcripts, never counted speakers; never narrowed by the scope.
+         * @description National totals of the AI meeting readings (#1122), never counted speakers; never narrowed by the scope. The public_*
+         *     and stopped figures are the counts every screen shares (#5615, ``_share_public_reading``); the officials' figures are from
+         *     ``data_center_meeting_lean``.
          */
         LeanTotals: {
             /**
@@ -15333,7 +15335,7 @@ export interface components {
             official_action_for_meetings: number;
             /**
              * Public Against Meetings
-             * @description Meetings where Jev read the public as mostly opposed.
+             * @description Meetings where the AI read the public as mostly opposed.
              * @default 0
              */
             public_against_meetings: number;
@@ -15345,25 +15347,25 @@ export interface components {
             public_against_states: number;
             /**
              * Public For Meetings
-             * @description Meetings where Jev read the public as mostly supportive (P >= 0.7) (#1134). Kept for audit: hand checks found 'supported' unreliable (development/data-center-meeting-lean.md), so the hero never uses it in a claim.
+             * @description Meetings where the AI read the public as mostly supportive (#1134). Kept for audit: hand checks found 'supported' unreliable (development/data-center-meeting-lean.md), so the hero never uses it in a claim.
              * @default 0
              */
             public_for_meetings: number;
             /**
              * Public Mixed Meetings
-             * @description Meetings where Jev read the public as mixed (P >= 0.7) (#1134). Kept for audit, like public_for.
+             * @description Meetings where the AI read the public as split (#1134). Kept for audit, like public_for.
              * @default 0
              */
             public_mixed_meetings: number;
             /**
              * Public Spoke Meetings
-             * @description Meetings where Jev read the public as speaking on a data center at all (any lean but no_public_comment_on_data_center, P >= 0.7) (#1134).
+             * @description Meetings where the AI read the public as speaking for or against a data center, or both (#1134).
              * @default 0
              */
             public_spoke_meetings: number;
             /**
              * Stopped Meetings
-             * @description Meetings whose data center outcome Jev read as tabled/deferred, denied or a moratorium.
+             * @description Meetings where a data center item was tabled or deferred, denied or put under a moratorium, as What happened counts them (#5615).
              * @default 0
              */
             stopped_meetings: number;
@@ -19763,7 +19765,7 @@ export interface components {
             available: boolean;
             /**
              * By Lean
-             * @description opposed = caption-facts public_against_meetings (mostly opposed, P >= 0.7); supportive = public_for_meetings (mostly supportive, P >= 0.7); mixed = split meetings (mixed, or a lean under P 0.7). Before #1705 this applied no P threshold and left out keyword false hits, so it differed from caption-facts.
+             * @description opposed = caption-facts public_against_meetings; supportive = public_for_meetings; mixed = public_split_meetings.
              * @default {}
              */
             by_lean: {
@@ -19771,7 +19773,7 @@ export interface components {
             };
             /**
              * Count
-             * @description Meetings where the public spoke: opposed + mixed + supportive. Same definition as caption-facts (public_against, public_for and split meetings; #1705).
+             * @description Meetings where the public spoke: opposed + mixed + supportive. The same number as caption-facts, /positions and the state map for the same place (#5615).
              * @default 0
              */
             count: number;
@@ -19782,13 +19784,13 @@ export interface components {
             examples: components["schemas"]["Example"][];
             /**
              * Read
-             * @description Meetings in scope with an AI reading, keyword false hits included (as caption-facts' lean_meetings).
+             * @description Meetings in scope with an AI reading of the public's side (caption-facts' lean_meetings).
              * @default 0
              */
             read: number;
             /**
              * Silent
-             * @description Read meetings where the public did not speak on the topic.
+             * @description Read meetings where the public did not speak on the topic, or took no side.
              * @default 0
              */
             silent: number;
@@ -24460,6 +24462,8 @@ export interface components {
             position_counts?: components["schemas"]["TopicSaidCounts"] | null;
             /** Proposition */
             proposition?: string | null;
+            /** Read Total */
+            read_total?: number | null;
             /** Topic Id */
             topic_id: number;
             /** Total */
@@ -25273,8 +25277,9 @@ export interface components {
         };
         /**
          * TopicStanceStateCount
-         * @description One state's meetings and the AI reading of them (#1127). The counts are distinct meetings in
-         *     ``topic_meeting_lean`` (#1126), never counted speakers; 0 where the state has no reading.
+         * @description One state's meetings and the AI reading of them (#1127). The counts are the topic's own meetings, each once, from the
+         *     reading every screen shares (#5615; ``topic_meeting_lean`` where ``reading`` is "v1"), never counted speakers; 0 where the
+         *     state has no reading.
          */
         TopicStanceStateCount: {
             /**
@@ -38451,7 +38456,7 @@ export interface operations {
                 limit?: number;
                 /** @description Pagination offset. */
                 offset?: number;
-                /** @description 'newest' (default) or 'people' (#1293): meetings where the public took a position first, then a vote or a named person, then passages mentioning it in passing; newest first within each. */
+                /** @description 'newest' (default) or 'people' (#1293): meetings where the public took a position first, then a vote or a named person, then meetings not read yet, then those read that mention it in passing; newest first within each. */
                 sort?: string;
                 /** @description Whose position the card's stance chip shows (#2016): 'public', 'council' or 'all'. Read only for topics with v4 proposition readings; other topics keep the v1 reading and ignore it. */
                 side?: components["schemas"]["TopicSide"];

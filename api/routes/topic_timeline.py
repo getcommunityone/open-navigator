@@ -4,8 +4,8 @@ Topic timeline and period comparison (#1140) — the data behind a story's Meeti
 ``GET /api/topics/{topic}/timeline?state=&city=``
     Meetings per year that discussed the topic in the scope, the passages behind them (data centers only), all recorded
     meetings per year in the same scope (``recorded_meeting_year``) and the topic's share of them; plus a milestone
-    track of dated events: meetings where officials approved, denied, tabled or adopted a moratorium (an AI reading,
-    ``data_center_meeting_lean.dc_outcome`` / ``topic_meeting_lean.outcome``), and state bills enacted
+    track of dated events: meetings where officials approved, denied, tabled or adopted a moratorium (an AI reading: the
+    same rows as What happened and the Votes screen, ``api/topic_actions.py``), and state bills enacted
     (``topic_legislation_bill``, read only when the relation exists).
 
 ``GET /api/topics/{topic}/period-compare?state=&from=&to=``
@@ -35,6 +35,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.student_events import not_student_event
+from api.topic_actions import DATA_CENTERS_TOPIC_ID, topic_action_ctes
 from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
@@ -295,45 +296,19 @@ def recorded_years_sql(scope: TimelineScope) -> tuple[str, list[Any]]:
 
 
 def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None) -> tuple[str, list[Any]]:
-    """Meetings with an approval, denial, tabling or moratorium (an AI reading), newest last.
+    """Dated meetings where the body acted on the topic (approved, denied, put off, a moratorium), newest last.
 
-    Reads only columns in the lean models' contracts (``_schema_data_center_meeting_lean.yml``,
-    ``_schema_topic_meeting_lean.yml``): a column that exists only in one warehouse makes the serving copy's query fail,
-    and the track silently empties (#1207). ``dc_outcome IN (...)`` already leaves out meetings with no data center item.
-
-    Other topics read ``topic_meeting_lean.outcome_group``, not ``outcome``: ``outcome`` holds the topic's own labels,
-    so the data-center words matched only ``tabled_or_deferred`` and no vote reached the track (#1278).
-    """
-    params: list[Any] = []
-    if slug == DATA_CENTERS:
-        w = [
-            "l.meeting_date IS NOT NULL",
-            "l.dc_outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')",
-            *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
-            not_student_event("t", "meeting_title"),
-        ]
-        sql = (
-            "SELECT l.meeting_date, l.dc_outcome AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
-            "t.meeting_title AS title, t.video_url FROM data_center_meeting_lean l "
-            "LEFT JOIN LATERAL (SELECT m.meeting_title, m.video_url FROM data_center_meeting_mention m "
-            "WHERE m.video_id = l.video_id LIMIT 1) t ON TRUE "
-            f"WHERE {' AND '.join(w)} ORDER BY l.meeting_date, l.video_id"
-        )
-        return sql, params
-    params.append(topic_id)
-    w = [
-        "l.topic_id = $1",
-        "l.meeting_date IS NOT NULL",
-        "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')",
-        *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
-        not_student_event("t"),
-    ]
+    #5615: the same rows What happened and the Votes screen count (``api/topic_actions.py``), one per meeting, so a mark on
+    the track is always one of theirs. ``outcome`` is ``dc_outcome`` for data centers and ``outcome_group`` for any other
+    topic (#1278: ``outcome`` holds each topic question's own labels)."""
+    dc = slug == DATA_CENTERS
+    params: list[Any] = [DATA_CENTERS_TOPIC_ID if dc else topic_id]
+    w = ["a.meeting_date IS NOT NULL", *_where(scope, "a.state_code", ("a.jurisdiction_name",), params)]
     sql = (
-        "SELECT l.meeting_date, l.outcome_group AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
-        "t.event_title AS title, t.video_url FROM topic_meeting_lean l "
-        "LEFT JOIN LATERAL (SELECT k.event_title, k.video_url FROM topic_transcript_link k "
-        "WHERE k.video_id = l.video_id AND k.topic_id = l.topic_id LIMIT 1) t ON TRUE "
-        f"WHERE {' AND '.join(w)} ORDER BY l.meeting_date, l.video_id"
+        f"WITH {topic_action_ctes(dc)} "
+        "SELECT a.meeting_date, a.action AS outcome, a.jurisdiction_name, a.state_code, a.video_id, "
+        "a.event_title AS title, a.video_url FROM topic_action a "
+        f"WHERE {' AND '.join(w)} ORDER BY a.meeting_date, a.video_id"
     )
     return sql, params
 

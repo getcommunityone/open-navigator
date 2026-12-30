@@ -282,11 +282,11 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
     sql, params = tt.milestones_sql("water-fluoridation", tt.build_scope(None, None), 100002)
     assert params == [100002]
     assert "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')" in sql
-    assert "l.outcome_group AS outcome" in sql
+    assert "l.outcome_group AS action" in sql and "a.action AS outcome" in sql
     assert "l.outcome IN" not in sql and "'approved'" not in sql
     # The data-center branch keeps its own column and words.
     dc_sql, _ = tt.milestones_sql("data-centers", tt.build_scope(None, None))
-    assert "l.dc_outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')" in dc_sql
+    assert "l.dc_outcome IN ('approved', 'denied', 'moratorium', 'tabled_or_deferred')" in dc_sql
 
     # A fluoridation meeting that voted to keep or start it (outcome_group advanced), one that voted to end it
     # (blocked) and one tabled; the two that decided nothing are not milestones.
@@ -393,9 +393,9 @@ def test_milestones_and_dc_timeline_exclude_student_events() -> None:
     from api.student_events import not_student_event
 
     gen_sql, _ = tt.milestones_sql("water-fluoridation", tt.build_scope(None, None), 100002)
-    assert not_student_event("t") in gen_sql
     dc_sql, _ = tt.milestones_sql("data-centers", tt.build_scope(None, None))
-    assert not_student_event("t", "meeting_title") in dc_sql
+    for sql in (gen_sql, dc_sql):
+        assert not_student_event("a") in sql
     dc_years_sql, _ = tt.topic_years_sql("data-centers", None, tt.build_scope(None, None))
     assert not_student_event("d", "meeting_title") in dc_years_sql
     dc_period_sql, _, _ = tt.period_sql("data-centers", None, tt.build_scope(None, None), 2025, 2026)

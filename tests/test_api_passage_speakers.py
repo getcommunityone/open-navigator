@@ -118,9 +118,8 @@ def test_missing_speaker_table_leaves_speakers_null(get):
 
 
 def test_said_cte_filters_suppressed_speakers_defense_in_depth():
-    items_sql, counts_sql = topics.said_sql(None)
-    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in items_sql
-    assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in counts_sql
+    for sql in topics.said_sql(None):
+        assert "s.speaker_kind IS DISTINCT FROM 'suppressed'" in sql
 
 
 def test_topic_states_carries_archive_audio_url_only_when_https_archive(monkeypatch):

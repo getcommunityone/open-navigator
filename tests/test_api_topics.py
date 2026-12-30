@@ -30,7 +30,7 @@ class _Conn:
 
     @staticmethod
     def _said(sql: str) -> None:
-        if "WITH scoped" in sql:
+        if "scoped AS (" in sql:
             raise asyncpg.exceptions.UndefinedTableError('relation "meeting_comment" does not exist')
 
     async def fetch(self, sql: str, *params: Any):
@@ -241,9 +241,16 @@ def test_topic_meetings_query_failure_is_503_not_zero_meetings(get):
         async def fetchval(self, sql: str, *params: Any):
             raise RuntimeError("relation does not exist")
 
-    resp = get(_Broken(), "/api/topics/51/meetings")
-    assert resp.status_code == 503
-    assert resp.json()["detail"] == "Meetings for this topic are unavailable right now."
+    class _NoFirstPage(_Conn):  # #5615: the page and its counts are one read, so no rows must never stand for a failure
+        async def fetch(self, sql: str, *params: Any):
+            if "tally AS (" in sql:
+                raise RuntimeError("canceling statement due to statement timeout")
+            return await super().fetch(sql, *params)
+
+    for conn in (_Broken(), _NoFirstPage()):
+        resp = get(conn, "/api/topics/51/meetings")
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Meetings for this topic are unavailable right now."
 
 
 def test_curated_topic_tsquery_matches_phrases_not_loose_words():

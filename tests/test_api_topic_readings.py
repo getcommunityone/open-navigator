@@ -108,6 +108,15 @@ def test_sql_is_built_from_the_same_label_sets():
     assert "v4_pc" not in tr.v4_stance_ctes(TopicSide.council, "$3")
 
 
+def test_the_shared_count_reads_the_topics_own_meetings_once_each():
+    """#5615: one row per meeting (not per recording), from the list behind the topic's meeting total."""
+    sql = tr.v4_stance_ctes(TopicSide.public, "$3")
+    assert tr.OWN_MEETINGS_SQL.format(topic="$1") in sql and "FROM topic_meeting m" in sql
+    assert "coalesce(k.meeting_key, b.video_id)" in sql and "meeting_source_map k ON k.source_id = b.video_id" in sql
+    # A caller's own list replaces the topic's whole one: it is not read twice.
+    assert "FROM topic_meeting m" not in tr.v4_stance_ctes(TopicSide.public, "$3", own="scoped")
+
+
 def test_side_is_an_enum_and_axes_follow_the_side():
     assert tr.SIDE_AXES[TopicSide.public] == (P,)
     assert tr.SIDE_AXES[TopicSide.council] == (C,)
@@ -206,19 +215,22 @@ def test_silent_counts_from_label_counts():
 
 
 def test_said_sql_routes_v1_and_v4():
-    v1_items, _ = topics.said_sql(None)
-    v4_items, v4_counts = topics.said_sql(TopicSide.council, P1)
-    assert "topic_meeting_lean" in v1_items and "proposition_meeting_reading" not in v1_items
-    assert "proposition_meeting_reading" in v4_items and "topic_meeting_lean" not in v4_items
-    assert "proposition_meeting_reading" in v4_counts
-    assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_counts
-    # #2625: push video_id IN (SELECT video_id FROM scoped) into v4_axis before GROUP BY across all sides.
+    v1_first, v1_items = topics.said_sql(None)
+    v4_first, v4_items = topics.said_sql(TopicSide.council, P1)
+
+    def lean(sql: str) -> str:
+        """The part of the query the public's side comes from (what the body did reads both sources, #5615)."""
+        return sql.split("),\n", 2)[2].split("action_older AS (", 1)[0]
+
+    assert "topic_meeting_lean" in lean(v1_items) and "proposition_meeting_reading" not in lean(v1_items)
+    assert "proposition_meeting_reading" in lean(v4_items) and "topic_meeting_lean" not in lean(v4_items)
+    assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_first
+    # #2625: v4_read takes only the recordings of the meetings in scope, before its GROUP BY, for every side.
     for side in (TopicSide.public, TopicSide.council, TopicSide.all):
         items_sql, _ = topics.said_sql(side, P1)
-        v4_axis_sql = items_sql.split("v4_axis AS (", 1)[1].split("GROUP BY", 1)[0]
-        assert "r.video_id IN (SELECT video_id FROM scoped)" in v4_axis_sql
-        assert "s.video_id IN (SELECT video_id FROM scoped)" not in items_sql
-    assert topics._SAID_ITEMS_SQL == v1_items
+        v4_read_sql = items_sql.split("v4_read AS (", 1)[1].split("GROUP BY", 1)[0]
+        assert "r.video_id IN (SELECT w.video_id FROM scoped w" in v4_read_sql
+    assert (topics._SAID_FIRST_PAGE_SQL, topics._SAID_ITEMS_SQL) == (v1_first, v1_items)
 
 
 def test_places_v4_sql_overlays_v4_counts_not_the_lean_mart():
