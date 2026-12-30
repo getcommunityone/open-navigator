@@ -5,7 +5,7 @@ title: "fix(hosting): rebuild int_event_youtube__jurisdiction_resolved in topic_
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: github-actions
-head_sha: 1aef851e91b88d3646293c559980ca0a23df7b10
+head_sha: 954c1fd33b67e200719f9251179ef1fd6e2d571a
 verdict: approve
 ---
 
@@ -18,13 +18,16 @@ Automated review (#648) for PR #5746 on `fix/5735-nightly-yt-jurisdiction-resolv
 
 ## Scope of Change
 
+- `dbt_project/dbt_project.yml`
 - `packages/hosting/src/hosting/topic_nightly.py`
+- `packages/hosting/tests/test_protected_after_drop_tags_1825.py`
 - `packages/hosting/tests/test_topic_nightly_4582.py`
+- `pull_requests/pr-5746-review.md`
 - `web_docs/docs/development/nightly-rebuild-guard.md`
 
 ## CI Status
 
-See the PR checks on `1aef851e91b8`.
+See the PR checks on `954c1fd33b67`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
