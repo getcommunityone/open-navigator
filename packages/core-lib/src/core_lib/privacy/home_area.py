@@ -4,11 +4,11 @@ The mask stays the safe first step: ``names.py`` takes the address out, and only
 left into a sentence. It never sees the address, so it can't bring one back. Nothing stored changes.
 
     Demolition ordered at (address removed)
-    -> Demolition ordered at a home in Census block group 2, tract 125.02     the area is known
-    -> Demolition ordered at a home (address not shown)                       a home, but no one area
-    -> Demolition ordered at an address (not shown)                           our records don't say it is a home
+    -> Demolition ordered at a home in Census tract 125.02          the area is known
+    -> Demolition ordered at a home (address not shown)             a home, but no one area
+    -> Demolition ordered at an address (not shown)                 our records don't say it is a home
 
-The area's name is written once, by the dbt macro ``block_group_name``, and stored in ``event_decision_home``. This module
+The area's name is written once, by the dbt macro ``home_area_name``, and stored in ``event_decision_home``. This module
 only puts that text in, so another way to name the area is a change to the macro alone.
 
 The area is left out when the text means several addresses, and when it names a private person ("Jane D."): the area would

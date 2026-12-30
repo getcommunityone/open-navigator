@@ -659,7 +659,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-event_decision_home
   type: table
-  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census block group its headline and statement may name.'
+  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name.'
 - name: decision_company_mention
   version: 1.0.0
   contractId: open-navigator-public-decision_company_mention

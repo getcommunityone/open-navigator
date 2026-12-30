@@ -19,7 +19,7 @@ schema:
   name: event_place_geocoded
   physicalName: public.event_place_geocoded
   logicalType: object
-  description: public.event_place_geocoded — public.event_place with cached lat/lon coalesced from bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache source | NULL). One row per event_place row. Read this instead of event_place when you want best-available coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs. The public view shows a private home by its Census block group, never its address, and leaves out a numbered address nobody has checked (#5560).
+  description: public.event_place_geocoded — public.event_place with cached lat/lon coalesced from bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache source | NULL). One row per event_place row. Read this instead of event_place when you want best-available coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs. The public view shows a private home by its Census tract, never its address, and leaves out a numbered address nobody has checked (#5560).
   dataGranularityDescription: One row per event_place row.
   properties:
   - id: event_place_id
@@ -191,14 +191,14 @@ schema:
     name: location_is_approximate
     logicalType: boolean
     physicalType: boolean
-    description: 'True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census block group.'
-  - id: block_group_geoid
-    name: block_group_geoid
+    description: 'True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census tract.'
+  - id: tract_geoid
+    name: tract_geoid
     logicalType: string
     physicalType: text
-    description: The home's 12-digit Census block group; empty for any other place.
+    description: The home's 11-digit Census tract; empty for any other place.
   - id: area_name
     name: area_name
     logicalType: string
     physicalType: text
-    description: The block group in words, as in 'Census block group 2, tract 125.02'; empty for any other place.
+    description: The tract in words, as in 'Census tract 125.02'; empty for any other place.

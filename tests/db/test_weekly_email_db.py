@@ -347,7 +347,7 @@ UPDATE weekly_edition_item SET title = 'Rental license denied for Dana Quillfeat
 UPDATE weekly_edition_item SET title = 'Alex Thistlewood named to the test committee' WHERE source_id = 'dec-3';
 INSERT INTO event_decision VALUES
     ('dec-1', 'The board deferred the patio permit for the home at 4127 Elmwood Drive for two weeks.');
-INSERT INTO event_decision_home VALUES ('dec-1', 'Census block group 2, tract 125.02');
+INSERT INTO event_decision_home VALUES ('dec-1', 'Census tract 125.02');
 INSERT INTO person_government VALUES ('AL', 'Testville', 'Alex Thistlewood', 'government', true);
 """
 
@@ -356,11 +356,11 @@ def test_the_email_gives_no_private_name_or_home_address(dbs):
     asyncio.run(_run(dbs[1], PRIVATE_LINES))
     week = _weeks(dbs)["test_place_a"]
     assert [d.title for d in week.decisions] == [
-        "Patio permit at a home in Census block group 2, tract 125.02 deferred two weeks",
+        "Patio permit at a home in Census tract 125.02 deferred two weeks",
         "Rental license denied for Dana Q.",
         "Alex Thistlewood named to the test committee",
     ]
-    assert week.headline == "Patio permit at a home in Census block group 2, tract 125.02 deferred two weeks"
+    assert week.headline == "Patio permit at a home in Census tract 125.02 deferred two weeks"
 
 
 def _send_one(dsn: str, user_id: int, weeks: dict, transport: FakeTransport):

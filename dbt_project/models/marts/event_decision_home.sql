@@ -8,8 +8,7 @@
 /*
     gold.event_decision_home (#5560): what an event_decision row is served with when it names a private home.
 
-    GRAIN: one row per event_decision_id (its latest extraction). PK event_decision_id. FK block_group_geoid ->
-    census_block_group. event_decision itself keeps every id as it was read; the public view shows these instead
+    GRAIN: one row per event_decision_id (its latest extraction). PK event_decision_id. event_decision itself keeps every id as it was read; the public view shows these instead
     (macros/served_home_area.sql). Every value here is safe to show: a home is its random home_id, never its address.
 
     primary_place_id, place_refs    a home is its home_id. A place with a digit in its id and no answer in event_place_home
@@ -20,8 +19,7 @@
     names_only_homes                every address the headline and statement give is a home. The API then says "a home" where
                                     an address was taken out, and "an address" for any other decision (core_lib.privacy.
                                     home_area). public serves only these rows, with the area and no other column.
-    block_group_geoid, area_name    set only when those homes are all in one known block group: "a home in Census block
-                                    group 2, tract 125.02".
+    tract_geoid, area_name          set only when those homes are all in one known tract: "a home in Census tract 125.02".
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
@@ -56,7 +54,7 @@ refs as (
 
 judged as (
     select
-        r.event_decision_id, r.ord, h.is_home, h.home_id, h.house_number, h.street_word, h.block_group_geoid, h.area_name,
+        r.event_decision_id, r.ord, h.is_home, h.home_id, h.house_number, h.street_word, h.tract_geoid, h.area_name,
         h.latitude, h.longitude,
         case when h.is_home then h.home_id
              when h.event_place_id is not null or r.place_id !~ '\d' then r.place_id end as shown_id,
@@ -74,9 +72,9 @@ shown as (
         max(longitude) filter (where ord = 0 and is_home)                                 as primary_longitude,
         jsonb_agg(shown_id order by ord) filter (where ord > 0 and shown_id is not null)  as place_refs,
         bool_and(is_home) filter (where is_said)                                          as names_only_homes,
-        case when bool_and(is_home and block_group_geoid is not null) filter (where is_said)
-              and count(distinct block_group_geoid) filter (where is_said) = 1
-             then max(block_group_geoid) filter (where is_said) end                       as block_group_geoid,
+        case when bool_and(is_home and tract_geoid is not null) filter (where is_said)
+              and count(distinct tract_geoid) filter (where is_said) = 1
+             then max(tract_geoid) filter (where is_said) end                              as tract_geoid,
         max(area_name) filter (where is_said)                                             as area_name,
         -- the addresses its places have, to find them in the decision's other ids
         coalesce(jsonb_agg(jsonb_build_object('id', home_id, 'like', {{ home_address }})) filter (where is_home), '[]') as homes,
@@ -110,8 +108,8 @@ select
 {%- endfor %}
     s.primary_latitude::double precision                                                  as primary_latitude,
     s.primary_longitude::double precision                                                 as primary_longitude,
-    s.block_group_geoid::text                                                             as block_group_geoid,
-    case when s.block_group_geoid is not null then s.area_name end::text                  as area_name,
+    s.tract_geoid::text                                                                   as tract_geoid,
+    case when s.tract_geoid is not null then s.area_name end::text                        as area_name,
     coalesce(s.names_only_homes, false)::boolean                                          as names_only_homes
 from decisions as d
 left join shown as s on s.event_decision_id = d.event_decision_id

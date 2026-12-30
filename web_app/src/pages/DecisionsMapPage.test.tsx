@@ -14,7 +14,7 @@ vi.mock('react-leaflet', () => ({
   Popup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
-const AREA = 'Census block group 2, tract 125.02'
+const AREA = 'Census tract 125.02'
 const home = (id: string, theme: string) => ({
   event_decision_id: id, place_id: null, latitude: 30.5, longitude: -88.5, headline: `Variance ${id}`, primary_theme: theme,
   normalized_address: null, location_is_approximate: true, area_name: AREA,
@@ -39,10 +39,17 @@ describe('DecisionsMapPage', () => {
     const [homes, exact] = out.split('<section').slice(1)
     expect(homes).toContain('data-dashed="true"')
     for (const said of ['2 decisions at this point', 'Variance a', 'Variance b']) expect(homes).toContain(said)
-    expect(homes!.split(`Approximate location: the middle of ${AREA}`)).toHaveLength(3)
+    expect(homes!.split(`Approximate location: a point inside ${AREA}`)).toHaveLength(3)
     expect(exact).toContain('data-dashed="false"')
     expect(exact).toContain('1 Test Plaza, Testville, ZZ')
     expect(out).toContain('3 mapped decisions in this view')
+  })
+
+  it('counts and lists a decision about two homes in one tract once', () => {
+    const out = html([home('a', 'Transportation'), home('a', 'Transportation'), home('b', 'Transportation')])
+    expect(out).toContain('2 decisions at this point')
+    expect(out).toContain('2 mapped decisions in this view')
+    expect(out.split('Variance a')).toHaveLength(2)
   })
 
   it('names the dashed outline and the mixed colour in the key only when they are drawn', () => {

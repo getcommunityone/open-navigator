@@ -14,8 +14,8 @@
 meeting_place_tract (#5463, #5580): one row per (meeting, place it mentions), with census tract, block group, and
 2020 census block.
 
-A private home arrives from bronze with its tract and block group and nothing else (llm.mentions.referenced.places,
-#5560) — it never carries a block. Any other place takes the block group (and tract) that holds its geocoded point in the
+A private home arrives from bronze with its tract and nothing else (llm.mentions.referenced.places) — it never carries
+a block group or block. Any other place takes the block group (and tract) that holds its geocoded point in the
 meeting's own state, plus its 15-digit 2020 block GEOID from place_geocode_cache when consistent with that in-state
 block group. No point, or a point in no polygon, means no tract/block; a city or county center is never used. Only
 meetings in event_documents (junk channels already out) that no screen marked as not a public meeting.
@@ -53,7 +53,7 @@ select
     p.place_type,
     p.is_private_home,
     case when p.is_private_home then p.tract_geoid else bg.tract_geoid end as tract_geoid,
-    case when p.is_private_home then p.block_group_geoid else bg.block_group_geoid end::text as block_group_geoid,
+    case when not p.is_private_home then bg.block_group_geoid end as block_group_geoid,
     case
         when not p.is_private_home
          and c.block_geoid ~ '^[0-9]{15}$'

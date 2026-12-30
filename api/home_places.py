@@ -1,7 +1,7 @@
 """What the routes that serve places share about private homes (#5560).
 
-The public views show a home by its Census block group: ``location_is_approximate`` is true, the point is the one inside that
-area, ``area_name`` names it, and every address column is empty. A database published before those columns existed has
+The public views show a home by its Census tract: ``location_is_approximate`` is true, the point is one inside that tract,
+the same for every home there, ``area_name`` names it, and every address column is empty. A database published before those columns existed has
 neither: ``without_area`` is the same query with "not approximate" in their place, so a route keeps answering until its views
 are published again.
 """

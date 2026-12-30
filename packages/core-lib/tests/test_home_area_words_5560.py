@@ -1,4 +1,4 @@
-"""A hidden address is said in words that name the Census block group (#5560). Every address and name here is made up."""
+"""A hidden address is said in words that name the Census tract (#5560). Every address and name here is made up."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from core_lib.privacy.home_area import HOMES_SQL, Home, address_in_words, load_h
 from core_lib.privacy.names import ADDRESS_MASK, default_redactor
 
 M = ADDRESS_MASK
-AREA = "Census block group 2, tract 125.02"
+AREA = "Census tract 125.02"
 IN_AREA = Home(AREA)
 HOME = Home()
 

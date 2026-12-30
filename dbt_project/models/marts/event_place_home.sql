@@ -25,10 +25,13 @@
     home_id is random and made once, in bronze.place_home_id, which is only ever added to. Nobody can find it by hashing
     known addresses, and it has no digits. One address in one city has one id in every meeting.
 
-    The area is the Census block group: the one ingestion.geocode.home_tracts found for the address, else the one that holds
-    the point we had. It counts only when it is in the state recorded for the place; a match in another state is a wrong
-    match, so that home has no area and no point. A single census block is never used, because it can be one house.
-    latitude and longitude are the block group's own point (census_block_group), which is inside it.
+    The area is the Census tract (about 4,000 people), and the pin is a point inside it, the same one for every home there.
+    Owner's rule (#5636): a home is shown by its block's bounding streets only when the block has 10 or more homes and we can
+    name those streets, else by its tract. We hold no street names yet, so today it is always the tract.
+
+    The tract is the one ingestion.geocode.home_tracts found for the address, else the one that holds the point we had. It
+    counts only when it is in the state recorded for the place; a match in another state is a wrong match, so that home has
+    no area and no point. block_group_geoid is kept for #5636 and is never served.
 */
 
 {#- The reading writes a state as a code or in full ("GA", "Georgia"). No recorded state means no match. #}
@@ -40,12 +43,16 @@ with places as (
     order by event_place_id, extracted_at desc
 ),
 
+tracts as materialized (
+    select distinct left(geoid, 11) as tract_geoid, state_code, state from {{ ref('census_block_group') }}
+),
+
 numbered as materialized (
-    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, h.state_code, c.geoid
+    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, h.state_code, c.tract_geoid, t.block_group_geoid
     from {{ ref('stg_places__home_address') }} as h
     left join bronze.place_home_id as i on h.is_home and i.place_scope = h.place_scope and i.place_id = h.place_id
     left join {{ source('bronze', 'place_home_tract') }} as t on h.is_home and t.event_place_id = h.event_place_id
-    left join {{ ref('census_block_group') }} as c on c.geoid = t.block_group_geoid and {{ in_its_state }}
+    left join tracts as c on c.tract_geoid = t.tract_geoid and {{ in_its_state }}
 ),
 
 -- no usable match for the address, but a point we already had: the block group that holds it
@@ -60,10 +67,33 @@ from_point as (
         order by s.vintage desc, s.geoid
         limit 1
     ) as b
-    where g.event_place_id in (select n.event_place_id from numbered as n where n.is_home and n.geoid is null)
+    where g.event_place_id in (select n.event_place_id from numbered as n where n.is_home and n.tract_geoid is null)
       and g.latitude is not null and g.longitude is not null
 {%- else %}
     select null::text as event_place_id, null::text as geoid where false
+{%- endif %}
+),
+
+located as materialized (
+    select h.event_place_id, c.tract_geoid, case when h.tract_geoid is null then f.geoid else h.block_group_geoid end as block_group_geoid
+    from numbered as h
+    left join from_point as f on f.event_place_id = h.event_place_id
+    join tracts as c on c.tract_geoid = coalesce(h.tract_geoid, left(f.geoid, 11)) and {{ in_its_state }}
+),
+
+-- one point inside each tract in use: on the surface of its block groups joined together, so never outside it
+tract_points as (
+{%- if has_shapes %}
+    select x.tract_geoid, st_y(x.point) as latitude, st_x(x.point) as longitude
+    from (
+        select left(s.geoid, 11) as tract_geoid, st_pointonsurface(st_union(s.geom)) as point
+        from {{ source('bronze', 'bronze_census_block_group') }} as s
+        where s.vintage = (select max(v.vintage) from {{ source('bronze', 'bronze_census_block_group') }} as v)
+          and left(s.geoid, 11) in (select l.tract_geoid from located as l)
+        group by 1
+    ) as x
+{%- else %}
+    select null::text as tract_geoid, null::double precision as latitude, null::double precision as longitude where false
 {%- endif %}
 )
 
@@ -76,11 +106,13 @@ select
     n.home_id::text                             as home_id,
     n.house_number::text                        as house_number,
     n.street_word::text                         as street_word,
-    c.geoid::text                               as block_group_geoid,
-    ({{ block_group_name('c.geoid') }})::text   as area_name,
+    l.tract_geoid::text                         as tract_geoid,
+    b.geoid::text                               as block_group_geoid,
+    ({{ home_area_name('l.tract_geoid') }})::text as area_name,
     c.latitude::double precision                as latitude,
     c.longitude::double precision               as longitude
 from places as p
 left join numbered as n on n.event_place_id = p.event_place_id
-left join from_point as f on f.event_place_id = p.event_place_id
-left join {{ ref('census_block_group') }} as c on c.geoid = coalesce(n.geoid, f.geoid) and {{ in_its_state.replace('h.', 'n.') }}
+left join located as l on l.event_place_id = p.event_place_id
+left join {{ ref('census_block_group') }} as b on b.geoid = l.block_group_geoid
+left join tract_points as c on c.tract_geoid = l.tract_geoid

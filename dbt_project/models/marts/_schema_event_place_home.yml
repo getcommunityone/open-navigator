@@ -6,7 +6,7 @@ version: 2
 models:
   - name: event_place_home
     description: >
-      One row per event_place row: is it a private home, its random id and its Census block group. PRIVATE: place_id is the
+      One row per event_place row: is it a private home, its random id and its Census tract. PRIVATE: place_id is the
       address as a slug, so publish_public_serving never lists this table. The public views join it.
     config:
       materialized: table
@@ -60,25 +60,27 @@ models:
       - name: street_word
         description: "First word of the street, to find the address in a decision's ids. Private."
         data_type: text
+      - name: tract_geoid
+        description: "11-digit Census tract of a home, only when it is in the place's recorded state; else empty."
+        data_type: text
       - name: block_group_geoid
-        description: "12-digit Census block group of a home, only when it is in the place's recorded state; else empty."
+        description: "12-digit Census block group of a home inside that tract, when known. Private: kept for #5636, never served."
         data_type: text
       - name: area_name
-        description: "The block group in words, as in 'Census block group 2, tract 125.02'."
+        description: "The tract in words, as in 'Census tract 125.02'."
         data_type: text
       - name: latitude
-        description: "Latitude of a point inside the block group. Never the home's own."
+        description: "Latitude of a point inside the tract, the same for every home in it. Never the home's own."
         data_type: double precision
       - name: longitude
-        description: "Longitude of a point inside the block group. Never the home's own."
+        description: "Longitude of a point inside the tract, the same for every home in it. Never the home's own."
         data_type: double precision
 
   - name: event_decision_home
     description: >
-      One row per event_decision_id: the ids it is served with when it names a private home, and the Census block group its
+      One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its
       headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'
-      (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census block group 2, tract
-      125.02", or "a home" when no one area is known, where an address was taken out.
+      (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census tract 125.02", or "a home" when no one area is known, where an address was taken out.
     config:
       materialized: table
       on_schema_change: fail
@@ -88,11 +90,6 @@ models:
         # what the public view changes (macros/served_home_area.sql)
         public:
           left_out: [extracted_at, primary_place_id, primary_is_hidden, place_refs, subject_id, legislation_refs, financial_item_refs, primary_latitude, primary_longitude, names_only_homes]
-    constraints:
-      - type: foreign_key
-        columns: [block_group_geoid]
-        to: ref('census_block_group')
-        to_columns: [geoid]
     columns:
       - name: event_decision_id
         description: >
@@ -139,16 +136,16 @@ models:
         description: "The money items it names, without ids that hold a home's address."
         data_type: jsonb
       - name: primary_latitude
-        description: "Latitude of a point inside the block group of the home that is the main place."
+        description: "Latitude of a point inside the tract of the home that is the main place."
         data_type: double precision
       - name: primary_longitude
-        description: "Longitude of a point inside the block group of the home that is the main place."
+        description: "Longitude of a point inside the tract of the home that is the main place."
         data_type: double precision
-      - name: block_group_geoid
-        description: "12-digit Census block group, only when every address the headline and statement give is a home in it."
+      - name: tract_geoid
+        description: "11-digit Census tract, only when every address the headline and statement give is a home in it."
         data_type: text
       - name: area_name
-        description: "That block group in words, as in 'Census block group 2, tract 125.02'."
+        description: "That tract in words, as in 'Census tract 125.02'."
         data_type: text
       - name: names_only_homes
         description: "True when the headline and statement give at least one address and every one is a home. False when none is on record."

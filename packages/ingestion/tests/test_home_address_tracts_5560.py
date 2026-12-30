@@ -1,4 +1,4 @@
-"""A private home is shown by its census block group, and no stored row changes (#5560).
+"""A private home is shown by its census tract, never its block group, and no stored row changes (#5560).
 
 Runs the real dbt SQL on a throwaway Postgres cluster made for this test (dbt_sql.py); it never touches a configured
 database. Every address and name here is made up.
@@ -44,8 +44,26 @@ CREATE TABLE gold.item_interestingness (event_decision_id text, meeting_id int, 
   public_comment_speaker_count int, net_dollar_impact numeric, appearance_idx int, is_reversal boolean, is_revisit boolean,
   primary_latitude float8, primary_longitude float8, time_decay float8, interestingness_score float8, top_signals jsonb);
 CREATE TABLE gold.census_block_group (geoid text primary key, state_code text, state text, latitude float8, longitude float8);
-INSERT INTO gold.census_block_group VALUES ('010970001002','AL','Alabama',30.5,-88.5), ('010970099003','AL','Alabama',30.9,-88.9),
+INSERT INTO gold.census_block_group VALUES ('010970001001','AL','Alabama',30.5,-88.3), ('010970001002','AL','Alabama',30.5,-88.5), ('010970099003','AL','Alabama',30.9,-88.9),
   ('130970125021','GA','Georgia',33.5,-84.5);
+"""
+# The few PostGIS functions the model calls, for a server without PostGIS (CI): an area is a box. The homes' tract is two block
+# groups side by side, and its newest shapes count. One test below uses the real functions.
+BOXES = """
+CREATE FUNCTION st_makepoint(float8, float8) RETURNS point LANGUAGE sql AS 'SELECT point($1, $2)';
+CREATE FUNCTION st_setsrid(point, int) RETURNS point LANGUAGE sql AS 'SELECT $1';
+CREATE FUNCTION st_contains(box, point) RETURNS boolean LANGUAGE sql AS 'SELECT $2 <@ $1';
+CREATE FUNCTION st_pointonsurface(box) RETURNS point LANGUAGE sql AS 'SELECT center($1)';
+CREATE FUNCTION st_x(point) RETURNS float8 LANGUAGE sql AS 'SELECT ($1)[0]';
+CREATE FUNCTION st_y(point) RETURNS float8 LANGUAGE sql AS 'SELECT ($1)[1]';
+CREATE AGGREGATE st_union(box) (SFUNC = bound_box, STYPE = box);
+CREATE TABLE bronze.bronze_census_block_group (geoid text, vintage int, state_code text, geom box);
+INSERT INTO bronze.bronze_census_block_group VALUES
+  ('010970001001', 2025, 'AL', box(point(-88.375, 30.375), point(-88.25, 30.625))),
+  ('010970001002', 2025, 'AL', box(point(-88.625, 30.375), point(-88.375, 30.625))),
+  ('010970001002', 2020, 'AL', box(point(-80, 20), point(-79, 21))),
+  ('010970099003', 2025, 'AL', box(point(-88.95, 30.85), point(-88.85, 30.95))),
+  ('130970125021', 2025, 'GA', box(point(-84.6, 33.4), point(-84.4, 33.6)));
 """
 PLACES = {  # slug: (street address, what the decision about it says)
     "12_oak_st": ("12 Oak Street", "Variance for a porch at 12 Oak Street"),
@@ -76,8 +94,10 @@ TABLES = (
     "decision_place_label",
     "item_interestingness",
 )
-GROUP = "010970001002"
-AREA = "Census block group 2, tract 1"
+GROUP = "010970001002"  # the block group found for every home: kept in the private tables, never served
+TRACT = GROUP[:11]
+AREA = "Census tract 1"
+TRACT_POINT = (30.5, -88.4375)  # inside the tract, and not its block group's own point
 
 
 @pytest.fixture(scope="module")
@@ -168,10 +188,19 @@ def add_decision(
 
 @pytest.fixture
 def db(url):
+    yield from filled(url, BOXES)
+
+
+@pytest.fixture
+def db_without_shapes(url):
+    yield from filled(url, "")
+
+
+def filled(url, shapes):
     conn = psycopg2.connect(url)
     conn.autocommit = True
     cur = conn.cursor()
-    cur.execute(SETUP)
+    cur.execute(SETUP + shapes)
     for i, (slug, (street, said)) in enumerate(PLACES.items()):
         add_place(cur, slug, street)
         add_decision(
@@ -438,6 +467,8 @@ def test_no_stored_row_changes_and_nothing_served_holds_a_homes_address(db, mode
                     )
                 ), table
         assert str(POINT[0]) not in text and str(POINT[1]) not in text, table
+        assert GROUP not in text and "block_group" not in text, table  # the tract, never the block group
+    assert rows(db, "SELECT count(*) FROM gold.event_place_home WHERE block_group_geoid = %s", GROUP) == [(len(HOMES),)]
     assert rows(
         db,
         "SELECT to_regclass('public.event_place_home'), to_regclass('public.event_place')",
@@ -447,11 +478,11 @@ def test_no_stored_row_changes_and_nothing_served_holds_a_homes_address(db, mode
 @pytest.mark.parametrize("mode", ["view", "materialize"])
 def test_a_home_is_served_as_its_area_and_a_public_place_as_before(db, mode):
     build(db, mode)
-    home = "SELECT place_id, raw_text, normalized_address, street_address, geocode_query, latitude, longitude, geocode_source, location_is_approximate, block_group_geoid, area_name FROM public.event_place_geocoded"
+    home = "SELECT place_id, raw_text, normalized_address, street_address, geocode_query, latitude, longitude, geocode_source, location_is_approximate, tract_geoid, area_name FROM public.event_place_geocoded"
     served = rows(db, f"{home} WHERE location_is_approximate")
     assert len(served) == len(HOMES)
     assert {r[1:] for r in served} == {
-        (None, None, None, None, 30.5, -88.5, "census_block_group", True, GROUP, AREA)
+        (None, None, None, None, *TRACT_POINT, "census_tract", True, TRACT, AREA)
     }
     public = rows(db, f"{home} WHERE place_id = '500_main_st'")
     assert public == [
@@ -475,7 +506,7 @@ def test_a_home_is_served_as_its_area_and_a_public_place_as_before(db, mode):
     assert labels == [
         (f"d{i}", "500 Main Street, Mobile, AL", PUBLIC_POINT[0], False)
         if i == 3
-        else (f"d{i}", f"A home in {AREA}", 30.5, True)
+        else (f"d{i}", f"A home in {AREA}", TRACT_POINT[0], True)
         for i in range(5)
     ]
 
@@ -692,7 +723,7 @@ def test_the_contracts_list_the_columns_each_public_relation_has(db, mode):
         ("Alabama", GROUP, AREA),  # the reading sometimes writes the state in full
         ("AL", "130970125021", None),  # the address matched a street in Georgia
         ("GA", GROUP, None),
-        ("GA", "130970125021", "Census block group 1, tract 125.02"),
+        ("GA", "130970125021", "Census tract 125.02"),
     ],
 )
 def test_an_area_counts_only_in_the_places_own_state(db, state, group, area):
@@ -726,21 +757,107 @@ def test_an_area_counts_only_in_the_places_own_state(db, state, group, area):
     ) == [(f"A home in {area}" if area else "A home", area is not None)]
 
 
-def test_a_point_we_had_gives_its_own_area_and_the_shown_point_is_inside_it(db):
+def test_two_block_groups_of_one_tract_are_one_area_and_one_pin(db):
+    """The homes on 9 Park Avenue and 12 Oak Street are in two block groups of tract 1."""
+    db.execute(
+        "UPDATE bronze.place_home_tract SET block_group_geoid = '010970001001' WHERE event_place_id = md5('1_9_park_ave')"
+    )
+    add_decision(
+        db,
+        "both",
+        "Variances at 12 Oak Street and 9 Park Avenue",
+        "12_oak_st",
+        ["12_oak_st", "9_park_ave"],
+    )
+    build(db)
+    assert rows(
+        db,
+        "SELECT count(DISTINCT block_group_geoid), count(DISTINCT tract_geoid), count(DISTINCT (latitude, longitude)) FROM gold.event_place_home WHERE is_home",
+    ) == [(2, 1, 1)]
+    assert rows(
+        db,
+        "SELECT tract_geoid, area_name FROM public.event_decision_home WHERE event_decision_id = 'both'",
+    ) == [(TRACT, AREA)]
+
+
+def test_a_decision_about_homes_in_two_tracts_names_no_area(db):
+    db.execute(
+        "UPDATE bronze.place_home_tract SET tract_geoid = '01097009900', block_group_geoid = '010970099003' WHERE event_place_id = md5('1_9_park_ave')"
+    )
+    add_decision(
+        db,
+        "apart",
+        "Variances at 12 Oak Street and 9 Park Avenue",
+        "12_oak_st",
+        ["12_oak_st", "9_park_ave"],
+    )
+    build(db)
+    assert rows(
+        db,
+        "SELECT DISTINCT area_name FROM gold.event_place_home WHERE place_id IN ('12_oak_st', '9_park_ave') ORDER BY 1",
+    ) == [(AREA,), ("Census tract 99",)]
+    assert rows(
+        db,
+        "SELECT tract_geoid, area_name FROM public.event_decision_home WHERE event_decision_id = 'apart'",
+    ) == [(None, None)]  # still "a home", with no area
+
+
+def test_without_the_census_shapes_no_home_has_a_pin(db_without_shapes):
+    db = db_without_shapes
+    build(db)
+    assert rows(
+        db, "SELECT count(latitude) FROM gold.event_place_home WHERE is_home"
+    ) == [(0,)]
+    assert rows(
+        db,
+        "SELECT place_id FROM public.event_place_geocoded ORDER BY 1",
+    ) == [("500_main_st",), ("city_hall",)]
+
+
+def test_a_point_we_had_gives_its_own_tract_and_the_pin_is_inside_it(db_without_shapes):
+    """On real PostGIS. The tract is three block groups in a C, so the middle of its outline is outside it."""
+    db = db_without_shapes
     if not rows(db, "SELECT 1 FROM pg_available_extensions WHERE name = 'postgis'"):
         pytest.skip("needs PostGIS")
     db.execute("""CREATE EXTENSION postgis;
       CREATE TABLE bronze.bronze_census_block_group (geoid text, vintage int, state_code text, geom geometry(Geometry, 4326));
-      INSERT INTO bronze.bronze_census_block_group VALUES ('010970099003', 2025, 'AL', st_setsrid(st_makeenvelope(-88.95, 30.05, -88.05, 30.95), 4326))""")
+      INSERT INTO bronze.bronze_census_block_group VALUES
+        ('010970099001', 2025, 'AL', st_setsrid(st_makeenvelope(-88.95, 30.85, -88.05, 30.95), 4326)),
+        ('010970099002', 2025, 'AL', st_setsrid(st_makeenvelope(-88.95, 30.15, -88.85, 30.85), 4326)),
+        ('010970099003', 2025, 'AL', st_setsrid(st_makeenvelope(-88.95, 30.05, -88.05, 30.15), 4326))""")
     add_place(db, "3_fir_ct", "3 Fir Court")  # never looked up
     build(db)
-    [(area, inside, own)] = rows(
+    [(area, inside, own, group)] = rows(
         db,
-        """SELECT h.area_name, st_contains(b.geom, st_setsrid(st_makepoint(h.longitude, h.latitude), 4326)),
-        h.latitude = p.latitude FROM gold.event_place_home h JOIN gold.event_place p USING (event_place_id)
-        JOIN bronze.bronze_census_block_group b ON b.geoid = h.block_group_geoid WHERE h.place_id = '3_fir_ct'""",
+        """SELECT h.area_name, (SELECT st_contains(st_union(b.geom), st_setsrid(st_makepoint(h.longitude, h.latitude), 4326))
+          FROM bronze.bronze_census_block_group b WHERE left(b.geoid, 11) = h.tract_geoid),
+        h.latitude = p.latitude, h.block_group_geoid FROM gold.event_place_home h JOIN gold.event_place p USING (event_place_id)
+        WHERE h.place_id = '3_fir_ct'""",
     )
-    assert (area, inside, own) == ("Census block group 3, tract 99", True, False)
+    assert (area, inside, own, group) == ("Census tract 99", True, False, "010970099003")
+
+
+def test_the_places_a_meeting_names_give_a_homes_tract_and_no_block_group(db):
+    db.execute("""CREATE TABLE gold.event_documents (video_id text, state_code text, state text, jurisdiction_name text, event_title text,
+        video_url text, event_date date, document_type text);
+      CREATE TABLE gold.meeting_openpublica (meeting_id text, meeting_date_source text, meeting_date_confidence text);
+      CREATE TABLE gold.meeting_video_kind (video_id text, is_public_meeting boolean);
+      ALTER TABLE bronze.place_geocode_cache ADD COLUMN block_geoid text;
+      CREATE TABLE bronze.bronze_meeting_place (meeting_key text, place_norm text, place_name text, place_type text, is_private_home boolean,
+        tract_geoid text, block_group_geoid text, item_label text, event_decision_id text, quote text, start_seconds int, geocode_query text, is_current boolean);
+      INSERT INTO gold.event_documents VALUES ('v1', 'AL', 'Alabama', 'Mobile', 'Council', 'https://example.org/v1', '2026-12-01', 'transcript');
+      INSERT INTO bronze.place_geocode_cache (geocode_key, latitude, longitude, geocode_status) VALUES ('example hall, mobile, al', 30.5, -88.5, 'ok')""")
+    db.execute(
+        """INSERT INTO bronze.bronze_meeting_place VALUES
+      ('v1', 'home:3', NULL, 'address', true, %s, %s, 'a variance', NULL, NULL, NULL, NULL, true),
+      ('v1', 'example hall', 'Example Hall', 'facility', false, NULL, NULL, 'a lease', NULL, NULL, NULL, 'Example Hall, Mobile, AL', true)""",
+        [TRACT, GROUP],
+    )
+    dbt_sql.DbtSql(db).build("meeting_place_tract")
+    assert rows(
+        db,
+        "SELECT is_private_home, tract_geoid, block_group_geoid FROM gold.meeting_place_tract ORDER BY 1",
+    ) == [(False, TRACT, GROUP), (True, TRACT, None)]
 
 
 @pytest.mark.parametrize(

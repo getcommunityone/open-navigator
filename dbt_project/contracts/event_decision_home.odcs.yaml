@@ -19,8 +19,8 @@ schema:
   name: event_decision_home
   physicalName: public.event_decision_home
   logicalType: object
-  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census block group its headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'' (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census block group 2, tract 125.02", or "a home" when no one area is known, where an address was taken out.'
-  dataGranularityDescription: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census block group its headline and statement may name.'
+  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'' (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census tract 125.02", or "a home" when no one area is known, where an address was taken out.'
+  dataGranularityDescription: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name.'
   properties:
   - id: event_decision_id
     name: event_decision_id
@@ -53,16 +53,13 @@ schema:
     logicalType: string
     physicalType: text
     description: 2-letter state code of the decision.
-  - id: block_group_geoid
-    name: block_group_geoid
+  - id: tract_geoid
+    name: tract_geoid
     logicalType: string
     physicalType: text
-    description: 12-digit Census block group, only when every address the headline and statement give is a home in it.
-    relationships:
-    - type: foreignKey
-      to: census_block_group.odcs.yaml#/schema/census_block_group/properties/geoid
+    description: 11-digit Census tract, only when every address the headline and statement give is a home in it.
   - id: area_name
     name: area_name
     logicalType: string
     physicalType: text
-    description: That block group in words, as in 'Census block group 2, tract 125.02'.
+    description: That tract in words, as in 'Census tract 125.02'.

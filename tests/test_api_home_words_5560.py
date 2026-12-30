@@ -17,7 +17,7 @@ from api import home_words
 from api.home_words import HomeWordsMiddleware
 
 A, B, C = "a" * 32, "b" * 32, "c" * 32
-AREA = "Census block group 2, tract 125.02"
+AREA = "Census tract 125.02"
 HOMES = {A: Home(AREA), B: Home()}
 
 

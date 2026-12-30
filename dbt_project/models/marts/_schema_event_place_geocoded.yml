@@ -13,7 +13,7 @@ models:
     \ bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache\
     \ source | NULL). One row per event_place row. Read this instead of event_place when you want best-available\
     \ coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs. The public view shows a private\
-    \ home by its Census block group, never its address, and leaves out a numbered address nobody has checked (#5560).\n"
+    \ home by its Census tract, never its address, and leaves out a numbered address nobody has checked (#5560).\n"
   config:
     tags:
     - marts
@@ -29,13 +29,13 @@ models:
         added:
         - name: location_is_approximate
           data_type: boolean
-          description: "True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census block group."
-        - name: block_group_geoid
+          description: "True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census tract."
+        - name: tract_geoid
           data_type: text
-          description: "The home's 12-digit Census block group; empty for any other place."
+          description: "The home's 11-digit Census tract; empty for any other place."
         - name: area_name
           data_type: text
-          description: "The block group in words, as in 'Census block group 2, tract 125.02'; empty for any other place."
+          description: "The tract in words, as in 'Census tract 125.02'; empty for any other place."
   columns:
   - name: event_place_id
     data_type: text

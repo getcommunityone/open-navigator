@@ -23,10 +23,12 @@ import dbt_sql
 from core_lib.privacy.home_area import load_homes
 from test_home_address_tracts_5560 import (  # noqa: F401
     AREA,
+    GROUP,
     HOMES,
     PLACES,
     POINT,
     PUBLIC_POINT,
+    TRACT_POINT,
     build,
     cluster,
     db,
@@ -40,7 +42,7 @@ from api.routes import alerts, decisions, near_home, reel_map
 
 pytestmark = pytest.mark.skipif(dbt_sql.BIN is None, reason="needs the Postgres server binaries for a throwaway cluster")
 
-MIDDLE = (30.5, -88.5)  # the point inside the homes' block group
+MIDDLE = TRACT_POINT  # the point inside the homes' tract
 OLD_VIEWS = """
 DROP VIEW public.event_place_geocoded CASCADE; DROP VIEW public.decision_place_label CASCADE;
 CREATE VIEW public.event_place_geocoded AS SELECT * FROM gold.event_place_geocoded WHERE place_id = '500_main_st';
@@ -98,6 +100,7 @@ def _hides_every_home(answer: Any) -> None:
         street = PLACES[slug][0]
         assert slug not in said and street not in said, slug
     assert str(POINT[0]) not in said and str(POINT[1]) not in said
+    assert GROUP not in said and "block group" not in said.lower()
 
 
 def test_the_map_puts_a_home_in_the_middle_of_its_area(served, address, monkeypatch) -> None:

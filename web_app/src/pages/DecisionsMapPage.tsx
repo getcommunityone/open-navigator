@@ -37,7 +37,7 @@ interface DecisionPin {
   event_date: string | null
   normalized_address: string | null
   is_primary: boolean | null
-  /** A private home: the point is the middle of its Census block group, named in `area_name` (#5560). */
+  /** A private home: the point is one inside its Census tract, named in `area_name` (#5560). */
   location_is_approximate?: boolean
   area_name?: string | null
 }
@@ -181,6 +181,8 @@ export default function DecisionsMapPage() {
   )
 
   const spots = useMemo(() => pinSpots(geocoded), [geocoded])
+  // A decision about several places has several pins: the count is of decisions, as in the popups.
+  const decisionCount = useMemo(() => new Set(geocoded.map((p) => p.event_decision_id)).size, [geocoded])
 
   // Theme legend: the canonical themes that actually appear in the data, so the
   // legend stays relevant as the geocode backfill grows.
@@ -267,7 +269,7 @@ export default function DecisionsMapPage() {
       <ChartFrame
         title={isLoading || isError
           ? 'Decisions by policy theme'
-          : `${geocoded.length.toLocaleString()} mapped ${geocoded.length === 1 ? 'decision' : 'decisions'} in this view`}
+          : `${decisionCount.toLocaleString()} mapped ${decisionCount === 1 ? 'decision' : 'decisions'} in this view`}
         legendFirst
         legend={
           <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -276,7 +278,7 @@ export default function DecisionsMapPage() {
             {spots.some((s) => isApproximate(s.pins)) && (
               <span className="flex items-center gap-2">
                 <i className="h-3 w-3 rounded-full border border-dashed border-slate-700" />
-                Approximate location of a private home: the middle of its neighborhood
+                Approximate location of a private home: a point inside its Census tract
               </span>
             )}
             {[...presentThemes, ...(geocoded.some((p) => !p.primary_theme) ? [null] : [])].map((theme) => (
@@ -362,8 +364,8 @@ export default function DecisionsMapPage() {
       <div className="card">
         <h2 className="mb-2 text-lg font-semibold">Summary</h2>
         <p className="text-gray-600">
-          Showing <strong>{geocoded.length}</strong> geocoded decision
-          {geocoded.length === 1 ? '' : 's'}
+          Showing <strong>{decisionCount}</strong> geocoded decision
+          {decisionCount === 1 ? '' : 's'}
           {selectedState && ` in ${selectedState}`}
           {selectedTheme && ` · ${selectedTheme}`}.
         </p>

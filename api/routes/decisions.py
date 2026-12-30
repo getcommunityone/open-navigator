@@ -268,9 +268,9 @@ class DecisionMapPin(BaseModel):
     event_date: Optional[str] = None
     #: A business's or public place's address. Empty for a private home.
     normalized_address: Optional[str] = None
-    #: A private home: the point is the middle of its Census block group, never the home itself (#5560).
+    #: A private home: the point is one inside its Census tract, never the home itself (#5560).
     location_is_approximate: bool = False
-    #: That block group's name, "Census block group 2, tract 125.02". Null when the place isn't a home.
+    #: That tract's name, "Census tract 125.02". Null when the place isn't a home.
     area_name: Optional[str] = None
     is_primary: bool = False
 
@@ -376,8 +376,8 @@ async def get_decision_map(
     (decision, geocoded place); primary places are ordered first. All filters
     are optional, supporting nation -> state -> viewport drill-down.
 
-    A private home's pin is the middle of its Census block group, and says so
-    (``location_is_approximate``, #5560). Several homes can share that point.
+    A private home's pin is a point inside its Census tract, and says so
+    (``location_is_approximate``, #5560). Every home in a tract shares that point.
 
     Example::
 

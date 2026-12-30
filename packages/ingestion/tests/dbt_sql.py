@@ -28,7 +28,7 @@ BIN = next(
     ),
     None,
 )
-MACROS = ("block_group_name", "served_home_area", "publish_public_serving")
+MACROS = ("home_area_name", "served_home_area", "publish_public_serving")
 STUBS = """
 {% macro grant_public_reader_relation(name) %}{% endmacro %}
 {% macro meeting_document_served_content_sql() %}content{% endmacro %}

@@ -1,7 +1,7 @@
 {#-
-    How the public views show a private home (#5560): its random home_id, its Census block group's name and the point inside
-    that block group. Its address, its slug and its own point stay in gold, where nothing is changed. Used by
-    publish_public_serving in both modes (view and materialize).
+    How the public views show a private home (#5560): its random home_id, its Census tract and a point inside that tract.
+    Its block group is never served (#5636). Its address, its slug and its own point stay in gold, where nothing is changed.
+    Used by publish_public_serving in both modes (view and materialize).
 
     It fails safe. A place with a digit in it and no answer in event_place_home is not served, so an address nobody has
     checked is never shown, and neither is a home with no home_id or no area. An answer counts only for the extraction it
@@ -17,7 +17,7 @@
 gold.{{ name }}
 {%- elif name == 'event_place_home' -%}
 (select null::text as event_place_id, null::timestamp as extracted_at, null::integer as analysis_id, null::text as place_id,
-        null::boolean as is_home, null::text as home_id, null::text as block_group_geoid, null::text as area_name,
+        null::boolean as is_home, null::text as home_id, null::text as tract_geoid, null::text as area_name,
         null::double precision as latitude, null::double precision as longitude where false)
 {%- else -%}
 (select null::text as event_decision_id, null::timestamp as extracted_at, null::text as primary_place_id,
@@ -42,12 +42,12 @@ select
     case when h.is_home then null else g.geocode_query end as geocode_query,
     case when h.is_home then h.latitude else g.latitude end as latitude,
     case when h.is_home then h.longitude else g.longitude end as longitude,
-    case when h.is_home then 'census_block_group' else g.geocode_source end as geocode_source,
+    case when h.is_home then 'census_tract' else g.geocode_source end as geocode_source,
     g.geocode_status, g.linked_decision_ids,
     case when h.is_home then null else g.linked_item_ids end as linked_item_ids,
     g.mention_count, g.source_ai_model, g.extracted_at,
     coalesce(h.is_home, false) as location_is_approximate,
-    case when h.is_home then h.block_group_geoid end as block_group_geoid,
+    case when h.is_home then h.tract_geoid end as tract_geoid,
     case when h.is_home then h.area_name end as area_name
 from gold.event_place_geocoded as g
 left join {{ home_answers('event_place_home') }} as h
@@ -147,7 +147,7 @@ from gold.item_interestingness as i
 
 {#- The decisions whose headline or statement may say "a home" where an address was taken out, and the area when it is known. -#}
 {% macro served_event_decision_home() -%}
-select event_decision_id, state_code, block_group_geoid, area_name
+select event_decision_id, state_code, tract_geoid, area_name
 from gold.event_decision_home
 where names_only_homes
 {%- endmacro %}

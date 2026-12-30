@@ -2702,8 +2702,8 @@ export interface paths {
          *     (decision, geocoded place); primary places are ordered first. All filters
          *     are optional, supporting nation -> state -> viewport drill-down.
          *
-         *     A private home's pin is the middle of its Census block group, and says so
-         *     (``location_is_approximate``, #5560). Several homes can share that point.
+         *     A private home's pin is a point inside its Census tract, and says so
+         *     (``location_is_approximate``, #5560). Every home in a tract shares that point.
          *
          *     Example::
          *
@@ -17108,7 +17108,7 @@ export interface components {
             kind: "decision" | "data_center" | "health" | "food" | "shelter" | "jobs";
             /**
              * Location Is Approximate
-             * @description A decision about a private home, placed at the middle of its Census block group.
+             * @description A decision about a private home, placed at a point inside its Census tract.
              * @default false
              */
             location_is_approximate: boolean;

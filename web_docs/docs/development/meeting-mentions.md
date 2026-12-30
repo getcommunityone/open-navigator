@@ -221,16 +221,19 @@ the site reads it, and its Census area is shown instead.
 
 | Where | A private home shows |
 | --- | --- |
-| Headlines, sentences, alerts and emails | "a home in Census block group 2, tract 125.02" |
+| Headlines, sentences, alerts and emails | "a home in Census tract 125.02" |
 | The same, when there isn't one known area | "a home (address not shown)" |
 | The same, when our records don't say it is a home | "an address (not shown)" |
 | Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |
-| Pins | the middle of the block group, marked as approximate |
+| Pins | a point inside the tract, marked as approximate |
 
 - The area is left out beside a private person's name ("Pat E."), because it would say where that person lives, and when
   the text gives several addresses.
-- Several homes can share one pin. The decisions map draws them as one dot that lists every decision.
-- Near home lists a home's decision when the middle of its area is within the mile. It says "Approximate location" and
+- **Why the tract:** the owner's rule ([#5636](https://github.com/getcommunityone/open-navigator/issues/5636)) names a block by
+  its bounding streets only when the block has 10 or more homes and we know those streets. We hold no street names yet, so
+  every home shows its tract, an area of about 4,000 people. A home's block group is never shown.
+- All the homes in a tract share one pin. The decisions map draws them as one dot that lists every decision.
+- Near home lists a home's decision when that point is within the mile. It says "Approximate location" and
   gives no distance.
 
 **How it works**
@@ -254,13 +257,14 @@ the site reads it, and its Census area is shown instead.
 - **The id of a home** is random, made once and kept in `bronze.place_home_id`. Nobody can find it by trying known
   addresses.
 - **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract and block group
-  (`bronze.place_home_tract`). Without an answer, the block group that holds the point we had is used. A match outside the
-  place's own recorded state is a wrong match, and that home has no area and no pin. A single census block is never used,
-  because it can be one house.
+  (`bronze.place_home_tract`). Without an answer, the tract that holds the point we had is used. A match outside the
+  place's own recorded state is a wrong match, and that home has no area and no pin. The pin is a
+  point on the surface of the tract's block groups joined together, so it is always inside the tract. The block group stays in
+  the private tables, for #5636.
 - **The words** come last. The API takes the address out as before, and `core_lib.privacy.home_area` then writes the
   sentence (`api/home_words.py`; the search-engine pages, weekly email and topic alerts call it too). It never sees the
   address.
-- **The area's name** is written in one place, the dbt macro `block_group_name`. `web_app/src/utils/hiddenAddress.ts`
+- **The area's name** is written in one place, the dbt macro `home_area_name`. `web_app/src/utils/hiddenAddress.ts`
   recognizes it, so change both together.
 - The nightly meeting-places job builds the home tables after its lookup.
 
@@ -279,5 +283,5 @@ back.
   most were streets said without their "Street", which now count as homes too.
 - When one meeting gives an address twice, once as a public place ("the old school"), that reading is shown with its address:
   9 places.
-- Homes from the #5463 read have a tract and a block group. Homes it read before 2026-12-29 have only the tract, because
-  their address was dropped.
+- Homes from the #5463 read keep a tract and a block group in `bronze`. `meeting_place_tract` serves only the tract. Homes read
+  before 2026-12-29 have only the tract, because their address was dropped.

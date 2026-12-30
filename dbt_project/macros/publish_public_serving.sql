@@ -475,7 +475,7 @@
     full SELECT * pass-through. Use this to drop/redact PII before it reaches the
     public API. Applies to BOTH modes (view body / table body). -#}
 {#- Private homes (#5560): event_place_geocoded, event_decision, event_decision_place, event_decision_home,
-    decision_place_label and item_interestingness show a home by its Census block group, never its address or its own point.
+    decision_place_label and item_interestingness show a home by its Census tract, never its address or its own point.
     The bodies are in macros/served_home_area.sql. gold.event_place_home holds the addresses as slugs: never serve it. -#}
 {#- Neon size trims (#493):
     * event_place_geocoded: only rows with coordinates. The decisions map and

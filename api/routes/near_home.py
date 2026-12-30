@@ -6,7 +6,7 @@ names the block group and the government a point is in. The point is used for th
 on a span or cached (AGENTS.md, "Our users' data").
 
 Only a record with a real point of its own is measured, with one exception: a decision about a private home. We never say
-where that home is, so it stands at the middle of its Census block group (#5560). It is listed when that middle is within the
+where that home is, so it stands at a point inside its Census tract (#5560). It is listed when that point is within the
 mile, marked ``location_is_approximate``, and with no distance, because the home itself can be nearer or farther. A data
 center site placed at its town, a decision about a whole road or a whole town, and a meeting (which has no point at all) are
 left out, and ``left_out`` says so. A shelter that
@@ -86,7 +86,7 @@ class NearItem(BaseModel):
         None, description="Straight line, rounded to a tenth. Null in a ZIP answer, and when the location is approximate."
     )
     location_is_approximate: bool = Field(
-        False, description="A decision about a private home, placed at the middle of its Census block group."
+        False, description="A decision about a private home, placed at a point inside its Census tract."
     )
     source_url: str | None = None
 
@@ -107,7 +107,7 @@ class NearHome(BaseModel):
 
 
 LEFT_OUT_MILE = (
-    "Records with an exact location are here. A decision about a private home is placed at the middle of its Census area, "
+    "Records with an exact location are here. A decision about a private home is placed at a point inside its Census tract, "
     "never at the home. Meetings have no location, and most data center sites are known only by town, so they are left out. "
     "Shelters that keep their location private are never shown."
 )
