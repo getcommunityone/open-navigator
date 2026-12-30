@@ -18,6 +18,7 @@ Municode Meetings has its own sweep (`scrapers.discovery.municode_sweep`, #4433;
 python -m scrapers.discovery.vendor_sweep --vendor civicclerk --limit 50 --dry-run   # time a sample, write nothing
 python -m scrapers.discovery.vendor_sweep --vendor civicclerk --states AL,GA
 python -m scrapers.discovery.vendor_sweep --vendor civicclerk                        # every place, resumable
+python -m scrapers.discovery.vendor_sweep --vendor civicclerk --needs-agendas        # only places with recordings and no agendas
 ```
 
 ## Vendors
@@ -57,6 +58,18 @@ county's school board (`hanovercova` is Hanover County Public Schools).
   above. Middlesex County, New Jersey is rejected for `pub-middlesexcounty`, which is Middlesex County, Ontario's.
   For Legistar, a 404, redirect, or `"Invalid parameters!"` stub body counts as a miss.
 
+- **A large city or county whose page doesn't say its state**: the page is taken as its own when it has at least 50,000 people
+  and ten times as many as any other place of that name (Seattle, Detroit), unless the page names another state or province.
+- **PrimeGov's page often names nobody.** Then the address decides: the place's name and state, or a large place's name as in
+  the rule before. A page that names any other city, county, board, school or district is turned down, and an address that fits
+  both a city and its county (`sandiego`) goes to the report.
+
+## Only where agendas are missing
+
+`--needs-agendas` keeps the places with a recording this year and no agenda or minutes on file, those with the most recordings
+first (#4448, 2026-12-30). That cut CivicClerk from 35,389 places to 1,314. `--recheck-rejected` asks again only about the
+places an earlier run turned down, after a rule changes.
+
 ## Rules
 
 The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
@@ -64,14 +77,16 @@ The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
 - It identifies as `open-navigator` and sends one request at a time to the vendor, 2 seconds apart by default
   (`--gap`), because every tenant is one service. DNS lookups go to our own resolver, 0.05 seconds apart. A name is
   looked up fully qualified (with a trailing dot): otherwise the resolver also tries it under the local search domain,
-  and a missing name took 10 to 23 seconds instead of 0.01.
+  and a missing name took 10 to 23 seconds instead of 0.01. When our resolver gives up on a name, a public one (Cloudflare) is asked
+  over HTTPS.
 - CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
   tenant), so it is read once at the start; if it disallows us, nothing else is sent. Legistar's robots.txt returned
   404 (checked 2026-12-18 on `seattle.legistar.com/robots.txt`: no restrictions, no `Crawl-delay`) and is also checked
   once at the start so the sweep stops if Legistar later adds a disallow rule. eScribe's is read for each host
   that resolves, and a host that disallows us is skipped. CivicClerk's allows every agent
   except named AI crawlers, and says `ai-train=no`: we never train a model on it.
-- No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer.
+- No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer. CivicPlus is
+  read on each town's own site, so one town's refusal ends only that town, and 10 refusals among the last 20 sites end the sweep.
 
 ## What it writes
 
@@ -96,3 +111,6 @@ resolves, 2 seconds apart.
 A full CivicClerk run checks 35,389 places with 38,506 requests: about 23 hours, free, a few megabytes of reports.
 With `--include-other-vendors` it is 38,149 places and about 25 hours. The order is best first: places with no
 meeting vendor, counties and cities by population, then towns.
+
+With `--needs-agendas`, measured on 2026-12-30 in places an hour: eScribe 13,203, CivicClerk about 1,250,
+CivicPlus 718, Legistar 440, Granicus 74 (10 seconds between requests, about 17 hours in all).
