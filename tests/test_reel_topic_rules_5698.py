@@ -10,6 +10,27 @@ from api.content_safety import UNSAFE_SPEECH_PG_PATTERN
 MACROS = Path(__file__).resolve().parents[1] / "dbt_project" / "macros" / "reel_topic_rules.sql"
 
 
+MODELS = Path(__file__).resolve().parents[1] / "dbt_project" / "models" / "intermediate"
+BUSIEST_MINUTE = MODELS / "int_topic_busiest_minute.sql"
+TOPIC_CLIP = MODELS / "int_reel_topic_clip.sql"
+
+
 def test_the_topic_clips_use_the_same_unsafe_words_as_the_api():
     body = re.search(r"macro reel_unsafe_speech_pattern\(\) -%\}\n'(.*)'\n", MACROS.read_text(encoding="utf-8"))
     assert body and body.group(1) == UNSAFE_SPEECH_PG_PATTERN
+
+
+def test_topic_minute_since_defaults_to_2025_01_01():
+    sql = BUSIEST_MINUTE.read_text(encoding="utf-8")
+    assert "var('topic_minute_since', '2025-01-01')" in sql
+
+
+def test_open_publica_clips_deduplicate_against_youtube_and_require_video_files():
+    busiest = BUSIEST_MINUTE.read_text(encoding="utf-8")
+    clip = TOPIC_CLIP.read_text(encoding="utf-8")
+    for sql in (busiest, clip):
+        assert "meeting_openpublica" in sql
+        assert "in_our_archive" in sql
+        assert r"\.(mp4|m4v|webm|mov)(\?|$)" in sql
+    assert "meeting_source_map" in clip
+    assert "(o.player = 'file', o.video_id) < (a.player = 'file', a.video_id)" in clip

@@ -22,6 +22,9 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "kind = 'decision' or (topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(player = 'youtube' and media_url is null) or (player = 'file' and media_url ~* '^https?://')"
     columns:
       - name: reel_id
         description: "Primary key. The event_decision_id of a decision clip; 'topic-' and a hash of the recording and topic for a topic clip."
@@ -75,12 +78,25 @@ models:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
       - name: video_id
-        description: "The recording: an 11-character YouTube video id."
+        description: "The recording: an 11-character YouTube video id, or 'openpublica:<meeting_id>' for a file clip."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - not_null
+      - name: player
+        description: "'youtube' (YouTube embed) or 'file' (HTML5 video for Open Publica MP4s on archive.org)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'file']
+      - name: media_url
+        description: "Direct video file URL (meeting_openpublica.video_url) for a file clip; null for YouTube."
+        data_type: text
       - name: window_start_seconds
         description: "Where the discussion window starts, in seconds."
         data_type: numeric(12, 3)

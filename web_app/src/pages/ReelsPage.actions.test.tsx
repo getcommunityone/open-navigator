@@ -55,7 +55,7 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (id: string, over: Partial<ReelClip> = {}): ReelClip => ({
-  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50,
   headline: 'A test item', jurisdiction_id: `${id}_place`, jurisdiction_name: 'Testville city', state_code: 'AL', ...over,
 })
 

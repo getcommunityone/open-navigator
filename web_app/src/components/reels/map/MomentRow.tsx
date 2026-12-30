@@ -50,7 +50,9 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
       >
         {still && picture.idx === 0 && (
           <span className="relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900" aria-hidden="true">
-            <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            {reel.player !== 'file' && (
+              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            )}
             <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
           </span>
         )}

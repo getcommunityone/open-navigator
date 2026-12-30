@@ -13,13 +13,13 @@
     )
 }}
 {%- set max_videos = var('topic_minute_max_videos', 3000) | int -%}
-{%- set since = var('topic_minute_since', '2026-01-01') -%}
+{%- set since = var('topic_minute_since', '2025-01-01') -%}
 
 /*
-    The minute of a recording in which a topic is said most (#5698), for the topic clips of Reels.
+    The minute of a recording in which a topic is said most (#5698, #5702), for the topic clips of Reels.
 
-    GRAIN: one row per (video_id, topic_id) for every timed curated topic link of a YouTube recording since
-    topic_minute_since (topic_transcript_link). PK: (video_id, topic_id).
+    GRAIN: one row per (video_id, topic_id) for every timed curated topic link of a YouTube recording or Open Publica
+    video-file recording since topic_minute_since (topic_transcript_link). PK: (video_id, topic_id).
 
     WHY NOT THE FIRST MENTION: topic_transcript_link.start_seconds is where a topic is first said, and that is usually the
     agenda being read out. Two blind judges found 59 of 120 clips that started there to be about their topic.
@@ -56,14 +56,26 @@ with phrase as (
     group by t.topic_id
 ),
 
+-- Open Publica recordings with a playable video file on archive.org (not already held in our YouTube archive; #5702).
+openpublica_video as (
+    select 'openpublica:' || o.meeting_id as video_id
+    from {{ ref('meeting_openpublica') }} as o
+    where o.video_url ~* '^https?://'
+      and o.video_url ~* '\.(mp4|m4v|webm|mov)(\?|$)'
+      and not coalesce(o.in_our_archive, false)
+),
+
 link as (
     select l.video_id, l.topic_id, l.event_date, p.rx, md5(p.rx) as phrase_key
     from {{ ref('topic_transcript_link') }} as l
     inner join phrase as p on p.topic_id = l.topic_id
     where l.start_seconds is not null
       and l.event_date >= '{{ since }}'::date
-      -- YouTube recordings only: the page has no other player yet (archive.org captions, 'ia:' ids, are #5700)
-      and l.video_id ~ '^[A-Za-z0-9_-]{11}$'
+      -- YouTube recordings and Open Publica video files (#5702; archive.org's own ia: captions are #5700)
+      and (
+          l.video_id ~ '^[A-Za-z0-9_-]{11}$'
+          or (l.video_id like 'openpublica:%' and exists (select 1 from openpublica_video as ov where ov.video_id = l.video_id))
+      )
       and l.topic_id not in ({{ reel_held_topic_ids() }})
 ),
 

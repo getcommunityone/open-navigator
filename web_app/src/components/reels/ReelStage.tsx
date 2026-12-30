@@ -13,6 +13,7 @@ import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisio
 import { CLIP_DATE, swipeAction, topicSaid, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import SaveDecisionButton from '../SaveDecisionButton'
+import FileReelPlayer, { type FilePlayerState, type FileReelPlayerHandle } from './FileReelPlayer'
 import ReelDetails from './ReelDetails'
 import ReelStill from './ReelStill'
 import { TAB_ICON } from './map/tabIcons'
@@ -56,7 +57,19 @@ export default function ReelStage({ reel, playing, following, position = null, c
   onMoment?: (reel: Reel) => void
 }) {
   const [details, setDetails] = useState(false)
-  const player = useClipPlayer(playing, onPlay)
+  const isFile = reel.player === 'file' && Boolean(reel.mediaUrl)
+  const player = useClipPlayer(playing && !isFile, onPlay)
+  const filePlayer = useRef<FileReelPlayerHandle | null>(null)
+  const [fileState, setFileState] = useState<FilePlayerState>('running')
+  const running = isFile ? playing && fileState === 'running' : player.running
+  const togglePlayback = () => {
+    if (!playing) return onPlay()
+    if (isFile) {
+      filePlayer.current?.toggle()
+      return
+    }
+    player.toggle()
+  }
   const topic = themeLabel(reel.theme)
   const from = useRef<{ x: number; y: number; onPicture: boolean } | null>(null)
   const down = (e: PointerEvent) => {
@@ -99,7 +112,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
         aria-label={`Clip: ${summary}`}
         data-testid="reel"
       >
-        {!playing && <ReelStill videoId={reel.videoId} />}
+        {!playing && <ReelStill videoId={reel.videoId} player={reel.player} />}
         {/* One row when it fits; a long outcome beside a long town name puts the buttons on a second line, so neither is cut. */}
         <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2 pt-3 [@media(max-height:560px)]:flex-nowrap" data-testid="reel-row">
           {outcome && (
@@ -133,15 +146,27 @@ export default function ReelStage({ reel, playing, following, position = null, c
         {playing ? (
           // Where the card is too short for all of it the player gives way, down to 180 px, so no button is cut off below it.
           <div className="relative my-auto aspect-video min-h-[180px] w-full shrink bg-black" data-testid="reel-player">
-            <iframe
-              key={`${reel.id}-${player.take}`}
-              ref={player.frame}
-              title={`Video clip: ${summary}`}
-              src={clipPlayerUrl(reel)}
-              className="h-full w-full border-0"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
+            {isFile && reel.mediaUrl ? (
+              <FileReelPlayer
+                key={reel.id}
+                ref={filePlayer}
+                src={reel.mediaUrl}
+                start={reel.start}
+                end={reel.end}
+                title={`Video clip: ${summary}`}
+                onStateChange={setFileState}
+              />
+            ) : (
+              <iframe
+                key={`${reel.id}-${player.take}`}
+                ref={player.frame}
+                title={`Video clip: ${summary}`}
+                src={clipPlayerUrl(reel)}
+                className="h-full w-full border-0"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+              />
+            )}
           </div>
         ) : (
           <div className="relative grid min-h-[72px] flex-1 place-items-center">
@@ -206,9 +231,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
             <button type="button" onClick={() => onAction('previous')} disabled={!canPrevious} aria-label="Prev: the clip before" className={`${step} ${quiet}`}>
               <ArrowLeft size={18} aria-hidden="true" />Prev
             </button>
-            <button type="button" onClick={player.toggle} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
-              {player.running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
-              {player.running ? 'Pause' : 'Play'}
+            <button type="button" onClick={togglePlayback} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
+              {running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
+              {running ? 'Pause' : 'Play'}
             </button>
             <button type="button" onClick={() => setDetails(true)} aria-haspopup="dialog" className={`${step} bg-[#0f766e] hover:bg-[#115e59]`}>Details</button>
             <button type="button" onClick={() => onAction('next')} disabled={!canNext} aria-label="Next clip" className={`${step} ${quiet}`}>

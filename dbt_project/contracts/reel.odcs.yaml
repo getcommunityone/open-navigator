@@ -91,7 +91,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
-    description: 'The recording: an 11-character YouTube video id.'
+    description: 'The recording: an 11-character YouTube video id, or ''openpublica:<meeting_id>'' for a file clip.'
     required: true
     quality:
     - type: library
@@ -99,6 +99,32 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: player
+    name: player
+    logicalType: string
+    physicalType: text
+    description: '''youtube'' (YouTube embed) or ''file'' (HTML5 video for Open Publica MP4s on archive.org).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - file
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: media_url
+    name: media_url
+    logicalType: string
+    physicalType: text
+    description: Direct video file URL (meeting_openpublica.video_url) for a file clip; null for YouTube.
   - id: window_start_seconds
     name: window_start_seconds
     logicalType: number

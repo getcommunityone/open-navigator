@@ -2,6 +2,7 @@
 // `GET /api/reels` serves it, and what a swipe means.
 // Nothing is estimated: a value the record lacks stays null.
 import type { ReelClip, ReelTopic } from '../api/reels'
+import { isSafeMediaUrl } from '../components/reels/fileReelPlayer'
 import { meetingPageHref } from '../lib/meetingHref'
 import { plainTownName } from './myTowns'
 import { STATE_FIPS_TO_CODE } from './stateFips'
@@ -11,6 +12,8 @@ export const MAX_CLIP_SECONDS = 60
 /** A computer: the whole meeting is beside the clip, and the Topic map has its timeline in view. */
 export const REELS_WIDE = '(min-width: 1024px)'
 
+export type ReelPlayer = 'youtube' | 'file'
+
 export interface Reel {
   /** The clip's `reel_id`. A decision clip's is the decision's id. */
   id: string
@@ -19,6 +22,10 @@ export interface Reel {
   /** Null when the recording has no meeting page. */
   meetingId: number | null
   videoId: string
+  /** 'youtube' embed or 'file' HTML5 video (Open Publica MP4 on archive.org). */
+  player: ReelPlayer
+  /** Direct media URL for a file clip; null for YouTube. */
+  mediaUrl: string | null
   start: number
   end: number
   headline: string
@@ -47,12 +54,17 @@ export interface Reel {
 }
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
+const OP_ID = /^openpublica:.+/
 
 /** A served clip as a reel. Null when it can't be played: the API already holds both rules, this is a second check. */
 export function reelFromClip(clip: ReelClip): Reel | null {
   const start = Math.floor(clip.start_seconds)
   const end = Math.floor(clip.end_seconds)
-  if (end - start < MIN_CLIP_SECONDS || !YT_ID.test(clip.video_id)) return null
+  if (end - start < MIN_CLIP_SECONDS) return null
+  const player: ReelPlayer = clip.player === 'file' ? 'file' : 'youtube'
+  const mediaUrl = player === 'file' ? (clip.media_url ?? null) : null
+  if (player === 'youtube' && !YT_ID.test(clip.video_id)) return null
+  if (player === 'file' && (!OP_ID.test(clip.video_id) || !isSafeMediaUrl(mediaUrl))) return null
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
   // A topic clip is not a decision: whatever it came with, it has no outcome, vote, theme or sentence on what was decided.
   const decision = clip.kind === 'topic' ? null : clip
@@ -62,6 +74,8 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     kind: clip.kind,
     meetingId,
     videoId: clip.video_id,
+    player,
+    mediaUrl,
     start,
     end,
     headline: clip.headline,
@@ -79,7 +93,7 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     topics: clip.topics ?? [],
     topicMentions: clip.topic_mentions ?? null,
     matchedPhrases: clip.matched_phrases ?? [],
-    // With no meeting page, our own page for the recording; the video id was checked above, so there is one.
+    // With no meeting page, our own page for the recording (/meetings/openpublica/:id for file clips, /meetings/video/:id for YouTube).
     meetingUrl: meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start })! : `/meetings/${meetingId}?t=${start}`,
     decisionUrl: decision?.event_decision_id ? `/decisions/${encodeURIComponent(decision.event_decision_id)}` : null,
   }

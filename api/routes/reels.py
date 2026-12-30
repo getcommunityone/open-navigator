@@ -35,6 +35,7 @@ router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
 ReelKind = Literal["decision", "topic"]
+ReelPlayer = Literal["youtube", "file"]
 REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
 KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision and topic.")]
 
@@ -46,9 +47,12 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
     "tract": "tract_geoid",
 }
 
-# ``clip_start_seconds`` came with #5591. Read through the row's JSON it is null, not an error, where the table was built before.
+# ``clip_start_seconds`` (#5591) and ``player`` / ``media_url`` (#5702) are read through the row's JSON so older
+# pre-rebuild tables still default cleanly instead of erroring.
 _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds,
     c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
+    coalesce(to_jsonb(c) ->> 'player', 'youtube') AS player,
+    to_jsonb(c) ->> 'media_url' AS media_url,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
@@ -193,6 +197,10 @@ class ReelClip(WithDecisionSentence):
     #: Null when the recording has no meeting page.
     event_meeting_id: int | None
     video_id: str
+    #: ``youtube`` (YouTube embed) or ``file`` (HTML5 video for Open Publica MP4s on archive.org).
+    player: ReelPlayer = "youtube"
+    #: Direct video file URL (``meeting_openpublica.video_url``) for ``file`` clips; null for YouTube.
+    media_url: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
     #: Where the page stops playing: at most 60 seconds after ``start_seconds``.
@@ -257,12 +265,15 @@ def parse_kinds(kinds: str) -> list[ReelKind]:
 
 
 def _clip(r) -> ReelClip:
+    player: ReelPlayer = "file" if r.get("player") == "file" else "youtube"
     return ReelClip(
         reel_id=r["reel_id"],
         kind=r["kind"],
         event_decision_id=r["event_decision_id"],
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
+        player=player,
+        media_url=r.get("media_url") if player == "file" else None,
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         headline=r["headline"],

@@ -25,7 +25,7 @@ import { useMeetingMap } from './useMeetingMap'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 const served: ReelClip = {
-  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk',
+  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk', player: 'youtube', media_url: null,
   start_seconds: 600, end_seconds: 660, headline: 'Data center', jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02',
   topics: [{ slug: 'data-center', name: 'Data center' }], topic_mentions: 6, matched_phrases: ['data center'],
@@ -94,6 +94,21 @@ describe('the card', () => {
     const html = wrap(stage(topicReel({ event_meeting_id: 5 })))
     expect(html).toMatch(/<h2[^>]*><a[^>]*href="\/meetings\/5\?t=600"/)
     expect(html).toContain('reel-map-buttons')
+  })
+  it('plays an Open Publica file clip with HTML5 video, links to /meetings/openpublica/:id, and skips YouTube thumbnails (#5702)', () => {
+    const op = topicReel({
+      reel_id: 'topic-op-9',
+      video_id: 'openpublica:9',
+      player: 'file',
+      media_url: 'https://archive.org/download/op-9/meeting.mp4',
+    })
+    const idleHtml = wrap(stage(op, { playing: false }))
+    expect(idleHtml).toMatch(/<h2[^>]*><a[^>]*href="\/meetings\/openpublica\/9"/)
+    expect(idleHtml).not.toContain('i.ytimg.com')
+    const playingHtml = wrap(stage(op, { playing: true }))
+    expect(playingHtml).toContain('<video')
+    expect(playingHtml).toContain('https://archive.org/download/op-9/meeting.mp4#t=600,660')
+    expect(playingHtml).not.toContain('<iframe')
   })
   it('plays its topic from a small button that doesn’t repeat the headline, unless those clips are playing', () => {
     const played = vi.fn()
