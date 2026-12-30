@@ -60,7 +60,7 @@ export function followQuery({ target_type, target_id }: ReelSource, offset = 0) 
         return await fetchReels({ ...filter, limit: PAGE, offset })
       } catch (error) {
         // A followed topic the API doesn't know has no clips; that is not a failed load.
-        if (target_type === 'topic' && (error as { response?: { status?: number } }).response?.status === 404) return { items: [], total: 0, limit: PAGE, offset }
+        if (target_type === 'topic' && (error as { response?: { status?: number } }).response?.status === 404) return { items: [], total: 0, kinds: [], limit: PAGE, offset }
         throw error
       }
     },

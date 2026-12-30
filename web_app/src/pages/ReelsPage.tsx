@@ -57,7 +57,7 @@ function readSkipped(): string[] {
 /** The button that opens the search: the magnifier beside the tabs, or "Search" on the bar. */
 const SEARCH_BUTTON = 'reels-search-button'
 /** The button on the bar that opens where another choice is made. A meeting is chosen in its own map, on the card. */
-const CHANGE: Partial<Record<ReelChoice['kind'], string>> = { theme: 'Topics', place: 'Map', state: 'Map', q: 'Search' }
+const CHANGE: Partial<Record<ReelChoice['kind'], string>> = { theme: 'Topics', topic: 'Search', place: 'Map', state: 'Map', q: 'Search' }
 
 /** What a step in the browser's history carries: the search is open, and the list a choice was made from. */
 interface ReelsState {
@@ -185,6 +185,8 @@ export default function ReelsPage() {
   }, [followingTab])
 
   const label = choice && choiceLabel(choice, reels[0])
+  // Words and a topic are chosen in the search; the others in the Topic map.
+  const bySearch = choice?.kind === 'q' || choice?.kind === 'topic'
   useDocumentTitle(label?.name ? `Reels: ${label.name}` : 'Reels')
 
   const qc = useQueryClient()
@@ -391,9 +393,9 @@ export default function ReelsPage() {
                 <ReelFilterBar
                   {...label}
                   total={total}
-                  change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
-                  changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
-                  onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
+                  change={bySearch || near ? CHANGE[choice.kind] : null}
+                  changeId={bySearch ? SEARCH_BUTTON : undefined}
+                  onChange={() => (bySearch ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
                   onClear={clear}
                 />
               ) : (
@@ -440,7 +442,7 @@ export default function ReelsPage() {
               )}
               <div className={prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'}>
                 {reel ? (
-                  <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onMoment={playMoment} />
+                  <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} />
                 ) : ended ? (
                   <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
                 ) : (

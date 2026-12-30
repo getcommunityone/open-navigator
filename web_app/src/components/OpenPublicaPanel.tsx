@@ -13,6 +13,8 @@ import OpenPublicaTranscript from './OpenPublicaTranscript'
  *
  * `showSummary={false}` (our meeting page, #3090): the page's own Summary section already shows the one summary (Open
  * Publica's only when we hold none), so the panel keeps just the links, the transcript and the attribution.
+ *
+ * It sits under the video (`MeetingPlayer.underVideo`, #5713), so its transcript scrolls in a list of its own.
  */
 export default function OpenPublicaPanel({
   videoId,
@@ -33,7 +35,7 @@ export default function OpenPublicaPanel({
   if (!data) return null
 
   return (
-    <section className="mb-6 rounded-lg border border-teal-200 bg-white p-5">
+    <section className="rounded-lg border border-teal-200 bg-white p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold text-gray-900">Also from Open Publica</h2>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -73,7 +75,9 @@ export default function OpenPublicaPanel({
       {data.transcript_available && (
         <div className="mt-4">
           {showTranscript ? (
-            <OpenPublicaTranscript meetingId={data.meeting_id} videoId={data.video_id} />
+            <div role="region" aria-label="Open Publica’s transcript" tabIndex={0} className="max-h-[45dvh] overflow-y-auto pr-3 lg:max-h-80">
+              <OpenPublicaTranscript meetingId={data.meeting_id} videoId={data.video_id} />
+            </div>
           ) : (
             <button
               type="button"

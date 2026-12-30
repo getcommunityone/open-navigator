@@ -27,17 +27,19 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (over: Partial<ReelClip> = {}): ReelClip => ({
-  event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
+  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
   jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: '2026-01-02', ...over,
 })
 const COUNT = { theme: 411, place: 399, state: 505, meeting: 9 }
 const overview: ReelsOverview = {
+  kinds: ['decision', 'topic'],
+  topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }],
   total: 2325,
   themes: [{ theme: 'Zoning and Land Use', moments: COUNT.theme }],
   towns: [
-    { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.place, meetings: 9, latest_meeting_id: 5, latest_date: '2026-01-02' },
-    { jurisdiction_name: 'Otherville', jurisdiction_id: 'otherville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.state - COUNT.place, meetings: 4, latest_meeting_id: 6, latest_date: '2026-01-01' },
-    { jurisdiction_name: 'Farville', jurisdiction_id: 'farville_1', state_code: 'GA', state: 'Georgia', moments: 7, meetings: 1, latest_meeting_id: 7, latest_date: '2025-01-01' },
+    { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.place, meetings: 9, latest_meeting_id: 5, latest_video_id: 'abcdefghijk', latest_date: '2026-01-02' },
+    { jurisdiction_name: 'Otherville', jurisdiction_id: 'otherville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.state - COUNT.place, meetings: 4, latest_meeting_id: 6, latest_video_id: 'abcdefghijk', latest_date: '2026-01-01' },
+    { jurisdiction_name: 'Farville', jurisdiction_id: 'farville_1', state_code: 'GA', state: 'Georgia', moments: 7, meetings: 1, latest_meeting_id: 7, latest_video_id: 'abcdefghijk', latest_date: '2025-01-01' },
   ],
 }
 const meeting: MeetingMap = {
@@ -55,7 +57,7 @@ const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
     </QueryClientProvider>,
   )
 async function page(url: string, items: ReelClip[], total: number) {
-  vi.mocked(fetchReels).mockResolvedValue({ items, total, limit: 12, offset: 0 })
+  vi.mocked(fetchReels).mockResolvedValue({ items, total, kinds: [], limit: 12, offset: 0 })
   const qc = new QueryClient()
   await qc.prefetchInfiniteQuery(choiceFeed(readChoice(new URL(url, 'http://t').searchParams)))
   return wrap(qc, url, <ReelsPage />)
@@ -86,6 +88,15 @@ describe('the bar in the tabs’ place', () => {
     expect(html).not.toContain('>National<')
     expect(html).not.toContain('aria-label="Search reels"')
   })
+  it('names a topic by its clips, with the search as where to choose another (#5698)', async () => {
+    const topics = [{ slug: 'data-center', name: 'Data center' }]
+    const html = await page('/reels?topic=data-center', [clip({ kind: 'topic', reel_id: 'topic-1', event_decision_id: null, headline: 'Data center', topics })], 6)
+    expect(fetchReels).toHaveBeenCalledWith({ topic: 'data-center', limit: 12, offset: 0 })
+    expect(words(html)).toContain('Data center, 6 clips')
+    expect(html).toMatch(/<button[^>]*id="reels-search-button"[^>]*>Search<\/button>/)
+    // Its topic's clips are the ones playing, so the card doesn't offer them again.
+    expect(html).not.toContain('More clips on this topic')
+  })
   it('with nothing chosen: the two tabs, and the search at their right', async () => {
     const html = await page('/reels', [clip()], 2325)
     const nav = html.slice(html.indexOf('aria-label="Which clips"'), html.indexOf('</nav>'))
@@ -98,7 +109,7 @@ describe('the bar in the tabs’ place', () => {
     expect(html).not.toContain('reel-filter-bar')
   })
   it('takes the place of the clips near the reader’s block, and hands the block on to come back to (#5580)', async () => {
-    vi.mocked(fetchReels).mockResolvedValue({ items: [clip()], total: 411, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValue({ items: [clip()], total: 411, kinds: [], limit: 12, offset: 0 })
     const qc = new QueryClient()
     await qc.prefetchInfiniteQuery(choiceFeed({ kind: 'theme', value: 'Parks' }))
     const at = { pathname: '/reels', search: '?theme=Parks', state: { from: '/reels', nearBlock: { block: '011250101001002' } } }
@@ -178,7 +189,7 @@ describe('All towns, by state', () => {
 
 describe('Search reels', () => {
   async function search(start: string, items: ReelClip[], total = items.length) {
-    vi.mocked(fetchReels).mockResolvedValue({ items, total, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValue({ items, total, kinds: [], limit: 12, offset: 0 })
     const qc = new QueryClient()
     await qc.prefetchInfiniteQuery(choiceFeed(start ? { kind: 'q', value: start } : null))
     return wrap(qc, '/reels', <ReelSearch start={start} currentId="" onPlay={() => {}} onClose={() => {}} />)

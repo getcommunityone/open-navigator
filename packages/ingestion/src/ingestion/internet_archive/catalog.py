@@ -192,13 +192,18 @@ def youtube_id_from_identifier(identifier: str | None) -> str | None:
 
 
 def build_query(
-    collection: str, since: date | None, mediatype: str | None = "movies"
+    collection: str,
+    since: date | None,
+    mediatype: str | None = "movies",
+    added_since: date | None = None,
 ) -> str:
     q = f"collection:{collection}"
     if mediatype:
         q += f" AND mediatype:{mediatype}"
     if since:
         q += f" AND date:[{since.isoformat()} TO 9999-12-31]"
+    if added_since:
+        q += f" AND publicdate:[{added_since.isoformat()} TO 9999-12-31]"
     return q
 
 
@@ -434,7 +439,8 @@ def run(
 ) -> int:
     since = date.fromisoformat(args.since) if args.since else None
     mediatype = args.mediatype or None
-    query = build_query(args.collection, since, mediatype)
+    added_since = date.fromisoformat(args.added_since) if args.added_since else None
+    query = build_query(args.collection, since, mediatype, added_since)
     resume_path = (
         Path(args.resume_file)
         if args.resume_file
@@ -548,6 +554,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--collection", default="community_media")
     p.add_argument(
         "--since", help="Only items dated on or after this day (YYYY-MM-DD)."
+    )
+    p.add_argument(
+        "--added-since",
+        help="Only items put on archive.org on or after this day (YYYY-MM-DD); the nightly run uses it.",
     )
     p.add_argument(
         "--mediatype",

@@ -77,6 +77,17 @@ def test_named_list_no_plus_and_in_build_order():
     )  # the town page's week so far (#4600)
 
 
+def test_the_clips_of_reels_come_after_what_they_read():
+    """A recording with no row in meeting_body_type makes no clip, so its view and the lists come first (#5698)."""
+    order = tn.NIGHTLY_MODELS.index
+    assert order("stg_jev__meeting_body") < order("meeting_body_type") < order("int_reel_topic_clip")
+    assert order("topic_transcript_link") < order("int_topic_busiest_minute") < order("int_reel_topic_clip")
+    for read in ("int_school_board_recording", "int_not_a_meeting_recording", "int_meeting_copy__youtube", "meeting_video_jurisdiction"):
+        assert order(read) < order("int_reel_topic_clip")
+    assert order("int_reel_topic_clip") < order("reel") < order("reel_topic")
+    assert "assert_school_board_recording_held_out_of_data_center" in tn.TOPICS_EXCLUDED_TESTS
+
+
 def test_topic_and_recorded_meeting_counts_are_rebuilt_after_what_they_read():
     """Nothing refreshed these, so the maps showed 7,685 data center meetings when the record held 9,590 (#5103)."""
     order = tn.NIGHTLY_MODELS.index
@@ -106,6 +117,7 @@ def test_topics_step_leaves_out_only_checks_against_tables_it_does_not_rebuild()
     not_rebuilt = {
         "assert_trending_meeting_base_matches_recorded_year": "int_trending_term__meeting",
         "assert_topic_meeting_lean_within_topic_meeting_year": "topic_meeting_lean",
+        "assert_school_board_recording_held_out_of_data_center": "trending_term_evidence",
     }
     assert set(excluded) == set(not_rebuilt)
     tests = Path(tn.__file__).resolve().parents[4] / "dbt_project" / "tests"

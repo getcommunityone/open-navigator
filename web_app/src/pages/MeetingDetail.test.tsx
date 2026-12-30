@@ -10,19 +10,19 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: f
 // The player draws whatever the page puts under the video, so the test can see where the summary lands.
 vi.mock('../components/MeetingPlayer', () => ({
   default: ({
-    belowVideo,
+    summary,
     transcriptKind,
     meetingId,
     link,
   }: {
-    belowVideo?: ReactNode
+    summary?: ReactNode
     transcriptKind?: string
     meetingId?: number
     link?: { hash: string }
   }) => (
     <div data-testid="player" data-transcript-kind={transcriptKind} data-meeting-id={meetingId} data-link={link?.hash}>
       <div data-testid="video" />
-      {belowVideo}
+      {summary}
     </div>
   ),
 }))

@@ -39,6 +39,22 @@ describe('the choice in the address (#5589)', () => {
   })
 })
 
+describe('a topic as the choice (#5698)', () => {
+  it('reads ?topic= and asks the API for that topic, and leaves ?theme= as it was', () => {
+    expect(choiceQuery(read('topic=data-center')!)).toEqual({ topic: 'data-center' })
+    expect(read('theme=Parks')).toEqual({ kind: 'theme', value: 'Parks' })
+  })
+  it('takes lower-case letters, digits and hyphens, at most 120 of them', () => {
+    expect(read(`topic=${'a'.repeat(120)}`)).not.toBeNull()
+    for (const bad of ['topic=', 'topic=Data', 'topic=data+center', 'topic=a_b', `topic=${'a'.repeat(121)}`]) expect(read(bad)).toBeNull()
+  })
+  it('is named by its clips’ own topics, never by the slug', () => {
+    const first = { place: 'Testville, AL', date: null, topics: [{ slug: 'housing', name: 'Housing' }, { slug: 'data-center', name: 'Data center' }] }
+    expect(choiceLabel(read('topic=data-center')!, first)).toEqual({ kind: 'Topic', name: 'Data center' })
+    expect(choiceLabel(read('topic=data-center')!, undefined)).toEqual({ kind: 'Topic', name: null })
+  })
+})
+
 describe('the reader’s place in a list', () => {
   const list = ['a', 'b', 'c'].map((id) => ({ id }))
   it('is the clip they were on, wherever it now stands', () => {

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, EyeOff, Share2, X } from 'lucide-react'
 import { formatTimestamp } from '../../lib/timestamp'
 import { outcomeLabel } from '../../utils/decisionOutcome'
-import { CLIP_DATE, voteTally, type Reel } from '../../utils/reels'
+import { CLIP_DATE, topicSaid, voteTally, type Reel } from '../../utils/reels'
 import { formatDateOnly } from '../../lib/dates'
 import { townPath } from '../../utils/townPaths'
 import NeutralLineNote from '../NeutralLineNote'
@@ -26,13 +26,14 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
   const [copied, setCopied] = useState(false)
   const { panel } = useSheet(onClose)
   const share = () => {
-    const url = new URL(reel.decisionUrl, window.location.origin).toString()
+    const url = new URL(reel.decisionUrl ?? reel.meetingUrl, window.location.origin).toString()
     // A closed share sheet or a refused clipboard shares nothing, and nothing is claimed.
     if (navigator.share) void navigator.share({ title: reel.headline, url }).catch(() => {})
     else void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => {})
   }
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
+  const said = reel.kind === 'topic' ? topicSaid(reel) : null
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose}>
       <div
@@ -52,18 +53,22 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
           </button>
         </div>
         <h2 id={titleId} className="mt-1 font-display text-2xl font-bold leading-tight">{reel.headline}</h2>
-        <p className="mt-1 text-sm text-stone-600">Summary of what the meeting decided. Check it against the recording.</p>
+        <p className="mt-1 text-sm text-stone-600">
+          {reel.kind === 'topic'
+            ? 'This is the minute of the recording where the topic comes up most, found by matching words in the captions.'
+            : 'Summary of what the meeting decided. Check it against the recording.'}
+        </p>
         {reel.summary && <p className="mt-2 text-[17px] leading-snug" data-testid="reel-summary">{reel.summary}</p>}
-        {(reel.bodyName || outcome) && (
+        {(reel.bodyName || outcome || said) && (
           <p className="mt-3 text-[15px]">
-            {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}
+            {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' '), said].filter(Boolean).join(' · ')}
           </p>
         )}
         <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start} seconds, from {formatTimestamp(reel.start)} in the recording.</p>
         <SaidInClip reel={reel} />
         <nav aria-label="More about this clip" className="mt-4 border-b border-stone-200">
           <Link to={reel.meetingUrl} className={row}>Full meeting, from this moment <ChevronRight size={18} aria-hidden="true" /></Link>
-          <Link to={reel.decisionUrl} className={row}>The decision and its sources <ChevronRight size={18} aria-hidden="true" /></Link>
+          {reel.decisionUrl && <Link to={reel.decisionUrl} className={row}>The decision and its sources <ChevronRight size={18} aria-hidden="true" /></Link>}
           {reel.jurisdictionId && reel.townName && (
             <Link to={townPath(reel.jurisdictionId)} className={row}>More from {reel.townName} <ChevronRight size={18} aria-hidden="true" /></Link>
           )}
@@ -73,7 +78,7 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
           <button type="button" className={action} onClick={onSkip}><EyeOff size={18} aria-hidden="true" />Not for me</button>
         </div>
         <p role="status" className="text-center text-sm font-semibold text-teal-800">{copied && <span className="mt-2 block">Link copied</span>}</p>
-        {onMoment && <FromThisMeeting reel={reel} onPlay={onMoment} />}
+        {onMoment && reel.meetingId !== null && <FromThisMeeting reel={reel} onPlay={onMoment} />}
         <NeutralLineNote className="mt-4 text-xs leading-snug text-stone-600" />
       </div>
     </div>

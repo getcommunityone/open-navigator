@@ -3,8 +3,9 @@
 // town has "Clips from everywhere" at the top: their one way to that list (#5637).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
+import { fetchReelsOverview } from '../../api/reelMap'
 import { choiceKey, clipCount, SEARCH_MAX, SEARCH_MIN, type ReelChoice } from '../../utils/reelChoice'
 import { reelFromClip, type Reel } from '../../utils/reels'
 import LoadError from '../loading/LoadError'
@@ -43,6 +44,24 @@ function Everywhere({ onPress }: { onPress: () => void }) {
   )
 }
 
+/** Topics with their clip counts, to play one (#5698): all of them with nothing typed, else those whose name has the words. */
+function Topics({ words, onPress }: { words: string; onPress: (slug: string) => void }) {
+  const { data } = useQuery({ queryKey: ['reels', 'overview'], queryFn: fetchReelsOverview, staleTime: 10 * 60_000, retry: 1 })
+  const found = (data?.topics ?? []).filter((t) => t.name.toLowerCase().includes(words.toLowerCase()))
+  if (found.length === 0) return null
+  return (
+    <ul aria-label="Topics" className="m-0 mb-2 flex list-none gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin]">
+      {found.map((t) => (
+        <li key={t.slug} className="shrink-0">
+          <button type="button" onClick={() => onPress(t.slug)} data-testid="reels-topic" className="min-h-[44px] whitespace-nowrap rounded-full bg-[#1d2b29] px-4 text-[15px] font-bold text-teal-200 hover:bg-[#29403c]">
+            {t.name} <span className="font-semibold text-stone-200">{clipCount(t.moments)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** What was found for one choice, or with none the main feed. `counted`: the main feed's number is already on the panel. */
 function Results({ choice, currentId, onPlay, counted = false }: { choice: ReelChoice | null; currentId: string; onPlay: (choice: ReelChoice | null, at?: number, reel?: Reel) => void; counted?: boolean }) {
   const q = useInfiniteQuery(choiceFeed(choice))
@@ -62,7 +81,7 @@ function Results({ choice, currentId, onPlay, counted = false }: { choice: ReelC
       )}
       <ul aria-label="Clips found" className="m-0 flex list-none flex-col gap-2 p-0">
         {clips.map((c, i) => (
-          <MomentRow key={c.event_decision_id} clip={c} currentId={currentId} onPlay={(reel) => onPlay(choice, i, reel)} search={choice?.value} note={null} showPlace still />
+          <MomentRow key={c.reel_id} clip={c} currentId={currentId} onPlay={(reel) => onPlay(choice, i, reel)} search={choice?.value} note={null} showPlace still />
         ))}
       </ul>
       {q.isFetchNextPageError && <p role="status" className="mt-3 text-sm text-stone-200">The next clips could not be loaded. Please try again.</p>}
@@ -131,6 +150,7 @@ export default function ReelSearch({ start = '', currentId, onPlay, onClose, eve
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-1" tabIndex={-1}>
         {everywhere && <Everywhere onPress={() => onPlay(null)} />}
+        <Topics words={typed.trim()} onPress={(slug) => onPlay({ kind: 'topic', value: slug })} />
         <Results key={choice ? choiceKey(choice) : 'all'} choice={choice} currentId={currentId} onPlay={onPlay} counted={everywhere} />
       </div>
     </section>
