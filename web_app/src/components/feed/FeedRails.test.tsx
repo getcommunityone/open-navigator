@@ -18,7 +18,7 @@ import type { MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
 import type { ReaderFollows } from './useReaderFollows'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
-import { FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
+import { FollowCard, FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 
 const nobody: ReaderFollows = { signedIn: false, follows: [], pending: false, failed: false }
 const testville: MyTown = { stateCode: 'AL', name: 'Testville', county: false, id: 'testville_0100001', label: 'Testville, AL', active: true }
@@ -119,5 +119,20 @@ describe('topics on home', () => {
     expect(html).toContain('data-follow="topic:housing"')
     expect(html).not.toContain('You’ll be asked to sign in.')
     expect(draw(<SuggestedTopics live={live} reader={nobody} />)).toContain('You’ll be asked to sign in.')
+  })
+})
+
+describe('one card for what a reader follows (#5628)', () => {
+  it('holds the town and the topics to follow, and only one box is drawn', () => {
+    const live = [{ id: 'housing', title: 'Housing' }] as unknown as LiveStory[]
+    const html = draw(
+      <FollowCard>
+        <MyTownsCard towns={[testville]} reader={nobody} />
+        <FollowedTopics reader={nobody} titles={new Map()} />
+        <SuggestedTopics live={live} reader={nobody} />
+      </FollowCard>,
+    )
+    expect(html.indexOf('>My Town</h2>')).toBeLessThan(html.indexOf('Suggested topics to follow'))
+    expect(html.split('rounded-2xl').length - 1).toBe(1)
   })
 })

@@ -61,9 +61,15 @@ vi.mock('./LocationPickerDialog', () => ({
 
 /* --------------------------------------------------------------- helpers */
 
+/** A client that has read the reader's follows: none. */
+const read = () => {
+  const qc = new QueryClient()
+  qc.setQueryData(['follows', 'list', 'all'], [])
+  return qc
+}
 const render = (path = '/') =>
   renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={read()}>
       <MemoryRouter initialEntries={[path]}>
         <SiteHeaderLazy />
       </MemoryRouter>
@@ -137,7 +143,8 @@ describe('the menu (#5385)', () => {
     const header = /<header[\s\S]*?<\/header>/.exec(html)![0]
     expect(header).toContain('class="sh-search"')
     expect(header).toContain('class="phone-nav"')
-    expect(header).toContain('data-testid="header-change-location"')
+    // The mockups' header (owner, 2026-12-29, #5628): the four tabs and the account, nothing else beside the search.
+    for (const gone of ['header-change-location', 'header-saved-link', 'header-donate-link', 'header-mission-link', 'Donate']) expect(header).not.toContain(gone)
     // The nonprofit line is not in the header, which stays on screen: Home draws it under the header (#5516).
     expect(header).not.toContain('nonpartisan navigator')
   })
@@ -151,96 +158,32 @@ describe('the menu (#5385)', () => {
       expect(html.slice(html.indexOf('</style>') + '</style>'.length)).toMatch(/^<div class="sh-top[ "]/)
     }
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
-    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 20px 0')
+    expect(/\.site-header \.sh-top \{([^}]*)\}/.exec(css)![1]).toContain('padding: 10px 24px 0')
   })
 
-  it('Saved is one tap away in the header, signed out too, and opens the saved list in the same tab (#5500)', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
-    const { SAVED_PATH } = await import('../lib/savedDecisions')
-    for (const path of ['/', '/maps', '/meetings/123']) {
-      const header = /<header[\s\S]*?<\/header>/.exec(render(path))![0]
-      const link = /<a [^>]*data-testid="header-saved-link"[^>]*>[\s\S]*?<\/a>/.exec(header)![0]
-      expect(link).toContain(`href="${SAVED_PATH.replace('&', '&amp;')}"`)
-      expect(link).not.toContain('target="_blank"')
-      // The word shown is inside the name a screen reader and voice control use (WCAG 2.5.3).
-      expect(link).toContain('aria-label="Saved decisions"')
-      expect(link).toContain('<span class="sh-saved-label">Saved</span>')
-      // Beside the account button, and before it.
-      const actions = /<div class="sh-actions">[\s\S]*$/.exec(header)![0]
-      expect(actions.indexOf('header-saved-link')).toBeGreaterThan(-1)
-      expect(actions.indexOf('header-saved-link')).toBeLessThan(actions.indexOf('aria-label="Sign in / Register"'))
-    }
-    expect(SAVED_PATH).toBe('/settings?section=saved')
-  })
-
-  it('on a phone Saved is the bookmark alone, a 44 px target', async () => {
+  it('on a phone the account button is a 44 px target with room above it (#5516)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
     const block = (query: string) => /^[^{]*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/.exec(css.slice(css.lastIndexOf(query)))![1]
     const phone = block('@media (max-width: 639px)')
-    expect(phone).toContain('.site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }')
-    expect(phone).toContain('.site-header .sh-saved-label { display: none; }')
-    // Little padding under the 44 px buttons, room above them, and the account button matches.
     expect(phone).toContain('.site-header .sh-top-home { padding-top: 8px; padding-bottom: 8px; }')
     expect(phone).toContain('.site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }')
   })
 
-  it('beside a search box Saved shows only from 1024 px, so the box keeps its width; Home always has it', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
-    const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
-    // The one rule that hides the link: pages with a header search box (every page but Home), below 1024 px.
-    const hides = [...css.matchAll(/([^{}]*\.sh-saved[^{}]*)\{[^}]*display:\s*none/g)].map((m) => m[1].trim())
-    expect(hides).toEqual([
-      '.site-header .sh-saved-label',
-      '.site-header .sh-top:not(.sh-top-home) .sh-saved',
-      // Only the word: the bookmark and its count stay (#5564).
-      '.site-header .sh-top:not(.sh-top-home) :is(.sh-saved-label, .sh-account-label)',
-    ])
-    const at = css.lastIndexOf('.site-header .sh-top:not(.sh-top-home) .sh-saved { display: none; }')
-    expect(css.slice(0, at).trimEnd().endsWith('@media (max-width: 1023px) {')).toBe(true)
-    // Home's row is the one without a search box.
-    expect(/<div class="sh-top sh-top-home">/.test(render('/'))).toBe(true)
-    expect(render('/maps')).toContain('<div class="sh-top">')
-    expect(render('/maps')).not.toContain('<div class="sh-top sh-top-home">')
-  })
-
-  it('a narrow signed-in phone gives up the site\'s name for the bell, Saved and the profile button', async () => {
+  it('a narrow signed-in phone gives up the site\'s name for the bell and the profile button', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const css = /<style>([\s\S]*?)<\/style>/.exec(render('/'))![1]
     expect(css).toMatch(/@media \(max-width: 399px\) \{\s*\.site-header \.sh-top-home:has\(\.sh-bell\) \.sh-brand-text \{ display: none; \}\s*\}/)
   })
 
-  it('Saved is marked as the current page on the saved list, and only there', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
-    const link = (path: string) => /<a [^>]*data-testid="header-saved-link"[^>]*>/.exec(render(path))![0]
-    expect(link('/settings?section=saved')).toContain('aria-current="page"')
-    expect(link('/settings')).not.toContain('aria-current')
-    expect(link('/')).not.toContain('aria-current')
-  })
-
-  it('the account menu keeps its Saved decisions item', async () => {
+  it('the account menu, signed in or out, has the town, the saved decisions with their count, and Mission; not Donate (#5628)', async () => {
     const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
-    expect(src).toContain('navigate(SAVED_PATH) }}>Saved decisions</button>')
-  })
-
-  it('Saved says how many are kept, on screen and in its name; none shows no number (#5564)', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
-    const link = () => /<a [^>]*data-testid="header-saved-link"[^>]*>[\s\S]*?<\/a>/.exec(render('/'))![0]
-    expect(link()).not.toContain('header-saved-count')
-    expect(link()).toContain('aria-label="Saved decisions"')
-    kept.count = 2
-    try {
-      expect(link()).toContain('aria-label="Saved decisions, 2"')
-      expect(link()).toMatch(/data-testid="header-saved-count" aria-hidden="true">2<\/span>/)
-    } finally {
-      kept.count = 0
-    }
+    expect(src).toContain("{ownTown(readerPlace) ? `Change town (${townLabel(readerPlace)})` : 'Choose your town'}")
+    expect(src).toMatch(/navigate\(SAVED_PATH\) \}\}>\s*Saved decisions\{savedCount > 0 \? ` \(\$\{savedCount\}\)` : ''\}/)
+    expect(src).toContain("navigate('/about') }}>Mission</button>")
+    expect(src).not.toContain('Donate')
   })
 
   it('Sign in is quiet words with a 44 px target, not a dark button (#5564)', async () => {
@@ -252,23 +195,6 @@ describe('the menu (#5385)', () => {
     expect(rule).toContain('background: transparent')
     expect(rule).toContain('min-height: 44px')
     expect(html).not.toContain('sh-btn-solid')
-  })
-
-  it('Donate is in the header for everyone: our own form where we may ask, PayPal elsewhere (#5564, #5572)', async () => {
-    const mod = await import('./SiteHeader')
-    SiteHeaderLazy = mod.default
-    const { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } = await import('./actions/DollarAsk')
-    const link = () => /<a [^>]*data-testid="header-donate-link"[^>]*>/.exec(render('/'))?.[0]
-    expect(link()).toContain(`href="${PAYPAL_DONATE_URL}"`)
-    try {
-      saved.location = { state: 'GA', city: 'Exampleton' }
-      expect(link()).toContain(`href="${PAYPAL_DONATE_URL}"`)
-      saved.location = { state: 'AL', city: 'Exampleton' }
-      expect(link()).toContain(`href="${ZEFFY_FORM_URL}"`)
-      expect(link()).toContain('rel="noopener noreferrer"')
-    } finally {
-      saved.location = null
-    }
   })
 
   it('home has no header topic row: there is no map for a chip to switch', async () => {

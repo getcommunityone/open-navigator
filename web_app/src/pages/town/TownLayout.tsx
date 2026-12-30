@@ -6,7 +6,6 @@ import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import MakeMyTown from '../../components/place/MakeMyTown'
-import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
@@ -32,7 +31,7 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { sameTabPath, townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -241,8 +240,7 @@ export default function TownLayout() {
   const placeholderTitle = townPlaceholderTitle(jurisdictionId)
   return (
     <div className="min-h-screen page-bg">
-      <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
-        <MyTownsRow hrefOf={(town) => sameTabPath(pathname, town)} />
+      <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-4 sm:px-6">
         {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />

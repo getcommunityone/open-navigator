@@ -1,5 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
-import { Bookmark, MapPin, ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -12,8 +12,6 @@ import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
 import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
-import { useMyTowns } from '../hooks/useMyTowns'
-import { useGiveHref } from '../hooks/useGiveHref'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_ENTRY } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
@@ -35,7 +33,8 @@ import { storyHref } from '../utils/storyPath'
 import { jumpToSection, searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 import { PLAIN_NAMES } from '../utils/plainNames'
-import { myTownsLabel, ownTown } from '../utils/myTowns'
+import { ownTown } from '../utils/myTowns'
+import { useReaderPlace } from '../hooks/useMyTowns'
 
 /** Below this width the search and account buttons are compact. */
 const PHONE_BREAKPOINT = 640
@@ -79,14 +78,13 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-/* The parts are written in the order of the one row (#5532): name, tabs, search, town, account. From 1360 px they are that
-   row, as in the prototypes; narrower, the search box needs the width, so the tabs and the town have a row of their
-   own. On a phone the tabs are the bar at the bottom of the screen (PhoneNav.css). */
-.site-header .sh-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'brand search search actions' 'nav nav place place'; align-items: center; column-gap: 16px; row-gap: 5px; max-width: 1280px; margin: 0 auto; padding: 10px 20px 0; position: relative; z-index: 46; background: #fff; }
+/* The parts are written in the order of the one row (#5532): name, tabs, search, account. From 1080 px they are that row,
+   as in the prototypes; narrower, the search box needs the width, so the tabs have a row of their own. On a phone the
+   tabs are the bar at the bottom of the screen (PhoneNav.css). Its width is the page's and the footer's (#5628). */
+.site-header .sh-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand search actions' 'nav nav nav'; align-items: center; column-gap: 16px; row-gap: 5px; max-width: 1240px; margin: 0 auto; padding: 10px 24px 0; position: relative; z-index: 46; background: #fff; }
 .site-header .sh-brand { grid-area: brand; }
 .site-header .phone-nav { grid-area: nav; }
 .site-header .sh-search, .site-header .sh-search-gap { grid-area: search; }
-.site-header .sh-place-change { grid-area: place; justify-self: end; }
 .site-header .sh-actions { grid-area: actions; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -94,14 +92,7 @@ const HEADER_CSS = `
 /* Quiet words, as in the mockups (#5564): the search and the town come first. */
 .site-header .sh-account-login { gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: ${INK}; }
 .site-header .sh-account-login:hover, .site-header .sh-account-login[aria-expanded="true"] { background: ${TEAL_TINT}; }
-/* Donate (#5564): useGiveHref picks the form (#5572). */
-.site-header .sh-donate { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 10px; border-radius: 10px; color: ${TEAL_DARK}; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.site-header .sh-donate:hover { background: ${TEAL_TINT}; text-decoration: underline; text-underline-offset: 4px; }
 .site-header .sh-account-icon { display: none; }
-/* Saved (#5500): the reader's saved decisions, one tap away, beside the account button. */
-.site-header .sh-saved { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 40px; padding: 0 12px; border: 1.5px solid #a8a29e; border-radius: 10px; background: #fff; color: ${INK}; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.site-header .sh-saved-count { min-width: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: ${TEAL_DARK}; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
-.site-header .sh-saved:hover, .site-header .sh-saved[aria-current="page"] { border-color: ${TEAL_DARK}; background: ${TEAL_TINT}; }
 .site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
 .site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -110,7 +101,7 @@ const HEADER_CSS = `
 .site-header .sh-bell { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; color: #44403c; }
 .site-header .sh-bell:hover { background: ${TEAL_TINT}; }
 .site-header .sh-bell-count { position: absolute; top: 3px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #b91c1c; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-.site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
+.site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1240px; margin: 0 auto; padding: 8px 24px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
 .site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
@@ -158,24 +149,12 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-search { position: static; }
   .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }
 }
-/* The location button: beside the tabs on desktop, its own slim row on a phone (Home's header has none there, #5532). */
-.site-header .sh-place-change { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 36px; margin: 0 0 4px; padding: 0 14px; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.site-header .sh-place-change:hover { background: ${TEAL_TINT}; }
-.site-header .sh-place-name { overflow: hidden; text-overflow: ellipsis; }
-.site-header .sh-place-action { padding-left: 8px; border-left: 1px solid ${TEAL_BORDER}; text-decoration: underline; }
-body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (max-width: 767px) {
-  .site-header .sh-top { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand search actions' 'place place place'; }
+  .site-header .sh-top { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand search actions'; }
   .site-header .phone-nav { grid-area: auto; }
-  .site-header .sh-place-change { justify-self: start; margin: 0 0 6px; }
-  /* One row on Home: the town's name is in the place card, with Change town, which is in the account menu too. */
-  .site-header .sh-top-home { grid-template-areas: 'brand search actions'; }
-  .site-header .sh-top-home .sh-place-change { display: none; }
 }
-@media (min-width: 1360px) {
-  .site-header .sh-top { grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-areas: 'brand nav search place actions'; max-width: 1400px; padding-top: 0; }
-  .site-header .sh-place-change { margin: 0; }
-  .site-header .sh-trend { max-width: 1400px; }
+@media (min-width: 1080px) {
+  .site-header .sh-top { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav search actions'; padding-top: 0; }
 }
 /* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
    Two columns as wide as their names, and a name never breaks (#5512). */
@@ -193,12 +172,7 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
-  /* Saved on a phone (#5500): the bookmark alone, a 44 px target. Only Home's header has it there (see below). */
-  .site-header .sh-saved { width: 44px; min-height: 44px; padding: 0; }
-  .site-header .sh-saved-label { display: none; }
-  .site-header .sh-saved-count { position: absolute; top: -4px; right: -4px; }
-  /* With Saved, the 44 px buttons set the row's height, so there is little padding under them. Above them there is room
-     from the edge of the screen (#5516). The account button beside Saved is the same size there. */
+  /* Room above the 44 px account button, from the edge of the screen (#5516), and little under it. */
   .site-header .sh-top-home { padding-top: 8px; padding-bottom: 8px; }
   .site-header .sh-top-home .sh-account-login { width: 44px; min-height: 44px; }
 }
@@ -207,26 +181,14 @@ body:has(.story-bottombar) .site-header .sh-place-change { display: none; }
 @media (min-width: 360px) and (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top-home .sh-account-login { width: auto; padding: 0 6px; }
   .site-header .sh-top-home .sh-account-short { display: inline; }
-  .site-header .sh-top-home .sh-donate { padding: 0 6px; }
   .site-header .sh-top-home .sh-account-icon { display: none; }
 }
-/* Saved beside a search box (#5500): only from 1024 px, where the box keeps its width. Narrower than that the box
-   needs the room (at 640 px the link left 73 px to type in), and Saved decisions is in the account menu. Home's
-   header has no search box, so it has the link at every width. */
-@media (max-width: 1023px) {
-  .site-header .sh-top:not(.sh-top-home) .sh-saved { display: none; }
-  .site-header .sh-top:not(.sh-top-home) .sh-donate { display: none; }
-}
-/* One row with a search box: the box needs the width (#5564), so Saved is its bookmark and the account is "Sign in". */
-@media (min-width: 1360px) {
-  .site-header .sh-top:not(.sh-top-home) :is(.sh-saved-label, .sh-account-label) { display: none; }
+/* One row with a search box: the box needs the width (#5564), so the account is "Sign in". */
+@media (min-width: 1080px) {
+  .site-header .sh-top:not(.sh-top-home) .sh-account-label { display: none; }
   .site-header .sh-top:not(.sh-top-home) .sh-account-short { display: inline; }
 }
-/* Donate leaves a narrow phone's header first (#5564): it is in the menu and the footer too. */
-@media (max-width: 374px) {
-  .site-header .sh-donate { display: none; }
-}
-/* A signed-in reader on a narrow phone has the bell, Saved and the profile button: the site's name gives way. */
+/* A signed-in reader on a narrow phone has the bell and the profile button: the site's name gives way. */
 @media (max-width: 399px) {
   .site-header .sh-top-home:has(.sh-bell) .sh-brand-text { display: none; }
 }
@@ -249,9 +211,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const navigate = useNavigate()
   const location = useLocation()
   const { location: savedLocation, setLocation: saveTown } = useLocationContext()
+  // The reader's own town: the one selected, else the account's, else the only one they follow (#5628).
+  const { place: readerPlace } = useReaderPlace()
   const pickPlace = usePlacePick()
   const savedCount = useSavedDecisions().length
-  const giveHref = useGiveHref()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [showLoginMenu, setShowLoginMenu] = useState(false)
   // Story sound (#1017): on a story, the account dropdown carries the switch at every width (it was in the phone menu
@@ -281,7 +244,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     retry: 1,
   })
   const pagePlace = pageJurisdictionId ? pagePlaceOf(pagePlaceQuery.data) : null
-  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation, pagePlace)
+  const placeState = headerPlaceState(location.pathname, searchParams, readerPlace, pagePlace)
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
@@ -454,9 +417,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
   // My Town opens the reader's own town, whatever the page is about (#5524). With none chosen it opens the town the page
   // or its address names (#5385).
-  const townName = myTownsLabel(useMyTowns().towns.length)
+  // Owner, 2026-12-29: one selected town at a time, so the menu never says My Towns.
+  const townName = 'My Town' as const
   const pageTown = pagePlace?.city ? pagePlace : null
-  const townQuery = ownTown(savedLocation) ? '' : pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
+  const townQuery = ownTown(readerPlace) ? '' : pageTown ? `?${new URLSearchParams({ state: pageTown.stateCode, city: pageTown.city! })}` : carried
   const sectionHref = (section: HomeSection) =>
     section === 'feed'
       ? homeHref
@@ -534,10 +498,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <>
       <div style={menuSectionLabel}>Stay informed</div>
       <button type="button" style={style} onClick={() => { done(); navigate(ALERTS_PATH) }}>Your alerts</button>
-      <button type="button" style={style} onClick={() => { done(); navigate(SAVED_PATH) }}>Saved decisions</button>
+      <button type="button" style={style} onClick={() => { done(); navigate(SAVED_PATH) }}>
+        Saved decisions{savedCount > 0 ? ` (${savedCount})` : ''}
+      </button>
       <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
       <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
-      <a href={giveHref} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Donate ↗</a>
+      <button type="button" style={style} onClick={() => { done(); navigate('/about') }}>Mission</button>
     </>
   )
 
@@ -580,11 +546,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </a>
         ))}
       </div>
-      {headerPlaceLabel(placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : null) && (
-        <button type="button" style={{ ...menuBtn, fontWeight: 600 }} onClick={openPicker}>
-          Change town
-        </button>
-      )}
+      {/* Owner, 2026-12-29 (#5628): the town is changed here, not from a button in the header, which the mockups don't have. */}
+      <button type="button" style={{ ...menuBtn, fontWeight: 600 }} onClick={openPicker}>
+        {ownTown(readerPlace) ? `Change town (${townLabel(readerPlace)})` : 'Choose your town'}
+      </button>
       <div className="sh-dd-sep" aria-hidden="true" />
     </>
   )
@@ -631,30 +596,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         {/* Home draws this box in the picture card at the top of the page, so Home has one search box (#5484). */}
         {searchOnPage ? <div className="sh-search-gap" data-testid="header-no-search" aria-hidden="true" /> : <HeaderSearch place={searchPlace} topicId={pageTopicId} />}
 
-        {/* Owner, 2026-12-26: an obvious way to change location, on every page and every screen. */}
-        <button type="button" className="sh-place-change" data-testid="header-change-location" onClick={openPicker}>
-          <MapPin size={16} aria-hidden="true" />
-          <span className="sh-place-name">{placeLabel || 'Choose your town'}</span>
-          {placeLabel && <span className="sh-place-action">Change</span>}
-        </button>
 
         <div className="sh-actions">
-          <a href={giveHref} target="_blank" rel="noopener noreferrer" className="sh-donate" data-testid="header-donate-link">
-            Donate
-          </a>
-          {/* Saved (#5500): the list is kept on the device, so the link is there signed in or out. The name holds the
-              word shown, so voice control can say it (WCAG 2.5.3). */}
-          <Link
-            to={SAVED_PATH}
-            className="sh-saved"
-            data-testid="header-saved-link"
-            aria-label={savedCount > 0 ? `Saved decisions, ${savedCount}` : 'Saved decisions'}
-            aria-current={`${location.pathname}${location.search}` === SAVED_PATH ? 'page' : undefined}
-          >
-            <Bookmark size={18} aria-hidden="true" />
-            <span className="sh-saved-label">Saved</span>
-            {savedCount > 0 && <span className="sh-saved-count" data-testid="header-saved-count" aria-hidden="true">{savedCount}</span>}
-          </Link>
           {authLoading ? (
             <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: TEAL, animation: 'spin 0.8s linear infinite' }} />
           ) : isAuthenticated && user ? (

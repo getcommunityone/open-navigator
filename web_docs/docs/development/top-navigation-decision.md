@@ -13,6 +13,22 @@ The whole proposed site is on the [site map](./site-map.md).
 ([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
 Home's parts or their order, that page stands.
 
+## Only the four tabs and the account in the header: 29 December 2026 (#5628)
+
+The owner compared the header with the mockups and asked for what they show and no more
+([#5628](https://github.com/getcommunityone/open-navigator/issues/5628)). Where this section and one below it differ, this one stands.
+
+- **The header** has the name, **Home**, **Reels**, **My Town** and **Maps**, the search box, and the account button. A signed-in
+  reader also has the alert bell. The town button, **Saved** and **Donate** are gone from it.
+- **The account menu**, signed in or out, has **Change town** with the town's name (or **Choose your town**), **Saved decisions** with
+  how many are kept, and **Mission**. The town can also be changed in the follow card on Home.
+- **Donate** is at the bottom of the About page, which **Our mission** opens, and in the footer.
+- **One town at a time** is My Town, so the tab never says My Towns. The feed and Reels still play every place a reader follows.
+- **Home's side column has one follow card**: the town, the topics followed, then topics to follow. **Explore** is under it.
+- **A town's front page** has the news at the top of its side column and a **News** tab, when we hold a story. **Laws and bills** is
+  under the latest decisions: the town's three newest laws and the state's three newest bills.
+- **A date tile** is light, with the month on a teal strip. A canceled meeting's is grey.
+
 ## The header's right side follows the three mockups: 29 December 2026 (#5564)
 
 The owner said on 29 December 2026 that the site lacked most of what the newest mockups have. The header was compared with
