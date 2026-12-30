@@ -5,7 +5,7 @@ title: "feat(maps): Maps opens on the reader's state and lists the meetings behi
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 59c261c56c925e99dfd6c99bd276d21f81ce0378
+head_sha: 9bb09676e179e7cd1f9df292c592fe0fbc1336f0
 verdict: approve-with-nits
 ---
 

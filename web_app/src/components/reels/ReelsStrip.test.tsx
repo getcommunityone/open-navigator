@@ -13,7 +13,7 @@ vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], 
 const reader = vi.hoisted(() => ({ signedIn: false, follows: [] as unknown[], pending: false, failed: false }))
 vi.mock('../feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
 const saved = vi.hoisted(() => ({ location: null as unknown }))
-vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => saved }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => saved, useSavedLocation: () => saved.location }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
 
 // Test values only: none of this is served.
