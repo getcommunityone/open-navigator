@@ -18,6 +18,7 @@ import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import JustDecided from '../../components/place/JustDecided'
+import LawsAndBills from '../../components/place/LawsAndBills'
 import LatestMeetingsList from '../../components/place/LatestMeetingsList'
 import NextUp from '../../components/place/NextUp'
 import DateBadge from '../../components/DateBadge'
@@ -307,11 +308,14 @@ export function LatestNews({
   place,
   title,
   subtitle,
+  first = false,
 }: {
   data: NewsResponse | undefined
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
   title?: string
   subtitle?: string
+  /** The first block of its column: no rule above it. */
+  first?: boolean
 }) {
   const [page, setPage] = useState(0)
   if (!data || data.items.length === 0) return null
@@ -323,7 +327,7 @@ export function LatestNews({
   const end = start + visible.length
 
   return (
-    <section className={rule} aria-labelledby="town-news" data-testid="latest-news">
+    <section className={first ? undefined : rule} aria-labelledby="town-news" data-testid="latest-news">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 id="town-news" className="text-xl font-bold text-gray-900">
@@ -670,10 +674,13 @@ export default function TownFrontPage() {
                 )}
               </>
             )}
+            <LawsAndBills place={place} />
           </div>
         )}
         {side && (
           <div className="min-w-0 space-y-8">
+            {/* News first (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
+            {hasNews && <LatestNews data={news.data} place={place} first />}
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
             {comingUpFailed && (
               <LoadError
@@ -687,7 +694,6 @@ export default function TownFrontPage() {
             {!comingUp.isPending && (
               <NextUp items={upcoming} place={place} today={today} meetings={comingUp.total} events={eventCount} eventsFailed={events.isError} />
             )}
-            {hasNews && <LatestNews data={news.data} place={place} />}
           </div>
         )}
       </div>

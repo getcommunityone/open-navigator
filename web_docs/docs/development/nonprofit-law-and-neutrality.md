@@ -98,7 +98,8 @@ Whether our own request to give that way still counts as our solicitation in a s
 $1 a year card stays in the states listed above.
 
 **Decision (owner, 29 December 2026, [#5572](https://github.com/getcommunityone/open-navigator/issues/5572)):** the plain
-Donate link in the header, the account menu and the footer shows to every reader, in every state. In the states listed above it
+Donate link shows to every reader, in every state. It was in the header, the account menu and the footer; since #5628 (owner,
+the same day) it is at the bottom of the About page and in the footer. In the states listed above it
 opens our own Zeffy form. Everywhere else, and when we don't know the reader's town, it opens the PayPal Giving Fund page. The
 owner decided this knowing that question 6 is still open and that many states want a charity to register before it asks their
 residents for money. If a lawyer answers that the link counts as our own request, take it off in the states where we haven't

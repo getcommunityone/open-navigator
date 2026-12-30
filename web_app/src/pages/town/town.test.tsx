@@ -93,9 +93,9 @@ describe('addresses and tabs', () => {
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
-    // Local News lives on the Front Page ("in the news"), not as its own tab.
-    expect(tabs.map((t) => t.label)).not.toContain('Local News')
-    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label)).not.toContain('Local News')
+    // Owner, 2026-12-29 (#5628): News is second, and only when we hold a story about the town.
+    expect(tabs.map((t) => t.label)).not.toContain('News')
+    expect(townTabs('testville_0100001', { news: true }).slice(0, 2)).toMatchObject([{ label: 'Front Page' }, { label: 'News', to: '/jurisdiction/testville_0100001/news' }])
     // #4221: and the Schools tab only when it has public schools on file.
     expect(tabs.map((t) => t.label)).not.toContain('Schools')
     expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
