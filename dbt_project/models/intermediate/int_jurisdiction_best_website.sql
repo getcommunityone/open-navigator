@@ -21,23 +21,12 @@
       5. the site more sources name, then one whose last check worked
 */
 
-{%- macro site_of(url) -%}
-regexp_replace(
-    {%- set bare = "regexp_replace(lower(btrim(" ~ url ~ ")), '^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]*@)?(?:www\.)?', '')" %}
-    case
-        -- Many places share one of these hosts, each on its own page: the page is the site.
-        when {{ bare }} ~ '^(sites\.google\.com|[a-z.]*facebook\.com|[a-z]{2}\.gov)/[^?#]'
-            then regexp_replace({{ bare }}, '[?#].*$', '')
-        else regexp_replace({{ bare }}, '[/:?#].*$', '')
-    end, '/+$', '')
-{%- endmacro %}
-
 with candidate as (
     select
         jurisdiction_id,
         website_url,
         website_source,
-        {{ site_of('website_url') }} as site,
+        {{ website_site_of('website_url') }} as site,
         case website_source
             when 'override'        then 1
             when 'gsa'             then 2
@@ -59,20 +48,20 @@ with candidate as (
 
 -- What each site last answered, whichever place it was checked for.
 site_check as (
-    select distinct on ({{ site_of('url') }})
-        {{ site_of('url') }} as site,
+    select distinct on ({{ website_site_of('url') }})
+        {{ website_site_of('url') }} as site,
         is_working,
         coalesce(status_code in (401, 403, 406, 409, 429) or error in ('host_blocked', 'robots'), false) as is_refused,
         -- A sign-in page, a bot check or a link shortener isn't where the site moved to.
         case
             when is_working and final_url !~* '^https?://(accounts\.google\.com|login\.|validate\.perfdrive\.com|(www\.)?bitly\.com|dns\.google)'
-                then {{ site_of('final_url') }}
+                then {{ website_site_of('final_url') }}
         end as lands_on,
         (coalesce(error, '') ~* '(errno -2\]|errno -5\]|name or service not known|no address associated)') as is_missing
     from {{ ref('stg_jurisdiction_url_check') }}
     where is_checked or error in ('host_blocked', 'robots')
     -- Several addresses of one site are checked in one run: one that works speaks for the site.
-    order by {{ site_of('url') }}, checked_at::date desc, is_working desc, checked_at desc, url
+    order by {{ website_site_of('url') }}, checked_at::date desc, is_working desc, checked_at desc, url
 ),
 
 -- The place's own name, and the words its kind of place adds: "tulsa" for a city, "cook" + county for a county.
