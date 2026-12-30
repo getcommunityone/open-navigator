@@ -1,40 +1,30 @@
 ---
 pr: 5759
+issue: 5559
 branch: fix/5559-meeting-hides-address-everywhere
 title: "fix(privacy): a meeting's page hides an address everywhere once one decision hides it"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: b9c332d25ac87eb3a6f515bca384df15bdbf94aa
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(privacy): a meeting's page hides an address everywhere once one decision hides it
+# PR Review: a meeting's page hides an address everywhere once one decision hides it
 
 ## Summary
 
-Automated review (#648) for PR #5759 on `fix/5559-meeting-hides-address-everywhere`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+An address one decision hides now goes from the whole answer about that meeting: summary, headline, other decisions,
+spending items and Open Publica's copy. It reuses the rule that already compares one decision's fields.
 
-## Scope of Change
+## Checked
 
-- `api/privacy_redaction.py`
-- `api/routes/meetings.py`
-- `tests/test_api_meeting_address_everywhere_5559.py`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
-
-## CI Status
-
-See the PR checks on `b9c332d25ac8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Two of three new tests failed before the fix; all pass now.
+- Whole suite: 14,459 passed, 117 skipped. The 155 errors are on `main` here too (Postgres won't start as root); the same
+  four files pass as an ordinary user.
+- The option is off by default, and a test holds that a list of different records is not compared across records.
+- The response keeps its shape, and `decision_statement` is still never served.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -44,12 +34,9 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None in the code. Meetings 82220 and 5771 should be looked at on the real data; this session can't reach it.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `api/seo_detail.py` still puts a meeting's texts in one object to get the same comparison. It could use the new option.
+- An address beside a business in the same text stays (#4420), even when a decision hides it.
