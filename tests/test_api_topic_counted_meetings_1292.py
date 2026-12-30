@@ -191,6 +191,30 @@ def test_the_words_are_served_through_the_privacy_filter(monkeypatch):
     assert "Ethan" not in _get(monkeypatch, _Conn(rows=[school], total=1)).json()["items"][0]["excerpt"]
 
 
+@pytest.mark.parametrize(
+    ("video_id", "title", "stored", "served"),
+    [
+        # A government posts an old recording today: the title says when the meeting was.
+        ("abcdefghijk", "December 3rd, 2024   City Council Meeting", dt.date(2026, 12, 29), "2024-12-03"),
+        ("abcdefghijk", "Board of Education Meeting 3/21/24", dt.date(2026, 12, 26), "2024-03-21"),
+        ("abcdefghijk", "2025-10-09 Council", dt.date(2026, 12, 26), "2025-10-09"),
+        # The usual day or two between a meeting and its posting is the warehouse's to settle.
+        ("abcdefghijk", "City Council December 1, 2026", dt.date(2026, 12, 3), "2026-12-03"),
+        # January, and last year's number still in the clerk's fingers.
+        ("abcdefghijk", "City Council January 6, 2025", dt.date(2026, 1, 7), "2026-01-07"),
+        # A later day, a day that isn't one, and no day.
+        ("abcdefghijk", "Prevention Council Dec. 17, 2027", dt.date(2026, 12, 18), "2026-12-18"),
+        ("abcdefghijk", "City Council February 30, 2024", dt.date(2026, 12, 18), "2026-12-18"),
+        ("abcdefghijk", "City Council", dt.date(2026, 12, 18), "2026-12-18"),
+        # Open Publica's titles are written by a model.
+        ("openpublica:abc", "Plan Commission: Meeting of January 12, 2024", dt.date(2026, 6, 13), "2026-06-13"),
+    ],
+)
+def test_an_old_meeting_posted_today_keeps_its_own_day(monkeypatch, video_id, title, stored, served):
+    row = {**ROW, "video_id": video_id, "title": title, "meeting_date": stored}
+    assert _get(monkeypatch, _Conn(rows=[row], total=1)).json()["items"][0]["date"] == served
+
+
 def test_named_governments_narrow_the_count_and_the_list_alike(monkeypatch):
     # #5597: the county open on the explorer's map.
     conn = _Conn(rows=[ROW], total=1, names=["Testville", "Test County"])
