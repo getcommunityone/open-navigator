@@ -44,6 +44,44 @@ theme with no `topic_meeting_year` rows falls back to the browse marts; a city c
 vote (yes and no both recorded), or, with no vote on record, at least two differing views raised. A unanimous vote
 (such as 5–0 or 4–0 with an abstention) and older decisions are left out of both, even when `window=all`.
 
+**One reading for who spoke and what was decided ([#5615](https://github.com/getcommunityone/open-navigator/issues/5615),
+29 December 2026).** The topic screens used to mix two AI readings, so the headline said 197 data center meetings had public
+comment while What happened said 1,301. Now each fact has one source, and a test compares the screens
+(`tests/db/test_topic_one_reading_5615.py`):
+
+- **Where the public spoke, and on which side.** The headline, What happened, Who spoke, What was said, the maps and their
+  quotes all count `v4_stance_ctes` (`api/topic_readings.py`), which reads `proposition_meeting_reading`. It counts only the
+  topic's own meetings (`topic_meeting`), and a meeting recorded under two video ids once.
+- **What was said** lists the topic's own meetings, so its total is the topic's total. **In passing** counts only meetings we
+  have read. `/api/topics/{topic}/meetings` gives how many that is (`read_total`).
+- **What was decided.** What happened, Votes, the timeline, the decisions list and the labels on What was said all count
+  `topic_action` (`api/topic_actions.py`). An action the older reading found is kept when the newer reading of the same meeting
+  shows the same kind of action. Where there is no newer reading, or it says a decision was made but not which, the older one
+  must be at least 80% sure. Candidate forums, election coverage, recaps, news conferences and interviews never show an action.
+- **Water fluoridation** votes also need words about a vote next to "fluoride", and nothing about buying, equipment, fees or
+  grants. A notice that pickleball courts are closed is not a vote to stop them.
+
+Nationwide, before and after (local copy of the data, 29 December 2026; no new AI reading was run):
+
+| Topic | Meetings where the public took a side: headline | The same, on What happened | Meetings with an action | What was said: total | In passing |
+|---|---|---|---|---|---|
+| Data centers | 197 → 184 | 1,301 → 184 | 311 → 175 | 11,012 → 9,358 | 9,521 → 533 |
+| License plate readers | 90 → 87 | 243 → 87 | 312 → 202 | 6,792 → 6,385 | 6,277 → 381 |
+| Short-term rentals | 187 → 185 | 858 → 185 | 1,174 → 643 | 15,884 → 14,930 | 14,640 → 1,203 |
+| Homelessness and shelters | 1,311 → 1,282 | not shown → 1,282 | not read | 60,809 → 56,459 | 54,159 → 6,525 |
+| Traffic safety | 660 → 638 | not shown → 638 | not read | 46,730 → 43,610 | 42,600 → 4,302 |
+| Guns | 126 → 123 | 432 → 123 | 551 → 289 | 21,716 → 20,136 | 20,171 → 2,672 |
+| Pickleball | 87 → 84 | 279 → 84 | 654 → 388 | 15,506 → 14,620 | 14,688 → 1,386 |
+| Water fluoridation | 33 → 31 | 106 → 31 | 86 → 14 | 1,403 → 1,313 | 1,259 → 159 |
+
+Access to health care, jobs and workforce, and entertainment have no reading yet, so no meeting there is "in passing".
+
+**What the action rule costs.** It drops 1,377 of 3,088 actions on these topics. 639 go because the newer reading of the same
+meeting shows no action, and 533 because only the older reading can say and it is under 80% sure. We read two random samples.
+Of 16 the newer reading overruled although the older one was at least 80% sure, 2 or 3 could be real votes: some real votes
+are missing. Of 20 kept, most are real votes on the topic. The weak spot is pickleball, where the older question also counts
+finished courts as moved forward.
+
 ## Minimums
 
 A share is only shown when both sides rest on enough meetings. Otherwise a single meeting could swing it:

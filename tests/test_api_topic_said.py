@@ -27,7 +27,7 @@ def _row(**kw: Any) -> dict[str, Any]:
         "state_code": "GA", "state": "Georgia", "city": None, "jurisdiction_name": "Fayette County",
         "video_url": "https://www.youtube.com/watch?v=v1", "evidence_passage": "the <mark>fluoride</mark> feed system",
         "n_keyword_hits": 1, "public_stance": None, "public_position": None, "vote": None, "speaker_kind": None,
-        "speaker_display_name": None, "speaker_role": None, "commenter_count": 0, "commenters": None, "said_rank": 2,
+        "speaker_display_name": None, "speaker_role": None, "commenter_count": 0, "commenters": None, "said_rank": 3,
     }
     base.update(kw)
     return base
@@ -107,7 +107,7 @@ def test_meetings_carry_people_position_and_counts(get):
              speaker_kind="resident", speaker_display_name="Amy Nolan", speaker_role="Resident",
              commenters=["Amy N.", "Tracy B.", "Bob Smith", "Lee K."], commenter_count=4, said_rank=0),
         _row(video_id="v1", public_stance="silent", vote="advanced", said_rank=1),
-        _row(video_id="v3", topic_transcript_link_id="t3", public_stance="silent", said_rank=2),
+        _row(video_id="v3", topic_transcript_link_id="t3", public_stance="silent", said_rank=3),
     ]
     conn = _Conn(rows, COUNTS)
     r = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8, "sort": "people"})
@@ -116,6 +116,7 @@ def test_meetings_carry_people_position_and_counts(get):
     assert body["total"] == 3
     assert body["position_counts"]["against"] == 1 and body["position_counts"]["for"] == 1 - 1
     assert body["position_counts"]["in_passing"] == 1
+    assert body["read_total"] == 3  # 1 against and 2 silent (#5615)
     a, b, c = body["items"]
     # The meeting's public position, in the five-position words where they agree with the side; a resident is First L.
     assert a["position"] == "oppose_local_choice" and a["position_source"] == "meeting"
@@ -151,10 +152,19 @@ def test_unknown_sort_is_newest():
     assert params[-1] == "newest"
 
 
+def test_a_meeting_nobody_read_is_not_in_passing(get):
+    """#5615: "in passing" is something a reading found. A meeting no reading covers has no such finding."""
+    counts = {**COUNTS, "total": 3, "against": 0, "silent": 1, "unread": 2, "public_position_meetings": 0}
+    body = get(_Conn([_row(said_rank=2), _row(video_id="v9", public_stance="silent", said_rank=3)], counts),
+               "/api/topics/100002/meetings", {"sort": "people"}).json()
+    assert [i["in_passing"] for i in body["items"]] == [False, True]
+    assert body["read_total"] == 1 and body["position_counts"]["unread"] == 2
+
+
 def test_later_pages_skip_the_counts(get):
     conn = _Conn([_row()], COUNTS)
     body = get(conn, "/api/topics/100002/meetings", {"offset": 8}).json()
-    assert body["position_counts"] is None and body["total"] == 3
+    assert body["position_counts"] is None and body["read_total"] is None and body["total"] == 3
     assert not any("count(*) FILTER" in s for s, _ in conn.calls)
 
 
@@ -230,9 +240,43 @@ def test_unknown_topic_needs_the_meeting_reading():
     assert classify_decision("violent-crime", "Homicide unit budget", None, vote="advanced")[0] == "on_topic"
 
 
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Council sets new pickleball court fees",
+        "Pickleball league membership rates approved",
+        "Sponsorship accepted for the Pickle Ball tournament",
+    ],
+)
+def test_a_headline_that_names_pickleball_is_about_pickleball(headline):
+    """#5615: fees, memberships and sponsorships were "in passing" however plainly the headline named the sport."""
+    rel, basis = classify_decision("pickleball", headline, "The fee schedule was adopted.")
+    assert rel == "on_topic" and "headline" in basis
+
+
+def test_a_statement_that_only_mentions_pickleball_fees_stays_in_passing():
+    rel, _ = classify_decision(
+        "pickleball", "Parks fee schedule adopted", "Fees for the pool, the gym and the pickleball membership go up in July."
+    )
+    assert rel == "in_passing"
+
+
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Purchase of fluoride for the water plant approved",
+        "Grant accepted for the fluoridation system",
+        "Fluoride pump replacement approved",
+    ],
+)
+def test_buying_fluoride_is_not_a_fluoridation_decision(headline):
+    """#5615: a purchase, a pump or a grant says nothing about whether to fluoridate."""
+    assert classify_decision("water-fluoridation", headline, None, vote="advanced")[0] == "in_passing"
+
+
 def test_every_rule_compiles():
     for rules in TOPIC_RULES.values():
-        for kind in ("on", "off", "needs_reading"):
+        for kind in ("headline", "on", "off", "needs_reading"):
             rules.match(kind, "x")
 
 
@@ -259,7 +303,7 @@ def test_decisions_endpoint_splits_and_links(get, monkeypatch):
 
         async def fetch(self, sql: str, *params: Any):
             self.calls.append((sql, params))
-            return [] if "topic_meeting_lean" in sql else self.rows
+            return [] if "topic_meeting_lean" in sql or "SELECT DISTINCT proposition_slug" in sql else self.rows
 
     conn = _DConn(rows)
     r = get(conn, "/api/topics/100005/decisions", {"state": "al"})

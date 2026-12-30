@@ -143,15 +143,10 @@ def build_v4_sql(
     count_sql = f"{ctes} SELECT count(*)::int FROM v4_stance s WHERE {where_sql}"
     n = len(params)
     list_sql = (
-        f"{ctes} SELECT s.video_id, {meeting_title_sql('s.video_id')} AS title, m.meeting_date, "
+        f"{ctes} SELECT s.video_id, {meeting_title_sql('s.video_id')} AS title, s.meeting_date, "
         "s.jurisdiction_name, s.state_code "
-        "FROM v4_stance s "
-        "LEFT JOIN LATERAL ("
-        "SELECT max(r.meeting_date) AS meeting_date "
-        "FROM proposition_meeting_reading r WHERE r.video_id = s.video_id AND r.topic_id = $1"
-        ") m ON TRUE "
-        f"WHERE {where_sql} "
-        f"ORDER BY m.meeting_date DESC NULLS LAST, s.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
+        f"FROM v4_stance s WHERE {where_sql} "
+        f"ORDER BY s.meeting_date DESC NULLS LAST, s.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
     )
     return list_sql, count_sql, params + [limit, offset]
 

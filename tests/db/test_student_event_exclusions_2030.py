@@ -1,7 +1,7 @@
 """#2030: student-event videos stay out of outcome lists, timeline milestones, and precomputed count marts.
 
 Executes real SQL on throwaway Postgres (``seeded_db``) for:
-1. ``api.routes.topic_outcomes._examples_sql`` (generic topic + data-centers, actions + public)
+1. ``api.topic_actions.actions_sql`` (generic topic + data-centers) and ``api.routes.topic_outcomes.public_examples_sql``
 2. ``api.routes.topic_timeline.milestones_sql`` (generic topic + data-centers)
 3. Rendered dbt SQL for ``topic_meeting.sql`` / ``topic_meeting_year.sql``, ``topic_place_meeting.sql``, and
    ``int_browse_entity_transcripts.sql`` anti-joining ``student_event_video``.
@@ -20,6 +20,7 @@ import pytest
 
 from api.routes import topic_outcomes as to
 from api.routes import topic_timeline as tt
+from api.topic_actions import actions_sql
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOPIC_MEETING_YEAR_SQL = REPO_ROOT / "dbt_project/models/marts/topic_meeting_year.sql"
@@ -67,20 +68,25 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
                 await conn.execute(
                     """
                     CREATE TABLE public.civicsearch_topic (topic_id int, query_id text, name text);
+                    CREATE TABLE public.topic_meeting (
+                        topic_id int, meeting_key text, video_id text, state_code text, state text,
+                        jurisdiction_name text, meeting_date date
+                    );
+                    CREATE TABLE public.meeting_source_map (source_id text, meeting_key text);
+                    CREATE TABLE public.proposition_meeting_reading (
+                        topic_id int, video_id text, proposition_slug text, axis text, label text,
+                        enough_evidence boolean, jurisdiction_id text, jurisdiction_name text, state_code text,
+                        meeting_date date
+                    );
                     CREATE TABLE public.topic_meeting_lean (
-                        topic_id int, video_id text, state_code text, jurisdiction_name text,
-                        meeting_date date, public_lean text, public_lean_p numeric,
-                        public_against boolean, public_for boolean,
-                        outcome_group text, excluded_no_item boolean
+                        topic_id int, video_id text, outcome_group text, outcome text, outcome_p numeric,
+                        excluded_no_item boolean
                     );
                     CREATE TABLE public.topic_transcript_link (
-                        topic_id int, video_id text, event_title text, video_url text
+                        topic_id int, video_id text, event_title text, video_url text, evidence_passage text
                     );
                     CREATE TABLE public.data_center_meeting_lean (
-                        video_id text, state_code text, jurisdiction_name text,
-                        meeting_date date, public_lean text, public_lean_p numeric,
-                        public_against boolean, public_for boolean,
-                        dc_outcome text, excluded_no_item boolean
+                        video_id text, dc_outcome text, dc_outcome_p numeric, excluded_no_item boolean
                     );
                     CREATE TABLE public.data_center_meeting_mention (
                         video_id text, meeting_title text, video_url text
@@ -89,35 +95,44 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
                 )
                 await conn.execute(
                     "INSERT INTO public.civicsearch_topic VALUES (100001, 'data-centers', 'Data centers'), "
-                    "(100002, 'water-fluoridation', 'Water fluoridation')"
+                    "(100005, 'guns', 'Guns')"
                 )
-                # Generic topic: newest row is a student event ("Academic Excellence Banquet");
-                # next three are valid meetings (including an unlinked/NULL-title lean row) so LIMIT 3
-                # proves NOT EXISTS runs BEFORE LIMIT and preserves unlinked lean rows.
+                # Generic topic: the newest row is a student event ("Academic Excellence Banquet"); the next three are
+                # valid meetings, one with no title, so the example limit applies after the exclusion and an unlinked
+                # meeting is kept. The title rule holds even if topic_meeting ever let such a video through.
+                meetings = [
+                    (100005, "v_banquet", "VA", "Virginia", "Hampton", date(2026, 5, 19)),
+                    (100005, "v_boe_awards", "VA", "Virginia", "Hampton", date(2026, 4, 12)),
+                    (100005, "v_council", "VA", "Virginia", "Hampton", date(2026, 3, 1)),
+                    (100005, "v_unlinked", "VA", "Virginia", "Hampton", date(2026, 2, 1)),
+                    # Data centers: the newest row is a graduation ceremony; the second is a real meeting.
+                    (100001, "v_grad", "GA", "Georgia", "Pickens", date(2026, 5, 22)),
+                    (100001, "v_dc_ok", "GA", "Georgia", "Pickens", date(2026, 4, 10)),
+                ]
                 await conn.executemany(
-                    "INSERT INTO public.topic_meeting_lean VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-                    [
-                        (100002, "v_banquet", "VA", "Hampton", date(2026, 5, 19), "mostly_opposed", 0.9, True, False, "advanced", False),
-                        (100002, "v_boe_awards", "VA", "Hampton", date(2026, 4, 12), "mostly_opposed", 0.9, True, False, "advanced", False),
-                        (100002, "v_council", "VA", "Hampton", date(2026, 3, 1), "mostly_opposed", 0.9, True, False, "advanced", False),
-                        (100002, "v_unlinked", "VA", "Hampton", date(2026, 2, 1), "mostly_opposed", 0.9, True, False, "advanced", False),
-                    ],
+                    "INSERT INTO public.topic_meeting VALUES ($1,$2,$2,$3,$4,$5,$6)", meetings
+                )
+                guns = [m[1] for m in meetings if m[0] == 100005]
+                await conn.executemany(
+                    "INSERT INTO public.topic_meeting_lean VALUES (100005,$1,'advanced','advanced',0.9,false)",
+                    [(v,) for v in guns],
+                )
+                await conn.executemany(
+                    "INSERT INTO public.proposition_meeting_reading VALUES "
+                    "(100005,$1,'guns.p1-gun-measure','public_presence','against_only',true,'j1','Hampton','VA',NULL)",
+                    [(v,) for v in guns],
                 )
                 await conn.executemany(
                     "INSERT INTO public.topic_transcript_link VALUES ($1,$2,$3,$4)",
                     [
-                        (100002, "v_banquet", "Hampton City Schools - Academic Excellence Banquet", "https://y/banq"),
-                        (100002, "v_boe_awards", "BOE Regular Meeting & Gold Key Awards", "https://y/boe"),
-                        (100002, "v_council", "City Council Regular Session", "https://y/coun"),
+                        (100005, "v_banquet", "Hampton City Schools - Academic Excellence Banquet", "https://y/banq"),
+                        (100005, "v_boe_awards", "BOE Regular Meeting & Gold Key Awards", "https://y/boe"),
+                        (100005, "v_council", "City Council Regular Session", "https://y/coun"),
                     ],
                 )
-                # Data centers: newest row is a student graduation ceremony; second is a real council meeting.
                 await conn.executemany(
-                    "INSERT INTO public.data_center_meeting_lean VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-                    [
-                        ("v_grad", "GA", "Pickens", date(2026, 5, 22), "mostly_opposed", 0.9, True, False, "approved", False),
-                        ("v_dc_ok", "GA", "Pickens", date(2026, 4, 10), "mostly_opposed", 0.9, True, False, "approved", False),
-                    ],
+                    "INSERT INTO public.data_center_meeting_lean VALUES ($1,'approved',0.9,false)",
+                    [("v_grad",), ("v_dc_ok",)],
                 )
                 await conn.executemany(
                     "INSERT INTO public.data_center_meeting_mention VALUES ($1,$2,$3)",
@@ -127,20 +142,11 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
                     ],
                 )
 
-                gen_actions = await conn.fetch(
-                    to._examples_sql(False, "outcome", ("advanced", "blocked", "tabled_or_deferred")),
-                    "water-fluoridation", None, None,
-                )
-                gen_public = await conn.fetch(
-                    to._examples_sql(False, "stance", ("against",), public=True),
-                    "water-fluoridation", None, None,
-                )
-                dc_actions = await conn.fetch(
-                    to._examples_sql(True, "outcome", ("approved", "denied", "moratorium", "tabled_or_deferred")),
-                    "data-centers", None, None,
-                )
+                gen_actions = await conn.fetch(actions_sql(data_centers=False), 100005, None, None)
+                gen_public = await conn.fetch(to.public_examples_sql(), 100005, None, None, "guns.p1-gun-measure")
+                dc_actions = await conn.fetch(actions_sql(data_centers=True), 100001, None, None)
 
-                gen_ms_sql, gen_ms_params = tt.milestones_sql("water-fluoridation", tt.build_scope(None, None), 100002)
+                gen_ms_sql, gen_ms_params = tt.milestones_sql("guns", tt.build_scope(None, None), 100005)
                 gen_milestones = await conn.fetch(gen_ms_sql, *gen_ms_params)
 
                 dc_ms_sql, dc_ms_params = tt.milestones_sql("data-centers", tt.build_scope(None, None))

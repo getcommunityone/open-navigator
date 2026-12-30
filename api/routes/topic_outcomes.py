@@ -6,11 +6,12 @@ What happened next on a curated topic (#1314): the chain from the meetings where
 
     ``meetings``      meetings whose transcript discussed the topic (``public.topic_meeting_year``, the map's
                       count for every topic, #5103; a copy without that table falls back to the topic's own links).
-    ``public``        of those read by the AI (Jev), meetings where the public spoke, by lean (opposed / mixed /
-                      supportive): ``topic_meeting_lean.public_lean``, or ``data_center_meeting_lean`` for data centers.
-                      Meetings, never speakers. Keyword false hits (``excluded_no_item``) are left out.
-    ``actions``       meetings where the council or board acted, in the same reading: advanced (kept, started, approved),
-                      blocked (ended, denied), moratorium (data centers) or tabled / put off.
+    ``public``        of those read by the AI, meetings where the public spoke, by side (opposed / mixed / supportive):
+                      caption-facts' own query for the same scope and question (``build_v4_lean_sql``), so it is the
+                      headline's, Who spoke's and the map's number (#5615). Meetings, never speakers.
+    ``actions``       meetings where the council or board acted: advanced (kept, started, approved), blocked (ended,
+                      denied), moratorium (data centers) or tabled / put off. The rows the Votes screen counts, one per
+                      meeting (``api/topic_actions.py``, #5615).
     ``bills``         the topic's state bills by status (``public.topic_legislation_bill``); a city reads its state.
     ``linked_bills``  meetings in scope that named one of the topic's own state bills, by evidence only
                       (``public.meeting_bill_link``: the bill's number written in the transcript, a decision, the agenda
@@ -37,13 +38,25 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api import topic_readings as readings
 from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
-from api.routes.topic_caption_facts import LEAN_COUNTED_SQL, PUBLIC_STANCE_SQL
-from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
+from api.routes.topic_caption_facts import (
+    build_lean_sql,
+    build_v4_lean_sql,
+    split_count,
+)
+from api.routes.topic_policy import (
+    _TOPIC_ID_SQL,
+    _iso,
+    _state_code,
+    _state_name,
+    _topic_key,
+)
 from api.routes.topic_upcoming import _PENDING_SQL
 from api.student_events import not_student_event
-from api.topic_readings import youtube_watch_url
+from api.topic_actions import DATA_CENTERS_TOPIC_ID, actions_sql
+from api.topic_readings import TopicSide, youtube_watch_url
 from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -52,14 +65,7 @@ tracer = trace.get_tracer(__name__)
 EXAMPLES = 3
 DATA_CENTERS = "data-centers"
 
-#: Public lean -> the three words the page uses. Silence is counted apart.
-LEAN = {
-    "mostly_opposed": "opposed",
-    "mixed": "mixed",
-    "mostly_supportive": "supportive",
-    "mostly_supported": "supportive",
-}
-#: The public's stance (``PUBLIC_STANCE_SQL``, shared with caption-facts) -> the three words the page uses (#1705).
+#: The public's side (``api/topic_readings.py``) -> the three words the page uses (#1705). Silence is counted apart.
 STANCE = {"against": "opposed", "split": "mixed", "for": "supportive"}
 #: Outcome -> the four groups of "what officials did".
 ACTION = {
@@ -92,16 +98,15 @@ class Step(BaseModel):
 class PublicStep(Step):
     count: int = Field(
         0,
-        description="Meetings where the public spoke: opposed + mixed + supportive. Same definition as caption-facts "
-        "(public_against, public_for and split meetings; #1705).",
+        description="Meetings where the public spoke: opposed + mixed + supportive. The same number as caption-facts, "
+        "/positions and the state map for the same place (#5615).",
     )
-    read: int = Field(0, description="Meetings in scope with an AI reading, keyword false hits included (as caption-facts' lean_meetings).")
-    silent: int = Field(0, description="Read meetings where the public did not speak on the topic.")
+    read: int = Field(0, description="Meetings in scope with an AI reading of the public's side (caption-facts' lean_meetings).")
+    silent: int = Field(0, description="Read meetings where the public did not speak on the topic, or took no side.")
     by_lean: dict[str, int] = Field(
         {},
-        description="opposed = caption-facts public_against_meetings (mostly opposed, P >= 0.7); supportive = "
-        "public_for_meetings (mostly supportive, P >= 0.7); mixed = split meetings (mixed, or a lean under P 0.7). "
-        "Before #1705 this applied no P threshold and left out keyword false hits, so it differed from caption-facts.",
+        description="opposed = caption-facts public_against_meetings; supportive = public_for_meetings; "
+        "mixed = public_split_meetings.",
     )
 
 
@@ -199,106 +204,20 @@ _MEETINGS_DC_EX_SQL = f"""
     LIMIT {EXAMPLES}
 """
 
-# The AI reading, one row per meeting: lean and outcome in the topic's own words.
-_READING_GENERIC = """
-    SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, l.public_lean AS lean,
-           l.outcome_group AS outcome
-    FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
-    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND NOT coalesce(l.excluded_no_item, false)
-"""
-_READING_DC = """
-    SELECT d.video_id, d.state_code, d.jurisdiction_name, d.meeting_date, d.public_lean AS lean,
-           d.dc_outcome AS outcome
-    FROM data_center_meeting_lean d
-    -- $1 (the topic) is data-centers here; named so every query takes the same three parameters.
-    WHERE $1::text IS NOT NULL AND NOT coalesce(d.excluded_no_item, false) AND d.dc_outcome IS DISTINCT FROM 'no_data_center_item'
-"""
 
 
-# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read, less the
-# keyword false hits (LEAN_COUNTED_SQL, #1717), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
-# caption-facts across every step (#1719), so $3 is normalize_place_name(city).
-_PUBLIC_PLACE = _place_filter("l")
-_PUBLIC_READING_GENERIC = f"""
-    SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
-    FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
-    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
-"""
-_PUBLIC_READING_DC = f"""
-    SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
-    FROM data_center_meeting_lean l
-    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
-"""
-
-
-def _reading_sql(dc: bool) -> str:
-    return _READING_DC if dc else _READING_GENERIC
-
-
-def public_counts_sql(dc: bool) -> str:
-    """Meetings per public stance in scope (against / for / split / silent / NULL)."""
-    reading = _PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC
-    return f"WITH r AS ({reading}) SELECT r.stance, count(*)::int AS n FROM r GROUP BY r.stance"
-
-
-def _action_counts_sql(dc: bool) -> str:
+def public_examples_sql(proposition_sql: str = "$4") -> str:
+    """The newest meetings where the public took a side: the rows caption-facts counts (``v4_stance``), with their title
+    and link. $1 = topic id, $2 = state, $3 = normalized city, $4 = the proposition."""
     return f"""
-        WITH r AS ({_reading_sql(dc)})
-        SELECT r.outcome, count(*)::int AS n FROM r WHERE {_place_filter('r')} GROUP BY r.outcome
-    """
-
-
-def _examples_sql(dc: bool, column: str, values: tuple[str, ...], public: bool = False) -> str:
-    vals = ", ".join(f"'{v}'" for v in values)
-    reading = (_PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC) if public else _reading_sql(dc)
-    place = "TRUE" if public else _place_filter("r")
-    if dc:
-        # Exclude student-event videos before LIMIT so outcome/public lists never surface them (#2030).
-        student_ok = not_student_event("x", "meeting_title")
-        return f"""
-            WITH r AS ({reading}),
-            top AS (
-                SELECT r.* FROM r
-                WHERE {place} AND r.{column} IN ({vals})
-                  AND NOT EXISTS (
-                      SELECT 1 FROM data_center_meeting_mention x
-                      WHERE x.video_id = r.video_id AND NOT ({student_ok})
-                  )
-                ORDER BY r.meeting_date DESC NULLS LAST, r.video_id
-                LIMIT {EXAMPLES}
-            )
-            SELECT top.video_id, top.state_code, top.jurisdiction_name, top.meeting_date, top.{column} AS label,
-                   k.meeting_title AS event_title, k.video_url
-            FROM top
-            LEFT JOIN LATERAL (
-                SELECT x.meeting_title, x.video_url FROM data_center_meeting_mention x
-                WHERE x.video_id = top.video_id AND {student_ok} LIMIT 1
-            ) k ON TRUE
-            ORDER BY top.meeting_date DESC NULLS LAST, top.video_id
-        """
-    # The newest few first, excluding student-event videos before LIMIT, then their titles and links (#2030).
-    student_ok = not_student_event("x")
-    return f"""
-        WITH r AS ({reading}),
-        tp AS (SELECT topic_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1),
-        top AS (
-            SELECT r.* FROM r
-            WHERE {place} AND r.{column} IN ({vals})
-              AND NOT EXISTS (
-                  SELECT 1 FROM topic_transcript_link x, tp
-                  WHERE x.video_id = r.video_id AND x.topic_id = tp.topic_id AND NOT ({student_ok})
-              )
-            ORDER BY r.meeting_date DESC NULLS LAST, r.video_id
-            LIMIT {EXAMPLES}
-        )
-        SELECT top.video_id, top.state_code, top.jurisdiction_name, top.meeting_date, top.{column} AS label,
-               k.event_title, k.video_url
-        FROM top
-        LEFT JOIN LATERAL (
-            SELECT x.event_title, x.video_url FROM topic_transcript_link x, tp
-            WHERE x.video_id = top.video_id AND x.topic_id = tp.topic_id AND {student_ok} LIMIT 1
-        ) k ON TRUE
-        ORDER BY top.meeting_date DESC NULLS LAST, top.video_id
+        WITH {readings.v4_stance_ctes(TopicSide.public, proposition_sql)}
+        SELECT s.video_id, s.state_code, s.jurisdiction_name, s.meeting_date, s.stance AS label, k.event_title, k.video_url
+        FROM v4_stance s
+        LEFT JOIN topic_transcript_link k ON k.video_id = s.video_id AND k.topic_id = $1
+        WHERE s.state_code IS NOT NULL AND s.stance IN ('for', 'against', 'split')
+          AND {_place_filter("s")} AND {not_student_event("k")}
+        ORDER BY s.meeting_date DESC NULLS LAST, s.video_id
+        LIMIT {EXAMPLES}
     """
 
 
@@ -395,41 +314,40 @@ async def _try(conn: Any, sql: str, *args: Any) -> list[Any] | None:
         return None
 
 
-def shape_public(rows: list[Any] | None, examples: list[Any] | None) -> PublicStep:
-    if rows is None:
+def shape_public(row: Any | None, examples: list[Any] | None) -> PublicStep:
+    """The step from caption-facts' own count row (``build_v4_lean_sql`` / ``build_lean_sql``)."""
+    if row is None:
         return PublicStep()
-    by: dict[str, int] = {}
-    silent = read = 0
-    for r in rows:
-        n = int(r["n"])
-        read += n
-        if r["stance"] == "silent":
-            silent += n
-        elif r["stance"] in STANCE:
-            by[STANCE[r["stance"]]] = by.get(STANCE[r["stance"]], 0) + n
+    r = dict(row)
+    by = {
+        "opposed": int(r["public_against_meetings"] or 0),
+        "mixed": split_count(r),
+        "supportive": int(r["public_for_meetings"] or 0),
+    }
+    by = {k: n for k, n in by.items() if n}
     return PublicStep(
         available=True,
         count=sum(by.values()),
-        read=read,
-        silent=silent,
+        read=int(r["lean_meetings"] or 0),
+        silent=int(r["public_silent_meetings"] or 0),
         by_lean=by,
         examples=[_reading_example(e) for e in examples or []],
     )
 
 
-def shape_actions(rows: list[Any] | None, examples: list[Any] | None) -> ActionStep:
+def shape_actions(rows: list[Any] | None) -> ActionStep:
+    """The step from ``actions_sql``'s rows, newest first: one per meeting that acted."""
     if rows is None:
         return ActionStep()
     by: dict[str, int] = {}
     for r in rows:
-        g = ACTION.get(r["outcome"] or "")
-        if g:
-            by[g] = by.get(g, 0) + int(r["n"])
+        g = ACTION[r["action"]]
+        by[g] = by.get(g, 0) + 1
     return ActionStep(
         available=True,
-        count=sum(by.values()),
+        count=len(rows),
         by_outcome=by,
-        examples=[_reading_example(e, ACTION.get(e["label"] or "")) for e in examples or []],
+        examples=[_reading_example(r, ACTION[r["action"]]) for r in rows[:EXAMPLES]],
     )
 
 
@@ -441,7 +359,7 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
         state_code=e["state_code"],
         jurisdiction_name=e["jurisdiction_name"],
         url=e["video_url"] or youtube_watch_url(e["video_id"]),
-        detail=label or STANCE.get(e["label"] or "", LEAN.get(e["label"] or "", e["label"])),
+        detail=label or STANCE.get(e["label"] or "", e["label"]),
     )
 
 
@@ -467,21 +385,12 @@ async def topic_outcomes(
     return await redact_response(cached.model_copy(deep=True), TEXT_FIELDS)
 
 
-def _counts_from_mart(rows: list[Any], state_code: str | None, dc: bool) -> dict[str, Any]:
-    """Unpack topic_outcome_count rows into the exact shapes the live count queries return (#3533)."""
+def _counts_from_mart(rows: list[Any], state_code: str | None) -> dict[str, Any]:
+    """Unpack topic_outcome_count rows into the exact shapes the live count queries return (#3533). Its ``public_lean`` and
+    ``official_action`` steps are not read (#5615): they count the older reading, which no screen counts from now."""
     national = [r for r in rows if r["state_code"] is None]
     scope = [r for r in rows if (r["state_code"].strip() if r["state_code"] else None) == state_code]
     m_total = sum(int(r["n"]) for r in scope if r["step"] == "meetings" and r["label"] == "total")
-    lean_rows = [
-        {"stance": None if r["label"] == "other" else r["label"], "n": int(r["n"])}
-        for r in scope
-        if r["step"] == "public_lean"
-    ]
-    act_rows = [
-        {"outcome": None if r["label"] == "other" else r["label"], "n": int(r["n"])}
-        for r in scope
-        if r["step"] == "official_action"
-    ]
     bill_rows = [{"status": r["label"], "n": int(r["n"])} for r in scope if r["step"] == "bills"]
     link_meetings = sum(int(r["n"]) for r in scope if r["step"] == "links" and r["label"] == "meetings")
     link_bills = sum(int(r["n"]) for r in scope if r["step"] == "links" and r["label"] == "bills")
@@ -494,14 +403,11 @@ def _counts_from_mart(rows: list[Any], state_code: str | None, dc: bool) -> dict
     pend_total = sum(int(r["n"]) for r in scope if r["step"] == "upcoming" and r["label"] == "pending_bills")
     return {
         "m_rows": [{"n": m_total}],
-        "lean_rows": lean_rows,
-        "act_rows": act_rows,
         "bill_rows": bill_rows,
         "link_rows": [{"meetings": link_meetings, "bills": link_bills}],
         "link_methods": link_methods,
         "up_rows": [{"n": up_total}],
         "pend_rows": [{"total": pend_total}] if pend_total else [],
-        "lean_covered": True if dc else any(r["step"] == "public_lean" for r in national),
         "bills_covered": any(r["step"] == "bills" for r in national),
         "upcoming_covered": any(r["step"] == "upcoming" and r["label"] == "covered" for r in national),
     }
@@ -512,7 +418,7 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
     state_code = _state_code(state)
     city_name = city.strip() if city and city.strip() and state_code else None
     city_norm = normalize_place_name(city_name) or None if city_name else None
-    dc = key == DATA_CENTERS
+    dc = key in (DATA_CENTERS, str(DATA_CENTERS_TOPIC_ID))
     # Every city-scoped step uses the normalized whole place name, matching caption-facts (#1719).
     args = (key, state_code, city_norm)
     with tracer.start_as_current_span("topics.outcomes") as span:
@@ -536,28 +442,55 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
             async def nothing() -> list[Any]:
                 return []
 
+            async def lean_cover() -> bool:
+                # Data centers read their own lean mart, so the generic one is not the test for them.
+                return True if dc else await cov(_COVER_LEAN_SQL)
+
+            async def public_step(tid: int | None) -> PublicStep:
+                """The public's side, by caption-facts' own query and choice of question (#5615)."""
+                if tid is None:
+                    return PublicStep()
+                async with gate, pool.acquire() as conn:
+                    choice = await readings.resolve_proposition(
+                        conn, tid, None, state_code=state_code, city_like=city_norm
+                    )
+                if choice is None:
+                    # A copy without the newer reading: the older one, as caption-facts reads it, and only if it has the topic.
+                    if not await lean_cover():
+                        return PublicStep()
+                    sql, params = build_lean_sql(tid, state_code, city_norm)
+                    rows = await q(sql, *params)
+                    return shape_public(rows[0] if rows else None, None)
+                sql, params = build_v4_lean_sql(tid, state_code, city_norm, TopicSide.public, choice.slug)
+                rows, examples = await asyncio.gather(
+                    q(sql, *params), q(public_examples_sql(), tid, state_code, city_norm, choice.slug)
+                )
+                return shape_public(rows[0] if rows else None, examples)
+
+            async def action_step(tid: int | None) -> ActionStep:
+                if tid is None or not await lean_cover():
+                    return ActionStep()
+                return shape_actions(await q(actions_sql(dc), tid, state_code, city_norm))
+
+            async with gate, pool.acquire() as conn:
+                found = await conn.fetchval(_TOPIC_ID_SQL, key)
+            topic_id = int(found) if found is not None else None
+
             mart_rows = await q(_OUTCOME_COUNTS_SQL, key, state_code) if city_norm is None else None
             if mart_rows is not None:
-                counts = _counts_from_mart(mart_rows, state_code, dc)
+                counts = _counts_from_mart(mart_rows, state_code)
                 m_rows = counts["m_rows"]
-                lean_rows = counts["lean_rows"]
-                act_rows = counts["act_rows"]
                 bill_rows = counts["bill_rows"]
                 link_rows = counts["link_rows"]
                 link_methods = counts["link_methods"]
                 up_rows = counts["up_rows"]
                 pend_rows = counts["pend_rows"]
-                lean_covered = counts["lean_covered"]
                 bills_covered = counts["bills_covered"]
                 upcoming_covered = counts["upcoming_covered"]
-                m_ex, lean_ex, act_ex, bill_ex, link_ex, up_ex = await asyncio.gather(
+                public, actions, m_ex, bill_ex, link_ex, up_ex = await asyncio.gather(
+                    public_step(topic_id),
+                    action_step(topic_id),
                     q(_MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) if m_rows[0]["n"] > 0 else nothing(),
-                    q(_examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
-                    if any(r["stance"] in STANCE for r in lean_rows)
-                    else nothing(),
-                    q(_examples_sql(dc, "outcome", tuple(ACTION)), *args)
-                    if any(ACTION.get(r["outcome"] or "") for r in act_rows)
-                    else nothing(),
                     q(_BILLS_EX_SQL, key, state_code) if bill_rows else nothing(),
                     q(_LINKS_EX_SQL, *args) if link_rows[0]["meetings"] > 0 else nothing(),
                     q(_UPCOMING_EX_SQL, *args) if up_rows[0]["n"] > 0 else nothing(),
@@ -571,21 +504,15 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
                         rows = await q(_MEETINGS_DC_SQL if dc else _MEETINGS_TRANSCRIPT_SQL, *args)
                     return rows
 
-                async def lean_cover() -> bool:
-                    # Data centers read their own lean mart, so the generic one is not the test for them.
-                    return True if dc else await cov(_COVER_LEAN_SQL)
-
                 (
-                    m_rows, m_ex, lean_rows, lean_ex, act_rows, act_ex, bill_rows, bill_ex,
+                    public, actions, m_rows, m_ex, bill_rows, bill_ex,
                     link_rows, link_methods, link_ex, up_rows, up_ex, pend_rows,
-                    lean_covered, bills_covered, upcoming_covered,
+                    bills_covered, upcoming_covered,
                 ) = await asyncio.gather(
+                    public_step(topic_id),
+                    action_step(topic_id),
                     meetings(),
                     q(_MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args),
-                    q(public_counts_sql(dc), *args),
-                    q(_examples_sql(dc, "stance", tuple(STANCE), public=True), *args),
-                    q(_action_counts_sql(dc), *args),
-                    q(_examples_sql(dc, "outcome", tuple(ACTION)), *args),
                     q(_BILLS_SQL, key, state_code),
                     q(_BILLS_EX_SQL, key, state_code),
                     q(_LINKS_SQL, *args),
@@ -594,7 +521,6 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
                     q(_UPCOMING_SQL, *args),
                     q(_UPCOMING_EX_SQL, *args),
                     q(_PENDING_SQL, key, state_code, 1),
-                    lean_cover(),
                     cov(_COVER_BILLS_SQL),
                     cov(_COVER_UPCOMING_SQL),
                 )
@@ -618,8 +544,8 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
                 for e in m_ex
             ],
         ),
-        public=shape_public(lean_rows, lean_ex),
-        actions=shape_actions(act_rows, act_ex),
+        public=public,
+        actions=actions,
         bills=BillStep(
             available=bill_rows is not None,
             count=sum(int(r["n"]) for r in bill_rows or []),
@@ -662,9 +588,8 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
         ),
     )
     steps.next.count = steps.next.upcoming + steps.next.pending_bills
-    # #2633: a step whose mart has no row for this topic is "not tracked yet", not a count of 0.
-    steps.public.available = steps.public.available and lean_covered
-    steps.actions.available = steps.actions.available and lean_covered
+    # #2633: a step whose mart has no row for this topic is "not tracked yet", not a count of 0 (public and actions say
+    # so themselves).
     steps.bills.available = steps.bills.available and bills_covered
     steps.linked_bills.available = steps.linked_bills.available and bills_covered
     steps.next.available = steps.next.available and (upcoming_covered or bills_covered)

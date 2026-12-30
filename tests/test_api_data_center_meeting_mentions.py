@@ -15,6 +15,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from api import topic_readings as readings
 from api.routes import data_centers
 
 PATH = "/api/data-centers/meeting-mentions"
@@ -25,8 +26,9 @@ class _Conn:
         self, rows=None, counts=None, error: Exception | None = None, by_state=None, by_place=None,
         lean=None, lean_error: Exception | None = None,
         meetings=None, speakers=None, extras_error: Exception | None = None,
-        lean_cols=None, bills=None, intros=None, openpublica=None, counted=False,
+        lean_cols=None, bills=None, intros=None, openpublica=None, counted=False, labels=None,
     ):
+        self.labels = labels or []  # #5615: meeting_labels_sql's rows, one per recording
         self.counted = counted  # #5136: whether topic_meeting is in this database
         # #1136: the lean mart's column probe and the related-bills read are kept apart from ``calls``.
         self.lean_cols = lean_cols or []
@@ -53,6 +55,12 @@ class _Conn:
         if sql == data_centers._COUNTED_PROBE_SQL:
             self.probes.append((sql, params))
             return [{"counted": 1}] if self.counted else []
+        if sql == readings._TOPIC_PROPOSITIONS_SQL:
+            self.probes.append((sql, params))
+            return [{"proposition_slug": "data-centers.p1-approve-project"}] if self.labels else []
+        if "topic_action" in sql:
+            self.probes.append((sql, params))
+            return self.labels
         if "topic_legislation_bill" in sql:
             self.probes.append((sql, params))
             return self.bills
@@ -303,7 +311,8 @@ def test_by_place_carries_jev_lean_counts(get) -> None:
     sql, params = next(c for c in conn.calls if "data_center_meeting_lean" in c[0])
     assert params == ("GA",)  # the state only: never narrowed to the city
     assert "btrim(" not in sql
-    assert "l.public_against" in sql and "l.officials_sided_against_public" in sql
+    # #5615: the public's side is the shared count's, once per meeting; the officials' figures are the older reading's.
+    assert "count(DISTINCT s.meeting_key) FILTER (WHERE s.stance = 'against')" in sql and "l.officials_sided_against_public" in sql
     # The public's supported / mixed leans are never read: only public-against and disagreement.
     assert "public_lean" not in sql
     # #1548: the officials' own readings are served per government, apart from the public's.
@@ -504,6 +513,27 @@ def test_card_carries_officials_action_and_related_bills(get) -> None:
     ]
     _, params = next(p for p in conn.probes if "topic_legislation_bill" in p[0])
     assert params[0] == data_centers.DATA_CENTER_TOPIC_ID and params[1] == ["7VghnjHd_1w"] and params[2] == ["NC"]
+
+
+def test_a_passage_says_only_what_the_shared_counts_say(get) -> None:
+    """#5615: the older reading's "approved" and "against" are not shown where the shared counts leave the meeting out."""
+    older = [
+        {"video_id": "talk", "ai_outcome": "approved", "ai_official_action": None},
+        {"video_id": "only-talk", "ai_outcome": "discussed_no_action", "ai_official_action": None},
+        {"video_id": "voted", "ai_outcome": "approved", "ai_official_action": "for"},
+    ]
+    labels = [
+        {"video_id": "talk", "public_stance": "silent", "action": None, "vote": None},
+        {"video_id": "only-talk", "public_stance": None, "action": None, "vote": None},
+        {"video_id": "voted", "public_stance": "against", "action": "moratorium", "vote": "blocked"},
+    ]
+    rows = [_item(video_id=v) for v in ("talk", "only-talk", "voted")]
+    items = get(_Conn(rows=rows, counts=_COUNTS, lean=older, labels=labels)).json()["items"]
+    assert [(i["ai_outcome"], i["ai_public_lean"]) for i in items] == [
+        (None, "no_public_comment_on_data_center"),
+        ("discussed_no_action", None),
+        ("moratorium", "mostly_opposed"),
+    ]
 
 
 def test_card_without_bills_table_has_no_bills(get) -> None:

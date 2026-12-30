@@ -55,6 +55,12 @@ from api.speaker_hide import (
     without_hidden_speakers,
 )
 from api.student_events import not_student_event
+from api.topic_actions import (
+    DATA_CENTERS_TOPIC_ID,
+    VOTE_SQL,
+    meeting_labels_sql,
+    topic_action_ctes,
+)
 from api.topic_readings import NeutralMode, TopicSide
 from api.topic_registry import TOPIC_GROUPS, resolve_slug, topic_status
 
@@ -322,15 +328,16 @@ class TopicMeeting(HeadlineFields):
     # /states `newest` only.
     speaker_display_name: Optional[str] = None
     speaker_role: Optional[str] = None
-    # How the public leaned at this meeting in the AI reading (topic_meeting_lean, #1230; on /meetings since #1293):
-    # 'against' / 'for' (P >= 0.7), 'split' (mixed, or a lean under 0.7), 'silent' (read; the public didn't speak on it)
-    # or None (not read). Same thresholds as the map. Never a count of speakers.
+    # How the public leaned at this meeting in the AI reading (#1230; on /meetings since #1293): 'against', 'for', 'split',
+    # 'silent' (read; the public took no side) or None (not read). The count every screen shares
+    # (api/topic_readings.py, v4_stance_ctes). Never a count of speakers.
     public_stance: Optional[str] = None
     # /meetings only (#1293). The meeting's five-position public reading (water fluoridation: 'oppose_local_choice', ...),
     # served only when it agrees with `public_stance`'s side; None otherwise.
     public_position: Optional[str] = None
-    # What the council or board did on the topic at this meeting, in the same AI reading (topic_meeting_lean.outcome_group,
-    # the Votes screen's source): 'advanced' | 'blocked' | 'tabled_or_deferred', or None.
+    # What the council or board did on the topic at this meeting, from the rows What happened and the Votes screen count
+    # (api/topic_actions.py): 'advanced' | 'blocked' | 'tabled_or_deferred', or None. For data centers an approval is
+    # 'advanced'; a denial or a moratorium is 'blocked'.
     vote: Optional[str] = None
     # The card's position chip, from the most specific real source: 'speaker' (the quoted speaker's own stance; no
     # per-passage stance is published yet, so never set today), 'meeting' (the meeting's overall public position: a
@@ -342,7 +349,8 @@ class TopicMeeting(HeadlineFields):
     # at most, never a possible minor, never at a school-board meeting. Up to 3 names; `commenter_count` is all of them.
     commenters: List[str] = []
     commenter_count: int = 0
-    # No person, no public position and no vote on record: the card goes under "Mentioned in passing".
+    # Read, with no person, no public position and no vote on record: the card goes under "Mentioned in passing". False for
+    # a meeting not read yet (#5615).
     in_passing: bool = False
     # The meeting's page in the app (/meetings/{event_meeting_id}) when the recording has one; None otherwise.
     meeting_url: Optional[str] = None
@@ -389,7 +397,7 @@ class TopicSaidCounts(BaseModel):
     with_person: int = 0
     # against + for + split.
     public_position_meetings: int = 0
-    # No person, no public position, no vote.
+    # Read, with no person, no public position and no vote. A meeting nobody has read is `unread`, never in passing.
     in_passing: int = 0
 
     model_config = {"populate_by_name": True}
@@ -401,6 +409,9 @@ class TopicMeetingList(BaseModel):
     items: List[TopicMeeting]
     # /meetings: the scope's meetings by people and position (#1293). None when the serving copy lacks the tables.
     position_counts: Optional[TopicSaidCounts] = None
+    # /meetings, first page: how many of `total` were read for the public's position (against + for + split + silent).
+    # The rest are `position_counts.unread` (#5615).
+    read_total: Optional[int] = None
     # v4 topics: the proposition the chips are read on and why (#2101); null for v1.
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
@@ -463,9 +474,10 @@ _VIRAL_MEETINGS_COUNT_SQL = f"""
 
 # --- people and position on "What was said" (#1293) ---------------------------------------------------------------------
 #
-# The same scoped links, each joined to what the record says about who spoke and where people stood:
-#   lean  the meeting's AI reading (topic_meeting_lean): the public's stance (map thresholds), its five-position reading,
-#         and what the body did (outcome_group; a keyword false hit, excluded_no_item, has no vote and no public side);
+# The topic's own meetings in scope, each joined to what the record says about who spoke and where people stood:
+#   lean  the public's side in the meeting's AI reading, from the count every screen shares (api/topic_readings.py), and
+#         its five-position reading where one exists;
+#   act   what the body did, from the rows What happened and the Votes screen count (api/topic_actions.py);
 #   spk   the quoted passage's speaker from their self-introduction (meeting_passage_speaker, #1231/#1245; suppressed and
 #         unrecognized introductions carry no name, so they never show);
 #   com   named public commenters whose own words matched the topic (meeting_comment.topic_ids): never a possible minor,
@@ -486,12 +498,39 @@ _SPEAKER_LABEL_SQL = (
 """A commenter's name as shown (#3002): "First L.", and where a second person in the same meeting has the same "First L.",
 "John S. (2nd speaker)", so two people stay two without showing more of the surname. People are counted by speaker_key."""
 
-_SAID_CTE_TMPL = f"""
-    WITH scoped AS (
-        SELECT l.* FROM topic_transcript_link l
-        {_TOPIC_MEETINGS_WHERE}
+# The topic's own meetings in scope (#5615): the list the headline's "N meetings" counts, each once however many recordings
+# it has, with its passage where one is stored. Data centers keep their passages in their own table. A topic without
+# transcript links (the CivicSearch topics) has no list here.
+_SAID_SCOPED_CTE = f"""
+    WITH own AS (
+        {readings.OWN_MEETINGS_SQL.format(topic="$1")}
+          AND ($2::text IS NULL OR m.state_code = $2::text)
+          AND ($3::text IS NULL OR {place_name_sql("m.jurisdiction_name", "$3::text")})
+          AND EXISTS (SELECT 1 FROM topic_transcript_link x WHERE x.topic_id = $1)
     ),
-@@LEAN@@    spk AS (
+    scoped AS (
+        SELECT o.meeting_key, o.video_id, o.meeting_date, o.meeting_date AS event_date, o.state_code, o.state,
+               o.jurisdiction_name, l.topic_transcript_link_id, l.city, coalesce(l.n_keyword_hits, 0) AS n_keyword_hits,
+               coalesce(l.event_title, d.meeting_title) AS event_title,
+               coalesce(l.video_url, d.video_url) AS video_url,
+               coalesce(l.evidence_passage, d.evidence) AS evidence_passage,
+               CASE WHEN l.video_id IS NULL THEN d.start_seconds ELSE l.start_seconds END AS start_seconds
+        FROM own o
+        LEFT JOIN topic_transcript_link l ON l.topic_id = $1 AND l.video_id = o.video_id
+        LEFT JOIN LATERAL (
+            SELECT p.meeting_title, p.video_url, p.evidence, p.start_seconds FROM data_center_meeting_mention p
+            WHERE $1::int = {DATA_CENTERS_TOPIC_ID} AND l.video_id IS NULL AND p.video_id = o.video_id
+            ORDER BY p.passage_index LIMIT 1
+        ) d ON TRUE
+        WHERE {not_student_event("l")} AND {not_student_event("d", "meeting_title")}
+    )"""
+
+_SAID_TOTAL_SQL = _SAID_SCOPED_CTE + """
+    SELECT count(*) FROM scoped
+"""
+
+_SAID_CTE_TMPL = f"""{_SAID_SCOPED_CTE},
+@@LEAN@@@@ACTION@@    spk AS (
         SELECT DISTINCT ON (s.topic_transcript_link_id)
                s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
                s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
@@ -524,26 +563,28 @@ _SAID_CTE_TMPL = f"""
         GROUP BY c.video_id
     ),
     said AS (
-        SELECT sc.*, lean.public_stance, lean.public_position, lean.vote,
+        SELECT sc.*, lean.public_stance, lean.public_position, act.vote,
                spk.speaker_kind, spk.speaker_display_name, spk.speaker_role,
                spk.meeting_passage_speaker_id, spk.meeting_speaker_intro_id,
                coalesce(com.commenter_count, 0) AS commenter_count, com.commenters,
                (spk.speaker_display_name IS NOT NULL OR coalesce(com.commenter_count, 0) > 0) AS has_person,
                CASE
                    WHEN lean.public_stance IN ('against', 'for', 'split') THEN 0
-                   WHEN lean.vote IS NOT NULL OR spk.speaker_display_name IS NOT NULL
+                   WHEN act.vote IS NOT NULL OR spk.speaker_display_name IS NOT NULL
                         OR coalesce(com.commenter_count, 0) > 0 THEN 1
-                   ELSE 2
+                   WHEN lean.public_stance IS NULL THEN 2
+                   ELSE 3
                END AS said_rank
         FROM scoped sc
-        LEFT JOIN lean ON lean.video_id = sc.video_id
+        LEFT JOIN lean ON lean.meeting_key = sc.meeting_key
+        LEFT JOIN act ON act.meeting_key = sc.meeting_key
         LEFT JOIN spk ON spk.topic_transcript_link_id = sc.topic_transcript_link_id
         LEFT JOIN com ON com.video_id = sc.video_id
     )
 """
 
 _LEAN_V1_CTE = """    lean AS (
-        SELECT t.video_id,
+        SELECT sc.meeting_key,
                CASE
                    WHEN t.public_lean IS NULL THEN NULL
                    WHEN coalesce(t.excluded_no_item, false) OR t.public_lean = 'did_not_speak' THEN 'silent'
@@ -551,37 +592,33 @@ _LEAN_V1_CTE = """    lean AS (
                    WHEN t.public_for THEN 'for'
                    WHEN t.public_lean IN ('mixed', 'mostly_opposed', 'mostly_supportive') THEN 'split'
                END AS public_stance,
-               CASE WHEN NOT coalesce(t.excluded_no_item, false) THEN t.public_position END AS public_position,
-               CASE
-                   WHEN NOT coalesce(t.excluded_no_item, false)
-                    AND t.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred') THEN t.outcome_group
-               END AS vote
-        FROM topic_meeting_lean t
-        WHERE t.topic_id = $1 AND t.video_id IN (SELECT video_id FROM scoped)
-          AND t.meeting_date IS NOT NULL
-          AND t.meeting_date <= current_date
+               CASE WHEN NOT coalesce(t.excluded_no_item, false) THEN t.public_position END AS public_position
+        FROM scoped sc
+        JOIN topic_meeting_lean t ON t.topic_id = $1 AND t.video_id = sc.video_id
     ),
 """
 
 
 def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
-    """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
-    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL.
-
-    #2625: push ``r.video_id IN (SELECT video_id FROM scoped)`` into ``v4_axis`` so single-place
-    lookups use the ``proposition_meeting_reading(video_id)`` index instead of aggregating every
-    meeting nationwide before filtering.
-    """
-    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition), extra_where="AND r.video_id IN (SELECT video_id FROM scoped)")},
+    """The meeting's stance for ``side`` from the shared count (``readings.v4_stance_ctes``), read for the meetings in
+    scope only: one place never aggregates every meeting in the country (#2625). No five-position reading there."""
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition), own="scoped")},
     lean AS (
-        SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
+        SELECT s.meeting_key, s.stance AS public_stance, NULL::text AS public_position
         FROM v4_stance s
     ),
 """
 
 
-# $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the rest; a
-# named person first within each group; newest first after that. Anything else keeps the newest-first order.
+def _said_action_cte(data_centers: bool) -> str:
+    """What the body did (``act``: meeting_key, vote), from the same rows as What happened and the Votes screen."""
+    return f"""    {topic_action_ctes(data_centers, own="scoped")},
+    act AS (SELECT a.meeting_key, {VOTE_SQL} AS vote FROM topic_action a),
+"""
+
+
+# $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the ones not read
+# yet, then the ones read that only mention the topic (in passing); a named person first within each group; newest first after that. Anything else keeps the newest-first order.
 _SAID_ITEMS_TAIL = f"""
     SELECT said.*, {HEADLINE_COLS}
     FROM said
@@ -605,26 +642,28 @@ _SAID_COUNTS_TAIL = """
            count(*) FILTER (WHERE vote = 'tabled_or_deferred')::int AS vote_tabled,
            count(*) FILTER (WHERE has_person)::int AS with_person,
            count(*) FILTER (WHERE said_rank = 0)::int AS public_position_meetings,
-           count(*) FILTER (WHERE said_rank = 2)::int AS in_passing
+           count(*) FILTER (WHERE said_rank = 3)::int AS in_passing
     FROM said
 """
 
 
 
 def said_sql(
-    side: Optional[TopicSide] = None, proposition: Optional[str] = None, legacy: bool = False
+    side: Optional[TopicSide] = None, proposition: Optional[str] = None, legacy: bool = False, data_centers: bool = False
 ) -> tuple[str, str]:
     """(items SQL, counts SQL) for the "What was said" list. ``side`` None = the v1 topic_meeting_lean reading; a side
     reads the v4 readings of ONE ``proposition`` (a slug already checked against the topic) for that side."""
     if side is not None and proposition is None:
         raise ValueError("a v4 reading needs the proposition")
-    return _said_sql_cached(side, proposition, legacy)
+    return _said_sql_cached(side, proposition, legacy, data_centers)
 
 
 @functools.lru_cache(maxsize=256)
-def _said_sql_cached(side: Optional[TopicSide], proposition: Optional[str], legacy: bool = False) -> tuple[str, str]:
+def _said_sql_cached(
+    side: Optional[TopicSide], proposition: Optional[str], legacy: bool, data_centers: bool
+) -> tuple[str, str]:
     lean = _LEAN_V1_CTE if side is None or proposition is None else _lean_v4_cte(side, proposition)
-    cte = _SAID_CTE_TMPL.replace("@@LEAN@@", lean)
+    cte = _SAID_CTE_TMPL.replace("@@LEAN@@", lean).replace("@@ACTION@@", _said_action_cte(data_centers))
     if legacy:
         # a serving copy published before #3002 has no speaker_key / same_name_number: count by name as before
         cte = cte.replace("c.speaker_key", "c.speaker_display_name").replace(_SPEAKER_LABEL_SQL, "c.speaker_display_name")
@@ -815,7 +854,7 @@ def said_meeting(r: Any) -> "TopicMeeting":
         commenters=commenters,
         commenter_count=max(count, len(commenters)),
         meeting_url=r.get("meeting_url"),
-        in_passing=r.get("said_rank") == 2,
+        in_passing=r.get("said_rank") == 3,
         **headline_fields(r),
     )
 
@@ -828,6 +867,11 @@ def said_counts(row: Optional[Any]) -> Optional[TopicSaidCounts]:
     return TopicSaidCounts(**{k: int(v or 0) for k, v in d.items()})
 
 
+def read_total(c: Optional[TopicSaidCounts]) -> Optional[int]:
+    """How many of the meetings were read: each has one of the four public answers."""
+    return c.against + c.for_ + c.split + c.silent if c else None
+
+
 @router.get("/{topic_id}/meetings", response_model=TopicMeetingList)
 async def list_topic_meetings(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
@@ -838,7 +882,7 @@ async def list_topic_meetings(
     sort: str = Query(
         "newest",
         description="'newest' (default) or 'people' (#1293): meetings where the public took a position first, then a "
-        "vote or a named person, then passages mentioning it in passing; newest first within each.",
+        "vote or a named person, then meetings not read yet, then those read that mention it in passing; newest first within each.",
     ),
     side: TopicSide = Query(
         TopicSide.public,
@@ -910,14 +954,17 @@ async def list_topic_meetings(
                             conn, topic_id, proposition, state_code=state_code, city_like=city_like
                         )
                         async def read_said(legacy: bool) -> tuple[Any, List[Any]]:
-                            items_sql, counts_sql = said_sql(side if choice else None, choice.slug if choice else None, legacy)
+                            items_sql, counts_sql = said_sql(
+                                side if choice else None, choice.slug if choice else None, legacy,
+                                topic_id == DATA_CENTERS_TOPIC_ID,
+                            )
                             # The counts (and the total) are the scope's: read with the first page; later pages count.
                             counts_row = (
                                 await fetchrow_tier_aware(
                                     conn, counts_sql, topic_id, state_code, city_like, what="topic meetings"
                                 )
                                 if offset == 0
-                                else {"total": await conn.fetchval(_TOPIC_MEETINGS_COUNT_SQL, topic_id, state_code, city_like)}
+                                else {"total": await conn.fetchval(_SAID_TOTAL_SQL, topic_id, state_code, city_like)}
                             )
                             rows = await fetch_tier_aware(
                                 conn, items_sql, topic_id, state_code, city_like, limit, offset, order,
@@ -948,6 +995,7 @@ async def list_topic_meetings(
                         total=int((counts_row or {}).get("total") or 0),
                         items=items,
                         position_counts=counts,
+                        read_total=read_total(counts),
                         proposition=choice.slug if choice else None,
                         **(choice.response_fields() if choice else {}),
                     ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
@@ -1186,22 +1234,41 @@ async def _fetch_topic_state_counts(
 
 # Each state's map quote (#1230). Only real public meetings: a video Jev read as `government_other` (media briefing,
 # ceremony, interview) or `not_government` (podcast, stream) is never quoted (meeting_video_kind); an unscreened video
-# is kept. Then meetings where the public took a side in the AI reading (topic_meeting_lean: mostly_opposed,
-# mostly_supportive or mixed), newest first; only when a state has none, its other meetings, screened meetings first,
-# newest first. The passage is the stored verbatim excerpt with the matched words in <mark>.
+# is kept. Then meetings where the public took a side, by the same reading as the map's colours and counts (#5615:
+# `map_stance`, which `_map_stance_cte` puts in front), newest first; only when a state has none, its other meetings,
+# screened meetings first, newest first. The passage is the stored verbatim excerpt with the matched words in <mark>.
+_MAP_STANCE_JOIN = """
+    LEFT JOIN meeting_source_map mk ON mk.source_id = l.video_id AND mk.meeting_key <> mk.source_id
+    LEFT JOIN map_stance st ON st.meeting_key = coalesce(mk.meeting_key, l.video_id)"""
+
+_MAP_STANCE_V1_CTE = """map_stance AS (
+        SELECT t.video_id AS meeting_key,
+               CASE
+                   WHEN t.public_lean IS NULL THEN NULL
+                   WHEN t.public_lean = 'did_not_speak' THEN 'silent'
+                   WHEN t.public_against THEN 'against'
+                   WHEN t.public_for THEN 'for'
+                   ELSE 'split'
+               END AS stance
+        FROM topic_meeting_lean t WHERE t.topic_id = $1
+    )"""
+
+
+def _map_stance_cte(proposition: Optional[str]) -> str:
+    """``map_stance(meeting_key, stance)`` for the map's quotes: the shared count's reading of the topic's question, or
+    the older reading for a topic the newer one hasn't read (the map's own routing, ``resolve_proposition``)."""
+    if proposition is None:
+        return _MAP_STANCE_V1_CTE
+    ctes = readings.v4_stance_ctes(TopicSide.public, readings.proposition_literal(proposition))
+    return f"{ctes},\n    map_stance AS (SELECT s.meeting_key, s.stance FROM v4_stance s)"
+
+
 _TOPIC_NEWEST_PER_STATE_SQL = """
     SELECT DISTINCT ON (l.state_code)
            l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
            l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
-           CASE
-               WHEN tml.public_lean IS NULL THEN NULL
-               WHEN tml.public_lean = 'did_not_speak' THEN 'silent'
-               WHEN tml.public_against THEN 'against'
-               WHEN tml.public_for THEN 'for'
-               ELSE 'split'
-           END AS public_stance
-    FROM topic_transcript_link l
-    LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
+           st.stance AS public_stance
+    FROM topic_transcript_link l""" + _MAP_STANCE_JOIN + """
     LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
       AND """ + not_student_event("l") + """
@@ -1209,7 +1276,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
       AND k.is_public_meeting IS NOT FALSE
     ORDER BY l.state_code,
              CASE
-                 WHEN tml.public_lean IN ('mostly_opposed', 'mostly_supportive', 'mixed') THEN 0
+                 WHEN st.stance IN ('against', 'for', 'split') THEN 0
                  WHEN k.is_public_meeting THEN 1
                  ELSE 2
              END,
@@ -1217,7 +1284,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
              l.event_date DESC NULLS LAST, l.n_keyword_hits DESC, l.video_id
 """
 
-# The pre-#1230 pick, for a serving copy that hasn't published meeting_video_kind / topic_meeting_lean yet: the newest
+# The pre-#1230 pick, for a serving copy that hasn't published meeting_video_kind or the readings yet: the newest
 # passage per state. Never a 500 over a missing relation.
 _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
     SELECT DISTINCT ON (l.state_code)
@@ -1279,25 +1346,17 @@ async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[st
 
 # Up to `quotes_per_state` distinct real public meetings per state (#1357): one passage per video, stance meetings first,
 # round-robin across public_stance so a state with multiple stance bands supplies a matching passage for each band.
-_TOPIC_QUOTES_PER_STATE_SQL = """
-    WITH per_video AS (
+_TOPIC_QUOTES_PER_STATE_SQL = """per_video AS (
         SELECT DISTINCT ON (l.state_code, l.video_id)
                l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
                l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
+               st.stance AS public_stance,
                CASE
-                   WHEN tml.public_lean IS NULL THEN NULL
-                   WHEN tml.public_lean = 'did_not_speak' THEN 'silent'
-                   WHEN tml.public_against THEN 'against'
-                   WHEN tml.public_for THEN 'for'
-                   ELSE 'split'
-               END AS public_stance,
-               CASE
-                   WHEN tml.public_lean IN ('mostly_opposed', 'mostly_supportive', 'mixed') THEN 0
+                   WHEN st.stance IN ('against', 'for', 'split') THEN 0
                    WHEN k.is_public_meeting THEN 1
                    ELSE 2
                END AS tier
-        FROM topic_transcript_link l
-        LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
+        FROM topic_transcript_link l""" + _MAP_STANCE_JOIN + """
         LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
           AND """ + not_student_event("l") + """
@@ -1361,14 +1420,17 @@ async def fetch_newest_per_state(
 ) -> List[Any]:
     """Each state's map quote(s): real meetings, stance meetings first (#1230, #1357); the plain newest where the
     serving copy lacks the tables that rule needs."""
+    choice = await readings.resolve_proposition(conn, topic_id, None, state_code=state_code)
+    stance = f"WITH {_map_stance_cte(choice.slug if choice else None)}"
     if quotes_per_state > 1:
         try:
-            return list(await conn.fetch(_TOPIC_QUOTES_PER_STATE_SQL, topic_id, state_code, quotes_per_state))
+            sql = f"{stance},\n    {_TOPIC_QUOTES_PER_STATE_SQL}"
+            return list(await conn.fetch(sql, topic_id, state_code, quotes_per_state))
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("topic states: stance/meeting-kind tables unavailable ({}); newest passages per state", e)
             return list(await conn.fetch(_TOPIC_QUOTES_PER_STATE_FALLBACK_SQL, topic_id, state_code, quotes_per_state))
     try:
-        return list(await conn.fetch(_TOPIC_NEWEST_PER_STATE_SQL, topic_id, state_code))
+        return list(await conn.fetch(f"{stance}{_TOPIC_NEWEST_PER_STATE_SQL}", topic_id, state_code))
     except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
         logger.warning("topic states: stance/meeting-kind tables unavailable ({}); newest passage per state", e)
         return list(await conn.fetch(_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL, topic_id, state_code))
@@ -1382,8 +1444,9 @@ class PropositionRef(BaseModel):
 
 
 class TopicStanceStateCount(BaseModel):
-    """One state's meetings and the AI reading of them (#1127). The counts are distinct meetings in
-    ``topic_meeting_lean`` (#1126), never counted speakers; 0 where the state has no reading."""
+    """One state's meetings and the AI reading of them (#1127). The counts are the topic's own meetings, each once, from the
+    reading every screen shares (#5615; ``topic_meeting_lean`` where ``reading`` is "v1"), never counted speakers; 0 where the
+    state has no reading."""
 
     state_code: str
     state: Optional[str] = None
@@ -2523,18 +2586,6 @@ _TOPIC_DECISIONS_SQL = """
     LIMIT 2000
 """
 
-_DECISION_LEAN_SQL = """
-    SELECT t.video_id,
-           CASE
-               WHEN t.public_lean IS NULL OR coalesce(t.excluded_no_item, false) OR t.public_lean = 'did_not_speak' THEN NULL
-               WHEN t.public_against THEN 'against'
-               WHEN t.public_for THEN 'for'
-               WHEN t.public_lean IN ('mixed', 'mostly_opposed', 'mostly_supportive') THEN 'split'
-           END AS public_stance,
-           CASE WHEN NOT coalesce(t.excluded_no_item, false) THEN t.outcome_group END AS vote
-    FROM topic_meeting_lean t WHERE t.topic_id = $1 AND t.video_id = ANY($2::text[])
-"""
-
 
 def youtube_url(video_id: Optional[str]) -> Optional[str]:
     """The recording on YouTube for an 11-character video id; None for anything else."""
@@ -2633,9 +2684,13 @@ async def list_topic_decisions(
                 lean: dict[str, dict[str, Any]] = {}
                 if videos:
                     try:
-                        lean = {str(r["video_id"]): dict(r) for r in await conn.fetch(_DECISION_LEAN_SQL, topic_id, videos)}
+                        choice = await readings.resolve_proposition(
+                            conn, topic_id, None, state_code=state_code, city_like=city_like
+                        )
+                        lean_sql = meeting_labels_sql(choice.slug if choice else None, topic_id == DATA_CENTERS_TOPIC_ID)
+                        lean = {str(r["video_id"]): dict(r) for r in await conn.fetch(lean_sql, topic_id, videos)}
                     except asyncpg.exceptions.PostgresError as e:
-                        logger.warning("topic decisions: topic_meeting_lean unavailable ({}); rules only", e)
+                        logger.warning("topic decisions: the meeting readings are unavailable ({}); rules only", e)
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic decisions failed")
             span.record_exception(exc)
