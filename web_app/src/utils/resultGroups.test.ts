@@ -36,3 +36,11 @@ it('knows a place by its everyday name, however it is typed', () => {
   for (const [typed, listed] of [['O’Test', "O'Test"], ['canon city', 'Cañon City'], ['saint test', 'St. Test'], ['ft test', 'Fort Test']])
     expect(namesAPlace({ title: listed }, typed)).toBe(true)
 })
+
+it('knows a place typed without its space, or with one too many (#5766)', () => {
+  const place = { title: 'Testing Brook', metadata: { type: 'city', state_code: 'AL', state: 'Alabama' } }
+  for (const words of ['testingbrook', 'Testingbrook AL', 'testing brook']) expect(namesAPlace(place, words)).toBe(true)
+  expect(namesAPlace({ title: 'Testfield' }, 'test field')).toBe(true)
+  expect(namesAPlace(place, 'testingbro')).toBe(false)
+  expect(namesAPlace({ title: 'New T' }, 'newt')).toBe(false)
+})
