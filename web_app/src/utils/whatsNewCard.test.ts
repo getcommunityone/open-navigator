@@ -6,11 +6,11 @@ import { NOT_ANALYZED, meetingHref, meetingToCard } from './whatsNewCard'
 const base = { title: 'Streaming LIVE: Board Meeting | 11-24-2026', city: 'Aurora', state_code: 'IL', video_id: 'abc', decision_count: 0, question_count: 0 } as unknown as MeetingCard
 
 describe('meetingToCard', () => {
-  it('shows the light AI summary, labelled, when there is no full analysis', () => {
+  it('shows the light summary, labelled, when there is no full analysis', () => {
     const c = meetingToCard({ ...base, analyzed: false, headline_title: 'Board hears objection to nomination papers', headline_summary: 'The board reviewed signatures.' } as MeetingCard)
     expect(c.headline).toBe('Board hears objection to nomination papers')
     expect(c.description).toBe('The board reviewed signatures.')
-    expect(c.status).toBe('AI summary')
+    expect(c.status).toBe('Summary')
     expect(c.status).not.toBe(NOT_ANALYZED)
   })
   it('still says not yet analyzed without a summary', () => {

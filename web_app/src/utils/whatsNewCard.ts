@@ -2,7 +2,7 @@
 import type { MeetingCard } from '../api/meetings'
 import type { ApiCard } from '../components/StoryLenses'
 import { meetingPageHref } from '../lib/meetingHref'
-import { AI_SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
+import { SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 
 // "What's New" rail renders the most recent meetings in the same tiles the topic
 // lenses use — regardless of whether the meeting produced a decision. Stat chips
@@ -68,8 +68,8 @@ export function meetingToCard(m: MeetingCard): ApiCard {
       state: m.state || undefined,
       video_id: m.video_id,
       description: light.summary,
-      description_label: AI_SUMMARY_LABEL,
-      status: AI_SUMMARY_LABEL,
+      description_label: SUMMARY_LABEL,
+      status: SUMMARY_LABEL,
     }
   }
   // What an analyzed meeting decided, from its own record (never written here), with the vote when one was counted.

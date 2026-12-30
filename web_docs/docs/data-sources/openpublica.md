@@ -181,7 +181,7 @@ passage/topic and `topic_summary_link`); expect a night at or under that wall ti
 
 | Surface | What it shows | Reads |
 |---|---|---|
-| `/meetings/openpublica/:meetingId` | Title, date, body and place; the summary, labelled "AI summary by Open Publica"; topics; links to the government recording, the archive copy and Open Publica; the transcript (loaded when asked for), with "Speaker N" labels and timestamps linked to the YouTube recording; a link to our own analysis when we have the same recording | `GET /api/openpublica/meetings/{meeting_id}` and `/transcript` |
+| `/meetings/openpublica/:meetingId` | Title, date, body and place; the summary, labelled "Summary by Open Publica"; topics; links to the government recording, the archive copy and Open Publica; the transcript (loaded when asked for), with "Speaker N" labels and timestamps linked to the YouTube recording; a link to our own analysis when we have the same recording | `GET /api/openpublica/meetings/{meeting_id}` and `/transcript` |
 | `/jurisdiction/:jurisdictionId/meetings` | "Meeting summaries & transcripts": the place's Open Publica meetings, newest first, with summary previews and topics; recordings we also analysed say "Also analysed here" | `GET /api/openpublica/meetings?jurisdiction_id=` |
 | `/meetings/:id` (our meeting page) | "Also from Open Publica": their summary and transcript of the same recording | `GET /api/openpublica/meetings/by-video/{video_id}` |
 | Meeting lists scoped to a state or city (`MeetingCardList`) | Open Publica meetings alongside ours, sorted by date, marked as Open Publica's. Recordings we also analysed are not listed twice | `GET /api/meetings?include_openpublica=true` (sort=recent, no content filter) |
@@ -289,7 +289,7 @@ longer states a date loses its old row. `dbt run --full-refresh -s int_event_mee
   They honour `429 Retry-After`, back off on server errors, and resume per government. For higher volume, the owner
   contacts Open Publica first, as their docs ask.
 - **Attribution.** Each meeting is cited by title and date, with a link to its Open Publica page (`openpublica_url`). A
-  summary is labelled "AI summary by Open Publica — may contain errors; the official record is authoritative."
+  summary is labelled "Summary by Open Publica", and the credit line under it says it was written by AI and may contain errors.
 - **Privacy** (AGENTS.md, "Privacy and data ethics").
   - The transcripts' `speaker_names` map is kept in bronze only (`bronze_openpublica_transcript.raw` and
     `speaker_names`, #2295), so all of Open Publica's information is there. It is never served: the transcript cache

@@ -87,7 +87,7 @@ yet". Nothing is invented.
 200 with `event_meeting_id: null` and the recording's `headline_title`, `headline_summary`, `headline_decisions` and
 `headline_source` when `meeting_headline` holds a headline (still 404 when it holds none). The text goes through the same
 privacy redaction as every served headline, with the place `recent_transcribed_meeting` gives the recording (so a school board gets its stricter rules). The page titles itself with the headline and shows the summary in a Summary
-section, labelled "AI summary" with its tooltip, and up to three decision chips; it is the same text the What's New and
+section, labelled "Summary" with its tooltip, and up to three decision chips; it is the same text the What's New and
 Recent meetings cards show for that meeting, so a click never loses the summary the reader just saw.
 
 ## Other surfaces (#3075)

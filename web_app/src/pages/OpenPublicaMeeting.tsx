@@ -179,7 +179,7 @@ export default function OpenPublicaMeeting() {
         <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold text-gray-900">Summary</h2>
-            <span className="text-xs font-medium text-teal-700">AI summary by Open Publica</span>
+            <span className="text-xs font-medium text-teal-700">Summary by Open Publica</span>
           </div>
           {data.summary ? (
             <OpenPublicaSummary markdown={data.summary} />
