@@ -309,21 +309,25 @@ The Reels tile and the strip of Reels in the feed read one list, so their clips 
 | --- | --- | --- | --- |
 | The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL" or "Clips from your 3 towns" ("places" when one isn't a town) | `/reels` |
 | The same, when none of those places has a clip | Everyone's | "No clips from Columbus, GA yet. These are from everywhere." | `/reels?tab=national` |
-| Home's National tab, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
+| Everyone's decisions on Home, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
 | A reader with no town | National | "Clips from public meetings · National" | `/reels`, or `/reels?tab=national` when they follow a topic |
 
-A reader with a town never reads "National" on the strip or on Reels, since they have no National tab there. "See all (N)"
+A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all (N)"
 and the tile's number are that list's clips: the places' totals added up, or everyone's. No number is shown when a place
 could not be loaded, and a failed load never counts as "no clips".
 
 ## Home's list of decisions
 
-Home has this list when a town is known, or when the reader picks **National**
+Home has this list when a town is known, or when a reader with no town picks **National**
 ([Home, decisions first](../development/home-decisions-first.md)).
 
-- **Two tabs.** **My town** lists the newest decisions of the reader's own towns, and the topics they follow in those towns. With
-  two or more it reads **My towns** and has a button for each town. **National** lists decisions across the country.
-- **Topic buttons** filter the list by a short topic, or by **Split votes** (at least one No vote on record). National also has
+- **A reader with a town has no tabs** ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). The list is the
+  newest decisions of their own towns, and the topics they follow in those towns, and the heading names the towns. With two
+  or more there is a button for each. **Decisions from everywhere**, at the end of the list, opens everyone's: it reads
+  "Everywhere" and has **Back to Tuscaloosa** over it.
+- **A reader with no town has two tabs.** **My town** (or **My topics**) opens the town picker, or the topics they follow.
+  **National** lists decisions across the country.
+- **Topic buttons** filter the list by a short topic, or by **Split votes** (at least one No vote on record). The list of everyone's decisions also has
   Latest meetings, and Minutes compared with our video summary. The heading names the filter and the place in effect.
 - **A card** shows a picture with **Public meeting**, the topic, the headline, the place, public body and date, and the result with
   its vote. The place opens the town's page. Under the picture are one sentence of summary, marked as written by AI, why the
