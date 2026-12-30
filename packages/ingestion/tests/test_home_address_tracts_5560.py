@@ -182,7 +182,7 @@ def test_what_counts_as_a_house_number_and_a_public_place(db, kind, raw, street,
     assert found == ([] if is_home is None else [(is_home,)])
 
 
-@pytest.mark.parametrize("word", ["church", "mosque", "synagogue", "temple", "gurdwara", "place of worship"])
+@pytest.mark.parametrize("word", ["church", "mosque", "synagogue", "temple", "gurdwara", "place of worship", "house of worship"])
 def test_a_place_of_worship_is_a_public_place_for_every_faith(db, word):
     add_stored(db, "case", "2 Birch Avenue", raw=f"the {word} at 2 Birch Avenue")
     assert rows(db, "SELECT is_home FROM staging.stg_places__home_address WHERE place_id = 'case'") == [(False,)]

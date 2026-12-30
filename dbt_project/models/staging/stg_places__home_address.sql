@@ -123,8 +123,8 @@ select
     not (
         (
             is_named_public_place
-            or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|places? of worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
+            or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
         )
-        and words !~* '\m(residence|residents? of|residential|home|homes|house|dwelling|single[- ]family|duplex|townho\w+|apartments?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
+        and words !~* '\m(residence|residents? of|residential|home|homes|house(?! of worship)|dwelling|single[- ]family|duplex|townho\w+|apartments?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
     ) as is_home
 from words
