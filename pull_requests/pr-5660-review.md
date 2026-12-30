@@ -4,53 +4,29 @@ branch: fix/5659-nightly-all-channels
 title: "fix(youtube): the nightly new-video pass covers cataloged channels with no stored video"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: f4b2e0d9949d922c0ee6cb803c7a820da18cd7ab
+reviewer: claude
+head_sha: abe962102a0955d7ae90c10f0d8b3436317776c7
 verdict: approve
 ---
 
-# PR Review: fix(youtube): the nightly new-video pass covers cataloged channels with no stored video
+# PR 5660 review
 
 ## Summary
-
-Automated review (#648) for PR #5660 on `fix/5659-nightly-all-channels`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The nightly pass now checks 2,876 channels that Discover had found but nothing looked at again.
 
 ## Scope of Change
+- One new read-only query in `catalog_channels.py`, its use in `continuous.py`, and a 45-day limit on a channel's first check.
+- No table, route or screen changes.
 
-- `packages/scrapers/src/scrapers/youtube/catalog_channels.py`
-- `packages/scrapers/src/scrapers/youtube/continuous.py`
-- `packages/scrapers/tests/test_youtube_continuous_4444.py`
-- `tests/db/test_catalog_stored_channels_2749.py`
-- `web_docs/docs/development/youtube-continuous-crawl.md`
-
-## CI Status
-
-See the PR checks on `f4b2e0d9949d`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Checks
+- Local warehouse, read-only: 9,216 channels before, 12,092 after, 0 lost, 0 moved to another place.
+- Channels flagged as junk or non-government, guessed from a name, or tied to several places stay out, each with a test.
+- Bronze is only read. Video rows are written the same way as before.
+- About 2,900 more YouTube units a night, within the 60,000 allowed.
 
 ## Findings
+- Blocking: none.
+- Nit: a first page with both recent and older uploads restarts at that page in the history step, one repeated unit per channel.
 
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## CI Status
+Read on the PR's Checks tab; merged only with every required check green.
