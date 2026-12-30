@@ -4,61 +4,41 @@ branch: fix/5610-name-order
 title: "fix(privacy): residents in a decision's record are shown as First L., whichever way their name was written (#5610)"
 author: jcbowyer
 reviewed_at: 2026-12-29
-reviewer: github-actions
-head_sha: ca18a00e69e94bc050edb261af01b4204eae2191
-verdict: approve
+reviewer: claude
+head_sha: 7ed2025cc5512f4458c66e606edf5fb16acf51a9
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(privacy): residents in a decision's record are shown as First L., whichever way their name was written (#5610)
+# PR Review: residents in a decision's record are shown as First L.
 
 ## Summary
-
-Automated review (#648) for PR #5613 on `fix/5610-name-order`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Speaker ids in a decision's record no longer carry a resident's full name to the browser. A name is turned round only when its
+second word is a known first name; when unsure it is left out. A full name still in the text reads "[name]". Stories about health,
+faith and the like, or about a child of any age, lose the id and the name. Officials, alders and selectmen included, keep theirs.
 
 ## Scope of Change
-
-- `api/decision_voices.py`
-- `api/privacy_redaction.py`
-- `api/routes/decision_people.py`
-- `api/routes/decisions.py`
-- `packages/core-lib/src/core_lib/privacy/_name_order_data.py`
-- `packages/core-lib/src/core_lib/privacy/name_order.py`
-- `packages/core-lib/src/core_lib/privacy/sensitive.py`
-- `packages/core-lib/tests/test_privacy_name_order_5610.py`
-- `packages/core-lib/tests/test_privacy_sensitive_5610.py`
-- `tests/test_api_decision_people.py`
-- `tests/test_decision_voices_5610.py`
-- `tests/test_redact_speaker_slugs_4744.py`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
+`api/decision_voices.py`, the `then` step of `redact_response`, decision, browse, lens and search routes, two `core_lib.privacy`
+modules, `web_app/src/lib/speakers.ts`, tests and `web_docs/docs/development/privacy-and-data-ethics.md`.
 
 ## CI Status
-
-See the PR checks on `ca18a00e69e9`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+See the pull request's checks. It merges only when they are green.
 
 ## Findings
+### 🔴 Blocking
+None left. An independent reviewer found adults called students, officials shortened and a town's name replaced in the first
+version. The text rule was cut back to whole names only, with tests.
 
-### 🔴 Blocking (Critical)
-
+### 🟡 Should fix
 None.
 
-### 🟡 Should fix (Important)
+### 🔵 Nits
+- About 1.9% of names written last name first can still show a last name in the shortened id (held-out test).
+- Accented names and names with an unlisted middle word aren't matched in text.
+- Cards, maps and lists don't carry the ids, so they show what the site's filter leaves, as on main.
 
-None from automated heuristics.
+## Neutrality and privacy
+Tests use made-up names. Leak scan of 3,000 decisions: 3,402 private ids, no resident's raw id served.
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Verification
+995 privacy and decision tests passed on the merged code. Wider set: 754 passed; one 5-second time limit failed on a busy machine
+and passed alone. Web: 64 passed. CPU per decision, p99: 45 ms on main, 42 ms here.
