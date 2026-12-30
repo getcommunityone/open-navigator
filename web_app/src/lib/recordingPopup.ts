@@ -14,3 +14,10 @@ export function popupPlace(docked: boolean): string {
     ? 'inset-x-0 bottom-0 sm:bottom-4 sm:left-4 sm:right-auto sm:w-96'
     : 'left-1/2 top-1/2 w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2'
 }
+
+/** True when at least half of the page's own video shows, so a moment can play there. */
+export function isOnScreen(box: { top: number; bottom: number } | undefined, windowHeight: number): boolean {
+  if (!box || box.bottom <= box.top) return false
+  const shown = Math.min(box.bottom, windowHeight) - Math.max(box.top, 0)
+  return shown >= (box.bottom - box.top) / 2
+}

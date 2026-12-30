@@ -29,6 +29,9 @@ import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch,
  * large; once the reader scrolls it moves to the bottom-left corner (the bottom
  * edge on a phone) and keeps playing, so it never covers what they are reading.
  *
+ * ONE VIDEO: a page that shows its own player (MeetingPlayer) plays there instead.
+ * Watch goes to it, and a claim's pill uses it when it is on screen (#5679).
+ *
  * HONESTY: timestamps are DERIVED from the real transcript, never fabricated. If
  * a claim has no confident cue match (or the meeting has no transcript), the
  * pill renders nothing rather than inventing a moment.
@@ -38,6 +41,14 @@ interface Resolved {
   seconds: number
   label: string
   cueText: string
+}
+
+/** The player drawn in the page itself, which `MeetingPlayer` hands over while it is on the page. */
+export interface PagePlayer {
+  onScreen: () => boolean
+  /** Bring the player into view. */
+  show: () => void
+  play: (seconds: number) => void
 }
 
 interface MeetingVideoCtx {
@@ -52,6 +63,8 @@ interface MeetingVideoCtx {
   videoId: string | null
   /** The recording's timed words, empty while they load or when we hold none. */
   cues: Cue[]
+  /** Hands over the page's own player, or takes it back with null. */
+  setPagePlayer: (player: PagePlayer | null) => void
 }
 
 const Ctx = createContext<MeetingVideoCtx | null>(null)
@@ -98,6 +111,10 @@ export function MeetingVideoProvider({
   children: ReactNode
 }) {
   const playerRef = useRef<ReactPlayer>(null)
+  const pagePlayer = useRef<PagePlayer | null>(null)
+  const setPagePlayer = useCallback((player: PagePlayer | null) => {
+    pagePlayer.current = player
+  }, [])
   const [mounted, setMounted] = useState(false) // player mounted after first open
   const [open, setOpen] = useState(false)
   const [docked, setDocked] = useState(false) // small, in the corner, once the reader scrolls
@@ -162,8 +179,35 @@ export function MeetingVideoProvider({
     [mounted, seek],
   )
 
-  const playClip = useCallback((text: string) => play(matchText(text)), [matchText, play])
-  const playItem = useCallback(() => play(item), [item, play])
+  const close = useCallback(() => {
+    setOpen(false)
+    setPlaying(false)
+    setDocked(false)
+  }, [])
+
+  /** Play in the page's own player, so the same recording is never on screen twice. False when the popup must do it. */
+  const playInPage = useCallback(
+    (moment: Resolved | null, goThere: boolean): boolean => {
+      const player = pagePlayer.current
+      if (!player || !(goThere || player.onScreen())) return false
+      close()
+      if (goThere) player.show()
+      player.play(moment?.seconds ?? 0)
+      return true
+    },
+    [close],
+  )
+
+  const playClip = useCallback(
+    (text: string) => {
+      const moment = matchText(text)
+      if (!playInPage(moment, false)) play(moment)
+    },
+    [matchText, play, playInPage],
+  )
+  const playItem = useCallback(() => {
+    if (!playInPage(item, true)) play(item)
+  }, [item, play, playInPage])
 
   // Only classes change when it docks: moving or remounting the iframe would restart the video.
   useEffect(() => {
@@ -186,8 +230,8 @@ export function MeetingVideoProvider({
   }
 
   const ctx = useMemo<MeetingVideoCtx>(
-    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem, videoId: videoId || null, cues: cueIndex.cues }),
-    [videoId, matchText, playClip, item, playItem, cueIndex],
+    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem, videoId: videoId || null, cues: cueIndex.cues, setPagePlayer }),
+    [videoId, matchText, playClip, item, playItem, cueIndex, setPagePlayer],
   )
 
   return (
@@ -219,11 +263,7 @@ export function MeetingVideoProvider({
                   </button>
                 )}
                 <button
-                  onClick={() => {
-                    setOpen(false)
-                    setPlaying(false)
-                    setDocked(false)
-                  }}
+                  onClick={close}
                   aria-label="Close video"
                   className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
                 >

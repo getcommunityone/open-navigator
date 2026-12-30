@@ -488,5 +488,8 @@ the page scrolled behind it. The owner: "this scrolling is awkward and bad".
   phone) and keeps playing from the same second.
 - It is on the left because the Back button is at the bottom right.
 - **Make the video bigger**, in its bar, makes it large again. Close works at both sizes.
-- Code: `lib/recordingPopup.ts` (`scrolledAway`, `popupPlace`) and `components/MeetingVideoContext.tsx`. Only class names
+- **One video.** A page that shows its own video (`MeetingPlayer`, #5678) plays there: Watch goes to it, and a claim's
+  time plays in it when at least half of it is on screen. The popup opens only when there is no such video to use, such as
+  a decision's page with "Watch & verify" closed.
+- Code: `lib/recordingPopup.ts` (`scrolledAway`, `popupPlace`, `isOnScreen`) and `components/MeetingVideoContext.tsx`. Only class names
   change when it moves: moving the player in the page would restart the video.
