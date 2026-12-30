@@ -169,13 +169,15 @@ a reload or a shared link gives the same clips and the same label.
   address with a town in it (`?state=AL&city=Tuscaloosa`) opens the tabs, not the state.
 - **Clips near the reader's block** ([#5580](https://github.com/getcommunityone/open-navigator/issues/5580)) come from
   `/near-home` in the browser's history step, never in the address. Opening the map or the search, and clearing a choice made
-  there, come back to those clips. **Show all**, **National** and **My town** leave them.
+  there, come back to those clips. **Show all**, **Back to** the town, **National** and **My town** leave them.
 - A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
 
 ### Search reels
 
-The magnifier beside the tabs opens it in the card's place. Before a word is typed it lists the main feed. A result shows
-its still, headline, place and date with the words marked, and plays at its own number in the list.
+The magnifier beside the tabs, or beside the town's name, opens it in the card's place. Before a word is typed it lists the
+main feed. A result shows its still, headline, place and date with the words marked, and plays at its own number in the
+list. A reader with a town has **Clips from everywhere** at the top, with how many there are
+([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
 
 - **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
@@ -231,17 +233,31 @@ What it doesn't claim:
 | `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `themes` with their number of clips, and `towns` with theirs and their newest meeting |
 | `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`, whose `name` is null for an office alone), the town's `roster` when no clip has a confirmed name, and the town's meetings with clips (300 at most). No clip: 404 |
 
-### The two tabs
+### Whose clips
 
-| Tab | Address | Clips |
+Where the page opens, and what stands over the card ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637);
+owner, 29 December 2026: a reader with a town sees no **National** tab, since it was confusing, and can search for
+everyone's clips).
+
+| Reader | Over the card | `/reels` opens on |
 |---|---|---|
-| **My town** | `/reels?tab=following` | The reader's own town and the one kept with their account, with the towns and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town |
-| **National** | `/reels` | The whole list, and where Reels opens |
+| **With a town** (picked or followed) | The town's name, or **My towns** with two or more, and the search button. No tabs | Their own list |
+| **With no town** | **My town** (**My topics** when they follow topics) and **National** tabs, and the search button | **National**, or their topics' clips when they follow any |
 
-The first tab reads **My towns** with two or more towns, and **My topics** when the reader follows topics but no town.
-The towns are counted by the menu's rule ([My towns](../guides/site-navigation.md#my-towns), #5524), so the two always agree.
-With no town and no follow it has a **Choose your town** button. These names replace "For you" and "Following"; the
-addresses are the same, so old links work.
+| Address | Clips | Words for a reader with a town |
+|---|---|---|
+| `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or **My towns** |
+| `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town | The same |
+| `/reels?tab=national` | Every town's clips | **Everywhere**, and **Back to** the town (**Back to my towns**) |
+
+- The words name what the list holds: **and your topics** or **and your places** (a followed school district, say) are added
+  when their clips play there too.
+- When the list `/reels` would open has no clip, the page shows everyone's and says so: **No clips from Columbus, GA yet.
+  These are from everywhere.** A reader with no town reads **Showing National.** A list that could not be loaded is not
+  called empty.
+- With no town, the **My town** tab has a **Choose your town** button. The towns are counted by the menu's rule
+  ([My towns](../guides/site-navigation.md#my-towns), #5524), so the two always agree.
+- A town followed from a clip joins the reader's own list on the next visit, or on **Back to** it.
 
 Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
 `ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, `MeetingPanel`, `MeetingTrack`, `FromThisMeeting`,
@@ -265,7 +281,8 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 - **Few officials have a name:** 1,237 clips, in 466 of the 709 meetings, name an office. We hold a list of officials for 4
   of the 15 places, and two people on it are named (29 December 2026). A list for a town puts its names in.
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
-- **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
+- **The reader's own list loads 12 clips of each town and topic at a time.** The next 12 of each are added when all of them
+  are in, so no clip moves. It says "3 of 106" only when it is made of places alone.
 - **A search reads every clip.** The name and address filter takes about a millisecond a clip, so each API process keeps the
   words it has filtered (`api/reel_search.py`) until it reads the list of officials again, each hour. The first search on a
   word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325

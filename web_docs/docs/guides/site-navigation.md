@@ -300,7 +300,21 @@ Once a town is known, home shows a few things public speakers said at public mee
 
 Three picture tiles after the quotes open **Reels**, the **map** and a **weekly email** edition
 ([#5532](https://github.com/getcommunityone/open-navigator/issues/5532)). With no town known, Reels and Maps are two quiet
-links instead. The number on the Reels tile is how many clips we have.
+links instead.
+
+The Reels tile and the strip of Reels in the feed read one list, so their clips and count match
+([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)):
+
+| Where | Clips | Label | "See all" opens |
+| --- | --- | --- | --- |
+| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL" or "Clips from your 3 towns" ("places" when one isn't a town) | `/reels` |
+| The same, when none of those places has a clip | Everyone's | "No clips from Columbus, GA yet. These are from everywhere." | `/reels?tab=national` |
+| Home's National tab, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
+| A reader with no town | National | "Clips from public meetings · National" | `/reels`, or `/reels?tab=national` when they follow a topic |
+
+A reader with a town never reads "National" on the strip or on Reels, since they have no National tab there. "See all (N)"
+and the tile's number are that list's clips: the places' totals added up, or everyone's. No number is shown when a place
+could not be loaded, and a failed load never counts as "no clips".
 
 ## Home's list of decisions
 
@@ -327,17 +341,29 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
 [Reels](../development/reels-design.md)).
 
 - On a phone the card has the whole screen above the bottom bar, with no search box and no town button on this page.
-- The card shows the outcome and vote, the place and date, the headline and the public body. **National** also says which
-  clip this is ("3 of 2,325"). **Play** starts the recording at the moment the decision was discussed.
+- The card shows the outcome and vote, the place and date, the headline and the public body. A list with a known size
+  also says which clip this is ("3 of 2,325"). **Play** starts the recording at the moment the decision was discussed.
 - **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
   town, Share and **Not for me**.
 - **Map**, **Officials**, **Topics** and **Timeline** open the Topic map
   ([#5525](https://github.com/getcommunityone/open-navigator/issues/5525)): this meeting's clips by place, by the
   offices the record names, by topic and in order, or the same for **All towns**. Pressing a moment plays it in Reels, and
   **Prev** goes back to the clip the reader was on.
-- **My town** plays clips from the reader's own town and the towns and topics they follow. With two or more towns it
-  reads **My towns**. A followed school district's clips play too, though it isn't counted as a town. **National** plays the
-  newest meetings everywhere.
+- **Over the card** ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). A reader with a town has no
+  tabs: the town's name ("Tuscaloosa, AL"), or "My towns", with "and your topics" or "and your places" when those play too,
+  and the search button. A reader with no town has **My town** (or **My topics**) and **National** tabs.
+- **Where it opens.** `/reels` opens on the reader's own list when they have a town or follow a place or topic, else on
+  everyone's. `/reels?tab=following` is the reader's own list, and `/reels?tab=national` is everyone's. Clips near the
+  reader's block, asked for on [What's near my home](#whats-near-my-home), come before either; **Show all** there opens
+  everyone's. When the list opened by default has no clip, the page shows everyone's and says so in one line.
+  `/reels?tab=following` shows its own empty message.
+- **Everyone's clips, for a reader with a town,** are reached from the search: **Clips from everywhere** at the top of the
+  panel, with how many there are. The list reads **Everywhere** and has one way back (**Back to Tuscaloosa**, or
+  **Back to my towns**).
+- **The reader's own list** is clips from their own town and the places and topics they follow. A followed school
+  district's clips play too, though it isn't counted as a town. A followed state adds none. It loads a page of each town
+  and topic at a time, and says which clip this is only when it is made of places alone.
+- A clip pressed on Home plays first.
 - Following a town from a clip turns on its weekly email. The card says so.
 
 ## Saved decisions, from the header
