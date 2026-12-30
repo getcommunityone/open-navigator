@@ -76,3 +76,66 @@ export function saidInClip(cues: readonly Cue[], start: number, end: number): Sa
   const shown = lines.flatMap((line, i) => (held[i] ? (i > 0 && held[i - 1] ? [] : ['…']) : [line]))
   return { text: readableCase(shown.join(' ')), leftOut: lines.some((_, i) => held[i]) }
 }
+
+export interface CaptionWord {
+  text: string
+  start: number
+  end: number
+}
+/** A few words shown together, from the first word's start until the next few. */
+export interface CaptionPhrase {
+  start: number
+  end: number
+  words: CaptionWord[]
+}
+
+const PHRASE_WORDS = 4
+const PHRASE_LETTERS = 18
+/** The slowest a word is taken to be said: past it the speaker has stopped, and the caption was only left on screen. */
+const SECONDS_A_WORD = 0.6
+
+/**
+ * The words of a clip a few at a time, each with the seconds it is said (#5749). Our transcripts time a caption, not its
+ * words, so a caption's words share its time by their length. The lines `saidInClip` leaves out are left out here too.
+ */
+export function captionPhrases(cues: readonly Cue[], start: number, end: number): CaptionPhrase[] {
+  const near = cues.filter((c) => c.start >= start - 30 && c.start < end + 10)
+  const lines = captionWords(near)
+    .map((text, i) => ({ text, at: near[i].start }))
+    .filter((l) => l.text)
+  const held = heldBack(lines.map((l) => l.text))
+  // Capitals are judged over the clip, as in Details: one short line has too few letters to tell.
+  const cased = readableCase(lines.map((l) => l.text).join(' ')).split(' ')
+  const phrases: CaptionPhrase[] = []
+  let read = 0
+  let run: CaptionWord[] = []
+  const close = () => {
+    if (run.length) phrases.push({ start: run[0].start, end: run[run.length - 1].end, words: run })
+    run = []
+  }
+  lines.forEach((line, i) => {
+    const count = line.text.split(' ').length
+    const said = cased.slice(read, (read += count))
+    if (held[i] || line.at >= end) return close()
+    const next = lines[i + 1]?.at ?? Infinity
+    const length = Math.min(Math.max(next - line.at, 0.2), count * SECONDS_A_WORD)
+    const letters = said.reduce((sum, w) => sum + w.length + 2, 0)
+    let at = line.at
+    for (const text of said) {
+      const word = { text, start: at, end: (at += (length * (text.length + 2)) / letters) }
+      const last = run[run.length - 1]
+      if (last && (run.length >= PHRASE_WORDS || run.map((w) => w.text).join(' ').length + 1 + text.length > PHRASE_LETTERS || /[.?!]$/.test(last.text) || word.start - last.end > 0.5)) close()
+      if (word.end > start) run.push(word)
+    }
+  })
+  close()
+  // A phrase stays up until the next one, so the words don't blink off between two captions.
+  return phrases.filter((p) => p.words.some((w) => /[a-z0-9]/i.test(w.text))).map((p, i, all) => ({ ...p, end: all[i + 1] && all[i + 1].start - p.end < 1.5 ? all[i + 1].start : p.end + 0.4 }))
+}
+
+/** What is said at a second: the phrase, and which of its words is lit. Null when nobody is speaking. */
+export function phraseAt(phrases: readonly CaptionPhrase[], second: number): { phrase: CaptionPhrase; word: number } | null {
+  const phrase = phrases.find((p) => second >= p.start && second < p.end)
+  if (!phrase) return null
+  return { phrase, word: phrase.words.reduce((lit, w, i) => (second >= w.start ? i : lit), 0) }
+}

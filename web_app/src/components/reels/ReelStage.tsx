@@ -1,6 +1,6 @@
 // One reel as a full card (#5520): the recording's still fills it, with the place, the headline and the vote on top and
 // Previous, Details and Next at the bottom. The video is YouTube's own player, loaded only when the reader presses Play,
-// and nothing covers it. The outcome with its vote, Save and Follow are one row at the top of the card (#5475). Map,
+// and nothing covers it: the words being said are large under it (#5749). The outcome with its vote, Save and Follow are one row at the top of the card (#5475). Map,
 // Officials, Topics and Timeline open the Topic map of the clip's meeting (#5525). On a computer the whole meeting is beside
 // the card, so Timeline isn't on it; on a phone Play or Pause is beside Prev and Next (#5590).
 import { useState } from 'react'
@@ -13,6 +13,7 @@ import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisio
 import { CLIP_DATE, topicSaid, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import SaveDecisionButton from '../SaveDecisionButton'
+import ClipCaptions from './ClipCaptions'
 import ReelDetails from './ReelDetails'
 import ReelStill from './ReelStill'
 import { ReelPeek, SwipeStamp } from './ReelSwipe'
@@ -134,17 +135,20 @@ export default function ReelStage({ reel, playing, following, position = null, c
           </div>
           {playing ? (
             // Where the card is too short for all of it the player gives way, down to 180 px, so no button is cut off below it.
-            <div className="relative my-auto aspect-video min-h-[180px] w-full shrink bg-black" data-testid="reel-player">
-              <iframe
-                key={`${reel.id}-${player.take}`}
-                ref={player.frame}
-                title={`Video clip: ${summary}`}
-                src={clipPlayerUrl(reel)}
-                className="h-full w-full border-0"
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+            <>
+              <div className="relative mb-auto mt-auto aspect-video min-h-[180px] w-full shrink bg-black has-[+[data-testid=reel-captions]]:mb-0" data-testid="reel-player">
+                <iframe
+                  key={`${reel.id}-${player.take}`}
+                  ref={player.frame}
+                  title={`Video clip: ${summary}`}
+                  src={clipPlayerUrl(reel)}
+                  className="h-full w-full border-0"
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+              <ClipCaptions key={reel.id} reel={reel} clock={player.clock} running={player.running} showOwnCaptions={player.showOwnCaptions} />
+            </>
           ) : (
             <div className="relative grid min-h-[72px] flex-1 place-items-center">
               <button
