@@ -9,6 +9,7 @@
     - A road or junction (corridor, intersection, street, bridge) is a home's address only when its text also holds a
       house number followed by a named street.
     - A facility with a name of its own ("Oak Hall, 12 Main St"), or a public body's building, is a public place.
+    - Places of worship count the same way for every faith.
     - Words inside a street name ("Center Street", "Park Avenue") and the place's own city ("Menlo Park") don't count.
     Read by the home masking (macros/mask_home_places.sql), ingestion.geocode.home_tracts and stg_places__address.
 */
@@ -122,7 +123,7 @@ select
     not (
         (
             is_named_public_place
-            or words ~* '\m(llc|inc|corp|company|church|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
+            or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|places? of worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
         )
         and words !~* '\m(residence|residents? of|residential|home|homes|house|dwelling|single[- ]family|duplex|townho\w+|apartments?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
     ) as is_home

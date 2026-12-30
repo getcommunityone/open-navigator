@@ -68,7 +68,6 @@ PLACES = {  # slug: (street address, what the decision says)
 }
 READ_AT = "2026-12-01"
 HOMES = {*PLACES, "home_3_ash_ct"} - {"500_main_st"}
-MASKED = "^home_[0-9a-f]{12}$"
 
 
 @pytest.fixture
@@ -108,6 +107,25 @@ def db(url):
                 + render("models/staging/stg_places__home_address.sql"))  # fmt: skip
     yield cur
     conn.close()
+
+
+UNDO = """
+WITH s AS (SELECT DISTINCT analysis_id, home_id, place_id FROM bronze.place_home_address)
+UPDATE gold.event_decision d SET
+  primary_place_id = coalesce((SELECT s.place_id FROM s WHERE s.analysis_id = d.analysis_id AND s.home_id = d.primary_place_id),
+                              d.primary_place_id),
+  place_refs = coalesce((SELECT jsonb_agg(coalesce(s.place_id, r.ref) ORDER BY r.ord)
+                         FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(d.place_refs) = 'array' THEN d.place_refs END)
+                              WITH ORDINALITY AS r(ref, ord)
+                         LEFT JOIN s ON s.analysis_id = d.analysis_id AND s.home_id = r.ref), d.place_refs)
+WHERE d.primary_place_id ~ '^home_[0-9a-f]{12}$' OR d.place_refs::text ~ '"home_[0-9a-f]{12}"';
+UPDATE gold.event_place p SET
+  place_id = s.place_id, extraction_key = s.extraction_key, raw_text = s.raw_text,
+  normalized_address = s.normalized_address, street_address = s.street_address, geocode_query = s.geocode_query,
+  latitude = s.latitude, longitude = s.longitude
+FROM bronze.place_home_address s
+WHERE s.event_place_id = p.event_place_id AND s.extracted_at = p.extracted_at AND p.place_id = s.home_id
+"""
 
 
 def mask_places(cur):
@@ -164,6 +182,12 @@ def test_what_counts_as_a_house_number_and_a_public_place(db, kind, raw, street,
     assert found == ([] if is_home is None else [(is_home,)])
 
 
+@pytest.mark.parametrize("word", ["church", "mosque", "synagogue", "temple", "gurdwara", "place of worship"])
+def test_a_place_of_worship_is_a_public_place_for_every_faith(db, word):
+    add_stored(db, "case", "2 Birch Avenue", raw=f"the {word} at 2 Birch Avenue")
+    assert rows(db, "SELECT is_home FROM staging.stg_places__home_address WHERE place_id = 'case'") == [(False,)]
+
+
 def test_one_run_blanks_home_rows_and_keeps_their_decisions_linked(db):
     mask_places(db)
     mask_refs(db)  # once: a second run would hide a column the first one missed
@@ -192,12 +216,12 @@ def test_every_blanked_row_can_be_put_back_from_its_copy(db):
     assert (rows(db, everything), rows(db, refs)) == (masked, refs_masked)
     assert rows(db, "SELECT count(*), count(street_address) FROM bronze.place_home_address") == [(5, 5)]
 
-    db.execute(f"UPDATE gold.event_place p SET ({columns}) = (SELECT {columns} FROM bronze.place_home_address s "
-               "WHERE s.event_place_id = p.event_place_id AND s.extracted_at = p.extracted_at) WHERE p.place_id ~ %s", [MASKED])  # fmt: skip
-    assert rows(db, everything) == before
+    for statement in UNDO.split(";"):  # the undo in pull_requests/pr-5561-review.md
+        db.execute(statement)
+    assert (rows(db, everything), rows(db, refs)) == (before, refs_before)
     mask_places(db)  # an identical copy already covers them, and gives the same ids
-    assert rows(db, everything) == masked
-    assert refs_before != refs_masked
+    mask_refs(db)
+    assert (rows(db, everything), rows(db, refs)) == (masked, refs_masked)
 
 
 def test_a_home_id_is_random_and_stays_the_same_when_the_place_is_read_again(db):
