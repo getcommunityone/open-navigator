@@ -444,14 +444,14 @@ and its first card quoted staff converting a fluoride feed system with no person
   naming a school board, the same rule as `meeting_speaker_intro`) are never named. Officials matched to our officials
   data keep their name and title.
 - **Position chips, labelled by source.** No per-speaker stance is published yet, so a chip is never the speaker's. The
-  most specific real source is the meeting's AI reading (`topic_meeting_lean`, the map's thresholds): **Public at this
+  most specific real source is the meeting's AI reading (the count the map and the headline use, #5615): **Public at this
   meeting: …** in the topic's own words (for water fluoridation its five positions, such as "Oppose, each community
-  decides", only when they agree with the lean's side), then **Council or board: …** from what the body did (`outcome_group`,
-  the Votes screen's source: "Voted to keep or start fluoridation"). A meeting with neither gets no chip. A keyword false
-  hit (`excluded_no_item`) has no public side and no vote.
+  decides", only when they agree with the lean's side), then **Council or board: …** from what the body did (the Votes screen's
+  source: "Voted to keep or start fluoridation"). A meeting with neither gets no chip. Both are described in
+  [One reading for who spoke and what was decided](../development/trend-measures.md#what-may-still-use-a-count).
 - **Order and the summary.** With `sort=people` the list puts meetings where the public took a position first, then a vote
-  or a named person, then the rest under **Mentioned in passing**, newest first within each, and a named person first
-  inside a group. The line above the cards comes from the scope's real counts (`position_counts`): "Of 9 meetings: the
+  or a named person, then the ones not read yet, then the ones we read that only mention the topic, under **Mentioned in
+  passing**, newest first within each, and a named person first inside a group. The line above the cards comes from the scope's real counts (`position_counts`): "Of 9 meetings: the
   public took no position at any of them. A council or board acted at 4 (4 voted to keep or start fluoridation). 5 only
   mentioned it in passing."
 
@@ -477,6 +477,8 @@ meetings." The list showed "Capital Improvement Plan Funds Reallocated from Fire
 decision on the topic, so `GET /api/topics/{topic_id}/decisions?state=&city=&limit=` splits the decisions whose headline
 or statement matched the topic's keywords, with deterministic rules and no model call (`api/routes/topic_relevance.py`):
 
+0. **A headline that settles it** (#5615): "Pickleball Membership Structure Approved" is about pickleball, whatever its
+   statement says about fees.
 1. **Off-topic wording first**: a budget move, a purchase, training, an award, a crime report, ShotSpotter, a tool called a
    gun. Always **Mentioned in passing**.
 2. **Wording that names the policy** the topic's question asks about (`llm.typesafe.topic_lean.TOPICS`, its subject,

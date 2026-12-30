@@ -150,7 +150,6 @@ def test_topic_meetings_carry_headline(monkeypatch) -> None:
         raise asyncpg.exceptions.UndefinedTableError("said tables missing")
 
     # Force the plain-list path, which reads the headline in the same query.
-    monkeypatch.setattr(topics, "fetchrow_tier_aware", boom)
     monkeypatch.setattr(topics, "fetch_tier_aware", boom)
     conn = _Conn(rows, total=2)
     r = _get(monkeypatch, topics, conn, "/api/topics/7/meetings")

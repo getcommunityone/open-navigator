@@ -168,6 +168,8 @@ export interface TopicMeetingList {
   items: TopicMeeting[]
   /** First page only; null on later pages or on a serving copy without the tables. */
   position_counts?: TopicSaidCounts | null
+  /** #5615: how many of `total` the AI read for the topic: "In passing" counts only these. Sent with `position_counts`. */
+  read_total?: number | null
 }
 
 /** #3265: Open Publica meetings tied to the topic only by their summary. Not in the topic's meeting count. */

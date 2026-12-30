@@ -192,20 +192,24 @@ export function actionsBoxes(res: TopicLocalActionsResponse | null | undefined, 
   return { title: `${place}: bodies acted in ${plural(total, 'meeting')}; most often ${t.label.toLowerCase()} (${fmt(t.count)})`, unit: 'meetings', groups: gs }
 }
 
-/** The meetings the topic came up in, by the public's position (an AI reading of each transcript). */
+/** The meetings the topic came up in, by the public's position (an AI reading of each transcript). Each meeting is in one
+ * group, so the boxes add up to the topic's meetings; "in passing" is part of the read ones and not a group (#5615). */
 export function saidBoxes(c: TopicSaidCounts | null | undefined, place: string): BoxesSpec | null {
   if (!c) return null
-  const gs = [
+  const sides = [
     group('against', 'Public against', c.against, BOX_COLORS.against),
     group('for', 'Public for', c.for, BOX_COLORS.for),
     group('split', 'Public split', c.split, BOX_COLORS.question),
-    group('silent', 'Public silent or unread', (c.silent ?? 0) + (c.unread ?? 0), BOX_COLORS.meetings),
-    group('in_passing', 'Mentioned in passing', c.in_passing, BOX_COLORS.none),
+  ]
+  const gs = [
+    ...sides,
+    group('silent', 'Read, no side taken', c.silent, BOX_COLORS.meetings),
+    group('unread', 'Not read yet', c.unread, BOX_COLORS.none),
   ]
   const total = sum(gs)
-  if (total === 0) return { title: `No meeting is read for the public's position in ${place} yet`, unit: 'meetings', groups: gs }
-  const t = top(gs)
-  return { title: `${place}: ${plural(total, 'meeting')} read; most are ${t.label.toLowerCase()} (${fmt(t.count)})`, unit: 'meetings', groups: gs }
+  const read = total - (c.unread ?? 0)
+  if (read === 0) return { title: `No meeting ${place === 'National' ? 'nationwide' : `in ${place}`} is read for the public's position yet`, unit: 'meetings', groups: gs }
+  return { title: `${place}: ${fmt(read)} of ${plural(total, 'meeting')} read; the public took a side in ${fmt(sum(sides))}`, unit: 'meetings', groups: gs }
 }
 
 /** Decisions that name the topic against those that only mention it. */

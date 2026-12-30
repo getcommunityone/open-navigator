@@ -16,7 +16,9 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from api import topic_readings as readings
 from api.routes import data_centers
+from api.topic_actions import actions_sql
 
 PATH = "/api/data-centers/positions"
 OFFICIAL_ACTION_ZERO = {"official_action_for_meetings": 0, "official_action_against_meetings": 0}  # #1136
@@ -26,8 +28,10 @@ class _Conn:
     def __init__(
         self, totals=None, quotes=None, by_state=None, error: Exception | None = None,
         lean=None, lean_error: Exception | None = None, lean_totals=None,
-        by_place=None, caption_by_place=None, caption_by_state=None,
+        by_place=None, caption_by_place=None, caption_by_state=None, shared=None,
     ):
+        #: #5615: rows of the shared readings, keyed "slugs", "spoke", "actions", "town" and "here"; none = no newer reading.
+        self.shared = shared or {}
         self.by_place = by_place or []
         self.caption_by_place = caption_by_place or []
         self.caption_by_state = caption_by_state or []
@@ -44,6 +48,16 @@ class _Conn:
         self.calls.append((sql, params))
         if self.error:
             raise self.error
+        if sql == readings._TOPIC_PROPOSITIONS_SQL:
+            return self.shared.get("slugs", [])
+        if sql == readings.v4_counts_by("state_code", readings.TopicSide.public):
+            return self.shared["spoke"]
+        if sql == actions_sql(True):
+            return self.shared["actions"]
+        if "proposition_meeting_reading" in sql:
+            return self.shared["town"]
+        if sql.startswith("SELECT l.video_id FROM data_center_meeting_lean l WHERE"):
+            return self.shared["here"]
         if "data_center_meeting_lean" in sql:
             if self.lean_error:
                 raise self.lean_error
@@ -333,6 +347,34 @@ def test_scope_lean_totals_take_the_state_and_city(get) -> None:
     sql, params = calls[1]
     assert params == ("AL", "tuscaloosa")
     assert "l.state_code = $1" in sql and "btrim(l.jurisdiction_name)" in sql and "') = $2" in sql
+
+
+def _spoke(code: str, against: int, for_: int, split: int) -> dict[str, Any]:
+    return {"state_code": code, "read_meetings": 9, "against_meetings": against, "for_meetings": for_,
+            "split_meetings": split, "silent_meetings": 9 - against - for_ - split}
+
+
+def test_the_public_and_stopped_counts_are_the_ones_every_screen_shares(get) -> None:
+    """#5615: the older reading's public and stopped counts never reach the page; the officials' figures stay."""
+    shared = {
+        "slugs": [{"proposition_slug": "data-centers.p1-approve-project"}],
+        "spoke": [_spoke("AL", 3, 1, 0), _spoke("GA", 2, 0, 1), _spoke("OH", 0, 1, 0)],
+        "actions": [{"video_id": v, "action": a} for v, a in (("a", "denied"), ("b", "moratorium"), ("c", "approved"), ("d", "tabled_or_deferred"))],
+        "town": [{"public_against_meetings": 1, "public_for_meetings": 0, "public_split_meetings": 0, "public_against_states": 1}],
+        "here": [{"video_id": "b"}, {"video_id": "c"}],
+    }
+    older = [{"state_code": "AL", "public_against_meetings": 40, "disagreement_meetings": 2, **OFFICIAL_ACTION_ZERO},
+             {"state_code": "TX", "public_against_meetings": 7, "disagreement_meetings": 0, **OFFICIAL_ACTION_ZERO}]
+    conn = _Conn(totals=[_totals()], lean=older, lean_totals=[_lean_totals()], shared=shared)
+    body = get(conn, {"state": "AL", "city": "Tuscaloosa"}).json()
+    us, town = body["lean_totals"], body["scope_lean_totals"]
+    assert (us["public_against_meetings"], us["public_for_meetings"], us["public_mixed_meetings"]) == (5, 2, 1)
+    assert (us["public_spoke_meetings"], us["public_against_states"], us["stopped_meetings"]) == (8, 2, 3)
+    assert (town["public_against_meetings"], town["public_spoke_meetings"], town["stopped_meetings"]) == (1, 1, 1)
+    assert us["disagreement_meetings"] == town["disagreement_meetings"] == _lean_totals()["disagreement_meetings"]
+    states = {s["state_code"]: s["public_against_meetings"] for s in body["by_state"]}
+    assert states == {"AL": 3, "GA": 2, "TX": 0}  # the map's states add up to the nation's figure
+    assert next(s for s in body["by_state"] if s["state_code"] == "AL")["disagreement_meetings"] == 2
 
 
 def test_scope_lean_totals_nationally_reuse_the_national_query(get) -> None:

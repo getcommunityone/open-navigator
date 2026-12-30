@@ -36,6 +36,10 @@ One place for three rules, so the meeting list, the state map and the county map
    (public -> public_presence, council -> officials, all -> either). Where it is not, the counts are still returned
    with ``publishable = False`` and a reason (``publish_reason``): ``below_floor``, ``not_validated`` (floor met, the
    known-answer check has not passed), or ``no_reading`` (no summary row). Nothing is estimated.
+5. **One meeting, one count** (#5615). ``v4_stance_ctes`` is the one place that says which meetings the public spoke at.
+   The headline, What happened, Who spoke, What was said and the maps all count from it. It counts the topic's own
+   meetings (``topic_meeting``, the list behind every "N meetings" we show), each once: a meeting recorded under two video
+   ids is one ``meeting_key`` in ``meeting_source_map``. A topic without a list of its own keeps every meeting read.
 """
 
 from __future__ import annotations
@@ -234,16 +238,32 @@ def _in(labels: Iterable[str]) -> str:
     return "(" + ", ".join(f"'{label}'" for label in labels) + ")"
 
 
+#: The topic's own meetings (``topic_meeting``, the rows behind every "N meetings" we show), one per meeting. A meeting
+#: whose state we don't know is in no state's count, so it isn't in the nation's either.
+OWN_MEETINGS_SQL = (
+    "SELECT m.meeting_key, m.video_id, m.state_code, m.state, m.jurisdiction_name, m.meeting_date "
+    "FROM topic_meeting m WHERE m.topic_id = {topic} AND m.state_code IS NOT NULL"
+)
+
+
 def v4_stance_ctes(
-    side: TopicSide, proposition_sql: str, topic_param: str = "$1", extra_where: str = ""
+    side: TopicSide, proposition_sql: str, topic_param: str = "$1", own: Optional[str] = None
 ) -> str:
-    """CTE definitions (no leading WITH, no trailing comma) giving ``v4_stance(video_id, state_code, jurisdiction_id,
-    stance)``: one row per meeting read for the topic's ONE proposition (only readings with a jurisdiction, the same rule
-    as proposition_place_summary / proposition_area_summary, so the counts and the area panel agree), with ``stance`` as ``axis_stance`` /
-    ``combine_stances`` say. ``side`` is a validated enum, so it is safe to inline; ``proposition_sql`` is a bind
-    placeholder (``$3``) or ``proposition_literal(slug)``. Its value ``'all'`` reads every proposition merged by colour
-    (#2592; ``all_questions_side_stance`` is the pure twin). ``extra_where`` (optional, #2625) must be a trusted static
-    SQL predicate with a leading ``AND`` (never user input)."""
+    """CTE definitions (no leading WITH, no trailing comma) giving ``v4_stance(meeting_key, video_id, state_code,
+    meeting_date, jurisdiction_id, jurisdiction_name, stance)``: one row per meeting read for the topic's ONE proposition (only readings
+    with a jurisdiction, the same rule as proposition_place_summary / proposition_area_summary), with ``stance`` as
+    ``axis_stance`` / ``combine_stances`` say.
+
+    #5615: a meeting is one ``meeting_key`` (``meeting_source_map``), so two recordings of it are one row, read together.
+    Only the topic's own meetings count (``topic_meeting``), and ``video_id``, ``state_code`` and ``meeting_date`` are that
+    list's, so these rows join to it and a state's counts are a part of the state's own total. A topic with no list there keeps every
+    meeting read.
+
+    ``side`` is a validated enum, so it is safe to inline; ``proposition_sql`` is a bind placeholder (``$3``) or
+    ``proposition_literal(slug)``. Its value ``'all'`` reads every proposition merged by colour (#2592;
+    ``all_questions_side_stance`` is the pure twin). ``own`` names a CTE the caller has already written that holds the
+    meetings to read (``meeting_key``, ``video_id``, ``state_code``, ``meeting_date``) in place of the topic's whole list; its
+    recordings are then looked up by ``video_id``, so one town never reads every meeting in the country (#2625)."""
     axes = SIDE_AXES[side]
     axis_list = _in(axes)
     stance_expr = (
@@ -256,22 +276,49 @@ def v4_stance_ctes(
     # #2592: with ``proposition_sql`` = 'all' every proposition of the topic is read, and a restrict proposition's labels
     # swap sides, so has_for / has_against are the teal side / red side. With one slug, ``swapped`` is false throughout.
     swapped = f"({proposition_sql}::text = '{ALL_QUESTIONS}' AND r.proposition_slug IN {_in(_RESTRICT_SLUGS)})"
-    axis_cte = f"""v4_axis AS (
-        SELECT r.video_id, r.axis, max(r.state_code) AS state_code, max(r.jurisdiction_id) AS jurisdiction_id,
-               max(r.jurisdiction_name) AS jurisdiction_name,
+    if own is None:
+        own_cte = f"v4_own AS ({OWN_MEETINGS_SQL.format(topic=topic_param)}),\n    "
+        in_own = "(o.meeting_key IS NOT NULL OR NOT EXISTS (SELECT 1 FROM v4_own))"
+        in_scope = ""
+    else:
+        own_cte = ""
+        in_own = "o.meeting_key IS NOT NULL"
+        in_scope = (
+            f"\n          AND r.video_id IN (SELECT w.video_id FROM {own} w UNION ALL "
+            f"SELECT c.source_id FROM {own} w JOIN meeting_source_map c ON c.meeting_key = w.meeting_key)"
+        )
+    # Each recording's readings are folded first, and only a second recording (one whose id is not the meeting's key) needs
+    # looking up: hashing the whole map for every reading took four times as long.
+    axis_cte = own_cte + f"""v4_read AS (
+        SELECT r.video_id, r.axis, max(r.state_code) AS state_code, max(r.meeting_date) AS meeting_date,
+               max(r.jurisdiction_id) AS jurisdiction_id, max(r.jurisdiction_name) AS jurisdiction_name,
                bool_or(r.enough_evidence) AS has_enough,
                bool_or(r.enough_evidence AND CASE WHEN {swapped} THEN r.label IN {_in(AGAINST_LABELS)} ELSE r.label IN {_in(FOR_LABELS)} END) AS has_for,
                bool_or(r.enough_evidence AND CASE WHEN {swapped} THEN r.label IN {_in(FOR_LABELS)} ELSE r.label IN {_in(AGAINST_LABELS)} END) AS has_against,
                bool_or(r.enough_evidence AND CASE {silent_case} ELSE false END) AS has_silent
         FROM proposition_meeting_reading r
         WHERE r.topic_id = {topic_param} AND ({proposition_sql}::text = '{ALL_QUESTIONS}' OR r.proposition_slug = {proposition_sql}::text)
-          AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}{(' ' + extra_where) if extra_where else ''}
+          AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}{in_scope}
         GROUP BY r.video_id, r.axis
+    ),
+    v4_axis AS (
+        SELECT coalesce(k.meeting_key, b.video_id) AS meeting_key, b.axis,
+               coalesce(max(o.video_id), max(b.video_id)) AS video_id,
+               CASE WHEN count(o.meeting_key) > 0 THEN max(o.state_code) ELSE max(b.state_code) END AS state_code,
+               coalesce(max(o.meeting_date), max(b.meeting_date)) AS meeting_date,
+               max(b.jurisdiction_id) AS jurisdiction_id, max(b.jurisdiction_name) AS jurisdiction_name,
+               bool_or(b.has_enough) AS has_enough, bool_or(b.has_for) AS has_for, bool_or(b.has_against) AS has_against,
+               bool_or(b.has_silent) AS has_silent
+        FROM v4_read b
+        LEFT JOIN meeting_source_map k ON k.source_id = b.video_id AND k.meeting_key <> k.source_id
+        LEFT JOIN {own or 'v4_own'} o ON o.meeting_key = coalesce(k.meeting_key, b.video_id)
+        WHERE {in_own}
+        GROUP BY coalesce(k.meeting_key, b.video_id), b.axis
     )"""
     if side is not TopicSide.all:
         return axis_cte + f""",
     v4_stance AS (
-        SELECT a.video_id, a.state_code, a.jurisdiction_id, a.jurisdiction_name,
+        SELECT a.meeting_key, a.video_id, a.state_code, a.meeting_date, a.jurisdiction_id, a.jurisdiction_name,
                {stance_expr.replace('has_', 'a.has_')} AS stance
         FROM v4_axis a
     )"""
@@ -280,14 +327,15 @@ def v4_stance_ctes(
     }
     return axis_cte + f""",
     v4_pc AS (
-        SELECT a.video_id, max(a.state_code) AS state_code, max(a.jurisdiction_id) AS jurisdiction_id,
+        SELECT a.meeting_key, max(a.video_id) AS video_id, max(a.state_code) AS state_code,
+               max(a.meeting_date) AS meeting_date, max(a.jurisdiction_id) AS jurisdiction_id,
                max(a.jurisdiction_name) AS jurisdiction_name,
                max(CASE WHEN a.axis = '{PUBLIC_AXIS}' THEN {both[PUBLIC_AXIS]} END) AS pub,
                max(CASE WHEN a.axis = '{COUNCIL_AXIS}' THEN {both[COUNCIL_AXIS]} END) AS cou
-        FROM v4_axis a GROUP BY a.video_id
+        FROM v4_axis a GROUP BY a.meeting_key
     ),
     v4_stance AS (
-        SELECT c.video_id, c.state_code, c.jurisdiction_id, c.jurisdiction_name, c.pub, c.cou,
+        SELECT c.meeting_key, c.video_id, c.state_code, c.meeting_date, c.jurisdiction_id, c.jurisdiction_name, c.pub, c.cou,
                CASE
                    WHEN c.pub = 'split' OR c.cou = 'split' THEN 'split'
                    WHEN c.pub IN ('for', 'against') AND c.cou IN ('for', 'against')

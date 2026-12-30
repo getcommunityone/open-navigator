@@ -27,7 +27,7 @@ def _row(**kw: Any) -> dict[str, Any]:
         "state_code": "GA", "state": "Georgia", "city": None, "jurisdiction_name": "Fayette County",
         "video_url": "https://www.youtube.com/watch?v=v1", "evidence_passage": "the <mark>fluoride</mark> feed system",
         "n_keyword_hits": 1, "public_stance": None, "public_position": None, "vote": None, "speaker_kind": None,
-        "speaker_display_name": None, "speaker_role": None, "commenter_count": 0, "commenters": None, "said_rank": 2,
+        "speaker_display_name": None, "speaker_role": None, "commenter_count": 0, "commenters": None, "said_rank": 3,
     }
     base.update(kw)
     return base
@@ -49,6 +49,8 @@ class _Conn:
         self.calls.append((sql, params))
         if "event_meeting e WHERE e.video_id" in sql:
             return [{"video_id": "v2", "event_meeting_id": 42}]
+        if "tally AS (" in sql:  # the first page carries the scope's counts on every row (#5615)
+            return [{**r, **{f"tally_{k}": v for k, v in (self.counts or {}).items()}} for r in self.rows]
         return self.rows
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -107,7 +109,7 @@ def test_meetings_carry_people_position_and_counts(get):
              speaker_kind="resident", speaker_display_name="Amy Nolan", speaker_role="Resident",
              commenters=["Amy N.", "Tracy B.", "Bob Smith", "Lee K."], commenter_count=4, said_rank=0),
         _row(video_id="v1", public_stance="silent", vote="advanced", said_rank=1),
-        _row(video_id="v3", topic_transcript_link_id="t3", public_stance="silent", said_rank=2),
+        _row(video_id="v3", topic_transcript_link_id="t3", public_stance="silent", said_rank=3),
     ]
     conn = _Conn(rows, COUNTS)
     r = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8, "sort": "people"})
@@ -116,6 +118,7 @@ def test_meetings_carry_people_position_and_counts(get):
     assert body["total"] == 3
     assert body["position_counts"]["against"] == 1 and body["position_counts"]["for"] == 1 - 1
     assert body["position_counts"]["in_passing"] == 1
+    assert body["read_total"] == 3  # 1 against and 2 silent (#5615)
     a, b, c = body["items"]
     # The meeting's public position, in the five-position words where they agree with the side; a resident is First L.
     assert a["position"] == "oppose_local_choice" and a["position_source"] == "meeting"
@@ -151,10 +154,19 @@ def test_unknown_sort_is_newest():
     assert params[-1] == "newest"
 
 
+def test_a_meeting_nobody_read_is_not_in_passing(get):
+    """#5615: "in passing" is something a reading found. A meeting no reading covers has no such finding."""
+    counts = {**COUNTS, "total": 3, "against": 0, "silent": 1, "unread": 2, "public_position_meetings": 0}
+    body = get(_Conn([_row(said_rank=2), _row(video_id="v9", public_stance="silent", said_rank=3)], counts),
+               "/api/topics/100002/meetings", {"sort": "people"}).json()
+    assert [i["in_passing"] for i in body["items"]] == [False, True]
+    assert body["read_total"] == 1 and body["position_counts"]["unread"] == 2
+
+
 def test_later_pages_skip_the_counts(get):
     conn = _Conn([_row()], COUNTS)
     body = get(conn, "/api/topics/100002/meetings", {"offset": 8}).json()
-    assert body["position_counts"] is None and body["total"] == 3
+    assert body["position_counts"] is None and body["read_total"] is None and body["total"] == 3
     assert not any("count(*) FILTER" in s for s, _ in conn.calls)
 
 
@@ -230,9 +242,43 @@ def test_unknown_topic_needs_the_meeting_reading():
     assert classify_decision("violent-crime", "Homicide unit budget", None, vote="advanced")[0] == "on_topic"
 
 
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Council sets new pickleball court fees",
+        "Pickleball league membership rates approved",
+        "Sponsorship accepted for the Pickle Ball tournament",
+    ],
+)
+def test_a_headline_that_names_pickleball_is_about_pickleball(headline):
+    """#5615: fees, memberships and sponsorships were "in passing" however plainly the headline named the sport."""
+    rel, basis = classify_decision("pickleball", headline, "The fee schedule was adopted.")
+    assert rel == "on_topic" and "headline" in basis
+
+
+def test_a_statement_that_only_mentions_pickleball_fees_stays_in_passing():
+    rel, _ = classify_decision(
+        "pickleball", "Parks fee schedule adopted", "Fees for the pool, the gym and the pickleball membership go up in July."
+    )
+    assert rel == "in_passing"
+
+
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Purchase of fluoride for the water plant approved",
+        "Grant accepted for the fluoridation system",
+        "Fluoride pump replacement approved",
+    ],
+)
+def test_buying_fluoride_is_not_a_fluoridation_decision(headline):
+    """#5615: a purchase, a pump or a grant says nothing about whether to fluoridate."""
+    assert classify_decision("water-fluoridation", headline, None, vote="advanced")[0] == "in_passing"
+
+
 def test_every_rule_compiles():
     for rules in TOPIC_RULES.values():
-        for kind in ("on", "off", "needs_reading"):
+        for kind in ("headline", "on", "off", "needs_reading"):
             rules.match(kind, "x")
 
 
@@ -259,7 +305,7 @@ def test_decisions_endpoint_splits_and_links(get, monkeypatch):
 
         async def fetch(self, sql: str, *params: Any):
             self.calls.append((sql, params))
-            return [] if "topic_meeting_lean" in sql else self.rows
+            return [] if "topic_meeting_lean" in sql or "SELECT DISTINCT proposition_slug" in sql else self.rows
 
     conn = _DConn(rows)
     r = get(conn, "/api/topics/100005/decisions", {"state": "al"})
@@ -318,8 +364,7 @@ def test_people_are_counted_by_speaker_key_not_display_name():
 def test_legacy_said_sql_counts_by_name_for_an_older_serving_copy():
     from api.routes.topics import said_sql
 
-    items, counts = said_sql(None, None, legacy=True)
-    for q in (items, counts):
+    for q in said_sql(None, None, legacy=True):
         assert "speaker_key" not in q and "same_name_number" not in q
         assert "count(DISTINCT c.speaker_display_name)" in q
 
@@ -332,9 +377,36 @@ def test_commenters_join_a_school_filtered_scope_built_once():
 
     for legacy in (False, True):
         for q in said_sql(None, None, legacy):
-            com = q[q.index("    com AS ("):q.index("    said AS (")]
+            com = q[q.index("    com AS ("):q.index("    said AS MATERIALIZED (")]
             assert "com_scope AS MATERIALIZED" in q
             assert "JOIN com_scope sc ON sc.video_id = c.video_id" in com
             assert "sc.jurisdiction_name" not in com and "sc.event_title" not in com
             scope = q[q.index("com_scope AS MATERIALIZED"):q.index("    com AS (")]
             assert "sc.jurisdiction_name" in scope and "sc.event_title" in scope
+            # #5615: and only for the meetings that have a comment on the topic.
+            assert "FROM com_met sc" in scope
+
+
+def test_the_first_page_and_its_counts_come_from_one_read(get):
+    """#5615: two queries each read every meeting on the topic, so the first page took twice as long as it had to."""
+    conn = _Conn([_row()], COUNTS)
+    body = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8}).json()
+    reads = [s for s, _ in conn.calls if "scoped AS (" in s]
+    assert len(reads) == 1 and "tally AS (" in reads[0]
+    assert body["total"] == 3 and body["position_counts"]["silent"] == 2
+
+    conn = _Conn([_row()], COUNTS)
+    body = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8, "offset": 8}).json()
+    assert body["total"] == 3 and body["position_counts"] is None  # a later page has the total only
+    assert not any("tally AS (" in s for s, _ in conn.calls)
+
+
+def test_the_headline_is_looked_up_for_the_page_only():
+    for q in topics.said_sql(None):
+        page, last = q.rsplit("LIMIT $4 OFFSET $5", 1)
+        assert "meeting_headline" in last and "meeting_headline" not in page
+
+
+def test_a_scope_with_no_meetings_counts_zero():
+    counts, items = topics.split_tally([])
+    assert items == [] and set(counts) == set(COUNTS) and not any(counts.values())

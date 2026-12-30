@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI
 
 from api.routes import topic_policy
+from api.topic_actions import actions_sql
 
 
 class _Conn:
@@ -219,7 +220,7 @@ def test_positions_none_read_is_unavailable(monkeypatch) -> None:
 def _action(**kw) -> dict[str, Any]:
     base = {
         "video_id": "v1", "jurisdiction_name": "Waxhaw", "state_code": "NC", "state": "North Carolina",
-        "meeting_date": date(2026, 4, 14), "outcome_group": "blocked", "outcome": "voted_to_end_fluoridation",
+        "meeting_date": date(2026, 4, 14), "action": "blocked", "outcome": "voted_to_end_fluoridation",
         "outcome_p": Decimal("0.90"), "video_url": "https://www.youtube.com/watch?v=v1", "event_title": "Board meeting",
     }
     base.update(kw)
@@ -229,13 +230,14 @@ def _action(**kw) -> dict[str, Any]:
 def test_local_actions_counts_by_state_and_year(monkeypatch) -> None:
     rows = [
         _action(),
-        _action(video_id="v2", meeting_date=date(2026, 3, 10), outcome_group="tabled_or_deferred", outcome="tabled_or_deferred"),
+        _action(video_id="v2", meeting_date=date(2026, 3, 10), action="tabled_or_deferred", outcome="tabled_or_deferred"),
         _action(video_id="v3", jurisdiction_name="Laredo", state_code="TX", state="Texas", meeting_date=date(2025, 8, 18),
-                outcome_group="advanced", outcome="voted_to_keep_or_start"),
+                action="advanced", outcome="voted_to_keep_or_start"),
         _action(video_id="v4", jurisdiction_name="Bartow", state_code="FL", state="Florida", meeting_date=None,
-                outcome_group="tabled_or_deferred", outcome="tabled_or_deferred", video_url=None),
+                action="tabled_or_deferred", outcome="tabled_or_deferred", video_url=None),
     ]
     conn = _Conn({"topic_meeting_lean": rows})
+    conn.topic_id = 100002
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/local-actions").json()
     assert body["total"] == 4 and body["undated"] == 1
     assert body["totals"] == {"advanced": 1, "blocked": 1, "tabled_or_deferred": 2}
@@ -250,6 +252,7 @@ def test_local_actions_counts_by_state_and_year(monkeypatch) -> None:
 
 def test_local_actions_missing_table_is_empty_200(monkeypatch) -> None:
     conn = _Conn({"topic_meeting_lean": asyncpg.exceptions.UndefinedTableError("missing")})
+    conn.topic_id = 100002
     r = _get(monkeypatch, conn, "/api/topics/water-fluoridation/local-actions")
     assert r.status_code == 200 and r.json()["available"] is False and r.json()["meetings"] == []
 
@@ -260,9 +263,13 @@ def test_bad_topic_slug_is_400(monkeypatch) -> None:
 
 def test_local_actions_filters_false_hits_and_empty_is_unavailable(monkeypatch) -> None:
     conn = _Conn({"topic_meeting_lean": []})
-    body = _get(monkeypatch, conn, "/api/topics/pickleball/local-actions").json()
+    conn.topic_id = 100006
+    body = _get(monkeypatch, conn, "/api/topics/pickleball/local-actions", {"state": "OR"}).json()
     assert body["available"] is False and body["total"] == 0
-    assert "excluded_no_item" in conn.calls[0][0]
+    # #5615: the rows What happened counts, by the same query.
+    sql, params = conn.calls[-1]
+    assert sql == actions_sql(data_centers=False) and params == (100006, "OR", None)
+    assert "excluded_no_item" in sql
 
 
 # --- positions from the v4 readings (#2016) ---------------------------------------------------------------------

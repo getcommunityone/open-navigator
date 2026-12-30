@@ -12,15 +12,15 @@ Where policy is moving on a topic (#1274): state bills, what local bodies voted,
     ``limit`` (200), with how many match.
 
 ``GET /api/topics/{topic}/positions?state=``
-    Meetings per public position, from the AI reading of each meeting (``public.topic_meeting_lean``). Topics read with
-    their own position labels (water fluoridation: five positions) count ``public_position``; the others count
-    ``public_lean``. Meetings flagged ``excluded_no_item`` (a keyword false hit) are left out. Counts of meetings, never
-    of speakers.
+    Meetings per public position, from the count every screen shares (``api/topic_readings.py``, #5615). A topic that
+    reading hasn't covered falls back to ``public.topic_meeting_lean``: its own position labels where it has them
+    (``public_position``), else ``public_lean``, without the keyword false hits (``excluded_no_item``). Counts of meetings,
+    never of speakers.
 
 ``GET /api/topics/{topic}/local-actions?state=``
-    Meetings where the local body acted on the topic, in the same AI reading: ``outcome_group`` advanced (voted to keep,
-    start or approve), blocked (voted to end, deny or limit) or tabled_or_deferred, by state, by year and as a list
-    linking each meeting.
+    Meetings where the local body acted on the topic, from the rows What happened counts (``api/topic_actions.py``, #5615):
+    advanced (voted to keep, start or approve), blocked (voted to end, deny or limit) or tabled_or_deferred, by state, by
+    year and as a list linking each meeting.
 
 ``{topic}`` is the topic's slug (``water-fluoridation``) or numeric id. Years go on the wire as strings (CLAUDE.md,
 calendar years). A relation that is not published yet answers 200 with an empty result.
@@ -39,7 +39,7 @@ from pydantic import BaseModel
 
 from api import topic_readings as readings
 from api.routes.search_postgres import STATE_NAME_TO_CODE, get_db_pool
-from api.student_events import not_student_event
+from api.topic_actions import actions_sql
 from api.topic_readings import TopicSide
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -531,24 +531,6 @@ class TopicLocalActions(BaseModel):
     meetings: list[ActionMeeting] = []
 
 
-_ACTIONS_SQL = """
-    SELECT l.video_id, l.jurisdiction_name, l.state_code, l.state, l.meeting_date, l.outcome_group, l.outcome,
-           l.outcome_p, k.video_url, k.event_title
-    FROM topic_meeting_lean l
-    JOIN civicsearch_topic t ON t.topic_id = l.topic_id
-    LEFT JOIN LATERAL (
-        SELECT x.video_url, x.event_title FROM topic_transcript_link x
-        WHERE x.video_id = l.video_id AND x.topic_id = l.topic_id LIMIT 1
-    ) k ON TRUE
-    WHERE (t.query_id = $1::text OR l.topic_id::text = $1::text)
-      AND l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')
-      AND NOT coalesce(l.excluded_no_item, false)
-      AND ($2::text IS NULL OR l.state_code = $2::text)
-      AND """ + not_student_event("k") + """
-    ORDER BY l.meeting_date DESC NULLS LAST, l.video_id
-"""
-
-
 def _bump(c: ActionCounts, group: str) -> None:
     setattr(c, group, getattr(c, group) + 1)
 
@@ -560,7 +542,7 @@ def shape_actions(key: str, state_code: str | None, rows: list[Any]) -> TopicLoc
     meetings: list[ActionMeeting] = []
     undated = 0
     for r in rows:
-        g = r["outcome_group"]
+        g = r["action"]
         if g not in ACTION_GROUPS:
             continue
         _bump(totals, g)
@@ -612,7 +594,8 @@ async def topic_local_actions(
     topic: str = Path(..., description="Topic slug (e.g. water-fluoridation) or numeric topic id."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
 ) -> TopicLocalActions:
-    """Meetings where the local body voted on the topic or put it off, by state and year (#1274)."""
+    """Meetings where the local body voted on the topic or put it off, by state and year (#1274): the same rows as
+    ``/outcomes`` counts, one per meeting (#5615, ``api/topic_actions.py``)."""
     key = _topic_key(topic)
     state_code = _state_code(state)
     with tracer.start_as_current_span("topics.local-actions") as span:
@@ -621,7 +604,8 @@ async def topic_local_actions(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_ACTIONS_SQL, key, state_code)
+                tid = await conn.fetchval(_TOPIC_ID_SQL, key)
+                rows = await conn.fetch(actions_sql(data_centers=False), int(tid), state_code, None) if tid is not None else []
         except asyncpg.exceptions.UndefinedTableError:
             span.set_attribute("topics.relation_missing", True)
             return TopicLocalActions(topic=key, state_code=state_code)
