@@ -138,7 +138,7 @@ def test_a_403_stops_and_keeps_what_was_read(tmp_path):
     assert len(_rows(tmp_path / "documents.csv")) == 1
     summary = _summary(tmp_path)
     assert summary["places_read"] == 1 and summary["places_not_reached"] == 2
-    assert "twotown.org" in summary["stopped"]
+    assert summary["stopped"].startswith("stopped at twotown.org: ")
 
 
 def test_a_429_is_waited_out_once_and_a_second_stops(tmp_path):

@@ -178,7 +178,7 @@ channels that carry YouTube ids to Discover's queue by `creator` (unique match o
 in the queue (119 cities, 8 townships; no counties, school districts or special districts). So archive.org does not
 shorten Discover's website reads by much. Its value is the meetings themselves and their audio.
 
-## Agendas and minutes, measured 30 December 2026 {#agendas-and-minutes-measured-30-december-2026}
+## Agendas and minutes, measured 30 December 2026
 
 Issue: [#5717](https://github.com/getcommunityone/open-navigator/issues/5717). Agendas and minutes can be found through
 archive.org in three places: the descriptions of Community Media videos, the Wayback Machine's copies of government

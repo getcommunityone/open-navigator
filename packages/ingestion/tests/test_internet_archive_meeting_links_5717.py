@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import pytest
 from ingestion.internet_archive.meeting_links import (
     MeetingLink,
@@ -173,7 +175,8 @@ def test_words_about_other_dates_on_the_same_line_do_not_drop_the_agenda():
 def test_platform_shapes(url, document_type):
     found = meeting_links(url)
     # legistar1.com isn't on the list of hosts, and thayerks.com isn't the government's own site here
-    if "legistar1.com" in url or "thayerks" in url:
+    host = urlsplit(url).hostname or ""
+    if host.endswith(".legistar1.com") or host == "www.thayerks.com":
         assert found == []
     else:
         assert found == [MeetingLink(url, document_type)]
