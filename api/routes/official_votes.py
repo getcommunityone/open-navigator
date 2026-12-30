@@ -22,14 +22,22 @@ from pydantic import BaseModel, Field
 
 from api import topic_registry
 from api.place_scope import clean_place_id
-from api.privacy_redaction import OfficialsSnapshot, current_officials_snapshot, ensure_officials, redact_text
+from api.privacy_redaction import (
+    OfficialsSnapshot,
+    current_officials_snapshot,
+    ensure_officials,
+    redact_text,
+)
 from api.routes.search_postgres import _internal_meeting_url, get_db_pool
 
 router = APIRouter(tags=["meetings"])
 tracer = trace.get_tracer(__name__)
 
 Vote = Literal["yes", "no", "abstain", "absent", "recused"]
-SOURCE_LABELS = {"legistar": "The government’s published votes", "clerk_record": "The clerk’s meeting record"}
+SOURCE_LABELS = {
+    "legistar": "The government’s published votes",
+    "clerk_record": "The clerk’s meeting record",
+}
 _SLUG_RE = re.compile(r"^[a-z0-9-]{1,80}$")
 
 
@@ -52,16 +60,28 @@ class OfficialVoteItem(BaseModel):
     id: str
     title: str
     result: Literal["passed", "failed"] | None = None
-    action: str | None = Field(None, description="The action as recorded, which says what a Yes was a vote for.")
+    action: str | None = Field(
+        None,
+        description="The action as recorded, which says what a Yes was a vote for.",
+    )
     meeting_date: str
     body_name: str | None = None
-    yes: int | None = Field(None, description="Members named as voting yes; null when the record names no one.")
-    no: int | None = Field(None, description="Members named as voting no; null when the record names no one.")
+    yes: int | None = Field(
+        None,
+        description="Members named as voting yes; null when the record names no one.",
+    )
+    no: int | None = Field(
+        None,
+        description="Members named as voting no; null when the record names no one.",
+    )
     is_split: bool = False
     names_known: bool
     members: list[OfficialVoteMember] = Field(default_factory=list)
     topics: list[OfficialVoteTopic] = Field(default_factory=list)
-    meeting_href: str | None = Field(None, description="Our page for the meeting, when one recording of it is certain.")
+    meeting_href: str | None = Field(
+        None,
+        description="Our page for the meeting, when one recording of it is certain.",
+    )
     source_label: str
     source_url: str | None = None
 
@@ -71,8 +91,13 @@ class OfficialVotesResponse(BaseModel):
     topic: str | None = None
     topics: list[OfficialVoteTopicCount] = Field(default_factory=list)
     items: list[OfficialVoteItem] = Field(default_factory=list)
-    total: int = Field(0, description="Recorded votes on our topics here (on the picked topic, when one is picked).")
-    split_total: int = Field(0, description="Of those, how many had members on both sides.")
+    total: int = Field(
+        0,
+        description="Recorded votes on our topics here (on the picked topic, when one is picked).",
+    )
+    split_total: int = Field(
+        0, description="Of those, how many had members on both sides."
+    )
 
 
 TOPICS_SQL = """
@@ -133,12 +158,22 @@ def _list(value: Any) -> list[dict[str, Any]]:
 def _topics_in_order(rows: list[dict[str, Any]]) -> list[OfficialVoteTopicCount]:
     """The topics with pages of their own first, then the rest; within each, the most votes first."""
     active = topic_registry.ACTIVE_CURATED or frozenset()
-    rows = sorted(rows, key=lambda r: (r["query_id"] not in active, -r["votes"], r["title"]))
+    rows = sorted(
+        rows, key=lambda r: (r["query_id"] not in active, -r["votes"], r["title"])
+    )
     return [OfficialVoteTopicCount(**r) for r in rows]
 
 
 def _item(r: dict[str, Any], officials: OfficialsSnapshot) -> OfficialVoteItem:
-    title = redact_text(r["item_title"], r["state_code"], r["jurisdiction_name"], _officials=officials) or r["item_title"]
+    title = (
+        redact_text(
+            r["item_title"],
+            r["state_code"],
+            r["jurisdiction_name"],
+            _officials=officials,
+        )
+        or r["item_title"]
+    )
     named = bool(r["names_known"])
     return OfficialVoteItem(
         id=r["roll_call_item_id"],
@@ -155,14 +190,22 @@ def _item(r: dict[str, Any], officials: OfficialsSnapshot) -> OfficialVoteItem:
         topics=_list(r["topics"]),
         meeting_href=_internal_meeting_url(r["video_id"]) or None,
         source_label=SOURCE_LABELS.get(r["source"], "The government’s record"),
-        source_url=r["source_url"] if str(r["source_url"] or "").startswith(("https://", "http://")) else None,
+        source_url=r["source_url"]
+        if str(r["source_url"] or "").startswith(("https://", "http://"))
+        else None,
     )
 
 
-@router.get("/places/{jurisdiction_id}/official-votes", response_model=OfficialVotesResponse)
+@router.get(
+    "/places/{jurisdiction_id}/official-votes", response_model=OfficialVotesResponse
+)
 async def get_official_votes(
     jurisdiction_id: str = Path(..., min_length=1, max_length=128),
-    topic: str | None = Query(None, max_length=80, description="One of our topics, by its slug. Every topic when left out."),
+    topic: str | None = Query(
+        None,
+        max_length=80,
+        description="One of our topics, by its slug. Every topic when left out.",
+    ),
     limit: int = Query(10, ge=1, le=100),
 ) -> OfficialVotesResponse:
     """Recorded votes on our topics, with each official's own vote where the record names them (#5632)."""
@@ -178,15 +221,27 @@ async def get_official_votes(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 topics = [dict(r) for r in await conn.fetch(TOPICS_SQL, pid)]
-                rows = [dict(r) for r in await conn.fetch(ITEMS_SQL, pid, topic, limit)] if topics else []
+                rows = (
+                    [dict(r) for r in await conn.fetch(ITEMS_SQL, pid, topic, limit)]
+                    if topics
+                    else []
+                )
         except asyncpg.UndefinedTableError:
-            logger.warning("meeting_roll_call_item not published yet; no votes by name for {}", pid)
+            logger.warning(
+                "meeting_roll_call_item not published yet; no votes by name for {}", pid
+            )
             return OfficialVotesResponse(jurisdiction_id=pid, topic=topic)
         except Exception as exc:
-            logger.error("official votes query failed for {}: {}", pid, type(exc).__name__)
-            raise HTTPException(status_code=500, detail="Failed to load recorded votes.") from exc
+            logger.error(
+                "official votes query failed for {}: {}", pid, type(exc).__name__
+            )
+            raise HTTPException(
+                status_code=500, detail="Failed to load recorded votes."
+            ) from exc
 
-    answer = OfficialVotesResponse(jurisdiction_id=pid, topic=topic, topics=_topics_in_order(topics))
+    answer = OfficialVotesResponse(
+        jurisdiction_id=pid, topic=topic, topics=_topics_in_order(topics)
+    )
     if not rows:
         return answer
     await ensure_officials()

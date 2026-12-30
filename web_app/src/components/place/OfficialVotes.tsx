@@ -153,7 +153,7 @@ export function OfficialVotesView({
   const split = data.split_total ?? 0
   const shown = allTopics ? topics : topics.filter((t, i) => i < TOPICS_SHOWN || t.query_id === topic)
   const chip = (on: boolean) =>
-    `min-h-[40px] rounded-full border px-3 text-sm font-medium ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:border-gray-500'}`
+    `min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-medium ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:border-gray-500'}`
   return (
     <section className="mt-8" aria-labelledby="official-votes" data-testid="official-votes">
       <h2 id="official-votes" className="text-2xl font-bold text-gray-900">
@@ -163,7 +163,7 @@ export function OfficialVotesView({
         <p className="mt-2 text-gray-700">We don’t have a record of how each official in {placeName} voted yet.</p>
       ) : (
         <>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Pick a topic">
+          <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Pick a topic">
             <button type="button" className={chip(topic === null)} aria-pressed={topic === null} onClick={() => onTopic(null)}>
               All topics
             </button>
@@ -173,7 +173,7 @@ export function OfficialVotesView({
               </button>
             ))}
             {shown.length < topics.length && (
-              <button type="button" className="min-h-[40px] px-2 text-sm font-medium text-teal-800 underline" onClick={onAllTopics}>
+              <button type="button" className="min-h-[40px] shrink-0 whitespace-nowrap px-2 text-sm font-medium text-teal-800 underline" onClick={onAllTopics}>
                 More topics
               </button>
             )}

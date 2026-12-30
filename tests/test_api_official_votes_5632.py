@@ -16,7 +16,12 @@ from api.routes import official_votes
 PLACE = "testville_0100001"
 URL = f"/api/places/{PLACE}/official-votes"
 TOPICS = [
-    {"query_id": "zoning-regulations", "title": "Zoning regulations", "votes": 9, "split": 1},
+    {
+        "query_id": "zoning-regulations",
+        "title": "Zoning regulations",
+        "votes": 9,
+        "split": 1,
+    },
     {"query_id": "data-centers", "title": "Data centers", "votes": 2, "split": 1},
 ]
 
@@ -36,7 +41,12 @@ def row(**over):
 
 class Conn:
     def __init__(self, topics=(), items=(), error=None):
-        self.topics, self.items, self.error, self.calls = list(topics), list(items), error, []
+        self.topics, self.items, self.error, self.calls = (
+            list(topics),
+            list(items),
+            error,
+            [],
+        )
 
     async def fetch(self, sql, *params):
         self.calls.append((sql, params))
@@ -58,7 +68,9 @@ def get(conn: Conn, url: str = URL):
     app = FastAPI()
     app.include_router(official_votes.router, prefix="/api")
     with (
-        patch("api.routes.official_votes.get_db_pool", new=AsyncMock(return_value=conn)),
+        patch(
+            "api.routes.official_votes.get_db_pool", new=AsyncMock(return_value=conn)
+        ),
         patch("api.routes.official_votes.ensure_officials", new=AsyncMock()),
     ):
         return TestClient(app).get(url)
@@ -70,7 +82,12 @@ def test_each_vote_carries_every_members_own_vote_and_its_source():
     assert item["members"] == [
         {"name": "Alder", "vote": "yes"}, {"name": "Birch", "vote": "yes"}, {"name": "Cedar", "vote": "no"},
     ]  # fmt: skip
-    assert (item["yes"], item["no"], item["is_split"], item["result"]) == (2, 1, True, "passed")
+    assert (item["yes"], item["no"], item["is_split"], item["result"]) == (
+        2,
+        1,
+        True,
+        "passed",
+    )
     assert item["meeting_date"] == "2026-09-01"
     assert item["meeting_href"] == "/meetings/video/abcdefghijk"
     assert item["source_label"] == "The clerk’s meeting record"
@@ -78,30 +95,68 @@ def test_each_vote_carries_every_members_own_vote_and_its_source():
 
 
 def test_a_record_that_names_no_one_is_served_with_no_names_and_no_count():
-    [item] = get(Conn(TOPICS, [row(names_known=False, yes_count=None, no_count=None, is_split=False, members=None)])).json()["items"]
-    assert item["members"] == [] and item["yes"] is None and item["no"] is None and item["names_known"] is False
+    [item] = get(
+        Conn(
+            TOPICS,
+            [
+                row(
+                    names_known=False,
+                    yes_count=None,
+                    no_count=None,
+                    is_split=False,
+                    members=None,
+                )
+            ],
+        )
+    ).json()["items"]
+    assert (
+        item["members"] == []
+        and item["yes"] is None
+        and item["no"] is None
+        and item["names_known"] is False
+    )
     assert item["result"] == "passed"
 
 
 def test_no_official_gets_a_total_a_score_or_a_rank():
     body = get(Conn(TOPICS, [row()])).json()
-    assert set(body) == {"jurisdiction_id", "topic", "topics", "items", "total", "split_total"}
+    assert set(body) == {
+        "jurisdiction_id",
+        "topic",
+        "topics",
+        "items",
+        "total",
+        "split_total",
+    }
     assert set(body["items"][0]["members"][0]) == {"name", "vote"}
 
 
 def test_topics_with_pages_of_their_own_come_first():
-    assert [t["query_id"] for t in get(Conn(TOPICS, [row()])).json()["topics"]] == ["data-centers", "zoning-regulations"]
+    assert [t["query_id"] for t in get(Conn(TOPICS, [row()])).json()["topics"]] == [
+        "data-centers",
+        "zoning-regulations",
+    ]
 
 
 def test_picking_a_topic_and_the_order():
     conn = Conn(TOPICS, [row()])
-    assert get(conn, f"{URL}?topic=data-centers&limit=5").json()["topic"] == "data-centers"
+    assert (
+        get(conn, f"{URL}?topic=data-centers&limit=5").json()["topic"] == "data-centers"
+    )
     sql, params = conn.calls[1]
     assert params == (PLACE, "data-centers", 5)
     assert "ORDER BY is_split DESC, meeting_date DESC" in sql
 
 
-@pytest.mark.parametrize("url", [f"{URL}?topic=Data%20Centers", f"{URL}?topic=x';--", f"{URL}?limit=0", f"{URL}?limit=101"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"{URL}?topic=Data%20Centers",
+        f"{URL}?topic=x';--",
+        f"{URL}?limit=0",
+        f"{URL}?limit=101",
+    ],
+)
 def test_a_bad_topic_or_limit_is_refused_before_any_query(url):
     conn = Conn(TOPICS, [row()])
     assert get(conn, url).status_code in (400, 422) and conn.calls == []

@@ -35,7 +35,7 @@ from ingestion.meetings.roll_call import UPSERT_SQL as ROLL_CALL_UPSERT_SQL
 from ingestion.meetings.roll_call import RollCallVote
 
 # Raise it when the rules change what they read: staging keeps each record's rows from its newest reading only.
-READER_VERSION = 1
+READER_VERSION = 2
 BASIS = "clerk_record"
 ITEM_TABLE = "bronze.bronze_meeting_roll_call_item"
 
@@ -78,8 +78,12 @@ ORDER BY meeting_date, url_sha256
 """
 
 _HEADER_RE = re.compile(r"\bCITY COUNCIL MEETING SYNOPSIS\b")
-_UNANIMOUS_RE = re.compile(r"All votes are unanimous unless otherwise indicated", re.IGNORECASE)
-_PAGE_RE = re.compile(r"^\s*[A-Z][a-z]+ \d{1,2}, \d{4}, City Council Meeting Synopsis\s+\d+\s*$")
+_UNANIMOUS_RE = re.compile(
+    r"All votes are unanimous unless otherwise indicated", re.IGNORECASE
+)
+_PAGE_RE = re.compile(
+    r"^\s*[A-Z][a-z]+ \d{1,2}, \d{4}, City Council Meeting Synopsis\s+\d+\s*$"
+)
 _HEADING_RE = re.compile(r"^\s*[A-Z][A-Z ,&/:-]{6,}$")
 _INITIALS = r"[A-Z][A-Za-z]{0,2}\s*/\s*[A-Z][A-Za-z]{0,2}"
 # "(E/H)", "(E/H; …", "(E/H: …", "(intro: L/E; unanimous: L/E)"
@@ -93,7 +97,10 @@ _MOVE_RE = re.compile(
     r"(?P<way>exited|left|entered|joined|arrived at)\s+the meeting\b"
 )
 _CAME_IN = ("entered", "joined", "arrived at")
-_TITLES_RE = re.compile(r"^(?:President Pro Tem|Council President|Councilmembers?|Council Members?)\s+", re.IGNORECASE)
+_TITLES_RE = re.compile(
+    r"^(?:President Pro Tem|Council President|Councilmembers?|Council Members?)\s+",
+    re.IGNORECASE,
+)
 _NAME = r"[A-Z][\w'’-]+"
 _NAMED_NO_RE = re.compile(
     rf"(?:Councilmembers?\s+)?(?P<names>{_NAME}(?:(?:,\s*(?:and\s+)?|\s+and\s+)(?:the\s+)?{_NAME})*)\s+voted\s+(?:NO|no|No)\b"
@@ -102,16 +109,30 @@ _NAMED_NO_RE = re.compile(
 _INITIALS_NO_RE = re.compile(
     r"(?<=[;:,] )(?P<who>[A-Z][A-Za-z]?(?:\s*(?:,|&|\band\b)\s*[A-Z][A-Za-z]?)*)\s*[-–]\s*NO\b"
 )
-_ALL_NO_RE = re.compile(r"\ball\s+(?:members\s+)?(?:present\s+)?voted\s+no\b", re.IGNORECASE)
+_ALL_NO_RE = re.compile(
+    r"\ball\s+(?:members\s+)?(?:present\s+)?voted\s+no\b", re.IGNORECASE
+)
 # A sentence about who voted that the two forms above don't cover: the item then names no one.
 _UNREAD_VOTE_RE = re.compile(
-    r"\bvot(?:e|es|ed|ing)\b|\babstain|\babstention|\brecus|\bdissent|\b(?:nay|aye)s?\b", re.IGNORECASE
+    r"\bvot(?:e|es|ed|ing)\b|\babstain|\babstention|\brecus|\bdissent|\b(?:nay|aye)s?\b",
+    re.IGNORECASE,
 )
 # The clerk's file numbers, earlier dates, and who owns or asked for it: kept in item_text, not in the title.
 _CODE_RE = re.compile(
-    r"\s*\((?:(?:OCA|AN|A)\s*-?\s*\d|(?:tabled|introduced)\s+(?:on\s+)?\d|(?:Owners?|Petitioners?|Applicants?)\s*:)[^()]*\)", re.I
+    r"\s*\((?:(?:OCA|AN|A)\s*-?\s*\d|(?:tabled|introduced)\s+(?:on\s+)?\d|(?:Owners?|Petitioners?|Applicants?)\s*:)[^()]*\)",
+    re.IGNORECASE,
 )
-_RESULTS = (("tabl", "tabled"), ("den", "failed"), ("fail", "failed"), ("introduc", "introduced"))
+# A rezoning ends with who applied ("from A-1 to B-2; Pat Sample"), and some print a house number without a street type
+# ("at and around 12 Samplebrook"). Both stay in item_text and are cut from the title.
+_LAND_RE = re.compile(r"\b(?:zoning\s+amendment|rezon|annex)", re.IGNORECASE)
+_APPLICANT_RE = re.compile(r"(?<=[A-Z0-9])\s*;[^;]*$")
+_HOUSE_NUMBER_RE = re.compile(r"\b\d{1,5}\s*(?:[–—-]\s*)?(?=[A-Z][a-z])")
+_RESULTS = (
+    ("tabl", "tabled"),
+    ("den", "failed"),
+    ("fail", "failed"),
+    ("introduc", "introduced"),
+)
 
 
 @dataclass(frozen=True)
@@ -133,12 +154,20 @@ def _flat(s: str) -> str:
 def _key(text: str) -> dict[str, str]:
     """The footer's key to initials ("E-Eatmon, H-Howard"). It also tells two members apart when a comma is missing."""
     key = re.search(r"seconded\s+the\s+matter:(.*?)(?:Only|$)", text, re.DOTALL)
-    return dict(re.findall(rf"\b([A-Z][A-Za-z]{{0,2}})-\s*({_NAME})", key.group(1))) if key else {}
+    return (
+        dict(re.findall(rf"\b([A-Z][A-Za-z]{{0,2}})-\s*({_NAME})", key.group(1)))
+        if key
+        else {}
+    )
 
 
 def _present(text: str) -> tuple[list[str], str | None]:
     """The members listed present, as printed without their title, and the Mayor."""
-    block = re.search(r"MEMBERS PRESENT\s*\n(.*?)\n\s*(?:ABSENT|CONVENED|BUSINESS CONDUCTED)", text, re.DOTALL)
+    block = re.search(
+        r"MEMBERS PRESENT\s*\n(.*?)\n\s*(?:ABSENT|CONVENED|BUSINESS CONDUCTED)",
+        text,
+        re.DOTALL,
+    )
     if not block:
         return [], None
     known, names, mayor = list(_key(text).values()), [], None
@@ -159,9 +188,15 @@ def _present(text: str) -> tuple[list[str], str | None]:
 def _cut_title(text: str) -> str:
     """The action itself: without the vote mark and all after it, staff reports, or the clerk's own file numbers."""
     title = text[: _VOTE_MARK_RE.search(text).start()]  # type: ignore[union-attr]
-    report = re.search(r"\((?=[^()]*(?:departmental\s+report|spoke\s+in\s+favor|present\s+to\s+answer))", title)
+    report = re.search(
+        r"\((?=[^()]*(?:departmental\s+report|spoke\s+in\s+favor|present\s+to\s+answer))",
+        title,
+    )
     title = title[: report.start()] if report else title
-    return _flat(_CODE_RE.sub("", _flat(title))).strip(" .:;,")
+    title = _flat(_CODE_RE.sub("", _flat(title))).strip(" .:;,")
+    if _LAND_RE.search(title):
+        title = _HOUSE_NUMBER_RE.sub("", _APPLICANT_RE.sub("", title))
+    return title
 
 
 def _own_brackets(text: str) -> tuple[str, bool]:
@@ -174,12 +209,21 @@ def _own_brackets(text: str) -> tuple[str, bool]:
     return text[start:], False
 
 
-def _who_voted_no(said: str, result: str, in_room: Sequence[str], mayor: str | None, key: dict[str, str]) -> list[str] | None:
+def _who_voted_no(
+    said: str,
+    result: str,
+    in_room: Sequence[str],
+    mayor: str | None,
+    key: dict[str, str],
+) -> list[str] | None:
     """Everyone recorded as voting no; None when the record doesn't say, or says it in a form these rules don't know."""
     if m := _ALL_NO_RE.search(said):
         nos: list[str] = list(in_room)
     elif m := _NAMED_NO_RE.search(said):
-        named = [w.removeprefix("the ").strip() for w in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", m.group("names"))]
+        named = [
+            w.removeprefix("the ").strip()
+            for w in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", m.group("names"))
+        ]
         nos = [mayor or "" if w == "Mayor" else w for w in named]
     elif m := _INITIALS_NO_RE.search(said):
         nos = [key.get(w.strip(), "") for w in re.split(r",|&|\band\b", m.group("who"))]
@@ -193,13 +237,19 @@ def _who_voted_no(said: str, result: str, in_room: Sequence[str], mayor: str | N
     if _UNREAD_VOTE_RE.search(rest) or re.search(r"\bNO\b", rest):
         return None
     # "Birch opposed": a member's name beside the word, as against residents who spoke in opposition.
-    if in_room and re.search(rf"\b(?:{'|'.join(map(re.escape, in_room))})\s+(?:was\s+)?opposed\b", rest):
+    if in_room and re.search(
+        rf"\b(?:{'|'.join(map(re.escape, in_room))})\s+(?:was\s+)?opposed\b", rest
+    ):
         return None
     return nos
 
 
-def _item(n: int, text: str, in_room: Sequence[str], mayor: str | None, key: dict[str, str]) -> RecordedItem:
-    result = next((r for stem, r in _RESULTS if text.lower().startswith(stem)), "passed")
+def _item(
+    n: int, text: str, in_room: Sequence[str], mayor: str | None, key: dict[str, str]
+) -> RecordedItem:
+    result = next(
+        (r for stem, r in _RESULTS if text.lower().startswith(stem)), "passed"
+    )
     nos = _who_voted_no(_flat(_own_brackets(text)[0]), result, in_room, mayor, key)
     title, whole = _cut_title(text), _flat(text)
     if nos is None or not in_room:
@@ -207,7 +257,9 @@ def _item(n: int, text: str, in_room: Sequence[str], mayor: str | None, key: dic
     voters = [*in_room, *([mayor] if mayor and mayor in nos else [])]
     votes = tuple(RollCallVote(v, "no" if v in nos else "yes", BASIS) for v in voters)
     no = sum(v.vote == "no" for v in votes)
-    return RecordedItem(f"{n:03d}", title, whole, result, len(votes) - no, no, True, votes)
+    return RecordedItem(
+        f"{n:03d}", title, whole, result, len(votes) - no, no, True, votes
+    )
 
 
 def _pieces(body: str) -> list[str]:
@@ -228,14 +280,19 @@ def _pieces(body: str) -> list[str]:
         if not line.strip():
             gap = True
             continue
-        done = bool(pending and _VOTE_MARK_RE.search(pending) and _own_brackets(pending)[1])
+        done = bool(
+            pending and _VOTE_MARK_RE.search(pending) and _own_brackets(pending)[1]
+        )
         if _MOVE_RE.match(line.strip()):
             close()
             out.append(line.strip())
         elif _HEADING_RE.match(line):
             close()
         elif _ACTION_RE.match(line.strip()) and (
-            done or gap or not pending or not re.search(r"(?:\b(?:and|or|of|the|to|for|a)|,)\s*$", pending)
+            done
+            or gap
+            or not pending
+            or not re.search(r"(?:\b(?:and|or|of|the|to|for|a)|,)\s*$", pending)
         ):
             close()
             pending = line.strip()
@@ -314,8 +371,14 @@ def write_items(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Read votes by name from the clerks' records we hold")
-    ap.add_argument("--dry-run", action="store_true", help="count what would be written, write nothing")
+    ap = argparse.ArgumentParser(
+        description="Read votes by name from the clerks' records we hold"
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="count what would be written, write nothing",
+    )
     args = ap.parse_args()
     import psycopg2
 
@@ -344,7 +407,13 @@ def main() -> None:
                     state_code=(state_code or "").strip() or None, body_name="City Council", meeting_date=day,
                     source_url=url, fetched_at=now, items=items,
                 )  # fmt: skip
-    logger.success("{:,} records, {:,} items, {:,} votes by name{}", len(records), n_items, n_votes, " (dry run)" if args.dry_run else "")
+    logger.success(
+        "{:,} records, {:,} items, {:,} votes by name{}",
+        len(records),
+        n_items,
+        n_votes,
+        " (dry run)" if args.dry_run else "",
+    )
 
 
 if __name__ == "__main__":
