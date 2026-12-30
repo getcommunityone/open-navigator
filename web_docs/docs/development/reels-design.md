@@ -132,6 +132,7 @@ From 1,024 px wide the card is on the left and one panel is on the right
 - **The line ends with the last clip, and says so.** We don't have the length of most recordings, so it is not the
   meeting's length. With one clip, or a start past 12 hours (11 meetings, a fault in the recording's times), there is no
   line.
+- **Only the list scrolls.** The heading and the line stay in view, so a mark doesn't move from under the pointer.
 - **The list** has the same numbers, with each moment's headline, time and topic. The clip on screen is marked in both, and
   its row has the decision's sentence, marked **AI summary**.
 - **Pressing a mark or a row** plays that moment right after the clip on screen, so **Prev** goes back to it.

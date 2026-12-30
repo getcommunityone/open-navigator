@@ -126,6 +126,14 @@ describe('The whole meeting', () => {
     expect(html).not.toContain('meeting-track')
     expect(tags(html, 'panel-moment')).toHaveLength(2)
   })
+  it('keeps the line of marks in view: only the list under it scrolls', () => {
+    const html = panel(three[1]!)
+    const [list] = tags(html, 'panel-list')
+    expect(list).toContain('overflow-y-auto')
+    expect(tags(html, 'meeting-panel')[0]).not.toContain('overflow-y-auto')
+    expect(html.indexOf('data-testid="meeting-track"')).toBeLessThan(html.indexOf(list!))
+    expect(html.indexOf('data-testid="panel-moment"')).toBeGreaterThan(html.indexOf(list!))
+  })
   it('says no number while it loads', () => {
     const html = panel(three[0]!, null)
     expect(html).toContain('>Testville, AL · City Council · Jan 2, 2026</p>')
