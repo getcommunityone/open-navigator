@@ -140,6 +140,20 @@ class StageBreakdownEntry(BaseModel):
     done: int = 0
     total: int = 0
     failed: int = 0
+    # Transcripts only (#5706): what archive.org's fetch added in 24 hours, so the phone brief can leave it out.
+    added_24h: int | None = None
+
+
+class SpeakerSource(BaseModel):
+    # Speaker step only (#5706): one place its labels come from. ``total`` is the meetings the source could cover,
+    # ``schedule`` is ``nightly`` or ``one_run``. Counts only, never a speaker's name.
+    key: str
+    label: str
+    done: int = 0
+    total: int = 0
+    added_24h: int = 0
+    last_at: str = ""
+    schedule: str = ""
 
 
 class StageReportRow(BaseModel):
@@ -179,6 +193,8 @@ class StageReportRow(BaseModel):
     last_at: str = ""
     # Optional per-entity split (only populated for the discover stage today).
     breakdown: List[StageBreakdownEntry] = Field(default_factory=list)
+    # Speaker step only (#5706): one line per place its labels come from.
+    sources: List[SpeakerSource] = Field(default_factory=list)
 
 
 class StageReport(BaseModel):

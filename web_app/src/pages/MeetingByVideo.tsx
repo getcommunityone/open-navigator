@@ -12,6 +12,7 @@ import api from '../lib/api'
 import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingVideoContext'
+import OfficialDocuments from '../components/record/OfficialDocuments'
 import RecordSource from '../components/record/RecordSource'
 import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
 import RecordTrail from '../components/record/RecordTrail'
@@ -141,12 +142,12 @@ export default function MeetingByVideo() {
           save={{ id: meetingEntryId(pagePath), headline: title, place, date: op?.meeting_date ?? page?.meeting_date ?? null }}
           path={pagePath}
         >
+          <OfficialDocuments videoId={videoId} townName={townName} townId={town?.jurisdiction_id} />
           <RecordSource of={meeting || title} />
         </RecordTop>
         <div className="xl:-mx-24" data-testid="meeting-video">
-          <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} />
+          <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} underVideo={<OpenPublicaPanel videoId={videoId} />} />
         </div>
-        <OpenPublicaPanel videoId={videoId} />
         {!isLoading && !op && light && page && (
           <div id="summary" className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="light-summary">
             <h2 className="text-lg font-bold text-gray-900">Summary</h2>

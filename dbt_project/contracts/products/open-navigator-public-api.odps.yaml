@@ -540,6 +540,16 @@ outputPorts:
   contractId: open-navigator-public-decision_clip_topic
   type: table
   description: 'One row per (decision clip, topic): the topics whose phrases the decision''s own text holds (int_decision_topic).'
+- name: reel
+  version: 1.0.0
+  contractId: open-navigator-public-reel
+  type: table
+  description: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
+- name: reel_topic
+  version: 1.0.0
+  contractId: open-navigator-public-reel_topic
+  type: table
+  description: One row per (clip, topic).
 - name: meeting_roll_call_item
   version: 1.0.0
   contractId: open-navigator-public-meeting_roll_call_item
@@ -685,6 +695,11 @@ outputPorts:
   contractId: open-navigator-public-place_platform_meeting
   type: table
   description: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting).'
+- name: meeting_official_document
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_official_document
+  type: table
+  description: One row per recording and official file (agenda, agenda packet or minutes) of the same place and date.
 - name: mdm_organization_data_center
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_data_center

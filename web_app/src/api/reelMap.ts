@@ -1,6 +1,7 @@
 // The Topic map of Reels (#5525): one meeting's clips with their themes, places and officials, and every town's counts.
 import api from '../lib/api'
 import type { components } from '../lib/api.types'
+import { REEL_KINDS } from './reels'
 
 export type MeetingMap = components['schemas']['MeetingMap']
 export type Moment = components['schemas']['Moment']
@@ -20,6 +21,6 @@ export async function fetchMeetingMap(meetingId: number): Promise<MeetingMap | n
 }
 
 export async function fetchReelsOverview(): Promise<ReelsOverview> {
-  const { data } = await api.get<ReelsOverview>('/reels/overview')
+  const { data } = await api.get<ReelsOverview>('/reels/overview', { params: { kinds: REEL_KINDS.join() } })
   return data
 }

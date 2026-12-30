@@ -2,10 +2,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchMeetingMap } from '../../api/reelMap'
 
-export const useMeetingMap = (meetingId: number) =>
+/** With no meeting page (`null`), nothing is asked. */
+export const useMeetingMap = (meetingId: number | null) =>
   useQuery({
     queryKey: ['reels', 'meeting-map', meetingId],
-    queryFn: () => fetchMeetingMap(meetingId),
+    queryFn: () => fetchMeetingMap(meetingId!),
+    enabled: meetingId !== null,
     staleTime: 10 * 60_000,
     retry: 1,
   })

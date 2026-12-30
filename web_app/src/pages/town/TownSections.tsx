@@ -27,7 +27,8 @@ import OfficialVotes from '../../components/place/OfficialVotes'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
-import MeetingDocumentsByYear from '../MeetingDocuments'
+import TownDocuments from '../MeetingDocuments'
+import { useScrollToHash } from '../../hooks/useScrollToHash'
 import { townLabel, useTown } from './TownLayout'
 import SectionHero from './SectionHero'
 import { storyPicture } from '../../utils/storyPictures'
@@ -49,6 +50,8 @@ function MeetingsPage() {
   const place = useTown()
   const data = useMeetingHighlights({ jurisdictionId: place.jurisdiction_id })
   useDocumentTitle(`Meetings: ${townLabel(place)}`)
+  // A meeting page with no file links to `#documents` here (#5714): go there once the lists above it have arrived.
+  useScrollToHash(!data.recentPending && !data.lensesPending)
   const none =
     !data.lensesPending &&
     !data.lensesError &&
@@ -96,13 +99,14 @@ function MeetingsPage() {
             </div>
           )}
           <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
+          {/* #5714: the newest agendas and minutes, open, before the long lists. */}
+          <TownDocuments jurisdictionId={place.jurisdiction_id} />
           {/* #5402: the searchable list sits above the long list of decided items, so a reader can reach it. */}
           <div className="mt-10">
             <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           </div>
           <PlaceDecisionsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           <ArchiveOrgMeetingsList jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-          <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
         </div>
         <aside className="order-1 min-w-0 space-y-6 lg:order-2">
           {/* #4400: the next meetings, each with Add to calendar. */}

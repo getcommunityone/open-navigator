@@ -344,7 +344,7 @@ _MEETING_SQL = """
 # Open Publica's copy of the same meeting (#3218): every Open Publica meeting meeting_source_map gives this recording's
 # meeting_key, the best-evidenced first. Best-effort: the map or meeting_openpublica may not be published.
 _MEETING_OPENPUBLICA_SQL = """
-    SELECT o.meeting_id, o.title, o.meeting_date, o.summary, o.topics, o.openpublica_url
+    SELECT o.meeting_id, o.title, k.meeting_date, o.summary, o.topics, o.openpublica_url
     FROM meeting_source_map k
     JOIN meeting_openpublica o ON o.meeting_id = substr(k.source_id, length('openpublica:') + 1)
     WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)

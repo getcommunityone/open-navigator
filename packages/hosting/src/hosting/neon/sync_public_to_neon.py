@@ -513,6 +513,7 @@ LAKEBASE_SERVING = frozenset(
         # platforms (agenda / minutes / video links): about 39k rows (11 MB) and 335k rows (160 MB) on 2026-12-18
         "place_transcribed_meeting",
         "place_platform_meeting",
+        "meeting_official_document",  # each recording's own agenda and minutes (#5714): about 58k rows
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
@@ -589,6 +590,9 @@ LAKEBASE_SERVING = frozenset(
         # decision clips and their topics for /api/reels (#5432): under 3k small rows
         "decision_clip",
         "decision_clip_topic",
+        # every clip Reels plays, the topic clips with them (#5698): under 10k small rows
+        "reel",
+        "reel_topic",
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",

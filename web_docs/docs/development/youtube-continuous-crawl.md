@@ -59,6 +59,41 @@ titles first, then newest year first).
      (`--history-api-budget`), updating `history_page_token`,
      `oldest_listed_at`, and `history_done`.
 
+## Videos that aren't asked for yet
+
+Each caption request costs one `--caption-delay`, so the pass skips videos that can't answer
+([#5677](https://github.com/getcommunityone/open-navigator/issues/5677)).
+
+### Not held or not finished (`captions_upcoming`)
+
+- A video the Data API calls upcoming or live isn't asked for.
+- A video with a length is already recorded, so it is asked for whatever its date says. Titles have typos.
+- A video with no length waits until its `event_date` (else `published_at`) has passed. A date of today, in US Central
+  time, waits for tomorrow. When the date is only the upload's UTC date, the upload time is used instead.
+- Before asking about a video that has no length and was published in the last 60 days, the pass checks it with the
+  Data API, 50 videos to a call, only as it gets to them. Unfinished ones are skipped. A finished one gets its length
+  saved in `bronze.bronze_event_youtube.duration_minutes` (only when empty or 0).
+- The checks use at most 200 quota units a pass, even with `--history-api-budget 0`. They come out of that budget when
+  it isn't 0. With no quota, or if the call fails, the videos are asked anyway.
+- If YouTube answers a caption request with "This live event will begin in" or "Premieres in", it counts as upcoming,
+  not failed.
+
+### No captions (`captions_waiting_retry`)
+
+- Recorded in `bronze.bronze_transcript_fetch_attempts`, the same table `scrapers.youtube.backfill_transcripts` uses:
+  captions turned off, none found, video unavailable or an empty caption track, and only for a video with a length. A
+  stream that is still airing, or just over, looks the same.
+- Also recorded, length or not: a private video, and a video whose YouTube account was closed or terminated.
+- A recorded video is left out for 30 days after `last_attempt_at`, or for 3 days when its `published_at` or
+  `event_date` is in the last 14 days (YouTube can take days to caption a long meeting).
+- A row the older backfill job wrote for a network or HTTP failure doesn't count.
+
+Anything else is asked again: a 403, 429 or block, a VPN, network or timeout error, "We're processing this video", and
+any answer we don't recognize. None is recorded.
+
+`history_left` counts every listed video still without captions, these included, so `projected_days_left` includes
+them too. `captions_waiting_retry` is how many of them are waiting when the pass ends.
+
 ## Safety and stop rules
 
 - **Shared lock:** Acquires an advisory `fcntl.flock` lock on
@@ -120,7 +155,7 @@ Common flags:
 Each pass emits a readable summary line and a structured JSON line prefixed
 with `pass_summary=` containing `channels_checked`, `new_videos`,
 `captions_fetched`, `new_captions_fetched`, `history_captions_fetched`,
-`blocks`, `history_left`, `history_channels_left`, `projected_days_left`,
+`captions_failed`, `captions_upcoming`, `captions_waiting_retry`, `blocks`, `history_left`, `history_channels_left`, `projected_days_left`,
 `api_units_used`, `paused_for_block`, `paused_reason`, and `paused_until`.
 
 ## The daily pass
@@ -129,7 +164,7 @@ with `pass_summary=` containing `channels_checked`, `new_videos`,
 resets: new videos on every known channel, then their captions (meetings first), and then the remaining window up to 22
 hours (`--pass-hours 22`, ending ~12:15 a.m. Central, 2 hours ahead of the next day's pass) working through the
 uncaptioned YouTube backlog best-first (#5460). It lists no older video history (`--history-api-budget 0`), so backfilling
-captions spends **zero** extra YouTube Data API quota. Without the daily new-video sweep, listings go stale and the
+captions spends only the recording checks above (at most 200 units a pass, #5677). Without the daily new-video sweep, listings go stale and the
 "Cities 100,000+" count falls, because that count covers only the last 30 days.
 
 - **Cost:** one unit per channel, plus one for each channel with new videos: at most about 8,600 units for 4,295

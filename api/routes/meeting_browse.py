@@ -90,6 +90,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.content_safety import safe_sql
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.decision_themes import theme_of, wordings_for
@@ -573,7 +574,8 @@ def _recent_union_sql(
             p_clauses.append(f"p.body_type = ${body_idx}")
         p_where = " AND ".join(
             p_clauses
-            + ["p.meeting_date <= current_date"]
+            # A platform's own words are a third party's: unsafe ones are never listed or counted (#5716).
+            + ["p.meeting_date <= current_date", safe_sql("p.meeting_title", "p.body_name")]
             + (["p.openpublica_meeting_id IS NULL"] if include_openpublica else [])
         )
         p_bt_select = ", p.body_type, p.body_type_label" if body_type else ""
@@ -647,7 +649,7 @@ def _recent_union_sql(
             + [
                 "o.jurisdiction_id IS NOT NULL",
                 "NOT o.in_our_archive",
-                "o.meeting_date <= current_date",
+                "o.held_on <= current_date",
                 "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r2 "
                 "WHERE r2.video_id = o.video_id))",
             ]
@@ -682,7 +684,7 @@ def _recent_union_sql(
             o.city,
             o.state_code,
             o.state_name AS state,
-            o.meeting_date,
+            o.held_on AS meeting_date,
             0 AS decision_count,
             0 AS question_count,
             o.video_id,
@@ -695,7 +697,11 @@ def _recent_union_sql(
             o.jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
-        FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
+        FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city,
+                     -- #5709: the meeting's day on every copy, else Open Publica's corrected date.
+                     COALESCE(k.meeting_date, m.meeting_date) AS held_on
+              FROM meeting_openpublica m
+              LEFT JOIN meeting_source_map k ON k.source_id = 'openpublica:' || m.meeting_id) o
         {o_bt_join}
         WHERE {o_where}
     """

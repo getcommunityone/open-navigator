@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   format24hDelta,
   isOpenEndedAtCap,
+  speakerSourceNote,
   stage24hSummary,
   STAGE_REPORTING,
   stageBacklogNote,
@@ -62,7 +63,7 @@ describe('stageReporting', () => {
         total: 376000,
         running: false,
       }),
-    ).toContain('Daily sample only')
+    ).toBe('Each meeting counted once, from every source')
     expect(
       stageBacklogNote({
         stage: 'analyses_full',
@@ -303,6 +304,49 @@ describe('stageReporting', () => {
     expect(runningDiarized.statusLabel).toBe('Running now')
   })
 
+  it('says when each speaker source ran, and never calls a finished run late (#5706)', () => {
+    const now = Date.parse('2026-12-30T19:00:00Z')
+    const one = { label: 'x', done: 1, total: 2 }
+    const vidnavigator = speakerSourceNote(
+      { ...one, key: 'vidnavigator', schedule: 'one_run', last_at: '2026-12-17T18:00:00Z' },
+      now,
+    )
+    expect(vidnavigator).toEqual({ text: 'One run, December 17, 2026. Not scheduled', late: false })
+    // Open Publica adds nothing on a night with no new meetings: not late.
+    expect(
+      speakerSourceNote({ ...one, key: 'openpublica_labels', schedule: 'nightly', last_at: '2026-12-26T19:00:00Z' }, now),
+    ).toEqual({ text: 'Every night, last added 4d ago', late: false })
+    expect(
+      speakerSourceNote({ ...one, key: 'gemini', schedule: 'nightly', last_at: '2026-12-29T09:00:00Z' }, now),
+    ).toEqual({ text: 'Every night, last added 34h ago', late: true })
+    expect(
+      speakerSourceNote({ ...one, key: 'gemini', schedule: 'nightly', last_at: '2026-12-30T18:40:00Z' }, now).text,
+    ).toBe('Every night, last added in the last hour')
+  })
+
+  it('calls the speaker step overdue when Gemini stops, whatever Open Publica added (#5706)', () => {
+    const now = Date.parse('2026-12-30T19:00:00Z')
+    const summary = stage24hSummary({
+      stage: 'transcripts_diarized',
+      done: 67000,
+      total: 376000,
+      running: false,
+      lastAtIso: '2026-12-30T09:00:00Z',
+      nowMs: now,
+      row: {
+        scope: 'ALL',
+        stage: 'transcripts_diarized',
+        done: 67000,
+        total: 376000,
+        failed: 0,
+        last_at: '2026-12-30T09:00:00Z',
+        sources: [{ key: 'gemini', label: 'Gemini audio pass', done: 2892, total: 300000, last_at: '2026-12-28T09:00:00Z' }],
+      },
+    })
+    expect(summary.statusKind).toBe('blocked')
+    expect(summary.statusLabel).toBe('Overdue · 58h since last output')
+  })
+
   it('marks analysis light as manual LLM readings instead of topic-nightly (#5392)', () => {
     expect(STAGE_REPORTING.analyses_light.triggerKind).toBe('manual')
     expect(STAGE_REPORTING.analyses_light.triggerLabel).toContain('Manual Run')
@@ -315,6 +359,15 @@ describe('stageReporting', () => {
       nowMs: Date.parse('2026-12-26T04:00:00Z'),
     })
     expect(idle.statusLabel).toBe('Manual · no daily timer')
+  })
+
+  it('lists the archive.org job among the daily triggers (#5699)', () => {
+    const job = DAILY_TRIGGER_SUMMARY.find((t) => t.name === 'archive-meetings-nightly')
+    expect(job).toEqual({
+      name: 'archive-meetings-nightly',
+      cadence: '2:00 AM CT',
+      feeds: 'archive.org meetings & transcripts',
+    })
   })
 
   it('lists the local news job among the daily triggers, before the brief (#5673)', () => {

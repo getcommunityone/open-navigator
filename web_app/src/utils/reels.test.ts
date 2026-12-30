@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextOffset, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, voteTally, withPicked } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextOffset, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
 
 const clip: ReelClip = {
-  event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
+  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
   headline: 'Council approves a test item', outcome: 'Approved', vote_yes: 4, vote_no: 0, jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   theme: 'Zoning and Land Use', summary: 'The council approved a test item.',
@@ -14,11 +14,28 @@ const clip: ReelClip = {
 describe('a served clip as a reel', () => {
   it('maps the record, in whole seconds, with links to the meeting and the decision', () => {
     expect(reelFromClip(clip)).toEqual({
-      id: 'd1', meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
+      id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
       voteYes: 4, voteNo: 0, jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL',
       bodyName: 'City Council', date: '2026-01-02', theme: 'Zoning and Land Use', summary: 'The council approved a test item.', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
     })
     expect(reelFromClip(clip)!.end - reelFromClip(clip)!.start).toBe(MAX_CLIP_SECONDS)
+  })
+  it('takes a topic clip for what it is: no decision, no vote, and our own page for the recording with no meeting page (#5698)', () => {
+    const topics = [{ slug: 'data-center', name: 'Data center' }]
+    const served: ReelClip = { ...clip, reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, headline: 'Data center', topics, topic_mentions: 6, matched_phrases: ['data center'] }
+    expect(reelFromClip(served)).toMatchObject({
+      id: 'topic-1', kind: 'topic', meetingId: null, meetingUrl: '/meetings/video/abcdefghijk?t=10', decisionUrl: null,
+      outcome: null, voteYes: null, voteNo: null, theme: null, summary: null, topics, topicMentions: 6, matchedPhrases: ['data center'],
+    })
+    expect(reelFromClip({ ...served, event_meeting_id: 5 })!.meetingUrl).toBe('/meetings/5?t=10')
+  })
+  it('says how often a topic is said from the record’s own count, and nothing without one', () => {
+    const said = (topicMentions: number | null, ...matchedPhrases: string[]) => topicSaid({ topicMentions, matchedPhrases })
+    expect(said(1, 'shelter')).toBe('“shelter” said 1 time in this clip')
+    expect(said(1200, 'shelter')).toBe('“shelter” said 1,200 times in this clip')
+    expect(said(4, 'shelter', 'warming center')).toBe('The topic comes up 4 times in this clip, including “shelter”')
+    expect(said(4)).toBe('The topic comes up 4 times in this clip')
+    expect([said(null, 'shelter'), said(0)]).toEqual([null, null])
   })
   it('keeps what the record lacks as null', () => {
     const bare = { ...clip, outcome: null, vote_yes: null, vote_no: null, jurisdiction_id: null, jurisdiction_name: null, state_code: null, body_name: null, meeting_date: null, theme: null, summary: undefined }

@@ -54,9 +54,13 @@
     hold both, almost always 1 to 5 days late).
 
     meeting_date is the meeting's date, the same on every copy: the YouTube or platform copy's date when one is
-    matched (never Open Publica's), the date in the YouTube title when that falls up to 7 days before the catalog date
-    (the catalog date is often the upload day); else the Granicus clip's date when Open Publica's recording is a clip we
-    hold; else the copy's own date. source_meeting_date is the copy's own date as recorded.
+    matched, or the date in the YouTube title when that falls up to 45 days before the catalog date (the catalog
+    date is often the upload day, and some channels post weeks later). With no date in the title, Open Publica's date is
+    taken when it is the earlier one, up to 45 days: a recording is posted after its meeting, never before (#5709). Open
+    Publica's date is the day before when the government's own listing has that body's meeting then and none on the day
+    itself (int_openpublica_meeting__platform_date, #5707). With no copy matched, it is the Granicus clip's date when
+    Open Publica's recording is a clip we hold; else the copy's own date. source_meeting_date is the copy's own date as
+    recorded.
 
     No LLM, rebuilt on every dbt run. Consumers count meeting_key, not source_id, and keep one row per key
     (recorded_meeting_year, topic_meeting_year).
@@ -67,6 +71,7 @@
 {%- set strong_score = 0.20 -%}
 {%- set strong_shared = 60 -%}
 {%- set date_days = 1 -%}
+{%- set posted_late_days = 45 -%}
 
 with recorded as (
     select
@@ -85,6 +90,7 @@ op as (
         'openpublica:' || o.meeting_id                       as source_id,
         o.meeting_id,
         o.meeting_date                                        as op_meeting_date,
+        coalesce(l.listed_date, o.meeting_date)               as op_day,
         o.openpublica_meeting_date                            as op_raw_date,
         {{ date_in_title('o.title') }}                        as op_title_date,
         nullif(trim(o.video_id), '')                          as op_video_id,
@@ -95,6 +101,7 @@ op as (
         o.state_code,
         o.state_name
     from {{ ref('meeting_openpublica') }} as o
+    left join {{ ref('int_openpublica_meeting__platform_date') }} as l on l.meeting_id = o.meeting_id
 ),
 
 -- The non-Open Publica copies: YouTube (catalog, LocalView) and platform captions.
@@ -166,21 +173,35 @@ matched as (
     select * from transcript_overlap
 ),
 
-recording_date as (
-    select
-        r.source_id,
-        case
-            when r.title_date between r.meeting_date - 7 and r.meeting_date then r.title_date
-            else r.meeting_date
-        end as meeting_date
-    from recording as r
-),
-
 -- #3272: YouTube videos that belong to another YouTube video's meeting. main_id never has a row of its own there.
 youtube_copy as (
     select y.video_id, y.main_id, y.match_rule, y.match_score
     from {{ ref('int_meeting_copy__youtube') }} as y
     join recording as r on r.source_id = y.main_id
+),
+
+-- #5709: the earliest day Open Publica gives a meeting whose copy is this recording.
+op_first_date as (
+    select coalesce(y.main_id, m.rec_id) as source_id, min(o.op_day) as op_date
+    from matched as m
+    join op as o on o.source_id = m.op_id
+    left join youtube_copy as y on y.video_id = m.rec_id
+    group by 1
+),
+
+recording_date as (
+    select
+        r.source_id,
+        case
+            when r.title_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date then r.title_date
+            -- No date in the title: a YouTube video's date is then its upload day, and a meeting is never after that.
+            when r.title_date is null and r.source_id !~ '^[a-z_]+:'
+                 and f.op_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date
+                then f.op_date
+            else r.meeting_date
+        end as meeting_date
+    from recording as r
+    left join op_first_date as f on f.source_id = r.source_id
 ),
 
 op_clip_date as (
@@ -221,7 +242,7 @@ select
     s.source::text                                                          as source,
     coalesce(m.match_rule, yk.match_rule, 'own')::text                      as match_rule,
     case when m.op_id is null then yk.match_score else m.score end::numeric  as match_score,
-    coalesce(rd_key.meeting_date, oc.clip_date, s.source_meeting_date)::date as meeting_date,
+    coalesce(rd_key.meeting_date, oc.clip_date, od.op_day, s.source_meeting_date)::date as meeting_date,
     s.source_meeting_date::date                                             as source_meeting_date,
     s.is_recorded::boolean                                                  as is_recorded,
     s.state_code::text                                                      as state_code,
@@ -233,3 +254,4 @@ left join matched as m on m.op_id = s.source_id
 left join youtube_copy as yk on yk.video_id = coalesce(m.rec_id, s.source_id)
 left join recording_date as rd_key on rd_key.source_id = coalesce(yk.main_id, m.rec_id, s.source_id)
 left join op_clip_date as oc on oc.source_id = s.source_id
+left join op as od on od.source_id = s.source_id

@@ -245,6 +245,9 @@
     'decision_clip':                       "_s.state_code in {{states}}",
     'decision_clip_topic':
         "_s.event_decision_id in (select event_decision_id from gold.decision_clip where state_code in {{states}})",
+    'reel':                                "_s.state_code in {{states}}",
+    'reel_topic':
+        "_s.reel_id in (select reel_id from gold.reel where state_code in {{states}})",
     'meeting_roll_call_item':              "_s.state_code in {{states}}",
     'meeting_roll_call':
         "_s.roll_call_item_id in (select roll_call_item_id from gold.meeting_roll_call_item where state_code in {{states}})",
@@ -300,6 +303,7 @@
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
     'place_transcribed_meeting':           "_s.state_code in {{states}}",
     'place_platform_meeting':              "_s.state_code in {{states}}",
+    'meeting_official_document':           "_s.state_code in {{states}}",
     'weekly_edition':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'weekly_edition_item':
@@ -403,6 +407,7 @@
     'job_resource',
     'county_health_care_access',
     'decision_clip', 'decision_clip_topic',
+    'reel', 'reel_topic',
     'meeting_roll_call_item', 'meeting_roll_call', 'meeting_roll_call_topic',
     'public_service_link',
     'resident_money_program',
@@ -416,7 +421,7 @@
     'data_center_hearing_verified',
     'decision_place_label', 'event_decision_home', 'decision_company_mention', 'decision_nearby_data_center_site',
     'recent_transcribed_meeting',
-    'place_transcribed_meeting', 'place_platform_meeting',
+    'place_transcribed_meeting', 'place_platform_meeting', 'meeting_official_document',
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',

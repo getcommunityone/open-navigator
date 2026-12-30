@@ -777,8 +777,38 @@ def pipeline_report_states(
         return []
 
 
-HELD_SOURCES = ("youtube", "localview", "openpublica")
-"""Where a held transcript came from (#3005): captions we fetched, LocalView's, Open Publica's."""
+HELD_SOURCES = ("youtube", "localview", "openpublica", "internet_archive")
+"""Where a held transcript came from (#3005): captions we fetched, LocalView's, Open Publica's, archive.org's (#5706)."""
+
+SPEAKER_SOURCES: dict[str, dict[str, str]] = {
+    "gemini": {
+        "label": "Gemini audio pass", "schedule": "nightly", "out_of": "transcripts",
+        "table": "bronze.bronze_meeting_pass2_turn",
+        "sql": """SELECT 'gemini'::text AS source, video_id AS id, MAX(loaded_at) AS at, true AS found
+                    FROM bronze.bronze_meeting_pass2_turn GROUP BY video_id""",
+    },
+    "openpublica_labels": {
+        "label": "Open Publica, voices told apart", "schedule": "nightly", "out_of": "asked",
+        "table": "bronze.bronze_openpublica_transcript",
+        "sql": """SELECT 'openpublica_labels', 'openpublica:' || meeting_id, fetched_at, COALESCE(segment_count, 0) > 0
+                    FROM bronze.bronze_openpublica_transcript WHERE status = 'ok'""",
+    },
+    "openpublica_names": {
+        "label": "Open Publica, names added by our rules", "schedule": "nightly", "out_of": "openpublica_labels",
+        "table": "bronze.bronze_openpublica_speaker_name",
+        "sql": """SELECT 'openpublica_names', 'openpublica:' || meeting_id, MAX(extracted_at), true
+                    FROM bronze.bronze_openpublica_speaker_name GROUP BY meeting_id""",
+    },
+    "vidnavigator": {
+        "label": "VidNavigator, who spoke", "schedule": "one_run", "out_of": "asked",
+        "table": "bronze.bronze_vidnavigator_speaker_read",
+        "sql": """SELECT 'vidnavigator', video_id, completed_at, speaker_count > 0
+                    FROM bronze.bronze_vidnavigator_speaker_read""",
+    },
+}
+"""Where the speaker labels come from (#5706), in the order the page lists them. ``out_of`` is the total a line is
+shown against: the YouTube and LocalView ``transcripts`` held, the meetings the source was ``asked`` about, or another
+source's line. ``schedule`` is ``nightly`` or ``one_run``: a source that ran once is never late."""
 
 _VIDEO_STATE_SQL = """
     LEFT JOIN bronze.bronze_event_youtube y ON y.video_id = v.video_id
@@ -798,6 +828,8 @@ _VIDEO_FILTER_SQL = """
 
 
 _SLOW_COUNTS_TTL_S = 120.0
+_HOLD_S = {"_diarized_by_state": 600.0}
+"""Counts held longer than ``_SLOW_COUNTS_TTL_S``: the speaker sources take about 5 s and move once a night (#5706)."""
 _slow_counts_cache: dict[tuple, tuple] = {}
 
 
@@ -810,7 +842,7 @@ def _cached_counts(fn: Any) -> Any:
                tuple(sorted(state_filter)) if state_filter is not None else None)
         hit = _slow_counts_cache.get(key)
         now = time.monotonic()
-        if hit and now - hit[0] < _SLOW_COUNTS_TTL_S:
+        if hit and now - hit[0] < _HOLD_S.get(fn.__name__, _SLOW_COUNTS_TTL_S):
             return hit[1]
         value = fn(conn, jid_filter, state_filter)
         if value:
@@ -872,7 +904,7 @@ def _held_transcripts_by_state(
     out: dict[str, dict[str, Any]] = {}
 
     def rec(st: str) -> dict[str, Any]:
-        return out.setdefault(st, {"youtube": 0, "localview": 0, "openpublica": 0, "last_at": ""})
+        return out.setdefault(st, {**{k: 0 for k in HELD_SOURCES}, "last_at": ""})
 
     try:
         with conn.cursor() as cur:
@@ -924,6 +956,32 @@ def _held_transcripts_by_state(
     except Exception as exc:
         conn.rollback()
         logger.debug("Open Publica transcripts unavailable: %s", exc)
+    try:
+        with conn.cursor() as cur:
+            # The video's YouTube id is the matched one, else the 11 characters yt-dlp ends an archive.org name with.
+            cur.execute(
+                """
+                -- held_internet_archive (#5706)
+                SELECT COALESCE(NULLIF(j.state_code, ''), '??') AS st, COUNT(*)::int, MAX(t.fetched_at)
+                FROM bronze.bronze_internet_archive_transcript t
+                LEFT JOIN public.meeting_internet_archive m ON m.identifier = t.identifier
+                LEFT JOIN public.jurisdictions j ON j.jurisdiction_id = m.jurisdiction_id
+                WHERE t.status = 'ok'
+                  AND NOT EXISTS (SELECT 1 FROM bronze.bronze_event_youtube_transcript y
+                                  WHERE y.video_id = COALESCE(m.youtube_video_id, right(t.identifier, 11)))
+                  AND (%s::text[] IS NULL OR m.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR j.state_code = ANY(%s))
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            for st, n, last_at in cur.fetchall():
+                r = rec(str(st))
+                r["internet_archive"] += int(n or 0)
+                r["last_at"] = max(r["last_at"], _iso_ts(last_at, _session_tz(conn)))
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("archive.org transcripts unavailable: %s", exc)
     return out
 
 
@@ -971,39 +1029,122 @@ def _readings_by_state(
     return out
 
 
-def _diarized_by_state(
-    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
-) -> dict[str, dict[str, Any]]:
-    """Meetings with a speaker-labelled transcript per state (#3493): the Gemini audio pass (or Open Publica's own
-    speaker labels) loaded as turns, who spoke and in what role. A meeting's place is its reading's
-    (`public.meeting_reading`, which places YouTube, Open Publica and Facebook meetings alike). Empty without the tables."""
-    out: dict[str, dict[str, Any]] = {}
+def _tables_present(conn: Any, names: list[str]) -> set[str]:
+    """Which of these tables or views this database has, so a missing one leaves out its own line only."""
     try:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                -- transcripts_diarized (#3493)
-                WITH t AS (
-                    SELECT video_id, MAX(loaded_at) AS at FROM bronze.bronze_meeting_pass2_turn GROUP BY video_id
+                -- tables_present (#5706)
+                SELECT n FROM unnest(%s::text[]) AS n WHERE to_regclass(n) IS NOT NULL
+                """,
+                (names,),
+            )
+            return {str(r[0]) for r in cur.fetchall()}
+    except Exception as exc:  # noqa: BLE001 - no tables read as none held
+        conn.rollback()
+        logger.debug("table check unavailable: %s", exc)
+        return set()
+
+
+@_cached_counts
+def _diarized_by_state(
+    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
+) -> dict[str, dict[str, Any]]:
+    """Meetings we know the speakers of, per state (#3493, #5706): in all, each meeting once, and by source.
+
+    The sources are ``SPEAKER_SOURCES``. One meeting can hold labels from several, under different ids, so a meeting is
+    its ``public.meeting_source_map`` key; one the map doesn't hold counts under its own id. Its place is the map's,
+    else its reading's, its YouTube video's or its archive.org copy's. A source whose table is missing is left out.
+    Counts only: no speaker's name is read here."""
+    out: dict[str, dict[str, Any]] = {}
+    places = ("public.meeting_source_map", "public.meeting_reading", "bronze.bronze_event_youtube",
+              "public.meeting_internet_archive")
+    have = _tables_present(conn, [v["table"] for v in SPEAKER_SOURCES.values()] + list(places))
+    legs = [v["sql"] for v in SPEAKER_SOURCES.values() if v["table"] in have]
+    if not legs:
+        return out
+    none = "SELECT NULL::text AS id, NULL::text AS state_code, NULL::text AS jurisdiction_id"
+    place_sql = {
+        "public.meeting_source_map": "SELECT source_id AS id, state_code, jurisdiction_id, meeting_key"
+                                     " FROM public.meeting_source_map",
+        "public.meeting_reading": "SELECT DISTINCT ON (video_id) video_id AS id, state_code, jurisdiction_id"
+                                  " FROM public.meeting_reading ORDER BY video_id",
+        "bronze.bronze_event_youtube": "SELECT video_id AS id, state_code, jurisdiction_id FROM bronze.bronze_event_youtube",
+        "public.meeting_internet_archive": "SELECT DISTINCT ON (a.youtube_video_id) a.youtube_video_id AS id,"
+                                           " j.state_code, a.jurisdiction_id FROM public.meeting_internet_archive a"
+                                           " JOIN public.jurisdictions j ON j.jurisdiction_id = a.jurisdiction_id"
+                                           " WHERE a.youtube_video_id IS NOT NULL ORDER BY a.youtube_video_id, a.identifier",
+    }
+    m, p, y, ia = (
+        place_sql[t] if t in have else none + (", NULL::text AS meeting_key" if t == places[0] else "") for t in places
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                -- transcripts_diarized (#3493, #5706)
+                WITH s AS MATERIALIZED ({" UNION ALL ".join(legs)}),
+                m AS ({m}), p AS ({p}), y AS ({y}), ia AS ({ia}),
+                j AS MATERIALIZED (
+                    SELECT s.source, s.at, s.found, COALESCE(m.meeting_key, s.id) AS meeting_key,
+                           COALESCE(m.jurisdiction_id, p.jurisdiction_id, y.jurisdiction_id, ia.jurisdiction_id) AS jid,
+                           COALESCE(NULLIF(m.state_code, ''), NULLIF(p.state_code, ''), NULLIF(y.state_code, ''),
+                                    NULLIF(ia.state_code, ''), '??') AS st
+                      FROM s
+                      LEFT JOIN m ON m.id = s.id
+                      LEFT JOIN p ON p.id = s.id
+                      LEFT JOIN y ON y.id = s.id
+                      LEFT JOIN ia ON ia.id = s.id
                 ),
-                p AS (
-                    SELECT DISTINCT ON (video_id) video_id, state_code, jurisdiction_id
-                      FROM public.meeting_reading ORDER BY video_id
+                k AS (
+                    SELECT st, source, meeting_key, BOOL_OR(found) AS found,
+                           MIN(at) FILTER (WHERE found) AS first_at, MAX(at) AS last_at
+                      FROM j
+                     WHERE (%s::text[] IS NULL OR jid = ANY(%s)) AND (%s::text[] IS NULL OR st = ANY(%s))
+                     GROUP BY GROUPING SETS ((st, source, meeting_key), (st, meeting_key))
                 )
-                SELECT COALESCE(NULLIF(p.state_code, ''), '??') AS st, COUNT(*)::int, MAX(t.at)
-                FROM t LEFT JOIN p ON p.video_id = t.video_id
-                WHERE (%s::text[] IS NULL OR p.jurisdiction_id = ANY(%s))
-                  AND (%s::text[] IS NULL OR p.state_code = ANY(%s))
-                GROUP BY 1
+                SELECT st, source, (COUNT(*) FILTER (WHERE found))::int, COUNT(*)::int,
+                       (COUNT(*) FILTER (WHERE first_at >= now() - interval '24 hours'))::int, MAX(last_at)
+                  FROM k GROUP BY st, source
                 """,
                 (jid_filter, jid_filter, state_filter, state_filter),
             )
-            for st, done, last_at in cur.fetchall():
-                out[str(st)] = {"done": int(done or 0), "last_at": _iso_ts(last_at, _session_tz(conn))}
+            for st, source, done, asked, added, last_at in cur.fetchall():
+                rec = out.setdefault(str(st), {"done": 0, "added_24h": 0, "last_at": "", "sources": {}})
+                one = {"done": int(done or 0), "added_24h": int(added or 0),
+                       "last_at": _iso_ts(last_at, _session_tz(conn))}
+                if source is None:
+                    rec.update(one)
+                else:
+                    rec["sources"][str(source)] = {**one, "asked": int(asked or 0)}
     except Exception as exc:
         conn.rollback()
         logger.debug("speaker-labelled transcripts unavailable: %s", exc)
     return out
+
+
+def _speaker_sources(diar: dict[str, Any] | None, held: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The speaker step's line per source (#5706): how many meetings, out of how many it could cover."""
+    got = (diar or {}).get("sources") or {}
+    h = held or {}
+    lines = []
+    for key, spec in SPEAKER_SOURCES.items():
+        if key not in got:
+            continue
+        one = got[key]
+        done = int(one.get("done", 0))
+        if spec["out_of"] == "transcripts":
+            total = int(h.get("youtube", 0)) + int(h.get("localview", 0))
+        elif spec["out_of"] == "asked":
+            total = int(one.get("asked", 0))
+        else:
+            total = int((got.get(spec["out_of"]) or {}).get("done", 0))
+        lines.append({
+            "key": key, "label": spec["label"], "done": done, "total": max(done, total),
+            "added_24h": int(one.get("added_24h", 0)), "last_at": one.get("last_at") or "", "schedule": spec["schedule"],
+        })
+    return lines
 
 
 @_cached_counts
@@ -1159,6 +1300,21 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
             except Exception as exc:
                 conn.rollback()
                 logger.debug("24h transcript count unavailable: %s", exc)
+        try:
+            cur.execute(
+                "SELECT COUNT(*)::int FROM bronze.bronze_internet_archive_transcript t "
+                "LEFT JOIN public.meeting_internet_archive m ON m.identifier = t.identifier "
+                "WHERE t.fetched_at >= now() - interval '24 hours' AND t.status = 'ok' "
+                "AND NOT EXISTS ("
+                "  SELECT 1 FROM bronze.bronze_event_youtube_transcript y "
+                "  WHERE y.video_id = COALESCE(m.youtube_video_id, right(t.identifier, 11))"
+                ")"
+            )
+            out["transcripts_internet_archive"] = int(cur.fetchone()[0] or 0)
+            tx_24h += out["transcripts_internet_archive"]
+        except Exception as exc:
+            conn.rollback()
+            logger.debug("24h archive.org transcripts unavailable: %s", exc)
         if tx_ok:
             out["transcripts"] = tx_24h
         try:
@@ -1177,18 +1333,6 @@ def _stage_added_24h_all(conn: Any) -> Dict[str, int]:
         except Exception as exc:
             conn.rollback()
             logger.debug("24h discover first-seen places unavailable: %s", exc)
-        try:
-            cur.execute(
-                "SELECT COUNT(*)::int FROM ("
-                "  SELECT video_id FROM bronze.bronze_meeting_pass2_turn "
-                "  GROUP BY 1 "
-                "  HAVING MAX(loaded_at) >= now() - interval '24 hours'"
-                ") recent_diarized"
-            )
-            out["transcripts_diarized"] = int(cur.fetchone()[0] or 0)
-        except Exception as exc:
-            conn.rollback()
-            logger.debug("24h speaker-labelled count unavailable: %s", exc)
     return out
 
 
@@ -1762,10 +1906,11 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             {"scope": scope, "stage": "transcripts", "done": tx_done, "total": tx_total,
              "failed": fail, "last_at": tx_last or lv,
              **({"breakdown": tx_breakdown} if tx_breakdown else {})},
-            # #3493: transcripts with speaker turns (the Gemini audio pass), over the transcripts held.
+            # #3493, #5706: meetings we know the speakers of, from any source, over the transcripts held.
             {"scope": scope, "stage": "transcripts_diarized", "done": int((diar or {}).get("done", 0)),
              "total": max(tx_done, int((diar or {}).get("done", 0))), "failed": 0,
-             "last_at": (diar or {}).get("last_at") or ""},
+             "last_at": (diar or {}).get("last_at") or "",
+             **({"sources": speaker_lines} if (speaker_lines := _speaker_sources(diar, held)) else {})},
             {"scope": scope, "stage": "analyses_light", "done": analyses_light,
              "total": max(tx_done, analyses_light),
              "failed": int(rec["analysis_light_err"]), "last_at": la_l,
@@ -1859,10 +2004,17 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         reads_all["done"] += int(r.get("done", 0))
         reads_all["jev"] += int(r.get("jev", 0))
         reads_all["last_at"] = _max_iso(reads_all["last_at"], r.get("last_at") or "")
-    diar_all: dict[str, Any] = {"done": 0, "last_at": ""}
+    diar_all: dict[str, Any] = {"done": 0, "added_24h": 0, "last_at": "", "sources": {}}
     for d in diarized_by_state.values():
-        diar_all["done"] += int(d.get("done", 0))
-        diar_all["last_at"] = _max_iso(diar_all["last_at"], d.get("last_at") or "")
+        for into, one in [(diar_all, d)] + [
+            (diar_all["sources"].setdefault(k, {"done": 0, "asked": 0, "added_24h": 0, "last_at": ""}), src)
+            for k, src in (d.get("sources") or {}).items()
+        ]:
+            into["done"] += int(one.get("done", 0))
+            into["added_24h"] += int(one.get("added_24h", 0))
+            if "asked" in into:
+                into["asked"] += int(one.get("asked", 0))
+            into["last_at"] = _max_iso(into["last_at"], one.get("last_at") or "")
     vids_all: dict[str, int] = {}
     for v in videos_by_state.values():
         for k, n in v.items():
@@ -1917,6 +2069,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         vids_all,
         diar_all,
     )
+    for r in all_rows:
+        if r["stage"] == "transcripts_diarized" and r.get("sources"):
+            r["added_24h"] = diar_all["added_24h"]
     # Attach real rolling-24h additions on the national ALL rollup only (never mix
     # warehouse-wide counts onto a cohort-filtered ALL row).
     if not cohort or (cohort or "").strip().lower() == "all":
@@ -1928,8 +2083,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     r["added_24h"] = added_24h["videos"]
                 elif st_name == "transcripts" and "transcripts" in added_24h:
                     r["added_24h"] = added_24h["transcripts"]
-                elif st_name == "transcripts_diarized" and "transcripts_diarized" in added_24h:
-                    r["added_24h"] = added_24h["transcripts_diarized"]
+                    for b in r.get("breakdown") or []:
+                        if b["entity"] == "internet_archive":
+                            b["added_24h"] = added_24h.get("transcripts_internet_archive", 0)
                 elif st_name == "discover" and "discover_found" in added_24h:
                     r["discover_found_24h"] = added_24h["discover_found"]
         except Exception as exc:

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -6,7 +6,7 @@ import {
   ClipboardDocumentListIcon,
   ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline'
-import api from '../lib/api'
+import { fetchPlaceMeetingDocuments, type PlaceMeetingDocuments } from '../api/meetingDocuments'
 import { withSpan } from '../instrumentation'
 import {
   DocumentViewerProvider,
@@ -15,52 +15,33 @@ import {
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 
 /**
- * Jurisdiction-scoped "Meeting Documents" browser.
- *
- * Lists a jurisdiction's scraped agenda/minutes documents (2021–2026) grouped by
- * year and meeting, fetched from
+ * A place's agendas and minutes, on its town Meetings page (#4204, #5714): the newest meetings with a file as open rows,
+ * then every one by year, which loads only when the reader opens it. Both come from
  *   GET /api/jurisdiction/{jurisdiction_id}/meeting-documents
- * (the `api` client already prefixes `/api`).
+ * (the first with `limit`, so the page doesn't fetch a place's whole history to show six rows).
  *
- * Clicking a document opens it in the shared inline DocumentViewer (PDF paged
- * inline; HTML/Word fall back to a typed "open original" card) via
- * DocumentViewerContext — the same popout used on the decision detail page.
+ * A button opens the file in the shared DocumentViewer dialog (DocumentViewerContext).
  */
 
-interface MeetingDocument {
-  document_type: string
-  document_url: string
-  source: string
-}
-
-interface MeetingDocumentGroup {
-  doc_date: string
-  body_name: string | null
-  event_meeting_id: string | null
-  documents: MeetingDocument[]
-}
-
-interface MeetingDocumentsResponse {
-  jurisdiction_id: string
-  jurisdiction_name?: string | null
-  meeting_count: number
-  document_count: number
-  meetings: MeetingDocumentGroup[]
-}
+type MeetingDocument = PlaceMeetingDocuments['documents'][number]
 
 import { agendaOrMinutesSummary, formatDate } from './meetingDocumentsSummary'
 export { agendaOrMinutesSummary }
 
+/** How many meetings show without opening anything. */
+const NEWEST = 6
+
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
-function yearOf(docDate: string): string {
+function yearOf(docDate: string | null): string {
   // doc_date is "YYYY-MM-DD"; the year is the leading 4 chars.
-  const match = /^(\d{4})/.exec(docDate)
+  const match = /^(\d{4})/.exec(docDate ?? '')
   return match ? match[1] : 'Undated'
 }
 
 /** Human label for a document type ("agenda" -> "Agenda"). */
 function typeLabel(documentType: string): string {
   if (!documentType) return 'Document'
+  if (documentType === 'packet') return 'Agenda packet'
   return documentType.charAt(0).toUpperCase() + documentType.slice(1)
 }
 
@@ -71,37 +52,41 @@ function typeLabel(documentType: string): string {
  */
 function DocumentChip({
   document,
+  label,
   caption,
   backHref,
 }: {
   document: MeetingDocument
-  caption?: string
+  label: string
+  caption: string
   backHref?: string
 }) {
   const viewer = useDocumentViewer()
-  const label = typeLabel(document.document_type)
   const isAgenda = document.document_type.toLowerCase() === 'agenda'
   const Icon = isAgenda ? ClipboardDocumentListIcon : DocumentTextIcon
-  const base =
-    'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors'
-  const style = isAgenda
-    ? 'border-[#1d6b5f]/30 text-[#1d6b5f] hover:bg-[#1d6b5f]/5'
-    : 'border-amber-300 text-amber-700 hover:bg-amber-50'
+  const style =
+    'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#0f766e] bg-teal-50 px-4 text-sm font-semibold text-[#115e59] no-underline transition-colors hover:bg-teal-100'
+  const opened = () =>
+    withSpan('meeting_documents.open_document', () => {}, {
+      'document.type': document.document_type,
+      'document.source': document.source ?? '',
+    })
 
   if (viewer) {
     return (
       <button
         type="button"
-        onClick={() => {
-          withSpan('meeting_documents.open_document', () => {}, {
-            'document.type': document.document_type,
-            'document.source': document.source,
-          })
-          viewer.openDocument({ url: document.document_url, label, caption, backHref })
+        aria-label={`${label}, ${caption}`}
+        onClick={(e) => {
+          opened()
+          viewer.openDocument(
+            { url: document.document_url, label: typeLabel(document.document_type), caption, backHref },
+            e.currentTarget,
+          )
         }}
-        className={`${base} ${style}`}
+        className={style}
       >
-        <Icon className="h-4 w-4" />
+        <Icon aria-hidden="true" className="h-4 w-4" />
         {label}
       </button>
     )
@@ -112,15 +97,11 @@ function DocumentChip({
       href={document.document_url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() =>
-        withSpan('meeting_documents.open_document', () => {}, {
-          'document.type': document.document_type,
-          'document.source': document.source,
-        })
-      }
-      className={`${base} ${style}`}
+      aria-label={`${label}, ${caption}`}
+      onClick={opened}
+      className={style}
     >
-      <Icon className="h-4 w-4" />
+      <Icon aria-hidden="true" className="h-4 w-4" />
       {label}
     </a>
   )
@@ -130,27 +111,34 @@ function MeetingRow({
   group,
   jurisdictionId,
 }: {
-  group: MeetingDocumentGroup
+  group: PlaceMeetingDocuments
   jurisdictionId: string
 }) {
-  const caption = `${group.body_name ?? 'Meeting'} • ${formatDate(group.doc_date)}`
+  const board = group.body_name?.trim() || null
+  const day = group.doc_date ? formatDate(group.doc_date) : 'Date not known'
+  const caption = board ? `${board} • ${day}` : day
   // Only meetings matched to an AI summary have a detail page to link back to.
   const backHref = group.event_meeting_id
     ? `/meetings/${encodeURIComponent(group.event_meeting_id)}`
     : undefined
+  // Two agendas of one meeting are numbered, so the buttons can be told apart.
+  const named = group.documents.map((doc) => {
+    const same = group.documents.filter((other) => other.document_type === doc.document_type)
+    return same.length > 1 ? `${typeLabel(doc.document_type)} ${same.indexOf(doc) + 1}` : typeLabel(doc.document_type)
+  })
   return (
-    <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-b border-stone-100 px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between" data-testid="document-row">
       <div className="min-w-0">
-        <p className="font-medium text-gray-900">
-          {group.body_name || 'Meeting'}
-        </p>
-        <p className="text-sm text-gray-500">{formatDate(group.doc_date)}</p>
+        {/* A board we don't know is said to be unknown; the date then leads the row. */}
+        <p className="m-0 break-words font-semibold text-stone-900">{board ?? day}</p>
+        <p className="m-0 text-sm text-stone-600">{board ? day : 'Board not named'}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {group.documents.map((doc, idx) => (
           <DocumentChip
             key={`${doc.document_type}-${idx}`}
             document={doc}
+            label={named[idx]}
             caption={caption}
             backHref={backHref}
           />
@@ -159,9 +147,9 @@ function MeetingRow({
         {group.event_meeting_id && (
           <Link
             to={`/jurisdiction/${encodeURIComponent(jurisdictionId)}/meetings/${encodeURIComponent(group.event_meeting_id)}/compare`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#1d6b5f] bg-[#1d6b5f]/5 px-3 py-1.5 text-sm font-medium text-[#1d6b5f] transition-colors hover:bg-[#1d6b5f]/10"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 text-sm font-semibold text-[#0f766e] no-underline transition-colors hover:bg-teal-50"
           >
-            <ArrowsRightLeftIcon className="h-4 w-4" />
+            <ArrowsRightLeftIcon aria-hidden="true" className="h-4 w-4" />
             Compare with summary
           </Link>
         )}
@@ -174,18 +162,18 @@ function MeetingRow({
  * One line per year, opened by the reader (#4204). A city can have a thousand of these; drawn in full they ran to more than a
  * hundred screens and pushed everything after them out of reach.
  */
-export function DocumentYears({ years, jurisdictionId }: { years: { year: string; meetings: MeetingDocumentGroup[] }[]; jurisdictionId: string }) {
+export function DocumentYears({ years, jurisdictionId }: { years: { year: string; meetings: PlaceMeetingDocuments[] }[]; jurisdictionId: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white" data-testid="document-years">
+    <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white" data-testid="document-years">
       {years.map(({ year, meetings }) => (
-        <details key={year} className="border-b border-gray-200 last:border-b-0">
-          <summary className="cursor-pointer px-4 py-3 text-lg font-bold text-gray-900 hover:bg-gray-50">
+        <details key={year} className="border-b border-stone-200 last:border-b-0">
+          <summary className="cursor-pointer px-4 py-3 text-lg font-bold text-stone-900 hover:bg-stone-50">
             {year}{' '}
-            <span className="text-sm font-normal text-gray-600">
+            <span className="text-sm font-normal text-stone-600">
               {meetings.length.toLocaleString()} meeting{meetings.length === 1 ? '' : 's'}
             </span>
           </summary>
-          <div className="border-t border-gray-100">
+          <div className="border-t border-stone-100">
             {meetings.map((group, idx) => (
               <MeetingRow key={`${group.doc_date}-${group.body_name ?? idx}`} group={group} jurisdictionId={jurisdictionId} />
             ))}
@@ -196,84 +184,90 @@ export function DocumentYears({ years, jurisdictionId }: { years: { year: string
   )
 }
 
-/** A place's agendas and minutes by year: the last part of its Meetings page (#4204). */
-export default function MeetingDocumentsByYear({ jurisdictionId }: { jurisdictionId: string }) {
-  const { data, isLoading, isError } = useQuery<MeetingDocumentsResponse>({
+/** Meetings by year. The API already sorts newest first, and that order is kept. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function groupByYear(meetings: PlaceMeetingDocuments[]): { year: string; meetings: PlaceMeetingDocuments[] }[] {
+  const years: { year: string; meetings: PlaceMeetingDocuments[] }[] = []
+  for (const meeting of meetings) {
+    const year = yearOf(meeting.doc_date)
+    let bucket = years.find((y) => y.year === year)
+    if (!bucket) {
+      bucket = { year, meetings: [] }
+      years.push(bucket)
+    }
+    bucket.meetings.push(meeting)
+  }
+  return years
+}
+
+function LoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+      <p className="m-0 text-stone-700">We couldn’t load the agendas and minutes.</p>
+      <button type="button" onClick={onRetry} className="min-h-[44px] rounded-full border border-stone-300 px-4 text-sm font-semibold text-[#0f766e] hover:bg-teal-50">
+        Try again
+      </button>
+    </div>
+  )
+}
+
+/** Every meeting with a file, by year. Nothing is asked of the API until the reader opens it. */
+function AllByYear({ jurisdictionId }: { jurisdictionId: string }) {
+  const [opened, setOpened] = useState(false)
+  const { data, isError, refetch } = useQuery({
     queryKey: ['meeting-documents', jurisdictionId],
-    queryFn: async () => {
-      return withSpan(
-        'meeting_documents.load',
-        async () => {
-          const response = await api.get<MeetingDocumentsResponse>(
-            `/jurisdiction/${encodeURIComponent(jurisdictionId)}/meeting-documents`,
-          )
-          return response.data
-        },
-        { 'jurisdiction.id': jurisdictionId },
-      )
-    },
+    queryFn: () => fetchPlaceMeetingDocuments(jurisdictionId),
+    enabled: opened,
+  })
+  const years = useMemo(() => groupByYear(data?.meetings ?? []), [data])
+  return (
+    <details className="mt-3" data-testid="all-documents" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
+      <summary className="cursor-pointer py-2.5 font-semibold text-[#0f766e]">All agendas and minutes, by year</summary>
+      {data ? (
+        <DocumentYears years={years} jurisdictionId={jurisdictionId} />
+      ) : isError ? (
+        <LoadError onRetry={() => void refetch()} />
+      ) : (
+        opened && <PanelSkeleton what="all the agendas and minutes" minHeight={160} />
+      )}
+    </details>
+  )
+}
+
+/** A place's agendas and minutes on its Meetings page: the newest first, then all of them by year (#4204, #5714). */
+export default function TownDocuments({ jurisdictionId }: { jurisdictionId: string }) {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['meeting-documents', jurisdictionId, 'newest', NEWEST],
+    queryFn: () => fetchPlaceMeetingDocuments(jurisdictionId, NEWEST),
     enabled: Boolean(jurisdictionId),
   })
+  const newest = data?.meetings.slice(0, NEWEST) ?? []
+  // With `limit` the counts are still those of the whole place.
+  const more = (data?.meeting_count ?? 0) > newest.length
 
-  // Group meetings by year (API already sorts newest-first). Preserve that order
-  // both for the year headings and the meetings within each year.
-  const grouped = useMemo(() => {
-    const years: { year: string; meetings: MeetingDocumentGroup[] }[] = []
-    const index = new Map<string, MeetingDocumentGroup[]>()
-    for (const meeting of data?.meetings ?? []) {
-      const year = yearOf(meeting.doc_date)
-      let bucket = index.get(year)
-      if (!bucket) {
-        bucket = []
-        index.set(year, bucket)
-        years.push({ year, meetings: bucket })
-      }
-      bucket.push(meeting)
-    }
-    return years
-  }, [data])
-
-  // Provider mounted here so the inline document viewer popout is available to the chips (same pattern as DecisionDetail).
   return (
     <DocumentViewerProvider>
-      <section aria-labelledby="documents-heading" className="mt-10">
+      <section id="documents" aria-labelledby="documents-heading" className="mt-10 scroll-mt-20" data-testid="town-documents">
         <h2 id="documents-heading" className="text-2xl font-bold text-gray-900">
           Agendas and minutes
         </h2>
+        {/* meeting_count counts only meetings with a file, not recordings, so the line counts files (#3558). */}
         {data && data.document_count > 0 && (
-          <p className="mb-4 mt-1 text-sm font-medium text-gray-500">
-            {/* meeting_count counts only meetings with scraped documents, not recordings. Use document_count with honest
-                wording so residents with recordings don't see "0 meetings" (#3558). */}
-            {agendaOrMinutesSummary(data.document_count)}
-          </p>
+          <p className="mt-1 text-sm font-medium text-gray-500">{agendaOrMinutesSummary(data.document_count)}</p>
         )}
-
-      {/* Loading */}
-      {isLoading && <PanelSkeleton what="the meeting documents" minHeight={160} />}
-
-      {/* Error */}
-      {isError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-red-600">
-            Couldn’t load meeting documents. Please try again.
-          </p>
-        </div>
-      )}
-
-      {/* Empty */}
-      {!isLoading && !isError && (data?.meetings?.length ?? 0) === 0 && (
-        <div className="rounded-lg border border-gray-200 bg-white p-12 text-center">
-          <DocumentTextIcon className="mx-auto mb-4 h-12 w-12 text-gray-300" />
-          <p className="text-gray-600">
-            No agendas or minutes on file for this place yet.
-          </p>
-        </div>
-      )}
-
-      {/* Grouped results */}
-      {!isLoading && !isError && grouped.length > 0 && (
-        <DocumentYears years={grouped} jurisdictionId={jurisdictionId} />
-      )}
+        {isLoading && <PanelSkeleton what="the agendas and minutes" minHeight={420} />}
+        {!data && isError && <LoadError onRetry={() => void refetch()} />}
+        {data && newest.length === 0 && (
+          <p className="mt-2 text-gray-600">No agendas or minutes on file for this place yet.</p>
+        )}
+        {newest.length > 0 && (
+          <div className="mt-3 overflow-hidden rounded-2xl border border-stone-200 bg-white" data-testid="newest-documents">
+            {newest.map((group, idx) => (
+              <MeetingRow key={`${group.doc_date}-${group.body_name ?? idx}`} group={group} jurisdictionId={jurisdictionId} />
+            ))}
+          </div>
+        )}
+        {more && <AllByYear jurisdictionId={jurisdictionId} />}
       </section>
     </DocumentViewerProvider>
   )

@@ -1,14 +1,16 @@
 ---
 sidebar_position: 48
 title: Internet Archive Community Media (meetings and audio)
-description: What archive.org's Community Media collection holds, what we read from it and what we leave alone, how we identify ourselves and pace requests, how items are matched to places, the numbers measured on 19 December 2026, and the sum the owner sees before any MP3 download or transcription (#4740).
+description: What archive.org's Community Media collection holds, how we fetch its free transcripts every night, how we identify ourselves and pace requests, how items are matched to places, and the sum the owner sees before any MP3 download or transcription (#4740, #5699).
 ---
 
 # Internet Archive Community Media
 
 Issue: [#4740](https://github.com/getcommunityone/open-navigator/issues/4740). Related:
 [#4687](https://github.com/getcommunityone/open-navigator/issues/4687) (Discover worker) and
-[#3483](https://github.com/getcommunityone/open-navigator/issues/3483) (YouTube sign-in cookies). The citation is in
+[#3483](https://github.com/getcommunityone/open-navigator/issues/3483) (YouTube sign-in cookies),
+[#5699](https://github.com/getcommunityone/open-navigator/issues/5699) (the transcripts) and
+[#5700](https://github.com/getcommunityone/open-navigator/issues/5700) (showing them on the site). The citation is in
 [CITATIONS.md, Internet Archive](https://github.com/getcommunityone/open-navigator/blob/main/CITATIONS.md#internet-archive-archiveorg).
 
 ## What the collection is
@@ -20,7 +22,44 @@ it. On 19 December 2026 it held 3,406,416 items (archive.org search API, count q
 
 Each item has an `identifier`, a `title`, a `date`, a `creator` (usually the station or the government, for example
 "City of Shreveport"), subject tags (state, city, channel type) and its files: the video, an MP3 of the soundtrack and
-a still every minute. Items carry no transcript file. None of the 20 items we read in full had a `licenseurl`.
+a still every minute. None of the 20 items we read in full had a `licenseurl`.
+
+**Most meetings come with a transcript.** An earlier version of this page said items carry no transcript file. That was wrong.
+On 30 December 2026, 106,178 of the items with a council, board, commission, committee or hearing title listed a caption
+file (`SubRip` or `Web Video Text Tracks`), with the time of every line.
+
+## The transcripts
+
+Fetching them is free: no YouTube request and no AI model. We had 2,282 of them on 30 December 2026.
+
+| List | Meetings | What it is |
+|---|---|---|
+| First | 30,067 | up to 5 of the newest for each place, places we hold nothing for first |
+| Second | 55,644 | the rest of the meetings with a known town, one per place at a time, newest first |
+| Third | 19,517 | school meetings, and meetings whose town we can't tell yet |
+
+**The sum:** about 105,000 meetings at 1,250 an hour is about 84 hours, or 3.5 days, for all three lists. The first list alone is one
+day. The order means a run that stops early has done the ones that matter. The compressed files take about 14 GB, and a run stops when
+the disk has less than 20 GB left.
+
+**How it runs**
+
+- `python -m ingestion.internet_archive.captions --out data/cache/ia_captions --limit 500` fetches the next ones, best
+  first. It skips a meeting whose YouTube transcript we hold, and one it already asked for.
+- Most meetings take one request: 95 in 100 items name their caption file after themselves, so we ask for that file first and read the
+  item's file list only when it isn't there. archive.org can answer "200" with an empty body for a file that doesn't exist; that counts
+  as not there.
+- `python -m ingestion.internet_archive.captions load data/cache/ia_captions` puts them in
+  `bronze.bronze_internet_archive_transcript`: the whole text, and `segments`, a list of `{text, start, duration}`. A transcript we
+  hold is never replaced by an empty answer.
+- **Every night at 2:00 a.m. Central**, after the backup, `python -m hosting.archive_meetings_nightly` lists what was added to
+  archive.org since the last run, gives each meeting its town, and fetches and loads the transcripts. A 403 or a second 429 stops
+  it, and a failure sends one phone alert. Turn it off with `systemctl --user disable --now archive-meetings-nightly.timer`.
+- **One download at a time.** While another run is fetching (`data/cache/ia_captions/.fetch.lock`), a second one asks archive.org for
+  nothing. The nightly run then still lists the new meetings and loads what the other run has fetched.
+
+**Spanish files.** About 5 in 100 meetings have only a `.es.vtt` file. In the ones we opened, the meeting was held in English and the file is
+an automatic Spanish version. They are loaded with `language = 'es'`, and English topic words won't match them.
 
 ## What we use and what we don't
 
@@ -64,7 +103,32 @@ How every read behaves (AGENTS.md "Scraping"):
   an `IncompleteRead`); each retry succeeded.
 - No login, and nothing behind one.
 
-## How items match jurisdictions
+## How a meeting gets its town
+
+`int_internet_archive__meeting_place` (#5699) gives one row per item that gets a government. No row means we can't tell, and
+the meeting stays unplaced: a meeting under the wrong town is worse than a missing one. In this order:
+
+| `match_method` | Why we believe it | Placed | With a transcript |
+|---|---|---|---|
+| `title` | The title names one government of the state: "Mariemont Village Council 7/28/25" | 48,953 | 32,513 |
+| `source_channel` | The uploader has 3 or more recordings we already hold from YouTube, all of one government | 37,686 | 28,575 |
+| `own_channel` | Tagged "Government Access TV", with one town among its tags | 28,736 | 20,493 |
+| `station_town` | A station that films one town, and a title of ordinary words: "Planning Board 01.27.25" | 6,686 | 4,768 |
+
+How we checked it, on 30 December 2026:
+
+- **The channel rule** was tried on 7,908 recordings whose town we knew and had set aside: 99.2% were right.
+- **The transcripts themselves:** in 2,656 transcripts, 81% say the town's name out loud. In the others we looked at every one that names
+  another town of the state three times or more (31). One was filed wrong, and the rule that let it through was fixed.
+- **Against our own YouTube record** the two disagree on about 1 in 13. We read the 40 largest groups of disagreement: in nearly all of
+  them our own record had the wrong place, often a town of the same name in another state (Canby, Larkspur, Lakeville, River Falls).
+
+A station that films several towns is never given to one of them by its tags. School channels, candidate events, ceremonies and state
+legislatures are left out, and so are Open Publica's own uploads, which reach us from Open Publica.
+
+## The older match, still used by the site
+
+This is what `meeting_internet_archive` serves until #5700 moves it to the model described here.
 
 `int_internet_archive_meeting` gives one row per `identifier`, with a nullable `jurisdiction_id` and a `match_method`:
 
@@ -94,6 +158,7 @@ From archive.org's scrape API (identified as `open-navigator`, one request at a 
 | ...of those, no YouTube id (archive.org only, each with an MP3) | about 227,000 |
 
 The full pull took 60 pages of 10,000 items at about 14 seconds a page.
+The local table holds fewer than that: see [the 30 December counts](#agendas-and-minutes-measured-30-december-2026).
 
 Earlier the same day, a sample of the newest "city council" items held 261 YouTube ids: 65 (25%) were in
 `public.meeting_video_jurisdiction` and 23 (9%) had a transcript with us. The sample is the newest uploads, so part of
@@ -112,6 +177,156 @@ Discover looks for a YouTube channel for each place that has none. Matching the 
 channels that carry YouTube ids to Discover's queue by `creator` (unique match only) found **127 of the 85,798 places**
 in the queue (119 cities, 8 townships; no counties, school districts or special districts). So archive.org does not
 shorten Discover's website reads by much. Its value is the meetings themselves and their audio.
+
+## Agendas and minutes, measured 30 December 2026
+
+Issue: [#5717](https://github.com/getcommunityone/open-navigator/issues/5717). Agendas and minutes can be found through
+archive.org in three places: the descriptions of Community Media videos, the Wayback Machine's copies of government
+websites, and documents uploaded to archive.org. Nothing was written to the database for these counts.
+
+### Descriptions
+
+The catalog now asks for each item's `description` and stores it in
+`bronze.bronze_internet_archive_item.description`. A later read with no description keeps the held one. To give the
+items we already hold their descriptions, without reading the whole collection again:
+
+```bash
+python -m ingestion.internet_archive.catalog --fill-descriptions --since 2025-01-01 --limit 0 --apply
+```
+
+Without `--apply` it writes nothing. It searches for `description:(agenda OR minutes)`, updates only rows we hold and
+adds none. The command has not been run with `--apply` yet.
+
+| Measure | Count |
+|---|---|
+| Items dated 2025 or later whose description mentions an agenda or minutes | 82,881 |
+| ...already in our table | 71,795 |
+| ...with `http` in the description | 31,634 |
+| ...with at least one link that opens one meeting | 10,400 |
+| ...with at least one link we can call an agenda, minutes or packet | 10,152 |
+| ...of those, agenda / packet / minutes | 9,347 / 827 / 42 |
+| Different addresses | 11,301 |
+| Addresses that appear on more than one item | 904 |
+
+**The pace,** timed with nothing written: the fill command read all 82,881 items in 9 pages of 10,000, in 1,407 seconds
+(23 minutes), with one request timing out and succeeding on the retry. A first read of the same search took 852 seconds
+(14 minutes).
+
+The link counts are read without knowing which government posted each video, so a CivicPlus link on a `.org` or `.com`
+site isn't counted: 754 links in 743 items. Passing the government's website counts one only when the website we hold
+is on the link's own domain.
+
+**Few are matched to a place so far.** Of the 10,152 items with such a link, **198** are in
+`public.meeting_internet_archive`, the government meetings we have matched to a place. They cover 27 places and 162
+place and date pairs. We already hold a document for 34 of those pairs, so 128 could gain one. The matches were built
+from the incomplete catalog below. Nine more matched items have only a CivicPlus `.org` link (Coralville and Laramie,
+where the website we hold is `.gov`).
+
+**The search API can answer the wrong question.** On 30 December, the scrape API
+(`/services/search/v1/scrape`) gave small pages (100 and 137 items) the answer to an earlier query that had the same
+`fields` and `count`, even for a search word that matches nothing. Pages of 1,009 items and more answered their own
+query in every try. So `--fill-descriptions` stops (exit 5) on a page where fewer than 9 in 10 descriptions mention
+agenda or minutes. The ordinary catalog read has no such check.
+
+**The catalog is not complete.** The table holds 470,003 items. The log of the 20 December run ends at 470,000 items on
+a dropped connection, and archive.org now lists 611,547 for the same query (10,000 read and 601,547 left). A full read
+adds the missing items and gives every item its description:
+
+```bash
+python -m ingestion.internet_archive.catalog --since 2025-01-01 --limit 0 --fresh --apply
+```
+
+One page of that read took 91 seconds (10,000 items, 7,879 with a description), so 62 pages would take about 95
+minutes. That is one page, not the whole run. `--fresh` matters: without it the read carries on from a saved position
+130,000 items in, and the items before it get no description.
+
+### Which links count
+
+`ingestion.internet_archive.meeting_links` reads a description and returns only links that open one meeting's agenda,
+minutes or packet:
+
+- on the meeting platforms CivicClerk, Legistar, Granicus, IQM2, BoardDocs, PrimeGov, CivicWeb, eScribe, NovusAGENDA,
+  Municode Meetings, Swagit, BoardBook and eBoard, on a government host (`.gov`, `.mil`, a state's `.us`) or on the
+  government's own website. A CivicPlus `AgendaCenter/ViewFile` address on any other host is left out, because anyone
+  can write one;
+- never on a shortener, a file-sharing site or a social network;
+- never a front page, a list, a calendar or a video player, and never a link the words call the next or an earlier
+  meeting's;
+- never a file whose name says it is a form, a schedule, the latest one or a year's worth, and never a file whose only
+  number is a year.
+
+The type comes from the address, else from the words beside the link: before it, or a label after it on the same line.
+A folder such as `/agendas/` types a file only when the file is named by nothing but its date or number. When nothing
+says, the type is empty: 252 of the links are like that. An address that appears for meetings on different dates is a standing link, and whoever matches
+links to meetings has to drop it.
+
+`legistar1.com`, which Legistar also uses for files, is not on the list of platforms yet.
+
+### Wayback Machine
+
+`python -m ingestion.internet_archive.government_documents` asks, for each government website, which addresses
+captured from 2025 on say agenda or minutes. It runs in GitHub Actions (`ia-government-documents.yml`) because this
+machine can't reach web.archive.org. One request at a time, at least 2.5 seconds apart. A 403, a second 429 or three
+refused connections in a row stop the run and keep what it read.
+
+A website recorded as a folder (`in.gov/towns/argos/`) is asked about that folder only, never the whole domain. That
+can miss files elsewhere on a government's own domain; put the bare host in the list when the domain is theirs. A
+shared domain with no folder (`in.gov`, `mass.gov`, `townweb.com`) is left out and logged, as is a site that takes in
+another place's.
+
+1,366 places have a 2026 recording, no agenda or minutes with us and a website on record. A sample of 40 of them, each
+with a website no other place shares, is in
+`packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv`. A capture from 2025 on can be an
+older document, so the summary counts addresses that name 2025 or later separately.
+
+**The sample, 30 December 2026** (GitHub Actions run 52824964007):
+
+| Measure | Places, of 40 |
+|---|---|
+| Answered | 39 (one timed out) |
+| With a page or file whose address says agenda or minutes | 23 |
+| With a PDF or Word file | 10 |
+| With a file for one meeting | 9 |
+| With an address that names 2025 or later | 10 |
+
+The 10 places have 2,050 PDF or Word files, from 1 to 498 each. Two places reached the limit of 500 addresses, so they have
+more. Many files are from earlier years: only some will match a recording. The first try, an hour before, got no answer from
+6 of 7 places (503, 504 and timeouts) and stopped itself after 5 minutes.
+
+**The sum for all 1,366 places:** 34 seconds a place is about 13 hours, one request at a time. A GitHub Actions job ends after
+6 hours, so it needs three runs, best places first. If the sample holds, about 340 places would gain files (with 40 places, the
+true share could be anywhere from about 14 to 40 in 100). Nothing beyond the sample has been run.
+
+### Documents uploaded to archive.org
+
+723 documents (`mediatype:texts`) have agenda or minutes in the title and a date of 2025 or later. We sorted them by
+hand-written rules on the creator and title. The creator is typed by whoever uploaded the item, so it names a
+government but does not show that the government uploaded it.
+
+| Kind | Documents |
+|---|---|
+| One meeting of a town, city, county or school district | 451 |
+| Many years of one government's minutes in one file | 3 |
+| A government's, but the title doesn't say which state | 1 |
+| US public bodies we don't list (transit, utility, library, state, university) | 82 |
+| About a government, but not an agenda or minutes | 1 |
+| Not a US government meeting document | 185 |
+
+The 451 cover 14 places and 331 place and date pairs:
+
+| Place | Documents | Dates | Dates we hold a document for |
+|---|---|---|---|
+| Arlington, Massachusetts | 313 | 203 | 0 |
+| Freestone County, Texas | 70 | 69 | 0 |
+| San Angelo, Texas | 23 | 15 | 13 |
+| Southaven, Mississippi | 16 | 16 | 0 |
+| Arnold, Missouri | 14 | 14 | 0 |
+| Nine others (1 to 4 documents each) | 15 | 14 | 1 |
+
+So 317 of the 331 pairs have no agenda or minutes with us. For 7 of them, all in Arlington, we hold a transcript of a
+meeting on that date. The match is by place and date only, not by board. The three files of many years (Appomattox,
+Virginia; Benton High School District 103, Illinois; Nottoway County, Virginia) are for places where we hold no
+documents. Nothing was loaded.
 
 ## Before any MP3 download or transcription
 
