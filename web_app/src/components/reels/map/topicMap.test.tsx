@@ -74,7 +74,7 @@ it('with no address to show, draws the town and says that is all it is, and stil
 })
 
 it('frames the street map with a title and a key, and lists an address it can’t place apart', () => {
-  const placed = { ...data, moments: [m('a', 10, { place: { label: '1 Test St', latitude: 33.2, longitude: -87.5 } }), m('b', 75, { place: { label: '9 Far Rd' } })] }
+  const placed = { ...data, moments: [m('a', 10, { place: { label: '1 Test St', latitude: 33.2, longitude: -87.5, location_is_approximate: false } }), m('b', 75, { place: { label: '9 Far Rd', location_is_approximate: false } })] }
   const html = wrap(<PlacesTab data={placed} town="Testville" {...row} />)
   expect(html).toContain('One place in Testville came up in these clips')
   expect(html).toContain('A place named in a clip, numbered as in the list')

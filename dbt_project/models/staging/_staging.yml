@@ -2843,6 +2843,12 @@ sources:
           - name: created_at
             description: "When analysis was performed"
 
+      - name: place_home_tract
+        description: "Census block group and tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
+      - name: place_home_id
+        description: >
+          The random home_id of each private home (#5560). One row per (place_scope, place_id): the city and state, and the
+          place id read from the meeting. Made by the event_place_home build, which only adds rows. Never served.
       - name: place_geocode_cache
         description: |
           Geocode cache for AI-extracted places (filled asynchronously by the
@@ -5823,6 +5829,22 @@ models:
         description: "Always null."
       - name: zip5
         description: "Always null."
+
+  - name: stg_places__home_address
+    description: "event_place rows with a numbered street address; is_home marks private homes (#5560). Holds addresses: never served."
+    columns:
+      - name: event_place_id
+        data_tests:
+          - unique
+          - not_null
+      - name: is_home
+        description: >
+          True when the address may be a private home, false when a business or public place is named. Empty when the text
+          starts with a number and may be no address: nobody has checked it, so the public views leave it out.
+      - name: is_called_home
+        description: "True when the record itself says home, house, residence and so on. Only then does the site write 'a home'."
+        data_tests:
+          - not_null
 
   - name: stg_places__address
     description: >

@@ -20,7 +20,8 @@ models:
       Anchored on event_decision (the multimodal pipeline) because
       event_policy_decision (the TEXT pipeline) has no place_refs and is in a
       disjoint id-space. Orphan refs (a referenced place_id with no event_place row
-      in its analysis, ~2.6%) are dropped pending a place-backfill pass.
+      in its analysis, ~2.6%) are dropped pending a place-backfill pass. The public view shows a
+      private home's place_id as its random id (#5560).
     config:
       materialized: table
       on_schema_change: fail

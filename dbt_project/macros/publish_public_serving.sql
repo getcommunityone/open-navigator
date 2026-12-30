@@ -292,6 +292,7 @@
     'data_center_decision':                "_s.state_code in {{states}}",
     'data_center_hearing_verified':        "_s.state_code in {{states}}",
     'decision_place_label':                "_s.state_code in {{states}}",
+    'event_decision_home':                 "_s.state_code in {{states}}",
     'decision_nearby_data_center_site':    "_s.state_code in {{states}}",
     'decision_company_mention':
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
@@ -413,7 +414,7 @@
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
     'data_center_hearing_verified',
-    'decision_place_label', 'decision_company_mention', 'decision_nearby_data_center_site',
+    'decision_place_label', 'event_decision_home', 'decision_company_mention', 'decision_nearby_data_center_site',
     'recent_transcribed_meeting',
     'place_transcribed_meeting', 'place_platform_meeting',
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
@@ -473,13 +474,16 @@
 {#- Per-relation column projections. Anything not listed here is published as a
     full SELECT * pass-through. Use this to drop/redact PII before it reaches the
     public API. Applies to BOTH modes (view body / table body). -#}
+{#- Private homes (#5560): event_place_geocoded, event_decision, event_decision_place, event_decision_home,
+    decision_place_label and item_interestingness show a home by its Census tract, never its address or its own point.
+    The bodies are in macros/served_home_area.sql. gold.event_place_home holds the addresses as slugs: never serve it. -#}
 {#- Neon size trims (#493):
     * event_place_geocoded: only rows with coordinates. The decisions map and
       alerts read only latitude is not null; the ~84k ungeocoded mentions were
       31.6 MB of Neon's 512 MB.
     * event_decision: without the four diagram_* columns (13.1 MB on Neon), which
       no API route or page reads. An explicit list, so a new gold column must be
-      added here to be served.
+      added to served_event_decision to be served.
     * rpt_bill_map_aggregate, jurisdiction_finance_category (#557): only the columns
       trending.py and local_finance.py read; the id, code, rank, sample-title and
       load-time columns were never read (about 30 + 15 MB on Neon).
@@ -534,15 +538,12 @@
         'jurisdiction_id, office, state_code, state, party, district, '
         'null::text as email, email_sha256, null::text as phone, photo_url, '
         'biography, website_url, is_current from gold.person_government',
-    'event_place_geocoded':
-        'select * from gold.event_place_geocoded where latitude is not null',
-    'event_decision':
-        'select event_decision_id, extraction_key, analysis_id, legacy_event_id, '
-        'c1_event_id, state_code, state, jurisdiction_name, jurisdiction_type, city, '
-        'decision_id, subject_id, primary_place_id, place_refs, legislation_refs, '
-        'financial_item_refs, headline, decision_statement, primary_theme, outcome, '
-        'vote_tally, human_element, competing_views, smart_brevity, source_ai_model, '
-        'extracted_at, search_tsv from gold.event_decision',
+    'event_place_geocoded': served_event_place_geocoded(),
+    'event_decision': served_event_decision(),
+    'event_decision_place': served_event_decision_place(),
+    'event_decision_home': served_event_decision_home(),
+    'decision_place_label': served_decision_place_label(),
+    'item_interestingness': served_item_interestingness(),
     'rpt_bill_map_aggregate':
         'select jurisdiction_id, state_code, subject, bill_count, recent_bill_count '
         'from gold.rpt_bill_map_aggregate',
@@ -771,6 +772,9 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
         'create index if not exists event_documents_event_id_idx on public.event_documents (event_id)',
         'create index if not exists event_documents_state_code_idx on public.event_documents (state_code)',
         "create index if not exists event_documents_content_fts_idx on public.event_documents using gin (to_tsvector('english', content))"
+    ],
+    'event_decision_home': [
+        'create unique index if not exists event_decision_home_pkey on public.event_decision_home (event_decision_id)'
     ],
     'event_decision': [
         'create index if not exists event_decision_state_code_idx on public.event_decision (state_code)',

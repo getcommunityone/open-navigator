@@ -21,6 +21,7 @@ TABLES = {
     "event_decision": ["event_decision_id", "extracted_at"],
     "event_decision_place": ["event_decision_place_id"],
     "event_place_geocoded": ["event_place_id"],  # /api/decision/map
+    "event_decision_home": ["event_decision_id"],  # the area said in place of a home's address (#5560)
     "event_financial_item": ["event_financial_item_id", "extracted_at"],
     "event_bill": ["event_bill_id", "extracted_at"],
     "event_topic": ["event_topic_id", "extracted_at"],

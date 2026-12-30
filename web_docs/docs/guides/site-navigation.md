@@ -255,7 +255,10 @@ going on near my home?". Each town's front page links to it. The reader presses 
 - **Coming back,** the page opens on "Your neighborhood" with no location shared. Distances are from the middle of the area
   (`public.census_block_group`), within a mile, or further for an area that covers more ground (10 miles at most).
   "Stop following" clears the saved area at once.
-- **A decision's headline is masked** as on its own page: private names shortened, street addresses shown as `[address]`.
+- **A decision's headline is masked** as on its own page: private names are shortened, and a home's address is said as its Census
+  tract, "a home in Census tract 125.02" ([#5560](../development/meeting-mentions.md#home-addresses-from-earlier-extractions-5560)).
+- **A decision about a private home** is measured from a point inside its Census tract, never from the home. It says "Approximate
+  location" and gives no distance. Its block group is never given.
 - **It never asks for a street address (owner, #4340), and the location is used once.** It travels in the request body, and is in no URL, log, trace, analytics event or storage.
   `tests/test_api_near_home_4216.py` and `NearHomePage.test.tsx` check this.
 

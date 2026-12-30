@@ -2,7 +2,8 @@
 
 The API (``api.privacy_redaction``), the weekly email and the alerts (``core_lib.notify``) share these functions, so a
 decision's title says the same thing on its page, in the weekly edition and in a reader's inbox: a private name is
-"First L.", a home address "(address removed)", and the place's own officials keep their names.
+"First L.", a home address "(address removed)", and the place's own officials keep their names. ``home_area`` then says that
+mark in words, as the last step before a reader sees it (#5560).
 
 ``Officials`` is an index of who keeps a name, built by ``build_official_index`` or read by ``load_officials``. Without one
 (``NO_OFFICIALS``) more names are shortened, never fewer.

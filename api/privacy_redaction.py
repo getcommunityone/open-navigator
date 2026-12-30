@@ -87,10 +87,14 @@ NAME_FIELDS: frozenset[str] = frozenset({"speaker_name", "possible_name"})
 # endpoints pass these too.
 SNIPPET_FIELDS: frozenset[str] = TEXT_FIELDS | {"description", "headline", "title", "summary"}
 
-# A decision's AI-written JSON blobs and parsed agenda/minutes: every string inside is redacted.
+# A decision's AI-written JSON blobs and parsed agenda/minutes: every string inside is redacted. The two labels are what the
+# decision timeline takes out of competing_views (#5560).
 DECISION_JSON_FIELDS: frozenset[str] = frozenset(
-    {"human_element", "competing_views", "smart_brevity", "meeting_record", "headline_decisions"}
-)
+    {
+        "human_element", "competing_views", "smart_brevity", "meeting_record", "headline_decisions",
+        "prevailing_label", "counter_labels",
+    }
+)  # fmt: skip
 
 # Local legislation (event_bill): the note on why it matters, and a number that is sometimes a street address (#5551).
 LEGISLATION_FIELDS: frozenset[str] = SNIPPET_FIELDS | {"relevance", "official_number"}

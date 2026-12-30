@@ -655,6 +655,11 @@ outputPorts:
   contractId: open-navigator-public-decision_place_label
   type: table
   description: 'One row per AI-extracted decision that gets a place label: a street-level address or named road from the decision''s own primary place that agrees with the decision''s own government (state, city/county) — see the model header for the exact rule.'
+- name: event_decision_home
+  version: 1.0.0
+  contractId: open-navigator-public-event_decision_home
+  type: table
+  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name.'
 - name: decision_company_mention
   version: 1.0.0
   contractId: open-navigator-public-decision_company_mention

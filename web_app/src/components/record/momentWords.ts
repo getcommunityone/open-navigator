@@ -1,5 +1,6 @@
 // The words spoken when a meeting takes a decision up (#5569), from the recording's timed transcript.
 import type { Cue } from '../../lib/transcriptMatch'
+import { HIDDEN_ADDRESS } from '../../utils/hiddenAddress'
 
 const MAX_WORDS = 45
 
@@ -9,7 +10,7 @@ const MAX_WORDS = 45
  * private person's own words about themselves, an address, a half-shortened name, or anything about a child or a student.
  */
 const HOLD_BACK: readonly RegExp[] = [
-  /\(address removed\)/i,
+  HIDDEN_ADDRESS,
   /\b(my name is|my name's|i live|i reside|we live|we reside|my (home|house|address))\b/i,
   /\b(students?|pupils?|child(ren)?|kids?|youths?|juveniles?|minors|teen(ager)?s?|scouts?|boys?|girls?|daughters?|sons?|grand(sons?|daughters?|child(ren)?)|(high|middle|elementary|junior|grade) school)\b/i,
   /\b\d{1,6}\s+(?:[a-z0-9.]+\s+){0,3}(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|circle|place|pl|terrace|trail|highway|parkway)\b/i,

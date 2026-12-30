@@ -14,7 +14,7 @@ import { track } from '../lib/analytics'
 import { formatDay } from '../lib/governingBodies'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH, type DevicePoint } from '../utils/devicePoint'
-import { directionsUrl, distanceLabel, nearGroups, censusLine, noneLine, phoneHref, unavailableLine, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
+import { directionsUrl, nearGroups, censusLine, noneLine, phoneHref, unavailableLine, whereLabel, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
 import { townPath } from '../utils/townPaths'
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome } | { kind: 'error'; message: string }
@@ -31,7 +31,7 @@ const linkStyle = 'inline-flex min-h-[44px] items-center font-semibold text-teal
 function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
   const call = phoneHref(item.phone)
   const directions = directionsUrl(item)
-  const where = [item.day && formatDay(item.day), distanceLabel(item.distance_miles, scope)].filter(Boolean).join(' · ')
+  const where = [item.day && formatDay(item.day), whereLabel(item, scope)].filter(Boolean).join(' · ')
   return (
     <li className="border-t border-gray-200 py-3">
       <h3 className="text-base font-semibold text-gray-900">

@@ -6,7 +6,7 @@ import { bubbleSize, byOfficial, byPlace, byState, byTheme, initials, moments, r
 const m = (id: string, over: Partial<Moment> = {}): Moment => ({
   event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
 })
-const at = (label: string, latitude: number | null = null, longitude: number | null = null) => ({ place: { label, latitude, longitude } })
+const at = (label: string, latitude: number | null = null, longitude: number | null = null) => ({ place: { label, latitude, longitude, location_is_approximate: false } })
 
 describe('the open tab', () => {
   it('is closed without ?map=, and opens on Map for a value it doesn’t know', () => {

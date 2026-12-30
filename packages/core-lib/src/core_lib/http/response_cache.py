@@ -12,7 +12,8 @@ What is cached, and only this:
   auth, addresses, geocode, chat, contact, batch jobs or admin, so a looked-up address is never stored), and matches no
   exclude regex (#3540: an exclude carves a route that must never be cached out of a prefix, such as live vote counts);
 - with no `Authorization` header (a signed-in request always goes through);
-- answered 200, `application/json`, with no `Set-Cookie`, and a body no larger than the per-entry cap.
+- answered 200, `application/json`, with no `Set-Cookie` and no `Cache-Control: no-store`, and a body no larger than the
+  per-entry cap.
 
 The key is the path plus the query string with its parameters sorted. Concurrent misses on one key make a single
 upstream call; the others wait for it and are served its answer. Memory is bounded by total bytes, least recently used
@@ -660,6 +661,7 @@ class ResponseCacheMiddleware:
                     and ctype.startswith(b"application/json")
                     and _header(headers, b"set-cookie") is None
                     and _header(headers, b"content-encoding") is None
+                    and b"no-store" not in (_header(headers, b"cache-control") or b"").lower()
                 )
                 if keep:
                     if _header(headers, b"cache-control") is None:

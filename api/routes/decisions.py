@@ -27,6 +27,7 @@ from api.meeting_type import (
     meeting_type_by_video_sql,
     meeting_type_label,
 )
+from api.home_places import fetch_places
 from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
 from api.record_place import record_place
@@ -265,7 +266,12 @@ class DecisionMapPin(BaseModel):
     geoid: Optional[str] = None
     # ISO date string (from event_meeting on c1_event_id) or None.
     event_date: Optional[str] = None
+    #: A business's or public place's address. Empty for a private home.
     normalized_address: Optional[str] = None
+    #: A private home: the point is one inside its Census tract, never the home itself (#5560).
+    location_is_approximate: bool = False
+    #: That tract's name, "Census tract 125.02". Null when the place isn't a home.
+    area_name: Optional[str] = None
     is_primary: bool = False
 
 
@@ -302,6 +308,8 @@ _MAP_SQL = """
             THEN COALESCE(NULLIF(m.event_date, ''), NULLIF(m.meeting_date, ''))
         END AS event_date,
         g.normalized_address,
+        g.location_is_approximate AS location_is_approximate,
+        g.area_name         AS area_name,
         COALESCE(edp.is_primary, FALSE) AS is_primary
     FROM event_decision d
     JOIN event_decision_place edp
@@ -368,6 +376,9 @@ async def get_decision_map(
     (decision, geocoded place); primary places are ordered first. All filters
     are optional, supporting nation -> state -> viewport drill-down.
 
+    A private home's pin is a point inside its Census tract, and says so
+    (``location_is_approximate``, #5560). Every home in a tract shares that point.
+
     Example::
 
         GET /api/decision/map?state=AL&theme=Housing&limit=2000
@@ -415,7 +426,7 @@ async def get_decision_map(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 with tracer.start_as_current_span("decision-map.query") as qspan:
-                    rows = await conn.fetch(sql, *params)
+                    rows = await fetch_places(conn, sql, *params)
                     qspan.set_attribute("decision_map.row_count", len(rows))
         except Exception as e:  # noqa: BLE001 — surface a clean 500
             span.record_exception(e)
@@ -438,6 +449,8 @@ async def get_decision_map(
                 geoid=r.get("geoid") if isinstance(r, dict) else r["geoid"],
                 event_date=r["event_date"],
                 normalized_address=r["normalized_address"],
+                location_is_approximate=bool(r["location_is_approximate"]),
+                area_name=r["area_name"],
                 is_primary=bool(r["is_primary"]),
             )
             for r in rows

@@ -340,3 +340,40 @@ def test_build_block_backfill_query_and_backfill_blocks(monkeypatch):
     )
     assert (ok, processed) == (1, 2)
     assert updates == [{"geocode_key": "k1", "block_geoid": "011250101001002"}]
+
+
+@pytest.mark.parametrize("lane", ["nominatim", "block lookup", "block backfill"])
+def test_a_failed_lookup_never_logs_the_address(monkeypatch, lane):
+    # #5560: the query, the cache key and the error's URL can each hold a home address. This one is made up.
+    target = bp.GeocodeTarget("12 oak street, mobile, al", "12 Oak Street, Mobile, AL", "street_address", "12 Oak Street", "Mobile", "AL")
+
+    class _Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def execute(self, _stmt, _params=None):
+            return self
+
+        def mappings(self):
+            return [{"geocode_key": target.geocode_key, "latitude": 30.123456, "longitude": -88.123456}]
+
+    def _fail(*_args, **_kwargs):
+        raise OSError("https://example.org/?q=12+Oak+Street&lat=30.123456")
+
+    monkeypatch.setattr(bp, "async_session", lambda: _Session())
+    monkeypatch.setattr(bp, "_nominatim_geocode", _fail if lane == "nominatim" else lambda *_a, **_k: {"latitude": 30.123456, "longitude": -88.123456})
+    messages: list[str] = []
+    handler = bp.logger.add(messages.append, level="DEBUG")
+    try:
+        if lane == "block backfill":
+            asyncio.run(bp.backfill_blocks(limit=1, block_lookup=_fail))
+        else:
+            asyncio.run(bp.run_nominatim([target], delay_s=0, block_lookup=_fail))
+    finally:
+        bp.logger.remove(handler)
+    text = " ".join(messages)
+    assert "1 of 1: OSError" in text or "without block: OSError" in text
+    assert "oak" not in text.lower() and "30.123456" not in text
