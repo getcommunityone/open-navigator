@@ -45,6 +45,7 @@ import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
 import MeetingPlacesPanel from '../components/batch/MeetingPlacesPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
+import SpeakerSources from '../components/batch/SpeakerSources'
 import { DiscoverPaceDetails } from '../components/batch/DiscoverPaceDetails'
 import { discoverPaceLabel, latestIso } from '../components/batch/discoverPaceLogic'
 import {
@@ -1803,6 +1804,7 @@ export default function BatchJobStatusPage() {
               youtube: 'YouTube captions',
               localview: 'LocalView',
               openpublica: 'Open Publica',
+              internet_archive: 'archive.org',
               jev: 'Jev reading',
               lite: 'Lite Part 1',
             }
@@ -1880,19 +1882,19 @@ export default function BatchJobStatusPage() {
                 n: 2,
                 stage: 'transcripts',
                 unit: 'videos',
-                sub: 'every transcript held in this Filter: YouTube captions, LocalView and Open Publica',
+                sub: 'every transcript held in this Filter: YouTube captions, LocalView, Open Publica and archive.org',
                 pill: true,
                 drill: openReasons('transcripts'),
                 failTitle: 'Videos with no usable transcript — tap to see why',
                 inRunAll: true,
               },
               {
-                // #3493: counted, not launched here. The Gemini audio pass is a paid run
-                // that starts only on the owner's yes, so this row has no Run button.
+                // #3493: counted, not launched here. A paid Gemini batch starts only on the
+                // owner's yes, so this row has no Run button. Its sources are listed under the bar (#5706).
                 n: 2,
                 stage: 'transcripts_diarized',
-                unit: 'videos',
-                sub: 'transcripts with speaker turns (who spoke, and in what role) from the Gemini audio pass ÷ transcripts in this Filter',
+                unit: 'meetings',
+                sub: 'meetings where we know who spoke, each counted once ÷ transcripts in this Filter',
                 pill: false,
                 drill: null,
                 failTitle: '',
@@ -2619,6 +2621,9 @@ export default function BatchJobStatusPage() {
                           <div className="mt-1 text-[11px] font-medium text-teal-800" data-testid={`stage-24h-delta-${st.stage}`}>
                             {summary24h.deltaLabel}
                           </div>
+                        ) : null}
+                        {st.stage === 'transcripts_diarized' ? (
+                          <SpeakerSources sources={r?.sources ?? []} nowMs={agoClockMs} />
                         ) : null}
                         {st.stage === 'discover' && r ? (
                           <div className="mt-1 text-xs tabular-nums text-slate-700" data-testid="discover-split">
