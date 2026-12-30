@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import { TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { useContext, useEffect, useMemo, useState } from 'react'
+import { useMap, useMapEvents } from 'react-leaflet'
 import { useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import { LOCATIONS_COUNTY_FILL } from '../home/locationsLayer'
 import { HOUSE_THEME } from '../../utils/houseTheme'
+import SpotMarks, { StreetTiles } from './SpotLayer'
 import { isStreetMap, stateShapes } from './clusterMapMath'
+import { SpotContext } from './spot'
 import { COUNTIES_TOPO, STATES_TOPO, asGeo, atlasKey, fetchAtlas } from './stateAtlas'
 
 /**
@@ -12,6 +14,7 @@ import { COUNTIES_TOPO, STATES_TOPO, asGeo, atlasKey, fetchAtlas } from './state
  * level in all of the tabs"): the states nationally, or the state's counties, as plain shaded shapes in the same fills as
  * the data center locations map, until street level (`STREET_MAP_ZOOM`), where the road map takes over. If the shapes
  * can't be loaded, or the atlas has none for the place, the road map shows at every zoom, so the map is never blank.
+ * Around an address or a town the reader pinned (#5639) it is the road map at every zoom too, with the pin on it.
  */
 export default function AreaBasemap({ stateCode, credit, onStreet }: { stateCode: string | null; credit: string; onStreet?: (street: boolean) => void }) {
   const map = useMap()
@@ -25,7 +28,8 @@ export default function AreaBasemap({ stateCode, credit, onStreet }: { stateCode
     return stateCode ? stateShapes(counties?.geometries ?? [], stateCode) : states.geometries
   }, [q.data, stateCode])
   // A place the atlas doesn't draw (Guam and other territories) gets the road map too.
-  const street = isStreetMap(zoom) || q.isError || areas?.length === 0
+  const pinned = useContext(SpotContext) != null
+  const street = pinned || isStreetMap(zoom) || q.isError || areas?.length === 0
   useEffect(() => onStreet?.(street), [street, onStreet])
 
   useEffect(() => {
@@ -56,9 +60,9 @@ export default function AreaBasemap({ stateCode, credit, onStreet }: { stateCode
 
   if (!street) return null
   return (
-    <TileLayer
-      attribution={`&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ${credit}`}
-      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-    />
+    <>
+      <StreetTiles credit={credit} />
+      <SpotMarks />
+    </>
   )
 }
