@@ -1,5 +1,6 @@
 # Lists the day's new videos on every known channel, fetches their captions, and spends the rest of the
-# 22-hour window working through the uncaptioned YouTube backlog best-first (0 extra API quota; #4444, #5460).
+# 22-hour window working through the uncaptioned YouTube backlog best-first (#4444, #5460; checking for unaired
+# streams costs at most 200 API units, #5677).
 # How to install, check and stop it: web_docs/docs/development/youtube-continuous-crawl.md
 [Unit]
 Description=YouTube new videos and caption backlog: one daily 22h pass over every known channel (#4444, #5460)
@@ -11,7 +12,7 @@ Type=oneshot
 WorkingDirectory=%h/projects/open-navigator-jobs
 EnvironmentFile=%h/projects/open-navigator/.env
 # About one API unit a channel (~8,600 max) of the 20,000 a day our two keys have. --history-api-budget 0
-# spends zero extra Data API quota on older uploads; fetching historical captions uses zero API quota and
+# spends zero extra Data API quota on older uploads; fetching historical captions uses no API quota and
 # finishes cleanly after 22 hours (~12:15 AM CT), 2 hours ahead of the next 2:15 AM pass (#5460).
 ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m scrapers.youtube.continuous --once --pass-hours 22 --history-api-budget 0 --wait-lock-seconds 1800
 Nice=10

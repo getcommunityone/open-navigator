@@ -52,9 +52,11 @@ the disk has less than 20 GB left.
 - `python -m ingestion.internet_archive.captions load data/cache/ia_captions` puts them in
   `bronze.bronze_internet_archive_transcript`: the whole text, and `segments`, a list of `{text, start, duration}`. A transcript we
   hold is never replaced by an empty answer.
-- **Every night at 12:30 a.m. Central** `python -m hosting.archive_meetings_nightly` lists what was added to archive.org since the last run, gives
-  each meeting its town, and fetches and loads the transcripts. A 403 or a second 429 stops it, and a failure sends one phone alert. Turn
-  it off with `systemctl --user disable --now archive-meetings-nightly.timer`.
+- **Every night at 2:00 a.m. Central**, after the backup, `python -m hosting.archive_meetings_nightly` lists what was added to
+  archive.org since the last run, gives each meeting its town, and fetches and loads the transcripts. A 403 or a second 429 stops
+  it, and a failure sends one phone alert. Turn it off with `systemctl --user disable --now archive-meetings-nightly.timer`.
+- **One download at a time.** While another run is fetching (`data/cache/ia_captions/.fetch.lock`), a second one asks archive.org for
+  nothing. The nightly run then still lists the new meetings and loads what the other run has fetched.
 
 **Spanish files.** About 5 in 100 meetings have only a `.es.vtt` file. In the ones we opened, the meeting was held in English and the file is
 an automatic Spanish version. They are loaded with `language = 'es'`, and English topic words won't match them.
@@ -108,7 +110,7 @@ the meeting stays unplaced: a meeting under the wrong town is worse than a missi
 
 | `match_method` | Why we believe it | Placed | With a transcript |
 |---|---|---|---|
-| `title` | The title names one government of the state: "Mariemont Village Council 7/28/25" | 48,953 | 32,472 |
+| `title` | The title names one government of the state: "Mariemont Village Council 7/28/25" | 48,953 | 32,513 |
 | `source_channel` | The uploader has 3 or more recordings we already hold from YouTube, all of one government | 37,686 | 28,575 |
 | `own_channel` | Tagged "Government Access TV", with one town among its tags | 28,736 | 20,493 |
 | `station_town` | A station that films one town, and a title of ordinary words: "Planning Board 01.27.25" | 6,686 | 4,768 |

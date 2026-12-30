@@ -321,7 +321,7 @@ describe('stageReporting', () => {
     const job = DAILY_TRIGGER_SUMMARY.find((t) => t.name === 'archive-meetings-nightly')
     expect(job).toEqual({
       name: 'archive-meetings-nightly',
-      cadence: '12:30 AM CT',
+      cadence: '2:00 AM CT',
       feeds: 'archive.org meetings & transcripts',
     })
   })

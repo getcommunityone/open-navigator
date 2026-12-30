@@ -1,7 +1,7 @@
 """Bring in the night's new town meetings from archive.org, with their transcripts (#5699).
 
 Local TV stations and governments put their public meetings on archive.org, most of them with captions. This command
-runs from ``archive-meetings-nightly.timer`` (``packages/hosting/systemd/``) just after midnight, on the local warehouse only:
+runs from ``archive-meetings-nightly.timer`` (``packages/hosting/systemd/``) at 2:00 a.m. Central, on the local warehouse only:
 
 1. **items**: what was put in the Community Media collection since the last good run, less two days
    (``ingestion.internet_archive.catalog``), into ``bronze.bronze_internet_archive_item``.

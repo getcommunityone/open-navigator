@@ -8,11 +8,10 @@
 
     Every item of the Community Media collection carries its station's city and state as tags. In this order:
 
-      source_channel  the uploader has 3 or more recordings we already hold from YouTube, and all of them are one government's. Checked
-                    on 7,908 recordings held back from the rule: 99.2% belong to that government. A title that names another
-                    government still wins.
       title         the title names one government of that state: "Mariemont Village Council 7/28/25", "City of Reading, PA",
                     "Riley County Commission". It wins over the station, because a station also records its neighbours.
+      source_channel  the uploader has 3 or more recordings we already hold from YouTube, and all of them are one government's. Checked
+                    on 7,908 recordings held back from the rule: 99.2% belong to that government.
       own_channel   no other government in the title, and the item is tagged "Government Access TV": the government's own channel.
       station_town  the same on a public access station, and every word of the title is an ordinary one ("Planning Board 01.27.25").
                     A word used by fewer than 12 uploaders may be a neighbour's name we don't know, so such a title is left out.

@@ -18,8 +18,9 @@ whether it was **measured** or **estimated**. "GB" from Postgres and disk tools 
   month. A separate search service starts at about $74 a month.
 - **Audio goes to Azure's Cold tier**: about $7 a month for each year's worth of meetings at today's volume.
 - **Raw downloads and backups go to Google Drive**, which we already have and which has terabytes free.
-- **The two risks are the disk and the backup.** The drive holding the warehouse has 26 GB free, and the newest full
-  backup is from 2026-12-02.
+- **The two risks are the disk and the backup.** The drive holding the warehouse has 26 GB free, and the newest finished
+  full backup is from 2026-12-02. Since 2026-12-30 a [nightly copy](../deployment/backups.md#the-nightly-copy-of-the-warehouse)
+  sends every table dbt can't make again to Google Drive, a part each night (#5464).
 
 ## What we hold today (measured)
 
@@ -116,7 +117,7 @@ A backfill is different from a normal year: 169,535 transcripts were added in th
 | Timed captions | Static files, one per video ([#496](https://github.com/getcommunityone/open-navigator/issues/496)) | Read one meeting at a time, never searched |
 | Meeting audio | Azure Blob, Cool for 30 days and then Cold | Written once and rarely read |
 | Raw downloads (census, campaign money, 990 files) | Google Drive, compressed, with a local copy only while loading | Can be fetched again and is rarely opened |
-| Full backups | Google Drive, checked on the server | Off the machine, at no extra cost |
+| Full backups | Google Drive, checked on the server, copied every night (#5464) | Off the machine, at no extra cost |
 | Paid AI answers | Local Postgres, plus a small frequent backup | Small, and would cost money to make again |
 
 ### Search: how much to publish
