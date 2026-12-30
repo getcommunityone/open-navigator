@@ -1,4 +1,4 @@
-"""The next meetings beside Home's feed (#5566): GET /api/meetings/upcoming.
+"""The next meetings beside Home's feed (#5566): GET /api/meetings/next.
 
 The DB layer is mocked; names and dates are test stand-ins, not warehouse values.
 """
@@ -40,7 +40,7 @@ def get(monkeypatch):
 
         async def call() -> httpx.Response:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-                return await client.get("/api/meetings/upcoming", params=params)
+                return await client.get("/api/meetings/next", params=params)
 
         return asyncio.run(call())
 

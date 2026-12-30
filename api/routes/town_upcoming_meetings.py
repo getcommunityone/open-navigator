@@ -27,8 +27,9 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(tags=["meetings"])
 tracer = trace.get_tracer(__name__)
 
-# "Canceled" or "Cancelled" in the title. A hearing about a cancellation fee is not canceled.
-_CANCELED = re.compile(r"\bcancel+ed\b", re.IGNORECASE)
+# "Canceled", "CANCELED_Board Meeting" or "Notice of Cancellation" in the title. A hearing about a cancellation fee is not
+# canceled. Every list of coming meetings reads this one rule.
+CANCELED = re.compile(r"(?<![a-z])cancel+ed(?![a-z])|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
 
 
 class UpcomingMeeting(BaseModel):
@@ -100,14 +101,19 @@ class UpcomingMeetings(BaseModel):
 # The date suffix some calendars add to a title ("Board of Appeals Hearing - 12/17/2026") doesn't make it a new meeting.
 _SAME = r"lower(regexp_replace(coalesce(nullif(body_name, ''), title), '\s*-\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''))"
 
+# A meeting still to come, and the order of one place's list. /meetings (upcoming_meetings.py, #5596) counts and orders by
+# the same two, so a town's total and its rows are the same there as here.
+COMING = "meeting_date >= current_date"
+IN_ORDER = "meeting_date, meeting_time NULLS LAST, body_name, title, upcoming_meeting_id"
+
 # $1 jurisdiction_id, $2 limit. upcoming_meeting already holds each meeting once per place, date and body (#4571).
-UPCOMING_SQL = """
+UPCOMING_SQL = f"""
     SELECT upcoming_meeting_id, meeting_date AS item_date, meeting_time AS item_time, body_name, title, location,
            source_url, agenda_url, false AS tentative, count(*) OVER ()::int AS total
     FROM upcoming_meeting
     WHERE jurisdiction_id = $1::text
-      AND meeting_date >= current_date
-    ORDER BY meeting_date, meeting_time NULLS LAST, body_name, title, upcoming_meeting_id
+      AND {COMING}
+    ORDER BY {IN_ORDER}
     LIMIT $2
 """
 
@@ -163,7 +169,7 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
                 source_url=r["source_url"] or None,
                 agenda_url=r["agenda_url"] or None,
                 tentative=bool(r["tentative"]),
-                canceled=bool(_CANCELED.search(title)),
+                canceled=bool(CANCELED.search(title)),
             )
         )
     return out
