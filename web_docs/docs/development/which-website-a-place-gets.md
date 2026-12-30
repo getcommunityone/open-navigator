@@ -17,7 +17,7 @@ Antonio its emergency office, and Boston an old spelling. Now `int_jurisdiction_
 2. **A site that exists.** One whose last check found no such host goes last.
 3. **A .gov site that at least two sources name.** Addresses that forward to the same site count as that site, and `http`,
    `https` and `www.` make no difference.
-4. **A working .gov that is just the place's own name**, such as `laceywa.gov` for Lacey, Washington. The words must fit the kind
+4. **A .gov that is just the place's own name**, unless its last check found nothing there, such as `laceywa.gov` for Lacey, Washington. The words must fit the kind
    of place: `xeniatownshipoh.gov` is not the city of Xenia's. Only a government can hold a .gov, while an old
    `ci.lacey.wa.us` or `.org` can lapse and be taken by anyone.
 5. **Any other site that at least two sources name.**

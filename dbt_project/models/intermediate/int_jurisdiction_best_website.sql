@@ -12,7 +12,7 @@
       2. a site that exists: one whose last check found no such host goes last
       3. a site at least two sources name. Addresses that forward to the same site (jurisdiction_url_check.final_url)
          count as that site, and http/https and www. make no difference. A .gov site they agree on comes first, then a
-         working .gov that is just the place's own name (laceywa.gov): only a government can hold one, while an old
+         .gov that is just the place's own name (laceywa.gov), unless its last check found nothing there: only a government can hold one, while an old
          ci.lacey.wa.us or .org can lapse and be taken by anyone
       4. the better source (federal .gov list, then the county, league, state and mayors' lists, Wikidata, Wikipedia)
       5. the site more sources name, then one whose last check worked
@@ -52,10 +52,11 @@ site_check as (
     select distinct on ({{ site_of('url') }})
         {{ site_of('url') }} as site,
         is_working,
+        coalesce(status_code in (401, 403, 406, 409, 429) or error in ('host_blocked', 'robots'), false) as is_refused,
         case when is_working then {{ site_of('final_url') }} end as lands_on,
         (coalesce(error, '') ~* '(errno -2\]|errno -5\]|name or service not known|no address associated)') as is_missing
     from {{ ref('stg_jurisdiction_url_check') }}
-    where is_checked
+    where is_checked or error in ('host_blocked', 'robots')
     order by {{ site_of('url') }}, checked_at desc, url
 ),
 
@@ -91,8 +92,10 @@ landed as (
     select
         c.*,
         coalesce(
-            -- A state's portal often refuses our check, so there it is enough that the host exists.
-            (s.is_working or (p.jurisdiction_type = 'state' and not coalesce(s.is_missing, false)))
+            -- Not checked yet, or a site that refuses our check, still counts: only one that doesn't answer is out.
+            -- A state's portal is slow to answer us, so there it is enough that the host exists.
+            (s.site is null or s.is_working or s.is_refused
+                or (p.jurisdiction_type = 'state' and not coalesce(s.is_missing, false)))
             and c.site like '%.gov'
             and regexp_replace(regexp_replace(c.site, '\.gov$', ''), '[^a-z0-9]', '', 'g')
                 ~ ('^' || p.word_before || '(' || p.name_key || case when p.jurisdiction_type = 'state' then '|' || p.state_code else '' end || ')' || p.word_after || '(' || p.state_code || '|' || p.state || ')?$'),
