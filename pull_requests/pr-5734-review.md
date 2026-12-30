@@ -5,7 +5,7 @@ title: "fix(dbt): an Open Publica meeting takes the day its government lists, so
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: github-actions
-head_sha: d84ac5ebb29bc560b96ee85b20ce8852d9dce9c9
+head_sha: 993e6174417d2cd275ce14a118bbd96897093360
 verdict: approve
 ---
 
@@ -28,6 +28,7 @@ Automated review (#648) for PR #5734 on `fix/5707-meeting-twice`. Heuristic rubr
 - `dbt_project/models/marts/place_platform_meeting.sql`
 - `packages/hosting/src/hosting/openpublica_nightly_build.py`
 - `packages/hosting/tests/test_openpublica_nightly_build_4231.py`
+- `pull_requests/pr-5734-review.md`
 - `tests/db/test_openpublica_dates_5709.py`
 - `tests/db/test_platform_meeting_key_5716.py`
 - `web_docs/docs/data-sources/openpublica.md`
@@ -36,7 +37,7 @@ Automated review (#648) for PR #5734 on `fix/5707-meeting-twice`. Heuristic rubr
 
 ## CI Status
 
-See the PR checks on `d84ac5ebb29b`.
+See the PR checks on `993e6174417d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
