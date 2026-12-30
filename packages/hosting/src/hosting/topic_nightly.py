@@ -59,6 +59,9 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
     "topic_transcript_link",  # incremental: the served quote links
     "student_event_video",
+    # Channel-discovered YouTube videos arrive in bronze_event_youtube with a blank jurisdiction_id, so resolve them
+    # before int_recorded_meeting, meeting_video_jurisdiction, and Reels (#5735).
+    "int_event_youtube__jurisdiction_resolved",
     "int_recorded_meeting",
     # Two YouTube videos of one meeting (#3272, #3010): the candidates, the pairs not scored yet, and the matches.
     "int_meeting_copy__youtube_group",
