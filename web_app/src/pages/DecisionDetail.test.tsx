@@ -95,7 +95,7 @@ describe('DecisionDetail page (release review rc.1)', () => {
       'Watch the full recording',
       'data-testid="decision-statement"',
       'No agenda',
-      'Written by an AI',
+      'data-testid="ai-notice"',
       'data-neutral-line',
       'Key Takeaways',
     ].map((s) => html.indexOf(s))
@@ -121,10 +121,17 @@ describe('DecisionDetail page (release review rc.1)', () => {
     expect(render({ ...decision, meeting_video_id: null })).not.toContain('Watch')
   })
 
+  // Owner, 2026-12-30 (#5671): Details is enough.
+  it('does not say an AI wrote it, and keeps the Details button that says how it was written', () => {
+    const html = render({ ...BASE, outcome: 'Approved', smart_brevity: SB, meeting_video_id: 'vid1' })
+    expect(html).not.toContain('Written by an AI')
+    expect(html).toMatch(/aria-expanded="false"[^>]*>Details/)
+  })
+
   it('puts the decision before the AI notice when there are no takeaways', () => {
     const html = render({ ...BASE, outcome: 'Approved', smart_brevity: null })
     expect(html).toContain('The decision')
-    expect(html.indexOf(BASE.decision_statement)).toBeLessThan(html.indexOf('Written by an AI'))
+    expect(html.indexOf(BASE.decision_statement)).toBeLessThan(html.indexOf('data-testid="ai-notice"'))
     expect(html).not.toContain('Key Takeaways')
   })
 

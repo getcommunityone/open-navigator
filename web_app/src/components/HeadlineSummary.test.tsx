@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import HeadlineSummary, { AI_SUMMARY_TOOLTIP, pickHeadline, type HeadlineFields } from './HeadlineSummary'
+import HeadlineSummary, { SUMMARY_TOOLTIP, pickHeadline, type HeadlineFields } from './HeadlineSummary'
 import { StoryCard, TRANSCRIPT_LENS } from './StoryLenses'
 import { toCard } from './TopicMeetingList'
 import type { TopicMeeting } from '../api/topics'
@@ -28,8 +28,9 @@ describe('HeadlineSummary', () => {
 
   it('a headline shows with the AI label and tooltip when there is no analysis', () => {
     const h = render(false, hl)
-    expect(h).toContain('AI summary')
-    expect(h).toContain(AI_SUMMARY_TOOLTIP)
+    expect(h).toContain('>Summary<')
+    expect(h).not.toContain('AI summary')
+    expect(h).toContain(SUMMARY_TOOLTIP)
     expect(h).toContain('The council heard public comment')
     expect(h).toContain('line-clamp-3')
     expect(pickHeadline(false, hl)?.title).toBe('Council weighs a zoning change')
@@ -75,7 +76,7 @@ describe('HeadlineSummary', () => {
     )
     expect(html).toContain('<mark')
     expect(html).toContain('fluoride')
-    expect(html).toContain('AI summary')
+    expect(html).toContain('>Summary<')
     expect(html).toContain('Council weighs a zoning change')
   })
 })

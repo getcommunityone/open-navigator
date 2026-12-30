@@ -106,7 +106,7 @@ describe('MeetingByVideo redirect (#3090)', () => {
     })
     expect(html).toContain('data-testid="player"')
     expect(html).toContain('data-testid="light-summary"')
-    expect(html).toContain('AI summary')
+    expect(html).toContain('>Summary<')
     expect(html).toContain('set a vote for next month')
     expect(html).toContain('Council weighs the rezoning')
     expect(html).not.toContain('No summary yet')

@@ -72,7 +72,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
   }
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
-  const summary = `AI summary: ${reel.headline}`
+  const summary = `Summary: ${reel.headline}`
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
   // On a short screen the buttons stay on the card and the words give way, sooner while the video takes its share of it.
@@ -164,7 +164,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
           <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2 md:[@media(min-height:721px)_and_(max-height:800px)]:text-[22px] [@media(max-height:720px)]:text-[20px] [@media(max-height:620px)]:line-clamp-1' : 'line-clamp-4 [@media(max-height:620px)]:line-clamp-2 [@media(max-height:620px)]:text-[20px]'}`}>
             <Link to={reel.decisionUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
           </h2>
-          <p className={`mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200 ${shortHide}`}>{[reel.bodyName, 'AI summary'].filter(Boolean).join(' · ')}</p>
+          <p className={`mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200 ${shortHide}`}>{[reel.bodyName, 'Summary'].filter(Boolean).join(' · ')}</p>
           <div role="group" aria-label="Topic map of this meeting" className={`grid gap-1.5 px-4 pt-2.5 ${wide ? 'grid-cols-3' : 'grid-cols-4'}`} data-testid="reel-map-buttons">
             {MAP_TABS.filter((t) => !(wide && t === 'timeline')).map((t) => {
               const Icon = TAB_ICON[t]

@@ -144,10 +144,10 @@ describe('what a card says about itself', () => {
 
   it('has its sentence in sight with the AI label beside it, never behind a button', () => {
     const html = draw({ ...post, sentence: 'A test sentence.' })
-    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*AI summary.*A test sentence\.<\/p>/)
+    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*>Summary<.*A test sentence\.<\/p>/)
     expect(html).not.toContain('aria-expanded')
     // Nothing on record: no label over nothing.
-    expect(draw(post)).not.toContain('AI summary')
+    expect(draw(post)).not.toContain('>Summary<')
   })
 
   it('gives approved and denied the same colour: the word says which it is', () => {
