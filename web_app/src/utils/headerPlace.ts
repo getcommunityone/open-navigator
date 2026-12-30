@@ -1,7 +1,9 @@
 // The header's place control (#1191): which place it names, and the address a pick writes. Pure, so it is tested.
 // The place in the address (?state=&city=) wins over the saved location, as on the home page (CLAUDE.md: scope via URL).
 import { STATE_CODES } from '../lib/usStates'
-import { MAP_STATE_PARAM, mapDrillState } from './mapDrill'
+import { DATA_EXPLORER_MAP_BASE } from './dataExplorerPaths'
+import { MAP_STATE_PARAM, mapDrillState, withMapState } from './mapDrill'
+import { MEETING_PARAM } from './meetingTopics'
 
 export interface HeaderPlace {
   stateCode: string
@@ -30,6 +32,10 @@ export function searchStartQuery(shown: HeaderPlaceState): string {
   if (!place) return ''
   return `?${new URLSearchParams({ state: place.stateCode, ...(place.city ? { city: place.city } : {}) })}`
 }
+
+/** The explorer's Local government map (a meeting topic, or the cameras). It keeps its open state in `map_state`, not `state`. */
+const isGovernmentMap = (pathname: string, search: URLSearchParams) =>
+  pathname.startsWith(DATA_EXPLORER_MAP_BASE) && (search.has(MEETING_PARAM) || search.get('cameras') === '1')
 
 const isHome = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'
 
@@ -170,7 +176,8 @@ export function headerPlaceLabel(p: HeaderPlace | null): string | null {
 
 /**
  * The query string after a pick. On home the saved location is the scope, so a carried place is cleared (what the home
- * picker always did); elsewhere the pick becomes the page's ?state=&city=, so the page's label and data follow it.
+ * picker always did); elsewhere the pick becomes the page's ?state=&city=, so the page's label and data follow it. The Local
+ * government map opens on the picked town's state (#5597), under its own name for it.
  */
 export function searchAfterPick(pathname: string, search: URLSearchParams, loc: { state?: string; city?: string }): URLSearchParams {
   const next = new URLSearchParams(search)
@@ -178,6 +185,7 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
   next.delete('city')
   next.delete('scope')
   const st = (loc.state ?? '').trim().toUpperCase()
+  if (STATE_CODES.includes(st) && isGovernmentMap(pathname, next)) return withMapState(next, st)
   if (pathname !== '/' && STATE_CODES.includes(st)) {
     next.set('state', st)
     const c = (loc.city ?? '').trim()
