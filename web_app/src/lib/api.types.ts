@@ -15877,6 +15877,11 @@ export interface components {
         };
         /** MapOfficial */
         MapOfficial: {
+            /**
+             * Heard
+             * @default false
+             */
+            heard: boolean;
             /** Name */
             name?: string | null;
             /** Role */

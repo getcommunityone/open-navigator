@@ -14,3 +14,7 @@ export const DARK_FRAME = { titleClassName: '!text-base !text-white', legendClas
 export const MARK_CURRENT = PIN_CURRENT
 export const MARK = '#e7e5e4'
 export const MARK_LINE = '#a8a29e'
+/** The officials of a meeting (#5623): a circle for each, a line where two spoke on the same decision. */
+export const PERSON = '#2dd4bf'
+export const TIE = '#2dd4bf'
+export const PERSON_ON = '#fcd34d'
