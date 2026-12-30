@@ -2125,6 +2125,16 @@ more than 8,000 community reports by later in the year.
   [Entertainment locations layer](../development/entertainment-locations-layer.md).
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever a place shows.
 
+### World Imagery (Esri)
+
+**Organization:** Esri, with Maxar and Earthstar Geographics
+**What they do:** Satellite and aerial pictures of the whole world, as map tiles.
+
+- **Item:** https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9
+- **How we use them:** the reader's browser loads the pictures for the "Satellite" view around a pinned place or address on
+  Maps. We store none of them.
+- **License / use:** Esri's terms. Credit as: "Imagery © Esri, Maxar, Earthstar Geographics" on the map.
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's
@@ -2360,6 +2370,17 @@ Known gaps across the group, as of that review:
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
 - **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
+
+### Census Geocoder (U.S. Census Bureau)
+
+**Organization:** U.S. Census Bureau
+**What they do:** Finds where a U.S. address is, and the state, county, tract and block a point is in. Public, no key.
+
+- **Geocoder:** https://geocoding.geo.census.gov/geocoder/
+- **How we use it:** once for each address a reader looks up on Maps ([#5639](https://github.com/getcommunityone/open-navigator/issues/5639))
+  and once for each location a reader shares on "Who governs where I live?" and "What's near my home?". We keep neither
+  ([Privacy and data ethics](../development/privacy-and-data-ethics.md)).
+- **License / use:** U.S. government work, public domain.
 
 ### Census of Governments (U.S. Census Bureau)
 
