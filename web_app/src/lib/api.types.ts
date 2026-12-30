@@ -3435,6 +3435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/geocode/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geocode Address
+         * @description Where a street address is, for the pin on Maps. The address is looked up once and not kept.
+         */
+        post: operations["geocode_address_api_geocode_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geocode/reverse": {
         parameters: {
             query?: never;
@@ -8175,6 +8195,37 @@ export interface components {
             state?: string | null;
             /** Zip */
             zip?: string | null;
+        };
+        /** AddressMatch */
+        AddressMatch: {
+            /**
+             * County Geoid
+             * @description The county's five-digit Census GEOID, for its outline.
+             */
+            county_geoid?: string | null;
+            /** Found */
+            found: boolean;
+            /**
+             * Label
+             * @description The address as the Census Bureau matched it.
+             */
+            label?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** AddressQuery */
+        AddressQuery: {
+            /**
+             * Address
+             * @description A one-line U.S. street address. Looked up once and not kept.
+             */
+            address: string;
         };
         /**
          * AdminApplicationLink
@@ -32285,6 +32336,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FundingGrants"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    geocode_address_api_geocode_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressMatch"];
                 };
             };
             /** @description Validation Error */

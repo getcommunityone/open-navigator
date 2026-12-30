@@ -513,6 +513,21 @@ We hold no list of places for short-term rentals, so that topic has questions on
   state has been mapped. The list beside the map gives every state's number.
 - Each map names its source and licence.
 
+## Search for an address or a town
+
+The search box is on every map: over a topic's map, and beside the pickers on Community data (#5639).
+
+- **A state** opens on the map.
+- **A town, a county or a ZIP code** drops a pin and opens its streets.
+- **A street address** is looked up when you press Enter or "Find this address". The pin opens on the streets with their
+  building shapes, and the card beside the map repeats the address. The U.S. Census Bureau looks it up once. We don't keep it,
+  and it isn't in the page's address: a link you share opens the plain map.
+- **The topic's places are drawn around the pin**, on the map of what was said in meetings too. For data centers, shelters and
+  job centers the title says how far the nearest one is in a straight line, and "Show it on the map" brings it into view.
+  Those are looked for within 100 miles, over state lines. Cameras, crashes, health centers and venues are the pin's state's.
+- **Streets or Satellite**, and outlines of the county and its ZIP codes, are in the row over the map.
+- "Back to the map", "Clear pin" and the browser's Back all take the pin off and leave the map as it was.
+
 ## Top places in the sidebar
 
 Beside a meeting topic's map, the sidebar lists up to five places where most public speakers spoke against, and up to five

@@ -413,8 +413,19 @@ in served data stay "First L." unless the person claims their comment and choose
 - **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
   and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
   `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
-  The census map's search finds places, not addresses. A form may still ask for a public place's address, such as where a
+  The one exception since 2026-12-29 is the search on Maps, in the next point. A form may still ask for a public place's address, such as where a
   service in an obituary is held.
+- **Maps can pin a street address (owner, 2026-12-29, #5639).** The owner asked to keep the old map's search by address, on
+  every Maps view. It is the only place on the site that takes one, and the reader decides to use it:
+  - Nothing is sent while an address is being typed. Enter or "Find this address" sends it once, in the body of
+    `POST /api/geocode/address`, and the box says first that the Census Bureau looks it up and we don't keep it.
+  - We pass it to the U.S. Census Geocoder and answer with `Cache-Control: no-store`. It is in no log, trace, cache or error:
+    a failure is logged by its kind only, and `httpx`'s own request lines are off because they would hold it.
+  - The pin lives in the page's memory. The web address says only that there is one (`pin=1`), and no analytics event, storage
+    or saved place gets it. The box the map asks its places for is rounded outward to about a kilometer.
+  - The card beside the map shows the address and nothing about it. We never show an owner, a value or a tax record: that would
+    tie a person to a home.
+  - `/who-governs`, `/near-home`, the home box and the town picker still take a ZIP code or the device's location only.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed
