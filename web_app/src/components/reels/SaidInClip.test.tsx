@@ -59,6 +59,32 @@ describe('the words of a clip', () => {
     }
     expect(saidInClip([cue(10, 'the lot at (address removed) is vacant')], 10, 50)).toEqual({ text: 'the lot at (address removed) is vacant', leftOut: false })
   })
+  // Each kind was found in a real clip, after the API's own filter had read its captions.
+  it.each([
+    ['a house number set apart from its street', ["Hi, I'm Jane E., 12, Example Drive, Northwest"]],
+    ['a state and ZIP code, with the misheard street before them', ["right, I'm Jane E., um, 4 sell win score,", 'Anytown, Georgia 30000. OK']],
+    ['a surname spelled out', ["I'm Jane E., that's E X A M P L E, with the firm"]],
+    ['a full name beside a shortened one', ['do I have Jane E., Joan Example, and anybody else']],
+    ['a full name after a shortened one, over two captions', ['This is uh John S. and', 'Joan Example. Did they call']],
+    ['who is asking for a permit', ['where Joan Example is petitioning for', 'a certificate']],
+    ['a family and its health', ['We lost my mother 2 years ago from', 'an illness. She lived there']],
+    ['a child spoken to', ["and your dad said he'd like you to go home"]],
+  ])('leave out %s', (_, lines) => {
+    const cues = ['hello all', 'and so', ...lines, 'and', 'that is all'].map((text, i) => cue(10 + 2 * i, text))
+    expect(saidInClip(cues, 10, 50)?.text).toMatch(/^(hello all )?(and so )?… (and )?that is all$/)
+  })
+  it('leave out the answer to "state your name and address", which runs over several captions', () => {
+    const lines = ['welcome', 'and so', 'please state your name and address', 'and county. And her brother', 'Joan Example, Example Drive as well', 'Anytown, Example County. OK', 'and your role', 'thank you', 'the item is a license']
+    expect(saidInClip(lines.map((text, i) => cue(10 + 4 * i, text)), 10, 50)?.text).toBe('welcome … the item is a license')
+  })
+  it('leave out an answer that began before the clip did, and never show what was said before it', () => {
+    const cues = [cue(4, 'please state your name and address'), cue(8, 'good evening'), cue(12, 'Joan Example, Example Court, Anytown'), cue(16, 'OK'), cue(20, 'and your role'), cue(24, 'thank you'), cue(28, 'the item is a license')]
+    expect(saidInClip(cues, 10, 50)).toEqual({ text: '… the item is a license', leftOut: true })
+  })
+  it('keep officials, bodies, amounts and places that only look like one of these', () => {
+    const text = 'the City Council approved 10,000 square feet on Example Road, and Council Member Joan Example asked about item 41422 and a a a plan'
+    expect(saidInClip([cue(10, text)], 10, 50)).toEqual({ text, leftOut: false })
+  })
 })
 
 describe('Said in this clip, in Details', () => {
