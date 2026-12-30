@@ -11,7 +11,9 @@
       1. an owner override
       2. a site that exists: one whose last check found no such host goes last
       3. a site at least two sources name. Addresses that forward to the same site (jurisdiction_url_check.final_url)
-         count as that site, and http/https and www. make no difference
+         count as that site, and http/https and www. make no difference. A .gov site they agree on comes first, then a
+         working .gov that is just the place's own name (laceywa.gov): only a government can hold one, while an old
+         ci.lacey.wa.us or .org can lapse and be taken by anyone
       4. the better source (federal .gov list, then the county, league, state and mayors' lists, Wikidata, Wikipedia)
       5. the site more sources name, then one whose last check worked
 */
@@ -57,14 +59,51 @@ site_check as (
     order by {{ site_of('url') }}, checked_at desc, url
 ),
 
+-- The place's own name, and the words its kind of place adds: "tulsa" for a city, "cook" + county for a county.
+-- A state's is its name or its letters (alabama.gov, tn.gov).
+place as (
+    select
+        jurisdiction_id,
+        jurisdiction_type,
+        lower(state_code) as state_code,
+        regexp_replace(lower(state), '[^a-z]', '', 'g') as state,
+        regexp_replace(
+            regexp_replace(lower(name), '\s+(city|town|village|borough|township|charter|county|parish|municipality)$', ''),
+            '[^a-z]', '', 'g'
+        ) as name_key,
+        case jurisdiction_type
+            when 'municipality' then '(cityof)?'
+            when 'township'     then '(townof|townshipof)?'
+            when 'county'       then '(countyof)?'
+            when 'state'        then ''
+        end as word_before,
+        case jurisdiction_type
+            when 'municipality' then '(city)?'
+            when 'township'     then '(town|township|twp)?'
+            when 'county'       then '(county|parish|co)'
+            when 'state'        then ''
+        end as word_after
+    from {{ ref('int_jurisdictions') }}
+    where jurisdiction_type in ('municipality', 'township', 'county', 'state')
+),
+
 landed as (
     select
         c.*,
+        coalesce(
+            -- A state's portal often refuses our check, so there it is enough that the host exists.
+            (s.is_working or (p.jurisdiction_type = 'state' and not coalesce(s.is_missing, false)))
+            and c.site like '%.gov'
+            and regexp_replace(regexp_replace(c.site, '\.gov$', ''), '[^a-z0-9]', '', 'g')
+                ~ ('^' || p.word_before || '(' || p.name_key || case when p.jurisdiction_type = 'state' then '|' || p.state_code else '' end || ')' || p.word_after || '(' || p.state_code || '|' || p.state || ')?$'),
+            false
+        ) as is_own_gov,
         coalesce(s.lands_on, c.site) as final_site,
         coalesce(s.is_working, false) as is_working,
         coalesce(s.is_missing, false) as is_missing
     from candidate as c
     left join site_check as s on s.site = c.site
+    left join place as p on p.jurisdiction_id = c.jurisdiction_id and p.name_key <> ''
 ),
 
 site_support as (
@@ -72,7 +111,8 @@ site_support as (
         jurisdiction_id,
         final_site,
         count(distinct website_source) as source_count,
-        min(source_rank) as best_source_rank
+        min(source_rank) as best_source_rank,
+        bool_or(is_own_gov) as is_own_gov
     from landed
     where not is_missing
     group by jurisdiction_id, final_site
@@ -89,7 +129,12 @@ ranked as (
             order by
                 (l.source_rank = 1) desc,
                 l.is_missing,
-                (coalesce(p.source_count, 1) >= 2) desc,
+                case
+                    when p.source_count >= 2 and l.final_site like '%.gov' then 1
+                    when p.is_own_gov then 2
+                    when p.source_count >= 2 then 3
+                    else 4
+                end,
                 coalesce(p.best_source_rank, l.source_rank),
                 coalesce(p.source_count, 1) desc,
                 l.is_working desc,
