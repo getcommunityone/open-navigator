@@ -217,15 +217,26 @@ Census addresses only, or another geocoder, for that run.
 Owner, 2026-12-28: a private home is stored as its census block group and tract, never its address.
 
 - **Which rows are homes** (`stg_places__home_address`): a numbered street address is a home unless the address or its
-  decision names a business or public place and nothing says home. Words in a street name ("Center Street") don't count.
-  Rules can't tell for most addresses, so most are treated as homes.
+  decision names a business or public place and nothing says home. Rules can't tell for most addresses, so most are
+  treated as homes.
+  - A house number is needed: "10th Avenue", "Highway 31", "200 North" and "100 block of" have none.
+  - A road or junction (corridor, intersection, street, bridge) counts only when its text also holds a numbered address.
+  - A facility with a name of its own, and a public body's building, is a public place.
+  - Words in a street name ("Center Street") and the place's own city name ("Asbury Park") don't count.
 - **What is blanked** (post-hooks of `event_place` and `event_decision`): address text, geocode query, map point, and
   the address-bearing place ID. The address tables built from these readings leave homes out.
+- **Nothing is blanked without a copy.** The `event_place` build copies each home's row to `bronze.place_home_address` and
+  blanks only what that copy covers, in one statement. If a copy can't be made, the build fails and changes nothing.
+  Nothing is removed from `bronze`, the geocode cache included.
+- **Place ID:** `home_` and 12 random digits, made once and kept in the copy. It isn't a hash of the address, so nobody
+  can find it by trying known addresses.
 - **Block group and tract:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps only those two
-  (`bronze.place_home_tract`, shown on `event_place_geocoded`). No match means neither. The nightly job runs it.
+  (`bronze.place_home_tract`, shown on `event_place_geocoded` for blanked rows). No match means neither. The nightly job
+  runs it. A row blanked before its lookup is looked up from the copy.
 - **First removal from stored rows** (a person runs it, after the lookup): `dbt run-operation mask_home_addresses`. It
-  first copies those rows to `bronze.place_home_address`. Nothing is removed from `bronze`, the geocode cache included,
-  and the command refuses while any home has not been looked up.
+  copies and blanks as the build does, and refuses while any home has not been looked up.
+- **To put a row back:** copy its columns from `bronze.place_home_address` (same `event_place_id` and `extracted_at`). The
+  next `event_place` build blanks it again while the rule still calls it a home, so change the rule first.
 - **Not covered:** `bronze` keeps the source readings whole, and decision headlines and summaries still hold any
   address the text itself says.
 - Homes from the #5463 read save both too. Homes read before 2026-12-29 have only the tract, because their address
