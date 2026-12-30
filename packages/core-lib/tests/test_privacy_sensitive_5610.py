@@ -1,7 +1,6 @@
 """Which texts touch a sensitive subject (#5610)."""
 
 import pytest
-
 from core_lib.privacy.sensitive import is_sensitive
 
 
