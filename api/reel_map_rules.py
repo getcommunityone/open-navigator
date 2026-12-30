@@ -210,7 +210,8 @@ def may_show(row: Mapping[str, Any]) -> bool:
     if ADDRESS_MASK in (sentence or ADDRESS_MASK):
         # The headline's own address is masked, and the map must not give it back.
         return False
-    if not _ONE_PROPERTY.search(_ROAD_NUMBER.sub(" ", label)):
+    # An approximate place is a home's area (#5560): one property, whatever its label says.
+    if not row.get("location_is_approximate") and not _ONE_PROPERTY.search(_ROAD_NUMBER.sub(" ", label)):
         return True
     said = redact_text(row["decision_statement"], row["state_code"], row["jurisdiction_name"], school=False)  # fmt: skip
     if ADDRESS_MASK in (said or ""):

@@ -20,6 +20,10 @@ models:
       on_schema_change: fail
       contract:
         enforced: true
+      meta:
+        # what the public view changes (macros/served_home_area.sql, #5560): a home's address and exact point stay in gold
+        public:
+          redacted: [subject_id, primary_latitude, primary_longitude]
     columns:
       - name: event_decision_id
         description: "PK; the decision this score is for. FK -> event_decision (relationships test, warn)."

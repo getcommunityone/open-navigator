@@ -1,0 +1,164 @@
+version: 2
+
+# #5560: which extracted places are private homes, and what is shown instead of their address. The hiding itself is done
+# where the site reads, in macros/served_home_area.sql. No row of event_place, event_decision or bronze is changed.
+
+models:
+  - name: event_place_home
+    description: >
+      One row per event_place row: is it a private home, its random id and its Census tract. PRIVATE: place_id is the
+      address as a slug, so publish_public_serving never lists this table. The public views join it.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [block_group_geoid]
+        to: ref('census_block_group')
+        to_columns: [geoid]
+    columns:
+      - name: event_place_id
+        description: >
+          Primary key, and FK -> event_place.event_place_id (asserted by a test: event_place is partitioned with a
+          composite primary key).
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('event_place')
+              field: event_place_id
+              config:
+                severity: warn
+      - name: extracted_at
+        description: "The extraction this answer is for. A view uses it only for that extraction."
+        data_type: timestamp
+        constraints:
+          - type: not_null
+      - name: analysis_id
+        description: "The meeting analysis the place was read in (event_place.analysis_id)."
+        data_type: integer
+      - name: place_id
+        description: "The place's slug within that analysis. Never served for a home."
+        data_type: text
+      - name: is_home
+        description: >
+          True when the numbered address may be a private home (stg_places__home_address). Empty when the text starts with a
+          number and nobody has checked whether it is an address: the public views leave such a place out.
+        data_type: boolean
+      - name: is_called_home
+        description: "True when the record itself calls it a home, house or residence. Only then does the site say 'a home'."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: home_id
+        description: "The home's random id from bronze.place_home_id; empty for any other place."
+        data_type: text
+      - name: house_number
+        description: "First number of a numbered address, to find it in a decision's text. Private."
+        data_type: text
+      - name: street_word
+        description: "First word of the street, to find the address in a decision's ids. Private."
+        data_type: text
+      - name: tract_geoid
+        description: "11-digit Census tract of a home, only when it is in the place's recorded state; else empty."
+        data_type: text
+      - name: block_group_geoid
+        description: "12-digit Census block group of a home inside that tract, when known. Private: kept for #5636, never served."
+        data_type: text
+      - name: area_name
+        description: "The tract in words, as in 'Census tract 125.02'."
+        data_type: text
+      - name: latitude
+        description: "Latitude of a point inside the tract, the same for every home in it. Never the home's own."
+        data_type: double precision
+      - name: longitude
+        description: "Longitude of a point inside the tract, the same for every home in it. Never the home's own."
+        data_type: double precision
+
+  - name: event_decision_home
+    description: >
+      One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its
+      headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'
+      (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in Census tract 125.02" or "an address in Census tract 125.02" where an address was taken out.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      meta:
+        # what the public view changes (macros/served_home_area.sql)
+        public:
+          left_out: [extracted_at, primary_place_id, primary_is_hidden, place_refs, subject_id, legislation_refs, financial_item_refs, primary_latitude, primary_longitude, names_only_homes]
+    columns:
+      - name: event_decision_id
+        description: >
+          Primary key, and FK -> event_decision.event_decision_id (asserted by a test: event_decision is partitioned with a
+          composite primary key).
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('event_decision')
+              field: event_decision_id
+              config:
+                severity: warn
+      - name: extracted_at
+        description: "The extraction this answer is for. The event_decision view uses it only for that extraction."
+        data_type: timestamp
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code of the decision."
+        data_type: text
+      - name: primary_place_id
+        description: "The main place; a home is its random home_id, an unchecked numbered address is empty."
+        data_type: text
+      - name: primary_is_hidden
+        description: "True when the main place is a home or an unchecked numbered address."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: place_refs
+        description: "The places the decision names, with a home as its home_id and unchecked numbered addresses left out."
+        data_type: jsonb
+      - name: subject_id
+        description: "The subject; the home_id when it was written as a home's address."
+        data_type: text
+      - name: legislation_refs
+        description: "The bills and ordinances it names, without ids that hold a home's address."
+        data_type: jsonb
+      - name: financial_item_refs
+        description: "The money items it names, without ids that hold a home's address."
+        data_type: jsonb
+      - name: primary_latitude
+        description: "Latitude of a point inside the tract of the home that is the main place."
+        data_type: double precision
+      - name: primary_longitude
+        description: "Longitude of a point inside the tract of the home that is the main place."
+        data_type: double precision
+      - name: tract_geoid
+        description: "11-digit Census tract, only when every address the headline and statement give is a home in it."
+        data_type: text
+      - name: area_name
+        description: "That tract in words, as in 'Census tract 125.02'."
+        data_type: text
+      - name: names_only_homes
+        description: "True when the headline and statement give at least one address and every one may be a home. False when none is on record."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: is_called_home
+        description: "True when the record calls every one of those addresses a home. Only then does the site say 'a home'."
+        data_type: boolean
+        constraints:
+          - type: not_null

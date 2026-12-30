@@ -655,6 +655,11 @@ outputPorts:
   contractId: open-navigator-public-decision_place_label
   type: table
   description: 'One row per AI-extracted decision that gets a place label: a street-level address or named road from the decision''s own primary place that agrees with the decision''s own government (state, city/county) — see the model header for the exact rule.'
+- name: event_decision_home
+  version: 1.0.0
+  contractId: open-navigator-public-event_decision_home
+  type: table
+  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name.'
 - name: decision_company_mention
   version: 1.0.0
   contractId: open-navigator-public-decision_company_mention
@@ -1230,6 +1235,11 @@ outputPorts:
   contractId: open-navigator-public-place_local_news
   type: table
   description: The local government stories from each place's own local news site (#4916), served on its Local News tab.
+- name: place_local_news_check
+  version: 1.0.0
+  contractId: open-navigator-public-place_local_news_check
+  type: table
+  description: When each place's local news sites were last read (#5673), so its pages can say "News last checked Dec 30".
 - name: weekly_edition
   version: 1.0.0
   contractId: open-navigator-public-weekly_edition

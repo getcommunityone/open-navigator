@@ -36,6 +36,7 @@ import asyncpg
 from loguru import logger
 
 from core_lib.privacy import is_school_board
+from core_lib.privacy.home_area import address_in_words
 from core_lib.privacy.served import NO_OFFICIALS, Officials, load_officials, redact_text
 
 #: The match bases that alert (Decision 6). Everything else is a guess or someone else's event.
@@ -413,7 +414,8 @@ async def _served_titles(serving: Any, rows: Iterable[Any], officials: Officials
     def served(row: Any, officials: Officials) -> str | None:
         place = row["jurisdiction_name"]
         school = is_school_board(place, row["body_name"])
-        return redact_text(row["title"], row["state_code"], place, school, officials=officials)
+        title = redact_text(row["title"], row["state_code"], place, school, officials=officials)
+        return address_in_words(title) if title else title  # an agenda item, not a decision: no area is known
 
     rows = list(rows)
     if all(served(r, NO_OFFICIALS) == r["title"] for r in rows):

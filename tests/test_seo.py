@@ -945,6 +945,7 @@ def test_detail_page_html_carries_the_record(monkeypatch, built_index):
 # --- the record's words go through the privacy filter (#5547); every name and address here is made up --------------
 
 _FETCH_DETAIL = seo_detail._fetch_detail
+_AREA = "Census tract 125.02"
 _SENTENCE = "The board deferred the patio permit for the home of Dana Quillfeather at 4127 Elmwood Drive for two weeks."
 _HEADLINE = "Patio permit at 4127 Elmwood deferred two weeks"
 _PLACE = {"jurisdiction_name": "Exampleton", "city": "Exampleton", "state": "Alabama", "state_code": "AL"}
@@ -954,7 +955,7 @@ _ROWS = {
         **_PLACE,
         "meeting_summary": f"{_SENTENCE} Alex Thistlewood voted yes.",
         "headline_title": "Dana Quillfeather asks for a patio permit",
-        "decision_pairs": [[_HEADLINE, _SENTENCE]],
+        "decision_pairs": [[_HEADLINE, _SENTENCE, "d-1"]],
     },
     "decisions": {
         **_PLACE,
@@ -999,6 +1000,8 @@ class _Conn:
         return self.row
 
     async def fetch(self, sql, *_a):
+        if "event_decision_home" in sql:
+            return [{"event_decision_id": i, "area_name": _AREA, "is_called_home": True} for i in _a[0] if i == "d-1"]
         title = "Hearing on the home of Dana Quillfeather at 4127 Elmwood Drive"
         return [{"meeting_title": title, "meeting_date": "2026-10-13", "event_meeting_id": 4242}]
 
@@ -1037,15 +1040,20 @@ def test_a_page_never_gives_search_engines_a_private_name_or_a_home_address(monk
     m = _page(monkeypatch, kind, rid, dict(_ROWS[kind]))
     whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs], m.jsonld])
     assert "Quillfeather" not in whole and "Elmwood" not in whole and "4127" not in whole
-    assert ("(address removed)" in whole) == (kind != "bodies")  # a committee's page lists that meeting by its date
+    assert "(address removed)" not in whole  # said in words instead (#5560)
+    # the decision's area is known; a meeting's summary and a bill have none, and a committee's page lists the meeting by its date
+    assert ("not shown" in whole) == (kind in ("meetings", "bills"))
+    assert (f"a home in {_AREA}" in whole) == (kind in ("meetings", "decisions"))
 
 
 def test_an_official_keeps_the_name_and_the_page_says_the_rest(monkeypatch):
     m = _page(monkeypatch, "meetings", "4242", dict(_ROWS["meetings"]))
     assert "Dana Q." in m.description and "Alex Thistlewood voted yes" in m.description
-    assert "Patio permit at (address removed) deferred two weeks" in m.body_html_extra
+    assert f"Patio permit at a home in {_AREA} deferred two weeks" in m.body_html_extra
     d = _page(monkeypatch, "decisions", "d-1", dict(_ROWS["decisions"]))
-    assert d.title.startswith("Patio permit at (address removed) deferred two weeks — Exampleton, AL")
+    assert d.title.startswith(f"Patio permit at a home in {_AREA} deferred two weeks — Exampleton, AL")
+    # the area and the resident's name never stand on one page
+    assert "Dana" not in json.dumps([d.title, d.description, d.body_html_extra])
 
 
 def test_a_school_boards_page_names_no_private_person(monkeypatch):
@@ -1059,7 +1067,7 @@ def test_a_number_that_is_a_street_address_is_left_out(monkeypatch):
     m = _page(monkeypatch, "bills", "b-1", row)
     whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs]])
     assert "85" not in whole and "Elmwood" not in whole
-    assert m.title.startswith("Notice of Intent for (address removed)")
+    assert m.title.startswith("Notice of Intent for an address (not shown)")
     numbered = _page(monkeypatch, "bills", "b-1", dict(_ROWS["bills"]))
     assert numbered.title.startswith("2026-14: ")
 
@@ -1067,7 +1075,7 @@ def test_a_number_that_is_a_street_address_is_left_out(monkeypatch):
 def test_the_outcome_is_filtered_too(monkeypatch):
     row = {**_ROWS["decisions"], "outcome": "Contract talks with Dana Quillfeather opened"}
     m = _page(monkeypatch, "decisions", "d-1", row)
-    assert "Contract talks with Dana Q. opened" in m.body_html_extra
+    assert "Contract talks with a person opened" in m.body_html_extra  # this page gives the area of a home
 
 
 def test_an_address_one_decision_hides_goes_from_the_whole_meeting_page(monkeypatch):

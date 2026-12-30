@@ -177,13 +177,33 @@ def test_the_night_reads_only_new_meetings_and_builds_by_name():
 
     assert "d.created_at >= %s" in nightly.NEW_SQL and "NOT EXISTS" in nightly.NEW_SQL
     assert nightly.MAX_USD == 1.0
-    assert nightly.build_command()[-3:] == ["--select", "meeting_place_tract", "meeting_entity_mention"]
+    assert nightly.build_command()[-6:] == [
+        "--select", "meeting_place_tract", "meeting_entity_mention",
+        "stg_places__home_address", "event_place_home", "event_decision_home",
+    ]  # fmt: skip
     assert "hosting.dbt_guard" in nightly.build_command()
     cmds = nightly.geocode_commands()
-    assert len(cmds) == 3
+    assert len(cmds) == 4
     assert cmds[0][-2:] == ["--source", "census"]
     assert cmds[1][-4:] == ["--source", "nominatim", "--limit", str(nightly.NOMINATIM_A_NIGHT)]
     assert cmds[2][-3:] == ["--backfill-blocks", "--limit", str(nightly.BLOCK_BACKFILL_A_NIGHT)]
+    assert cmds[3][-2:] == ["-m", "ingestion.geocode.home_tracts"]  # older extractions' homes (#5560)
+
+
+def test_a_failed_place_lookup_never_logs_the_address(monkeypatch):
+    from llm.gemini import enrich_analysis_places as enrich
+
+    def fail(*_args, **_kwargs):  # the error's URL holds the query; this address is made up
+        raise OSError("https://example.org/?q=12+Oak+Street")
+
+    monkeypatch.setattr(enrich.urllib.request, "urlopen", fail)
+    messages: list[str] = []
+    handler = enrich.logger.add(messages.append)
+    try:
+        assert enrich._nominatim_geocode("12 Oak Street", city="Mobile", state="AL") is None
+    finally:
+        enrich.logger.remove(handler)
+    assert "OSError" in messages[0] and "oak" not in messages[0].lower()
 
 
 def test_a_short_source_leaves_its_pilot_share_to_the_others():
@@ -203,3 +223,15 @@ def test_an_address_in_the_decision_number_or_label_is_not_saved():
     safe, _ = privatize(answer, said)
     assert "zzyzx" not in json.dumps(safe).lower() and "77" not in json.dumps(safe)
     assert [x.get("d") for x in safe if x["k"] != "hidden"] == ["2", None]
+
+
+def test_a_home_saves_its_block_group_and_tract():
+    # #5560: the lookup returns the block group; the tract is its first 11 digits. Older answers hold only a tract.
+    def row(geoid):
+        answer = [{"k": "home", "n": 1, "tract": geoid, "type": "address", "item": "a variance", "q": None}]
+        (home,), _ = places.check(answer, [line("x")], "Mobile", ())
+        return dict(zip(run.PLACE_COLUMNS, run.place_row(run.Meeting("m", "Mobile", "AL", "Council", []), home, "v")))
+
+    new, old = row("011250101002"), row("01125010100")
+    assert (new["tract_geoid"], new["block_group_geoid"]) == ("01125010100", "011250101002")
+    assert (old["tract_geoid"], old["block_group_geoid"]) == ("01125010100", None)

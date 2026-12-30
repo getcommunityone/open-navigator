@@ -11,7 +11,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: f
 
 const item = (over: Partial<NearItem>): NearItem => ({
   kind: 'food', id: 'f1', name: 'Test Pantry', detail: '1 Main St, Testville, ZZ', phone: '(205) 555-0100', day: null,
-  distance_miles: 0.4, source_url: 'https://example.org', ...over,
+  distance_miles: 0.4, location_is_approximate: false, source_url: 'https://example.org', ...over,
 })
 const answer = (over: Partial<NearHome>): NearHome => ({
   matched: true, scope: 'mile', radius_miles: 1, block_group_geoid: '990010001001', block_geoid: '990010070021053', tract_geoid: '99001007002',
@@ -45,6 +45,13 @@ describe('NearHomePage', () => {
     const src = readFileSync(new URL('./NearHomePage.tsx', import.meta.url), 'utf8')
     expect(src).toContain("api.post<NearHome>('/near-home', where)")
     expect(src).not.toMatch(/localStorage|sessionStorage|useSearchParams|navigate\(|track\([^)]*(zip|point|where)/)
+  })
+
+  it('says a home’s location is approximate instead of giving a distance (#5560)', () => {
+    const home = item({ kind: 'decision', id: 'd2', name: 'Variance approved', phone: null, day: '2026-01-02', distance_miles: null, location_is_approximate: true })
+    const out = html(<NearHomeResult data={answer({ items: [home] })} />)
+    expect(out).toContain('Jan 2, 2026 · Approximate location')
+    expect(out).not.toMatch(/miles away|Very close/)
   })
 
   it('lists what is near, with distance, the whole count and a way to act', () => {

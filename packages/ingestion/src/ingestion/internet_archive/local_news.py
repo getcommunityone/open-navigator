@@ -160,6 +160,7 @@ class SiteHome:
     region: str | None
     articles: int
     error: str | None = None
+    read_at: str | None = None  # when we asked the Wayback Machine (#5673)
 
 
 # ---------------------------------------------------------------- seeds
@@ -662,6 +663,7 @@ def read_site(wb: Wayback, seed: Seed, since: date) -> tuple[SiteHome, list[Arti
         locality=None,
         region=None,
         articles=0,
+        read_at=datetime.now(UTC).isoformat(),
     )
     found: dict[
         str, tuple[str, str, str | None]
@@ -816,7 +818,7 @@ UPSERT_SITE = f"""
 
 UPSERT_HOME = f"""
     INSERT INTO {HOME_TABLE} (site_key, capture_url, capture_at, http_status, title, site_name, description,
-        locality, region, articles, error) VALUES %s
+        locality, region, articles, error, fetched_at) VALUES %s
     ON CONFLICT (site_key) DO UPDATE SET
         capture_url = COALESCE(EXCLUDED.capture_url, {HOME_TABLE}.capture_url),
         capture_at  = COALESCE(EXCLUDED.capture_at, {HOME_TABLE}.capture_at),
@@ -828,8 +830,12 @@ UPSERT_HOME = f"""
         region      = COALESCE(EXCLUDED.region, {HOME_TABLE}.region),
         articles    = EXCLUDED.articles,
         error       = EXCLUDED.error,
-        fetched_at  = now()
+        -- the last read that answered (#5673): a failed read, or an older run loaded again, moves nothing
+        fetched_at  = CASE WHEN EXCLUDED.error IS NULL THEN GREATEST({HOME_TABLE}.fetched_at, EXCLUDED.fetched_at)
+                           ELSE {HOME_TABLE}.fetched_at END
 """
+#: One UPSERT_HOME row. A run made before ``read_at`` was written counts from when it is loaded.
+HOME_ROW = "(" + "%s, " * 11 + "COALESCE(%s::timestamptz, now()))"
 
 UPSERT_ITEM = f"""
     INSERT INTO {ITEM_TABLE} (news_item_id, source, media_type, outlet_key, url, title, publisher, published_at,
@@ -917,12 +923,13 @@ def load_dir(conn: Any, folder: Path) -> tuple[int, int]:
                 h.get("region"),
                 h.get("articles"),
                 h.get("error"),
+                h.get("read_at"),
             )
             for h in _read_jsonl(sites_file)
         ]
         with conn.cursor() as cur:
             for batch in _batched(rows):
-                execute_values(cur, UPSERT_HOME, batch)
+                execute_values(cur, UPSERT_HOME, batch, template=HOME_ROW)
         homes += len(rows)
     for art_file in sorted(folder.rglob("articles.jsonl")):
         seen: dict[str, tuple[Any, ...]] = {}

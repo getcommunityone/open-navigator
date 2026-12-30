@@ -202,6 +202,8 @@ NON_SERVING = frozenset(
         # Local government stories from each place's own news site, via the Internet Archive (#4916): local only
         # until the owner chooses to publish them; the API serves nothing from it where it is missing.
         "place_local_news",
+        # When each place's local news sites were last read (#5673): goes with place_local_news.
+        "place_local_news_check",
         # Archive.org Community Media meetings (#4889): local only until the owner chooses to publish them
         "meeting_internet_archive",
         # Places and public figures per meeting (#5463): local only until the owner chooses to publish them; they hold
@@ -403,6 +405,7 @@ CIVIC_SERVING = frozenset(
         "data_center_hearing_verified",
         # question dashboard: place label, company named, nearby tracked site (#508), ~0.5 MB (#528)
         "decision_place_label",
+        "event_decision_home",  # the area said in place of a home's address (#5560); about 1,300 small rows
         "decision_company_mention",
         "decision_nearby_data_center_site",
         # data center companies (MDM satellite) and projects with their companies,

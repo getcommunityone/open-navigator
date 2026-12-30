@@ -19,7 +19,7 @@ schema:
   name: event_decision
   physicalName: public.event_decision
   logicalType: object
-  description: AI-extracted decisions/actions (scalar cols typed, narrative blocks JSONB). One row per (analysis, decision); partitioned by extracted_at.
+  description: AI-extracted decisions/actions (scalar cols typed, narrative blocks JSONB). One row per (analysis, decision); partitioned by extracted_at. The public view shows a private home's place and subject ids as its random id, never its address (#5560).
   dataGranularityDescription: One row per (analysis, decision); partitioned by extracted_at.
   properties:
   - id: event_decision_id

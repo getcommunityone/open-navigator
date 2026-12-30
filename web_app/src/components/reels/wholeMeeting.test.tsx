@@ -278,7 +278,7 @@ describe('the Topic map', () => {
     expect(sheet('map')).toContain('This meeting’s moments')
   })
   it('gives a place its times to press, with no headline said twice', () => {
-    const placed = answer([m('a', 10, { place: { label: 'Test Park', latitude: 33.2, longitude: -87.5 } }), m('b', 75, { place: { label: 'Far Park' } })])
+    const placed = answer([m('a', 10, { place: { label: 'Test Park', latitude: 33.2, longitude: -87.5, location_is_approximate: false } }), m('b', 75, { place: { label: 'Far Park', location_is_approximate: false } })])
     const html = wrap(<PlacesTab data={placed} town="Testville" listed currentId="a" onPlay={() => {}} />)
     expect(html).toMatch(/aria-label="Moments at Test Park".*aria-label="0:10: Test item a"/)
     expect(html).toMatch(/aria-label="Moment that names Far Park".*aria-label="1:15: Test item b"/)

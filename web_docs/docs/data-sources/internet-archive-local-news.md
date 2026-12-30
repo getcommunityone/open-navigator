@@ -21,6 +21,9 @@ data). No person's details are read.
 
 ## How it works
 
+The sites matched to a place are also read every night, and the result is loaded the next morning
+([Local news every night](./local-news-nightly.md), #5673). The table is the by-hand run of the whole list.
+
 | Step | Command | Where it runs |
 |---|---|---|
 | Load the site list (about 6,171 sites, 523 of them Patch town pages) | `python -m ingestion.internet_archive.local_news sites` | Here |
@@ -69,7 +72,8 @@ A story from a matched site reaches `news_item_jurisdiction` with `match_basis =
 
 A place's **Local News** tab (`/jurisdiction/:id/news`) shows the local government stories from the place's own news
 sites from the last four weeks, next to the topic stories it already had. They come from `place_local_news` (served
-in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. Each
+in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. Stories
+from the paper's own feed are listed with them (`source = 'outlet_rss'`, #5673), with no saved copy. Each
 story's headline opens our own story page (`/news/:id`,
 [#5294](https://github.com/getcommunityone/open-navigator/issues/5294)), which links to the newsroom's page and to the
 Internet Archive's saved copy of the homepage that listed it, labelled **Saved homepage at the Internet Archive**. The
@@ -79,8 +83,10 @@ A story is shown when all of these hold:
 
 1. Its site serves one city or town (the matching rules above).
 2. Jev's headline screen (`stg_jev__news_headline_screen`, `is_local_government_action`, #5024) says a local government
-   body acted—the same gate as `news_story`. Sports, obituary and opinion pages are also left out by their address.
-   When a government word appears in the headline, it is kept as `match_text` for highlighting.
+   body acted—the same gate as `news_story`. With no Jev answer, a free word rule decides
+   ([how well it agrees with Jev](./local-news-nightly.md#how-well-the-rule-agrees-with-jev), #5673). Sports, obituary
+   and opinion pages are also left out by their address, and unsafe words by the headline. When a government word
+   appears in the headline, it is kept as `match_text` for highlighting.
 3. Its `jurisdiction_id` is assigned by matching the headline against exact county, city and town names in the
    outlet's state (#5015): counties match before cities/towns, exact names only (so "Maryland City" never matches
    "Maryland"), and city names followed by County, Parish or Borough are skipped. If no place in the state is named

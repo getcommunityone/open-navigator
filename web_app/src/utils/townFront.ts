@@ -6,6 +6,7 @@ import type { NewsResponse } from '../api/news'
 import type { UpcomingMeeting } from '../api/townUpcomingMeetings'
 import { meetingPageHref, readMeetingHref } from '../lib/meetingHref'
 import { isProcedural, outcomeTone } from './decisionOutcome'
+import { HIDDEN_ADDRESS } from './hiddenAddress'
 import { clockLabel, isWebUrl } from './localEvents'
 
 function byRank(lines: EditionLine[] | undefined): EditionLine[] {
@@ -166,17 +167,17 @@ export function weekAgo(weekStart: string, today: string): string | null {
 }
 
 /**
- * The marks the API leaves in words about a private person: an address taken out, a surname cut to its letter after a title
+ * The marks the API leaves in words about a private person (besides `HIDDEN_ADDRESS`): a surname cut to its letter after a title
  * ("Mr. E."), or a name cut to "First L." ("Pat E. asked"). "Martin L. King" is a whole name, so a letter with a name after it
  * isn't one, unless what follows starts a new sentence ("…by Pat E. The board…").
  */
 const PRIVATE_PERSON =
-  /\(address removed\)|\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\.|\b[A-Z][a-z]+ [A-Z]\.(?!\s+(?!(?:The|A|An|It|He|She|They|This|That|These|There|No|After|In|On|One|Two|Three|All|Staff|Council|Commissioners?|Board|Members?|Residents?|Neighbors?)\b)[A-Z][a-z])/
+  /\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\.|\b[A-Z][a-z]+ [A-Z]\.(?!\s+(?!(?:The|A|An|It|He|She|They|This|That|These|There|No|After|In|On|One|Two|Three|All|Staff|Council|Commissioners?|Board|Members?|Residents?|Neighbors?)\b)[A-Z][a-z])/
 
 /** Whether a meeting's card would lead with a decision about a private person or their home. */
 export function aboutPrivatePerson(m: MeetingCard): boolean {
   const d = m.lead_decision
-  return PRIVATE_PERSON.test(d?.decision_statement ?? '') || PRIVATE_PERSON.test(d?.decision_headline ?? '')
+  return [d?.decision_statement ?? '', d?.decision_headline ?? ''].some((text) => HIDDEN_ADDRESS.test(text) || PRIVATE_PERSON.test(text))
 }
 
 /**

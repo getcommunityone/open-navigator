@@ -2702,6 +2702,9 @@ export interface paths {
          *     (decision, geocoded place); primary places are ordered first. All filters
          *     are optional, supporting nation -> state -> viewport drill-down.
          *
+         *     A private home's pin is a point inside its Census tract, and says so
+         *     (``location_is_approximate``, #5560). Every home in a tract shares that point.
+         *
          *     Example::
          *
          *         GET /api/decision/map?state=AL&theme=Housing&limit=2000
@@ -5135,7 +5138,9 @@ export interface paths {
          * News
          * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
          *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
-         *     (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
+         *     (``place_local_news``, #4916), with the government word marked and, when the story was found there, a link to the
+         *     Internet Archive's saved copy. A request by ``jurisdiction_id`` also says when those sites were last read
+         *     (``checked_at``, #5673).
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -12081,6 +12086,8 @@ export interface components {
          * @description A single geocoded civic-decision pin for the map.
          */
         DecisionMapPin: {
+            /** Area Name */
+            area_name?: string | null;
             /** Decision Id */
             decision_id?: string | null;
             /** Event Date */
@@ -12100,6 +12107,11 @@ export interface components {
             jurisdiction_name?: string | null;
             /** Latitude */
             latitude: number;
+            /**
+             * Location Is Approximate
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Longitude */
             longitude: number;
             /** Normalized Address */
@@ -16848,6 +16860,11 @@ export interface components {
             label: string;
             /** Latitude */
             latitude?: number | null;
+            /**
+             * Location Is Approximate
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Longitude */
             longitude?: number | null;
         };
@@ -17116,7 +17133,7 @@ export interface components {
             detail?: string | null;
             /**
              * Distance Miles
-             * @description Straight line, rounded to a tenth. Null in a ZIP answer.
+             * @description Straight line, rounded to a tenth. Null in a ZIP answer, and when the location is approximate.
              */
             distance_miles?: number | null;
             /** Id */
@@ -17126,6 +17143,12 @@ export interface components {
              * @enum {string}
              */
             kind: "decision" | "data_center" | "health" | "food" | "shelter" | "jobs";
+            /**
+             * Location Is Approximate
+             * @description A decision about a private home, placed at a point inside its Census tract.
+             * @default false
+             */
+            location_is_approximate: boolean;
             /** Name */
             name: string;
             /** Phone */
@@ -17225,7 +17248,7 @@ export interface components {
         NewsItem: {
             /**
              * Archive Url
-             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site (source 'ia_local_news', #4916), else null.
+             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site found there (source 'ia_local_news', #4916), else null. A story from the paper's own feed (source 'outlet_rss', #5673) has none.
              */
             archive_url?: string | null;
             /**
@@ -17302,6 +17325,11 @@ export interface components {
         };
         /** NewsResponse */
         NewsResponse: {
+            /**
+             * Checked At
+             * @description When the place's own local news sites were last read (#5673). Set only for a request by jurisdiction_id with no topic; null when unknown.
+             */
+            checked_at?: string | null;
             /**
              * Checked Through
              * @description The newest story date held.

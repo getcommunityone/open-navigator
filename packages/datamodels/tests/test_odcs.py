@@ -305,6 +305,41 @@ def test_redacted_columns_are_marked_and_unprojected_columns_dropped():
     assert "null" in email["description"].lower()
 
 
+def test_a_view_with_a_macro_of_its_own_says_what_it_changes_in_meta():
+    model = {
+        "name": "event_place",
+        "description": "One row per place.",
+        "config": {
+            "contract": {"enforced": True},
+            "meta": {
+                "public": {
+                    "left_out": ["note"],
+                    "redacted": ["address"],
+                    "added": [
+                        {
+                            "name": "is_area",
+                            "data_type": "boolean",
+                            "description": "An area.",
+                        }
+                    ],
+                }
+            },
+        },
+        "columns": [
+            {"name": "id", "data_type": "text", "description": "id"},
+            {"name": "address", "data_type": "text", "description": "address"},
+            {"name": "note", "data_type": "text", "description": "gold only"},
+        ],
+    }
+    props = _props(odcs.contract_for(*odcs.as_served(model)))
+    assert list(props) == ["id", "address", "is_area"]
+    assert {"property": "redactedInPublic", "value": True} in props["address"][
+        "customProperties"
+    ]
+    plain = {k: v for k, v in model.items() if k != "config"}
+    assert odcs.as_served(plain) == (plain, None)
+
+
 def test_severity_and_conditions_are_kept():
     model = {
         "name": "t",

@@ -18,6 +18,7 @@ import ast
 import asyncio
 import datetime as dt
 import importlib
+import json
 import re
 import typing
 from pathlib import Path
@@ -284,6 +285,21 @@ def test_trending_term_evidence_route(monkeypatch, tuscaloosa_officials) -> None
     assert SURNAME not in excerpt and HOUSE not in excerpt and "Hartwell" not in excerpt
     assert "Johnathan P." in excerpt and "Kip Tyner" in excerpt  # the official keeps their name
     assert "<mark>data center</mark>" in excerpt
+
+
+def test_decision_timeline_route_filters_the_label_of_each_side(monkeypatch, tuscaloosa_officials) -> None:
+    """#5560: the labels are taken out of competing_views, so they pass the filter that competing_views does."""
+    from api.routes import decisions
+
+    views = {"dominant_view": {"view_label": f"Johnathan {SURNAME} of {HOUSE} Elmwood Street asked for the variance"},
+             "counter_views": [{"view_label": f"Neighbors of {HOUSE} Elmwood Street objected"}, {"view_label": "Traffic comes first"}]}
+    row = {"event_decision_id": "d1", "headline": "Variance", "decision_statement": "", "outcome": "APPROVED", "primary_theme": None,
+           "competing_views": json.dumps(views), "meeting_name": None, "meeting_date": None, "meeting_video_id": None, "is_current": True}  # fmt: skip
+    body = _get(decisions, decisions.router, "/api/decision/d1/thread", _Conn([row]), monkeypatch)
+    assert body.status_code == 200
+    assert SURNAME not in body.text and HOUSE not in body.text
+    [item] = body.json()
+    assert "asked for the variance" in item["prevailing_label"] and item["counter_labels"][1] == "Traffic comes first"
 
 
 def test_meeting_transcript_route(monkeypatch, tuscaloosa_officials) -> None:

@@ -158,8 +158,14 @@ Optional environment variables:
 `core_lib.notify.daily_brief` sends one low-priority ntfy update at **7:05 a.m. Central** (or hourly when the
 `hourly.conf` timer drop-in is installed) summarizing the 5 pipeline stages from the local API
 (`GET <api_url>/api/batch-jobs?cohort=all&detail=summary`), live `systemd --user` status for active pipeline jobs
-(`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`),
-`topic-nightly`, and stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
+(`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`,
+`news-nightly.service`), `topic-nightly`, local news, and stalled jobs/low disks (plus `city_batch_load` when runs exist
+in the last 24 hours).
+
+**Local news (#5673).** The "Local news:" line says when [`news-nightly`](../data-sources/local-news-nightly.md) last ran
+and how many headlines it added, and passes on a problem at the Internet Archive. With no good run for more than 26
+hours, the brief starts with "Local news: no good run in over 26 hours.", and the first such brief from 7 a.m. Central is
+sent as urgent. Before the job's first run the line says no run is recorded, and nothing is urgent.
 
 **Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
 from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum

@@ -398,7 +398,7 @@ def test_lines_go_through_the_privacy_filter(monkeypatch) -> None:
     r = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30")
     assert r.status_code == 200
     decision = r.json()["sections"]["decisions"][0]
-    assert decision["title"] == "Patio permit at (address removed) deferred two weeks"
+    assert decision["title"] == "Patio permit at an address (not shown) deferred two weeks"
     assert decision["summary"] == "<mark>Permit</mark> for Dana Q. Alex Thistlewood voted yes."
     assert not {"decision_statement", "state_code", "jurisdiction_name"} & set(decision)
     assert r.json()["sections"]["meetings"][0]["title"] == "Select Board"

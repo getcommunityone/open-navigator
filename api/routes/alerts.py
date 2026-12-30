@@ -10,9 +10,11 @@ from fastapi import APIRouter, Depends
 from opentelemetry import trace
 from sqlalchemy.orm import Session
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 from typing import Dict, Any
 
 from api.database import get_db
+from api.home_places import without_area
 from api.models import User, ProximityAlert
 from api.auth import require_auth
 from models.proximity_alert import ProximityAlertCreate
@@ -59,11 +61,13 @@ def create_proximity_alert_and_scan(
         # search_path (public-first); never hard-code a schema qualifier.
         # acos() input is clamped to [-1, 1] to prevent domain errors, and
         # distance is computed once in a CTE to avoid duplicate evaluation.
-        sql_query = text("""
+        sql_query = """
             WITH scored_places AS (
                 SELECT
                     event_place_id AS id,
-                    COALESCE(normalized_address, raw_text, place_id) AS name,
+                    CASE WHEN g.location_is_approximate THEN concat_ws(' in ', 'An address', g.area_name)
+                         ELSE COALESCE(normalized_address, raw_text, place_id) END AS name,
+                    g.location_is_approximate AS location_is_approximate,
                     latitude,
                     longitude,
                     jurisdiction_name,
@@ -76,7 +80,7 @@ def create_proximity_alert_and_scan(
                             + sin(radians(:lat)) * sin(radians(latitude))
                         ))
                     )) AS distance
-                FROM event_place_geocoded
+                FROM event_place_geocoded g
                 WHERE latitude IS NOT NULL
                   AND longitude IS NOT NULL
             )
@@ -88,19 +92,22 @@ def create_proximity_alert_and_scan(
                 jurisdiction_name,
                 city,
                 state_code,
-                distance
+                location_is_approximate,
+                -- a private home stands at a point inside its Census tract, so its distance isn't known (#5560)
+                CASE WHEN NOT location_is_approximate THEN distance END AS distance
             FROM scored_places
             WHERE distance <= :radius
-            ORDER BY distance
+            ORDER BY scored_places.distance
             LIMIT 100;
-        """)
+        """
+        where = {"lat": alert_in.latitude, "lon": alert_in.longitude, "radius": alert_in.target_radius_meters}
+        try:
+            with db.begin_nested():  # a failed read must not lose the alert staged above
+                rows = list(db.execute(text(sql_query), where))
+        except ProgrammingError:  # the views were published before the two columns (api/home_places.py)
+            rows = list(db.execute(text(without_area(sql_query)), where))
 
-        result = db.execute(
-            sql_query,
-            {"lat": alert_in.latitude, "lon": alert_in.longitude, "radius": alert_in.target_radius_meters},
-        )
-
-        nearby_items = [dict(row._mapping) for row in result]
+        nearby_items = [dict(row._mapping) for row in rows]
         span.set_attribute("alert.nearby_count", len(nearby_items))
 
         # Commit atomically after the scan succeeds

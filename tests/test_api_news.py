@@ -22,6 +22,9 @@ class _Conn:
         #: What the topic-coverage probe answers; by default, tracked when there are rows.
         self.tracked = bool(self.rows) if tracked is None else tracked
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
+        #: What place_local_news_check answers (#5673): when the place's news sites were last read.
+        self.checked: datetime | None = None
+        self.checked_error: Exception | None = None
 
     async def fetch(self, sql: str, *params: Any):
         if "FROM jurisdictions" in sql:  # the gate's city and town names (#3251): none in these route tests
@@ -37,6 +40,11 @@ class _Conn:
         if sql is news_routes.TOPIC_TRACKED_SQL:
             self.calls.append((sql, params))
             return self.tracked
+        if sql is news_routes.NEWS_CHECKED_SQL:
+            self.calls.append((sql, params))
+            if self.checked_error:
+                raise self.checked_error
+            return self.checked
         return datetime(2026, 12, 3, tzinfo=UTC) if self.rows else None
 
 
@@ -205,7 +213,7 @@ def test_feed_story_defaults_to_an_article_link(monkeypatch):
 
 def test_empty_result(monkeypatch):
     body = _get(monkeypatch, _Conn([]), {"topic": "data-centers"}).json()
-    assert body == {"items": [], "total": 0, "checked_through": None, "topic_tracked": False}
+    assert body == {"items": [], "total": 0, "checked_through": None, "checked_at": None, "topic_tracked": False}
 
 
 def test_topic_with_news_elsewhere_is_tracked_even_when_this_place_has_none(monkeypatch):
@@ -445,6 +453,76 @@ def test_an_unpublished_place_local_news_still_serves_the_other_stories(monkeypa
     conn = _LocalConn([_row()], local_error=asyncpg.exceptions.UndefinedTableError("place_local_news"))
     body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
     assert [i["news_story_id"] for i in body["items"]] == ["s1"]
+
+
+# --- #5673: stories from the paper's own feed, and when we last checked ------------------------------------------
+
+
+def _feed_story(**kw) -> dict[str, Any]:
+    base = {
+        "news_story_id": "f1", "news_item_id": "i9", "title": "City Council approves rezoning",
+        "url": "https://tuscaloosathread.com/council-approves-rezoning", "source": "outlet_rss",
+        "publisher": "Tuscaloosa Thread", "story_at_precision": "exact", "archive_url": None,
+        "story_at": datetime(2026, 12, 30, tzinfo=UTC),
+    }
+    base.update(kw)
+    return _local(**base)
+
+
+def test_local_news_sql_names_the_feed_as_the_source_when_there_is_no_saved_copy():
+    sql, _ = news_routes.build_local_news_query("AL", None, "tuscaloosa_0177256")
+    assert "CASE WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source" in sql
+
+
+def test_a_feed_story_is_served_with_no_archive_copy(monkeypatch):
+    conn = _LocalConn([], [_feed_story()])
+    item = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()["items"][0]
+    assert item["source"] == "outlet_rss" and item["archive_url"] is None
+    assert item["url"] == "https://tuscaloosathread.com/council-approves-rezoning"
+
+
+def test_a_feed_headline_naming_a_private_person_is_left_out(monkeypatch):
+    conn = _LocalConn([], [_feed_story(title="Mary Ann Smith asks city council for rezoning"), _feed_story(
+        news_story_id="f2", url="https://tuscaloosathread.com/budget", title="City Council delays budget vote")])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert [i["news_story_id"] for i in body["items"]] == ["f2"] and body["total"] == 1
+
+
+def test_a_place_request_says_when_its_news_sites_were_last_read(monkeypatch):
+    conn = _LocalConn([], [_feed_story()])
+    conn.checked = datetime(2026, 12, 30, 10, 0, tzinfo=UTC)
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert datetime.fromisoformat(body["checked_at"]) == conn.checked
+    assert (news_routes.NEWS_CHECKED_SQL, ("tuscaloosa_0177256",)) in conn.calls
+
+
+def test_a_place_with_no_story_still_says_when_it_was_checked(monkeypatch):
+    conn = _LocalConn([], [])
+    conn.checked = datetime(2026, 12, 30, 10, 0, tzinfo=UTC)
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["items"] == [] and body["checked_at"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"state": "AL"},
+        {"jurisdiction_id": "tuscaloosa_0177256", "topic": "data-centers"},
+        {"jurisdiction_id": "tuscaloosa_0177256", "topics": "guns,fire-and-ems"},
+    ],
+)
+def test_checked_at_is_only_for_a_places_own_news(monkeypatch, params):
+    conn = _LocalConn([_row()], [])
+    conn.checked = datetime(2026, 12, 30, tzinfo=UTC)
+    assert _get(monkeypatch, conn, params).json()["checked_at"] is None
+    assert all(sql is not news_routes.NEWS_CHECKED_SQL for sql, _ in conn.calls)
+
+
+def test_checked_at_is_null_where_the_table_is_not_published(monkeypatch):
+    conn = _LocalConn([_row()], [])
+    conn.checked_error = asyncpg.exceptions.UndefinedTableError("place_local_news_check")
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["checked_at"] is None and [i["news_story_id"] for i in body["items"]] == ["s1"]
 
 
 # --- #5298: the story page runs the same gates as the list -------------------------------------------------------

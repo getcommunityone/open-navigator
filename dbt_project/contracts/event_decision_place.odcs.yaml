@@ -19,7 +19,7 @@ schema:
   name: event_decision_place
   physicalName: public.event_decision_place
   logicalType: object
-  description: public.event_decision_place — bridge, one row per (decision, place_id). Links public.event_decision to public.event_place via the decision's place_refs[] / primary_place_id slugs, resolved within the same analysis_id. Anchored on event_decision (the multimodal pipeline) because event_policy_decision (the TEXT pipeline) has no place_refs and is in a disjoint id-space. Orphan refs (a referenced place_id with no event_place row in its analysis, ~2.6%) are dropped pending a place-backfill pass.
+  description: public.event_decision_place — bridge, one row per (decision, place_id). Links public.event_decision to public.event_place via the decision's place_refs[] / primary_place_id slugs, resolved within the same analysis_id. Anchored on event_decision (the multimodal pipeline) because event_policy_decision (the TEXT pipeline) has no place_refs and is in a disjoint id-space. Orphan refs (a referenced place_id with no event_place row in its analysis, ~2.6%) are dropped pending a place-backfill pass. The public view shows a private home's place_id as its random id (#5560).
   dataGranularityDescription: One row per (decision, place_id).
   properties:
   - id: event_decision_place_id

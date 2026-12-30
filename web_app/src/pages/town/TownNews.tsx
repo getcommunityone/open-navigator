@@ -4,6 +4,7 @@ import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import PlaceNewsList from '../../components/place/PlaceNewsList'
 import TownFollow from '../../components/place/TownFollow'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
+import { newsCheckedLabel } from '../../utils/newsChecked'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { townLabel, useTown } from './TownLayout'
 
@@ -11,9 +12,15 @@ export default function TownNews() {
   const place = useTown()
   const { data, isPending, isError, refetch } = usePlaceNews(place.jurisdiction_id)
   useDocumentTitle(`Local news: ${townLabel(place)}`)
+  const checked = newsCheckedLabel(data?.checked_at)
   return (
     <div data-testid="town-news">
       <h1 className="text-3xl font-bold text-gray-900">{place.name} in the news</h1>
+      {checked && (
+        <p className="mt-1 text-sm text-gray-600" data-testid="news-checked">
+          {checked}
+        </p>
+      )}
       <p className="mt-2 text-gray-700">Each headline opens the newsroom that reported it.</p>
       {isPending && <PanelSkeleton what="the news" minHeight={240} />}
       {isError && <LoadError what="the news" onRetry={() => void refetch()} />}

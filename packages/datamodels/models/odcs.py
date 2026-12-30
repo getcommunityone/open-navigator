@@ -97,6 +97,27 @@ def projections(macro_text: str) -> dict[str, dict[str, list[str]]]:
     return result
 
 
+def as_served(
+    model: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, list[str]] | None]:
+    """The model with the columns its public view adds, and the view's projection, from ``config.meta.public``.
+
+    For a view written by a macro of its own, as in ``served_home_area.sql``, whose text :func:`projections` can't
+    read. ``left_out`` and ``redacted`` name columns of the model; ``added`` lists the view's own columns."""
+    public = ((model.get("config") or {}).get("meta") or {}).get("public")
+    if not public:
+        return model, None
+    model = {
+        **model,
+        "columns": [*(model.get("columns") or []), *public.get("added", [])],
+    }
+    left_out = set(public.get("left_out", []))
+    return model, {
+        "columns": [c["name"] for c in model["columns"] if c["name"] not in left_out],
+        "redacted": list(public.get("redacted", [])),
+    }
+
+
 def serving_bodies(macro_text: str) -> dict[str, str]:
     """Relations the macro's materialize mode slims: ``rows`` (same columns) or ``columns`` (fewer too)."""
     block = _dict_block(macro_text, "neon_bodies")
@@ -533,7 +554,10 @@ def build_contracts(dbt_dir: Path = DBT_DIR) -> Built:
         if model is None or not _enforced(model):
             left_out.append(name)
             continue
-        contracts[name] = contract_for(model, projected.get(name), slimmed.get(name))
+        model, public = as_served(model)
+        contracts[name] = contract_for(
+            model, projected.get(name) or public, slimmed.get(name)
+        )
     return Built(contracts, left_out, _drop_unresolved(contracts))
 
 

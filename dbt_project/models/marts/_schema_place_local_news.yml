@@ -4,9 +4,11 @@ models:
   - name: place_local_news
     description: >
       The local government stories from each place's own local news site (#4916), served on its Local News tab. One
-      row per story and place. A story is here when it came from an Internet Archive local news site that serves
-      one city or town (#4896), Jev's headline screen says a local government body acted (#5024), and it passes
-      news_gate. Sports, obituaries and opinion paths are left out. Headlines only.
+      row per story and place. A story is here when it came from a local news site that serves one city or town,
+      found on an Internet Archive saved homepage (#4896) or in the paper's own feed (#5673); Jev's headline screen
+      says a local government body acted (#5024) or, with no Jev answer, the free word rule does (#5673); and it
+      passes news_gate and the content-safety words. Sports, obituaries and opinion paths are left out. Headlines
+      only.
     config:
       materialized: table
       on_schema_change: fail
@@ -42,16 +44,16 @@ models:
         description: "The news site: its host, or host/state/town on Patch."
         data_type: text
       - name: title
-        description: "The headline as the site printed it (link text, or the headline field of its page data)."
+        description: "The headline as the site printed it (link text, the headline field of its page data, or its feed's title)."
         data_type: text
       - name: match_text
-        description: "The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when Jev approved the headline without a keyword match."
+        description: "The first local government word the headline names (council, mayor, zoning, budget, vote…), as printed, when present; null when the headline passed without one of those words."
         data_type: text
       - name: url
         description: "The story on the news site."
         data_type: text
       - name: archive_url
-        description: "The Internet Archive's saved copy of the homepage that listed the story."
+        description: "The Internet Archive's saved copy of the homepage that listed the story; null for a story from the paper's own feed."
         data_type: text
       - name: author
         description: "Journalist byline when available from embedded page data (#4991)."
@@ -60,14 +62,49 @@ models:
         description: "The curated outlet name (news_outlet.outlet_name), else the site's own name (og:site_name), else its site_key."
         data_type: text
       - name: story_at
-        description: "The date in the story's URL, else when a saved homepage first listed it."
+        description: "The date in the story's URL or the feed, else when we first saw it listed."
         data_type: timestamptz
       - name: story_at_precision
-        description: "'exact' when the URL dates the story, 'about' when the date is when a homepage first listed it."
+        description: "'exact' when the URL or the feed dates the story, 'about' when the date is when we first saw it listed."
         data_type: text
         tests:
           - accepted_values:
               arguments: {values: ['exact', 'about']}
+      - name: state_code
+        description: "Two-letter state code of the place."
+        data_type: text
+      - name: state
+        description: "Full state name of the place."
+        data_type: text
+
+  - name: place_local_news_check
+    description: >
+      When each place's local news sites were last read (#5673), so its pages can say "News last checked Dec 30".
+      One row per jurisdiction_id. A place's sites are the ones whose home it is and the ones with a story about it;
+      the newest read of any of them counts, from the paper's own feed or from the Internet Archive.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news', 'api']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key: the county, city or town."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: checked_at
+        description: "The newest read of any of the place's local news sites."
+        data_type: timestamptz
+        tests: [not_null]
       - name: state_code
         description: "Two-letter state code of the place."
         data_type: text
@@ -119,7 +156,7 @@ unit_tests:
       - input: ref('news_outlet')
         format: sql
         rows: |
-          select 'https://www.tuscaloosa-example.org' as website_url, 'Tuscaloosa Example News' as outlet_name
+          select 'https://www.tuscaloosa-example.org' as website_url, 'Tuscaloosa Example News' as outlet_name, 'tuscaloosa-example' as outlet_key
       - input: ref('stg_ia_local_news__site')
         format: sql
         rows: |
@@ -192,7 +229,7 @@ unit_tests:
       - input: ref('news_outlet')
         format: sql
         rows: |
-          select 'https://tuscaloosathread.com' as website_url, 'Tuscaloosa Thread' as outlet_name
+          select 'https://tuscaloosathread.com' as website_url, 'Tuscaloosa Thread' as outlet_name, 'tuscaloosa-thread' as outlet_key
       - input: ref('stg_ia_local_news__site')
         format: sql
         rows: |
@@ -235,3 +272,136 @@ unit_tests:
         - {news_item_id: c2, jurisdiction_id: walker_01127}
         - {news_item_id: c3, jurisdiction_id: tuscaloosa_01125}
         - {news_item_id: c4, jurisdiction_id: tuscaloosa_0177256}
+
+  # #5673: the papers' own feeds and the free word rule. Expected: a new story (r1), a Jev yes the rule would miss (r6),
+  # one row for a link found twice (r7), and an Internet Archive story Jev never answered (r8). Left out: a football
+  # story (r2), a private name (r3), unsafe text (r4), a Jev no (r5) and an outlet with no place (r9).
+  - name: place_local_news_takes_feed_stories_the_word_rule_passes
+    model: place_local_news
+    given:
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'r1' as news_item_id, 'outlet_rss' as source, 'tuscaloosa-thread' as outlet_key, 'https://tuscaloosathread.com/council-rezoning' as url, 'City Council approves rezoning for new homes' as title, null::text as archive_url, null::text as author, '2026-12-30'::timestamptz as published_at, '2026-12-30'::timestamptz as story_at
+          union all
+          select 'r2', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/football', 'City Council votes to name street for football coach', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r3', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/private-name', 'City Council approves Mary Jones rezoning request', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r4', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/unsafe', 'City Council approves zoning for porn shop', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r5', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/jev-no', 'Planning Commission room gets new chairs', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r6', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/jev-yes', 'Warming shelter opens downtown this week', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r7', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/budget', 'County approves budget for roads', 'https://web.archive.org/web/1/x', null, null::timestamptz, '2026-12-29'::timestamptz
+          union all
+          select 'r7-feed', 'outlet_rss', 'tuscaloosa-thread', 'https://tuscaloosathread.com/budget', 'County approves budget for roads', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+          union all
+          select 'r8', 'ia_local_news', 'tuscaloosathread.com', 'https://tuscaloosathread.com/school-board', 'School board votes on new calendar', 'https://web.archive.org/web/2/x', null, '2026-12-28'::timestamptz, '2026-12-28'::timestamptz
+          union all
+          select 'r9', 'outlet_rss', 'al-com', 'https://al.com/elsewhere', 'City Council approves budget', null, null, '2026-12-30'::timestamptz, '2026-12-30'::timestamptz
+      - input: ref('news_item')
+        format: sql
+        rows: |
+          select 'r1' as news_item_id, 'https://tuscaloosathread.com/council-rezoning' as url
+          union all select 'r2', 'https://tuscaloosathread.com/football'
+          union all select 'r3', 'https://tuscaloosathread.com/private-name'
+          union all select 'r4', 'https://tuscaloosathread.com/unsafe'
+          union all select 'r5', 'https://tuscaloosathread.com/jev-no'
+          union all select 'r6', 'https://tuscaloosathread.com/jev-yes'
+          union all select 'r7', 'https://tuscaloosathread.com/budget'
+          union all select 'r8', 'https://tuscaloosathread.com/school-board'
+          union all select 'r9', 'https://al.com/elsewhere'
+      - input: ref('stg_jev__news_headline_screen')
+        format: sql
+        rows: |
+          select 'r5' as news_item_id, false as is_local_government_action
+          union all select 'r6', true
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'tuscaloosa_0177256' as jurisdiction_id
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://tuscaloosathread.com' as website_url, 'Tuscaloosa Thread' as outlet_name, 'tuscaloosa-thread' as outlet_key
+          union all select 'https://www.al.com', 'AL.com', 'al-com'
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'tuscaloosathread.com' as site_key, 'Tuscaloosa Thread' as home_site_name
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'tuscaloosa_0177256' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name, 'Tuscaloosa' as name, 'city' as jurisdiction_type
+      - input: ref('news_given_names')
+        format: sql
+        rows: |
+          select 'mary' as name
+      - input: ref('news_given_name_ordinary_words')
+        format: sql
+        rows: |
+          select 'grace' as name
+      - input: ref('news_non_person_names')
+        format: sql
+        rows: |
+          select 'rural king' as phrase
+      - input: ref('news_withhold_terms')
+        format: sql
+        rows: |
+          select 'arrested' as term, false as case_sensitive
+          union all select 'DUI' as term, true as case_sensitive
+      - input: ref('person_government')
+        format: sql
+        rows: |
+          select 'Walt Maddox' as full_name, 'AL' as state_code, true as is_current
+      - input: ref('trending_term_public_figure')
+        format: sql
+        rows: |
+          select 'nobody listed' as term
+    expect:
+      rows:
+        - {news_item_id: r1, publisher: Tuscaloosa Thread, archive_url: null, story_at_precision: exact}
+        - {news_item_id: r6, publisher: Tuscaloosa Thread, archive_url: null, story_at_precision: exact}
+        - {news_item_id: r7, publisher: Tuscaloosa Thread, archive_url: null, story_at_precision: exact}
+        - {news_item_id: r8, publisher: Tuscaloosa Thread, archive_url: "https://web.archive.org/web/2/x", story_at_precision: exact}
+
+  # A place's sites: its home site (read by feed and by the Internet Archive) and a site with a story about it.
+  - name: place_local_news_check_takes_the_newest_read_of_a_places_sites
+    model: place_local_news_check
+    given:
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select 'https://www.thread.example.org' as website_url, 'thread' as outlet_key
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'thread' as outlet_key, 'outlet_rss' as source, '2026-12-30 10:00+00'::timestamptz as last_seen_at
+          union all select 'thread', 'outlet_rss', '2026-12-29 10:00+00'::timestamptz
+          union all select 'thread', 'gdelt_gkg', '2026-12-31 10:00+00'::timestamptz
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select 'thread.example.org' as site_key, '2026-12-28 05:00+00'::timestamptz as home_fetched_at, '2026-12-20 00:00+00'::timestamptz as home_capture_at
+          union all select 'never-read.example.org', '2026-12-30 05:00+00'::timestamptz, null::timestamptz
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select 'thread.example.org' as site_key, 'city_1' as jurisdiction_id
+          union all select 'never-read.example.org', 'city_2'
+      - input: ref('place_local_news')
+        format: sql
+        rows: |
+          select 'thread.example.org' as site_key, 'county_1' as jurisdiction_id
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'city_1' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name
+          union all select 'city_2', 'AL', 'Alabama'
+          union all select 'county_1', 'AL', 'Alabama'
+    expect:
+      rows:
+        - {jurisdiction_id: city_1, checked_at: "2026-12-30 10:00:00+00"}
+        - {jurisdiction_id: county_1, checked_at: "2026-12-30 10:00:00+00"}

@@ -211,3 +211,90 @@ re-bought.
 Before the back catalogue: name lookups run about 4 a meeting at one a second, so all 372,000 transcripts would take
 about 18 days of constant requests to the public Nominatim service (2026 meetings only, 78,000: about 4 days). Use
 Census addresses only, or another geocoder, for that run.
+
+## Home addresses from earlier extractions (#5560)
+
+Owner, 2026-12-29: nothing is removed, blanked or trimmed in `bronze` or `gold`. A private home's address is hidden where
+the site reads it, and its Census area is shown instead.
+
+**What a reader sees**
+
+| Where | A private home shows |
+| --- | --- |
+| Headlines, sentences, alerts and emails | "an address in Census tract 125.02" |
+| The same, when the record itself calls it a home, house or residence | "a home in Census tract 125.02" |
+| The same, when there isn't one known area | "a home (address not shown)" or "an address (not shown)" |
+| Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |
+| Pins | a point inside the tract, marked as approximate |
+
+- The area and a private person's name never stand together, because the two would say where that person lives. Wherever an
+  answer gives the area (in words, as a place's label or as a pin), "Pat E." becomes "a person" in every text of that
+  decision, and "[name]" in a quote. When a name can't be taken out cleanly, the area is left out instead. Officials keep
+  their names.
+- The area is also left out when the text gives several addresses.
+- **Why the tract:** the owner's rule ([#5636](https://github.com/getcommunityone/open-navigator/issues/5636)) names a block by
+  its bounding streets only when the block has 10 or more homes and we know those streets. We hold no street names yet, so
+  every home shows its tract, an area of about 4,000 people. A home's block group is never shown.
+- All the homes in a tract share one pin. The decisions map draws them as one dot that lists every decision.
+- Near home lists a home's decision when that point is within the mile. It says "Approximate location" and
+  gives no distance.
+
+**How it works**
+
+- **Which places are homes** (`stg_places__home_address`): a numbered street address is hidden as a home unless the address or
+  a decision about it names a business or public place and nothing says home. Rules can't tell for most addresses, so most
+  are hidden, and the site calls them "an address" unless the record says home (`is_called_home`).
+  - One address in one city has one answer, from every meeting that names it.
+  - Text that starts with a number but may be no address ("12 Example" as a facility) has no answer (`is_home` is empty), and
+    the public views leave it out.
+  - A house number is needed: "10th Avenue", "Highway 31", "200 North" and "100 block of" have none.
+  - A road or junction (corridor, intersection, street, bridge) counts only when its text also holds a numbered address.
+  - A facility with a name of its own, and a public body's building, is a public place.
+  - Words in a street name ("Center Street") and the place's own city name ("Asbury Park") don't count. Neither does a street
+    said without its "Street" ("12 Example Park"), unless the reading gives the place a type of its own, such as a park.
+  - A short-term rental is a home.
+- **`gold.event_place_home`** (one row per place, private) says whether a place is a home, and gives its area and the
+  point inside that area. **`gold.event_decision_home`** (one row per decision) says what a decision that names a home is
+  served with.
+- **The public views** (`dbt_project/macros/served_home_area.sql`) join those two. A place with a number in it that has no
+  answer yet isn't served at all, so an address nobody has checked is never shown.
+- **A decision's other ids** (its subject, laws and money items) are left out when they spell a home's address, in any of the
+  ways the reading writes one.
+- **The id of a home** is random, made once and kept in `bronze.place_home_id`. Nobody can find it by trying known
+  addresses.
+- **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract and block group
+  (`bronze.place_home_tract`). Without an answer, the tract that holds the point we had is used. A match outside the
+  place's own recorded state is a wrong match, and that home has no area and no pin. The pin is a
+  point on the surface of the tract's block groups joined together, so it is always inside the tract. The block group stays in
+  the private tables, for #5636.
+- **The words** come last. The API takes the address out as before, and `core_lib.privacy.home_area` then writes the
+  sentence (`api/home_words.py`; the search-engine pages, weekly email and topic alerts call it too). It never sees the
+  address.
+- **The area's name** is written in one place, the dbt macro `home_area_name`. `web_app/src/utils/hiddenAddress.ts`
+  recognizes it, so change both together.
+- The nightly meeting-places job builds the home tables after its lookup. Each build points the public views at the new table
+  before the old one goes (`republish_home_views`), so decision pages keep working during the run.
+- A database whose public views are older than this change has no way to say which address is a home. Until its views are
+  published again, the API leaves out every place with a number in its text (`api/home_places.py`).
+
+**To undo:** revert the change and publish the public views again. No stored row was changed, so there is nothing to put
+back.
+
+**Not covered**
+
+- `public.event_decision` still holds the text as it was read. The API hides addresses when it answers, so a program that
+  reads the database directly sees them.
+- The API's address filter misses some, as it did before this change. On 2026-12-30 we asked for all 2,313 decisions that give
+  a home's house number: about 100 sentences and 32 headlines still held a home's address. Most say the place is a business,
+  or give the street without a word like "Street".
+- The home rule is a guess from words. In a sample of 40 exact pins, 38 were businesses or public places and 2 were
+  short-term rentals, which now count as homes. In a sample of 40 numbered places with no pin, about 8 looked like homes;
+  most were streets said without their "Street", which now count as homes too.
+- When one meeting gives an address under two ids, once as a public place ("the old school"), that reading is shown with its
+  address: 9 places.
+- On 2026-12-30 the rule hid 12,711 readings of an address and showed 879 as public places. The record says home for 317 of
+  the hidden ones.
+- `public.event_bill` and `public.event_financial_item` keep ids and texts that can hold a home's address. No page or API
+  answer gives those ids.
+- Homes from the #5463 read keep a tract and a block group in `bronze`. `meeting_place_tract` serves only the tract. Homes read
+  before 2026-12-29 have only the tract, because their address was dropped.
