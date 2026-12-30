@@ -4,8 +4,10 @@ import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import { VideoCameraIcon, MagnifyingGlassIcon, PlayIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
+import { isOnScreen } from '../lib/recordingPopup'
 import { extractKeywords, findBestMatch, isConfidentMatch, itemMoment } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
+import { useMeetingVideo } from './MeetingVideoContext'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
@@ -101,6 +103,7 @@ export default function MeetingPlayer({
 }: MeetingPlayerProps) {
   const playerRef = useRef<ReactPlayer>(null)
   const topRef = useRef<HTMLDivElement>(null)
+  const videoRef = useRef<HTMLDivElement>(null)
   const [playedSeconds, setPlayedSeconds] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [query, setQuery] = useState('')
@@ -219,6 +222,20 @@ export default function MeetingPlayer({
     setPlaying(true)
   }
 
+  // The Watch button and a claim's time play here rather than in a second copy of the video (#5679).
+  const setPagePlayer = useMeetingVideo()?.setPagePlayer
+  const seekRef = useRef(seekTo)
+  seekRef.current = seekTo
+  useEffect(() => {
+    if (!setPagePlayer) return
+    setPagePlayer({
+      onScreen: () => isOnScreen(videoRef.current?.getBoundingClientRect(), window.innerHeight),
+      show: () => topRef.current?.scrollIntoView({ block: 'start' }),
+      play: (seconds) => seekRef.current(seconds),
+    })
+    return () => setPagePlayer(null)
+  }, [setPagePlayer])
+
   const transcript = (
     <>
       {isLoading ? (
@@ -326,7 +343,7 @@ export default function MeetingPlayer({
         <div className="max-lg:contents lg:sticky lg:top-[calc(var(--site-header-h,0px)+16px)]">
           {/* Player */}
           <div className="z-20 max-lg:sticky max-lg:top-[var(--site-header-h,0px)] max-lg:-mx-4 max-lg:bg-white max-lg:pb-2 sm:max-lg:mx-0">
-            <div className="relative w-full overflow-hidden bg-black sm:rounded-lg" style={{ aspectRatio: '16 / 9' }}>
+            <div ref={videoRef} className="relative w-full overflow-hidden bg-black sm:rounded-lg" style={{ aspectRatio: '16 / 9' }}>
               <ReactPlayer
                 ref={playerRef}
                 url={`https://www.youtube.com/watch?v=${videoId}`}
