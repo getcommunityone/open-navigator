@@ -50,5 +50,5 @@ VidNavigator's answers name residents. They are kept whole in bronze, with a tab
 ## Verification
 
 - 51 Python tests, 6 of them on a throwaway Postgres; 41 web tests; type check clean.
-- The counts run on the local warehouse, read-only. The loader run twice there: 1,046 rows, 1,026 with a speaker.
+- The counts run on the local warehouse, read-only. The loader run once there: 1,046 rows, 1,026 with a speaker. The test runs it twice.
 - The new block drawn in a browser with the real figures. The whole page needs an admin sign-in and was not opened.
