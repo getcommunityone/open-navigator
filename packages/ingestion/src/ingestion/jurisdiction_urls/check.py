@@ -17,7 +17,7 @@ import re
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -125,6 +125,12 @@ class HostThrottle:
         self.mark(host)
 
 
+# What the name lookup says when a host has no address.
+NO_ADDRESS = re.compile(
+    r"errno -[25]\]|name or service not known|no address associated", re.IGNORECASE
+)
+
+
 class UrlChecker:
     def __init__(self, client: httpx.AsyncClient, throttle: HostThrottle | None = None):
         self.client = client
@@ -186,7 +192,17 @@ class UrlChecker:
             except httpx.TimeoutException:
                 return result(error="timeout")
             except httpx.HTTPError as exc:
-                return result(error=f"{type(exc).__name__}: {exc}"[:300])
+                failed = result(error=f"{type(exc).__name__}: {exc}"[:300])
+        # Some governments answer only at "www." (houstontx.gov had no address of its own on 2026-12-30).
+        if NO_ADDRESS.search(failed.error or "") and not host.startswith("www."):
+            parts = urlsplit(cand.url)
+            www = replace(
+                cand, url=parts._replace(netloc=f"www.{parts.netloc}").geturl()
+            )
+            tried = await self.check(www)
+            if tried.status_code is not None:
+                return result(tried.status_code, tried.final_url, tried.error)
+        return failed
 
 
 async def run_checks(
@@ -336,6 +352,18 @@ def load_candidates(
     return sorted(out.values(), key=lambda c: (c.jurisdiction_id, c.url))
 
 
+def load_no_address(engine) -> set[tuple[str, str]]:
+    """(place, address) pairs whose last check found no such host."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                f"SELECT DISTINCT ON (jurisdiction_id, url) jurisdiction_id, url, error "
+                f"FROM {TABLE} ORDER BY jurisdiction_id, url, checked_at DESC"
+            )
+        )
+        return {(j, u) for j, u, error in rows if NO_ADDRESS.search(error or "")}
+
+
 def load_recordings(engine) -> dict[str, int]:
     """This year's recordings per place."""
     with engine.connect() as conn:
@@ -399,6 +427,9 @@ async def amain(args: argparse.Namespace) -> None:
                 for c in load_candidates(engine, args.states, args.resume)
             }
             cands = [c for c in cands if (c.jurisdiction_id, c.url) in todo]
+    if args.no_address:
+        again = load_no_address(engine)
+        cands = [c for c in cands if (c.jurisdiction_id, c.url) in again]
     if args.limit:
         cands = cands[: args.limit]
     logger.info(
@@ -436,6 +467,11 @@ def main(argv: list[str] | None = None) -> None:
         "--with-recordings",
         action="store_true",
         help="with --several-sites: only places with a recording this year",
+    )
+    p.add_argument(
+        "--no-address",
+        action="store_true",
+        help="only addresses whose last check found no such host",
     )
     p.add_argument(
         "--resume",

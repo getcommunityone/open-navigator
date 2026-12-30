@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: int_jurisdiction_best_website
+    description: >
+      The one website served for each jurisdiction (#5738), picked from every address on record
+      (int_jurisdiction_websites): an owner override first, then a site that at least two sources name (addresses that
+      forward to the same site count as one), then the better source. A site whose last check found no such host goes
+      last. GRAIN: one row per jurisdiction_id. Feeds jurisdictions.website_url.
+    columns:
+      - name: jurisdiction_id
+        description: "PK (tested unique and not null). Canonical jurisdiction id."
+        tests: [not_null, unique]
+      - name: website_url
+        description: "The address served, as its source wrote it."
+        tests: [not_null]
+      - name: website_source
+        description: "The source that address came from (gsa, league, wikidata and so on)."
+        tests: [not_null]
+      - name: source_count
+        description: "How many sources name this site, addresses that forward to it included."
+        tests: [not_null]
+
+unit_tests:
+  - name: test_best_website_takes_the_site_sources_agree_on
+    model: int_jurisdiction_best_website
+    description: "#5738: agreement beats the first .gov name alphabetically; forwards count; a missing host goes last."
+    given:
+      - input: ref('int_jurisdiction_websites')
+        rows:
+          # Two .gov names; one is an office's. Another source names the main site.
+          - {jurisdiction_id: nashville, website_source: gsa, website_url: "https://jisnashville.gov"}
+          - {jurisdiction_id: nashville, website_source: gsa, website_url: "https://nashville.gov"}
+          - {jurisdiction_id: nashville, website_source: uscm, website_url: "http://www.nashville.gov"}
+          # The .gov name isn't the site; three other sources agree.
+          - {jurisdiction_id: denver, website_source: gsa, website_url: "https://denverco.gov"}
+          - {jurisdiction_id: denver, website_source: uscm, website_url: "http://www.denvergov.org"}
+          - {jurisdiction_id: denver, website_source: wikidata, website_url: "https://www.denvergov.org/"}
+          # The old address forwards to the new .gov, so the .gov has every vote.
+          - {jurisdiction_id: norwalk, website_source: gsa, website_url: "https://norwalkct.gov"}
+          - {jurisdiction_id: norwalk, website_source: uscm, website_url: "http://www.norwalkct.org"}
+          - {jurisdiction_id: norwalk, website_source: wikidata, website_url: "https://norwalkct.org/"}
+          # Nobody agrees and the .gov has no such host.
+          - {jurisdiction_id: gone, website_source: gsa, website_url: "https://gone.gov"}
+          - {jurisdiction_id: gone, website_source: census_cog, website_url: "http://gone.org"}
+          # Nobody agrees, nothing checked: the better source, as before.
+          - {jurisdiction_id: plain, website_source: wikipedia, website_url: "https://plain.org"}
+          - {jurisdiction_id: plain, website_source: league, website_url: "https://plain.us"}
+          # The owner's word comes first.
+          - {jurisdiction_id: chosen, website_source: override, website_url: "https://chosen.org"}
+          - {jurisdiction_id: chosen, website_source: gsa, website_url: "https://chosen.gov"}
+          - {jurisdiction_id: chosen, website_source: wikidata, website_url: "https://chosen.gov"}
+          # The same source twice is one voice.
+          - {jurisdiction_id: twice, website_source: gsa, website_url: "https://a-office.gov"}
+          - {jurisdiction_id: twice, website_source: gsa, website_url: "https://www.a-office.gov/x"}
+          - {jurisdiction_id: twice, website_source: wikidata, website_url: "https://twice.org"}
+          - {jurisdiction_id: twice, website_source: census_cog, website_url: "http://twice.org"}
+      - input: ref('stg_jurisdiction_url_check')
+        rows:
+          - {url: "http://www.norwalkct.org", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, final_url: "https://www.norwalkct.gov/", error: null}
+          - {url: "https://gone.gov", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: false, final_url: null, error: "ConnectError: [Errno -2] Name or service not known"}
+          # An older answer than a newer working one doesn't count.
+          - {url: "https://nashville.gov", checked_at: "2026-12-01 15:00+00", is_checked: true, is_working: false, final_url: null, error: "ConnectError: [Errno -2] Name or service not known"}
+          - {url: "https://nashville.gov", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, final_url: "https://www.nashville.gov/", error: null}
+    expect:
+      rows:
+        - {jurisdiction_id: nashville, website_url: "https://nashville.gov", website_source: gsa, source_count: 2}
+        - {jurisdiction_id: denver, website_url: "http://www.denvergov.org", website_source: uscm, source_count: 2}
+        - {jurisdiction_id: norwalk, website_url: "https://norwalkct.gov", website_source: gsa, source_count: 3}
+        - {jurisdiction_id: gone, website_url: "http://gone.org", website_source: census_cog, source_count: 1}
+        - {jurisdiction_id: plain, website_url: "https://plain.us", website_source: league, source_count: 1}
+        - {jurisdiction_id: chosen, website_url: "https://chosen.org", website_source: override, source_count: 1}
+        - {jurisdiction_id: twice, website_url: "https://twice.org", website_source: wikidata, source_count: 2}
