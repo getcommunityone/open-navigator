@@ -38,6 +38,11 @@ RELEASED_TOPIC = {
 # are rebuilt every morning, so holding these two back only left the maps behind the record. hosting.topic_nightly
 # builds them by name; its row-count check fails the run if either loses more than 10% of its rows.
 RELEASED_COUNTS = {"topic_meeting_year", "recorded_meeting_year"}
+# #5735 (owner, 2026-12-30): channel-discovered YouTube videos land in bronze_event_youtube with a blank
+# jurisdiction_id; holding this back froze new videos out of meeting_video_jurisdiction and Reels (1,192 high-mention
+# videos dropped between 2026-12-01 and 2026-12-16). Its inputs are bronze tables and scraped channel maps, and
+# hosting.topic_nightly counts intermediate tables before and after, failing if any loses more than 10% of its rows.
+RELEASED_YOUTUBE_JUR = {"int_event_youtube__jurisdiction_resolved"}
 NIGHTLY_END_MODELS = {
     "meeting_browse",
     "event_decision",
@@ -78,7 +83,12 @@ def test_every_model_on_the_plan_is_tagged_and_nothing_else():
     names = plan_list()
     assert len(names) == len(set(names)) == 316
     assert tagged_models() == (
-        set(names) - RETIRED - RELEASED - RELEASED_TOPIC - RELEASED_COUNTS
+        set(names)
+        - RETIRED
+        - RELEASED
+        - RELEASED_TOPIC
+        - RELEASED_COUNTS
+        - RELEASED_YOUTUBE_JUR
     )
 
 
@@ -120,3 +130,10 @@ def test_released_meeting_counts_are_built_by_the_topic_nightly():
 
     assert RELEASED_COUNTS <= set(NIGHTLY_MODELS)
     assert not (RELEASED_COUNTS & tagged_models())
+
+
+def test_released_youtube_jurisdiction_is_built_by_the_topic_nightly():
+    from hosting.topic_nightly import NIGHTLY_MODELS
+
+    assert RELEASED_YOUTUBE_JUR <= set(NIGHTLY_MODELS)
+    assert not (RELEASED_YOUTUBE_JUR & tagged_models())
