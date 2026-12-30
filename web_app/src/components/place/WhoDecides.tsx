@@ -5,9 +5,10 @@ import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { bodiesQuery } from '../../api/governingBodies'
 import type { PlaceIdentity } from '../../api/places'
-import { governedBy, memberCards, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
+import { governedBy, memberCards, MEMBERS_BASIS, unsettledMayorNote, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
 import { townPath } from '../../utils/townPaths'
 import { Face } from '../bodies/MemberCards'
+import HowCalculated from '../stance/HowCalculated'
 
 const SHOWN = 4
 
@@ -33,17 +34,24 @@ function Member({ card }: { card: MemberCard }) {
 export function WhoDecidesView({ place, data }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>; data: JurisdictionBodies | undefined }) {
   const cards = data ? memberCards(data.bodies) : []
   const main = data?.bodies.find((b) => b.is_primary)
-  if (!data || !main || cards.length === 0) return null
+  const mayors = unsettledMayorNote(main)
+  if (!data || !main || (cards.length === 0 && !mayors)) return null
+  // Many places have only their mayor on file: that is not the whole council, and the section says so.
+  const onlyMayor = main.members.filter((m) => m.is_current).every((m) => m.role === 'mayor')
   const own = data.jurisdiction_id === place.jurisdiction_id
   return (
     <section className="mt-10 border-t-2 border-gray-900 pt-5" aria-labelledby="who-decides" data-testid="who-decides">
       <h2 id="who-decides" className="m-0 text-xl font-bold text-gray-900">
-        Who decides in {place.name}
+        Who decides in {place.name} <HowCalculated caption={{ basis: MEMBERS_BASIS }} />
       </h2>
       <p className="m-0 mt-0.5 text-sm text-gray-600">{own ? main.body_name : `${data.jurisdiction_name} ${main.body_name}, which governs ${place.name}`}</p>
-      <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4">
-        {cards.slice(0, SHOWN).map((c) => <Member key={c.key} card={c} />)}
-      </ul>
+      {mayors && <p className="m-0 mt-2 text-[15px] text-gray-800">{mayors}</p>}
+      {onlyMayor && <p className="m-0 mt-2 text-[15px] text-gray-800">We don’t have the members of the {main.body_name} on file yet.</p>}
+      {cards.length > 0 && (
+        <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4">
+          {cards.slice(0, SHOWN).map((c) => <Member key={c.key} card={c} />)}
+        </ul>
+      )}
       <Link to={townPath(place.jurisdiction_id, 'government')} className="mt-1 inline-flex min-h-[44px] items-center gap-1 font-semibold text-teal-800 hover:underline">
         {cards.length > SHOWN ? `Show all ${cards.length}` : 'More about them'}
         <ChevronRight size={16} aria-hidden="true" />

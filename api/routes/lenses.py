@@ -56,6 +56,10 @@ class LensStat(BaseModel):
     tone: Optional[str] = None  # plain | green | amber | red | blue | purple
 
 
+#: The text of a card that is cleaned of private names and addresses before it is served.
+CARD_TEXT_FIELDS = SNIPPET_FIELDS | {"event_description", "outcome"}
+
+
 class LensCard(WithDecisionSentence):
     """One civic decision rendered as a story card within a lens."""
     headline: str
@@ -75,7 +79,8 @@ class LensCard(WithDecisionSentence):
     description: Optional[str] = None
     # Meeting type label ("City Council"), normalized from the stored value; None when blank/UNKNOWN (#797).
     meeting_type: Optional[str] = None
-    # The record's own words for the result ("Approved with conditions"); selected by the decision list only (#5595).
+    # The record's own words for the result ("Approved with conditions"), where the query reads it (#5595). It can be a
+    # sentence that names a person or an address, so every route serving these cards cleans it like the headline.
     outcome: Optional[str] = None
 
 
@@ -1018,4 +1023,4 @@ async def get_lenses(
             activity=activity,
             window=window,
             location_label=location_label,
-        ), SNIPPET_FIELDS | {"event_description"})
+        ), CARD_TEXT_FIELDS)

@@ -46,9 +46,23 @@ export interface GoverningBody {
   first_meeting_date: string | null
   last_meeting_date: string | null
   member_count: number
+  /** Names given as the current mayor when no date says which one holds the office; none of them is in `members` (#5595). */
+  unsettled_mayors?: string[]
   members: BodyMember[]
   recent_speakers: RecentSpeaker[]
 }
+
+/** Said in place of a mayor's card when our records name more than one, or null (#5595). */
+export function unsettledMayorNote(body: Pick<GoverningBody, 'unsettled_mayors'> | undefined): string | null {
+  const names = body?.unsettled_mayors ?? []
+  if (names.length < 2) return null
+  const listed = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `Our records name ${names.length === 2 ? 'two' : names.length} people as mayor, ${listed}, and don’t say who holds the office now.`
+}
+
+/** Where a list of members comes from and what it can miss, behind the ⓘ (#5595). */
+export const MEMBERS_BASIS =
+  'These are the people our sources list as current members. The sources are public lists of officials, governments’ own websites and meeting systems, and Open States. The list can miss someone or be behind an election.'
 
 export interface JurisdictionBodies {
   jurisdiction_id: string

@@ -23,8 +23,9 @@ only). Design: web_docs/docs/development/governing-bodies.md
 
 from __future__ import annotations
 
-from datetime import date
 import re
+import unicodedata
+from datetime import date
 from typing import Any, Optional
 
 import asyncpg
@@ -43,6 +44,12 @@ ROLE_ORDER = {
     "council_member": 6, "alderman": 6, "commissioner": 6, "supervisor": 6, "legislator": 6, "member": 7,
     "clerk": 8, "staff": 9,
 }
+
+
+_UNSETTLED = (
+    "Names our records give as the current mayor when they give more than one and no date says who holds the office now "
+    "(#5595). They are left out of ``members`` and ``member_count``."
+)
 
 
 class BodyMember(BaseModel):
@@ -94,6 +101,7 @@ class Body(BaseModel):
     first_meeting_date: Optional[date] = None
     last_meeting_date: Optional[date] = None
     member_count: int
+    unsettled_mayors: list[str] = Field(default_factory=list, description=_UNSETTLED)
     members: list[BodyMember]
     recent_speakers: list[RecentSpeaker]
 
@@ -133,6 +141,7 @@ class BodyHeader(BaseModel):
     first_meeting_date: Optional[date] = None
     last_meeting_date: Optional[date] = None
     member_count: int
+    unsettled_mayors: list[str] = Field(default_factory=list, description=_UNSETTLED)
     jurisdiction_id: str
     jurisdiction_name: str
     state_code: Optional[str] = None
@@ -276,6 +285,77 @@ def sort_members(rows: list[dict[str, Any]]) -> list[BodyMember]:
     ]
 
 
+_NAME_TITLE = re.compile(
+    r"^(?:the |hon(?:orable)?\.? |mayor |council ?(?:member|man|woman|person) |councilor |alder(?:man|woman|person)? |commissioner |dr\.? |mrs?\.? |ms\.? )+",
+    re.IGNORECASE,
+)
+_NAME_SUFFIX = {"jr", "sr", "ii", "iii", "iv"}
+
+
+def _name_key(name: str) -> tuple[str, str]:
+    """First and last name, without title, middle name, suffix or accents: "Mayor Knox H. White, Jr." is knox, white."""
+    plain = unicodedata.normalize("NFKD", _NAME_TITLE.sub("", " ".join(name.split()))).encode("ascii", "ignore").decode()
+    words = [w for w in re.split(r"[^a-z0-9'-]+", plain.lower()) if w and w not in _NAME_SUFFIX] or [name.strip().lower()]
+    return words[0], words[-1]
+
+
+def _seat_number(row: dict[str, Any]) -> Optional[str]:
+    found = re.search(r"\d+", row.get("district") or "")
+    return found.group() if found else None
+
+
+def _seat_key(row: dict[str, Any]) -> tuple[str, ...]:
+    first, last = _name_key(row["member_name"])
+    seat = "mayor" if row["role"] == "mayor" else _seat_number(row)
+    return (seat, first[0], last) if seat else (first, last)
+
+
+def _merge_ids(rows: list[dict[str, Any]], key: Any) -> list[dict[str, Any]]:
+    """Give the rows of one person one id and one spelling: those of the row we hold a photo or a biography for."""
+    groups: dict[Any, list[dict[str, Any]]] = {}
+    for r in rows:
+        groups.setdefault(key(r), []).append(r)
+    chosen: dict[int, dict[str, Any]] = {}
+    for same in groups.values():
+        ids = {r.get("person_id") for r in same if r.get("person_id")}
+        # Two people of one name each hold a numbered district of their own: they stay two.
+        if len(ids) > 1 and len({n for r in same if (n := _seat_number(r))}) > 1:
+            continue
+        best = min(same, key=lambda r: (not r.get("person_id"), not r.get("photo_url"), not r.get("biography"), len(r["member_name"])))
+        for r in same:
+            chosen[id(r)] = best
+    return [
+        {**r, "person_id": b.get("person_id"), "member_name": b["member_name"]} if (b := chosen.get(id(r))) else r for r in rows
+    ]
+
+
+def settle_members(rows: list[dict[str, Any]], today: Optional[date] = None) -> tuple[list[dict[str, Any]], list[str]]:
+    """One body's rows with each current member under one id, and one mayor (#5595).
+
+    Two sources can hold one person under two ids, and a former mayor can stay on a list with no end date. A body has one
+    mayor: when two people are named, the newest term that has begun wins, and with no dates to go by neither is listed and
+    both names are returned instead. Rows of ended seats are left as they are.
+    """
+    today = today or date.today()
+    past = [r for r in rows if not r["is_current"]]
+    current = _merge_ids([r for r in rows if r["is_current"]], lambda r: _name_key(r["member_name"]))
+    # "Ed" and "Edward" in District 2, or "Jim" and "James" as mayor: one seat, one last name, one first letter.
+    current = _merge_ids(current, _seat_key)
+
+    names = list(dict.fromkeys(r["member_name"] for r in current if r["role"] == "mayor"))
+    if len(names) < 2:
+        return current + past, []
+    begun = {
+        n: max((r["start_date"] for r in current if r["role"] == "mayor" and r["member_name"] == n and r.get("start_date") and r["start_date"] <= today), default=None)
+        for n in names
+    }
+    newest = max((d for d in begun.values() if d), default=None)
+    holders = [n for n, d in begun.items() if d == newest] if newest else []
+    now = holders[0] if len(holders) == 1 else None
+    kept = [r for r in current if r["role"] != "mayor" or r["member_name"] == now]
+    return kept + past, [] if now else sorted(names)
+
+
 def member_count(rows: list[dict[str, Any]]) -> int:
     """Distinct people holding a current seat (one person with two roles counts once)."""
     return len({r.get("person_id") or r["member_name"] for r in rows if r["is_current"]})
@@ -304,7 +384,7 @@ def assemble_bodies(
         by_body_s.setdefault(s["governing_body_id"], []).append(s)
     out: list[Body] = []
     for b in bodies:
-        ms = by_body_m.get(b["governing_body_id"], [])
+        ms, unsettled = settle_members(by_body_m.get(b["governing_body_id"], []))
         out.append(
             Body(
                 governing_body_id=b["governing_body_id"],
@@ -316,6 +396,7 @@ def assemble_bodies(
                 first_meeting_date=b.get("first_meeting_date"),
                 last_meeting_date=b.get("last_meeting_date"),
                 member_count=member_count(ms),
+                unsettled_mayors=unsettled,
                 members=sort_members(ms),
                 recent_speakers=[to_speaker(s) for s in by_body_s.get(b["governing_body_id"], [])],
             )
@@ -379,6 +460,7 @@ async def get_body(governing_body_id: str, limit: int = Query(25, ge=1, le=25)) 
             logger.error("body query failed for {}: {}", governing_body_id, exc)
             raise HTTPException(status_code=500, detail="Failed to load the body")
         b = dict(row)
+        members, unsettled = settle_members(members)
         return BodyDetail(
             body=BodyHeader(
                 governing_body_id=b["governing_body_id"],
@@ -390,6 +472,7 @@ async def get_body(governing_body_id: str, limit: int = Query(25, ge=1, le=25)) 
                 first_meeting_date=b.get("first_meeting_date"),
                 last_meeting_date=b.get("last_meeting_date"),
                 member_count=member_count(members),
+                unsettled_mayors=unsettled,
                 jurisdiction_id=b["jurisdiction_id"],
                 jurisdiction_name=b["jurisdiction_name"],
                 state_code=b.get("state_code"),

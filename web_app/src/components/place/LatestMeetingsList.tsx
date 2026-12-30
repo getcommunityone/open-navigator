@@ -11,6 +11,9 @@ import { NOT_ANALYZED, isPlatformMeeting, meetingHref } from '../../utils/whatsN
 import DateBadge from '../DateBadge'
 import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 
+/** Rows on a phone, where the page is long; the rest are one tap away in All meetings (#5595). */
+const ON_PHONE = 3
+
 export default function LatestMeetingsList({ meetings, place, skip = [] }: {
   meetings: MeetingCard[]
   place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>
@@ -31,7 +34,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
         </Link>
       </div>
       <ul className="mt-3 divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
-        {rows.map(({ meeting: m, records }) => {
+        {rows.map(({ meeting: m, records }, i) => {
           const platform = isPlatformMeeting(m)
           const analyzed = m.analyzed !== false
           const href = meetingHref(m)
@@ -51,7 +54,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
           return (
             <li
               key={m.meeting_id ?? m.platform_meeting_id ?? m.video_id ?? `${m.date}-${name}`}
-              className={`relative flex gap-3 px-3 py-3 sm:gap-4 sm:px-4 ${ownPage ? 'transition-colors hover:bg-teal-50/60' : ''}`}
+              className={`relative flex gap-3 px-3 py-3 sm:gap-4 sm:px-4 ${i >= ON_PHONE ? 'max-sm:hidden' : ''} ${ownPage ? 'transition-colors hover:bg-teal-50/60' : ''}`}
             >
               <DateBadge date={m.date} />
               <div className="min-w-0 flex-1">

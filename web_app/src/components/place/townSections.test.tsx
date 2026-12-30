@@ -9,13 +9,15 @@ import { bodiesQuery } from '../../api/governingBodies'
 import type { LocalFinance } from '../../api/localFinance'
 import type { PlaceIdentity } from '../../api/places'
 import type { PublicSafetyNewsItem } from '../../api/placePublicSafety'
-import { memberCards, type BodyMember, type GoverningBody, type JurisdictionBodies } from '../../lib/governingBodies'
+import { MEMBERS_BASIS, memberCards, type BodyMember, type GoverningBody, type JurisdictionBodies } from '../../lib/governingBodies'
 import TownFrontPage, { safetyHeadlines } from '../../pages/town/TownFrontPage'
 import MemberCards from '../bodies/MemberCards'
 import PhoneFold from '../PhoneFold'
 import { DecisionTopicsView, topicChips, topicsBasis } from './DecisionTopics'
 import { latestResults, LatestResultsView } from './LatestResults'
 import TownLinks from './TownLinks'
+import { NEUTRAL_LINE } from '../../utils/neutralLine'
+import { localIsoDate } from '../../utils/townFront'
 import { largestShares, taxesTitle, WhereTaxesGoView } from './WhereTaxesGo'
 import { WhoDecidesView } from './WhoDecides'
 
@@ -85,6 +87,26 @@ describe('who decides', () => {
     for (const data of [undefined, bodies([]), bodies([member('Flo Gum', { is_current: false })]), bodies([], { bodies: [] })]) expect(draw(<WhoDecidesView place={place} data={data} />)).toBe('')
   })
 
+  it('names every mayor our records give, and shows none of them, when nothing says who holds the office now', () => {
+    const main = { ...council.bodies[0]!, unsettled_mayors: ['Ada Alder', 'Hal Ivy'] }
+    const note = 'Our records name two people as mayor, Ada Alder and Hal Ivy, and don’t say who holds the office now.'
+    const data = { ...council, bodies: [{ ...main, members: main.members.filter((m) => m.role !== 'mayor') }] }
+    const html = draw(<WhoDecidesView place={place} data={data} />)
+    expect(html).toContain(note)
+    expect(count(html, 'Ada Alder')).toBe(1)
+    expect(draw(<MemberCards data={data} />)).toContain(note)
+    // Nobody else on file: the section still says it.
+    expect(draw(<WhoDecidesView place={place} data={{ ...council, bodies: [{ ...main, members: [] }] }} />)).toContain(note)
+    expect(draw(<WhoDecidesView place={place} data={council} />)).not.toContain('Our records name')
+  })
+
+  it('says so when only the mayor is on file, and where the list comes from', () => {
+    const missing = 'We don’t have the members of the City Council on file yet.'
+    expect(draw(<WhoDecidesView place={place} data={bodies([member('Ada Alder', { role: 'mayor', role_title: 'Mayor' })])} />)).toContain(missing)
+    expect(html).not.toContain(missing)
+    expect(MEMBERS_BASIS).toContain('The list can miss someone or be behind an election.')
+  })
+
   it('names the government that governs a community with none of its own', () => {
     const county = { ...council, jurisdiction_id: 'test_01125', jurisdiction_name: 'Test County', bodies: [{ ...council.bodies[0]!, body_name: 'County Commission' }] }
     expect(draw(<WhoDecidesView place={place} data={county} />)).toContain('Test County County Commission, which governs Testville')
@@ -98,7 +120,7 @@ const topics: PlaceDecisionTopics = {
   topics: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((slug, i) => ({ slug, label: `Topic ${slug}`, decisions: 200 - i * 10 })),
 }
 const card = (n: number, outcome: string | null = 'Approved') => ({ headline: `Test item ${n}`, url: `/decisions/d${n}`, date: '2026-12-15', meeting_type: 'City Council', outcome }) as DecisionListResponse['items'][number]
-const list = { items: [card(1), card(2, 'Denied'), card(3, 'Tabled to January')], total: 1300, failed: false, busy: false, onRetry: () => {}, onMore: () => {} }
+const list = { items: [card(1), card(2, 'Denied'), card(3, 'Tabled to January')], total: 1300, failed: false, moreFailed: false, busy: false, onRetry: () => {}, onMore: () => {} }
 const drawTopics = (data: PlaceDecisionTopics | undefined, asked: string | null = null, over: Partial<typeof list> = {}) =>
   draw(<DecisionTopicsView placeName="Testville" data={data} asked={asked} onPick={() => {}} list={{ ...list, ...over }} />)
 
@@ -123,6 +145,24 @@ describe('what a town decided, by topic', () => {
     const html = drawTopics(topics)
     for (const words of ['href="/decisions/d1"', '>Approved<', '>Denied<', '>On hold<', 'Dec 15, 2026', 'Show more']) expect(html).toContain(words)
     expect(drawTopics(topics, null, { onMore: undefined as never })).not.toContain('Show more')
+  })
+
+  it('keeps the decisions already read, and offers to try again, when the next ones don’t load', () => {
+    const html = drawTopics(topics, null, { moreFailed: true })
+    expect(count(html, 'data-testid="topic-decision"')).toBe(3)
+    for (const words of ['The next decisions didn’t load.', 'Try again']) expect(html).toContain(words)
+    expect(html).not.toContain('Show more')
+  })
+
+  it('says what was decided when the answer gives it, so a reader sees why it is under the topic', () => {
+    const html = drawTopics(topics, 'a', { items: [{ ...card(1), description: 'The council approved a test shelter.' }] })
+    expect(html).toContain('The council approved a test shelter.')
+    expect(drawTopics(topics, 'a')).not.toContain('topic-decision-about')
+  })
+
+  it('says we take no position only on a page that doesn’t say so itself', () => {
+    expect(drawTopics(topics)).not.toContain(NEUTRAL_LINE)
+    expect(draw(<DecisionTopicsView placeName="Testville" data={topics} asked={null} onPick={() => {}} list={list} neutral />)).toContain(NEUTRAL_LINE)
   })
 
   it('puts a result that is a whole sentence under the title, not on a chip', () => {
@@ -174,13 +214,15 @@ describe('where your taxes go', () => {
   it('draws the five largest shares as served, with the year, the source and one way to the taxes tab', () => {
     const html = draw(<WhereTaxesGoView place={place} finance={finance} />)
     expect(count(html, 'data-testid="taxes-share"')).toBe(5)
-    for (const words of ['Testville spends the most on administration and government', '34.6%', 'width:34.6%', '29.1%', '7.7%', 'Share of spending, fiscal year 2023', 'U.S. Census Bureau']) expect(html).toContain(words)
+    for (const words of ['In fiscal year 2023, Testville spent the most on administration and government', '34.6%', 'width:34.6%', '29.1%', '7.7%', 'Share of spending, fiscal year 2023', 'U.S. Census Bureau']) expect(html).toContain(words)
     expect(html).not.toContain('Education')
     expect(new Set([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]))).toEqual(new Set(['/jurisdiction/testville_0100001/money']))
   })
 
   it('shows no figure when the government has none of its own on file', () => {
-    for (const none of [undefined, null, { ...finance, matched: false }, { ...finance, categories: [] }]) {
+    const corrected = [{ category: 'Public Safety', amount: 9, share_pct: 104 }, { category: 'Utilities', amount: -1, share_pct: -4 }]
+    // Not its own figures, none at all, too old, or shares that can't be parts of one whole.
+    for (const none of [undefined, null, { ...finance, matched: false }, { ...finance, categories: [] }, { ...finance, fiscal_year: '2019' }, { ...finance, categories: corrected } as LocalFinance]) {
       const html = draw(<WhereTaxesGoView place={place} finance={none} />)
       expect(largestShares(none)).toEqual([])
       expect(html).toContain('data-testid="taxes-banner"')
@@ -188,25 +230,33 @@ describe('where your taxes go', () => {
     }
   })
 
-  it('makes no claim about the catch-all, nor before the figures are in', () => {
-    expect(taxesTitle([{ name: 'Other & Debt', pct: 60 }], 'Testville')).toBe('What Testville spends its money on')
+  it('makes no claim about the catch-all or a near tie, nor before the figures are in', () => {
+    const plain = 'What Testville spends its money on'
+    expect(taxesTitle([{ name: 'Other & Debt', pct: 60 }], 'Testville', '2023')).toBe(plain)
+    expect(taxesTitle([{ name: 'Utilities', pct: 30.4 }, { name: 'Public Safety', pct: 30 }], 'Testville', '2023')).toBe(plain)
+    expect(taxesTitle([{ name: 'Utilities', pct: 31 }, { name: 'Public Safety', pct: 30 }], 'Testville', '2023')).toContain('spent the most on utilities')
     expect(draw(<WhereTaxesGoView place={place} finance={undefined} pending />)).not.toContain('taxes-banner')
   })
 })
 
 describe('results of the latest meetings', () => {
   const read = [
-    [{ headline: 'Approve the minutes', outcome: 'Approved' }, { headline: 'Test paving', outcome: 'Approved', vote_yes: 5, vote_no: 2 }],
-    [{ headline: 'Test rezoning', outcome: 'Denied' }, { headline: 'Test grant', outcome: 'Tabled' }, { headline: 'Test briefing', outcome: 'Presented' }],
+    { date: '2026-12-08', decisions: [{ headline: 'Approve the minutes', outcome: 'Approved' }, { headline: 'Test paving', outcome: 'Approved', vote_yes: 5, vote_no: 2 }] },
+    { date: '2026-12-15', decisions: [{ headline: 'Test rezoning', outcome: 'Denied' }, { headline: 'Test grant', outcome: 'Tabled' }, { headline: 'Test briefing', outcome: 'Presented' }] },
   ]
-  it('counts them by result, without the votes on agendas and minutes, and says how many meetings', () => {
-    const data = latestResults(read)
-    expect(data).toEqual({ total: 4, meetings: 2, by: { approved: 1, denied: 1, held: 1, neutral: 1 }, votes: { yes: 5, no: 2, decisions: 1 } })
-    const html = draw(<LatestResultsView data={data} placeName="Testville" />)
-    for (const words of ['1 of 4 decisions approved in Testville’s latest 2 meetings', 'Approved: 1', 'Denied: 1', 'On hold: 1', 'Votes recorded on 1 of them: 5 yes, 2 no.']) expect(html).toContain(words)
+  const drawResults = (meetings: Parameters<typeof latestResults>[0], today = '2026-12-30') => draw(<LatestResultsView data={latestResults(meetings)} placeName="Testville" today={today} />)
+  it('counts them by result, without the votes on agendas and minutes, and says how many meetings and which', () => {
+    expect(latestResults(read)).toEqual({ total: 4, meetings: 2, days: ['2026-12-15', '2026-12-08'], by: { approved: 1, denied: 1, held: 1, neutral: 1 }, votes: { yes: 5, no: 2, decisions: 1 } })
+    const html = drawResults(read)
+    for (const words of ['1 approved, 1 denied, 1 put on hold and 1 with another result in Testville’s latest 2 meetings we have read', 'Dec 15, 2026; Dec 8, 2026', 'Approved: 1', 'Denied: 1', 'On hold: 1', 'Votes recorded on 1 of them: 5 yes, 2 no.']) expect(html).toContain(words)
+    expect(drawResults(read.slice(0, 1))).toContain('1 approved in Testville’s latest meeting we have read')
   })
-  it('is left out when no decision was read', () => {
-    expect(draw(<LatestResultsView data={latestResults([])} placeName="Testville" />)).toBe('')
+  it('is left out with no decision, no result, no date, or a newest meeting over a year old', () => {
+    expect(drawResults([])).toBe('')
+    expect(drawResults([{ date: '2026-12-15', decisions: [{ headline: 'Test briefing', outcome: 'Presented' }] }])).toBe('')
+    expect(drawResults(read.map((m) => ({ ...m, date: null })))).toBe('')
+    expect(drawResults(read, '2027-12-15')).not.toBe('')
+    expect(drawResults(read, '2027-12-16')).toBe('')
   })
 })
 
@@ -260,7 +310,7 @@ describe('the front page as a whole', () => {
     [bodiesQuery(id).queryKey, council],
     [['town', 'decision-topics', id], topics],
     [['local-finance', 'place', id], finance],
-    [['town', 'latest-results', id], latestResults([[{ headline: 'Test paving', outcome: 'Approved' }]])],
+    [['town', 'latest-results', id], latestResults([{ date: localIsoDate(new Date()), decisions: [{ headline: 'Test paving', outcome: 'Approved' }] }])],
   ]
   const at = (html: string, testId: string) => html.indexOf(`data-testid="${testId}"`)
 

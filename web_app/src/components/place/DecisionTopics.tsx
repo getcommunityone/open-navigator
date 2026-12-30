@@ -9,6 +9,7 @@ import { OUTCOME_CHIP, outcomeLabel, outcomeTone } from '../../utils/decisionOut
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import LoadError from '../loading/LoadError'
 import PanelSkeleton from '../loading/PanelSkeleton'
+import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import HowCalculated from '../stance/HowCalculated'
 import { day } from './OfficialVotes'
 
@@ -62,18 +63,22 @@ function Row({ card }: { card: Card }) {
         {card.url ? <Link to={card.url} className="text-inherit no-underline after:absolute after:inset-0 hover:text-teal-800 hover:underline">{title}</Link> : title}
       </h3>
       {result && !short && <p className="m-0 mt-1 line-clamp-2 text-sm text-gray-700">{result}</p>}
+      {/* Sent when a topic is pressed: what was decided, so a reader sees why it is under that topic. */}
+      {card.description && <p className="m-0 mt-1 line-clamp-2 text-sm text-gray-700" data-testid="topic-decision-about">{card.description}</p>}
     </li>
   )
 }
 
 /** The drawing, apart from its requests, so it is tested without one. */
-export function DecisionTopicsView({ placeName, data, asked, onPick, list }: {
+export function DecisionTopicsView({ placeName, data, asked, onPick, list, neutral = false }: {
   placeName: string
   data: PlaceDecisionTopics | undefined
   /** The topic the address names, or null. */
   asked: string | null
   onPick: (slug: string | null) => void
-  list: { items: Card[]; total: number | null; failed: boolean; busy: boolean; onRetry: () => void; onMore: (() => void) | null }
+  list: { items: Card[]; total: number | null; failed: boolean; moreFailed?: boolean; busy: boolean; onRetry: () => void; onMore: (() => void) | null }
+  /** Say that we take no position, on a page that doesn't say so above. */
+  neutral?: boolean
 }) {
   if (!data || data.total === 0) return null
   const { chips, picked } = topicChips(data, asked)
@@ -118,19 +123,21 @@ export function DecisionTopicsView({ placeName, data, asked, onPick, list }: {
             <ul className={`m-0 list-none divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white p-0 ${list.busy ? 'opacity-60' : ''}`}>
               {list.items.map((c) => <Row key={c.url ?? c.headline} card={c} />)}
             </ul>
+            {list.moreFailed && <p className="m-0 mt-2 text-sm text-gray-700" role="alert">The next decisions didn’t load.</p>}
             {list.onMore && (
               <button type="button" onClick={list.onMore} className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-teal-800 hover:underline">
-                Show more
+                {list.moreFailed ? 'Try again' : 'Show more'}
               </button>
             )}
           </>
         )}
       </div>
+      {neutral && <p className="m-0 mt-2 text-sm text-gray-600">{NEUTRAL_LINE}</p>}
     </section>
   )
 }
 
-export default function DecisionTopics({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+export default function DecisionTopics({ place, neutral }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'>; neutral?: boolean }) {
   const id = place.jurisdiction_id
   const [params, setParams] = useSearchParams()
   const asked = params.get(PARAM)
@@ -164,10 +171,13 @@ export default function DecisionTopics({ place }: { place: Pick<PlaceIdentity, '
       data={topics.data}
       asked={asked}
       onPick={pick}
+      neutral={neutral}
       list={{
         items: pages.flatMap((p) => p.items),
         total: pages[0]?.pagination.total ?? null,
-        failed: list.isError,
+        // A later page that fails leaves the rows already read in place.
+        failed: list.isError && pages.length === 0,
+        moreFailed: list.isFetchNextPageError,
         busy: list.isPlaceholderData || list.isFetchingNextPage,
         onRetry: () => void list.refetch(),
         onMore: list.hasNextPage && !list.isPlaceholderData ? () => void list.fetchNextPage() : null,

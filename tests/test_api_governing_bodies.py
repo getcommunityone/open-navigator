@@ -234,6 +234,81 @@ def test_sort_and_count_helpers():
     assert gb.member_count(MEMBERS) == 3
 
 
+def dated(row, start):
+    return {**row, "start_date": start}
+
+
+TODAY = date(2026, 12, 30)
+
+
+def test_one_person_under_two_ids_is_one_member_5595():
+    rows = [
+        member("Ed Alder", "council_member", "City Councilor", "District 2", "p-1"),
+        member("Edward Alder", "vice_chair", "Vice Chair", "2", "p-2", photo="https://city.example.gov/alder.png"),
+        member("Mayor Ana Q. Birch, Jr.", "mayor", "Mayor", None, "p-3"),
+        member("Ana Birch", "council_member", "Commissioner", None, "p-4", bio="Ana Birch was elected in 2025."),
+        member("José Cedar", "council_member", "City Councilor", None, "p-5"),
+        member("Jose Cedar", "council_member", "City Councilor", None, None),
+    ]
+    kept, unsettled = gb.settle_members(rows, TODAY)
+    # Everyone goes by the name and id of the row with the photo or the biography.
+    assert [(r["person_id"], r["member_name"]) for r in kept] == [
+        ("p-2", "Edward Alder"), ("p-2", "Edward Alder"), ("p-4", "Ana Birch"), ("p-4", "Ana Birch"),
+        ("p-5", "José Cedar"), ("p-5", "José Cedar"),
+    ]  # fmt: skip
+    assert unsettled == [] and gb.member_count(kept) == 3
+
+
+def test_two_people_stay_two_5595():
+    rows = [
+        # One name, each with a district of their own.
+        member("Pat Elm", "council_member", "City Councilor", "District 1", "p-1"),
+        member("Pat Elm", "council_member", "City Councilor", "District 4", "p-2"),
+        # One last name in one district, and a first letter that differs.
+        member("Lou Fir", "council_member", "City Councilor", "District 5", "p-3"),
+        member("Max Fir", "council_member", "City Councilor", "District 5", "p-4"),
+        # An ended seat is left as it is.
+        member("Lou Fir", "council_member", "City Councilor", "District 5", "p-9", current=False),
+    ]
+    kept, unsettled = gb.settle_members(rows, TODAY)
+    assert [r["person_id"] for r in kept] == ["p-1", "p-2", "p-3", "p-4", "p-9"]
+    assert unsettled == [] and gb.member_count(kept) == 4
+
+
+def test_the_newest_term_that_has_begun_is_the_mayor_5595():
+    old = dated(member("Gil Gum", "mayor", "Mayor", None, "p-1"), date(2018, 1, 1))
+    new = dated(member("Hal Ivy", "mayor", "Mayor", None, "p-2"), date(2025, 11, 3))
+    undated = member("Ida Jay", "mayor", "Mayor", None, "p-3")
+    elect = dated(member("Kit Larch", "mayor", "Mayor", None, "p-4"), date(2027, 1, 5))
+    seat = member("Gil Gum", "council_member", "City Councilor", "District 1", "p-1")
+    kept, unsettled = gb.settle_members([old, undated, elect, seat, new], TODAY)
+    assert [(r["member_name"], r["role"]) for r in kept] == [("Gil Gum", "council_member"), ("Hal Ivy", "mayor")]
+    assert unsettled == []
+
+
+@pytest.mark.parametrize("start", [None, date(2025, 11, 3), date(2027, 1, 5)])
+def test_two_mayors_nothing_tells_apart_are_named_and_neither_is_listed_5595(start):
+    rows = [
+        dated(member("Hal Ivy", "mayor", "Mayor", None, "p-2"), start),
+        dated(member("Gil Gum", "mayor", "Mayor", None, "p-1"), start),
+        member("Lou Fir", "council_member", "City Councilor", "District 5", "p-3"),
+    ]
+    kept, unsettled = gb.settle_members(rows, TODAY)
+    assert [r["member_name"] for r in kept] == ["Lou Fir"]
+    assert unsettled == ["Gil Gum", "Hal Ivy"]
+
+
+def test_both_routes_settle_the_members_5595(client, monkeypatch):
+    second = member("Ann Other", "mayor", "Mayor", None, "p-other")
+    monkeypatch.setitem(globals(), "MEMBERS", [*MEMBERS, second])
+    council = client.get("/api/jurisdictions/0177256/bodies").json()["bodies"][0]
+    one = client.get("/api/bodies/g-council").json()
+    for body, members in ((council, council["members"]), (one["body"], one["members"])):
+        assert body["unsettled_mayors"] == ["Ann Other", "Walt Maddox"]
+        assert body["member_count"] == 2
+        assert not any(m["role"] == "mayor" for m in members)
+
+
 def test_routes_registered_on_the_app():
     from api.main import app
 

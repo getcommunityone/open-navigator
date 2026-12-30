@@ -453,7 +453,7 @@ async def get_local_finance(
     jurisdiction_id: Optional[str] = Query(
         None,
         description=(
-            "One government, by its exact id; city, county and level are then "
+            "One government, by its exact id; state, city, county and level are then "
             "ignored, and a government with no row of its own is a 404, never "
             "another place's figures (#5595)."
         ),

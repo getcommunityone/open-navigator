@@ -10,7 +10,7 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import StoryCard, { NewsStoryCard } from '../../components/place/StoryCard'
-import StoryPicture from '../../components/StoryPicture'
+import StoryPicture, { PictureNote } from '../../components/StoryPicture'
 import DecisionTopics from '../../components/place/DecisionTopics'
 import LatestResults from '../../components/place/LatestResults'
 import WhereTaxesGo from '../../components/place/WhereTaxesGo'
@@ -460,6 +460,7 @@ function SafetyNews({ place, excludeIds, excludeTitles }: {
           </li>
         ))}
       </ul>
+      <PictureNote className="mt-2" />
       <Link to={townPath(place.jurisdiction_id, 'news')} className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-teal-800 hover:underline">
         All local news →
       </Link>
@@ -645,7 +646,8 @@ export default function TownFrontPage() {
         </div>
       )}
       <WhoDecides place={place} />
-      <DecisionTopics key={id} place={place} />
+      {/* The lead cards carry the neutral line, and so does a county's stories; without either, the list does. */}
+      <DecisionTopics key={id} place={place} neutral={!rollup && shown.length === 0} />
       {/* From here each section starts folded on a phone (#5595). */}
       <div className="max-sm:mt-10 max-sm:border-b max-sm:border-gray-300">
         <WhereTaxesGo place={place} />

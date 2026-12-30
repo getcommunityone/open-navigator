@@ -13,20 +13,26 @@ import PhoneFold from '../PhoneFold'
 import { MONEY_COLOR } from './PlaceMoneyAndTalk'
 
 const SHOWN = 5
+/** An older year says little about what a town spends now. The same first year as Money and talk (place_money_and_talk). */
+const FIRST_YEAR = 2020
+/** Two shares this close, in points, have no clear largest. */
+const TIE = 1
 
-/** The largest shares, or none when the figures aren't this government's own. */
+/** The largest shares, or none when the figures aren't this government's own, are old, or can't be shares of one whole. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function largestShares(finance: LocalFinance | null | undefined) {
-  if (!finance?.matched) return []
+  if (!finance?.matched || !(Number(finance.fiscal_year) >= FIRST_YEAR)) return []
+  // A correction can make an area negative, and then another passes 100%.
+  if (finance.categories.some((c) => c.share_pct !== null && (c.share_pct < 0 || c.share_pct > 100))) return []
   return finance.categories.flatMap((c) => (c.share_pct !== null && c.share_pct > 0 ? [{ name: c.category, pct: c.share_pct }] : [])).slice(0, SHOWN)
 }
 
-/** What the chart says: the area with the largest share. The catch-all "Other & Debt" is not an area. */
+/** What the chart says: the area with the largest share, in its year. The catch-all "Other & Debt" is not an area. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function taxesTitle(shares: { name: string; pct: number }[], placeName: string): string {
-  const top = shares[0]
-  if (!top || /^other\b/i.test(top.name)) return `What ${placeName} spends its money on`
-  return `${placeName} spends the most on ${top.name.replace(/&/g, 'and').toLowerCase()}`
+export function taxesTitle(shares: { name: string; pct: number }[], placeName: string, year: string): string {
+  const [top, next] = shares
+  if (!top || /^other\b/i.test(top.name) || (next && top.pct - next.pct < TIE)) return `What ${placeName} spends its money on`
+  return `In fiscal year ${year}, ${placeName} spent the most on ${top.name.replace(/&/g, 'and').toLowerCase()}`
 }
 
 function Banner({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id'> }) {
@@ -56,7 +62,7 @@ export function WhereTaxesGoView({ place, finance, pending = false }: { place: P
           className="mt-3 rounded-xl border border-gray-200 bg-white p-4 sm:p-5"
           titleAs="h3"
           titleClassName="!text-lg !font-bold"
-          title={taxesTitle(shares, place.name)}
+          title={taxesTitle(shares, place.name, String(finance.fiscal_year))}
           legend={[{ key: 'share', label: `Share of spending, fiscal year ${finance.fiscal_year}`, color: MONEY_COLOR }]}
           legendFirst
           titleSupport={`Each bar is one area's share of what ${place.name}'s own government spent directly in fiscal year ${finance.fiscal_year}, the newest year on file. The money comes from taxes and from other sources such as fees and grants. A school district with a budget of its own is not in it.`}

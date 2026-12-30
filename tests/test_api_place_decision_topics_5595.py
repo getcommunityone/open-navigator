@@ -182,6 +182,33 @@ def test_the_result_is_served_and_cleaned_like_the_headline(get, monkeypatch):
     assert results[2] is None
 
 
+def test_a_topic_says_what_each_decision_was_about(get, monkeypatch):
+    """A decision's title may not show why it is under a topic, so its summary comes with it, cleaned the same way."""
+    asked = []
+    fetch = get.conn.fetch
+
+    async def spy(sql: str, *params: Any) -> Any:
+        asked.append(sql)
+        return await fetch(sql, *params)
+
+    monkeypatch.setattr(get.conn, "fetch", spy)
+    slug = get(f"/places/{TOWN}/decision-topics").json()["topics"][0]["slug"]
+    get("/decisions", jurisdiction_id=TOWN, topic=slug, sort="recent")
+    assert "ii.summary AS snippet" in asked[-1]
+    get("/decisions", jurisdiction_id=TOWN, sort="recent")
+    assert "ii.summary AS snippet" not in asked[-1]
+
+
+def test_a_lens_card_cleans_its_result_like_its_headline():
+    from api.privacy_redaction import redact_response
+    from api.routes import lenses
+
+    card = lenses.LensCard(headline="Test item", stats=[], jurisdiction="Testville", outcome="Demolition of 123 Example Street ordered")
+    answer = lenses.LensesResponse(lenses=[lenses.Lens(id="a", label="A", placeholder=False, cards=[card])], activity=[], window="all")
+    served = asyncio.run(redact_response(answer, lenses.CARD_TEXT_FIELDS)).lenses[0].cards[0].outcome
+    assert "123 Example" not in served and "ordered" in served
+
+
 # ---- what one government spends, by its exact id --------------------------------------------------------------------
 
 

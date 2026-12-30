@@ -375,6 +375,8 @@ async def list_decisions(
                     from_sql, where_sql, params, snippet_sql = _build_filters(
                         topic_tsquery, question_id, state_code, city, q, meeting_id, outcome, place_id, themes
                     )
+                    if themes is not None and snippet_sql == "NULL":
+                        snippet_sql = "ii.summary"  # what was decided, in the record's words: why it is under this topic
                     if sort_key == "contested":
                         where_sql = f"({where_sql}) AND {_CONTESTED_WHERE}"
                     count_sql = f"SELECT COUNT(*) FROM {from_sql} WHERE {where_sql}"
