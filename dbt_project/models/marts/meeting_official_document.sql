@@ -50,9 +50,11 @@ with recording as materialized (
         b.jurisdiction_id,
         b.state_code,
         b.state,
-        -- the date in the recording's title, when the recording was put up after it: a video's date is often the next day's
+        -- the date in the recording's title, when the recording was put up after it: a video's date is often the next day's.
+        -- A title that gives a later day than ours was wrong each time we checked, and one much earlier is another date
+        -- ("Canvass of November 3, 2026 General Election Results").
         case
-            when t.title_date between b.meeting_date - 60 and b.meeting_date + 7 then t.title_date
+            when t.title_date between b.meeting_date - 10 and b.meeting_date then t.title_date
             else b.meeting_date
         end::date                                 as meeting_date,
         b.body_type,
@@ -150,7 +152,8 @@ typed as materialized (
         coalesce(n.kinds, '')              as kinds,
         n.sitting,
         coalesce(n.all_words, '{}'::text[]) as all_words,
-        coalesce(nullif({{ platform_meeting_body_key('d.document_title') }}, ''), 'url:' || d.document_url) as body_key,
+        -- one platform writes "5:00 p.m. City Council" where the other writes "City Council Meeting"
+        coalesce(nullif({{ platform_meeting_body_key("regexp_replace(d.document_title, '\s+meeting\M', '', 'gi')") }}, ''), 'url:' || d.document_url) as body_key,
         {{ meeting_name_words('j.name') }} as place_words
     from document as d
     left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = d.jurisdiction_id

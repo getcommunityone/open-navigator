@@ -1,7 +1,7 @@
 """Jurisdiction-grain scraped meeting documents API.
 
 Serves the agenda/minutes documents scraped for a JURISDICTION's meetings from
-public.event_meeting_document, grouped by meeting (doc_date + body_name). Crucially
+public.event_meeting_document, grouped by meeting (doc_date + the board's name). Crucially
 this INCLUDES orphan rows where event_meeting_id IS NULL — documents that were
 scraped but never matched to an analyzed meeting (e.g. ~2,090 Tuscaloosa rows,
 2021-2026). Those rows are otherwise only reachable from the decision-detail page,
@@ -16,6 +16,7 @@ JSONB-as-text caveat that applies to decisions.py does not apply. We still group
 in Python rather than using jsonb_agg, since the pool has no JSONB codec.
 """
 
+import re
 from datetime import date
 from typing import Any, Optional
 
@@ -41,7 +42,7 @@ class MeetingDocumentFile(BaseModel):
 
 
 class MeetingDocumentGroup(BaseModel):
-    """All scraped documents for a single meeting (doc_date + body_name)."""
+    """All scraped documents for a single meeting (doc_date + the board's name, see ``board_name``)."""
 
     doc_date: Optional[date] = None      # real DATE -> serializes as ISO string
     body_name: Optional[str] = None
@@ -68,7 +69,7 @@ class JurisdictionMeetingDocuments(BaseModel):
 # census_geoid lookups exclude school districts unless jurisdiction_type is given
 # (e.g. ?jurisdiction_type=school_district).
 _MEETING_DOCUMENTS_SQL = """
-    SELECT doc_date, body_name, document_type, document_url, source, event_meeting_id
+    SELECT doc_date, body_name, meeting_title, document_type, document_url, source, event_meeting_id
     FROM public.event_meeting_document
     WHERE (
         $2::text IS NULL
@@ -81,7 +82,7 @@ _MEETING_DOCUMENTS_SQL = """
         AND (jurisdiction_id = $1 OR census_geoid = $1)
         AND jurisdiction_type = $2
     )
-    ORDER BY doc_date DESC NULLS LAST, body_name ASC,
+    ORDER BY doc_date DESC NULLS LAST, body_name ASC, meeting_title ASC,
       CASE document_type WHEN 'agenda' THEN 0 WHEN 'minutes' THEN 1 ELSE 2 END
 """
 
@@ -105,40 +106,64 @@ def _normalize_jurisdiction_type(raw: Optional[str]) -> Optional[str]:
     return _JTYPE_ALIASES[key]
 
 
-def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocumentGroup]:
-    """Group already-ordered flat rows into meetings by (doc_date, body_name).
+# Words the platforms put around the name: "Event, Human Rights Commission on 2026-05-07 6:45 PM", "5:00 p.m. City Council".
+_AROUND_THE_NAME = re.compile(
+    r"^\s*(?:(?:meeting\s+)?(?:name|body|event|meeting|date)\s*,\s*)+"
+    r"|^\s*\d{1,2}:\d{2}\s*[ap]\.?m\.?\s+"
+    r"|\s*open video only in windows media player.*$"
+    r"|\s+on\s+\d{4}-\d{2}-\d{2}\b.*$",
+    re.IGNORECASE,
+)
+# "Download Agenda PDF", "10-24-2016_exphtml", "https://...": the file's name or its button, not a board's.
+_NOT_A_NAME = re.compile(r"://|\.(?:pdf|docx?|html?)\b|_|^(?:download|agenda|minutes|packet|view|pdf|\W|\d)*$", re.IGNORECASE)
+_CODE = re.compile(r"[a-z]+(?:_[a-z]+)*")
 
-    Rows are assumed pre-sorted by the SQL ORDER BY, so consecutive rows sharing a
-    (doc_date, body_name) key form one meeting group. event_meeting_id for the group
-    is the first non-null value among its rows (may be None for orphan-only groups).
+
+def board_name(row: dict[str, Any]) -> Optional[str]:
+    """The board's name as the government's own listing gives it, else our label for it, else None.
+
+    ``body_name`` holds our short code ("zoning_board") on the rows that have one, and it is wrong for some boards
+    ("Urban Redevelopment Agency" is under "council"), so the listing's title goes first. The titles of the first scrape
+    are link texts and mixtures, so they aren't used.
     """
-    groups: list[MeetingDocumentGroup] = []
-    current_key: Optional[tuple[Any, Any]] = None
+    title = "" if row.get("source") == "scraped_meetings" else (row.get("meeting_title") or "")
+    for _ in range(2):  # "Event, 5:00 p.m. City Council"
+        title = _AROUND_THE_NAME.sub("", title)
+    title = " ".join(title.split())
+    if title and len(title) <= 120 and not _NOT_A_NAME.search(title):
+        return title
+    label = (row.get("body_name") or "").strip()
+    return (label.replace("_", " ").capitalize() if _CODE.fullmatch(label) else label) or None
 
+
+def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocumentGroup]:
+    """Group flat rows into meetings by (doc_date, board's name), in the order they come.
+
+    "City Council" and "City Council Meeting" of one day are one meeting. event_meeting_id for the group is the first
+    non-null value among its rows (may be None for orphan-only groups).
+    """
+    groups: dict[tuple[Any, Any], MeetingDocumentGroup] = {}
     for row in rows:
-        key = (row.get("doc_date"), row.get("body_name"))
+        name = board_name(row)
+        key = (row.get("doc_date"), re.sub(r"\s+meeting$", "", name.lower()) if name else None)
         doc = MeetingDocumentFile(
             document_type=row["document_type"],
             document_url=row["document_url"],
             source=row.get("source"),
         )
-        if not groups or key != current_key:
-            groups.append(
-                MeetingDocumentGroup(
-                    doc_date=row.get("doc_date"),
-                    body_name=row.get("body_name"),
-                    event_meeting_id=row.get("event_meeting_id"),
-                    documents=[doc],
-                )
+        group = groups.get(key)
+        if group is None:
+            groups[key] = MeetingDocumentGroup(
+                doc_date=row.get("doc_date"),
+                body_name=name,
+                event_meeting_id=row.get("event_meeting_id"),
+                documents=[doc],
             )
-            current_key = key
-        else:
-            group = groups[-1]
-            group.documents.append(doc)
-            if group.event_meeting_id is None and row.get("event_meeting_id") is not None:
-                group.event_meeting_id = row.get("event_meeting_id")
-
-    return groups
+            continue
+        group.documents.append(doc)
+        if group.event_meeting_id is None:
+            group.event_meeting_id = row.get("event_meeting_id")
+    return list(groups.values())
 
 
 @router.get(
@@ -176,7 +201,7 @@ async def get_jurisdiction_meeting_documents(
                 status_code=500, detail="Failed to load jurisdiction meeting documents"
             )
 
-        rows = [dict(r) for r in rows if not is_unsafe(r["body_name"])]  # a board's name here is the platform's own words
+        rows = [dict(r) for r in rows if not (is_unsafe(r["body_name"]) or is_unsafe(r["meeting_title"]))]  # the listing's own words
         meetings = _group_meeting_documents(rows)
         span.set_attribute("meeting_count", len(meetings))
         span.set_attribute("document_count", len(rows))

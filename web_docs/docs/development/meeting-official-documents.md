@@ -17,13 +17,15 @@ Every meeting page shows the government's own agenda and minutes for that meetin
   apart, folded, and say that we can't tell which meeting they belong to. Their buttons say "Read an agenda from that day",
   and the open file says "Not tied to this meeting".
 - With no file, the page says "We don't have an agenda or minutes for this meeting." and links to the town's own list.
-- A town's page shows its newest agendas and minutes.
+- A town's page shows its newest agendas and minutes, under the board's name as the town writes it. Our short code
+  ("Zoning board") shows only when the town's list gives no name.
 
 ## How a file is tied to a recording
 
 `meeting_official_document` (dbt, `dbt_project/models/marts/meeting_official_document.sql`) has one row per recording and
 file. The file and the recording must be of the same place and the same day. The day is the date in the recording's title
-when it gives one, because a video is often put up the day after the meeting. Otherwise it is the date we recorded. Then
+when that is up to 10 days before the date we recorded, because a video is often put up the day after the meeting.
+Otherwise it is the date we recorded: a title that gave a later day was wrong both times we checked. Then
 `match_basis` says why:
 
 | `match_basis` | When | Called this meeting's? |
@@ -43,6 +45,8 @@ The rules prefer to say nothing rather than guess:
 - A recording filed under the council whose title is another board's ("Planning Board Meeting") doesn't take the council's
   files.
 - A file or a recording that names no board is never matched by the day alone, even when it is the only one that day.
+- A recording of one public hearing ("Public Hearing on ...") doesn't take the council's own agenda when both were held
+  that day.
 - A place that lists a meeting on two platforms shows its file once.
 
 ## How sure we are

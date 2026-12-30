@@ -115,7 +115,8 @@ unit_tests:
       meeting, and two council agendas of one day with nothing to tell them apart go to neither. A file without a board is
       never the meeting's. A recording filed under the council whose title is the planning board's doesn't take the
       council's, and a council committee's recording doesn't take the council's agenda. A pre-council briefing doesn't take
-      the council's agenda, even when our analyzed meeting links it, and a linked file of another committee isn't taken. One
+      the council's agenda, even when our analyzed meeting links it, and a linked file of another committee isn't taken. A
+      title that gives a later day than ours is ignored, and a public hearing doesn't take the council's own agenda. One
       file listed on two platforms shows once, a Granicus clip keeps its own agenda, and a cancelled meeting's file and
       Swagit's dead links are left out.
     model: meeting_official_document
@@ -129,6 +130,8 @@ unit_tests:
           - {video_id: 'only0000001', jurisdiction_id: 'd', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-10', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'committee01', jurisdiction_id: 'i', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-14', body_type: 'council', body_name: 'City Council Policy Committee'}
           - {video_id: 'misfiled001', jurisdiction_id: 'a', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-07', body_type: 'council', body_name: 'City Council'}
+          - {video_id: 'laterday001', jurisdiction_id: 'i', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-14', body_type: 'council', body_name: 'City Council'}
+          - {video_id: 'hearing0001', jurisdiction_id: 'i', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-14', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'briefing001', jurisdiction_id: 'j', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-15', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'linkedcom01', jurisdiction_id: 'k', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-16', body_type: 'other', body_name: 'Community Development Meeting'}
           - {video_id: 'granicus:g.granicus.com:clip7', jurisdiction_id: 'g', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-12', body_type: 'council', body_name: 'City Council'}
@@ -138,6 +141,8 @@ unit_tests:
           - {video_id: 'evening0001', title: 'City Council Regular Meeting'}
           - {video_id: 'misfiled001', title: 'Springfield Planning Board Meeting'}
           - {video_id: 'briefing001', title: 'Pre-Council Briefing'}
+          - {video_id: 'laterday001', title: 'City Council Meeting - December 15, 2026'}
+          - {video_id: 'hearing0001', title: 'Public Hearing on a Liquor License - December 14, 2026'}
       - input: ref('meeting_source_map')
         rows: []
       - input: ref('event_meeting')
@@ -176,11 +181,14 @@ unit_tests:
           - {document_url: 'https://g.granicus.com/AgendaViewer.php?view_id=1&clip_id=8', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-12-12', meeting_title: 'City Council', source: 'granicus'}
           - {document_url: 'https://i.gov/1', document_type: 'agenda', jurisdiction_id: 'i', doc_date: '2026-12-14', meeting_title: 'City Council', source: 'legistar'}
           - {document_url: 'https://j.gov/1', document_type: 'agenda', jurisdiction_id: 'j', doc_date: '2026-12-15', meeting_title: 'City Council Meeting', source: 'suiteone', event_meeting_id: 1}
+          - {document_url: 'https://k.gov/3', document_type: 'agenda', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: '5:00 p.m. Community Development Committee Meeting', source: 'granicus'}
           - {document_url: 'https://k.gov/1', document_type: 'agenda', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: 'Community Development Committee', source: 'suiteone', event_meeting_id: 2}
           - {document_url: 'https://k.gov/2', document_type: 'minutes', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: 'Public Projects Committee', source: 'suiteone', event_meeting_id: 2}
     expect:
       rows:
         - {video_id: 'committee01', document_url: 'https://i.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'laterday001', document_url: 'https://i.gov/1', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
+        - {video_id: 'hearing0001', document_url: 'https://i.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'briefing001', document_url: 'https://j.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'linkedcom01', document_url: 'https://k.gov/1', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
         - {video_id: 'linkedcom01', document_url: 'https://k.gov/2', document_type: 'minutes', match_basis: 'same_place_and_day', is_this_meeting: false}

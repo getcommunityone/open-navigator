@@ -48,7 +48,7 @@ concat_ws('+',
 {% macro meeting_name_sitting(expr) -%}
 case
     when {{ expr }} ~* '(work|study|workshop|briefing|agenda|pre|pre-)[ -]?(session|shop|meeting|review)|post[ -]?agenda|workshop|work shop|briefing|committee of the whole|caucus' then 'work'
-    when {{ expr }} ~* '(special|emergency|called|budget hearing|retreat|executive|closed)' then 'special'
+    when {{ expr }} ~* '(special|emergency|called|budget hearing|retreat|executive|closed)|(?<!and |& )public hearing (on|for|regarding)\M' then 'special'
     else 'plain'
 end
 {%- endmacro %}

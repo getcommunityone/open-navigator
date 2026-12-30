@@ -143,7 +143,7 @@ def test_the_viewer_refuses_any_other_address(monkeypatch, error):
 def test_a_place_can_send_only_its_newest_meetings(monkeypatch):
     rows = [
         {"doc_date": date(2026, 12, d), "body_name": "Council", "document_type": "agenda", "document_url": f"https://x.gov/{d}.pdf",
-         "source": "legistar", "event_meeting_id": None}
+         "source": "legistar", "event_meeting_id": None, "meeting_title": "City Council"}
         for d in (9, 8, 7)
     ]
     client = _client(monkeypatch, _Conn(rows), jurisdiction_meeting_documents)

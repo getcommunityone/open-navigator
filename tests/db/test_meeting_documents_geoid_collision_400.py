@@ -50,6 +50,7 @@ def colliding_docs_conn(seeded_db: str) -> Iterator[object]:
                         census_geoid text NOT NULL,
                         doc_date date,
                         body_name text,
+                        meeting_title text,
                         document_type text NOT NULL,
                         document_url text NOT NULL,
                         source text NOT NULL
