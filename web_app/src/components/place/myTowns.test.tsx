@@ -101,19 +101,22 @@ describe('which towns are the reader’s', () => {
     expect(draw(<Names />, others)).toBe('<p>Testville, AL*</p>')
     expect(at.fetchPlace).not.toHaveBeenCalled()
   })
-  it('signed in it adds the account’s town and the places followed, at once and with no request', () => {
+  it('signed in it is the selected town and the places followed, at once and with no request; the account’s only while none is selected (#5628)', () => {
     Object.assign(at, { signedIn: true, user: { state: 'AL', city: 'Testville' }, location: { state: 'GA', city: 'Otherton', county: '', jurisdiction_id: 'otherton_1300002' } })
-    expect(draw(<Names />, others)).toBe('<p>Testville, AL | Otherton, GA* | Farside, MA</p>')
+    expect(draw(<Names />, others)).toBe('<p>Otherton, GA* | Farside, MA</p>')
+    at.location = null
+    expect(draw(<Names />, others)).toBe('<p>Testville, AL | Otherton, GA | Farside, MA</p>')
     expect(at.fetchPlace).not.toHaveBeenCalled()
   })
 })
 
 describe('making another town active', () => {
   beforeEach(() => Object.assign(at, { signedIn: true, user: { state: 'AL', city: 'Testville', county: 'Test County', school_board: 'Test Board' }, location: testville }))
-  it('is done at once, in this browser only, and the account’s town stays in the list under its own id', () => {
+  it('is done at once, in this browser only, and the account’s town comes back as the account has it', () => {
     const h = hook(others)
     h.switchTo(h.town('Otherton, GA'))
     expect(at.setLocation.mock.calls).toEqual([[{ state: 'GA', city: 'Otherton', county: '', jurisdiction_id: 'otherton_1300002' }]])
+    at.location = null
     const back = hook(others).town('Testville, AL')
     expect(back).toMatchObject({ id: 'testville_0100001', active: false })
     hook(others).switchTo(back)
@@ -159,11 +162,11 @@ describe('the picker', () => {
   const favourite = (jurisdiction_id: string, name: string) => ({ jurisdiction_id, name, state_code: 'GA', state: 'Georgia', created_at: null })
   const picker = (follows: FollowItem[]) => draw(<LocationPickerDialog open onClose={() => {}} current="Testville, AL" onPicked={() => undefined} />, follows, [favourite('otherton_1300002', 'Otherton'), favourite('elsewhere_1300009', 'Elsewhere')])
   beforeEach(() => Object.assign(at, { signedIn: true, user: { state: 'AL', city: 'Testville' }, location: testville }))
-  it('lists my towns first with the active one marked, then only the saved places not in them', () => {
+  it('lists the towns first with the selected one marked, then only the saved places not in them', () => {
     const html = picker(others)
     const mine = html.slice(html.indexOf('data-testid="picker-my-towns"'), html.indexOf('data-testid="saved-places"'))
-    expect([...mine.matchAll(/aria-pressed="(true|false)"/g)].map((m) => m[1])).toEqual(['true', 'false', 'false'])
-    expect(mine.indexOf('Testville, AL')).toBeLessThan(mine.indexOf('Otherton, GA'))
+    expect([...mine.matchAll(/aria-pressed="(true|false)"/g)].map((m) => m[1])).toEqual(['false', 'false', 'true'])
+    expect(mine.indexOf('Otherton, GA')).toBeLessThan(mine.indexOf('Testville, AL'))
     const saved = html.slice(html.indexOf('data-testid="saved-places"'))
     expect([saved.includes('Elsewhere, GA'), saved.includes('Otherton, GA')]).toEqual([true, false])
   })

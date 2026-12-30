@@ -60,6 +60,13 @@ describe('parseSpeaker privacy rules', () => {
     })
   })
 
+  it('knows every elected title the API serves in full (#5610)', () => {
+    for (const title of ['alder', 'councilperson', 'selectperson', 'selectmen', 'select_member', 'assemblywoman', 'senator']) {
+      expect(parseSpeaker(`dana_kowalski_${title}_madison_5548000`).name, title).toBe('Dana Kowalski')
+    }
+    expect(parseSpeaker('alder_kowalski_madison_5548000')).toMatchObject({ role: 'Alder' })
+  })
+
   it('never names minors or students', () => {
     expect(parseSpeaker('jake_miller_student_tuscaloosa')).toMatchObject({
       name: 'Speaker',

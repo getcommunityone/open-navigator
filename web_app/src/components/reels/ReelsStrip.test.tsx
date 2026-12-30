@@ -2,12 +2,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import ReelsStrip, { ReelsStripView, STRIP_ASKS, STRIP_CLIPS, STRIP_SCOPE, clipOutcome, reelsAllLabel, stripQuery, stripState, variedClips } from './ReelsStrip'
+import ReelsStrip, { ReelsStripView, STRIP_ASKS, STRIP_CLIPS, STRIP_SCOPE, clipOutcome, reelsAllLabel, stripIsNational, stripQuery, stripState, variedClips } from './ReelsStrip'
+import { followQuery } from './useReels'
 import { fetchReels, type ReelClip } from '../../api/reels'
 import HomeTiles from '../home/HomeTiles'
 import type { Reel } from '../../utils/reels'
 
 vi.mock('../../api/reels', () => ({ fetchReels: vi.fn(async () => ({ items: [], total: 0, limit: 40, offset: 0 })) }))
+
+const reader = vi.hoisted(() => ({ signedIn: false, follows: [] as unknown[], pending: false, failed: false }))
+vi.mock('../feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
+const saved = vi.hoisted(() => ({ location: null as unknown }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => saved }))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
 
 // Test values only: none of this is served.
 const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
@@ -20,6 +27,8 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   outcome: 'Approved',
   voteYes: 4,
   voteNo: 1,
+  theme: null,
+  summary: null,
   jurisdictionId: 'testville_0100000',
   stateCode: 'AL',
   townName: 'Testville',
@@ -31,7 +40,7 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   ...over,
 })
 
-const draw = (reels: Reel[], total = 2325, pending = false) =>
+const draw = (reels: Reel[], total: number | null = 2325, pending = false) =>
   renderToStaticMarkup(
     <MemoryRouter>
       <ReelsStripView reels={reels} total={total} pending={pending} />
@@ -134,10 +143,10 @@ describe('the request', () => {
     headline: `Council votes on test item ${n}`, outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
     jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   })
-  const page = (client: QueryClient) =>
+  const page = (client: QueryClient, url = '/') =>
     renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
           <ReelsStrip />
           <HomeTiles town={null} placeId={undefined} photo={null} />
         </MemoryRouter>
@@ -177,11 +186,107 @@ describe('the request', () => {
 
   it('after a failed request there is no answer: a total of 0 and no clip, so no strip', () => {
     // A request that has ended with no answer, as a failed load leaves it.
-    const failed = stripState(undefined, false)
-    expect(failed).toEqual({ reels: [], total: 0, pending: false })
+    const failed = stripState({ places: [], own: [], all: { isPending: false } })
+    expect(failed).toMatchObject({ reels: [], total: 0, pending: false })
     expect(draw(failed.reels, failed.total, failed.pending)).toBe('')
     // The same call with an answer draws it: the check above is not passing on a missing feature.
-    const loaded = stripState({ items: [clip(1)], total: 17, limit: STRIP_ASKS, offset: 0 }, false)
+    const loaded = stripState({ places: [], own: [], all: { data: { items: [clip(1)], total: 17, limit: STRIP_ASKS, offset: 0 }, isPending: false } })
     expect(draw(loaded.reels, loaded.total)).toContain('See all (17)')
+  })
+})
+
+describe('the reader’s own places (#5637)', () => {
+  const clip = (id: string, town: string): ReelClip => ({
+    event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
+    jurisdiction_id: `${town.toLowerCase()}_0100001`, jurisdiction_name: `${town} city`, state_code: 'AL',
+  })
+  const answer = (items: ReelClip[], total: number) => ({ data: { items, total, limit: 12, offset: 0 }, isPending: false })
+  const testville = { id: 'testville_0100001', name: 'Testville, AL', town: true }
+  const otherton = { id: 'otherton_0100002', name: 'Otherton, AL', town: true }
+  const all = answer([clip('n1', 'Farville')], 2325)
+
+  it('names one town, counts its clips and opens /reels', () => {
+    const s = stripState({ places: [testville], own: [answer([clip('a', 'Testville')], 106)], all, hasList: true })
+    expect(s).toMatchObject({ label: 'Clips from Testville, AL', total: 106, allTo: '/reels', from: 'Testville, AL' })
+    expect(s.reels.map((r) => r.id)).toEqual(['a'])
+  })
+
+  it('takes turns between several towns and adds their totals', () => {
+    const s = stripState({ places: [testville, otherton], own: [answer([clip('a1', 'Testville'), clip('a2', 'Testville'), clip('a3', 'Testville')], 100), answer([clip('b1', 'Otherton')], 6)], all })
+    expect(s.reels.map((r) => r.id)).toEqual(['a1', 'b1', 'a2', 'a3'])
+    expect(s).toMatchObject({ label: 'Clips from your 2 towns', total: 106 })
+    expect(stripState({ places: [testville, { ...otherton, town: false }], own: [answer([], 0), answer([], 0)], all, hasTown: true }).label).toBe('No clips from your 2 places yet. These are from everywhere.')
+  })
+
+  it('shows everyone’s clips, and says so in words, when none of the places has one', () => {
+    const s = stripState({ places: [testville], own: [answer([], 0)], all, hasList: true, hasTown: true })
+    expect(s).toMatchObject({ label: 'No clips from Testville, AL yet. These are from everywhere.', total: 2325, allTo: '/reels?tab=national', from: 'public meetings' })
+  })
+
+  it('never says “National” to a reader with a town: “Everywhere” on the National tab, and for a town we hold no record of', () => {
+    expect(stripState({ places: [], own: [], all, hasTown: true, hasList: true })).toMatchObject({ label: 'Clips from public meetings · Everywhere', allTo: '/reels?tab=national' })
+    expect(stripState({ places: [], own: [], all, hasTown: true, hasList: true, noRecord: 'Nowhere, AL' }).label).toBe('No clips from Nowhere, AL yet. These are from everywhere.')
+    // A school district alone is no town: that reader still has the National tab.
+    expect(stripState({ places: [{ ...testville, town: false }], own: [answer([], 0)], all }).label).toBe('No clips from Testville, AL yet · National')
+  })
+
+  it('names no scope until it knows whether the reader has a town', () => {
+    expect(stripState({ places: [], own: [], all, reading: true }).label).toBe('')
+    expect(stripState({ places: [], own: [], all }).label).toBe(STRIP_SCOPE)
+  })
+
+  it('never takes a failed load as no clips, and shows no sum with a place missing', () => {
+    const failed = { isPending: false, isError: true }
+    expect(stripState({ places: [testville], own: [failed], all })).toMatchObject({ reels: [], total: 0, pending: false })
+    const part = stripState({ places: [testville, otherton], own: [failed, answer([clip('b1', 'Otherton')], 6)], all })
+    expect(part).toMatchObject({ total: null, label: 'Clips from your 2 towns' })
+    expect(part.reels).toHaveLength(1)
+  })
+
+  it('holds its room, with no label, while the places are being read', () => {
+    expect(stripState({ places: [], own: [], all, waiting: true })).toMatchObject({ reels: [], pending: true, label: '' })
+  })
+
+  it('is National on the National tab, the national lists and a state’s page', () => {
+    for (const q of ['scope=national', 'state=AL', 'feed=latest', 'feed=flags']) expect(stripIsNational(new URLSearchParams(q))).toBe(true)
+    for (const q of ['', 'topic=jobs', 'feed=split', 'state=AL&city=Testville']) expect(stripIsNational(new URLSearchParams(q))).toBe(false)
+  })
+
+  async function withTown(url: string, items: ReelClip[], total: number) {
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: testville.id }
+    vi.mocked(fetchReels).mockResolvedValueOnce({ items, total, limit: 12, offset: 0 })
+    const client = new QueryClient()
+    await client.prefetchQuery(followQuery({ target_type: 'place', target_id: testville.id }))
+    client.setQueryData(stripQuery.queryKey, { items: [clip('n1', 'Farville')], total: 2325, limit: STRIP_ASKS, offset: 0 })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[url]}>
+          <ReelsStrip />
+          <HomeTiles town={null} placeId={undefined} photo={null} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    saved.location = null
+    return html
+  }
+
+  it('the strip and the tile show the town’s clips and the same count', async () => {
+    const html = await withTown('/', [clip('a', 'Testville')], 106)
+    expect(fetchReels).toHaveBeenCalledWith({ place: testville.id, limit: 12, offset: 0 })
+    expect(html).toContain('Clips from Testville, AL')
+    expect(html).toContain('See all (106)')
+    expect(html).toContain('106 clips from Testville, AL')
+    expect(html).toContain('href="/reels?reel=a"')
+    expect(html).not.toContain('2,325')
+  })
+
+  it('on Home’s National tab they are everyone’s, read “Everywhere”, and their links name that list', async () => {
+    const html = await withTown('/?scope=national', [clip('a', 'Testville')], 106)
+    expect(html).toContain('Clips from public meetings · Everywhere')
+    expect(html).not.toContain('National')
+    expect(html).toContain('See all (2,325)')
+    expect(html).toContain('2,325 clips from public meetings')
+    expect(html).toContain('href="/reels?tab=national&amp;reel=n1"')
+    expect(html.match(/href="\/reels\?tab=national"/g)).toHaveLength(2)
   })
 })

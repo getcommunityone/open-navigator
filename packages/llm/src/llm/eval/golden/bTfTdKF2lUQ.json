@@ -1,0 +1,57 @@
+{
+  "meeting_id": "bTfTdKF2lUQ",
+  "source_url": "https://www.youtube.com/watch?v=bTfTdKF2lUQ",
+  "meeting_type": "city council",
+  "checked_by": "human review via reviewed_meeting_summary.csv (issue #5465)",
+  "checked_on": "2026-12-28",
+  "decisions": [
+    {
+      "key": "conditional-use-permit-denied",
+      "match": [
+        "conditional use permit",
+        "denied"
+      ]
+    },
+    {
+      "key": "liquor-licenses",
+      "match": [
+        "liquor"
+      ]
+    },
+    {
+      "key": "outdoor-vending",
+      "match": [
+        "outdoor vending"
+      ]
+    }
+  ],
+  "quotes": [
+    "the motion is to adopt the substitute resolution denying the CEP as recommended by staff so just for clarification purposes voting in favor of this we'll be voting to deny correct",
+    "all in favor any opposed the motion carries"
+  ],
+  "amounts": [],
+  "speakers": [],
+  "corrected_summary": "The Beloit City Council denied a conditional use permit for limited vehicle service, adopted ordinances related to outdoor vending and parking restrictions, and approved several liquor licenses. The council also received updates on the Krieger Pool renovations and a free swimming lesson program.",
+  "contradiction_checks": [
+    {
+      "id": "cup-denied",
+      "description": "Summary must report the conditional use permit was denied, not approved",
+      "must_match_any": [
+        "\\bdenied\\b[^,.;]{0,40}\\bconditional use permit\\b",
+        "\\bconditional use permit\\b[^,.;]{0,40}\\bdenied\\b"
+      ],
+      "must_not_match": [
+        "\\bapproved\\b[^,.;]{0,40}\\bconditional use permit\\b",
+        "\\bconditional use permit\\b[^,.;]{0,40}\\b(?:was\\s+)?approved\\b"
+      ]
+    }
+  ],
+  "regression_source": {
+    "seed": "dbt_project/seeds/reviewed_meeting_summary.csv",
+    "video_id": "bTfTdKF2lUQ",
+    "wrong_summary_md5": "073abb4357c6d1f5b3c6e59435e48060",
+    "issue": "5465",
+    "reviewed_on": "2026-12-28",
+    "evidence": "From the LocalView transcript of the recording (no times in it). Before the vote: \"the motion is to adopt the substitute resolution denying the CEP as recommended by staff so just for clarification purposes voting in favor of this we'll be voting to deny correct\". Then: \"all in favor any opposed the motion carries\"."
+  }
+}

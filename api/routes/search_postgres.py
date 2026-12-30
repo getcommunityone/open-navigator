@@ -183,23 +183,25 @@ _stored_transcript_tsv: Optional[bool] = None
 _stored_transcript_tsv_filled: Optional[bool] = None
 
 
-def _parse_speaker_slugs(value: Any) -> List[str]:
-    """
-    Parse a decision's `speaker_ids` (a jsonb array of person_id slugs from
-    public.decision_speakers; the pool has no jsonb codec so it arrives as text)
-    into a list of privacy-redacted speaker slugs (#4744). Defaults to [] when
-    null/missing/not-a-list.
-    """
+def _raw_speaker_slugs(value: Any) -> List[str]:
+    """A decision's `speaker_ids` (a jsonb array of person_id slugs from public.decision_speakers; the pool has no jsonb
+    codec so it arrives as text) as a list. They hold residents' full names: never serve them as they are."""
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except (json.JSONDecodeError, ValueError):
             return []
-    if not isinstance(value, list):
-        return []
+    return [s for s in value if isinstance(s, str)] if isinstance(value, list) else []
+
+
+def _parse_speaker_slugs(value: Any, *, school_board: bool = False) -> List[str]:
+    """
+    A decision's `speaker_ids` as privacy-redacted speaker slugs (#4744), [] when null/missing/not-a-list. At a school
+    board, only the officials' (#5610).
+    """
     from api.routes.decision_people import redact_speaker_slugs
 
-    return redact_speaker_slugs(s for s in value if isinstance(s, str))
+    return redact_speaker_slugs(_raw_speaker_slugs(value), school_board=school_board)
 
 # State name to code mapping for input normalization
 STATE_NAME_TO_CODE = {
@@ -4317,6 +4319,9 @@ async def search_decisions_pg(
         params.append(limit)
         params.append(max(offset, 0))
 
+        from api.decision_voices import shorten_ref
+        from api.routes.decision_people import is_school_board
+
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
 
@@ -4364,6 +4369,10 @@ async def search_decisions_pg(
                 if description and '<mark>' not in description and len(description) > 200:
                     description = description[:200] + "..."
 
+                speaker_ids = _raw_speaker_slugs(row['speaker_ids'])
+                school = is_school_board(
+                    row['jurisdiction_name'], row['meeting_name'], row['headline'], jurisdiction_type=row['jurisdiction_type']
+                )
                 results.append(SearchResult(
                     result_type='decision',
                     title=title,
@@ -4374,7 +4383,10 @@ async def search_decisions_pg(
                     metadata={
                         'id': row['event_decision_id'],
                         'decision_id': row['decision_id'],
-                        'subject_id': row['subject_id'],
+                        # Written from what the item is about, so it can hold a resident's name (#5610).
+                        'subject_id': shorten_ref(
+                            row['subject_id'], speaker_ids, row['jurisdiction_name'], school_board=school
+                        ),
                         'meeting_id': row['analysis_id'],
                         'meeting_name': meeting_name,
                         'meeting_date': meeting_date,
@@ -4393,8 +4405,8 @@ async def search_decisions_pg(
                         'votes_no': row['ii_votes_no'],
                         # person_id slugs of named testimony (public.decision_speakers,
                         # jsonb -> text via asyncpg). [] when the decision has none;
-                        # the frontend humanizes the RAW slugs via parseSpeaker().
-                        'speakers': _parse_speaker_slugs(row['speaker_ids']),
+                        # the frontend humanizes the slugs via parseSpeaker().
+                        'speakers': _parse_speaker_slugs(speaker_ids, school_board=school),
                         'jurisdiction': row['jurisdiction_name'],
                         'jurisdiction_type': row['jurisdiction_type'],
                         'state': row['state'],

@@ -3432,6 +3432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/geocode/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geocode Address
+         * @description Where a street address is, for the pin on Maps. The address is looked up once and not kept.
+         */
+        post: operations["geocode_address_api_geocode_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geocode/reverse": {
         parameters: {
             query?: never;
@@ -5690,6 +5710,23 @@ export interface paths {
          *     non-official MDM persons.
          */
         get: operations["get_person_api_person__person_uid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places-map/counties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places By County */
+        get: operations["places_by_county_api_places_map_counties_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8155,6 +8192,37 @@ export interface components {
             state?: string | null;
             /** Zip */
             zip?: string | null;
+        };
+        /** AddressMatch */
+        AddressMatch: {
+            /**
+             * County Geoid
+             * @description The county's five-digit Census GEOID, for its outline.
+             */
+            county_geoid?: string | null;
+            /** Found */
+            found: boolean;
+            /**
+             * Label
+             * @description The address as the Census Bureau matched it.
+             */
+            label?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** AddressQuery */
+        AddressQuery: {
+            /**
+             * Address
+             * @description A one-line U.S. street address. Looked up once and not kept.
+             */
+            address: string;
         };
         /**
          * AdminApplicationLink
@@ -10747,6 +10815,18 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** CountyPlaces */
+        CountyPlaces: {
+            /** County */
+            county: string;
+            /**
+             * County Geoid
+             * @description The county's five-digit Census code.
+             */
+            county_geoid: string;
+            /** Places */
+            places: number;
         };
         /** CrashCluster */
         CrashCluster: {
@@ -15877,6 +15957,11 @@ export interface components {
         };
         /** MapOfficial */
         MapOfficial: {
+            /**
+             * Heard
+             * @default false
+             */
+            heard: boolean;
             /** Name */
             name?: string | null;
             /** Role */
@@ -16649,6 +16734,8 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
             /** Theme */
             theme?: string | null;
             /** Video Id */
@@ -18713,6 +18800,38 @@ export interface components {
              */
             total: number;
         };
+        /** PlacesByCounty */
+        PlacesByCounty: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Counties
+             * @default []
+             */
+            counties: components["schemas"]["CountyPlaces"][];
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "cameras" | "crashes" | "venues";
+            /**
+             * No County
+             * @description Places in the total with no county on record.
+             * @default 0
+             */
+            no_county: number;
+            /** State Code */
+            state_code: string;
+            /**
+             * Total
+             * @description Every place the map counts in the state.
+             * @default 0
+             */
+            total: number;
+        };
         /** PlacesResponse */
         PlacesResponse: {
             /** Results */
@@ -20500,6 +20619,10 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Video Id */
             video_id: string;
             /** Vote No */
@@ -32205,6 +32328,39 @@ export interface operations {
             };
         };
     };
+    geocode_address_api_geocode_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressMatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     geocode_reverse_api_geocode_reverse_get: {
         parameters: {
             query: {
@@ -35931,6 +36087,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    places_by_county_api_places_map_counties_get: {
+        parameters: {
+            query: {
+                /** @description Which places. */
+                layer: "cameras" | "crashes" | "venues";
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesByCounty"];
                 };
             };
             /** @description Validation Error */

@@ -26,8 +26,8 @@ export interface LegislationItem {
   state_code: string
   state: string
   source_url: string | null
-  /** Internal path like /bill/<id> */
-  url: string
+  /** Internal path like /bill/<id>; null when we hold no page for it. */
+  url: string | null
 }
 
 export interface LegislationSubtype {

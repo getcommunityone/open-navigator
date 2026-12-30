@@ -8,13 +8,20 @@ import { CLIP_DATE, voteTally, type Reel } from '../../utils/reels'
 import { formatDateOnly } from '../../lib/dates'
 import { townPath } from '../../utils/townPaths'
 import NeutralLineNote from '../NeutralLineNote'
+import FromThisMeeting from './FromThisMeeting'
 import SaidInClip from './SaidInClip'
 import { useSheet } from './useSheet'
 
 const row = 'flex min-h-[44px] items-center justify-between gap-3 border-t border-stone-200 py-2 text-[15px] font-semibold text-teal-900 hover:underline'
 const action = 'inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-900 hover:bg-stone-50'
 
-export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onClose: () => void; onSkip: () => void }) {
+export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
+  reel: Reel
+  onClose: () => void
+  onSkip: () => void
+  /** Plays another moment of the same meeting (#5590). */
+  onMoment?: (reel: Reel) => void
+}) {
   const titleId = useId()
   const [copied, setCopied] = useState(false)
   const { panel } = useSheet(onClose)
@@ -46,6 +53,7 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
         </div>
         <h2 id={titleId} className="mt-1 font-display text-2xl font-bold leading-tight">{reel.headline}</h2>
         <p className="mt-1 text-sm text-stone-600">AI summary of what the meeting decided. Check it against the recording.</p>
+        {reel.summary && <p className="mt-2 text-[17px] leading-snug" data-testid="reel-summary">{reel.summary}</p>}
         {(reel.bodyName || outcome) && (
           <p className="mt-3 text-[15px]">
             {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}
@@ -65,6 +73,7 @@ export default function ReelDetails({ reel, onClose, onSkip }: { reel: Reel; onC
           <button type="button" className={action} onClick={onSkip}><EyeOff size={18} aria-hidden="true" />Not for me</button>
         </div>
         <p role="status" className="text-center text-sm font-semibold text-teal-800">{copied && <span className="mt-2 block">Link copied</span>}</p>
+        {onMoment && <FromThisMeeting reel={reel} onPlay={onMoment} />}
         <NeutralLineNote className="mt-4 text-xs leading-snug text-stone-600" />
       </div>
     </div>

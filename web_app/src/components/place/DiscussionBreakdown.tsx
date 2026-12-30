@@ -53,7 +53,8 @@ export function useDiscussionBreakdown(jurisdictionId: string | undefined) {
         return { topics: [], totalDecisions: 0, meetingsRead: 0, approvedCount: 0, deniedCount: 0, heldCount: 0, otherCount: 0, yesVotes: 0, noVotes: 0 }
       }
       const details = await Promise.all(
-        meetings.map(async (m) => {
+        // A listed meeting we haven't read has no record of its own to ask for (#5628).
+        meetings.filter((m) => m.meeting_id != null).map(async (m) => {
           try {
             const res = await api.get<MeetingDetailLite>(`/meeting/${m.meeting_id}`)
             return res.data

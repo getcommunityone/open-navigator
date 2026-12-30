@@ -70,7 +70,7 @@ describe('the account menu (#5475)', () => {
   it('links to the saved list for every reader, signed in or out', () => {
     expect(stayInformed, 'stayInformedSection in SiteHeader.tsx').not.toBeNull()
     expect(stayInformed![0]).toContain('navigate(SAVED_PATH)')
-    expect(stayInformed![0]).toContain('>Saved decisions</button>')
+    expect(stayInformed![0]).toMatch(/Saved decisions\{savedCount > 0/)
     // Both menus draw that section.
     expect(src.split('{stayInformedSection(').length - 1).toBe(2)
   })

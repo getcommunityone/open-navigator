@@ -36,7 +36,7 @@ describe('MeetingFigures (#5286)', () => {
   it('lists every topic as its own category', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <MeetingTopicsGroup topic="license-plate-readers" question={null} onPick={() => {}} cameras={false} onPickCameras={() => {}} />
+        <MeetingTopicsGroup topic="license-plate-readers" question={null} onPick={() => {}} places={null} onPickPlaces={() => {}} />
       </QueryClientProvider>,
     )
     for (const t of MEETING_TOPICS) expect(html).toContain(t.label)

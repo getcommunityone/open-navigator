@@ -69,6 +69,9 @@ export interface PointCreditLine {
   after?: string
 }
 
+/** West, south, east, north, in degrees. */
+export type LonLatBox = readonly [number, number, number, number]
+
 interface PointLayerSpec {
   /** What the layer shows, for "Loading …" and "… are not loaded yet". */
   things: string
@@ -78,7 +81,7 @@ interface PointLayerSpec {
   /** One line per source, in legend order. */
   credit: PointCreditLine | readonly PointCreditLine[]
   states: () => Promise<PointStates>
-  groups: (state: string, zoom: number) => Promise<{ available: boolean; groups: PointGroup[] }>
+  groups: (state: string, zoom: number, bbox?: LonLatBox) => Promise<{ available: boolean; groups: PointGroup[] }>
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -87,7 +90,7 @@ const nameOf = (code: string) => STATE_CODE_TO_NAME[code] ?? code
 const inPlace = (code: string | null) => (code ? nameOf(code) : 'the United States')
 const sum = (ns: readonly number[]) => ns.reduce((a, n) => a + n, 0)
 /** The state is asked for by its code, so the box is the whole world: Alaska's far islands lie past the date line. */
-const WORLD = [-180, -85, 180, 85] as const
+const WORLD: LonLatBox = [-180, -85, 180, 85]
 
 /** The line over the deadly crashes map and what its ⓘ says. Counts come from the served crashes; none to read, no line. */
 export function crashLine(d: CrashStates, code: string | null): { text: string; basis: string } | null {
@@ -138,8 +141,8 @@ function stationSpec(kind: StationKind, w: { things: string; one: string; many: 
         },
       }
     },
-    groups: async (state, zoom) => {
-      const d = await fetchStationClusters({ kind, bbox: WORLD, zoom, state })
+    groups: async (state, zoom, bbox = WORLD) => {
+      const d = await fetchStationClusters({ kind, bbox, zoom, state })
       return {
         available: d.available,
         groups: [
@@ -189,8 +192,8 @@ export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
         },
       }
     },
-    groups: async (state, zoom) => {
-      const d = await fetchEntertainmentLocations({ bbox: WORLD, zoom, state })
+    groups: async (state, zoom, bbox = WORLD) => {
+      const d = await fetchEntertainmentLocations({ bbox, zoom, state })
       return {
         available: d.available,
         groups: [
@@ -214,8 +217,8 @@ export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
         line: (code) => crashLine(d, code),
       }
     },
-    groups: async (state, zoom) => {
-      const d = await fetchCrashClusters({ bbox: WORLD, zoom, state })
+    groups: async (state, zoom, bbox = WORLD) => {
+      const d = await fetchCrashClusters({ bbox, zoom, state })
       return {
         available: d.available,
         groups: [
@@ -253,8 +256,8 @@ export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
         },
       }
     },
-    groups: async (state, zoom) => {
-      const d = await fetchHealthCenterClusters({ bbox: WORLD, zoom, state, kinds: CARE_KINDS })
+    groups: async (state, zoom, bbox = WORLD) => {
+      const d = await fetchHealthCenterClusters({ bbox, zoom, state, kinds: CARE_KINDS })
       const kindOf = (k: string | undefined) => (k === 'hospital' ? 'hospital' : 'center')
       return {
         available: d.available,
@@ -282,8 +285,8 @@ export const POINT_LAYERS: Record<PointLayer, PointLayerSpec> = {
         },
       }
     },
-    groups: async (state, zoom) => {
-      const d = await fetchAlprCameraClusters({ bbox: WORLD, zoom, state })
+    groups: async (state, zoom, bbox = WORLD) => {
+      const d = await fetchAlprCameraClusters({ bbox, zoom, state })
       return { available: d.available, groups: d.clusters.map((c) => ({ kind: 'camera', lat: c.lat, lon: c.lon, count: c.count, name: null })) }
     },
   },
@@ -294,20 +297,32 @@ export function usePointStates(layer: PointLayer | null) {
   return useQuery({ queryKey: ['point-layer', layer, 'states'], queryFn: () => POINT_LAYERS[layer!].states(), enabled: layer != null, staleTime: 30 * 60_000, retry: 1 })
 }
 
-/** A state's places, grouped by the server for a map drawn `unitPx` map units to the pixel. */
-export function usePointGroups(layer: PointLayer | null, state: string | null, unitPx: number) {
-  const zoom = groupZoom(unitPx)
-  const q = useQuery({ queryKey: ['point-layer', layer, 'groups', state, zoom], queryFn: () => POINT_LAYERS[layer!].groups(state!, zoom), enabled: layer != null && state != null, staleTime: 10 * 60_000, retry: 1 })
+/**
+ * A state's places, grouped by the server for a map drawn `unitPx` map units to the pixel. `bbox` asks for one part of the
+ * state (#5638: a map zoomed in on its shapes), in finer groups; the state's last groups stay drawn until they arrive.
+ */
+export function usePointGroups(layer: PointLayer | null, state: string | null, unitPx: number, bbox: LonLatBox | null = null) {
+  const zoom = groupZoom(unitPx, bbox ? CLOSE_ZOOM : undefined)
+  const q = useQuery({
+    queryKey: ['point-layer', layer, 'groups', state, zoom, ...(bbox ? [bbox.join(',')] : [])],
+    queryFn: () => POINT_LAYERS[layer!].groups(state!, zoom, bbox ?? undefined),
+    enabled: layer != null && state != null,
+    staleTime: 10 * 60_000,
+    retry: 1,
+    placeholderData: (last, from) => (from?.queryKey[1] === layer && from.queryKey[3] === state ? last : undefined),
+  })
   return { ...q, zoom }
 }
 
+/** The finest groups a zoomed-in part of a state asks for; from here in, the server sends most places one by one. */
+const CLOSE_ZOOM = 14
 /** The us-atlas Albers shapes draw about 16.8 units to a degree of longitude across the lower 48. */
 const ALBERS_UNITS_PER_DEGREE = 16.8
 /** One web-map zoom past the drawn map's scale, so the server's grid cells come out near 30 screen pixels and the marks, kept
  *  apart by `pointMarks`, follow where the places are rather than the grid. */
-export function groupZoom(unitPx: number): number {
+export function groupZoom(unitPx: number, closest = 12): number {
   const z = Math.log2(((ALBERS_UNITS_PER_DEGREE / unitPx) * 360) / 256)
-  return Number.isFinite(z) ? Math.min(12, Math.max(6, Math.round(z) + 1)) : 8
+  return Number.isFinite(z) ? Math.min(closest, Math.max(6, Math.round(z) + 1)) : 8
 }
 
 /** A group placed on the county shapes. */
