@@ -133,3 +133,19 @@ def test_a_feed_story_reaches_the_town_page_and_unsafe_or_private_ones_do_not(ow
     [(place, checked_at, state_code, state)] = _rows(own_db, "SELECT * FROM place_local_news_check")
     assert (place, state_code, state) == ("town_1", "AL", "Alabama")
     assert checked_at > seen  # the second night's read
+
+
+@pytest.mark.db
+def test_a_link_two_sources_found_is_one_story_with_the_first_ones_id_5693(own_db: str, monkeypatch) -> None:
+    _night(own_db, monkeypatch, [COUNCIL])
+    [(link, first)] = _rows(own_db, "SELECT url, news_item_id FROM bronze.bronze_news_item")
+    # Another source finds the same link later, with its own title and topic, and an id that sorts before the first one.
+    _rows(own_db, f"""
+        INSERT INTO bronze.bronze_news_item (news_item_id, source, media_type, url, title, raw, first_seen_at, last_seen_at)
+        VALUES ('0', 'other_source', 'article', '{link}', 'Another title', '{{"topic_query_ids": ["7"]}}',
+                now() + interval '1 day', now() + interval '2 days')""")
+    _rows(own_db, f"CREATE VIEW stg_news_item AS {_model_sql('staging/stg_news_item.sql')}")
+    _rows(own_db, f"CREATE TABLE news_item AS {_model_sql('marts/news_item.sql')}")
+    assert _rows(own_db, "SELECT news_item_id, title, source, sources, topic_query_ids, last_seen_at > now() FROM news_item") == [
+        (first, COUNCIL, "outlet_rss", ["other_source", "outlet_rss"], ["7"], True),
+    ]
