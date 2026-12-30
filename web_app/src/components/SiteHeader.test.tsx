@@ -281,6 +281,8 @@ describe('My Town on another town’s page (#5385, #5524)', () => {
     expect(phoneBar).not.toContain('href="/maps"')
     saved.location = { state: 'AL', city: 'Testville', county: '' }
     expect(bar()).toContain('href="/your-town"')
+    // Maps opens on the saved town's own state, whatever place the page is about (#5597).
+    expect(bar()).toContain('href="/data-explorer/map/us/2024/median_household_income?state=AL"')
     saved.location = null
   })
 })

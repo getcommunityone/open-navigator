@@ -53,6 +53,8 @@ import RankedPlaces from '../components/explorer/RankedPlaces'
 import { censusMapTitle, exactFigure, lowestFirst, measureWords, rankedPlaces, ranksOf } from '../utils/rankedPlaces'
 import { isFigure, nearestYear, otherYearNote, yearsToTry, yearsWithFigures } from '../utils/censusFigureYear'
 import { MEETING_PARAM, MEETING_TOPICS, meetingTopic } from '../utils/meetingTopics'
+import { communityToGovernment, governmentToCommunity } from '../utils/mapDrill'
+import { countiesNoun } from '../utils/countyNames'
 import CensusDrilldownStage, {
   featureLngLat,
   type DrilldownView,
@@ -157,6 +159,7 @@ export default function CensusDrilldownMapPage() {
   // ── view state ────────────────────────────────────────────────────────────
   // Drill state is carried in the URL (?state=&county=&level=, #1295) so reload / deep link / back restore the view.
   const initialDrill = useMemo(() => parseDrillParams(searchParams), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const linkedCounty = useRef(initialDrill.countyGeoid)
   const [view, setView] = useState<DrilldownView | 'local'>(initialDrill.view)
   const [selectedStateFips, setSelectedStateFips] = useState<string | null>(initialDrill.stateFips)
   const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(initialDrill.countyGeoid)
@@ -426,9 +429,10 @@ export default function CensusDrilldownMapPage() {
 
   const onMetricChange = useCallback(
     (slug: string) => {
-      // #5286: picking a census measure leaves the meeting map.
-      const next = new URLSearchParams(searchParams)
-      if (next.has(MEETING_PARAM) || placesMapOf(next)) for (const k of [MEETING_PARAM, PLACES_PARAM, OLD_CAMERAS_PARAM, PIN_PARAM, 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+      // #5286: picking a census measure leaves the local issues map. The state and county it shows go along (#5597).
+      const leaving = mapKindOf(searchParams) === 'government'
+      const next = leaving ? governmentToCommunity(searchParams) : new URLSearchParams(searchParams)
+      if (leaving) for (const k of [MEETING_PARAM, PLACES_PARAM, OLD_CAMERAS_PARAM, PIN_PARAM, 'proposition', 'map_county', 'show']) next.delete(k)
       navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
     },
     [navigate, displayVintage, searchParams],
@@ -436,8 +440,9 @@ export default function CensusDrilldownMapPage() {
   const meeting = meetingTopic(searchParams.get(MEETING_PARAM))
   const onPickMeeting = useCallback(
     (topic: string, question: string | null) => {
-      const next = new URLSearchParams(searchParams)
-      // The drilled state carries over to the next topic; a question belongs to one topic.
+      // The state and county on screen carry over, from the community map (#5597) and to the next topic; a question belongs
+      // to one topic.
+      const next = mapKindOf(searchParams) === 'community' ? communityToGovernment(searchParams) : new URLSearchParams(searchParams)
       if (next.get(MEETING_PARAM) !== topic) next.delete('proposition')
       for (const k of [PLACES_PARAM, OLD_CAMERAS_PARAM]) next.delete(k)
       next.set(MEETING_PARAM, topic)
@@ -446,11 +451,11 @@ export default function CensusDrilldownMapPage() {
     },
     [searchParams, setSearchParams],
   )
-  // #5631: the places a topic is about, as pins. The open state carries over from the topic's meeting map.
+  // #5631: the places a topic is about, as pins. The open state carries over, from the community map too (#5597).
   const places = placesMapOf(searchParams)
   const onPickPlaces = useCallback(
     (layer: PlacesLayer) => {
-      const next = new URLSearchParams(searchParams)
+      const next = mapKindOf(searchParams) === 'community' ? communityToGovernment(searchParams) : new URLSearchParams(searchParams)
       for (const k of [MEETING_PARAM, OLD_CAMERAS_PARAM, 'proposition', 'show']) next.delete(k)
       next.set(PLACES_PARAM, layer)
       setSearchParams(next)
@@ -787,8 +792,13 @@ export default function CensusDrilldownMapPage() {
   }, [playing, vintages, displayVintage, onVintageChange])
 
   // Mirror drill state into the URL (replace, so it doesn't spam history). 'local' (place pin) has no level.
+  // The local issues map keeps its own state and county in the address, so this leaves them alone (#5597).
+  const onCommunity = mapKindOf(searchParams) === 'community'
+  const mirrored = useRef('')
   useEffect(() => {
     const level: DrillLevel | null = view === 'place' || view === 'zip' || view === 'county' ? view : null
+    if (!onCommunity) return
+    mirrored.current = applyDrillParams(new URLSearchParams(), { stateFips: selectedStateFips, countyGeoid: selectedCountyGeoid, level }).toString()
     setSearchParams(
       (prev) => {
         const next = applyDrillParams(prev, { stateFips: selectedStateFips, countyGeoid: selectedCountyGeoid, level })
@@ -796,7 +806,26 @@ export default function CensusDrilldownMapPage() {
       },
       { replace: true },
     )
+    // Not on a change of `onCommunity`: the address then brings the state the other map was on, and the effect below reads it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selectedStateFips, selectedCountyGeoid, setSearchParams])
+  // An address this page didn't write (the Maps link while on this page, or the other kind of map) moves the map to it (#5597).
+  useEffect(() => {
+    if (!onCommunity) return
+    const asked = new URLSearchParams()
+    for (const k of ['state', 'county', 'level']) if (searchParams.get(k)) asked.set(k, searchParams.get(k)!)
+    if (asked.toString() === mirrored.current) return
+    const d = parseDrillParams(searchParams)
+    setHoverInfo(null)
+    setLocalPin(null)
+    setPinnedCounty(null)
+    setPinnedZcta(null)
+    setPinnedPlace(null)
+    linkedCounty.current = d.countyGeoid
+    setSelectedStateFips(d.stateFips)
+    setSelectedCountyGeoid(d.countyGeoid)
+    setView(d.view)
+  }, [onCommunity, searchParams])
 
   // ── navigation handlers ───────────────────────────────────────────────────
   const onPickState = useCallback((fips: string) => {
@@ -1054,7 +1083,7 @@ export default function CensusDrilldownMapPage() {
     }
     const places = rankedPlaces(countyDisplayByGeoid, (id) => countyNameById[id], direction)
     const regions = selectedStateFips === '09' && places.some((p) => !countyFeatureById[p.id])
-    const noun = regions ? 'planning regions' : { '02': 'boroughs and census areas', '22': 'parishes', '24': 'counties and Baltimore city', '29': 'counties and St. Louis city', '51': 'counties and cities', '72': 'municipios' }[selectedStateFips ?? ''] ?? 'counties'
+    const noun = regions ? 'planning regions' : countiesNoun(selectedStateFips)
     return { level: 'county', places, title: `${stateName} ${noun}, ${order}`, noun }
   }, [view, metricSlug, stateDisplayById, countyDisplayByGeoid, countyFeatureById, countyNameById, placeDisplayByGeoid, placeIdsInCounty, placeNameById, zctaDisplayByZcta, zctaIdsInCounty, selectedStateFips, selectedCountyGeoid, stateName])
   const stateOptions = useMemo(
@@ -1094,7 +1123,6 @@ export default function CensusDrilldownMapPage() {
   }
   const mapCardRef = useRef<HTMLDivElement | null>(null)
   // A link into a county (`?state=&county=`) opens its card too, once its outline is here. Only once: closing the card stays closed.
-  const linkedCounty = useRef(initialDrill.countyGeoid)
   useEffect(() => {
     const geoid = linkedCounty.current
     if (!geoid) return

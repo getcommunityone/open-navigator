@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, Mail, Map as MapIcon } from 'lucide-react'
 import { fetchEditionList, fetchEditionSample, type EditionSample } from '../../api/editions'
 import type { PlacePhoto } from '../../api/placePhoto'
-import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { useSavedLocation } from '../../contexts/LocationContext'
+import { mapsEntryHref } from '../../utils/dataExplorerPaths'
 import { useReelStrip } from '../reels/ReelsStrip'
 import StoryPicture, { PictureNote } from '../StoryPicture'
 import type { HomeTown } from './HomeHero'
@@ -60,7 +61,7 @@ function Tile({ to, icon, name, words, picture, testId }: { to: string; icon: Re
 }
 
 /** The drawing. Pure, so it is tested without a request. A tile whose page has nothing to show is left out. */
-export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings', clipsTo = '/reels', weekly, photo }: {
+export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings', clipsTo = '/reels', weekly, photo, saved = null }: {
   /** The strip's first clip's recording, for the Reels tile's picture. */
   clipVideoId: string | null
   /** How many clips the strip's list holds: null while it loads, or when that isn't known. */
@@ -71,6 +72,8 @@ export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings
   weekly: WeeklyTile | null
   /** The reader's town's own photo, credited in the picture card at the top. */
   photo: PlacePhoto | null | undefined
+  /** The reader's saved place: Maps opens on its state (#5597), as the header's does. */
+  saved?: { state?: string | null } | null
 }) {
   const drawn = !photo && weekly
   return (
@@ -87,7 +90,7 @@ export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings
           />
         )}
         {/* The outline of the states, in one colour: it shows no figure, so it has no key. */}
-        <Tile to={DATA_EXPLORER_ENTRY} testId="home-tile-maps" icon={<MapIcon size={22} />} name="Maps" words="By state, county and topic" picture={<img src="/home/us-states.svg" alt="" loading="lazy" decoding="async" />} />
+        <Tile to={mapsEntryHref(saved)} testId="home-tile-maps" icon={<MapIcon size={22} />} name="Maps" words="By state, county and topic" picture={<img src="/home/us-states.svg" alt="" loading="lazy" decoding="async" />} />
         {weekly && (
           <Tile
             to={weekly.to}
@@ -132,6 +135,7 @@ export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | n
       clipsTo={clips.allTo}
       weekly={weeklyTile(town, placeId, hasEdition, sample.data)}
       photo={placeId ? photo : null}
+      saved={useSavedLocation()}
     />
   )
 }

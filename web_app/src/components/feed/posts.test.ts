@@ -41,6 +41,9 @@ describe('feed posts', () => {
     expect(plainMeetingTitle('12.22.26 City Council Meeting.mp4')).toBe('City Council Meeting')
     expect(plainMeetingTitle('Zoning_Board_2026-12-01')).toBe('Zoning Board')
     expect(plainMeetingTitle('20261222.mp4')).toBe('')
+    expect(plainMeetingTitle('City Council Work Session (December 1, 2026)')).toBe('City Council Work Session')
+    expect(plainMeetingTitle('Governing Body Meeting of December 16, 2026')).toBe('Governing Body Meeting')
+    expect(plainMeetingTitle('City Council Meeting — December 16, 2026')).toBe('City Council Meeting')
     expect(plainHeadline('Demolition ordered at (address removed)')).toBe('Demolition ordered')
   })
 

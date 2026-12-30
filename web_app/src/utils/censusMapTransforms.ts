@@ -8,6 +8,9 @@ import { giniLetterSuffix } from './giniLetterGrade'
 
 export type CensusScaleId = 'linear' | 'sqrt' | 'log' | 'exp'
 
+/** The line round the county that is open, on the map and in its key. */
+export const OPEN_COUNTY_EDGE = '#b45309'
+
 /**
  * Choropleth fill easing close to D3’s ``easeCubicInOut`` (see d3-in-angular county demos).
  * Use on SVG ``style`` (not the ``fill`` attribute) so the browser can interpolate colors.

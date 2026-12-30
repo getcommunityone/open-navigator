@@ -7172,7 +7172,8 @@ export interface paths {
         };
         /**
          * Topic Counted Meetings
-         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``.
+         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``, or, for named
+         *     governments, the meetings the map counts for them.
          */
         get: operations["topic_counted_meetings_api_topics__topic__counted_meetings_get"];
         put?: never;
@@ -10733,6 +10734,32 @@ export interface components {
              */
             share?: number | null;
         };
+        /** CountedMeeting */
+        CountedMeeting: {
+            /**
+             * Date
+             * @description ISO date of the meeting, when on record.
+             */
+            date?: string | null;
+            /**
+             * Excerpt
+             * @description Verbatim passage that matched the topic, matched words wrapped in <mark>. Null when we hold none.
+             */
+            excerpt?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Start Seconds
+             * @description Where the passage starts in the recording.
+             */
+            start_seconds?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Video Id */
+            video_id: string;
+        };
         /** CountedMeetingList */
         CountedMeetingList: {
             /**
@@ -10742,14 +10769,14 @@ export interface components {
              */
             available: boolean;
             /** Items */
-            items?: components["schemas"]["ReadingMeeting"][];
+            items?: components["schemas"]["CountedMeeting"][];
             /** State Code */
             state_code?: string | null;
             /** Topic Id */
             topic_id?: number | null;
             /**
              * Total
-             * @description Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable.
+             * @description Meetings in scope: caption-facts' meetings for the nation or the state, or the sum of the named governments' `recorded_places` meetings. Null when unavailable.
              */
             total?: number | null;
         };
@@ -38757,6 +38784,8 @@ export interface operations {
             query?: {
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
+                /** @description Optional, with `state`: comma-separated jurisdiction_ids (a county's `recorded_places` rows from /api/topics/{id}/places), at most 300. `total` is then the sum of their `meetings`. */
+                jurisdiction_ids?: string | null;
                 limit?: number;
                 offset?: number;
             };

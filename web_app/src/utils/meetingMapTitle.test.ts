@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MEASURES, type MeasureId } from './meetingMeasures'
-import { meetingMapTitle } from './meetingMapTitle'
+import { meetingCountyTitle, meetingMapTitle } from './meetingMapTitle'
 import { MEETING_TOPICS } from './meetingTopics'
 
 const dc = MEETING_TOPICS[0]!
@@ -37,5 +37,19 @@ describe('meetingMapTitle (#5631)', () => {
         expect(t).toContain(topic.label)
         expect(t).toContain('Ohio')
       }
+  })
+})
+
+describe('meetingCountyTitle (#5597)', () => {
+  const open = { topic: dc, measure: 'came_up' as MeasureId, place: 'Test County, Alabama' }
+  it('says the open county’s own share', () => {
+    expect(meetingCountyTitle({ ...open, share: 7.4 })).toBe('Data centers come up in 7.4% of recorded meetings in Test County, Alabama')
+    expect(meetingCountyTitle({ ...open, topic: safety, share: 7.4 })).toBe('Traffic safety comes up in 7.4% of recorded meetings in Test County, Alabama')
+    expect(meetingCountyTitle({ ...open, measure: 'against', question: 'allow a data center here', share: 50 })).toBe('Allow a data center here? The public spoke against in 50% of the meetings we’ve read in Test County, Alabama')
+    expect(meetingCountyTitle({ ...open, measure: 'passed', share: 92 })).toBe('Data centers: 92% of votes passed in Test County, Alabama')
+  })
+  it('makes no claim with too little on record', () => {
+    expect(meetingCountyTitle({ ...open, share: null })).toBe('Data centers: too few recorded meetings in Test County, Alabama to compare')
+    expect(meetingCountyTitle({ ...open, measure: 'for', share: null })).toBe('Data centers: too little on record in Test County, Alabama to compare')
   })
 })
