@@ -33,6 +33,20 @@ sections in order (`DecisionDetail.test.tsx`, `MeetingDetail.test.tsx`).
 A decision's page then links the whole meeting and lists its other decisions. A meeting's page lists all of its decisions,
 each with its result, and ends with the town's other latest meetings.
 
+## The video, beside the words
+
+30 December 2026, [#5678](https://github.com/getcommunityone/open-navigator/issues/5678). The summary used to sit between
+the video and the transcript, so a reader who pressed a line of the transcript could not see the video jump.
+
+- **On a computer** the video stays in view on the left, with **Summary** and **Transcript** tabs beside it. **On a
+  phone** the video stays at the top of the screen and the tabs sit under it.
+- The page opens on the summary. A link to `#transcript`, or to a moment (`?t=`), opens on the transcript, and both land
+  on the video with the words next to it.
+- The list follows the line being spoken by scrolling itself, never the page (`web_app/src/hooks/useFollowRow.ts`). When
+  the reader scrolls the list, it waits eight seconds before it follows the video again.
+- A page that gives the player no summary (a decision, a bill, an Open Publica meeting) shows the transcript beside the
+  video with no tabs. All of them use `web_app/src/components/MeetingPlayer.tsx`.
+
 ## The town, and the vote further down
 
 - **A body that names another government is not the town's.** When a record names no place, its town comes from the

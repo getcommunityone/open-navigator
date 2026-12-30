@@ -13,12 +13,14 @@ vi.mock('../components/MeetingPlayer', () => ({
     belowVideo,
     transcriptKind,
     meetingId,
+    link,
   }: {
     belowVideo?: ReactNode
     transcriptKind?: string
     meetingId?: number
+    link?: { hash: string }
   }) => (
-    <div data-testid="player" data-transcript-kind={transcriptKind} data-meeting-id={meetingId}>
+    <div data-testid="player" data-transcript-kind={transcriptKind} data-meeting-id={meetingId} data-link={link?.hash}>
       <div data-testid="video" />
       {belowVideo}
     </div>
@@ -52,12 +54,12 @@ const SUMMARY = {
   made_at: '2026-05-27T22:01:18',
 }
 
-function render(data: object) {
+function render(data: object, hash = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['meeting', '4292'], data)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/meetings/4292']}>
+      <MemoryRouter initialEntries={[`/meetings/4292${hash}`]}>
         <Routes>
           <Route path="/meetings/:id" element={<MeetingDetail />} />
         </Routes>
@@ -111,6 +113,13 @@ describe('MeetingDetail shows exactly one summary, under the video (#3090, #3114
   })
 })
 
+describe('MeetingDetail hands its address to the player (#5678)', () => {
+  it('so a link to the summary or the transcript opens that tab beside the video', () => {
+    expect(render({ ...BASE, summary: SUMMARY }, '#transcript')).toContain('data-link="#transcript"')
+    expect(render({ ...BASE, summary: SUMMARY })).toContain('data-link=""')
+  })
+})
+
 describe('MeetingDetail opens with the record top (#5569)', () => {
   const DECISIONS = [
     { event_decision_id: 'd1', headline: 'Road contract', outcome: 'Approved', primary_theme: 'Roads', vote_yes: 4, vote_no: 1 },
@@ -147,7 +156,7 @@ describe('MeetingDetail opens with the record top (#5569)', () => {
       'data-testid="record-source"',
       'data-testid="on-this-page"',
       'Decisions at this meeting',
-      'Watch the meeting',
+      'data-testid="player"',
       'data-testid="meeting-summary"',
       'data-testid="discussion-breakdown"',
       'Money discussed',

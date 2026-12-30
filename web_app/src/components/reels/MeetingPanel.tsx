@@ -63,7 +63,7 @@ export default function MeetingPanel({ reel, onPlay }: { reel: Reel; onPlay: (re
                     </button>
                     {on && m.summary && (
                       <p className="m-0 px-2.5 pb-3 pl-[50px] text-[15px] leading-snug text-stone-100" data-testid="panel-summary">
-                        <span className="mr-1.5 rounded bg-stone-950 px-1.5 py-0.5 text-[13px] font-semibold text-amber-300">AI summary</span>
+                        <span className="mr-1.5 rounded bg-stone-950 px-1.5 py-0.5 text-[13px] font-semibold text-amber-300">Summary</span>
                         {m.summary}
                       </p>
                     )}

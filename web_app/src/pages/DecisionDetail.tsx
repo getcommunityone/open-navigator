@@ -934,8 +934,8 @@ function withoutDecisionText(sb: unknown, statement?: string | null): Record<str
   )
 }
 
-// One short line: an AI wrote this, check the recording. The model, the date and
-// the record number open on a tap (#5365).
+// One short line: check the recording. How the page was written (the model, the date and the record number) opens
+// on a tap of Details (#5365), and is not said beside it (owner, 2026-12-30, #5671).
 function AiNote({ decision }: { decision: DecisionDetail }) {
   const [open, setOpen] = useState(false)
   const p = decision.provenance
@@ -947,11 +947,8 @@ function AiNote({ decision }: { decision: DecisionDetail }) {
   return (
     <div className="text-[13px] text-[#56635e]" data-testid="ai-notice">
       <div className="flex flex-wrap items-center gap-x-4">
-        <p className="flex items-center gap-1">
-          <SparklesIcon className="h-4 w-4 shrink-0 text-[#1d6b5f]" aria-hidden />
-          <span>
-            Written by an AI. <RecordingTextLink>Check the recording</RecordingTextLink>.
-          </span>
+        <p>
+          <RecordingTextLink>Check the recording</RecordingTextLink>
         </p>
         <button
           type="button"

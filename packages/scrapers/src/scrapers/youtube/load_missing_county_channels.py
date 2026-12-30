@@ -1597,6 +1597,26 @@ def load_candidates_for_state(
     return subprocess.run(argv, check=False, cwd=str(_REPO_ROOT)).returncode
 
 
+def places_with_known_channel(conn: Any) -> frozenset[str]:
+    """Places whose channel we hold in the catalog, so a search for them finds nothing new (#5680).
+
+    The queue only sees ``int_events_channels`` and the place's scraped row. ``catalog_only_channel_rows`` has the rest:
+    channels tied to exactly one place, not junk and not a guessed name. The nightly new-video pass reads them (#5660).
+    When the catalog can't be read, nothing is left out: a wasted search is better than a missed place.
+    """
+    from psycopg2.extras import RealDictCursor
+
+    from scrapers.youtube.catalog_channels import catalog_only_channel_rows
+
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            return frozenset(str(r["jurisdiction_id"]) for r in catalog_only_channel_rows(cur) if r["jurisdiction_id"])
+    except Exception as exc:  # noqa: BLE001 - the run goes on without the shortcut
+        logger.warning("Could not read the channel catalog; places in it are searched as before: {}", exc)
+        conn.rollback()
+        return frozenset()
+
+
 def read_loaded_ids(path: Path) -> set[str] | None:
     """Jurisdiction ids the in-process loader wrote to ``path`` (#4586); ``None`` when it wrote nothing readable."""
     try:
@@ -1825,7 +1845,7 @@ def discover_one_state(
     Places come best first across the state's entity types (#4586).
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
-    ``skip_jids`` are places found for launch another way (recent meetings, #5051): never searched.
+    ``skip_jids`` are never searched: found for launch another way (recent meetings, #5051), or a known channel (#5680).
     ``band`` keeps places in a population range and ``sites_only`` spends no YouTube search (#5149).
     ``rows`` are the state's places when the caller already has them, and ``site_reads`` its open website pool (#5176).
     With ``phase``, this is one of the state's rounds: the caller loads what is still waiting with ``phase.finish()``.
@@ -2223,7 +2243,12 @@ def main() -> int:
             from api.batch_jobs.cohorts import cohort_jurisdiction_ids
 
             data_center_jids = frozenset(cohort_jurisdiction_ids(cohort, conn) or ())
+        # A cohort run looks for recent meetings, and there a channel on file can be the wrong one (#5079).
+        known_jids = frozenset() if cohort else places_with_known_channel(conn)
     logger.info("Places with meetings on 2+ dates in the last 45 days, not searched: {:,}", len(recent_jids))
+    if known_jids:
+        logger.info("Places whose channel is already in our catalog, not searched: {:,}", len(known_jids))
+    skip_jids = recent_jids | known_jids
     if cohort in ("data_centers", "large_cities"):
         if not data_center_jids:
             logger.warning("{} cohort: no jurisdiction ids in warehouse", cohort)
@@ -2268,7 +2293,7 @@ def main() -> int:
             launch=step.launch,
             launch_min_population=int(args.launch_min_population),
             offload_leased_hosts=offload_leased_hosts or None,
-            skip_jids=recent_jids,
+            skip_jids=skip_jids,
             band=step.band,
             sites_only=step.sites_only,
         )
@@ -2301,7 +2326,7 @@ def main() -> int:
             load_batch_seconds=float(args.load_batch_seconds),
             timer=timer,
             offload_leased_hosts=offload_leased_hosts or None,
-            skip_jids=recent_jids,
+            skip_jids=skip_jids,
             band=step.band,
             sites_only=step.sites_only,
             page_prover=page_prover,

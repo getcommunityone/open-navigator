@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { MagnifyingGlassIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 import HowCalculated from './stance/HowCalculated'
 import { formatTimestamp } from '../lib/timestamp'
 
@@ -112,16 +113,16 @@ export function activeBlockIndex(blocks: TurnBlock[], seconds: number): number {
 export default function SpeakerTurnTranscript({
   turns,
   playedSeconds = 0,
-  playing = false,
+  follow = true,
   onSeek,
 }: {
   turns: SpeakerTurn[]
   playedSeconds?: number
-  playing?: boolean
+  /** False while the transcript is out of sight, behind another tab. */
+  follow?: boolean
   onSeek: (seconds: number) => void
 }) {
   const [query, setQuery] = useState('')
-  const activeRef = useRef<HTMLButtonElement>(null)
   const blocks = useMemo(() => groupTurns(turns), [turns])
   const activeIndex = useMemo(() => activeBlockIndex(blocks, playedSeconds), [blocks, playedSeconds])
 
@@ -132,11 +133,7 @@ export default function SpeakerTurnTranscript({
     return all.filter(({ block }) => block.parts.some((p) => p !== null && p.toLowerCase().includes(q)))
   }, [blocks, query])
 
-  useEffect(() => {
-    if (!query.trim() && playing && activeRef.current) {
-      activeRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
-  }, [activeIndex, playing, query])
+  const followTurn = useFollowRow(activeIndex, follow && !query.trim())
 
   return (
     <div className="mt-5" data-testid="speaker-turn-transcript">
@@ -145,7 +142,7 @@ export default function SpeakerTurnTranscript({
           Transcript
           <HowCalculated caption={{ method: TRANSCRIPT_HOW_LINES.join(' '), basis: null }} />
           <span className="ml-1 font-normal text-gray-500">
-            {blocks.length.toLocaleString()} speaker turns · click to jump
+            {blocks.length.toLocaleString()} turns · press one to play it
           </span>
         </h3>
       </div>
@@ -161,7 +158,10 @@ export default function SpeakerTurnTranscript({
         />
       </div>
 
-      <div className="max-h-[32rem] divide-y divide-gray-50 overflow-y-auto rounded-md border border-gray-100">
+      <div
+        {...followTurn}
+        className={`${TRANSCRIPT_LIST_HEIGHT} divide-y divide-gray-50 overflow-y-auto rounded-md border border-gray-100`}
+      >
         {visible.length === 0 ? (
           <div className="p-4 text-sm text-gray-500">No turns match “{query}”.</div>
         ) : (
@@ -170,7 +170,7 @@ export default function SpeakerTurnTranscript({
             return (
               <button
                 key={block.key}
-                ref={isActive ? activeRef : undefined}
+                data-active={isActive || undefined}
                 type="button"
                 onClick={() => onSeek(block.start)}
                 data-speaker-role={block.role}

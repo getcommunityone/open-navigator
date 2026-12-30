@@ -5,7 +5,7 @@
 import { CloseButton, usePageClose } from '../components/PageClose'
 import { useState, useEffect } from 'react'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
@@ -67,7 +67,6 @@ export default function Settings() {
   const queryClient = useQueryClient()
   const [accountDeleted, setAccountDeleted] = useState(false)
   const signInProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p)
-  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = Boolean(user?.is_admin)
 
@@ -211,13 +210,12 @@ export default function Settings() {
     blurb: string,
     path: string,
   ) => (
-    <button
-      type="button"
+    // One step: the page opens in the panel's place. Closing the panel too went back a page after the new one had opened,
+    // so every link here ended on the page the reader came from.
+    <Link
       key={path}
-      onClick={() => {
-        handleClose()
-        navigate(path)
-      }}
+      to={path}
+      replace
       className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-left hover:bg-slate-50"
     >
       <span>
@@ -225,7 +223,7 @@ export default function Settings() {
         <span className="block text-xs text-slate-500">{blurb}</span>
       </span>
       <span className="text-xs font-medium text-teal-800">Open</span>
-    </button>
+    </Link>
   )
 
   return (

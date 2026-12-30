@@ -19,9 +19,9 @@ decisions per meeting to `bronze.bronze_meeting_headline_ai`, keyed by `(video_i
 `public.meeting_headline` columns: `video_id` (primary key), `title`, `summary`, `decisions` (jsonb array of
 `{headline, outcome}`), `prompt_version`, `model`, `created_at`. `video_id` relates to
 `event_youtube_with_jurisdiction.video_id`. That model is a view, so the link is a dbt `relationships` test, not a database
-foreign key. The result is AI text: the UI labels it an AI summary and shows nothing where a meeting has no row.
+foreign key. The result is AI text: the UI labels it "Summary" (owner, 2026-12-30, #5671: not "AI summary") and shows nothing where a meeting has no row.
 
-**Where it shows.** A full analysis always wins. Where a meeting has none, its light summary fills in, labelled "AI summary", on:
+**Where it shows.** A full analysis always wins. Where a meeting has none, its light summary fills in, labelled "Summary", on:
 - meeting card lists (`MeetingCardList`);
 - topic meeting lists (`TopicMeetingList`);
 - the meeting page;

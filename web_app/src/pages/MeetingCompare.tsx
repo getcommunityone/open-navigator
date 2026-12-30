@@ -435,7 +435,7 @@ export default function MeetingCompare() {
               <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
                 <h2 className="mb-4 flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
                   <SparklesIcon className="h-5 w-5 text-[#1d6b5f]" />
-                  AI Summary
+                  Summary
                   <span className="text-sm font-normal text-gray-500">
                     from meeting recording
                   </span>

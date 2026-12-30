@@ -114,6 +114,10 @@ A county or municipality is searched only when all of these hold:
   jurisdiction's row in its scraped bronze table (`bronze.bronze_jurisdictions_counties_scraped` for counties,
   `bronze.bronze_jurisdictions_municipalities_scraped` for municipalities; `youtube_channel_id` /
   `youtube_channel_url`) has one. The scraped row is the same "done" the Discover progress bar counts.
+- **No channel in the catalog.** `bronze.bronze_events_channels` has none tied only to this place (`places_with_known_channel`,
+  #5680). Junk channels and names that were only guessed don't count. On 2026-12-30, 636 queued places had one, mostly
+  school districts: close to a third of a day of searches. A `--cohort` run doesn't use this rule, since it looks for
+  recent meetings and a channel on file can be the wrong one.
 - **Not searched recently.** Its `channel_checked_at` is empty or older than `--recheck-after-days`
   (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). That stamp means the
   website check and the YouTube search both finished (#770, #1593). A website check that finishes while the search is
