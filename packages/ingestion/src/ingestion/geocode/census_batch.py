@@ -46,6 +46,8 @@ CENSUS_POINT_URL = (
 )
 BENCHMARK = "Public_AR_Current"
 VINTAGE = "Current_Current"
+#: 2020 blocks under their 2020 county codes, as the 2020 block files have them (Connecticut has new county codes since).
+VINTAGE_2020 = "Census2020_Current"
 RETURNTYPE = "locations"
 RETURNTYPE_GEOGRAPHIES = "geographies"
 BLOCKS_LAYER = "2020 Census Blocks"
@@ -207,8 +209,10 @@ class CensusBatchGeocoder:
         timeout: float = 180.0,
         max_batch: int = MAX_BATCH,
         include_geographies: bool = False,
+        vintage: str = VINTAGE,
     ) -> None:
         self.include_geographies = include_geographies
+        self.vintage = vintage
         self.url = url or (
             CENSUS_GEOGRAPHIES_BATCH_URL if include_geographies else CENSUS_BATCH_URL
         )
@@ -227,7 +231,7 @@ class CensusBatchGeocoder:
             )
         csv_body = build_census_csv(addresses)
         body, content_type = _multipart_encode(
-            csv_body, include_geographies=self.include_geographies
+            csv_body, include_geographies=self.include_geographies, vintage=self.vintage
         )
         req = urllib.request.Request(
             self.url,
@@ -262,7 +266,7 @@ class CensusBatchGeocoder:
 
 
 def _multipart_encode(
-    csv_body: str, *, include_geographies: bool = False
+    csv_body: str, *, include_geographies: bool = False, vintage: str = VINTAGE
 ) -> tuple[bytes, str]:
     """Encode the addressbatch multipart/form-data body (stdlib only)."""
     boundary = uuid.uuid4().hex
@@ -277,7 +281,7 @@ def _multipart_encode(
     parts.append("")
     parts.append(csv_body)
     fields: tuple[tuple[str, str], ...] = (
-        (("benchmark", BENCHMARK), ("vintage", VINTAGE), ("returntype", RETURNTYPE_GEOGRAPHIES))
+        (("benchmark", BENCHMARK), ("vintage", vintage), ("returntype", RETURNTYPE_GEOGRAPHIES))
         if include_geographies
         else (("benchmark", BENCHMARK), ("returntype", RETURNTYPE))
     )
