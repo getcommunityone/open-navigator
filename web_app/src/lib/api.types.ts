@@ -5135,7 +5135,9 @@ export interface paths {
          * News
          * @description Local-government news headlines for a topic and place, newest first, each with the topic word marked. With no
          *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
-         *     (``place_local_news``, #4916), with the government word marked and a link to the Internet Archive's saved copy.
+         *     (``place_local_news``, #4916), with the government word marked and, when the story was found there, a link to the
+         *     Internet Archive's saved copy. A request by ``jurisdiction_id`` also says when those sites were last read
+         *     (``checked_at``, #5673).
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -17225,7 +17227,7 @@ export interface components {
         NewsItem: {
             /**
              * Archive Url
-             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site (source 'ia_local_news', #4916), else null.
+             * @description The Internet Archive's saved copy of the homepage that listed the story; set for a story from a place's own news site found there (source 'ia_local_news', #4916), else null. A story from the paper's own feed (source 'outlet_rss', #5673) has none.
              */
             archive_url?: string | null;
             /**
@@ -17302,6 +17304,11 @@ export interface components {
         };
         /** NewsResponse */
         NewsResponse: {
+            /**
+             * Checked At
+             * @description When the place's own local news sites were last read (#5673). Set only for a request by jurisdiction_id with no topic; null when unknown.
+             */
+            checked_at?: string | null;
             /**
              * Checked Through
              * @description The newest story date held.

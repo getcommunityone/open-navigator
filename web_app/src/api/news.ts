@@ -28,7 +28,8 @@ export interface NewsItem {
   story_at_precision?: string | null
   state_code: string | null
   /** The Internet Archive's saved copy of the homepage that listed the story: a story from the place's own news site
-   * (source 'ia_local_news', #4916). Null or absent otherwise. */
+   * found there (source 'ia_local_news', #4916). Null or absent otherwise, as for a story from the paper's own feed
+   * (source 'outlet_rss', #5673). */
   archive_url?: string | null
 }
 
@@ -36,6 +37,9 @@ export interface NewsResponse {
   items: NewsItem[]
   total: number
   checked_through: string | null
+  /** #5673: when the place's own news sites were last read. Set only for one government's news; null (or absent, from
+   * an older API) when unknown. */
+  checked_at?: string | null
   /** #2674: whether news is tagged for this topic at all, in any place. False means 0 is "not tracked yet", not "no
    * news". Null (or absent, from an older API) when unknown. */
   topic_tracked?: boolean | null

@@ -104,6 +104,7 @@ export const DAILY_TRIGGER_SUMMARY = [
   { name: 'youtube-new-videos', cadence: '2:15 AM CT (22h pass)', feeds: '2 · Videos & 3 · Transcripts' },
   { name: 'gemini-free-daily', cadence: '2:30 AM CT', feeds: '4 · Speaker-labelled' },
   { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos & 3 · Transcripts' },
+  { name: 'news-nightly', cadence: '4:00 AM CT', feeds: 'Local news on town pages' },
   { name: 'topic-nightly', cadence: '5:30 AM CT', feeds: 'Topics & weekly editions (dbt)' },
   { name: 'coverage-report', cadence: '7:30 AM CT', feeds: 'Daily email snapshot' },
 ] as const

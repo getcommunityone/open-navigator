@@ -18,6 +18,7 @@ import { shortDate, townCrumbs, townDateline, townPath, townPlaceholderTitle, to
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, LatestNews, NextEvents, TopStories } from './TownFrontPage'
 import TownLayout, { isFrontPage, TownMasthead } from './TownLayout'
+import TownNews from './TownNews'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { DistrictCard, SchoolsBody } from './TownSchools'
 import {
@@ -211,6 +212,31 @@ describe('local news on the front page (#4219)', () => {
     )
     expect(html).toContain('GA news')
     expect(html).toContain('No stories matched Testville directly yet. Recent stories from across GA:')
+  })
+
+  it('says under the heading when the news was last checked, and nothing when unknown (#5673)', () => {
+    const checked = { ...page([story(1)]), checked_at: '2026-12-15T12:00:00Z' }
+    const html = draw(<LatestNews data={checked} place={town} />)
+    expect(html).toMatch(/in the news<\/h2><p [^>]*data-testid="news-checked">News last checked Dec 15/)
+    expect(draw(<LatestNews data={page([story(1)])} place={town} />)).not.toContain('News last checked')
+  })
+
+  it('says it on the Local News tab too, even with no story to show (#5673)', () => {
+    const client = new QueryClient()
+    client.setQueryData(['town', 'news', town.jurisdiction_id], { ...page([]), checked_at: '2026-12-15T12:00:00Z' })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/jurisdiction/testville_0100001/news']}>
+          <Routes>
+            <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
+              <Route path="news" element={<TownNews />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('News last checked Dec 15')
+    expect(html).toContain('data-testid="no-news"')
   })
 
   it('mixes the lead news card into TopStories above the fold with its own kicker (#5053)', () => {

@@ -5,6 +5,7 @@ import {
   stage24hSummary,
   STAGE_REPORTING,
   stageBacklogNote,
+  DAILY_TRIGGER_SUMMARY,
 } from './stageReporting'
 
 describe('stageReporting', () => {
@@ -314,5 +315,10 @@ describe('stageReporting', () => {
       nowMs: Date.parse('2026-12-26T04:00:00Z'),
     })
     expect(idle.statusLabel).toBe('Manual · no daily timer')
+  })
+
+  it('lists the local news job among the daily triggers, before the brief (#5673)', () => {
+    const news = DAILY_TRIGGER_SUMMARY.find((t) => t.name === 'news-nightly')
+    expect(news).toEqual({ name: 'news-nightly', cadence: '4:00 AM CT', feeds: 'Local news on town pages' })
   })
 })
