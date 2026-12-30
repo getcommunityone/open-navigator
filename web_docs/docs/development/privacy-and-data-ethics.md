@@ -57,7 +57,10 @@ transcript excerpts, public-comment quotes, search snippets, decision statements
 quote can carry a resident's full name even when the speaker label beside it says "First L.": the chair calls "Next,
 John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or someone names a neighbour.
 
-**The rule.** Before any meeting text leaves the API, one shared step rewrites it:
+**The rule.** Before any meeting text leaves the API, one shared step rewrites it. Where the table says "(address removed)",
+a decision's own headline and sentence say it in words, naming the Census block group when we know it: "a home in Census block
+group 2, tract 125.02" (#5560, [how it works](./meeting-mentions.md#home-addresses-from-earlier-extractions-5560)). Quotes keep
+the bracket.
 
 | In the text | Served as |
 |---|---|

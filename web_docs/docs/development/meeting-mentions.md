@@ -214,30 +214,59 @@ Census addresses only, or another geocoder, for that run.
 
 ## Home addresses from earlier extractions (#5560)
 
-Owner, 2026-12-28: a private home is stored as its census block group and tract, never its address.
+Owner, 2026-12-29: nothing is removed, blanked or trimmed in `bronze` or `gold`. A private home's address is hidden where
+the site reads it, and its Census area is shown instead.
 
-- **Which rows are homes** (`stg_places__home_address`): a numbered street address is a home unless the address or its
+**What a reader sees**
+
+| Where | A private home shows |
+| --- | --- |
+| Headlines, sentences, alerts and emails | "a home in Census block group 2, tract 125.02" |
+| The same, when there isn't one known area | "a home (address not shown)" |
+| The same, when our records don't say it is a home | "an address (not shown)" |
+| Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |
+| Pins | the middle of the block group, marked as approximate |
+
+- The area is left out beside a private person's name ("Pat E."), because it would say where that person lives, and when
+  the text gives several addresses.
+- Several homes can share one pin. The decisions map draws them as one dot that lists every decision.
+- Near home lists a home's decision when the middle of its area is within the mile. It says "Approximate location" and
+  gives no distance.
+
+**How it works**
+
+- **Which places are homes** (`stg_places__home_address`): a numbered street address is a home unless the address or its
   decision names a business or public place and nothing says home. Rules can't tell for most addresses, so most are
   treated as homes.
   - A house number is needed: "10th Avenue", "Highway 31", "200 North" and "100 block of" have none.
   - A road or junction (corridor, intersection, street, bridge) counts only when its text also holds a numbered address.
   - A facility with a name of its own, and a public body's building, is a public place.
   - Words in a street name ("Center Street") and the place's own city name ("Asbury Park") don't count.
-- **What is blanked** (post-hooks of `event_place` and `event_decision`): address text, geocode query, map point, and
-  the address-bearing place ID. The address tables built from these readings leave homes out.
-- **Nothing is blanked without a copy.** The `event_place` build copies each home's row to `bronze.place_home_address` and
-  blanks only what that copy covers, in one statement. If a copy can't be made, the build fails and changes nothing.
-  Nothing is removed from `bronze`, the geocode cache included.
-- **Place ID:** `home_` and 12 random digits, made once and kept in the copy. It isn't a hash of the address, so nobody
-  can find it by trying known addresses.
-- **Block group and tract:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps only those two
-  (`bronze.place_home_tract`, shown on `event_place_geocoded` for blanked rows). No match means neither. The nightly job
-  runs it. A row blanked before its lookup is looked up from the copy.
-- **First removal from stored rows** (a person runs it, after the lookup): `dbt run-operation mask_home_addresses`. It
-  copies and blanks as the build does, and refuses while any home has not been looked up.
-- **To put a row back:** copy its columns from `bronze.place_home_address` (same `event_place_id` and `extracted_at`). The
-  next `event_place` build blanks it again while the rule still calls it a home, so change the rule first.
-- **Not covered:** `bronze` keeps the source readings whole, and decision headlines and summaries still hold any
-  address the text itself says.
-- Homes from the #5463 read save both too. Homes read before 2026-12-29 have only the tract, because their address
-  was dropped.
+- **`gold.event_place_home`** (one row per place, private) says whether a place is a home, and gives its area and the
+  point inside that area. **`gold.event_decision_home`** (one row per decision) says what a decision that names a home is
+  served with.
+- **The public views** (`dbt_project/macros/served_home_area.sql`) join those two. A place with a number in it that has no
+  answer yet isn't served at all, so an address nobody has checked is never shown.
+- **The id of a home** is random, made once and kept in `bronze.place_home_id`. Nobody can find it by trying known
+  addresses.
+- **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract and block group
+  (`bronze.place_home_tract`). Without an answer, the block group that holds the point we had is used. A match outside the
+  place's own recorded state is a wrong match, and that home has no area and no pin. A single census block is never used,
+  because it can be one house.
+- **The words** come last. The API takes the address out as before, and `core_lib.privacy.home_area` then writes the
+  sentence (`api/home_words.py`; the search-engine pages, weekly email and topic alerts call it too). It never sees the
+  address.
+- **The area's name** is written in one place, the dbt macro `block_group_name`. `web_app/src/utils/hiddenAddress.ts`
+  recognizes it, so change both together.
+- The nightly meeting-places job builds the home tables after its lookup.
+
+**To undo:** revert the change and publish the public views again. No stored row was changed, so there is nothing to put
+back.
+
+**Not covered**
+
+- `public.event_decision` still holds the text as it was read. The API hides addresses when it answers, so a program that
+  reads the database directly sees them.
+- The rule is a guess from words. In a sample of 40 places called "not a home", 5 were the addresses of people who spoke.
+- Homes from the #5463 read have a tract and a block group. Homes it read before 2026-12-29 have only the tract, because
+  their address was dropped.
