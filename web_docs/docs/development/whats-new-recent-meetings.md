@@ -97,7 +97,8 @@ Precision first: a distinct meeting is never dropped on a guess.
    platform meeting that day. dbt drops those rows. A CivicPlus file matches only by that one-to-one rule: its board's
    type is shared with other files that day.
 3. **Against Open Publica**: the same rule fills `openpublica_meeting_id`; the API leaves those rows out when it lists
-   Open Publica meetings (`include_openpublica`).
+   Open Publica meetings (`include_openpublica`). The day compared is `meeting_source_map`'s, because Open Publica's own
+   date is often a day late and the meeting then showed twice (#5707).
 
 ### What these legs don't change
 

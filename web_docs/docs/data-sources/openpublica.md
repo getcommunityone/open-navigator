@@ -151,6 +151,7 @@ When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`
 - `openpublica_jurisdiction_crosswalk`
 - `int_openpublica_meeting__spoken_date` (upstream of `meeting_openpublica`)
 - `int_openpublica_meeting__title_date` (upstream of `meeting_openpublica`, #5709)
+- `int_openpublica_meeting__platform_date` (upstream of `meeting_source_map`, #5707)
 - `meeting_openpublica`
 - `int_openpublica_summary__bullet`
 - `openpublica_meeting_vote`
@@ -279,6 +280,12 @@ the two sources already agreed.
 
 Without a title, the date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never
 before. Open Publica's own date stays in `openpublica_meeting_date`, and `meeting_date_source` says which date won.
+
+**The government's own listing.** When only Open Publica gives a meeting's date, `int_openpublica_meeting__platform_date`
+(#5707) looks at the government's own calendar (Legistar, CivicClerk, Granicus and the rest). If it lists that body's
+meeting the day before, and nothing that could be it on the day itself, the listed day is used in `meeting_source_map`.
+The bodies' names must agree, and "committee" alone never matches. On 2026-12-30 this found 235 meetings in 39 places,
+all read by hand and all the same meeting. Pairs 2 to 5 days apart were mostly different meetings, so they are left alone.
 
 **Copies found by their words.** When we hold the same meeting as another recording, `meeting_source_map.meeting_date` is
 the day on every copy ([Trend measures](../development/trend-measures.md)). The Open Publica page, the "Also from Open
