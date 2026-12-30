@@ -75,3 +75,18 @@ def test_a_title_that_is_somebodys_last_name_is_not_an_office():
     assert redact_speaker_slug("karen_judge_resident_tuscaloosa") == "karen_j_resident"
     # A resident, whatever the place's name brings after it.
     assert redact_speaker_slug("karen_whitfield_resident_police_jury_ward") == "karen_w_resident"
+
+
+def test_a_school_boards_cards_and_search_name_no_resident():
+    from api.routes.lenses import _speaker_slugs
+    from api.routes.search_postgres import _parse_speaker_slugs
+
+    ids = '["karen_whitfield_resident_dover", "dana_kowalski_trustee_dover", 5]'
+    both, officials = ["karen_w_resident", "dana_kowalski_trustee_dover"], ["dana_kowalski_trustee_dover"]
+    assert _speaker_slugs({"speaker_ids": ids, "jurisdiction_name": "Dover", "title": "Budget approved"}) == both
+    assert _speaker_slugs({"speaker_ids": ids, "jurisdiction_name": "Dover School District", "title": "Budget approved"}) == officials
+    # The town's own name doesn't say so; the body's does.
+    assert _speaker_slugs({"speaker_ids": ids, "jurisdiction_name": "Dover", "body_name": "Dover School Committee"}) == officials
+    assert _parse_speaker_slugs(ids) == both
+    assert _parse_speaker_slugs(ids, school_board=True) == officials
+    assert _parse_speaker_slugs(None) == _parse_speaker_slugs("not json") == []
