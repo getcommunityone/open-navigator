@@ -8,7 +8,8 @@ database's ``weekly_edition`` and ``weekly_edition_item`` (``EDITIONS_DATABASE_U
   linked to its record.
 
 Every title goes through the same privacy filter as the site (``core_lib.privacy.served``, #5551): a private name is
-"First L." and a home address "(address removed)", and the place's officials keep their names. An email can't be taken back.
+"First L.", a home address is "a home in Census block group 2, tract 125.02" (#5560), and the place's officials keep their
+names. An email can't be taken back.
 
 No summaries (decision summaries are model-written), no topic passages (transcript text), no speaker names, no trend
 words. A line without a title or without an http(s) link is left out, never filled in (CLAUDE.md, No Fabricated Data).
@@ -17,7 +18,7 @@ words. A line without a title or without an http(s) link is left out, never fill
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -25,7 +26,13 @@ from typing import Any
 from loguru import logger
 
 from core_lib.privacy import is_school_board
-from core_lib.privacy.served import NO_OFFICIALS, Officials, load_officials, redact_headline
+from core_lib.privacy.home_area import Home, address_in_words, load_homes
+from core_lib.privacy.served import (
+    NO_OFFICIALS,
+    Officials,
+    load_officials,
+    redact_headline,
+)
 
 MAX_LINES = 3
 
@@ -40,7 +47,7 @@ def _lines_sql(*, decision_count: bool = True, sentence: bool = True, context: b
     decisions (``sentence``), or what tells the filter whose officials to keep and that a school board is one
     (``context``: the place's state and type, the body's name). The titles are always filtered."""
     count = "i.decision_count, " if decision_count else ""
-    said = "d.decision_statement, " if sentence else ""
+    said = "d.event_decision_id, d.decision_statement, " if sentence else ""
     whose = "i.body_name, j.state_code, j.jurisdiction_type, " if context else ""
     place = "state_code, jurisdiction_type, " if context else ""
     decisions = (
@@ -85,6 +92,8 @@ NICKNAMES_SQL = (
     "WHERE jurisdiction_id = ANY($1::text[]) AND nickname IS NOT NULL AND btrim(nickname) <> ''"
 )
 """Approved Wikidata nicknames for the weekly email masthead (#4399), same column the place pages use (#4212)."""
+
+NO_HOMES: Mapping[str, Home] = {}
 
 _YOUTUBE = re.compile(r"youtube\.com/watch|youtu\.be/")
 
@@ -151,19 +160,21 @@ def _field(row: Any, key: str) -> Any:
     return row[key] if key in row.keys() else None  # noqa: SIM118 (asyncpg Record)
 
 
-def _served_title(row: Any, officials: Officials) -> str:
+def _served_title(row: Any, officials: Officials, homes: Mapping[str, Home] = NO_HOMES) -> str:
     """The line's title after the site's privacy filter (#5551)."""
     place = _field(row, "jurisdiction_name") or str(row["from_name"] or "").split(",")[0].strip() or None
     school = is_school_board(place, _field(row, "body_name"), _field(row, "jurisdiction_type"))
     title = redact_headline(
         row["title"], _field(row, "decision_statement"), _field(row, "state_code"), place, school, officials=officials
     )
-    return _one_line(title)
+    return _one_line(address_in_words(title or "", homes.get(_field(row, "event_decision_id") or "")))
 
 
-def _line(row: Any, rollup: bool, officials: Officials = NO_OFFICIALS) -> Line | None:
+def _line(
+    row: Any, rollup: bool, officials: Officials = NO_OFFICIALS, homes: Mapping[str, Home] = NO_HOMES
+) -> Line | None:
     url = line_url(row["source_url"], row["start_seconds"])
-    title = _served_title(row, officials)
+    title = _served_title(row, officials, homes)
     if url is None or not title:
         return None
     government = None
@@ -175,13 +186,17 @@ def _line(row: Any, rollup: bool, officials: Officials = NO_OFFICIALS) -> Line |
 
 
 def _pick(
-    rows: list[Any], rollup: bool, officials: Officials, keep: Callable[[Line], bool] = lambda _ln: True
+    rows: list[Any],
+    rollup: bool,
+    officials: Officials,
+    homes: Mapping[str, Home],
+    keep: Callable[[Line], bool] = lambda _ln: True,
 ) -> tuple[Line, ...]:
     """Up to ``MAX_LINES`` linked lines of one section, in the edition's order."""
     built = [
         ln
         for ln in (
-            _line(r, rollup, officials) for r in sorted(rows, key=lambda r: r["rank_in_section"])
+            _line(r, rollup, officials, homes) for r in sorted(rows, key=lambda r: r["rank_in_section"])
         )
         if ln
     ]
@@ -196,6 +211,7 @@ def place_weeks(
     today: date,
     nicknames: dict[str, str] | None = None,
     officials: Officials = NO_OFFICIALS,
+    homes: Mapping[str, Home] = NO_HOMES,
 ) -> dict[str, PlaceWeek]:
     """Each place's week from the rows of ``EDITIONS_SQL`` and ``LINES_SQL``. ``officials`` keep their names in the titles;
     without them every name is shortened. Places with no edition that week get
@@ -227,13 +243,14 @@ def place_weeks(
             name=name,
             meeting_count=int(e["meeting_count"] or 0),
             decision_count=decision_count,
-            decisions=_pick(sections.get("decisions", []), rollup, officials),
-            meetings=_pick(sections.get("meetings", []), rollup, officials),
+            decisions=_pick(sections.get("decisions", []), rollup, officials, homes),
+            meetings=_pick(sections.get("meetings", []), rollup, officials, homes),
             # The edition's next week is the week the email lands in; only items not yet past (as the place paper).
             coming_up=_pick(
                 sections.get("next_week", []),
                 rollup,
                 officials,
+                homes,
                 lambda ln: ln.occurred_on is not None and ln.occurred_on >= today,
             ),
             nickname=_one_line(nick.get(jid)) or None,
@@ -276,6 +293,11 @@ async def load_place_weeks(
             officials = await load_officials(conn)
         except Exception as e:  # noqa: BLE001 - more names are shortened, never fewer
             logger.warning("weekly email: officials not loaded ({}); every name in a title is shortened", e)
+    homes: Mapping[str, Home] = NO_HOMES
+    try:
+        homes = await load_homes(conn, {i for r in lines if (i := _field(r, "event_decision_id"))})
+    except Exception as e:  # noqa: BLE001 - the address is out either way; only the area's name is missing
+        logger.warning("weekly email: home areas not read ({}); hidden addresses go without an area", type(e).__name__)
     names = {
         r["jurisdiction_id"]: r["display_name"] or ""
         for r in await conn.fetch(NAMES_SQL, jurisdiction_ids)
@@ -288,4 +310,6 @@ async def load_place_weeks(
         }
     except Exception:  # noqa: BLE001 — place_nickname may be missing on an older serving DB
         nicknames = {}
-    return place_weeks(editions, lines, names, today=today, nicknames=nicknames, officials=officials)
+    return place_weeks(
+        editions, lines, names, today=today, nicknames=nicknames, officials=officials, homes=homes
+    )

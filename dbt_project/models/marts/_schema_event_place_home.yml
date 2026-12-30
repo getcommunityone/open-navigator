@@ -76,8 +76,9 @@ models:
   - name: event_decision_home
     description: >
       One row per event_decision_id: the ids it is served with when it names a private home, and the Census block group its
-      headline and statement may name. The public view keeps only the decisions with an area_name, and only their id, state
-      and area; the API reads it to say "a home in Census block group 2, tract 125.02" where an address was taken out.
+      headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'
+      (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census block group 2, tract
+      125.02", or "a home" when no one area is known, where an address was taken out.
     config:
       materialized: table
       on_schema_change: fail
@@ -86,7 +87,7 @@ models:
       meta:
         # what the public view changes (macros/served_home_area.sql)
         public:
-          left_out: [extracted_at, primary_place_id, primary_is_hidden, place_refs, subject_id, legislation_refs, financial_item_refs, primary_latitude, primary_longitude]
+          left_out: [extracted_at, primary_place_id, primary_is_hidden, place_refs, subject_id, legislation_refs, financial_item_refs, primary_latitude, primary_longitude, names_only_homes]
     constraints:
       - type: foreign_key
         columns: [block_group_geoid]
@@ -149,3 +150,8 @@ models:
       - name: area_name
         description: "That block group in words, as in 'Census block group 2, tract 125.02'."
         data_type: text
+      - name: names_only_homes
+        description: "True when the headline and statement give at least one address and every one is a home. False when none is on record."
+        data_type: boolean
+        constraints:
+          - type: not_null

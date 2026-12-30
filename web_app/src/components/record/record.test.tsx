@@ -198,6 +198,8 @@ describe('the words spoken (#5569)', () => {
   it('are held back when the decision itself is about children or an address', () => {
     expect(mayQuote('the next item is the paving contract', 'Middle school crossing')).toBe(false)
     expect(mayQuote('the next item is the paving contract', 'Rezoning at (address removed)')).toBe(false)
+    expect(mayQuote('the next item is the paving contract', 'Rezoning of a home in Census block group 2, tract 125.02')).toBe(false)
+    expect(mayQuote('the next item is the paving contract', 'Rezoning of an address (not shown)')).toBe(false)
     expect(mayQuote('the next item is the paving contract', 'Paving contract')).toBe(true)
   })
 })

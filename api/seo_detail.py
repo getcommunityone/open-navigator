@@ -33,6 +33,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
+from api.home_words import read_homes
 from api.privacy_redaction import SNIPPET_FIELDS, ensure_officials, officials_loaded, redact_response
 from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
@@ -49,6 +50,8 @@ from api.seo import (
     site_url,
 )
 from api.student_events import not_student_event
+from core_lib.privacy.home_area import address_in_words
+from core_lib.privacy.names import ADDRESS_MASK
 
 DETAIL_TIMEOUT_S = 1.5
 DETAIL_TTL_S = 3600.0
@@ -462,8 +465,9 @@ MEETING_SQL = f"""
            (SELECT mb.governing_body_id FROM meeting_body mb
              WHERE mb.video_id = em.video_id AND mb.governing_body_id IS NOT NULL
              LIMIT 1) AS governing_body_id,
-           (SELECT array_agg(ARRAY[h, s] ORDER BY h) FROM (
-               SELECT d.headline AS h, COALESCE(string_agg(DISTINCT d.decision_statement, ' '), '') AS s
+           (SELECT array_agg(ARRAY[h, s, i] ORDER BY h) FROM (
+               SELECT d.headline AS h, COALESCE(string_agg(DISTINCT d.decision_statement, ' '), '') AS s,
+                      CASE WHEN count(DISTINCT d.event_decision_id) = 1 THEN min(d.event_decision_id) ELSE '' END AS i
                  FROM event_decision d
                 WHERE d.c1_event_id = em.c1_event_id AND d.headline IS NOT NULL
                 GROUP BY d.headline
@@ -601,11 +605,11 @@ LABEL_FIELDS = ("body_name", "meeting_name", "meeting_title")
 
 
 async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
-    """``row`` with its record's words as the API serves them (#5547): private names shortened, home addresses removed,
-    with the officials of the row's own place kept.
+    """``row`` with its record's words as the API serves them (#5547): private names shortened, home addresses removed and
+    said in words (#5560), with the officials of the row's own place kept.
 
     The words are filtered as one object, so an address one of them hides goes from all of them (#5543): a meeting's
-    summary and each of its ``decision_pairs`` (headline and sentence), which become its ``decision_headlines``.
+    summary and each of its ``decision_pairs`` (headline, sentence and decision id), which become its ``decision_headlines``.
 
     A committee's name or a meeting's title that the filter would change is left out, and the page says "Governing body" or
     "Meeting" with the date instead. It is a label, not a sentence: with words taken out it would only read wrong."""
@@ -613,8 +617,10 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
     pairs = out.pop("decision_pairs", None) or []
     has_pairs = "decision_pairs" in row
     words = {k: out[k] for k in (*PRIVATE_FIELDS, *LABEL_FIELDS) if isinstance(out.get(k), str)}
-    for n, (headline, sentence) in enumerate(pairs):
+    decision = {"": str(out.get("event_decision_id") or "")}  # whose home each text may name; "" is the row's own
+    for n, (headline, sentence, *decision_id) in enumerate(pairs):
         words[f"headline {n}"], words[f"sentence {n}"] = headline, sentence
+        decision[f"headline {n}"] = decision_id[0] if decision_id else ""
     place = {k: out.get(k) for k in ("state_code", "jurisdiction_type", "meeting_title")}
     place["body_name"] = out.get("body_name") or out.get("meeting_name")  # a school board's: every private name goes
     place["jurisdiction_name"] = out.get("jurisdiction_name") or out.get("city")
@@ -623,6 +629,9 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
     for k in LABEL_FIELDS:
         if k in served and served[k] != row[k]:
             served[k] = None
+    hidden = {k: decision.get(k, decision[""]) for k, v in served.items() if v and ADDRESS_MASK in v}
+    homes = await read_homes(ids) if (ids := {i for i in hidden.values() if i}) else {}
+    served.update({k: address_in_words(served[k], homes.get(i)) for k, i in hidden.items()})
     out.update({k: v for k, v in served.items() if k in row})
     if has_pairs:
         out["decision_headlines"] = [served[f"headline {n}"] for n in range(len(pairs))]

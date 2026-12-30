@@ -145,9 +145,9 @@ from gold.item_interestingness as i
 {%- endmacro %}
 
 
-{#- The decisions whose headline or statement may say the area where an address was taken out. -#}
+{#- The decisions whose headline or statement may say "a home" where an address was taken out, and the area when it is known. -#}
 {% macro served_event_decision_home() -%}
 select event_decision_id, state_code, block_group_geoid, area_name
 from gold.event_decision_home
-where area_name is not null
+where names_only_homes
 {%- endmacro %}

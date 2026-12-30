@@ -642,7 +642,7 @@ def test_an_area_counts_only_in_the_places_own_state(db, state, group, area):
     assert rows(
         db,
         "SELECT area_name FROM public.event_decision_home WHERE event_decision_id='fir'",
-    ) == ([(area,)] if area else [])
+    ) == [(area,)]  # without one it is still "a home"
     assert rows(
         db,
         "SELECT place_label, latitude IS NOT NULL FROM public.decision_place_label WHERE event_decision_id='fir'",
@@ -667,34 +667,35 @@ def test_a_point_we_had_gives_its_own_area_and_the_shown_point_is_inside_it(db):
 
 
 @pytest.mark.parametrize(
-    ("said", "refs", "area"),
+    ("said", "refs", "answer"),
     [
-        ("Variance at 12 Oak Street", ["12_oak_st"], AREA),
+        ("Variance at 12 Oak Street", ["12_oak_st"], [(AREA,)]),
         (
             "Variance at 12 Oak Street and 40 Center Street",
             ["12_oak_st", "40_center_st"],
-            AREA,
+            [(AREA,)],
         ),  # both in one area
         (
             "Variance at 12 Oak Street",
             ["12_oak_st", "40_center_st"],
-            AREA,
+            [(AREA,)],
         ),  # the other home is not in the text
         (
             "Variance at 12 Oak Street and 500 Main Street",
             ["12_oak_st", "500_main_st"],
-            None,
+            [],
         ),  # which one is it?
         (
             "Variance at 12 Oak Street and 3 Fir Court",
             ["12_oak_st", "3_fir_ct"],
-            None,
-        ),  # one has no known area
-        ("Variance", ["12_oak_st"], None),
+            [(None,)],
+        ),  # both are homes, and one has no known area
+        ("Variance", ["12_oak_st"], []),
+        ("Variance at 500 Main Street", ["500_main_st"], []),
     ],
 )
-def test_the_words_get_an_area_only_when_it_is_true_of_every_address_in_the_text(
-    db, said, refs, area
+def test_the_words_say_home_and_area_only_when_true_of_every_address_in_the_text(
+    db, said, refs, answer
 ):
     add_place(db, "3_fir_ct", "3 Fir Court")
     add_decision(db, "case", said, None, refs)
@@ -702,7 +703,7 @@ def test_the_words_get_an_area_only_when_it_is_true_of_every_address_in_the_text
     assert rows(
         db,
         "SELECT area_name FROM public.event_decision_home WHERE event_decision_id = 'case'",
-    ) == ([(area,)] if area else [])
+    ) == answer
 
 
 # ---- the lookup ----

@@ -215,6 +215,10 @@ from api.data_version import boot_data_version, version_stamp_file
 from api.routes.cache_admin import clear_inner_caches, register_response_cache_middleware
 
 _version_stamp = version_stamp_file(response_cache_config.shared_dir)
+# #5560: a hidden home address is said in words. Added before the cache, so it runs inside it and is cached with the words.
+from api.home_words import HomeWordsMiddleware
+
+app.add_middleware(HomeWordsMiddleware)
 app.add_middleware(
     ResponseCacheMiddleware,
     config=response_cache_config,

@@ -280,7 +280,7 @@ def test_an_alert_title_is_filtered_and_officials_keep_their_names():
     ]
     officials = [{"state_code": "AL", "jurisdiction": "Testville", "full_name": "Alex Thistlewood", "office": "government"}]
     details = asyncio.run(load_details(_Serving(rows, officials), ["u1", "u2"]))
-    assert alert_item(1, details["u1"]).title == "Rental permit for Dana Q., (address removed)"
+    assert alert_item(1, details["u1"]).title == "Rental permit for Dana Q. (address not shown)"
     assert alert_item(2, details["u2"]).title == "Alex Thistlewood presents the budget"
     without = asyncio.run(load_details(_Serving(rows), ["u1", "u2"]))
     assert alert_item(2, without["u2"]).title == "Alex T. presents the budget"

@@ -790,6 +790,15 @@ def _after_date(plain: str, start: int, end: int, dates: list[tuple[int, int]]) 
     return start
 
 
+def _after_money(plain: str, start: int, end: int) -> Optional[int]:
+    """Where an address really starts when its number is part of an amount: at the next number if there is one
+    ("$1,500 412 Example Street"), else nowhere (None): "$1,500 Example Street repairs" gives no house number (#5560)."""
+    if not re.search(r"\$[\d,.]*$", plain[:start]):
+        return start
+    rest = re.search(r"\s(?=\d)", plain[start:end])
+    return start + rest.end() if rest else None
+
+
 @dataclass
 class NameRedactor:
     """Shortens names in served text. Officials are passed per call, so one instance serves every jurisdiction."""
@@ -865,6 +874,8 @@ class NameRedactor:
                    _ADDR_NAMED_ALLEY, _ADDR_NO_STREET_WORD):
             for m in rx.finditer(plain):
                 start = _after_date(plain, m.start(2), m.end(2), dates)
+                if start is not None:
+                    start = _after_money(plain, start, m.end(2))
                 if start is None:
                     continue
                 if rx is _ADDR_NO_STREET_WORD and not _home_without_street_word(

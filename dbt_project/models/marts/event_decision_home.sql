@@ -17,10 +17,11 @@
     subject_id                      the home's home_id when the subject is written as the home's address.
     legislation_refs, financial_item_refs   without the ids that hold a home's address.
     primary_latitude, primary_longitude     the point inside the area of the home that is the main place.
-    block_group_geoid, area_name    set only when every address the headline and statement give is a home, and all of those
-                                    homes are in one known block group. The API then says "a home in Census block group 2,
-                                    tract 125.02" where an address was taken out (core_lib.privacy.home_area). public
-                                    serves only these rows and columns.
+    names_only_homes                every address the headline and statement give is a home. The API then says "a home" where
+                                    an address was taken out, and "an address" for any other decision (core_lib.privacy.
+                                    home_area). public serves only these rows, with the area and no other column.
+    block_group_geoid, area_name    set only when those homes are all in one known block group: "a home in Census block
+                                    group 2, tract 125.02".
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
@@ -70,6 +71,7 @@ shown as (
         max(latitude) filter (where ord = 0 and is_home)                                  as primary_latitude,
         max(longitude) filter (where ord = 0 and is_home)                                 as primary_longitude,
         jsonb_agg(shown_id order by ord) filter (where ord > 0 and shown_id is not null)  as place_refs,
+        bool_and(is_home) filter (where is_said)                                          as names_only_homes,
         case when bool_and(is_home and block_group_geoid is not null) filter (where is_said)
               and count(distinct block_group_geoid) filter (where is_said) = 1
              then max(block_group_geoid) filter (where is_said) end                       as block_group_geoid,
@@ -107,6 +109,7 @@ select
     s.primary_latitude::double precision                                                  as primary_latitude,
     s.primary_longitude::double precision                                                 as primary_longitude,
     s.block_group_geoid::text                                                             as block_group_geoid,
-    case when s.block_group_geoid is not null then s.area_name end::text                  as area_name
+    case when s.block_group_geoid is not null then s.area_name end::text                  as area_name,
+    coalesce(s.names_only_homes, false)::boolean                                          as names_only_homes
 from decisions as d
 left join shown as s on s.event_decision_id = d.event_decision_id
