@@ -23,6 +23,7 @@ import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
 import { ResidentMoneyPrograms } from '../../components/place/ResidentMoneyPrograms'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
+import OfficialVotes from '../../components/place/OfficialVotes'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -258,7 +259,8 @@ export function TownGovernment() {
               testId="government-hero"
             />
           )}
-          <div className="mt-6">
+          <OfficialVotes key={place.jurisdiction_id} jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          <div className="mt-10">
             <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
           </div>
           {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}

@@ -245,6 +245,11 @@
     'decision_clip':                       "_s.state_code in {{states}}",
     'decision_clip_topic':
         "_s.event_decision_id in (select event_decision_id from gold.decision_clip where state_code in {{states}})",
+    'meeting_roll_call_item':              "_s.state_code in {{states}}",
+    'meeting_roll_call':
+        "_s.roll_call_item_id in (select roll_call_item_id from gold.meeting_roll_call_item where state_code in {{states}})",
+    'meeting_roll_call_topic':
+        "_s.roll_call_item_id in (select roll_call_item_id from gold.meeting_roll_call_item where state_code in {{states}})",
     'public_service_link':                 "_s.state_code in {{states}}",
     'resident_money_program':              "_s.state_code in {{states}}",
     'meeting_participation':               "_s.state_code in {{states}}",
@@ -397,6 +402,7 @@
     'job_resource',
     'county_health_care_access',
     'decision_clip', 'decision_clip_topic',
+    'meeting_roll_call_item', 'meeting_roll_call', 'meeting_roll_call_topic',
     'public_service_link',
     'resident_money_program',
     'zip_centroid',
