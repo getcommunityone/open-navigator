@@ -358,7 +358,7 @@ def test_the_vendors_own_help_site_is_never_asked():
     assert result.status == "not_configured" and asked == []
 
 
-def test_only_the_public_list_is_read_past_a_robots_txt_that_shuts_everyone_out():
+def test_only_the_public_record_is_read_past_a_robots_txt_that_shuts_everyone_out():
     parser = http.parse_robots(f"{BASE}/robots.txt", 200, ROBOTS)
     assert http.robots_allows(
         parser, f"{BASE}/api/v2/PublicPortal/ListUpcomingMeetings", http.ROBOT_NAME
@@ -368,6 +368,10 @@ def test_only_the_public_list_is_read_past_a_robots_txt_that_shuts_everyone_out(
         f"{BASE}/api/v2/PublicPortal/ListArchivedMeetings?year=2026",
         http.ROBOT_NAME,
     )
+    # The agendas and minutes the lists link (owner, 2026-12-30).
+    for path in ("Public/CompiledDocument?meetingTemplateId=7&compileOutputType=1", "Portal/Meeting?meetingTemplateId=7"):
+        assert http.robots_allows(parser, f"{BASE}/{path}", http.ROBOT_NAME)
+    assert not http.robots_allows(parser, f"{BASE}/Portal/MeetingEditor", http.ROBOT_NAME)
     assert not http.robots_allows(parser, f"{BASE}/public/portal", http.ROBOT_NAME)
     assert not http.robots_allows(parser, f"{BASE}/login", http.ROBOT_NAME)
     other = "https://x.granicus.com/api/v2/PublicPortal/ListUpcomingMeetings"
@@ -443,3 +447,20 @@ def test_wiring(monkeypatch):
     assert [len(g) for g in run.group_by_host([surveyed, other])] == [
         2
     ]  # one portal at a time across the vendor
+
+
+def test_a_document_read_keeps_the_vendors_pace_too(monkeypatch):
+    monkeypatch.undo()  # the real floor
+    from scrapers.platforms.doctext import PoliteFetcher
+
+    waits: list[float] = []
+
+    class Gone:
+        def get(self, url, **kwargs):
+            return httpx.Response(304, request=httpx.Request("GET", url))
+
+    for host, least in (("https://a.primegov.com", 2.0), ("https://a.granicus.com", 1.0)):
+        waits.clear()
+        fetcher = PoliteFetcher(Gone(), min_interval=1.0, sleep=waits.append, clock=lambda: 100.0)
+        fetcher.get(f"{host}/x"), fetcher.get(f"{host}/y")
+        assert waits == [least]

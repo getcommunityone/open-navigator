@@ -13,7 +13,7 @@ Every request the Granicus and Legistar readers make goes through :class:`Polite
   in ``AGENTS.md``: the government's archive is fetched as ``open-navigator`` when
   Googlebot, Slurp or msnbot may fetch that URL. A path those agents may not fetch
   stays disallowed. PrimeGov's robots.txt is ``Disallow: /`` for every agent and names no search engine, so only its
-  public meeting list (:data:`_PUBLIC_LIST_PATHS`) is read past it (#5748).
+  public meeting lists and their documents (:data:`_PUBLIC_RECORD_PATHS`) are read past it (owner, #5748).
 - **A per-host rate limit:** at least ``min_interval_s`` between requests to the same
   host (2 s for a PrimeGov portal), or the host's ``Crawl-delay`` when it asks for more.
 - **Bot protection is respected, never worked around** (#443). A 403/429 or a
@@ -87,10 +87,12 @@ _PUBLIC_MEETING_HOSTS = (
     "townhallstreams.com",
     "vimeo.com",
 )
-# #5748: PrimeGov's robots.txt disallows every agent, search engines included, so the rule above never matches. AGENTS.md
-# ("Public meeting platforms") lists PrimeGov, and the owner's issue says that robots.txt doesn't stop this read. Only
-# the portal's public meeting list; a Crawl-delay, 403, 429 or bot check still applies.
-_PUBLIC_LIST_PATHS = {"primegov.com": "/api/v2/PublicPortal/List"}
+# #5748: PrimeGov's robots.txt disallows every agent, search engines included, so the rule above never matches. The owner
+# allowed the public meeting lists and the documents they link on 2026-12-30 (AGENTS.md, "PrimeGov meetings"). Nothing
+# else on the portal; a Crawl-delay, 403, 429 or bot check still applies.
+_PUBLIC_RECORD_PATHS = {
+    "primegov.com": ("/api/v2/PublicPortal/List", "/Public/CompiledDocument", "/Portal/Meeting?"),
+}
 # A slower floor than ``min_interval_s`` for a vendor, whatever the run asks for.
 _MIN_INTERVAL_S_BY_VENDOR = {"primegov.com": 2.0}
 
@@ -158,6 +160,11 @@ def _vendor_value(table: dict[str, Any], host: str) -> Any:
     return next((v for suffix, v in table.items() if host == suffix or host.endswith("." + suffix)), None)
 
 
+def vendor_interval(host: str) -> float:
+    """The least seconds between requests to a vendor that has its own floor, else 0."""
+    return _vendor_value(_MIN_INTERVAL_S_BY_VENDOR, (host or "").lower()) or 0.0
+
+
 def parse_robots(robots_url: str, status_code: int, text: str) -> RobotFileParser:
     """A parser for a fetched robots.txt, by RFC 9309 (shared with the meeting-source survey, #3048).
 
@@ -196,9 +203,9 @@ def robots_allows(parser: RobotFileParser, url: str, agent: str) -> bool:
         )
         return True
     parts = urlsplit(url)
-    listed = _vendor_value(_PUBLIC_LIST_PATHS, (parts.hostname or "").lower())
-    if listed and parts.path.startswith(listed):
-        logger.info("public meeting list, robots.txt disallows every agent; reading {} as {}", url, agent)
+    listed = _vendor_value(_PUBLIC_RECORD_PATHS, (parts.hostname or "").lower())
+    if listed and f"{parts.path}?{parts.query}".startswith(listed):
+        logger.info("public meeting record, robots.txt disallows every agent; reading {} as {}", url, agent)
         return True
     return False
 
@@ -355,7 +362,7 @@ class PoliteClient:
             f"http://{host}"
         )
         delay = robots_crawl_delay(parser, ROBOT_NAME)
-        return max(self.min_interval_s, delay, _vendor_value(_MIN_INTERVAL_S_BY_VENDOR, host) or 0.0)
+        return max(self.min_interval_s, delay, vendor_interval(host))
 
     async def robots(self, url: str) -> RobotFileParser:
         origin = _origin(url)

@@ -372,9 +372,9 @@ address, never the signed one.
 **Rules.**
 
 - PrimeGov's `robots.txt` is `Disallow: /` for every agent and names no search engine, so the search-engine exception
-  above does not cover it. `AGENTS.md` ("Public meeting platforms") lists PrimeGov, and the owner's issue #5748 says
-  that `robots.txt` doesn't stop this read. The client reads past it for the public list
-  (`/api/v2/PublicPortal/List...`) only, as `open-navigator`. A Crawl-delay is still honoured.
+  above does not cover it. The owner allowed this read on 2026-12-30 (`AGENTS.md`, "PrimeGov meetings"): the public
+  lists (`/api/v2/PublicPortal/List...`) and the agendas and minutes they link, as `open-navigator`, and nothing else on
+  the portal. A Crawl-delay is still honoured.
 - At least 2 seconds between requests, and PrimeGov portals are read one at a time, because they are one vendor's
   service.
 - A 403, a 429, a bot check or a login page stops that portal (a 403 over the VPN first gets the client's one home-line
