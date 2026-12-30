@@ -438,6 +438,10 @@ def test_no_stored_row_changes_and_nothing_served_holds_a_homes_address(db, mode
     } == before  # every row of every table that was there, compared whole
     assert set(after) - set(before) == {
         "bronze.place_home_id",
+        "bronze.bronze_census_block_outline_2020",  # empty until ingestion.census.block_streets has run (#5636)
+        "bronze.bronze_census_block_street_2020",
+        "bronze.bronze_census_tract_road_2020",
+        "gold.int_census__home_area",
         "gold.event_place_home",
         "gold.event_decision_home",
     }
