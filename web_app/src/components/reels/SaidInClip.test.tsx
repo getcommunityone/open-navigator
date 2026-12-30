@@ -101,14 +101,23 @@ describe('Said in this clip, in Details', () => {
     expect(words(html)).toContain('“…” is where words are left out for privacy')
     expect(html).not.toContain('Example')
   })
-  it('isn’t there at all without timed captions in the clip, nor while they load', async () => {
-    for (const segments of [[], [cue(90, 'later on')]]) expect(await details(segments)).not.toMatch(/Said in this clip|reel-said|Machine-made/)
-    const waiting = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter><ReelDetails reel={reel} onClose={() => {}} onSkip={() => {}} /></MemoryRouter>
-      </QueryClientProvider>,
-    )
+  it('isn’t there at all without timed captions in the clip', async () => {
+    for (const segments of [[], [cue(90, 'later on')]]) expect(await details(segments)).not.toMatch(/Said in this clip|reel-said|Machine-made|data-loading/)
+  })
+  it('keeps its room while it loads, claims nothing yet, and says when the load failed', async () => {
+    const page = (qc: QueryClient) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter><ReelDetails reel={reel} onClose={() => {}} onSkip={() => {}} /></MemoryRouter>
+        </QueryClientProvider>,
+      )
+    const waiting = page(new QueryClient())
+    expect(waiting).toMatch(/min-height:224px[^>]*data-loading/)
     expect(waiting).not.toMatch(/Said in this clip|reel-said|Machine-made/)
+    // A drawing to text can't ask again as the page does on opening, so it shows the failed answer as it stands.
+    const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    qc.getQueryCache().build(qc, { queryKey: transcriptQuery('abcdefghijk').queryKey }).setState({ status: 'error', error: new Error('down'), fetchStatus: 'idle' })
+    expect(words(page(qc))).toMatch(/The words said in this clip could not be loaded right now\.\s+Try again/)
   })
   it('asks the meeting page’s own route, whose words are already filtered', async () => {
     await details([])
