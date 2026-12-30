@@ -19,7 +19,8 @@
     video_id is the key of meeting_body_type: a YouTube id, or 'openpublica:<meeting_id>'.
 
     WHICH FILE IS WHICH MEETING'S (precision first: a file is called this meeting's only when the record says so).
-    A file and a recording must be of the same place and the same date. Then match_basis says why:
+    A file and a recording must be of the same place and the same date: the date in the recording's title ("Feb 04, 2025"),
+    or else the recording's own. Then match_basis says why:
       * same_board            the file's name and the recording's name are the same board (same body type, and for boards that
                               share a type also a word of the name and the same kind: "Zoning Board of Appeals" is not
                               "Planning and Zoning"), in the same sitting (a work session's agenda is not the evening
@@ -46,15 +47,24 @@ with recording as materialized (
         b.jurisdiction_id,
         b.state_code,
         b.state,
-        b.meeting_date,
+        -- the date in the recording's title, when the recording was put up after it: a video's date is often the next day's
+        case
+            when t.title_date between b.meeting_date - 60 and b.meeting_date + 7 then t.title_date
+            else b.meeting_date
+        end::date                                 as meeting_date,
         b.body_type,
         coalesce(s.meeting_key, b.video_id)       as meeting_key,
         concat_ws(' ', b.body_name, r.title)      as recording_name
     from {{ ref('meeting_body_type') }} as b
     left join {{ ref('int_recorded_meeting') }} as r on r.video_id = b.video_id
     left join {{ ref('meeting_source_map') }} as s on s.source_id = b.video_id
-    where b.jurisdiction_id is not null
-      and b.meeting_date is not null
+    left join lateral (
+        select {{ date_in_title('r.title') }} as title_date
+        where r.title ~ '[0-9]'
+        offset 0  -- so the title is read once
+    ) as t on true
+    where b.meeting_date is not null
+      and b.jurisdiction_id in (select d.jurisdiction_id from {{ ref('event_meeting_document') }} as d)
 ),
 
 recording_day as materialized (

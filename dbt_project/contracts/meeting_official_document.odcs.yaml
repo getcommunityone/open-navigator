@@ -125,7 +125,7 @@ schema:
     name: match_basis
     logicalType: string
     physicalType: text
-    description: 'same_board (the names say the same board and sitting, or the source ties the file to the recording); only_meeting_that_day (the recording names its board and the file doesn''t, and the place has one recorded meeting and at most one agenda and one set of minutes that day); same_place_and_day (neither: not called this meeting''s).'
+    description: 'same_board (the names say the same board and sitting, or the source ties the file to the recording); same_place_and_day (neither: not called this meeting''s).'
     required: true
     quality:
     - type: library
@@ -133,7 +133,6 @@ schema:
       arguments:
         validValues:
         - same_board
-        - only_meeting_that_day
         - same_place_and_day
       mustBe: 0
       dimension: conformity

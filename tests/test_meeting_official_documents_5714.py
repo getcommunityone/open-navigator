@@ -78,6 +78,12 @@ def test_own_files_and_the_days_other_files_are_apart(monkeypatch):
     assert body["documents"][0]["meeting_date"] == "2026-12-07"
 
 
+def test_a_file_whose_name_is_unsafe_is_never_listed(monkeypatch):
+    conn = _Conn([_row(title="Porn"), _row("minutes", "https://x.gov/m.pdf"), _row(url="https://x.gov/z.pdf", own=False, title="porn")])
+    body = _client(monkeypatch, conn).get("/api/meeting-documents", params={"video_id": "abc"}).json()
+    assert [d["document_type"] for d in body["documents"]] == ["minutes"] and body["same_day"] == []
+
+
 def test_a_recording_filed_under_open_publicas_key_is_found_by_its_youtube_id():
     sql = meeting_official_documents._SQL
     assert "FROM meeting_openpublica AS o WHERE o.video_id = $1" in sql and "'openpublica:' || o.meeting_id" in sql

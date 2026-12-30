@@ -18,6 +18,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.content_safety import is_unsafe
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(tags=["meetings"])
@@ -89,6 +90,8 @@ def split_documents(video_id: str, rows: list[dict[str, Any]]) -> MeetingOfficia
     own: list[OfficialDocument] = []
     same_day: list[OfficialDocument] = []
     for row in rows:
+        if is_unsafe(row["document_title"]):  # a file's name is a third party's words
+            continue
         doc = OfficialDocument(
             document_type=row["document_type"],
             document_url=row["document_url"],

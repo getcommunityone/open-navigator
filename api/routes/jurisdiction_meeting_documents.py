@@ -24,6 +24,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.content_safety import is_unsafe
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/jurisdiction", tags=["jurisdiction"])
@@ -175,7 +176,8 @@ async def get_jurisdiction_meeting_documents(
                 status_code=500, detail="Failed to load jurisdiction meeting documents"
             )
 
-        meetings = _group_meeting_documents([dict(r) for r in rows])
+        rows = [dict(r) for r in rows if not is_unsafe(r["body_name"])]  # a board's name here is the platform's own words
+        meetings = _group_meeting_documents(rows)
         span.set_attribute("meeting_count", len(meetings))
         span.set_attribute("document_count", len(rows))
         return JurisdictionMeetingDocuments(
