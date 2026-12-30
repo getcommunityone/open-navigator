@@ -127,6 +127,12 @@ def run_sweep(
     return summary
 
 
+def test_the_read_of_the_list_ends_before_the_first_request(tmp_path: Path):
+    """A read left open for the hours a sweep takes blocks every rebuild of the tables it read."""
+    summary = run_sweep(tmp_path, lambda request: resp(404, {}), [Place("n", "Nowhere", "AL", "town")])
+    assert summary["by_result"].get("found") is None and summary["written"] == ["commit"]
+
+
 def test_sweep_finds_one_and_misses_the_other(tmp_path: Path):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/robots.txt":
@@ -140,7 +146,7 @@ def test_sweep_finds_one_and_misses_the_other(tmp_path: Path):
     assert summary["by_result"] == {"found": 1, "none": 1}
     assert summary["found"][0]["tenant"] == "tuscaloosaal"
     # A dry run writes nothing: no warehouse row, no checked list.
-    assert summary["written"] == []
+    assert summary["written"] == ["commit"]  # only the read of the list ending: nothing written
     assert not (tmp_path / "civicclerk" / "checked.jsonl").read_text()
 
 
@@ -359,7 +365,7 @@ def test_legistar_sweep_uses_portal_host_and_tolerates_404_robots(tmp_path: Path
     assert asked.count("seattle.legistar.com/robots.txt") == 1
     assert sum(a.endswith("/robots.txt") for a in asked) == 1
     assert asked[1] == "seattle.legistar.com/"
-    assert summary["written"] == []
+    assert summary["written"] == ["commit"]  # only the read of the list ending: nothing written
     assert not (tmp_path / "legistar" / "checked.jsonl").read_text()
 
 

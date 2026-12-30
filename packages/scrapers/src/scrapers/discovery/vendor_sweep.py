@@ -840,6 +840,8 @@ async def sweep(
     with conn.cursor() as cur:
         every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors,
                                   getattr(args, "needs_agendas", False))
+    # End the read here: left open for the hours a sweep takes, it blocks every rebuild of the tables it read.
+    conn.commit()
     index = name_index(every)
     out_dir = Path(args.out_dir) / vendor.name
     out_dir.mkdir(parents=True, exist_ok=True)
