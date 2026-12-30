@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import ReactPlayer from 'react-player/youtube'
+import { jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
@@ -131,7 +132,7 @@ export function MeetingVideoProvider({
   const seek = useCallback((seconds: number) => {
     const p = playerRef.current
     if (p && ready) {
-      p.seekTo(seconds, 'seconds')
+      jumpAndPlay(p, seconds)
       setPlaying(true)
     } else {
       pendingRef.current = seconds
@@ -163,7 +164,7 @@ export function MeetingVideoProvider({
   const onReady = () => {
     setReady(true)
     if (pendingRef.current != null) {
-      playerRef.current?.seekTo(pendingRef.current, 'seconds')
+      jumpAndPlay(playerRef.current, pendingRef.current)
       setPlaying(true)
       pendingRef.current = null
     }

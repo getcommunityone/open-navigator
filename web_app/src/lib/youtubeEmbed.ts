@@ -72,3 +72,11 @@ export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds:
 export function youtubeClipEmbedUrl(videoId: string, start: number, end: number): string {
   return `${youtubeEmbedUrl(videoId, start)}&end=${Math.ceil(end)}`
 }
+
+/**
+ * Move a react-player to `seconds` without its usual pause straight after (#5626). A YouTube player that is moved and
+ * paused before its first frame stays black and won't play. The third argument is react-player's own; its types leave it out.
+ */
+export function jumpAndPlay(player: object | null, seconds: number): void {
+  ;(player as { seekTo(amount: number, type: 'seconds', keepPlaying: boolean): void } | null)?.seekTo(seconds, 'seconds', true)
+}
