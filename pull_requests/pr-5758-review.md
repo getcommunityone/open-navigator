@@ -20,6 +20,9 @@ A small fix to one search, found by timing a sample before the full run. Each ch
 
 `vendor_sweep.py`, its CivicPlus tests and the docs page. Other vendors' searches don't change.
 
+Added later the same day: a town's site that refuses the VPN gets one try from the home line (#2555). Of the 18 sites that refused the
+first run, 9 answered from the home line and 9 refused again.
+
 ## Findings
 
 - 🔴 Blocking: none.

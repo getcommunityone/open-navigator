@@ -87,6 +87,8 @@ The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
   except named AI crawlers, and says `ai-train=no`: we never train a model on it.
 - No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer. CivicPlus is
   read on each town's own site, so one town's refusal ends only that town, and 10 refusals among the last 20 sites end the sweep.
+  A town's site that refuses the VPN (a 403 or a bot check) is tried once from the home line (#2555), and counts as a refusal
+  only when that fails too. A 429 is never retried.
 
 ## What it writes
 

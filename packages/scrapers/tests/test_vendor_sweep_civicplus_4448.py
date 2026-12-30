@@ -151,3 +151,35 @@ def test_a_governments_own_robots_disallow_does_not_stop_the_read_but_its_long_d
     assert _check("https://example.gov", rules("User-agent: *\nDisallow: /"))[0].result == "found"
     assert _check("https://example.org", rules("User-agent: *\nDisallow: /"))[0].result == "none"
     assert _check("https://example.gov", rules("User-agent: *\nCrawl-delay: 600"))[0].result == "none"
+
+
+def _check_with_home_line(vpn, home) -> tuple[vs.Outcome, list[str]]:
+    asked: list[str] = []
+
+    async def home_get(url):
+        asked.append(url)
+        return home(httpx.Request("GET", url))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(vpn)) as client:
+            session = vs.Session(client, vs.Pacer(0.0), vs.Pacer(0.0), home_line_get=home_get)
+            place = Place("p_01", "Example", "AL", "city", "0100010", 50000, website_url="https://example.gov")
+            return await vs.check_place(place, vs.VENDORS["civicplus_agenda_center"], session, vs.name_index([place]))
+
+    return asyncio.run(run()), asked
+
+
+def test_a_site_that_refuses_the_vpn_is_read_from_the_home_line() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(403), _page)
+    assert outcome.result == "found"
+    assert asked == ["https://example.gov/robots.txt", "https://example.gov/AgendaCenter"]
+
+
+def test_a_second_refusal_from_the_home_line_stops() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(403), lambda _req: httpx.Response(403))
+    assert outcome.result == "blocked" and len(asked) == 1
+
+
+def test_too_many_requests_is_never_retried() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(429), _page)
+    assert outcome.result == "blocked" and asked == []
