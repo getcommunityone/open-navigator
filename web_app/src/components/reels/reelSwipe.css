@@ -1,0 +1,29 @@
+/* Reels: a new clip slides in as the reader pages (owner, 2026-12-29). Off for readers who ask for less motion. */
+.reel-enter-up {
+  animation: reel-enter-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel-enter-down {
+  animation: reel-enter-down 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes reel-enter-up {
+  from {
+    transform: translateY(22%);
+    opacity: 0.35;
+  }
+}
+
+@keyframes reel-enter-down {
+  from {
+    transform: translateY(-22%);
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-enter-up,
+  .reel-enter-down {
+    animation: none;
+  }
+}

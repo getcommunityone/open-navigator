@@ -45,7 +45,7 @@ topics is said most.
 - **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
-`topic-nightly` reads the new recordings and rebuilds the clips each morning.
+`topic-nightly` reads the new recordings (since `2025-01-01`, `topic_minute_since`, [#5702](https://github.com/getcommunityone/open-navigator/issues/5702), in batches of up to 3,000 newest recordings at a time) and rebuilds the clips each morning.
 
 ## Where the clips come from
 
@@ -171,10 +171,23 @@ captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-na
 | Swipe right | Follow [town] | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
 | | Save | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
 | Swipe left | Not for me, in Details | Skips the clip for this visit |
-| Swipe up, down arrow key | Next | The next clip |
-| Swipe down, up arrow key | Prev | The clip before |
+| Swipe up, down arrow or Page Down key, one turn of the wheel | Next | The next clip |
+| Swipe down, up arrow or Page Up key, one turn of the wheel | Prev | The clip before |
 | Tap on the picture, Space | Play | Plays the clip |
 | M | Map | Opens the Topic map, and closes it |
+
+**The card follows the finger** ([#5643](https://github.com/getcommunityone/open-navigator/issues/5643), 29 December 2026). The
+next clip rises behind it, and on a sideways drag a stamp says what lifting the finger will do: "Skip", or "Follow [town]"
+with "Turns on its weekly email". A sideways swipe has to go further than one up or down. At the first and last clip the card
+gives only a little. A mouse drag does the same. A reader who asks for less motion gets the new clip at once.
+
+**From 768 px wide, two round buttons beside the card** go up and down one clip, and the card has no Prev and Next of its own.
+One wheel or trackpad gesture over the card is one clip; Details, the meeting beside the card and the map scroll as usual.
+In a window too short for the page (a small window, or a page made larger), the wheel, Page Up and Page Down scroll the page
+instead, and the arrow keys and the buttons still change the clip.
+
+In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
+or, in a list narrowed by topic or date, opens the page of its newest recording.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
 button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
@@ -206,9 +219,9 @@ a reload or a shared link gives the same clips and the same label.
 
 | Choice | Address | Where it is made |
 |---|---|---|
-| Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All towns, Topics |
-| Place | `/reels?place=<jurisdiction id>` | Topic map, All towns, Map: in the list of places |
-| State | `/reels?state=AL` | Topic map, All towns, Map: press a state, or choose it in the **State** menu |
+| Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All meetings, Topics |
+| Place | `/reels?place=<jurisdiction id>` | Topic map, All meetings, Map: in the list of places |
+| State | `/reels?state=AL` | Topic map, All meetings, Map: press a state, or choose it in the **State** menu |
 | Meeting | `/reels?meeting=<event_meeting_id>` | Topic map, One meeting |
 | Words | `/reels?q=water+main` | Search reels |
 
@@ -249,12 +262,16 @@ after the ChatGPT prototype). It opens over the card, at `/reels?map=map`, `offi
 browser's Back closes it. The video stops while it is open. Its scrollbars are dark like the sheet, and the page under it
 doesn't scroll while it is open (#5623).
 
-| Tab | One meeting | All towns |
+| Tab | One meeting | All meetings |
 |---|---|---|
 | **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Pressing a state narrows the list to it; a state without clips can't be pressed. A place opens its newest meeting, or plays all its clips |
 | **Officials** | A picture of who spoke on the same decisions, with the clips of the person or the line pressed ([below](#officials-who-spoke-on-the-same-decisions)). With fewer than two people named, a short list. When our list of the town's officials confirms no name: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
+
+**All meetings can be narrowed** by a topic and by date (any date, or the past 30 days, 3 months or 12 months). It opens on the
+topic Reels is playing. `GET /api/reels/overview` and `GET /api/reels` take the same `theme` and `since`, so the counts match.
+Reels plays one choice at a time and a date isn't one, so a view narrowed by date has no **Play all**.
 
 A moment pressed in any tab plays in Reels, right after the clip the reader was on, so **Prev** goes back to it. Another
 meeting of the same town is one choice away in the list at the top. On a phone, **Jump to a moment** has the line of marks

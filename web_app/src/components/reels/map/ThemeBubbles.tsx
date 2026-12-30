@@ -9,11 +9,20 @@ export interface ThemeCircle {
   count: number
 }
 
-export default function ThemeBubbles({ themes, total, picked, onPick }: { themes: readonly ThemeCircle[]; total: number; picked: string | null; onPick: (theme: string) => void }) {
+export default function ThemeBubbles({ themes, total, picked, onPick, said = '', topics = themes.length }: {
+  themes: readonly ThemeCircle[]
+  total: number
+  picked: string | null
+  onPick: (theme: string) => void
+  /** The dates counted, for the title: "past 30 days". Empty for every date. */
+  said?: string
+  /** How many topics there are, when not all of them are drawn. */
+  topics?: number
+}) {
   const most = Math.max(0, ...themes.map((t) => t.count))
   return (
     <ChartFrame
-      title={themesTitle(themes, total)}
+      title={said ? `${themesTitle(themes, total, topics)} in the ${said}` : themesTitle(themes, total, topics)}
       titleAs="h3"
       legend={[
         { key: 'size', label: 'A bigger circle has more clips', color: BUBBLE, shape: 'dot' },

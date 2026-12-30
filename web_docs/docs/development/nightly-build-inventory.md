@@ -94,6 +94,7 @@ and everything upstream of it) and prints Markdown. It reads files only: no ware
 | `int_meeting_topic_civicsearch` | table | — | — | — |
 | `int_openpublica_meeting__spoken_date` | table | — | — | `bronze.bronze_openpublica_transcript` |
 | `int_openpublica_meeting__title_date` | table | — | — | — |
+| `int_openpublica_meeting__platform_date` | table | — | — | — |
 | `int_policy_question_rollup` | table | — | — | — |
 | `int_preferred_event_analysis` | view | — | — | `bronze.bronze_events_analysis_ai` |
 | `int_state_directory_jurisdiction_url` | table | — | — | `bronze.bronze_state_directory_link` |

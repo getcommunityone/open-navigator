@@ -1,10 +1,11 @@
-"""Open Publica's meeting dates (#5709): the rendered dbt models on a real Postgres (tests/db/conftest.py).
+"""Open Publica's meeting dates (#5709, and #5707 at the end): the rendered dbt models on a real Postgres (tests/db/conftest.py).
 
 Every place, title, video id and transcript here is made up.
 """
 
 from __future__ import annotations
 
+import csv
 import random
 from datetime import date, timedelta
 from pathlib import Path
@@ -16,6 +17,7 @@ import pytest
 DBT = Path(__file__).resolve().parents[2] / "dbt_project"
 MODELS = {
     "int_openpublica_meeting__title_date": "intermediate/meeting_date",
+    "int_openpublica_meeting__platform_date": "intermediate/meeting_date",
     "meeting_openpublica": "marts",
     "int_meeting_copy__overlap": "intermediate",
     "meeting_source_map": "marts",
@@ -33,8 +35,9 @@ def _model(name: str) -> str:
         "source": lambda _schema, table: f"tmp_{table}",
         "var": lambda _name, default=None: default,
     }
-    module = env.from_string((DBT / "macros/date_in_title.sql").read_text(encoding="utf-8")).make_module(context)
-    context["date_in_title"] = module.date_in_title
+    for macro in ("date_in_title", "canceled_meeting_title_regex"):
+        module = env.from_string((DBT / f"macros/{macro}.sql").read_text(encoding="utf-8")).make_module(context)
+        context[macro] = getattr(module, macro)
     return env.from_string((DBT / f"models/{MODELS[name]}/{name}.sql").read_text(encoding="utf-8")).render(**context)
 
 
@@ -68,7 +71,10 @@ def cur(seeded_db: str):
                 CREATE TEMP TABLE tmp_int_meeting_copy__youtube (video_id text, main_id text, match_rule text,
                     match_score numeric);
                 CREATE TEMP TABLE tmp_stg_bronze_platform_meeting (platform text, meeting_uid text, portal text,
-                    video_clip_id text, meeting_date date);
+                    video_clip_id text, meeting_date date, platform_meeting_id text, is_canceled boolean);
+                CREATE TEMP TABLE tmp_platform_meeting (platform_meeting_id text, jurisdiction_id text default 'testville_1',
+                    meeting_date date, body_name text, title text);
+                CREATE TEMP TABLE tmp_meeting_body_type_pattern (priority text, pattern text, body_type text);
                 """
             )
             yield cursor
@@ -216,3 +222,96 @@ def test_another_weeks_meeting_is_not_a_copy(cur):
     got = _map(cur)
     assert got["openpublica:m1"] == ("openpublica:m1", "own", OP)
     assert got[OTHER][0] == OTHER
+
+
+# --- the day before, from the government's own listing (#5707) -------------------------------------------------------
+
+BEFORE = OP - timedelta(days=1)
+
+
+@pytest.fixture
+def listing(cur):
+    with (DBT / "seeds/meeting_body_type_pattern.csv").open(encoding="utf-8") as seed:
+        cur.executemany("INSERT INTO tmp_meeting_body_type_pattern VALUES (%s,%s,%s)", list(csv.reader(seed))[1:])
+
+    def add(day: date, body: str | None, title: str | None = None, canceled: bool = False) -> None:
+        cur.execute("SELECT count(*) FROM tmp_platform_meeting")
+        key = f"p{cur.fetchone()[0]}"
+        cur.execute("INSERT INTO tmp_platform_meeting (platform_meeting_id, meeting_date, body_name, title) "
+                    "VALUES (%s,%s,%s,%s)", (key, day, body, title))
+        cur.execute("INSERT INTO tmp_stg_bronze_platform_meeting (platform_meeting_id, is_canceled) VALUES (%s,%s)",
+                    (key, canceled))
+
+    return add
+
+
+def _day(cur) -> date:
+    return _map(cur)["openpublica:m1"][2]
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "listed_title"),
+    [
+        ("Testville City Council Meeting \u2013 November 3, 2026: Rezoning, Library Budget", "City Council", "Regular Meeting"),
+        ("Testville Planning Commission Meeting", None, "Planning Commission 11/2/2026"),
+        ("Testville Planning and Zoning Meeting Summary: Oak Road", "Planning and Zoning Commission", None),
+    ],
+)
+def test_the_day_the_government_lists_wins_over_open_publicas_next_day(cur, listing, title, body, listed_title):
+    _op(cur, video=None, title=title)
+    listing(BEFORE, body, listed_title)
+    listing(BEFORE, "Library Board")
+    listing(OP, "Parks Committee")  # another body that day changes nothing
+    listing(OP, "City Council", "Special Meeting - CANCELED")
+    want = OP if title.endswith("Oak Road") else BEFORE  # its title names no commission: not sure enough
+    assert _day(cur) == want
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [(BEFORE, "City Council"), (OP, "City Council")],  # listed on the day itself too
+        [(BEFORE, "City Council"), (OP, None)],  # a listing that day that names no body
+        [(BEFORE, "Library Board")],
+        [(BEFORE, "Council Budget Committee")],
+        [(OP - timedelta(days=2), "City Council")],
+        [(OP + timedelta(days=1), "City Council")],
+    ],
+)
+def test_anything_less_than_one_clear_listing_leaves_the_date(cur, listing, rows):
+    _op(cur, video=None, title="Testville City Council Meeting")
+    for day, body in rows:
+        listing(day, body, "Meeting")
+    assert _day(cur) == OP
+
+
+def test_a_cancelled_listing_and_two_open_publica_meetings_leave_the_date(cur, listing):
+    _op(cur, video=None, title="Testville City Council Meeting")
+    listing(BEFORE, "City Council", canceled=True)
+    assert _day(cur) == OP
+    listing(BEFORE, "City Council")
+    assert _day(cur) == BEFORE
+    _op(cur, day=BEFORE, video=None, title="City Council Meeting", mid="m2")  # that one is the meeting listed
+    assert _day(cur) == OP
+
+
+def test_a_planning_board_is_not_the_zoning_board(cur, listing):
+    _op(cur, video=None, title="Testville Zoning Board of Adjustment Meeting")
+    listing(BEFORE, "Planning Board")
+    assert _day(cur) == OP
+
+
+def test_a_date_with_better_evidence_does_not_move(cur, listing):
+    _op(cur, video=None, title="Testville City Council Meeting")
+    _said(cur, OP)
+    listing(BEFORE, "City Council")
+    assert _day(cur) == OP
+
+
+def test_the_same_video_posted_the_next_day_takes_the_listed_day(cur, listing):
+    _op(cur, video=OTHER, title="Testville City Council Meeting")
+    _recorded(cur, OTHER, OP, _speech(1))
+    listing(BEFORE, "City Council")
+    got = _map(cur)
+    assert got["openpublica:m1"] == (OTHER, "same_recording", BEFORE)
+    assert got[OTHER][2] == BEFORE

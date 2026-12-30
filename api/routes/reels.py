@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
 from fastapi import APIRouter, HTTPException, Query
@@ -93,10 +94,11 @@ def _queries(
     newest: bool = False,
     kinds: Sequence[ReelKind] = ("decision",),
     words: Sequence[str] = (),
+    since: date | None = None,
 ) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
     ``newest`` asks for the newest meetings first with no filter, as a search does. ``words`` are the search's: they only narrow
-    the topic clips to read.
+    the topic clips to read. ``since`` keeps meetings on or after that date; a clip with no meeting date is left out then.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
@@ -118,6 +120,9 @@ def _queries(
     if meeting is not None:
         params.append(meeting)
         where.append(f"c.event_meeting_id = ${len(params)}::int")
+    if since is not None:
+        params.append(since)
+        where.append(f"c.meeting_date >= ${len(params)}::date")
     if geo_scope is not None and geo_id is not None:
         col = _GEO_COLUMNS[geo_scope]
         params.append(geo_id)
@@ -305,6 +310,7 @@ async def list_reels(
     meeting: int | None = Query(
         None, ge=1, le=2_147_483_647, description="Optional event_meeting_id: that meeting's clips, in the order they happened."
     ),
+    since: date | None = Query(None, description="Optional first meeting date, YYYY-MM-DD: only meetings on or after it."),
     q: str | None = Query(
         None,
         min_length=2,
@@ -328,7 +334,7 @@ async def list_reels(
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> ReelList:
     """Meeting clips that can be played now: decisions, and with ``kinds`` also the minutes where a topic is said most.
-    Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, words or
+    Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, date, words or
     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
     known topic with no clips is an empty list; an unknown topic is 404."""
     asked_kinds = parse_kinds(kinds)
@@ -347,6 +353,7 @@ async def list_reels(
         span.set_attribute("reels.theme", theme or "")
         span.set_attribute("reels.state", state or "")
         span.set_attribute("reels.meeting", meeting or 0)
+        span.set_attribute("reels.since", since.isoformat() if since else "")
         # That there was a search, not its words. (The request's own span has the address, as for every search here.)
         span.set_attribute("reels.search", q is not None)
         # Never attach Census GEOIDs to spans or logs (reader privacy).
@@ -368,7 +375,7 @@ async def list_reels(
                     if found is None:
                         raise HTTPException(status_code=404, detail="Unknown topic.")
                     slug, topic_id = found["query_id"], found["topic_id"]
-                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds}
+                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds, "since": since}
                 # A search reads every clip the other filters leave, and pages and counts what matches.
                 page = (limit, offset) if q is None else (None, 0)
                 with tracer.start_as_current_span("reels-list.query"):

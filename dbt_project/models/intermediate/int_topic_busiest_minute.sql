@@ -13,7 +13,7 @@
     )
 }}
 {%- set max_videos = var('topic_minute_max_videos', 3000) | int -%}
-{%- set since = var('topic_minute_since', '2026-01-01') -%}
+{%- set since = var('topic_minute_since', '2025-01-01') -%}
 
 /*
     The minute of a recording in which a topic is said most (#5698), for the topic clips of Reels.

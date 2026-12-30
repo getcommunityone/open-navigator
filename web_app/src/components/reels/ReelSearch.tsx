@@ -3,9 +3,8 @@
 // town has "Clips from everywhere" at the top: their one way to that list (#5637).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
-import { fetchReelsOverview } from '../../api/reelMap'
 import { choiceKey, clipCount, SEARCH_MAX, SEARCH_MIN, type ReelChoice } from '../../utils/reelChoice'
 import { reelFromClip, type Reel } from '../../utils/reels'
 import LoadError from '../loading/LoadError'
@@ -13,6 +12,7 @@ import PanelSkeleton from '../loading/PanelSkeleton'
 import { busyProps } from '../loading/words'
 import { DARK_LOADING } from './map/mapColors'
 import MomentRow from './map/MomentRow'
+import { useReelsOverview } from './map/useReelsOverview'
 import PlayAll from './PlayAll'
 import { choiceFeed } from './useReels'
 
@@ -46,7 +46,7 @@ function Everywhere({ onPress }: { onPress: () => void }) {
 
 /** Topics with their clip counts, to play one (#5698): all of them with nothing typed, else those whose name has the words. */
 function Topics({ words, onPress }: { words: string; onPress: (slug: string) => void }) {
-  const { data } = useQuery({ queryKey: ['reels', 'overview'], queryFn: fetchReelsOverview, staleTime: 10 * 60_000, retry: 1 })
+  const { data } = useReelsOverview(null, undefined)
   const found = (data?.topics ?? []).filter((t) => t.name.toLowerCase().includes(words.toLowerCase()))
   if (found.length === 0) return null
   return (

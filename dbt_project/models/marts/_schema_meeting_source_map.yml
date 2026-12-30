@@ -75,8 +75,9 @@ models:
           The meeting's date, the same on every copy of one meeting: the YouTube or platform copy's date when one is
           matched, with the date in the YouTube title preferred when it falls up to 45 days before the catalog date
           (often the upload day). With no date in that title, Open Publica's date when it is up to 45 days earlier
-          (#5709). With no copy matched, the Granicus clip's date when Open Publica's recording
-          is a clip we hold; else the copy's own date.
+          (#5709). With no copy matched, the Granicus clip's date when Open Publica's recording is a clip we hold; else
+          the day before Open Publica's when the government lists that body's meeting then and none on the day itself
+          (#5707); else the copy's own date.
         data_type: date
       - name: source_meeting_date
         description: "The copy's own date as recorded (event_documents / catalog / Open Publica)."
@@ -155,6 +156,8 @@ unit_tests:
           union all select 'openpublica:op-other', 'yoEV6F91sfU', 60, 4293, 3595, 0.0167
           union all select 'openpublica:op-weak', 'cmteVid0521', 63, 668, 2900, 0.0943
           union all select 'openpublica:op-late', 'councilVid12', 336, 547, 3100, 0.6143
+      - input: ref('int_openpublica_meeting__platform_date')
+        rows: []
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |
@@ -205,6 +208,8 @@ unit_tests:
         format: sql
         rows: |
           select null::text as op_id, null::text as rec_id, null::int as shared_runs, null::int as op_runs, null::int as rec_runs, null::numeric as score where false
+      - input: ref('int_openpublica_meeting__platform_date')
+        rows: []
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |

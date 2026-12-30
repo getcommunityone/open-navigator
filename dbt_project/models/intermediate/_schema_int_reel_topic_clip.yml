@@ -82,7 +82,7 @@ unit_tests:
           - {video_id: 'video000001', topic_id: 100146, event_date: '2026-10-01', start_seconds: 10}
           - {video_id: 'openpublica:9', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
           - {video_id: 'video000002', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
-          - {video_id: 'video000003', topic_id: 100001, event_date: '2025-12-31', start_seconds: 10}
+          - {video_id: 'video000003', topic_id: 100001, event_date: '2024-12-31', start_seconds: 10}
       - input: ref('event_documents')
         format: sql
         rows: |
