@@ -466,7 +466,7 @@
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker', 'body_member_speaking',
     'trending_term', 'trending_term_evidence',
-    'news_story', 'place_local_news',
+    'news_story', 'place_local_news', 'place_local_news_check',
     'weekly_edition', 'weekly_edition_item', 'weekly_edition_live_item'
 ] -%}
 
