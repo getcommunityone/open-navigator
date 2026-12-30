@@ -71,6 +71,12 @@ intermediate model is a backwards DAG dependency; MDM also doesn't need the even
 context to resolve an entity. So conform from `bronze_persons_from_ai`,
 `bronze_places_from_ai`, `bronze_organizations_from_ai` directly.
 
+**A place's words come under many names.** The full readings give `raw_text`, `normalized_address` and `place_type`. The
+lighter ones, since 23 November 2026, give the words as `place_raw`, `raw`, `name` or another name, the kind as `type` or
+`kind`, and no city. `dbt_project/macros/reading_place.sql` reads all of them, for `bronze_places_from_ai` and `event_place`
+alike, and fills a place that was stored blank before its name was known (#5675). A reading that uses a new name shows up as
+a warning from the test `assert_event_place_has_words_5675`: add the name to the macro.
+
 `bronze.bronze_addresses` is the largest address source (~598k) but is **not**
 pre-parsed despite its column names: `street_number` is empty (the number is
 embedded in `street_line1`) and `situs_full` carries a noisy source prefix, so

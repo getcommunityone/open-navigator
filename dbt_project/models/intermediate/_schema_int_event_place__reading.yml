@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: int_event_place__reading
+    description: >
+      Each place a reading gives, with its meeting: what event_place stores (#5675). One row per reading and place. event_place
+      adds the rows it doesn't hold yet from here, and fills the ones it stored blank. A lighter reading gives only words, so
+      its place gets the city an address ends with, else its meeting's city; a county's meeting has none.
+    config:
+      tags: ['intermediate', 'event-extraction', 'ai']
+    columns:
+      - name: event_place_id
+        description: Primary key. md5 of extraction_key.
+        data_type: text
+        data_tests:
+          - unique
+          - not_null
+      - name: extraction_key
+        description: The reading's id and the place's id, joined with '_'.
+        data_type: text
+        data_tests:
+          - not_null
+      - name: analysis_id
+        description: FK to event_meeting.event_meeting_id, through the video.
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: raw_text
+        description: The place as the meeting said it.
+        data_type: text
+      - name: place_type
+        description: Kind of place, in the words event_place uses. Null when the reading gave none and no house number.
+        data_type: text
+      - name: place_city
+        description: The place's city, as the reading gave it, else the one its words end with, else its meeting's.
+        data_type: text
+      - name: geocode_query
+        description: What to look the place up with. For a place given only in words, the words with its city and state.
+        data_type: text

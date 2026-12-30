@@ -531,7 +531,9 @@ models:
     description: >
       Places (addresses, parcels, sites) mentioned in meetings, from the Gemini analysis 'places' array. One row per
       analysis and place. Latitude and longitude are often still pending geocoding. Incremental: only new analyses
-      are added.
+      are added. The full readings name a place's words raw_text and its kind place_type; the lighter ones (since 23
+      November 2026) use other names, all read by macros/reading_place.sql (#5675). A post_hook fills a place that was
+      stored blank before its name was known, and never changes a filled one.
     columns:
       - name: source_event_id_place_id
         description: "Unique key: source_event_id and place_id joined with '_'."
@@ -542,13 +544,15 @@ models:
       - name: place_id
         description: "Id the analysis gave the place, unique within one analysis."
       - name: raw_text
-        description: "The place as it was mentioned in the meeting."
+        description: "The place as it was mentioned in the meeting (raw_text, place_raw, raw, name or another name)."
       - name: normalized_address
-        description: "Cleaned-up address the analysis produced."
+        description: "Cleaned-up address the analysis produced. A lighter reading gives none."
       - name: place_type
-        description: "Kind of place as the analysis labelled it (for example address, intersection, parcel, facility)."
+        description: >
+          Kind of place (for example street_address, intersection, parcel, facility). A full reading's own word; a lighter
+          reading's is mapped to these words, and is null when it gave no kind and no house number.
       - name: street_address
-        description: "Street address part, when known."
+        description: "Street address part, when known. For a lighter reading, the words up to the first comma of an address."
       - name: city
         description: "City, when known."
       - name: state_code
