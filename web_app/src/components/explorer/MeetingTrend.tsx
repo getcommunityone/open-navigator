@@ -28,7 +28,7 @@ export function useMeetingYears(topic: string, stateCode: string | null, enabled
 }
 
 /** The same trend as a chart under the map. */
-export default function MeetingTrend({ topic, stateCode, place }: { topic: string; stateCode: string | null; place: string }) {
+export default function MeetingTrend({ topic, stateCode, place, note }: { topic: string; stateCode: string | null; place: string; note?: string }) {
   const { years, isLoading, isError } = useMeetingYears(topic, stateCode)
   const max = Math.max(0, ...years.map((y) => y.share))
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / Math.max(1, years.length - 1)
@@ -42,9 +42,9 @@ export default function MeetingTrend({ topic, stateCode, place }: { topic: strin
   return (
     <ChartFrame
       titleAs="h3"
-      className="rounded-lg border border-slate-200 bg-white p-3"
+      className="rounded-xl border border-slate-200 bg-white p-4"
       title={title}
-      caption="By year. Years with too little on record are left out."
+      caption={`By year. Years with too little on record are left out.${note ? ` ${note}` : ''}`}
       legend={[{ key: 'share', label: 'Share of recorded meetings where it came up', color: LINE, shape: 'line' }]}
     >
       {isError ? (

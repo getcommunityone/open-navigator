@@ -35,6 +35,20 @@ export interface MapTitleInput {
 const inPlace = (name: string) => (name === 'District of Columbia' ? 'the District of Columbia' : name)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** The question that leads a title about a side, else the topic. */
+const lead = (t: Pick<MapTitleInput, 'topic' | 'question'>) => (t.question ? `${capital(t.question)}?` : `${t.topic.label}:`)
+
+/** The title while one county is open (#5597): that county's own share, or that there is too little to go on. */
+export function meetingCountyTitle(t: Pick<MapTitleInput, 'topic' | 'question' | 'measure' | 'place'> & { share: number | null }): string {
+  if (t.measure === 'came_up') {
+    if (t.share == null) return `${t.topic.label}: too few recorded meetings in ${t.place} to compare`
+    return `${t.topic.label} ${t.topic.singular ? 'comes' : 'come'} up in ${pct(t.share)} of recorded meetings in ${t.place}`
+  }
+  if (t.share == null) return `${lead(t)} ${t.question ? 'Too' : 'too'} little on record in ${t.place} to compare`
+  if (t.measure === 'passed' || t.measure === 'failed') return `${lead(t)} ${pct(t.share)} of votes ${t.measure} in ${t.place}`
+  return `${lead(t)} ${t.question ? capital(HAPPENED[t.measure]) : HAPPENED[t.measure]} in ${pct(t.share)} of the meetings we’ve read in ${t.place}`
+}
+
 /**
  * The takeaway over a topic's meeting map, as a neighbour would say it (#5631): the topic first, then where. The figure is the
  * same share the map colours by; what it is a share of is in the caption and the key.
@@ -48,7 +62,7 @@ export function meetingMapTitle(t: MapTitleInput): string {
     return `${topic.label} ${come} up most in ${top.name} meetings: ${pct(top.value)}`
   }
   // A side is a side on a question, so the question leads when one is picked.
-  const about = t.question ? `${capital(t.question)}?` : `${topic.label}:`
+  const about = lead(t)
   const what = t.question ? capital(HAPPENED[t.measure]) : HAPPENED[t.measure]
   if (t.nobody) return `${about} ${t.question ? 'No' : 'no'} public speaker ${SPOKE[t.measure] ?? 'took a side'} in the meetings we’ve read`
   if (!top) return `${about} ${t.question ? 'Too' : 'too'} little on record in ${inPlace(t.place)} to compare places`

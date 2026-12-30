@@ -444,14 +444,14 @@ and its first card quoted staff converting a fluoride feed system with no person
   naming a school board, the same rule as `meeting_speaker_intro`) are never named. Officials matched to our officials
   data keep their name and title.
 - **Position chips, labelled by source.** No per-speaker stance is published yet, so a chip is never the speaker's. The
-  most specific real source is the meeting's AI reading (`topic_meeting_lean`, the map's thresholds): **Public at this
+  most specific real source is the meeting's AI reading (the count the map and the headline use, #5615): **Public at this
   meeting: …** in the topic's own words (for water fluoridation its five positions, such as "Oppose, each community
-  decides", only when they agree with the lean's side), then **Council or board: …** from what the body did (`outcome_group`,
-  the Votes screen's source: "Voted to keep or start fluoridation"). A meeting with neither gets no chip. A keyword false
-  hit (`excluded_no_item`) has no public side and no vote.
+  decides", only when they agree with the lean's side), then **Council or board: …** from what the body did (the Votes screen's
+  source: "Voted to keep or start fluoridation"). A meeting with neither gets no chip. Both are described in
+  [One reading for who spoke and what was decided](../development/trend-measures.md#what-may-still-use-a-count).
 - **Order and the summary.** With `sort=people` the list puts meetings where the public took a position first, then a vote
-  or a named person, then the rest under **Mentioned in passing**, newest first within each, and a named person first
-  inside a group. The line above the cards comes from the scope's real counts (`position_counts`): "Of 9 meetings: the
+  or a named person, then the ones not read yet, then the ones we read that only mention the topic, under **Mentioned in
+  passing**, newest first within each, and a named person first inside a group. The line above the cards comes from the scope's real counts (`position_counts`): "Of 9 meetings: the
   public took no position at any of them. A council or board acted at 4 (4 voted to keep or start fluoridation). 5 only
   mentioned it in passing."
 
@@ -477,6 +477,8 @@ meetings." The list showed "Capital Improvement Plan Funds Reallocated from Fire
 decision on the topic, so `GET /api/topics/{topic_id}/decisions?state=&city=&limit=` splits the decisions whose headline
 or statement matched the topic's keywords, with deterministic rules and no model call (`api/routes/topic_relevance.py`):
 
+0. **A headline that settles it** (#5615): "Pickleball Membership Structure Approved" is about pickleball, whatever its
+   statement says about fees.
 1. **Off-topic wording first**: a budget move, a purchase, training, an award, a crime report, ShotSpotter, a tool called a
    gun. Always **Mentioned in passing**.
 2. **Wording that names the policy** the topic's question asks about (`llm.typesafe.topic_lean.TOPICS`, its subject,
@@ -593,6 +595,8 @@ Every figure on the **Public comments** screen that has records behind it is a b
 | Topic story, **Who spoke**: each position bar (#1292) | Each meeting the AI read with that reading, newest first: its title (or its place when the record has no title), the place and date, and **Open the meeting**. The reading is of the whole meeting, so the link opens the meeting, not a moment, and the header says so. The list is read with the same side (Compare) and question as the bars, so its `total` is the bar's number | `GET /api/topics/{topic}/meetings-by-reading?reading=against\|for\|split\|silent&state=&city=&side=&proposition=&limit=&offset=` |
 
 **Changed 29 Dec 2026 ([#5585](https://github.com/getcommunityone/open-navigator/issues/5585)):** these two lists of meetings take their titles from `topic_transcript_link` (`meeting_title_sql`), and a private person's name in a title is shortened. They had asked `topic_meeting_lean` for a title column it no longer has, so the Overview's list didn't open. `tests/test_topic_meeting_lists_read_real_columns_5585.py` checks every column both lists name against the dbt schema files.
+
+**Changed 29 Dec 2026 ([#5597](https://github.com/getcommunityone/open-navigator/issues/5597)):** the Local issues map lists the same meetings, from the same `counted-meetings`. For an open county it adds `jurisdiction_ids`, the governments the map's county figure is added up from (at most 300, and only with `state`), so the list's `total` is that figure. A name is matched to a government by the same SQL as `/api/topics/{id}/places`. A title that is unsafe or names a student's event is left out, and the meeting still counts. Each row also has `excerpt`, the verbatim passage that matched, and `start_seconds`, where it starts in the recording; both are null when we hold none, and unsafe words are never quoted. `date` is the stored day, except when the recording's own title gives a day more than a week earlier: some governments post old recordings today, and the stored day is then the posting day (`api/meeting_title_date.py`; Open Publica's titles are written by a model, so they are not used). The rows are still in the order of the stored day.
 
 The rule: **the list adds up to the number on the tile.** Each endpoint counts with the filter the figure's own endpoint uses (`/positions` scopes on `data_center_meeting_position`; `/comment-metrics` on `data_center_comment` with its `_where`), and pytest checks the filters are the same. A speaker figure counts rows, so the list has that many rows. A vote figure counts votes, not decisions: "8 votes for" opens "8 votes for in 1 decision", and the tallies listed sum to 8.
 

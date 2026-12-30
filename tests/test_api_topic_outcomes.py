@@ -11,6 +11,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from api import topic_actions as ta
+from api import topic_readings as readings
 from api.routes import topic_outcomes as to
 
 
@@ -22,6 +24,21 @@ def _fresh_response_cache():
     clear_ttl_cache()
     yield
     clear_ttl_cache()
+
+
+TOPIC_IDS = {"data-centers": 100001, "water-fluoridation": 100002, "guns": 100005}
+
+
+def _public_row(against: int = 0, for_: int = 0, split: int = 0, silent: int = 0) -> dict:
+    """caption-facts' own count row."""
+    return {"public_against_meetings": against, "public_for_meetings": for_, "public_split_meetings": split,
+            "public_silent_meetings": silent, "lean_meetings": against + for_ + split + silent}
+
+
+def _acted(video_id: str, action: str, **over: Any) -> dict:
+    return {"video_id": video_id, "state_code": "GA", "state": "Georgia", "jurisdiction_name": "Macon",
+            "meeting_date": date(2026, 4, 1), "action": action, "outcome": action, "outcome_p": 0.9, "event_title": None,
+            "video_url": None, **over}
 
 
 class _Conn:
@@ -45,14 +62,12 @@ class _Conn:
             return self.answers.get("meetings", [{"n": 0}])
         if sql is to._MEETINGS_EX_SQL:
             return self.answers.get("meetings_ex", [])
-        if "GROUP BY r.stance" in sql:
-            return self.answers.get("lean", [])
-        if "GROUP BY r.outcome" in sql:
-            return self.answers.get("actions", [])
-        if "top.stance AS label" in sql:
+        if sql == to.public_examples_sql():
             return self.answers.get("lean_ex", [])
-        if "top.outcome AS label" in sql:
-            return self.answers.get("actions_ex", [])
+        if "AS public_against_meetings" in sql:
+            return self.answers.get("lean", [_public_row()])
+        if sql in (ta.actions_sql(True), ta.actions_sql(False)):
+            return self.answers.get("actions", [])
         if sql is to._BILLS_SQL:
             return self.answers.get("bills", [])
         if sql is to._LINKS_SQL:
@@ -70,6 +85,10 @@ class _Conn:
         if sql is to._COVER_UPCOMING_SQL:
             return self.answers.get("cover_upcoming", [{"covered": True}])
         return []
+
+    async def fetchval(self, sql: str, *args: Any):
+        assert sql is to._TOPIC_ID_SQL
+        return TOPIC_IDS.get(args[0], 100145)
 
 
 class _Acquire:
@@ -95,7 +114,14 @@ def _get(monkeypatch, conn, path: str, params: dict | None = None) -> httpx.Resp
     async def pool():
         return _Pool(conn)
 
+    async def resolve(_conn, topic_id, requested, **_scope):
+        """The question caption-facts would read; none for a topic the newer reading doesn't have."""
+        if topic_id not in TOPIC_IDS.values():
+            return None
+        return readings.PropositionChoice(slug="all", propositions=())
+
     monkeypatch.setattr(to, "get_db_pool", pool)
+    monkeypatch.setattr(readings, "resolve_proposition", resolve)
     app = FastAPI()
     app.include_router(to.router)
 
@@ -111,12 +137,8 @@ def test_chain_counts_and_examples(monkeypatch) -> None:
         "meetings": [{"n": 9}],
         "meetings_ex": [{"video_id": "v1", "event_title": "Council", "event_date": date(2026, 5, 1), "state_code": "GA",
                          "jurisdiction_name": "Macon", "video_url": "https://y/v1", "evidence_passage": "the <mark>fluoride</mark>"}],
-        "lean": [{"stance": "against", "n": 3}, {"stance": "split", "n": 1}, {"stance": "silent", "n": 4},
-                 {"stance": "for", "n": 2}],
-        "actions": [{"outcome": "advanced", "n": 2}, {"outcome": "tabled_or_deferred", "n": 1},
-                    {"outcome": "discussed_no_action", "n": 5}],
-        "actions_ex": [{"video_id": "v2", "state_code": "GA", "jurisdiction_name": "Macon", "meeting_date": date(2026, 4, 1),
-                        "label": "advanced", "event_title": None, "video_url": None}],
+        "lean": [_public_row(against=3, for_=2, split=1, silent=4)],
+        "actions": [_acted("v2", "advanced"), _acted("v3", "advanced"), _acted("v4", "tabled_or_deferred")],
         "bills": [{"status": "pending", "n": 1}, {"status": "failed", "n": 2}],
         "links": [{"meetings": 2, "bills": 3}],
         "link_methods": [{"match_method": "transcript", "n": 3}, {"match_method": "decision", "n": 1}],
@@ -137,35 +159,30 @@ def test_chain_counts_and_examples(monkeypatch) -> None:
     assert s["linked_bills"]["count"] == 2 and s["linked_bills"]["bills"] == 3
     assert s["linked_bills"]["by_method"] == {"transcript": 3, "decision": 1}
     assert s["next"] == {"available": True, "count": 5, "examples": [], "upcoming": 1, "pending_bills": 4}
-    # Every query got the same scope.
-    assert all(a[:2] == ("water-fluoridation", "GA") for _, a in conn.calls if len(a) > 1)  # coverage checks take the topic alone
+    # Every query got the same scope (by slug or by id); coverage checks take the topic alone.
+    assert all(a[0] in ("water-fluoridation", 100002) and "GA" in a for _, a in conn.calls if len(a) > 1)
 
 
-def test_public_lean_is_counted_by_the_caption_facts_definition(monkeypatch) -> None:
-    """#1705: the "public was against" figure was 283 in caption-facts and 249 here. Both now read the same SQL
-    fragments, so for one scope /outcomes' opposed / supportive / mixed are caption-facts' against / for / split."""
+def test_public_step_is_caption_facts_own_count(monkeypatch) -> None:
+    """#1705, #5615: the "public was against" figure differed between caption-facts and here, twice. The step now runs
+    caption-facts' own query, for the question caption-facts picks, so there is no second definition to drift."""
     from api.routes import topic_caption_facts as tcf
 
-    for dc in (False, True):
-        sql = to.public_counts_sql(dc)
-        assert tcf.PUBLIC_STANCE_SQL in sql
-        # #1717: both leave keyword false hits out through the one shared fragment; no private filter or P threshold.
-        assert tcf.LEAN_COUNTED_SQL in sql and "dc_outcome" not in sql
-        assert "public_lean_p" in tcf.PUBLIC_STANCE_SQL
-    # The same fixture rows, as the shared SQL labels them, give both endpoints' counts.
-    rows = [{"stance": "against", "n": 283}, {"stance": "for", "n": 14}, {"stance": "split", "n": 44},
-            {"stance": "silent", "n": 20}, {"stance": None, "n": 2}]
-    conn = _Conn({"lean": rows})
-    s = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes").json()["steps"]["public"]
-    assert s["by_lean"] == {"opposed": 283, "supportive": 14, "mixed": 44}
-    assert s["count"] == 341 and s["silent"] == 20 and s["read"] == 363
+    for topic, tid in (("data-centers", 100001), ("guns", 100005)):
+        conn = _Conn({"lean": [_public_row(against=283, for_=14, split=44, silent=20)]})
+        s = _get(monkeypatch, conn, f"/api/topics/{topic}/outcomes", {"state": "VA"}).json()["steps"]["public"]
+        assert s["by_lean"] == {"opposed": 283, "supportive": 14, "mixed": 44}
+        assert s["count"] == 341 and s["silent"] == 20 and s["read"] == 361
+        sql, params = tcf.build_v4_lean_sql(tid, "VA", None, readings.TopicSide.public, "all")
+        assert (sql, tuple(params)) in conn.calls
+        assert not any("dc_outcome" in q and "AS public_against_meetings" in q for q, _ in conn.calls)
 
 
 def test_public_city_is_matched_by_the_normalized_whole_name(monkeypatch) -> None:
-    conn = _Conn({"lean": []})
+    conn = _Conn()
     _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "VA", "city": "City of Ashburn"})
-    pub = [a for sql, a in conn.calls if "GROUP BY r.stance" in sql]
-    assert pub and pub[0][1] == "VA" and pub[0][2] == "ashburn"
+    pub = [a for sql, a in conn.calls if "AS public_against_meetings" in sql]
+    assert pub and "VA" in pub[0] and "ashburn" in pub[0]
 
 
 @pytest.mark.parametrize("topic", ["data-centers", "water-fluoridation"])
@@ -178,10 +195,10 @@ def test_every_city_step_uses_normalized_place_name(monkeypatch, topic: str) -> 
     assert r.json()["city"] == "City of Ashburn"
 
     city_calls = [(sql, args) for sql, args in conn.calls if "$3" in sql and "LIMIT $3" not in sql]
-    # Expect all 11 city-scoped queries (meetings x2, public x2, actions x2, links x3, upcoming x2).
-    assert len(city_calls) == 11
+    # Expect all 10 city-scoped queries (meetings x2, public x2, actions, links x3, upcoming x2).
+    assert len(city_calls) == 10
     for sql, args in city_calls:
-        assert args == (topic, "VA", "ashburn"), f"unexpected args {args} for {sql[:80]!r}"
+        assert args[0] in (topic, TOPIC_IDS[topic]) and {"VA", "ashburn"} <= set(args), f"unexpected args {args} for {sql[:80]!r}"
         assert "lower(" in sql and "regexp_replace(" in sql, f"missing place_name_sql in {sql[:80]!r}"
         assert "lower(k.jurisdiction_name) = lower($3::text)" not in sql
         assert "lower(r.jurisdiction_name) = lower($3::text)" not in sql
@@ -190,7 +207,7 @@ def test_every_city_step_uses_normalized_place_name(monkeypatch, topic: str) -> 
 
 
 def test_data_centers_reads_its_own_reading(monkeypatch) -> None:
-    conn = _Conn({"actions": [{"outcome": "approved", "n": 2}, {"outcome": "moratorium", "n": 1}, {"outcome": "denied", "n": 1}]})
+    conn = _Conn({"actions": [_acted("a", "approved"), _acted("b", "approved"), _acted("c", "moratorium"), _acted("d", "denied")]})
     s = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes").json()["steps"]
     assert s["actions"]["by_outcome"] == {"advanced": 2, "moratorium": 1, "blocked": 1}
     assert any("data_center_meeting_lean" in sql for sql, _ in conn.calls)
@@ -262,16 +279,6 @@ def test_live_counts_match_marts(monkeypatch, topic: str, state: str | None) -> 
                         "SELECT count(DISTINCT m.meeting_key) FROM meeting_bill_link m WHERE ($2::text IS NULL OR m.state_code = $2)"
                         " AND EXISTS (SELECT 1 FROM topic_legislation_bill b WHERE b.topic_id = $1 AND b.bill_id = m.bill_uid)",
                         tid, state)
-                    if topic == "data-centers":
-                        acted = await c.fetchval(
-                            "SELECT count(*) FROM data_center_meeting_lean WHERE NOT coalesce(excluded_no_item, false)"
-                            " AND dc_outcome IN ('approved', 'denied', 'moratorium', 'tabled_or_deferred')"
-                            " AND ($1::text IS NULL OR state_code = $1)", state)
-                    else:
-                        acted = await c.fetchval(
-                            "SELECT count(*) FROM topic_meeting_lean WHERE topic_id = $1 AND NOT coalesce(excluded_no_item, false)"
-                            " AND outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')"
-                            " AND ($2::text IS NULL OR state_code = $2)", tid, state)
                 except asyncpg.exceptions.UndefinedTableError:
                     return None
 
@@ -283,45 +290,38 @@ def test_live_counts_match_marts(monkeypatch, topic: str, state: str | None) -> 
             app.include_router(to.router)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
                 r = await client.get(f"/api/topics/{topic}/outcomes", params={"state": state} if state else None)
-            return (int(meetings), int(bills), int(links), int(acted)), r.json()["steps"]
+            return (int(meetings), int(bills), int(links)), r.json()["steps"]
         finally:
             await pool.close()
 
     out = asyncio.run(run())
     if out is None:
         pytest.skip("local warehouse or the marts are not reachable")
-    (meetings, bills, links, acted), s = out
+    (meetings, bills, links), s = out
     assert s["meetings"]["count"] == meetings
     assert s["bills"]["count"] == bills
     assert s["linked_bills"]["count"] == links
-    assert s["actions"]["count"] == acted
     assert all("<mark>" in (e["detail"] or "") for e in s["linked_bills"]["examples"])
 
 
-def test_public_examples_read_the_shared_reading_with_three_placeholders() -> None:
-    """Review of #1718: the public step's examples query had no test of its own. It must read the same reading the
-    counts do, label an example by its stance, and bind exactly the three arguments the route passes."""
+def test_public_examples_read_the_shared_reading() -> None:
+    """Review of #1718: the public step's examples query had no test of its own. It must read the same rows the counts
+    do (``v4_stance``), label an example by its side, and bind exactly the four arguments the route passes."""
     import re
 
-    for dc in (True, False):
-        sql = to._examples_sql(dc, "stance", tuple(to.STANCE), public=True)
-        assert to.PUBLIC_STANCE_SQL in sql
-        assert "top.stance AS label" in sql
-        assert ("data_center_meeting_lean" in sql) is dc
-        assert set(re.findall(r"\$(\d+)", sql)) == {"1", "2", "3"}
+    sql = to.public_examples_sql()
+    assert readings.v4_stance_ctes(readings.TopicSide.public, "$4") in sql
+    assert "s.stance AS label" in sql and "meeting_lean" not in sql
+    assert set(re.findall(r"\$(\d+)", sql)) == {"1", "2", "3", "4"}
 
 
 def test_outcome_examples_exclude_student_events() -> None:
     """#2030: outcome and public example lists filter out student-event videos before LIMIT."""
     from api.student_events import not_student_event
 
-    for public in (False, True):
-        gen_sql = to._examples_sql(False, "stance" if public else "outcome", ("against",) if public else ("advanced",), public=public)
-        assert not_student_event("x") in gen_sql
-        assert "NOT EXISTS" in gen_sql
-        dc_sql = to._examples_sql(True, "stance" if public else "outcome", ("against",) if public else ("approved",), public=public)
-        assert not_student_event("x", "meeting_title") in dc_sql
-        assert "NOT EXISTS" in dc_sql
+    assert not_student_event("k") in to.public_examples_sql()
+    for dc in (False, True):
+        assert not_student_event("a") in ta.actions_sql(dc)
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_SQL
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_EX_SQL
 
@@ -375,7 +375,8 @@ def test_outcomes_meetings_reads_topic_meeting_year_and_falls_back(monkeypatch) 
 
 
 def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> None:
-    """#3533: national and state counts + coverage come from one query on topic_outcome_count; city stays live."""
+    """#3533: national and state counts + coverage come from one query on topic_outcome_count; city stays live. #5615: its
+    ``public_lean`` and ``official_action`` rows count the older reading, so those two steps never come from it."""
     mart_rows = [
         {"state_code": None, "step": "meetings", "label": "total", "n": 100},
         {"state_code": None, "step": "public_lean", "label": "against", "n": 10},
@@ -392,18 +393,18 @@ def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> 
         {"state_code": "AL", "step": "meetings", "label": "total", "n": 12},
         {"state_code": "AL", "step": "bills", "label": "enacted", "n": 1},
     ]
-    conn_nat = _Conn({"outcome_counts": mart_rows})
+    conn_nat = _Conn({"outcome_counts": mart_rows, "lean": [_public_row(against=4, silent=6)], "actions": [_acted("v", "blocked")]})
     res_nat = _get(monkeypatch, conn_nat, "/api/topics/water-fluoridation/outcomes")
     assert res_nat.status_code == 200
     steps = res_nat.json()["steps"]
     assert steps["meetings"]["count"] == 100
     assert steps["public"]["available"] is True
-    assert steps["public"]["count"] == 10
-    assert steps["public"]["read"] == 30
-    assert steps["public"]["silent"] == 20
-    assert steps["public"]["by_lean"] == {"opposed": 10}
-    assert steps["actions"]["count"] == 5
-    assert steps["actions"]["by_outcome"] == {"advanced": 5}
+    assert steps["public"]["count"] == 4
+    assert steps["public"]["read"] == 10
+    assert steps["public"]["silent"] == 6
+    assert steps["public"]["by_lean"] == {"opposed": 4}
+    assert steps["actions"]["count"] == 1
+    assert steps["actions"]["by_outcome"] == {"blocked": 1}
     assert steps["bills"]["count"] == 7
     assert steps["bills"]["by_status"] == {"pending": 7}
     assert steps["linked_bills"]["count"] == 3
@@ -417,7 +418,6 @@ def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> 
     assert to._MEETINGS_SQL not in nat_sqls
     assert to._BILLS_SQL not in nat_sqls
     assert to._LINKS_SQL not in nat_sqls
-    assert to._COVER_LEAN_SQL not in nat_sqls
 
     # State scope: only 1 count query + meetings_ex + bills_ex (0-count legs skip example queries).
     conn_al = _Conn({"outcome_counts": mart_rows})

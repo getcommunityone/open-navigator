@@ -15,11 +15,13 @@ Each row is the meeting's place and date, and its title where the record has one
 estimated: a missing title or date is null. Counting a bar is not a trend (CLAUDE.md, Trends Are Shares).
 
 The lean marts hold no title. It comes from ``topic_transcript_link`` (``meeting_title_sql``), which every meeting tagged
-with a topic has a row in, and a person's name in one is shortened as everywhere else (#5585).
+with a topic has a row in, and a person's name in one is shortened as everywhere else (#5585). A recording posted long
+after its meeting is listed with the day in its title (``meeting_day``, #5597).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any, Literal
 
 import asyncpg
@@ -30,6 +32,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api import topic_readings as readings
+from api.meeting_title_date import meeting_day
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import (
@@ -143,23 +146,21 @@ def build_v4_sql(
     count_sql = f"{ctes} SELECT count(*)::int FROM v4_stance s WHERE {where_sql}"
     n = len(params)
     list_sql = (
-        f"{ctes} SELECT s.video_id, {meeting_title_sql('s.video_id')} AS title, m.meeting_date, "
+        f"{ctes} SELECT s.video_id, {meeting_title_sql('s.video_id')} AS title, s.meeting_date, "
         "s.jurisdiction_name, s.state_code "
-        "FROM v4_stance s "
-        "LEFT JOIN LATERAL ("
-        "SELECT max(r.meeting_date) AS meeting_date "
-        "FROM proposition_meeting_reading r WHERE r.video_id = s.video_id AND r.topic_id = $1"
-        ") m ON TRUE "
-        f"WHERE {where_sql} "
-        f"ORDER BY m.meeting_date DESC NULLS LAST, s.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
+        f"FROM v4_stance s WHERE {where_sql} "
+        f"ORDER BY s.meeting_date DESC NULLS LAST, s.video_id LIMIT ${n + 1} OFFSET ${n + 2}"
     )
     return list_sql, count_sql, params + [limit, offset]
 
 
 def to_item(r: Any) -> ReadingMeeting:
+    video_id = str(r["video_id"])
     d = r["meeting_date"]
+    if isinstance(d, dt.date):
+        d = meeting_day(d, r["title"], video_id)
     return ReadingMeeting(
-        video_id=str(r["video_id"]),
+        video_id=video_id,
         title=r["title"],
         date=d.isoformat() if hasattr(d, "isoformat") else (str(d) if d else None),
         jurisdiction_name=r["jurisdiction_name"],

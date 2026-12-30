@@ -25,17 +25,16 @@ from datetime import date, datetime
 from typing import Any, Literal
 
 import asyncpg
+from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, model_validator
 
+from api import topic_readings as readings
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
-from api.speaker_hide import without_hidden_speakers
-from core_lib.text import normalize_place_name, place_name_sql
-
 from api.routes import speaker_claims
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
@@ -48,8 +47,11 @@ from api.routes.topic_caption_facts import (
     OFFICIAL_AGAINST_SQL,
     OFFICIAL_DIVIDED_SQL,
     OFFICIAL_FOR_SQL,
+    build_v4_lean_sql,
 )
 from api.routes.topic_related_bills import RelatedBill, fetch_related_bills
+from api.speaker_hide import without_hidden_speakers
+from api.topic_actions import DATA_CENTER_ACTIONS, actions_sql, meeting_labels_sql
 
 router = APIRouter(prefix="/data-centers", tags=["data-centers"])
 
@@ -1008,13 +1010,13 @@ class DataCenterMeetingMention(BaseModel):
     )
     ai_outcome: str | None = Field(
         None,
-        description="AI reading (#1140, data_center_meeting_lean.dc_outcome) of what officials did with the item: "
-        "approved, denied, tabled_or_deferred, moratorium or discussed_no_action. Null when not screened or no item.",
+        description="AI reading of what officials did with the item: approved, denied, tabled_or_deferred or moratorium (the "
+        "actions every screen counts, #5615), else discussed_no_action (#1140). Null when not screened or no item.",
     )
     ai_public_lean: str | None = Field(
         None,
-        description="AI reading of whether the public mostly opposed, mostly supported or split at that meeting (data_center_meeting_lean.public_lean): "
-        "mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center. Null when not screened.",
+        description="AI reading of whether the public mostly opposed, mostly supported or split at that meeting (the count every "
+        "screen shares, #5615): mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center. Null when not read.",
     )
     ai_official_action: Literal["for", "against"] | None = Field(
         None,
@@ -1414,21 +1416,24 @@ def build_caption_by_place_query(
 def build_lean_by_place_query(
     state_code: str, site_id: str | None, strength: str | None, only: str | None = None
 ) -> tuple[str, list[Any]]:
-    """Jev's public-against and disagreement meeting counts per government in one state (#1117), over the same
-    distinct (government, meeting) set as ``build_mention_by_place_query`` (same site and strength filters).
-    Only governments with at least one such meeting are returned."""
+    """Public-against and disagreement meeting counts per government in one state (#1117), over the same
+    distinct (government, meeting) set as ``build_mention_by_place_query`` (same site and strength filters). The public's side
+    is the count every screen shares (#5615), one per meeting; the officials' figures are the older reading's."""
     where_sql, params = _mention_where(state_code, None, site_id, strength, only)
+    stance = readings.v4_stance_ctes(readings.TopicSide.public, f"'{readings.ALL_QUESTIONS}'", str(DATA_CENTER_TOPIC_ID))
     sql = (
-        "WITH mv AS (SELECT DISTINCT m.jurisdiction_id, m.video_id FROM data_center_meeting_mention m "
+        f"WITH {stance}, mv AS (SELECT DISTINCT m.jurisdiction_id, m.video_id FROM data_center_meeting_mention m "
         f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL) "
         "SELECT mv.jurisdiction_id, "
-        "count(*) FILTER (WHERE l.public_against)::int AS public_against_meetings, "
+        "count(DISTINCT s.meeting_key) FILTER (WHERE s.stance = 'against')::int AS public_against_meetings, "
         "count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings, "
         f"count(*) FILTER (WHERE {OFFICIAL_FOR_SQL})::int AS official_for_meetings, "
         f"count(*) FILTER (WHERE {OFFICIAL_AGAINST_SQL})::int AS official_against_meetings, "
         f"count(*) FILTER (WHERE {OFFICIAL_DIVIDED_SQL})::int AS official_divided_meetings, "
         f"{OFFICIAL_ACTION_COUNTS_SQL} "
-        "FROM mv JOIN data_center_meeting_lean l ON l.video_id = mv.video_id "
+        "FROM mv LEFT JOIN data_center_meeting_lean l ON l.video_id = mv.video_id "
+        "LEFT JOIN meeting_source_map k ON k.source_id = mv.video_id AND k.meeting_key <> k.source_id "
+        "LEFT JOIN v4_stance s ON s.meeting_key = coalesce(k.meeting_key, mv.video_id) "
         "GROUP BY mv.jurisdiction_id"
     )
     return sql, params
@@ -1674,33 +1679,40 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
 
 MENTION_LEAN_SQL = (
     "SELECT video_id, nullif(dc_outcome, 'no_data_center_item') AS ai_outcome, "
-    # A for/against lean under P 0.7 is split (#1200), as on the maps and in the title, so the unit matrix's "By who
-    # spoke" groups never call an unsure reading "For data centers".
-    "CASE WHEN public_lean IN ('mostly_opposed', 'mostly_supported') AND coalesce(public_lean_p, 0) < 0.7 "
-    "THEN 'mixed' ELSE public_lean END AS ai_public_lean, "
     # #1136, defensive (#1207): a serving copy without official_action leaves it null.
     "nullif(to_jsonb(l) ->> 'official_action', 'none') AS ai_official_action "
     "FROM data_center_meeting_lean l WHERE l.video_id = ANY($1::text[])"
 )
+#: The shared count's side of a meeting in the words this field has always used.
+_AI_PUBLIC_LEAN = {"against": "mostly_opposed", "for": "mostly_supported", "split": "mixed", "silent": "no_public_comment_on_data_center"}
 
 
 async def _mention_lean(conn: Any, rows: list[dict[str, Any]]) -> None:
     """Stamp each passage with its meeting's AI reading (#1140), for the unit matrix's outcome and public groupings.
-    A serving copy without data_center_meeting_lean leaves both null."""
+
+    #5615: the public's side and the action are the ones every screen counts (``meeting_labels_sql``), so a passage never
+    says "approved" or "against" at a meeting those counts leave out. The older reading adds only what is not an action (the
+    item was discussed) and what officials did where the public didn't comment. A serving copy without a table leaves its
+    fields null."""
     ids = sorted({r["video_id"] for r in rows if r.get("video_id")})
     if not ids:
         return
+    older: dict[str, dict[str, Any]] = {}
+    shared: dict[str, dict[str, Any]] = {}
     try:
-        lean = {r["video_id"]: dict(r) for r in await conn.fetch(MENTION_LEAN_SQL, ids)}
+        older = {r["video_id"]: dict(r) for r in await conn.fetch(MENTION_LEAN_SQL, ids)}
+        choice = await readings.resolve_proposition(conn, DATA_CENTER_TOPIC_ID, None)
+        sql = meeting_labels_sql(choice.slug if choice else None, data_centers=True)
+        shared = {r["video_id"]: dict(r) for r in await conn.fetch(sql, DATA_CENTER_TOPIC_ID, ids)}
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("data-centers: meeting lean unavailable ({})", e)
-        return
     for r in rows:
-        hit = lean.get(r.get("video_id"))
-        if hit:
-            r["ai_outcome"] = hit["ai_outcome"]
-            r["ai_public_lean"] = hit["ai_public_lean"]
-            action = hit.get("ai_official_action")
+        was, now = older.get(r.get("video_id"), {}), shared.get(r.get("video_id"), {})
+        if was or now:
+            talked = was.get("ai_outcome") if was.get("ai_outcome") not in DATA_CENTER_ACTIONS else None
+            r["ai_outcome"] = now.get("action") or talked
+            r["ai_public_lean"] = _AI_PUBLIC_LEAN.get(now.get("public_stance") or "")
+            action = was.get("ai_official_action")
             r["ai_official_action"] = action if action in ("for", "against") else None
 
 
@@ -2455,28 +2467,29 @@ class PositionStateCount(BaseModel):
 
 
 class LeanTotals(BaseModel):
-    """National totals of Jev's meeting readings (#1122), from ``data_center_meeting_lean``. AI readings of the
-    transcripts, never counted speakers; never narrowed by the scope."""
+    """National totals of the AI meeting readings (#1122), never counted speakers; never narrowed by the scope. The public_*
+    and stopped figures are the counts every screen shares (#5615, ``_share_public_reading``); the officials' figures are from
+    ``data_center_meeting_lean``."""
 
-    public_against_meetings: int = Field(0, description="Meetings where Jev read the public as mostly opposed.")
+    public_against_meetings: int = Field(0, description="Meetings where the AI read the public as mostly opposed.")
     public_against_states: int = Field(0, description="States with at least one such meeting.")
     stopped_meetings: int = Field(
-        0, description="Meetings whose data center outcome Jev read as tabled/deferred, denied or a moratorium."
+        0, description="Meetings where a data center item was tabled or deferred, denied or put under a moratorium, as What "
+        "happened counts them (#5615)."
     )
     disagreement_meetings: int = Field(0, description="Meetings where officials sided against the public (#1113 rule).")
     disagreement_states: int = Field(0, description="States with at least one such meeting.")
     public_for_meetings: int = Field(
         0,
-        description="Meetings where Jev read the public as mostly supportive (P >= 0.7) (#1134). Kept for audit: hand checks "
+        description="Meetings where the AI read the public as mostly supportive (#1134). Kept for audit: hand checks "
         "found 'supported' unreliable (development/data-center-meeting-lean.md), so the hero never uses it in a claim.",
     )
     public_mixed_meetings: int = Field(
-        0, description="Meetings where Jev read the public as mixed (P >= 0.7) (#1134). Kept for audit, like public_for."
+        0, description="Meetings where the AI read the public as split (#1134). Kept for audit, like public_for."
     )
     public_spoke_meetings: int = Field(
         0,
-        description="Meetings where Jev read the public as speaking on a data center at all (any lean but "
-        "no_public_comment_on_data_center, P >= 0.7) (#1134).",
+        description="Meetings where the AI read the public as speaking for or against a data center, or both (#1134).",
     )
     official_action_for_meetings: int = Field(
         0, description="#1136: meetings where the public didn't comment and Jev read officials approving a project."
@@ -2794,6 +2807,12 @@ counts are the states' sum."""
 def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]:
     """``LEAN_TOTALS_SQL`` narrowed to the scope (#1134): state code, then the city matched by its whole name (#946), not a substring of the
     meeting's jurisdiction name (the speaker totals' rule). Nationally it is ``LEAN_TOTALS_SQL`` with no parameters."""
+    where_sql, params = _lean_scope_where(scope)
+    return (f"{LEAN_TOTALS_SQL} AND {where_sql}", params) if where_sql else (LEAN_TOTALS_SQL, [])
+
+
+def _lean_scope_where(scope: JobClaimScope) -> tuple[str, list[Any]]:
+    """The scope's conditions on ``data_center_meeting_lean l``; empty for the nation."""
     where: list[str] = []
     params: list[Any] = []
     if scope.state_code:
@@ -2803,9 +2822,7 @@ def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]
         where.append(county_id_match("l.jurisdiction_id", scope.county_geoid, params))
     elif scope.city:
         where.append(place_match("l.jurisdiction_name", scope.city, params))
-    if not where:
-        return LEAN_TOTALS_SQL, []
-    return f"{LEAN_TOTALS_SQL} AND {' AND '.join(where)}", params
+    return " AND ".join(where), params
 
 
 async def _fetch_lean_totals(conn: Any, sql: str = LEAN_TOTALS_SQL, params: list[Any] | None = None) -> LeanTotals | None:
@@ -2819,6 +2836,64 @@ async def _fetch_lean_totals(conn: Any, sql: str = LEAN_TOTALS_SQL, params: list
     if not rows:
         return None
     return LeanTotals(**{k: int(v or 0) for k, v in dict(rows[0]).items()})
+
+
+_STOPPED = tuple(x for x in DATA_CENTER_ACTIONS if x != "approved")
+
+
+async def _share_public_reading(
+    conn: Any,
+    scope: JobClaimScope,
+    by_state: dict[str, dict[str, int]],
+    national: LeanTotals | None,
+    scoped: LeanTotals | None,
+) -> None:
+    """Put the counts every screen shares (#5615) in place of the older reading's, in all three: where the public spoke
+    and on which side (``topic_readings``), and where a data center was denied, paused or put off (``topic_actions``). The
+    officials' figures have no shared count and stay. Without the newer reading in this database nothing changes."""
+    here: set[str] = set()
+    town: dict[str, Any] = {}
+    narrowed = scoped is not None and scoped is not national
+    try:
+        choice = await readings.resolve_proposition(conn, DATA_CENTER_TOPIC_ID, None)
+        if choice is None:
+            return
+        rows = await conn.fetch(
+            readings.v4_counts_by("state_code", readings.TopicSide.public), DATA_CENTER_TOPIC_ID, None, choice.slug
+        )
+        actions = await conn.fetch(actions_sql(True), DATA_CENTER_TOPIC_ID, None, None)
+        if narrowed:
+            sql, params = build_v4_lean_sql(
+                DATA_CENTER_TOPIC_ID, scope.state_code, normalize_place_name(scope.city) if scope.city else None,
+                readings.TopicSide.public, choice.slug, scope.county_geoid,
+            )
+            town = next((dict(r) for r in await conn.fetch(sql, *params)), {})
+            where_sql, where_params = _lean_scope_where(scope)
+            ids = await conn.fetch(f"SELECT l.video_id FROM data_center_meeting_lean l WHERE {where_sql}", *where_params)
+            here = {r["video_id"] for r in ids}
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("data-centers: the shared meeting readings are unavailable ({}); older counts", e)
+        return
+
+    spoke = {r["state_code"]: dict(r) for r in rows}
+    stopped = [r["video_id"] for r in actions if r["action"] in _STOPPED]
+    for code in {*by_state, *(c for c, r in spoke.items() if r["against_meetings"])}:
+        by_state.setdefault(code, {})["public_against_meetings"] = spoke.get(code, {}).get("against_meetings", 0)
+
+    def fill(t: LeanTotals, against: int, for_: int, split: int, states: int, stops: int) -> None:
+        t.public_against_meetings, t.public_against_states = against, states
+        t.public_for_meetings, t.public_mixed_meetings = for_, split
+        t.public_spoke_meetings, t.stopped_meetings = against + for_ + split, stops
+
+    if national is not None:
+        n = {k: sum(r[f"{k}_meetings"] for r in spoke.values()) for k in ("against", "for", "split")}
+        fill(national, n["against"], n["for"], n["split"], sum(1 for r in spoke.values() if r["against_meetings"]), len(stopped))
+    if scoped is not None and narrowed:
+        fill(
+            scoped, town.get("public_against_meetings", 0), town.get("public_for_meetings", 0),
+            town.get("public_split_meetings", 0), town.get("public_against_states", 0),
+            sum(1 for v in stopped if v in here),
+        )
 
 
 def merge_lean_by_state(state_rows: list[Any], lean: dict[str, dict[str, int]]) -> list[PositionStateCount]:
@@ -2977,6 +3052,7 @@ async def data_center_positions(
                     scope_lean_totals = (
                         await _fetch_lean_totals(conn, scope_sql, scope_params) if scope_params else lean_totals
                     )
+                    await _share_public_reading(conn, applied, state_lean, lean_totals, scope_lean_totals)
                     try:
                         cap_total_rows = await conn.fetch(cap_totals_sql, *cap_params)
                         try:

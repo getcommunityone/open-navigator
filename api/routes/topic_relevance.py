@@ -5,17 +5,20 @@ A topic story's Decisions screen lists decisions whose text matched the topic's 
 on the topic: "firearms" in a training-range budget line or a store's sale permit is not gun control. This module splits
 the list with deterministic rules, no model call:
 
+0. ``headline``: wording that settles it when the decision's own headline says it (#5615): "Pickleball Membership
+   Structure Approved" is about pickleball, whatever the statement says about fees.
 1. ``off``: wording that marks the decision as something else (a budget move, a purchase, an award, a crime report, a
-   tool called a gun). Checked first: an ``off`` match is "Mentioned in passing" whatever else it says.
+   tool called a gun). Checked before ``on``: an ``off`` match is "Mentioned in passing" whatever else it says.
 2. ``on``: wording that names the policy the topic's question asks about (``llm.typesafe.topic_lean.TOPICS[slug]``:
    ``subject``, ``excludes``, ``advanced`` and ``blocked``; and ``utils/topicPositions.ts``). "On <topic>".
 3. ``needs_reading``: wording that can be either (a gun store's sale permit): on the topic only when the meeting's AI
-   reading (``topic_meeting_lean``) says the public took a side on the topic there. The body's action alone is not
+   reading (``api/topic_readings.py``) says the public took a side on the topic there. The body's action alone is not
    enough: approving a store's routine permit is "acting", but nobody debated a limit on firearms.
-4. Anything else is unsure: on the topic only when the meeting's reading says the body acted on the topic (advanced,
-   blocked, tabled or deferred). Otherwise, and for a topic with no rules here, "Mentioned in passing".
+4. Anything else is unsure: on the topic only when the body acted on the topic at the meeting (``api/topic_actions.py``:
+   advanced, blocked, tabled or deferred). Otherwise, and for a topic with no rules here, "Mentioned in passing".
 
-Patterns are matched case-insensitively on the decision's headline and statement together. The decision record and its
+Patterns are matched case-insensitively on the decision's headline and statement together. ``api/topic_actions.py`` reads
+the same ``off`` wording for water fluoridation votes, so a purchase is left out of both. The decision record and its
 reasons: web_docs/docs/guides/data-stories.md, "Decisions: on the topic or in passing".
 """
 
@@ -30,6 +33,7 @@ Relevance = Literal["on_topic", "in_passing"]
 
 @dataclass(frozen=True)
 class TopicRules:
+    headline: tuple[str, ...] = ()
     on: tuple[str, ...] = ()
     off: tuple[str, ...] = ()
     needs_reading: tuple[str, ...] = ()
@@ -106,14 +110,18 @@ TOPIC_RULES: dict[str, TopicRules] = {
         ),
     ),
     # Water fluoridation: adding fluoride to the public water supply (starting, keeping, restoring or ending it).
-    # Not: toothpaste or dental programs, other chemicals, a routine water quality report, feed equipment, removal services.
+    # Not: toothpaste or dental programs, other chemicals, a routine water quality report, purchases, equipment, grants,
+    # removal services.
     "water-fluoridation": TopicRules(
         off=(
             r"\bremoval services?\b",
             r"\bwarehouses?\b",
             r"\bwater quality report\b|\bconsumer confidence\b",
             r"\btoothpaste\b|\bvarnish\b|\bdental (?:program|clinic)s?\b",
-            r"\bfeed (?:system|equipment|pump)s?\b",
+            # #5615: buying the chemical, equipment and grants are not a decision on whether to fluoridate.
+            r"\bpurchas|\bprocur|\bbids?\b|\bfees?\b",
+            r"\bequipment\b|\bpumps?\b|\btanks?\b|\bfeed systems?\b",
+            r"\bgrants?\b|\bfunding\b|\baward",
         ),
         on=(r"\bfluoridat", r"\bfluoride\b[^.]{0,40}\b(?:water|supply)\b", r"\b(?:water|supply)\b[^.]{0,40}\bfluoride\b"),
     ),
@@ -127,8 +135,10 @@ TOPIC_RULES: dict[str, TopicRules] = {
         off=(r"\bred[- ]light\b", r"\bspeed cameras?\b", r"\bbody[- ](?:worn )?cameras?\b", r"\bflock of\b", r"\bcrime statistics\b"),
         on=(r"\blicen[cs]e plate (?:readers?|cameras?)\b", r"\balpr\b", r"\blpr\b", r"\bflock\b"),
     ),
-    # Pickleball courts: building, converting, lighting, noise, hours. Not: rates, memberships, sponsorships, tournaments.
+    # Pickleball courts: building, converting, lighting, noise, hours. Not: rates, memberships, sponsorships, tournaments,
+    # unless the decision's headline names pickleball (#5615).
     "pickleball": TopicRules(
+        headline=(r"\bpickle\s?ball\b",),
         off=(r"\brates?\b", r"\bfees?\b", r"\bmembership\b", r"\bsponsorship\b", r"\btournament\b", r"\bsubcontractor\b", r"\bsplost\b"),
         on=(r"\bpickle\s?ball\b",),
     ),
@@ -165,7 +175,7 @@ def classify_decision(
 ) -> tuple[Relevance, str]:
     """("on_topic" | "in_passing", basis) for one decision.
 
-    ``public_stance`` and ``vote`` are the meeting's AI reading for the topic (topic_meeting_lean): the public's side
+    ``public_stance`` and ``vote`` are the meeting's, as every screen counts them (``meeting_labels_sql``): the public's side
     ('against' / 'for' / 'split' / 'silent' / None) and what the body did ('advanced' / 'blocked' / 'tabled_or_deferred'
     / None). The basis says which rule decided, for the API and the docs; it is never shown as a quote."""
     text = " ".join(x for x in (headline, statement) if x)
@@ -173,6 +183,9 @@ def classify_decision(
     acted = vote in ACTED
     took_side = public_stance in ("against", "for", "split")
     if rules:
+        hit = rules.match("headline", headline or "")
+        if hit:
+            return "on_topic", f"the headline names the policy: {hit.lower()}"
         hit = rules.match("off", text)
         if hit:
             return "in_passing", f"off-topic wording: {hit.lower()}"

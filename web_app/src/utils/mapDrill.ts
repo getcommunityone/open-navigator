@@ -3,6 +3,7 @@
  * whatever place the story speaks for. Clicking the map changes only this; the story is a separate link.
  */
 
+import { USPS_TO_FIPS2, applyDrillParams, parseDrillParams } from '../lib/censusDrillUrl'
 import { STATE_FIPS_TO_CODE } from './stateFips'
 
 export const MAP_STATE_PARAM = 'map_state'
@@ -37,4 +38,20 @@ export function withMapCounty(sp: URLSearchParams, geoid: string | null): URLSea
   if (geoid) next.set(MAP_COUNTY_PARAM, geoid)
   else next.delete(MAP_COUNTY_PARAM)
   return next
+}
+
+/**
+ * The two kinds of map keep the open state under two names (#5597): `state` on the community map, `map_state` on the local
+ * government map, each with its `county`. Going from one to the other carries both, so the reader stays where they were.
+ */
+export function communityToGovernment(sp: URLSearchParams): URLSearchParams {
+  const { stateFips, countyGeoid } = parseDrillParams(sp)
+  const next = applyDrillParams(sp, { stateFips: null, countyGeoid: null, level: null })
+  return withMapCounty(withMapState(next, stateFips ? (STATE_FIPS_TO_CODE[stateFips] ?? null) : null), countyGeoid)
+}
+
+export function governmentToCommunity(sp: URLSearchParams): URLSearchParams {
+  const code = mapDrillState(sp)
+  const countyGeoid = mapCounty(sp, code)
+  return applyDrillParams(withMapState(sp, null), { stateFips: code ? (USPS_TO_FIPS2[code] ?? null) : null, countyGeoid, level: null })
 }

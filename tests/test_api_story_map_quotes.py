@@ -115,7 +115,8 @@ def test_topic_states_quote_carries_the_public_stance(monkeypatch) -> None:
     pick = next(s for s in conn.calls if "DISTINCT ON (l.state_code)" in s)
     # Real meetings only, stance meetings first.
     assert "k.is_public_meeting IS NOT FALSE" in pick
-    assert "'mostly_opposed', 'mostly_supportive', 'mixed'" in pick
+    # A topic the newer reading hasn't read: its side is the older reading's, as on its map (#5615).
+    assert "WHEN st.stance IN ('against', 'for', 'split') THEN 0" in pick and "FROM topic_meeting_lean t" in pick
 
 
 def test_topic_states_falls_back_to_newest_without_meeting_kind(monkeypatch) -> None:
@@ -237,6 +238,8 @@ CREATE TEMP TABLE topic_transcript_link (
     jurisdiction_name text, video_url text, evidence_passage text, n_keyword_hits int);
 CREATE TEMP TABLE topic_meeting_lean (
     video_id text, topic_id int, public_lean text, public_lean_p numeric, public_against boolean, public_for boolean);
+CREATE TEMP TABLE meeting_source_map (source_id text, meeting_key text);
+CREATE TEMP TABLE proposition_meeting_reading (topic_id int, proposition_slug text);
 CREATE TEMP TABLE meeting_video_kind (video_id text, meeting_kind text, is_public_meeting boolean);
 CREATE TEMP TABLE data_center_meeting_mention (
     data_center_meeting_mention_id text, video_id text, video_url text, meeting_title text, meeting_date date,

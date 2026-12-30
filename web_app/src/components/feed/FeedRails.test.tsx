@@ -10,7 +10,8 @@ vi.mock('../FollowTargetButton', () => ({
   ),
 }))
 vi.mock('../MoneyGameModal', () => ({ default: () => null }))
-vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+const saved: { location: { state: string; city: string } | null } = vi.hoisted(() => ({ location: null }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => saved }))
 
 import type { FollowItem } from '../../lib/follows'
 import { SAVED_PATH } from '../../lib/savedDecisions'
@@ -86,6 +87,12 @@ describe('the shortcuts beside the feed (#5566)', () => {
       ['Officials and their votes', '/jurisdiction/testville_0100001/government'],
       ['Saved decisions', SAVED_PATH],
     ])
+  })
+
+  it('opens the map on the state of the saved town (#5597)', () => {
+    saved.location = { state: 'AL', city: 'Testville' }
+    expect(links(draw(<Shortcuts townId="testville_0100001" />))).toContainEqual(['Maps', `${DATA_EXPLORER_ENTRY}?state=AL`])
+    saved.location = null
   })
 
   it('opens the search for a person when no town is known', () => {
