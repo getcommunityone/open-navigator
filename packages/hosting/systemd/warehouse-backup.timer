@@ -1,0 +1,11 @@
+# 10:00 p.m. Central, the quiet hours before the nightly jobs (owner, 2026-12-30, #5464).
+[Unit]
+Description=Back up the warehouse a little each night until the week's copy is whole (#5464)
+
+[Timer]
+OnCalendar=*-*-* 22:00:00 America/Chicago
+# A missed night is not made up in the day: the next night carries on.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

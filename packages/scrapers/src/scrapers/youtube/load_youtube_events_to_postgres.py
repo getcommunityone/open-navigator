@@ -330,6 +330,8 @@ class YouTubeEventsLoader:
         self.cookies_file = cookies_file
         self.proxy_url = proxy_url  # Proxy URL to bypass IP blocks
         self._last_ytdlp_transcript_error: Optional[str] = None
+        # Why the last caption API fetch returned nothing; None after a clean one (#5677).
+        self.last_caption_error: BaseException | None = None
         self.transcript_workers = max(1, int(transcript_workers or 1))
         self.max_transcripts_per_channel = (
             max(0, int(max_transcripts_per_channel))
@@ -2272,6 +2274,7 @@ class YouTubeEventsLoader:
         Raises ``VpnRequiredError`` (never swallowed into a "no transcript" result)
         when the VPN tunnel is down (#488).
         """
+        self.last_caption_error = None
         if not video_id:
             return None
         require_vpn()
@@ -2310,7 +2313,8 @@ class YouTubeEventsLoader:
             )
         except VpnRequiredError:
             raise
-        except TranscriptsDisabled:
+        except TranscriptsDisabled as exc:
+            self.last_caption_error = exc
             if self.use_ytdlp_fallback:
                 logger.debug(
                     "    Caption API reports disabled for {} — trying yt-dlp",
@@ -2324,7 +2328,8 @@ class YouTubeEventsLoader:
                 self._youtube_video_log_label(video_id),
             )
             return None
-        except VideoUnavailable:
+        except VideoUnavailable as exc:
+            self.last_caption_error = exc
             logger.warning(
                 "    Video unavailable (private/deleted) for {}",
                 self._youtube_video_log_label(video_id),
@@ -2336,6 +2341,7 @@ class YouTubeEventsLoader:
                 reason="IP blocked on youtube-transcript-api (caption endpoint)",
             )
         except (NoTranscriptFound, Exception) as e:
+            self.last_caption_error = e
             if type(e).__name__ in ("RequestBlocked", "IpBlocked"):
                 try:
                     return self._transcript_ytdlp_fallback(

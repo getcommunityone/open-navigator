@@ -1,0 +1,17 @@
+# Copies the local warehouse's source data to the private Google Drive folder, a little each night (#5464).
+# It only reads the database and deletes nothing on Drive. Restore steps: web_docs/docs/deployment/backups.md.
+# Install with: python -m core_lib.systemd_units install warehouse-backup
+[Unit]
+Description=Back up the warehouse's source data to Google Drive in the quiet hours (#5464)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator-jobs
+EnvironmentFile=%h/projects/open-navigator/.env
+EnvironmentFile=-%h/.config/open-navigator/job-watch.env
+UMask=0077
+# It ends by itself at 1:50 a.m., so it never holds a jobs checkout or the dbt lock when the nightly jobs start at 2:05.
+ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.backup.full_pieces --until 01:50 --alert
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=4h
