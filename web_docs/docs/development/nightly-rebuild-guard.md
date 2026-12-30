@@ -244,7 +244,7 @@ those transcripts yet. Same pattern on dozens of other Alabama places. Details:
    The next step builds those tables and runs the tests.
 4. `dbt build --select` the named list in `NIGHTLY_MODELS`, with `--vars '{keyword_scan_batch: 10000}'`: the three
    released models, the edition's meeting list (`student_event_video`,
-   `int_recorded_meeting`, `meeting_source_map`), the counts the maps and shares read (`topic_meeting`,
+   `int_event_youtube__jurisdiction_resolved` (#5735), `int_recorded_meeting`, `meeting_source_map`), the counts the maps and shares read (`topic_meeting`,
    `meeting_video_jurisdiction` (#5155), `topic_meeting_year`, `recorded_meeting_year`, `recorded_meeting_county`,
    `topic_outcome_count`; #5103), the weekly edition models and `str_alliance` (#5127). `weekly_edition` appends only a finished week, so Monday's run adds last
    week with its topics. The on-run-end hook republishes the local `public` views. Two tests are

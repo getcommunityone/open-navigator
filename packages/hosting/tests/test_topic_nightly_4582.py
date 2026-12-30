@@ -68,6 +68,14 @@ def test_named_list_no_plus_and_in_build_order():
         < order("weekly_edition")
     )
     assert (
+        order("int_event_youtube__jurisdiction_resolved")
+        < order("int_recorded_meeting")
+    )
+    assert (
+        order("int_event_youtube__jurisdiction_resolved")
+        < order("meeting_video_jurisdiction")
+    )
+    assert (
         order("meeting_video_jurisdiction")
         < order("int_civic__decision_place")
         < order("int_weekly_edition__meeting")
