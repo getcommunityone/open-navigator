@@ -1843,7 +1843,7 @@ def discover_one_state(
         )
     )
     if not missing:
-        logger.success("No missing jurisdiction mappings for {}", state_code)
+        logger.success("{}: no place left to check in this pass", state_code)
         return 0
 
     # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
