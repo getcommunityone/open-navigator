@@ -30,7 +30,9 @@ again. Two small ones are left.
 
 ## Strengths
 
-- The rule was judged blind before it was built on: a fresh sample of 120 clips, two judges, 110 and 108 about their topic.
+- The rule was judged blind, and tightened when it failed. Of 120 clips from the finished tables the stricter judge found 103 about
+  their topic (85.8%), under the mark of 9 in 10 from both. The rule now asks for five mentions, or four in at least three
+  different phrases. On 160 fresh clips, drawn after the rule was set, the judges found 158 and 154 (98.8% and 96.2%).
 - Every safety rule has a recording in the unit test that only that rule keeps out.
 
 ## Findings
@@ -57,6 +59,9 @@ All fixed:
    step. `int_recording_last_caption`, `decision_clip` and `decision_clip_topic` are in the step now.
 4. `GET /api/reels?topic=` with no `kinds` answers with a few more decision clips than before. This is meant, and noted on the issue:
    a decision clip now also has the topic said most in its minute.
+
+5. Added after the last judging: an age under 18 ("a 15-year-old") had no rule of its own. It leaves out 9 clips, two of which named a
+   child who was killed. `reel_young_age_pattern`, with an example in the unit test.
 
 ### 🔵 Nits / suggestions (Minor)
 
