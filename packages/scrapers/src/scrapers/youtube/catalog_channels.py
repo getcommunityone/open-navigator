@@ -29,6 +29,7 @@ from typing import Any
 from loguru import logger
 
 CLASSIFICATION = "bronze.bronze_youtube_channel_classification"
+CATALOG = "bronze.bronze_events_channels"
 STORED = "bronze.bronze_event_youtube"
 VERIFIED = "intermediate.int_events_channels"
 REGISTRY = "intermediate.int_events_channels_registry"
@@ -200,6 +201,84 @@ def registry_channel_rows(
         params.append(jurisdiction_id.strip())
     query += " GROUP BY r.jurisdiction_id ORDER BY r.jurisdiction_id"
     cur.execute(query, params)
+    return [dict(r) for r in cur.fetchall()]
+
+
+def catalog_only_channel_rows(cur, states_filter: Sequence[str] | None = None) -> list[dict[str, Any]]:
+    """Places and their cataloged channels that the other two sources can't see.
+
+    Discover catalogs a channel when it finds it, but a channel with no recent upload that day stores no video, and
+    ``stored_channel_rows`` leaves out special districts, which int_jurisdictions doesn't hold. Only channels tied to
+    exactly one place count, and a name that was only guessed (``pattern_match``) doesn't. A channel whose stored
+    videos name another place is left out, so its place never changes here.
+    """
+    if not relation_exists(cur, CATALOG):
+        return []
+    has_places = relation_exists(cur, "intermediate.int_jurisdictions")
+    # LEFT: special districts aren't in int_jurisdictions, so theirs is the name saved with the channel.
+    known = "LEFT JOIN intermediate.int_jurisdictions j ON j.jurisdiction_id = o.jid" if has_places else ""
+    name = "COALESCE(j.name, o.name, o.jid)" if has_places else "COALESCE(o.name, o.jid)"
+    # The catalog often leaves the type out; a special district's id says it, or it would be read as a city.
+    kind = "COALESCE(o.kind, CASE WHEN STARTS_WITH(o.jid, 'special_district_') THEN 'special_district' END)"
+    if has_places:
+        kind = f"COALESCE(j.jurisdiction_type::text, {kind})"
+    no_other_place = (
+        f"""AND NOT EXISTS (SELECT 1 FROM {STORED} y WHERE y.channel_id = c.channel_id
+                            AND y.jurisdiction_id IS DISTINCT FROM BTRIM(p.place ->> 'jurisdiction_id'))"""
+        if relation_exists(cur, STORED)
+        else ""
+    )
+    not_gated = (
+        f"""AND NOT EXISTS (SELECT 1 FROM {CLASSIFICATION} k WHERE k.channel_id = c.channel_id
+                            AND (k.is_junk IS TRUE OR k.is_government IS FALSE))"""
+        if relation_exists(cur, CLASSIFICATION)
+        else ""
+    )
+    state_clause = " WHERE UPPER(o.state_code) = ANY(%s)" if states_filter else ""
+    query = f"""
+        WITH tied AS (
+            SELECT BTRIM(c.channel_id) AS channel_id, c.channel_url, c.channel_title,
+                BTRIM(p.place ->> 'jurisdiction_id') AS jid, p.place ->> 'jurisdiction_name' AS name,
+                p.place ->> 'state_code' AS state_code, p.place ->> 'state' AS state,
+                p.place ->> 'jurisdiction_type' AS kind
+            FROM {CATALOG} c
+            CROSS JOIN LATERAL jsonb_array_elements(
+                CASE WHEN jsonb_typeof(c.jurisdictions) = 'array' THEN c.jurisdictions ELSE '[]'::jsonb END
+            ) AS p(place)
+            WHERE c.channel_id IS NOT NULL AND BTRIM(c.channel_id) <> ''
+              AND c.flagged_as_junk IS NOT TRUE
+              AND COALESCE(c.discovery_method, '') <> 'pattern_match'
+              AND BTRIM(COALESCE(p.place ->> 'jurisdiction_id', '')) <> ''
+              {no_other_place}
+              {not_gated}
+        ),
+        one_place AS (
+            SELECT channel_id, MAX(channel_url) AS channel_url, MAX(channel_title) AS channel_title, MAX(jid) AS jid,
+                MAX(name) AS name, MAX(state_code) AS state_code, MAX(state) AS state, MAX(kind) AS kind
+            FROM tied
+            GROUP BY channel_id
+            HAVING COUNT(DISTINCT jid) = 1
+        )
+        SELECT
+            o.jid AS jurisdiction_id,
+            MAX({name}) AS jurisdiction_name,
+            MAX(o.state_code) AS state_code,
+            MAX(o.state) AS state,
+            MAX({kind}) AS jurisdiction_type,
+            jsonb_agg(DISTINCT jsonb_build_object(
+                'channel_id', o.channel_id,
+                'channel_url', o.channel_url,
+                'channel_title', {name},
+                'channel_type', 'catalog'
+            )) AS youtube_channels,
+            COUNT(DISTINCT o.channel_id) AS youtube_channel_count
+        FROM one_place o
+        {known}
+        {state_clause}
+        GROUP BY o.jid
+        ORDER BY o.jid
+    """
+    cur.execute(query, [[s.upper() for s in states_filter]] if states_filter else [])
     return [dict(r) for r in cur.fetchall()]
 
 

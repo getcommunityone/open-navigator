@@ -98,6 +98,21 @@ class SiteRead:
     seconds: float = 0.0
 
 
+# Website hosts that hold many unrelated sites. Searching YouTube for one finds its own channels, never the place's.
+SHARED_HOSTS = (
+    "airnav.com", "aol.com", "dandb.com", "docs.google.com", "drive.google.com", "facebook.com", "fb.com",
+    "geocities.com", "instagram.com", "librarytechnology.org", "linkedin.com", "manta.com", "sites.google.com",
+    "start.cortera.com", "swcd.mo.gov", "twitter.com", "usda.gov", "x.com", "yahoo.com", "yelp.com", "youseemore.com",
+    "youtube.com",
+)
+
+
+def is_shared_host(host: str) -> bool:
+    """True when ``host`` holds many unrelated sites, so a search for it can't find one place's channel (#5664)."""
+    name = (host or "").strip().lower().split(":")[0].removeprefix("www.")
+    return any(name == shared or name.endswith("." + shared) for shared in SHARED_HOSTS)
+
+
 def _is_search_per_day_limit(data: Any) -> bool:
     """True for the answer that means today's ``search.list`` allowance is spent ("Search Queries per day")."""
     if not isinstance(data, dict) or not isinstance(data.get("error"), dict):
@@ -533,7 +548,7 @@ class YouTubeChannelDiscovery:
         started = time.monotonic()
         run_api = bool(self.api_key and self.key_pool.has_keys) and not found_own and not skip_search
         domain_host = re.sub(r"^www\.", "", (urlparse(homepage_url).netloc or "").lower()) if homepage_url else ""
-        use_domain_search = run_api and bool(domain_host and "." in domain_host)
+        use_domain_search = run_api and "." in domain_host and not is_shared_host(domain_host)
         run_vidnav = not found_own and not skip_search and self._vidnav_can_search()
 
         async def google_search() -> list[dict]:

@@ -22,7 +22,7 @@ day: see [YouTube quota and survey links](youtube-discover-quota-and-survey-link
 
 On 2026-12-21 the Find channels bar had sat near 6% for a week (5,223 of 92,144 places). A place counted as searched
 only when its YouTube API search finished, and four keys allow about 400 searches a day: 84,402 places at that pace is
-about 210 days. The owner narrowed the launch goal:
+about 210 days. (Since 2026-12-30 the limit is 2,100 a day.) The owner narrowed the launch goal:
 
 - **The Filter "Cities 100,000+" (`cohort=large_cities`) is the default on `/admin/batch-jobs`.** It holds the
   governing cities of 100,000 people or more (Tuscaloosa, 105,797, is about the smallest): 295 cities with a council,
@@ -89,9 +89,14 @@ from the page now uses `--order largest-first`:
   and "data centers" Filters set their own places, so they have no floor or tail pass. Run the command with no floor to
   search everything.
 
+**One search per place, one set of keys per run** (#5664). A place with its own website is searched by its host. A place
+whose website is on a shared host (`facebook.com`, `sites.google.com`, `swcd.mo.gov`; the list is `SHARED_HOSTS`) is
+searched by its name. The run remembers when a key is out of searches for the day and doesn't ask YouTube again with it.
+
 **The ETA** uses the places checked in the last 24 hours under any Filter. It used to count only the Filter's own, so it
-grew as the list emptied: 4 cities left read as 16 hours. It counts on no more than the 200 YouTube searches a day our
-two keys allow, because VidNavigator's monthly credits can add thousands in one day and then run out. With fewer than 20 checked in a day there is no ETA, and with
+grew as the list emptied: 4 cities left read as 16 hours. It counts on no more than the 2,100 YouTube searches a day our
+approved project allows until 2027-06-30 ([what was granted](../data-sources/youtube-api-audit.md#granted-2026-12-30)),
+because VidNavigator's monthly credits can add thousands in one day and then run out. With fewer than 20 checked in a day there is no ETA, and with
 today's searches used up it is never sooner than midnight Pacific.
 
 **"With a channel but no recent meetings"** is its own count. Discover skips a place with a channel on file, so Austin,

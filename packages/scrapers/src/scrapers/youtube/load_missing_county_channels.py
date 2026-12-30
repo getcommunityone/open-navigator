@@ -86,6 +86,7 @@ from scrapers.youtube.vpn_guard import (
     exit_if_vpn_off,
     wait_until_vpn_up,
 )
+from scrapers.youtube.youtube_api_keys import YouTubeKeyPool
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
 
 _T = TypeVar("_T")
@@ -975,6 +976,7 @@ async def discover_channels(
     site_reads: SharedSiteReads[Any] | None = None,
     on_meeting_links: Callable[[dict[str, Any], list[tuple[str, str]]], Any] | None = None,
     has_platform_meetings: Callable[[str], bool] | None = None,
+    key_pool: YouTubeKeyPool | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -983,6 +985,9 @@ async def discover_channels(
     left out.
 
     ``site_reads`` (#5176) is a website pool the caller keeps open across states; without it this call opens its own.
+
+    ``key_pool`` (#5664) is the run's one set of API keys. A pool remembers which keys are out of searches, so with a new
+    one for each state every state asked YouTube again and was refused again.
 
     With ``page_prover`` (#5162), a right-name channel the gate refused only for want of a state is judged from its own
     page. When YouTube stops answering those reads, the place stays in the queue.
@@ -1082,6 +1087,8 @@ async def discover_channels(
         timer.add("load", found_batch.load_seconds - before)
 
     async with YouTubeChannelDiscovery() as discovery:
+        if key_pool is not None:
+            discovery.key_pool = key_pool
         if issues is not None and not discovery.key_pool.has_keys:
             issues.note_missing_api_key()
 
@@ -1807,6 +1814,7 @@ def discover_one_state(
     site_reads: SharedSiteReads[Any] | None = None,
     phase: WebsitePhase | None = None,
     platform_links_out: list[dict[str, Any]] | None = None,
+    key_pool: YouTubeKeyPool | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
@@ -1843,7 +1851,7 @@ def discover_one_state(
         )
     )
     if not missing:
-        logger.success("No missing jurisdiction mappings for {}", state_code)
+        logger.success("{}: no place left to check in this pass", state_code)
         return 0
 
     # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
@@ -1983,6 +1991,7 @@ def discover_one_state(
                 **({"sites_only": True} if sites_only else {}),
                 **({"page_prover": page_prover} if page_prover is not None else {}),
                 **({"site_reads": site_reads} if site_reads is not None else {}),
+                **({"key_pool": key_pool} if key_pool is not None else {}),
             )
         )
     finally:
@@ -2246,6 +2255,7 @@ def main() -> int:
     action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     issues.enable_autosave(action_dir, action_stamp)
     timer = DiscoverTimer()
+    key_pool = YouTubeKeyPool.from_env()
     install_stop_handler()
 
     def rows_for(step: DiscoverPass) -> list[dict[str, Any]]:
@@ -2299,6 +2309,7 @@ def main() -> int:
             **({"site_reads": site_reads} if site_reads is not None else {}),
             **({"phase": phase} if phase is not None else {}),
             platform_links_out=band_platform_links if step.sites_only else None,
+            key_pool=key_pool,
         )
 
     try:

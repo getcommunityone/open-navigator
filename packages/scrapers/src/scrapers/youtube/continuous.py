@@ -60,6 +60,8 @@ DEFAULT_CAPTION_DELAY_SECONDS = 25.0
 DEFAULT_BACKOFF_SECONDS = 300.0
 DEFAULT_HISTORY_API_BUDGET = 5000
 DEFAULT_CAPTION_RATE_PER_HOUR = 100.0
+# The first check of a channel with no stored video keeps this many days of uploads, as Discover's ``--days 45`` does.
+FIRST_CHECK_DAYS = 45
 LOCK_EXIT_CODE = 75  # EX_TEMPFAIL
 
 CREATE_CRAWL_STATE_SCHEMA_SQL = "CREATE SCHEMA IF NOT EXISTS bronze;"
@@ -1246,9 +1248,11 @@ class PostgresYouTubeAdapter:
                     cur, states_filter=state_filter, excluded=sorted(excluded)
                 ),
             ]
+            catalog_only = catalog_channels.catalog_only_channel_rows(cur, states_filter=state_filter)
         finally:
             cur.close()
-        merged = catalog_channels.merge_channel_rows(*sources)
+        # Last and unmerged, so these only add channels and never change which place a known one belongs to (#5659).
+        merged = [*catalog_channels.merge_channel_rows(*sources), *catalog_channels.merge_channel_rows(catalog_only)]
         by_channel: dict[str, ChannelRef] = {}
         for place in merged:
             for ch in place.get("youtube_channels") or []:
@@ -1281,6 +1285,9 @@ class PostgresYouTubeAdapter:
             else channel.channel_id
         )
         known = self._known_video_ids(channel.channel_id)
+        # A channel with nothing stored is new here: keep its recent uploads, leave the rest to the history step (#5659).
+        recent_from = None if known else datetime.now(UTC) - timedelta(days=FIRST_CHECK_DAYS)
+        left_older = False
         data, units = self._api_get(
             "playlistItems",
             {
@@ -1303,6 +1310,9 @@ class PostgresYouTubeAdapter:
             if vid in known:
                 hit_known = True
                 break
+            if recent_from is not None and (pub_dt is None or pub_dt < recent_from):
+                left_older = True
+                continue
             new_items.append(
                 {
                     "video_id": vid,
@@ -1312,14 +1322,15 @@ class PostgresYouTubeAdapter:
                 }
             )
         new_candidates, enrich_units = self._enrich_and_upsert(channel, new_items)
-        next_token = None if hit_known else data.get("nextPageToken")
+        # With older uploads left on this page there is no token to keep: the history step starts from this page.
+        next_token = None if hit_known or left_older else data.get("nextPageToken")
         return NewCheckResult(
             new_videos=new_candidates,
             newest_listed_at=max(seen_dts) if seen_dts else None,
             oldest_listed_at=min(seen_dts) if seen_dts else None,
             api_units_used=units + enrich_units,
             initial_history_page_token=next_token,
-            history_exhausted=(not hit_known and not data.get("nextPageToken")),
+            history_exhausted=(not hit_known and not left_older and not data.get("nextPageToken")),
         )
 
     def record_new_check(
