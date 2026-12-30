@@ -20,7 +20,13 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from core_lib.privacy.home_area import Home, address_in_words, load_homes, names_cut, without_names
+from core_lib.privacy.home_area import (
+    Home,
+    address_in_words,
+    load_homes,
+    names_cut,
+    without_names,
+)
 from core_lib.privacy.names import ADDRESS_MASK
 from loguru import logger
 from starlette.datastructures import MutableHeaders

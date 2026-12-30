@@ -5,7 +5,13 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from core_lib.privacy.home_area import HOMES_SQL, Home, address_in_words, load_homes, without_names
+from core_lib.privacy.home_area import (
+    HOMES_SQL,
+    Home,
+    address_in_words,
+    load_homes,
+    without_names,
+)
 from core_lib.privacy.names import ADDRESS_MASK, default_redactor
 
 M = ADDRESS_MASK
