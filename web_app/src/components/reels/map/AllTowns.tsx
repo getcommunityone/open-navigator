@@ -109,7 +109,7 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row 
     return (
       <>
         <h3 className={title}>Whose officials?</h3>
-        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with clips.</p>
+        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with a decision.</p>
         <TownList towns={data.towns.filter((t) => t.latest_meeting_id != null)} onTown={onTown} />
       </>
     )
@@ -125,7 +125,7 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row 
     const drawn = every || (open && !first.includes(open)) ? themes : first
     return (
       <>
-        <ThemeBubbles themes={drawn} total={data.total} picked={open?.theme ?? null} onPick={pick} />
+        <ThemeBubbles themes={drawn} total={data.themes.reduce((sum, t) => sum + t.moments, 0)} picked={open?.theme ?? null} onPick={pick} />
         {drawn.length < themes.length && (
           <button type="button" onClick={() => setEvery(true)} className={more}>
             Show all {themes.length} topics

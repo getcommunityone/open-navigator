@@ -25,7 +25,8 @@
       - we can't tell: the recording has no meeting_body_type row, or no government;
       - the government is a school district, or a school word is in the government's, body's or recording's name;
       - the recording's title, or anything said in the clip, has a youth word (decision_clip_youth_pattern), a speaker's own
-        status (first_person_status_regex), a home address being given (reel_home_words_pattern, reel_name_and_address_pattern),
+        status or a relative's (first_person_status_regex, reel_own_story_pattern), a home address being given
+        (reel_home_words_pattern, reel_name_and_address_pattern, reel_spoken_address_pattern),
         or strong or explicit language (reel_unsafe_speech_pattern);
       - it is a second upload of a meeting we have (int_meeting_copy__youtube), or the same place said the same phrases of the
         topic as often within three days, in another recording: the same minute twice. The first video id stays.
@@ -57,6 +58,8 @@ with allowed as (
       and m.minute_text !~* {{ first_person_status_regex() }}
       and m.minute_text !~* {{ reel_home_words_pattern() }}
       and m.minute_text !~ {{ reel_name_and_address_pattern() }}
+      and m.minute_text !~* {{ reel_spoken_address_pattern() }}
+      and m.minute_text !~* {{ reel_own_story_pattern() }}
       and concat_ws(' ', l.event_title, m.minute_text) !~* {{ reel_unsafe_speech_pattern() }}
       and not exists (select 1 from {{ ref('int_school_board_recording') }} as v where v.video_id = m.video_id)
       and not exists (select 1 from {{ ref('student_event_video') }} as v where v.video_id = m.video_id)
@@ -79,14 +82,16 @@ candidate as (
     )
 ),
 
--- a decision clip that shares at least half the minute already plays this moment
+-- a decision clip that shares at least half of the shorter of the two already plays this moment
 with_decision as (
     select c.*, d.event_decision_id
     from candidate as c
     left join lateral (
         select k.event_decision_id
         from {{ ref('decision_clip') }} as k
-        where k.video_id = c.video_id and abs(k.clip_start_seconds - c.start_seconds) < 30
+        where k.video_id = c.video_id
+          and 2 * (least(k.clip_end_seconds, c.end_seconds) - greatest(k.clip_start_seconds, c.start_seconds))
+              >= least(k.clip_end_seconds - k.clip_start_seconds, c.end_seconds - c.start_seconds)
         order by abs(k.clip_start_seconds - c.start_seconds), k.event_decision_id
         limit 1
     ) as d on true
