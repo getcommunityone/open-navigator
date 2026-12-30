@@ -68,6 +68,13 @@ export function addressPlace(params: URLSearchParams): FeedPlace | null {
 }
 
 /**
+ * The state Home's quotes and its count of speakers are held to (#5633): the one in the address, else the reader's own. On
+ * National, and with no town known, the whole country.
+ */
+export const homeState = (params: URLSearchParams, townState: string | null | undefined): string | null =>
+  isNational(params) ? null : (addressPlace(params)?.stateCode ?? townState ?? null)
+
+/**
  * Which Home the reader gets (#5566). `short`: no town known and nothing asked for, so the picture card, what people are
  * talking about, the quotes and the tiles, and no feed. `feed`: a town is known, or the address asks for National, a place or
  * a filter. `wait`: a signed-in reader whose towns are still being read, so neither is drawn and then swapped.

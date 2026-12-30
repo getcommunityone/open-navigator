@@ -5,11 +5,13 @@ import { fetchHomeQuotes, fetchTopicQuotes } from './meetingQuotes'
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: { items: [], reason: 'no quotes yet' } })) } }))
 
 describe('fetchHomeQuotes (#5492)', () => {
-  it('asks GET /meeting-quotes/home, with nothing of the reader’s in it, and gives the answer back', async () => {
+  it('asks GET /meeting-quotes/home, with nothing of the reader’s in it but a state, and gives the answer back', async () => {
     const answer = await fetchHomeQuotes()
     expect(api.get).toHaveBeenCalledTimes(1)
-    expect(api.get).toHaveBeenCalledWith('/meeting-quotes/home')
+    expect(api.get).toHaveBeenCalledWith('/meeting-quotes/home', undefined)
     expect(answer).toEqual({ items: [], reason: 'no quotes yet' })
+    await fetchHomeQuotes('AL')
+    expect(api.get).toHaveBeenLastCalledWith('/meeting-quotes/home', { params: { state: 'AL' } })
   })
 })
 

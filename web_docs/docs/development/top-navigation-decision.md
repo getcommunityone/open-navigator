@@ -187,7 +187,13 @@ and how votes went. So nothing was rebuilt; the tab now points at it
 
 - **Changed 29 December 2026 ([#5597](https://github.com/getcommunityone/open-navigator/issues/5597)):** with a saved
   town, Maps opens the same page on that town's state (`?state=AL`), from `mapsEntryHref` in
-  `web_app/src/utils/dataExplorerPaths.ts`. The lines below hold for a reader with no saved town.
+  `web_app/src/utils/dataExplorerPaths.ts`.
+- **Changed 30 December 2026 ([#5633](https://github.com/getcommunityone/open-navigator/issues/5633)):** Maps opens on
+  **Local issues**, not on household income: feedback on the prototypes asked for local decisions first, and the ChatGPT
+  prototype opens its map the same way. The address is `?meeting=data-centers&map_state=AL` for a saved town, and
+  `?meeting=data-centers` with none. Data centers is the first topic of the list, the one the **Local issues** button
+  already opened. **Community data** is one press away, on the same state. The header, the phone bar, the account menu, the
+  shortcuts and Home's tile all use `mapsEntryHref`. The next two lines say what came before.
 - **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.
@@ -429,6 +435,8 @@ What was decided, and why:
 - **No officials' quotes yet.** An official's quote goes through a looser filter: it keeps officials' names and a
   resident's shortened name ("First L."), and no served column says which official quotes hold none. An independent
   review of this change caught that. Until dbt serves such a column, Home quotes public speakers only.
+- **The reader's state first (30 December 2026, #5633).** With a town known, the row holds that state's own speakers, and
+  says so. See [Home, decisions first](./home-decisions-first.md#local-first-30-december-2026-5633).
 - **Balanced by rule, not by hand.** For each question, the newest quote from a speaker for and the newest from a
   speaker against make a pair. A question with one side on record is not shown. Each topic gives its newest pair, and
   the three newest topics are shown. Inside a pair the newer quote comes first, so neither side leads by rule. If a
@@ -453,7 +461,7 @@ What was decided, and why:
   Captions can mishear, so check the recording."
 - With no quotes or a failed load, nothing is drawn. While the answer loads, the row's room is held.
 
-Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home`, `HOME_SQL`, `servable`, `balanced`),
+Code: `api/routes/meeting_quotes.py` (`GET /api/meeting-quotes/home?state=`, `HOME_SQL`, `servable`, `balanced`),
 `web_app/src/components/home/HomeQuotes.tsx` (`HomeQuotesView`, `quotesQuery`). Tests:
 `tests/test_api_meeting_quotes_5492.py`, `web_app/src/components/home/HomeQuotes.test.tsx`,
 `web_app/src/api/meetingQuotes.test.ts`.

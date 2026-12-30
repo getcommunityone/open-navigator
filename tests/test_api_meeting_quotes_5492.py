@@ -26,6 +26,7 @@ from api.content_safety import (
 from api.main import app
 
 PATH = "/api/meeting-quotes/home"
+EMPTY = {"items": [], "reason": "no quotes yet", "state_code": None}
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +122,7 @@ class FakePool:
         yield self.conn
 
 
-def _get(monkeypatch, conn):
+def _get(monkeypatch, conn, query=""):
     async def pool():
         return FakePool(conn)
 
@@ -130,7 +131,7 @@ def _get(monkeypatch, conn):
     async def go():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
-            return await c.get(PATH)
+            return await c.get(PATH + query)
 
     return asyncio.run(go())
 
@@ -164,12 +165,50 @@ def test_quotes_come_back_in_the_query_order_with_the_date_as_text(monkeypatch) 
     }
     assert body["items"][2]["side_label"] == "Against restrictions"
     # One read, no reader's value in it.
-    assert conn.calls == [(mq.HOME_SQL, ())]
+    assert conn.calls == [(mq.HOME_SQL, (None,))]
+
+
+class ByState(FakeConn):
+    """Answers each read by the state it asks for; a state it doesn't list has no pair."""
+
+    def __init__(self, by_state: dict) -> None:
+        super().__init__([])
+        self.by_state = by_state
+
+    async def fetch(self, sql, *a):
+        self.calls.append((sql, a))
+        return self.by_state.get(a[0], [])
+
+
+def test_a_state_gets_its_own_quotes_and_the_answer_says_so(monkeypatch) -> None:
+    """#5633: a reader with a town sees their state's quotes first."""
+    conn = ByState({"AL": PAIRS[:2], None: PAIRS})
+    body = _get(monkeypatch, conn, "?state=al").json()
+    assert body["state_code"] == "AL" and _ids(body) == ["side-1", "side-2"]
+    assert conn.calls == [(mq.HOME_SQL, ("AL",))]
+
+
+def test_a_state_with_no_pair_gets_the_whole_countrys_named_as_such(monkeypatch) -> None:
+    conn = ByState({"GA": PAIRS[:1], None: PAIRS})  # one side only: no pair
+    body = _get(monkeypatch, conn, "?state=GA").json()
+    assert body["state_code"] is None and len(_ids(body)) == 4
+    assert [a for _, a in conn.calls] == [("GA",), (None,)]
+
+
+def test_a_state_with_nothing_anywhere_is_empty_and_a_bad_code_is_refused(monkeypatch) -> None:
+    assert _get(monkeypatch, ByState({}), "?state=GA").json() == EMPTY
+    conn = ByState({})
+    assert _get(monkeypatch, conn, "?state=Georgia").status_code == 400 and conn.calls == []
+
+
+def test_both_quotes_of_a_pair_are_held_to_the_state() -> None:
+    newest = " ".join(mq.HOME_SQL.split()).split("newest AS (")[1].split("pair AS (")[0]
+    assert "($1::text IS NULL OR d.state_code = $1::text)" in newest
 
 
 def test_no_quotes_is_an_empty_list_with_a_reason(monkeypatch) -> None:
     r = _get(monkeypatch, FakeConn([]))
-    assert r.status_code == 200 and r.json() == {"items": [], "reason": "no quotes yet"}
+    assert r.status_code == 200 and r.json() == EMPTY
 
 
 def test_before_the_tables_exist_is_the_same_empty_answer(monkeypatch) -> None:
@@ -180,7 +219,7 @@ def test_before_the_tables_exist_is_the_same_empty_answer(monkeypatch) -> None:
             )
 
     r = _get(monkeypatch, NoTable())
-    assert r.status_code == 200 and r.json() == {"items": [], "reason": "no quotes yet"}
+    assert r.status_code == 200 and r.json() == EMPTY
 
 
 def test_a_failed_read_is_503_not_an_empty_row(monkeypatch) -> None:
@@ -299,10 +338,7 @@ def test_an_unsafe_quote_is_left_out_and_takes_its_pair_with_it(
 
 def test_every_quote_unsafe_is_no_quotes(monkeypatch) -> None:
     rows = [dict(r, quote="Visit the online casino for free crypto.") for r in PAIRS]
-    assert _get(monkeypatch, FakeConn(rows)).json() == {
-        "items": [],
-        "reason": "no quotes yet",
-    }
+    assert _get(monkeypatch, FakeConn(rows)).json() == EMPTY
 
 
 def test_the_spoken_word_list_adds_to_the_listing_list_and_leaves_plain_speech_alone() -> (

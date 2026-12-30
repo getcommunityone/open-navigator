@@ -19,7 +19,8 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
 | Everyone's decisions, picked on purpose (`?scope=national`) | The same page for the whole country. A reader with no town reads **National** and has the two tabs. A reader with a town reads **Everywhere**, with **Back to** their town over the list. |
 
 - `homeShape` in `web_app/src/utils/feed.ts` chooses the shape.
-- On a phone the weekly email, the next meeting and the Reels strip come right after the first decision.
+- On a phone the weekly email, the next meeting and the Reels strip come right after the first decision, and how the town's
+  officials voted after the second (#5633).
 - **The third quiet link** isn't in the prototypes. It is there because a reader with no town has no other link to the whole
   country's decisions.
 - **What people are talking about** lists up to six topics (`TALKING_TOPICS`): data centers, license plate cameras, short-term
@@ -29,6 +30,25 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
 **No National for a reader with a town** (owner, 29 December 2026, #5637): it was confusing beside their own town. The tabs are
 gone for them, on Home and on [Reels](./reels-design.md). One quiet link at the end of their list, **Decisions from
 everywhere**, keeps the whole country's lists in reach (`Feed.tsx`).
+
+## Local first: 30 December 2026 (#5633)
+
+Feedback on the prototypes asked for more on local decisions and on how a reader's own officials vote, and less that is
+regional or national ([#5633](https://github.com/getcommunityone/open-navigator/issues/5633)). For a reader with a town:
+
+- **How your officials voted** is on Home and on the town's front page: the first two votes of the Government tab's list
+  (split votes first), with every member's own vote and a link to all of them. On a computer it is beside the feed, under
+  the next meetings; on a phone it comes after the second decision. It is the list's own town, so a list of a whole state
+  or the country has none, and neither does a town whose votes we don't hold. See [How officials voted](./officials-votes.md).
+- **What people say at meetings** has the reader's state's own speakers, and its label, count and link name that state. A
+  state with no topic that has both sides on record gets the whole country's, labelled National. The API says which it was
+  (`state_code`), and the page follows the answer, never the request.
+- **What people are talking about**, between two decisions, counts the reader's state, or the whole country when the state
+  has no speaker on record.
+- **Maps** opens on local issues: see [The Maps tab opens the map](./top-navigation-decision.md#the-maps-tab-opens-the-map-5505).
+- **On a phone, a town's own news and dates come before its state's bills.** The laws and bills are last of the three.
+
+`homeState` in `web_app/src/utils/feed.ts` gives the state for the two counts. On National, and with no town, it gives none.
 
 ## The weekly email is one button
 

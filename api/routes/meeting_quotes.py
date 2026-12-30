@@ -1,6 +1,6 @@
 """Quotes for Home's "What people say at meetings" row (#5492) and the page behind it (#5567).
 
-``GET /api/meeting-quotes/home``
+``GET /api/meeting-quotes/home?state=<code>``
 ``GET /api/meeting-quotes?topic=<slug>&state=<code>&limit=<n>``
 
 Both read the same rows by the same rules. The page's list keeps every question of one topic, with the count each side
@@ -94,6 +94,7 @@ said AS (
 )
 """
 
+# $1 state (or null for every state). A pair is made of two quotes in the same scope, so a state's row is all its own.
 HOME_SQL = f"""{_SAID_CTES.rstrip()},
 newest AS (
     SELECT d.*, t.name AS topic_name, j.display_name AS jurisdiction_name,
@@ -109,6 +110,7 @@ newest AS (
     WHERE d.meeting_date IS NOT NULL AND d.meeting_date <= current_date
       AND j.jurisdiction_type IN ('city', 'town', 'county')
       AND nullif(btrim(q.for_label), '') IS NOT NULL AND nullif(btrim(q.against_label), '') IS NOT NULL
+      AND ($1::text IS NULL OR d.state_code = $1::text)
 ),
 pair AS (
     SELECT f.proposition_slug, f.topic_id, LEAST(f.meeting_date, a.meeting_date) AS pair_date
@@ -202,6 +204,10 @@ class HomeQuotesResponse(BaseModel):
 
     items: list[HomeQuote]
     reason: str | None = None
+    state_code: str | None = Field(
+        None,
+        description="The state every quote is from; null when they are from across the country, also when the state asked for has no topic with both sides on record.",
+    )
 
 
 class TopicQuote(BaseModel):
@@ -257,16 +263,36 @@ def balanced(rows: list[asyncpg.Record] | list[dict]) -> list:
     return [r for r in rows if sides[r["proposition_slug"]] == {"for", "against"}]
 
 
+async def _home_pairs(conn: asyncpg.Connection, state: str | None) -> list:
+    """One scope's rows after the second check in Python (AGENTS.md, "Content safety"). A pair that loses a side is
+    dropped whole, so the row never shows one side of a question alone."""
+    rows = await conn.fetch(HOME_SQL, state)
+    safe = [r for r in rows if servable(r)]
+    if len(safe) != len(rows):
+        logger.warning(
+            "meeting quotes: the Python check dropped {} row(s) the query let through",
+            len(rows) - len(safe),
+        )
+    return balanced(safe)
+
+
 @router.get("/home", response_model=HomeQuotesResponse)
-async def home_quotes() -> HomeQuotesResponse:
+async def home_quotes(
+    state: str | None = Query(None, description="2-letter state code: this state's own quotes, when it has any."),
+) -> HomeQuotesResponse:
     """Quotes for Home's "What people say at meetings" row: for each of the newest topics with both sides on record,
     the newest served quote from a public speaker for and the newest from one against, on the same question. The
-    speaker is not named. An empty list, with ``reason``, when there are none."""
+    speaker is not named. With ``state``, that state's own; a state with no topic that has both sides gets the whole
+    country's, and ``state_code`` says which it was (#5633). An empty list, with ``reason``, when there are none."""
+    code = _state_code(state)
     with tracer.start_as_current_span("meeting-quotes-home") as span:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(HOME_SQL)
+                kept = await _home_pairs(conn, code)
+                if not kept and code:
+                    code = None
+                    kept = await _home_pairs(conn, None)
         except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
             # A serving copy that hasn't published the read yet: no quotes, not an error.
             logger.warning("meeting quotes: a table isn't published yet: {}", exc)
@@ -279,15 +305,6 @@ async def home_quotes() -> HomeQuotesResponse:
                 status_code=503, detail="Quotes are unavailable right now."
             ) from exc
 
-        # A second check in Python (AGENTS.md, "Content safety"). A pair that loses a side is dropped whole, so the row
-        # never shows one side of a question alone.
-        safe = [r for r in rows if servable(r)]
-        if len(safe) != len(rows):
-            logger.warning(
-                "meeting quotes: the Python check dropped {} row(s) the query let through",
-                len(rows) - len(safe),
-            )
-        kept = balanced(safe)
         span.set_attribute("meeting_quotes.items", len(kept))
         items = [
             HomeQuote(
@@ -309,7 +326,7 @@ async def home_quotes() -> HomeQuotesResponse:
             for r in kept
         ]
         return HomeQuotesResponse(
-            items=items, reason=None if items else NO_QUOTES_REASON
+            items=items, reason=None if items else NO_QUOTES_REASON, state_code=code
         )
 
 

@@ -9,11 +9,13 @@ import { ChevronRight, Play } from 'lucide-react'
 import { fetchDataCenterCommentMetrics } from '../../api/dataCenters'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
 import { meetingPageHref } from '../../lib/meetingHref'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { bannerLine, COMMENT_YEAR, DATA_CENTERS, sayHref } from '../say/sayWords'
 import { playLabel, quoteDate } from '../stance/quoteCardUtils'
 
-/** Who speaks, and that the quotes aren't filtered by the reader's town (scope label rule). */
-export const QUOTES_SCOPE = 'Public speakers, in their own words · National'
+/** Who speaks, and where: the state the answer is held to, or the whole country (scope label rule). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const quotesScope = (state: string | null | undefined) => `Public speakers, in their own words · ${state ? (STATE_CODE_TO_NAME[state] ?? state) : 'National'}`
 
 /** How the quotes are picked, in plain words, where the reader sees it. */
 export const QUOTES_NOTE = 'For each topic, one speaker for and one against, sorted by AI. Speakers aren’t named, and a picture is from the meeting, not of the speaker. Captions can mishear, so check the recording.'
@@ -84,7 +86,7 @@ const TOPICS = 3
  * The drawing. Pure, so it is tested without a request. While the quotes load it holds its room so the page under it doesn't
  * jump; once loaded with no pair (or a failed load) nothing is drawn.
  */
-export function HomeQuotesView({ quotes, pending = false, counts = null }: { quotes: HomeQuote[]; pending?: boolean; /** The banner's count line; left out until we have it. */ counts?: string | null }) {
+export function HomeQuotesView({ quotes, pending = false, counts = null, state = null }: { quotes: HomeQuote[]; pending?: boolean; /** The banner's count line; left out until we have it. */ counts?: string | null; /** The state the quotes are held to. */ state?: string | null }) {
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
@@ -102,14 +104,14 @@ export function HomeQuotesView({ quotes, pending = false, counts = null }: { quo
   return (
     <section id="quotes" className={`${BOX} scroll-mt-[var(--site-header-h,104px)]`} aria-labelledby="home-quotes-h" data-testid="home-quotes">
       <Link
-        to={sayHref(DATA_CENTERS)}
+        to={sayHref(DATA_CENTERS, state)}
         data-testid="home-quotes-banner"
         className="flex items-center gap-3 rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] px-4 py-2.5 no-underline hover:border-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 min-[900px]:px-6 min-[900px]:py-3"
       >
         <span className="h-6 font-display text-5xl font-black leading-none text-[#115e59]" aria-hidden="true">“</span>
         <div className="min-w-0 flex-1">
           <h2 id="home-quotes-h" className="font-display text-xl font-bold leading-tight text-[#115e59] min-[900px]:text-2xl">What people say at meetings</h2>
-          <p className="m-0 text-sm font-semibold text-[#115e59]">{QUOTES_SCOPE}</p>
+          <p className="m-0 text-sm font-semibold text-[#115e59]">{quotesScope(state)}</p>
           {counts && <p className="m-0 text-sm text-[#115e59]" data-testid="home-quotes-count">{counts}</p>}
         </div>
         <ChevronRight className="flex-none text-[#115e59]" size={24} aria-hidden="true" />
@@ -130,12 +132,12 @@ export function HomeQuotesView({ quotes, pending = false, counts = null }: { quo
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const quotesQuery = {
-  queryKey: ['meeting-quotes', 'home'] as const,
-  queryFn: fetchHomeQuotes,
+export const quotesQuery = (state: string | null) => ({
+  queryKey: ['meeting-quotes', 'home', state ?? 'national'] as const,
+  queryFn: () => fetchHomeQuotes(state),
   staleTime: 10 * 60_000,
   retry: 1,
-}
+})
 
 /** The data center counts for a place, under the topic page's own key, so the two never show different numbers. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -146,9 +148,12 @@ export const commentMetricsQuery = (state: string | null) => ({
   retry: 1,
 })
 
-export default function HomeQuotes() {
-  const { data, isPending } = useQuery(quotesQuery)
+/** `state`: the reader's own (#5633). A state with no topic that has both sides on record gets the whole country's. */
+export default function HomeQuotes({ state = null }: { state?: string | null }) {
+  const { data, isPending } = useQuery(quotesQuery(state))
   const items = data?.items ?? []
-  const metrics = useQuery({ ...commentMetricsQuery(null), enabled: items.length > 0 })
-  return <HomeQuotesView quotes={items} pending={isPending} counts={bannerLine(metrics.data)} />
+  // The count is of the same place as the quotes under it, whichever that turned out to be.
+  const held = data?.state_code ?? null
+  const metrics = useQuery({ ...commentMetricsQuery(held), enabled: items.length > 0 })
+  return <HomeQuotesView quotes={items} pending={isPending} counts={bannerLine(metrics.data)} state={held} />
 }

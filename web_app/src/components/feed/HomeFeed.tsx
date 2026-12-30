@@ -1,14 +1,16 @@
-// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings, the
-// weekly email, their towns, the ways into the rest of the site and their topics. On a phone the weekly email and the next
-// meeting come under the first decision, and the other cards after the feed.
+// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings, how
+// the town's officials voted (#5633), the weekly email, their towns, the ways into the rest of the site and their topics. On a
+// phone the weekly email and the next meeting come under the first decision, the votes under the second, and the other cards
+// after the feed.
 import type { LocationData } from '../../contexts/LocationContext'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { feedScope, nationalInstead, placeSources, type FeedSource } from '../../utils/feed'
+import { feedScope, homeState, nationalInstead, placeSources, type FeedSource } from '../../utils/feed'
 import { expandStateName } from '../../utils/formatters'
 import { ownTown, type MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
 import type { HomeTown } from '../home/HomeHero'
 import MoneyMovesTeaser from '../MoneyMovesTeaser'
+import VotesCard from '../place/VotesCard'
 import Feed, { type OwnTab } from './Feed'
 import { FollowCard, FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 import NextMeetings, { type NextTown } from './NextMeetings'
@@ -48,6 +50,10 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   const next = place?.city && townPending ? null : (
     <NextMeetings towns={nextTowns} state={place ? { code: place.stateCode, name: expandStateName(place.stateCode) } : null} shown={narrow ? 1 : undefined} />
   )
+  // How the officials of the list's own town voted (#5633): the reader's town when the list has it, else the one it is held to.
+  // A list of a whole state or the country names no town, so it has none.
+  const voters = nextTowns.find((t) => t.id === townId) ?? nextTowns[0]
+  const votes = voters && <VotesCard key={voters.id} placeId={voters.id} placeName={voters.name} />
   const weekly = <WeeklyBox town={town} placeId={townId} pending={townPending} asked={weeklyAsked} onAsk={onWeekly} />
   // Government spending follows the feed's place, else the reader's town.
   const spending = scope.mode === 'all' ? place : town ? { stateCode: town.stateCode, city: town.name } : null
@@ -60,11 +66,12 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
           sources={sources}
           own={own}
           notice={nationalInstead(params, scope, ownTown(saved), ownFailed)}
-          afterFirst={narrow ? <>{weekly}{next}</> : null}
+          between={{ afterFirst: narrow ? <>{weekly}{next}</> : null, afterSecond: narrow ? votes : null, state: homeState(params, town?.stateCode) }}
         />
       </div>
-      <aside className="v9-rail" aria-label="Next meetings, weekly email and more">
+      <aside className="v9-rail" aria-label="Next meetings, how officials voted, weekly email and more">
         {!narrow && next}
+        {!narrow && votes}
         {!narrow && weekly}
         <FollowCard>
           <MyTownsCard towns={towns} reader={reader} />
