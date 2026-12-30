@@ -54,7 +54,7 @@ describe('DecisionsMapPage', () => {
   })
 
   it('asks for every pin the API gives, so a dot lists all its decisions', async () => {
-    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { pins: [] } })
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { pins: [] }, status: 200, statusText: 'OK' })
     const client = new QueryClient()
     renderToStaticMarkup(
       <MemoryRouter><QueryClientProvider client={client}><DecisionsMapPage /></QueryClientProvider></MemoryRouter>,

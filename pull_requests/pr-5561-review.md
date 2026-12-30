@@ -5,7 +5,7 @@ title: "feat(privacy): show a private home by its Census area, never its address
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: c85459e86573219c1420230b5aa2f914cca1cb81
+head_sha: 61276506316c5e6058af57120249e91a9762a400
 verdict: approve-with-nits
 ---
 
@@ -13,7 +13,7 @@ verdict: approve-with-nits
 
 ## Summary
 
-Nothing stored changes. A private home's address is hidden where the site reads it, and its Census block group is shown
+Nothing stored changes. A private home's address is hidden where the site reads it, and its Census tract is shown
 instead. The reviewer checked this on a private copy of the local warehouse, never on the warehouse itself.
 
 - **Stored rows:** after the first step below, all eight tables checked had 0 rows gone and 0 added.
@@ -22,12 +22,15 @@ instead. The reviewer checked this on a private copy of the local warehouse, nev
 - **What still shows an address:** some headlines and sentences the API's filter misses, as on `main` today. Counts are under
   Findings.
 
-The reviewer fixed five things: two gaps in the home rule, two ways an address could still get out, and leftover street
-numbers in sentences.
+**Why the tract, and not the block group:** the owner's rule (#5636, and the comment of 2026-12-30 on #5560) names a block by
+its bounding streets only when it has 10 or more homes and we know those streets. Every other home shows its tract. We hold
+no street names yet, so today that is every home, and nobody has approved a block group label. The rest stays in #5636.
+
+The reviewer changed the area to the tract, and fixed eight other things. They are listed below.
 
 ## Scope of Change
 
-83 files.
+81 files.
 
 - **dbt:** the home rule (`stg_places__home_address`), `event_place_home`, `event_decision_home`, and the public views in
   `macros/served_home_area.sql`.
@@ -36,7 +39,7 @@ numbers in sentences.
 - **API:** `api/home_words.py`, `api/home_places.py`, the decisions map, near home, alerts, reel map and search-engine pages.
   `/api/geocode/address` (#5644) is identical to `main`.
 - **Web:** the decisions map and near home.
-- **Docs:** `meeting-mentions.md`, `privacy-and-data-ethics.md`.
+- **Docs:** `meeting-mentions.md`, `privacy-and-data-ethics.md`, `site-navigation.md`.
 
 **Changed in review**
 
@@ -46,7 +49,11 @@ numbers in sentences.
 | `446841005` | 2 decisions' subject ids still spelled a home's address, and the decision timeline's side labels skipped the address filter (they do on `main` too) |
 | `71543c081` | 26 texts kept the end of the address, as in "tract 9.02 7800 South" |
 | `7d0e40a1b` | Tests for two guards that nothing tested, and the docs page |
-| `ffff88ae3` | Current `main` (`9a5c316ff`) merged in, with no conflicts |
+| `e619a5337` | A home is shown by its tract. No public view, answer or contract holds its block group |
+| `e619a5337` | `meeting_place_tract` gave a home its block group, and its own dbt test forbids that. The nightly build would have failed. The first review missed it. The model is `main`'s again |
+| `e619a5337` | The decisions map listed a decision twice when it is about two homes at one point, and counted it twice |
+| `6403e81fe` | The decisions map asked for 1,000 of about 2,200 pins, as `main` does. Its busiest dot said 42 decisions instead of 95. It now asks for all of them |
+| `612765063` | Current `main` (`1af1c1681`) merged in, with no conflicts |
 
 ## CI Status
 
@@ -67,13 +74,11 @@ None.
    street without a word like "Street". This PR makes none of them worse. It needs its own issue.
 2. **`public.event_decision` holds the text as read:** 1,208 decisions have a home's address in the headline or statement.
    The API hides most of them when it answers. A program that reads the database directly sees them all, as today.
-3. **Ask the owner about the block group before merging.** A comment on #5560 (2026-12-30) says a reader should see the block,
-   or the tract when the block has fewer than 10 homes, and to check before serving a block group label. A comment on #5636
-   records a "yes" and says that work starts after this PR.
 
 ### 🔵 Nits
 
 - `dbt_project/macros/mask_home_places.sql` holds only a comment, and nothing calls it. It should go before the merge.
+- The all-states map's answer is now 1.2 MB instead of 0.5 MB. The API gives at most 5,000 pins, and there are 2,208 today.
 - 9 places are served with their address because one meeting gives it twice, once as a public place ("the old school"). 7
   place labels come from them.
 - About 6 of 60 sampled sentences read badly. In 2 of them the filter had hidden something that isn't an address.
@@ -85,9 +90,12 @@ None.
 - **Every faith alike:** church, mosque, synagogue, temple, gurdwara, and place or house of worship are all public places. A
   street named Church or Temple is still a street. Tests cover both.
 - **No area beside a private person's name,** and none when a sentence gives several addresses. Tests cover both.
+- **A home's block group is never served.** None was found in the six home views, the API's answers or the contracts, and tests
+  check it. In `public.meeting_place_tract` a home has a tract and no block group, as on `main`. Reels, near home, alerts and
+  the weekly email don't use a home's block group.
 - **A home's id is random** and has no digits, so it can't be found by trying known addresses.
 - **Quotes** keep "(address removed)", because they are the speaker's own words.
-- **Near home and alerts** give no distance for a home: 0 of 215 and 0 of 1,066 approximate results had one.
+- **Near home and alerts** give no distance for a home: 0 of 202 and 0 of 926 approximate results had one.
 - **Logs** no longer hold an address, or a geocoder link that contains one.
 - No secrets, made-up figures or real people's details are in the diff. Tests use made-up names and addresses.
 
@@ -108,25 +116,29 @@ served.
 | Points dropped | | 31, because the lookup matched another state |
 | Decisions on the map | 1,643 | 1,625 |
 
-- All 3,242 approximate points are inside their own block group.
-- 413 points hold several homes. The map draws one dot for each point and lists every decision in it.
-- An approximate point is a median of 0.43 miles from the home. 90% are within 1.65 miles.
+- All 3,242 approximate points are inside their own tract, and none is at the home's own point. The same rule was tried on all
+  85,184 US tracts we hold: every point was inside.
+- 739 tracts have a pin, and 360 pins hold several homes. The busiest holds 95 decisions. The page now gets
+  all of them, and the popup scrolls and lists each one once. It draws 910 dots for the whole country, from a 1.2 MB answer.
+- An approximate point is a median of 0.72 miles from the home. 90% are within 2.46 miles.
 - No screen-size rule hides the "Approximate location" words. This was read in the code, not seen in a browser.
 
-**Words (D).** 1,503 decisions have a hidden address: 776 name the block group, 400 say "a home (address not shown)" and 327
-say "an address (not shown)". Of 60 sampled sentences, about 54 read well. One still held a second address (`0ed3e649`), and
-one named an applicant in full (`0078a2a9`). Both come from the filter on `main`. None had a unit number.
+**Words (D).** 1,503 decisions have a hidden address: 777 name the tract, 399 say "a home (address not shown)" and 327 say "an
+address (not shown)". The area is given when all of a decision's homes are in one tract: 896 decisions, against 890 with one
+block group. 105 sentences were read over the two rounds. Most read well. One still held a second address (`0ed3e649`), and one
+named an applicant in full (`0078a2a9`). Both come from the filter on `main`.
 
 **The home rule (E).** Before the fixes, of 40 exact pins, 38 were businesses or public places and 2 were short-term rentals.
 Of 40 numbered places with no pin, about 8 looked like homes. Of 40 called a home, 1 looked like a business.
 
-**Tests (F).** 1,507 Python and 178 web tests pass in the related files. 21 behaviours were broken on purpose, one at a time.
-A test now fails for each of them.
+**Tests (F).** 1,511 Python and 180 web tests pass in the related files, after `main` was merged in. 31 behaviours were broken
+on purpose over the two rounds, 10 of them for the tract. A test now fails for each.
 
-**Docs (G).** Both pages match the code.
+**Docs (G).** The three pages match the code.
 
-**Build (H).** `dbt compile` of the four models works against the local warehouse, read only. They were built on the private
-copy before `main` was merged in again. Contracts and API types regenerate with no difference. `npx tsc --noEmit` is clean.
+**Build (H).** `dbt compile` of the four models works against the local warehouse, read only. They and `meeting_place_tract` were
+built with their tests on the private copy after the merge: 45 passed, 0 failed. Contracts and API types regenerate with no
+difference. `npx tsc --noEmit` is clean.
 
 **Order (I)**
 
@@ -149,7 +161,7 @@ export PYTHONPATH=$(ls -d $W/packages/*/src | paste -sd:)
 cd $W/dbt_project
 # 1. the home rule, the two home tables and the public views
 $M/.venv/bin/python -m hosting.dbt_guard -- run --select event_place_geocoded stg_places__home_address event_place_home event_decision_home
-# 2. look up the homes that have no block group yet
+# 2. look up the homes that have no tract yet
 $M/.venv/bin/python -m ingestion.geocode.home_tracts --database-url "$NEON_DATABASE_URL_DEV"
 # 3. show the areas step 2 found
 $M/.venv/bin/python -m hosting.dbt_guard -- run --select event_place_home event_decision_home
