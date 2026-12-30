@@ -94,15 +94,17 @@ listed_the_day_before as (
       {%- endfor %}
       and not (l.name ~ 'planning' and l.name !~ 'zoning' and o.name ~ 'zoning' and o.name !~ 'planning')
       and not (o.name ~ 'planning' and o.name !~ 'zoning' and l.name ~ 'zoning' and l.name !~ 'planning')
+      {%- for kind in ['o.kind', "'none'"] %}
       and not exists (
           select 1 from listing as t
-          where t.jurisdiction_id = o.jurisdiction_id and t.meeting_date = o.meeting_date and t.kind in (o.kind, 'none')
+          where t.jurisdiction_id = o.jurisdiction_id and t.meeting_date = o.meeting_date and t.kind = {{ kind }}
       )
       and not exists (
           select 1 from openpublica as z
           where z.jurisdiction_id = o.jurisdiction_id and z.meeting_id <> o.meeting_id
-            and z.meeting_date between o.meeting_date - 1 and o.meeting_date and z.kind in (o.kind, 'none')
+            and z.meeting_date between o.meeting_date - 1 and o.meeting_date and z.kind = {{ kind }}
       )
+      {%- endfor %}
 )
 
 select meeting_id::text as meeting_id, meeting_date::date as listed_date

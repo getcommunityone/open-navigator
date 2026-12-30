@@ -42,6 +42,10 @@ sources:
             description: "Number of files in the item, when the API gives it."
           - name: fetched_at
             description: "When the loader last wrote the row."
+          - name: description
+            description: >
+              The uploader's text as the source gave it (several values joined by line breaks), NULL when there is
+              none (#5717). A later read with none keeps the held one. It can link a meeting's agenda or minutes.
       - name: bronze_internet_archive_transcript
         description: >
           One row per archive.org item whose caption file was asked for (identifier), with the whole file's text and its timed lines.
