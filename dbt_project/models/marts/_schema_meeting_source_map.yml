@@ -158,6 +158,8 @@ unit_tests:
           union all select 'openpublica:op-late', 'councilVid12', 336, 547, 3100, 0.6143
       - input: ref('int_openpublica_meeting__platform_date')
         rows: []
+      - input: ref('meeting_internet_archive')
+        rows: []
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |
@@ -188,6 +190,8 @@ unit_tests:
     description: >
       #3272: Part 2 takes Part 1's key, a re-upload takes the full video's, and an Open Publica copy whose recording is
       Part 2 lands on Part 1's key too. A YouTube copy whose main video is no longer recorded stays its own meeting.
+      #5700: an archive.org copy takes the YouTube video's key, and an Open Publica meeting whose YouTube video we hold only
+      on archive.org lands on that recording.
     model: meeting_source_map
     given:
       - input: ref('int_recorded_meeting')
@@ -196,10 +200,13 @@ unit_tests:
           select 'part1Vid001'::text as video_id, '2024-03-12'::date as meeting_date, 'NJ'::text as state_code, 'New Jersey'::text as state, 'x_1'::text as jurisdiction_id, 'X'::text as jurisdiction_name, 'city'::text as jurisdiction_type, 'Council Part 1'::text as title
           union all select 'part2Vid002', '2024-03-12'::date, 'NJ', 'New Jersey', 'x_1', 'X', 'city', 'Council Part 2'
           union all select 'orphanVid03', '2024-04-09'::date, 'NJ', 'New Jersey', 'x_1', 'X', 'city', 'Council'
+          union all select 'ia:copy', '2024-03-14'::date, 'NJ', 'New Jersey', 'x_1', 'X', 'city', 'Council'
+          union all select 'ia:alone', '2024-05-06'::date, 'NJ', 'New Jersey', 'x_1', 'X', 'city', 'Council'
       - input: ref('meeting_openpublica')
         format: sql
         rows: |
           select 'op-two'::text as meeting_id, '2024-03-13'::date as meeting_date, '2024-03-13'::date as openpublica_meeting_date, 'part2Vid002'::text as video_id, null::text as source_url, 'x_1'::text as jurisdiction_id, 'X'::text as jurisdiction_name, 'NJ'::text as state_code, 'New Jersey'::text as state_name, 'X Council'::text as title
+          union all select 'op-mirror', '2024-05-07'::date, '2024-05-07'::date, 'mirrorVid05', null, 'x_1', 'X', 'NJ', 'New Jersey', 'X Council'
       - input: ref('stg_bronze_platform_meeting')
         format: sql
         rows: |
@@ -210,11 +217,17 @@ unit_tests:
           select null::text as op_id, null::text as rec_id, null::int as shared_runs, null::int as op_runs, null::int as rec_runs, null::numeric as score where false
       - input: ref('int_openpublica_meeting__platform_date')
         rows: []
+      - input: ref('meeting_internet_archive')
+        format: sql
+        rows: |
+          select 'alone'::text as identifier, 'mirrorVid05'::text as youtube_video_id
+          union all select 'copy', null
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |
           select 'part2Vid002'::text as video_id, 'part1Vid001'::text as main_id, 'same_meeting_part'::text as match_rule, null::numeric as match_score
           union all select 'orphanVid03', 'goneVideo04', 'same_title_overlap', 0.9
+          union all select 'ia:copy', 'part1Vid001', 'same_words', 0.8
       - input: ref('jurisdictions')
         format: sql
         rows: |
@@ -225,6 +238,9 @@ unit_tests:
         - {source_id: 'part2Vid002', meeting_key: 'part1Vid001', match_rule: same_meeting_part, meeting_date: '2024-03-12'}
         - {source_id: 'orphanVid03', meeting_key: 'orphanVid03', match_rule: own, meeting_date: '2024-04-09'}
         - {source_id: 'openpublica:op-two', meeting_key: 'part1Vid001', match_rule: same_recording, meeting_date: '2024-03-12'}
+        - {source_id: 'ia:copy', meeting_key: 'part1Vid001', match_rule: same_words, meeting_date: '2024-03-12'}
+        - {source_id: 'ia:alone', meeting_key: 'ia:alone', match_rule: own, meeting_date: '2024-05-06'}
+        - {source_id: 'openpublica:op-mirror', meeting_key: 'ia:alone', match_rule: same_recording, meeting_date: '2024-05-06'}
 
   - name: int_meeting_copy_overlap_scores_shared_spoken_lines
     description: >
