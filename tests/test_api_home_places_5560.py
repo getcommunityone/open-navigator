@@ -20,13 +20,23 @@ from sqlalchemy.orm import Session
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/ingestion/tests"))
 
 import dbt_sql
-from test_home_address_tracts_5560 import AREA, HOMES, PLACES, POINT, PUBLIC_POINT, build, cluster, db, url  # noqa: F401
+from core_lib.privacy.home_area import load_homes
+from test_home_address_tracts_5560 import (  # noqa: F401
+    AREA,
+    HOMES,
+    PLACES,
+    POINT,
+    PUBLIC_POINT,
+    build,
+    cluster,
+    db,
+    url,
+)
 
 from api import privacy_redaction as pr
 from api.home_places import fetch_places, without_area
 from api.home_words import in_words
 from api.routes import alerts, decisions, near_home, reel_map
-from core_lib.privacy.home_area import load_homes
 
 pytestmark = pytest.mark.skipif(dbt_sql.BIN is None, reason="needs the Postgres server binaries for a throwaway cluster")
 
