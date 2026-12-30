@@ -47,7 +47,7 @@ TRACT_AREA = "northeast Fernwood near Alder Blvd and I-99"
 SQUARE = {"Cedar Ave": 90, "Birch Ave": 80, "3rd St": 60, "2nd St": 55, "Tiny Ct": 5}
 
 
-def add_census(cur, blocks=None, roads=None, town=("0112345", "city", "Fernwood", 30.40, -88.50, 40.0, 50_000), people=1000):
+def add_census(cur, blocks=None, roads=None, town=("0112345", "city", "Fernwood", 30.32, -88.50, 40.0, 50_000), people=1000):
     cur.execute(block_streets.CREATE_SQL)
     for geoid, homes, streets, outline in blocks if blocks is not None else [
         (BLOCK, 24, SQUARE, 300), (SMALL, 9, SQUARE, 300), (CREEK, 40, {"Cedar Ave": 90, "Birch Ave": 50}, 300),
