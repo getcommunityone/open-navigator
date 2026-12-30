@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import api from '../../lib/api'
-import { withSpan } from '../../instrumentation'
 import { Link } from 'react-router-dom'
+import { bodiesQuery } from '../../api/governingBodies'
 import { governedBy, type JurisdictionBodies } from '../../lib/governingBodies'
 import { townPath } from '../../utils/townPaths'
 import HowCalculated from '../stance/HowCalculated'
@@ -30,17 +29,7 @@ export function GoverningNote({ data }: { data: JurisdictionBodies }) {
 
 /** Loads GET /api/jurisdictions/{id}/bodies for the place page and renders both sections (#1446). */
 export default function PlaceGovernance({ jurisdictionId, followGoverning = true }: { jurisdictionId: string; /** Show the governing place's bodies under a community (#2762); off for that nested copy. */ followGoverning?: boolean }) {
-  const { data, isLoading, isError } = useQuery<JurisdictionBodies>({
-    queryKey: ['jurisdiction-bodies', jurisdictionId],
-    queryFn: () =>
-      withSpan(
-        'jurisdiction_bodies.load',
-        async () => (await api.get<JurisdictionBodies>(`/jurisdictions/${encodeURIComponent(jurisdictionId)}/bodies`)).data,
-        { 'jurisdiction.id': jurisdictionId },
-      ),
-    enabled: Boolean(jurisdictionId),
-    staleTime: 1000 * 60 * 10,
-  })
+  const { data, isLoading, isError } = useQuery(bodiesQuery(jurisdictionId))
   if (isLoading) {
     return (
       <p className="mb-8 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600" aria-live="polite">

@@ -3,6 +3,7 @@
 // Questions / States browse pages and search can all render the shared StoryCard.
 import api from '../lib/api'
 import type { ApiCard } from '../components/StoryLenses'
+import type { components } from '../lib/api.types'
 
 export type DecisionSort = 'contested' | 'recent' | 'interesting'
 
@@ -19,6 +20,10 @@ export interface DecisionListParams {
   outcome?: string
   /** Meeting id — drill into a single meeting's decisions. */
   meetingId?: number
+  /** One government, by its exact id; `state` and `city` are then ignored (#5595). */
+  jurisdictionId?: string
+  /** One topic of the short list, as `fetchDecisionTopics` names them (#5595). */
+  topic?: string
   /** 2-letter state code or full state name. */
   state?: string
   city?: string
@@ -34,6 +39,13 @@ export interface DecisionListResponse {
   pagination: { total: number; limit: number; offset: number }
 }
 
+export type PlaceDecisionTopics = components['schemas']['PlaceDecisionTopicsResponse']
+
+/** How many of one government's decisions belong to each topic (GET /api/places/{id}/decision-topics, #5595). */
+export async function fetchDecisionTopics(jurisdictionId: string): Promise<PlaceDecisionTopics> {
+  return (await api.get<PlaceDecisionTopics>(`/places/${encodeURIComponent(jurisdictionId)}/decision-topics`)).data
+}
+
 /** Fetch a page of decision cards, filtered/sorted server-side. Empty `items`
  *  (with total 0) is an honest "no decisions match" — never fabricated. */
 export async function fetchDecisions(params: DecisionListParams = {}): Promise<DecisionListResponse> {
@@ -44,6 +56,8 @@ export async function fetchDecisions(params: DecisionListParams = {}): Promise<D
       question_id: params.questionId,
       outcome: params.questionId ? params.outcome : undefined,
       meeting_id: params.meetingId,
+      jurisdiction_id: params.jurisdictionId,
+      topic: params.topic,
       state: params.state,
       city: params.city,
       q: params.q,

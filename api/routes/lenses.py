@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from api.meeting_type import meeting_type_label
 from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
+from api.privacy_redaction import DECISION_CARD_FIELDS, WithDecisionSentence, redact_response
 
 
 # #4442: threshold flags are served only when backed by a government's own sourced limit in
@@ -75,6 +75,9 @@ class LensCard(WithDecisionSentence):
     description: Optional[str] = None
     # Meeting type label ("City Council"), normalized from the stored value; None when blank/UNKNOWN (#797).
     meeting_type: Optional[str] = None
+    # The record's own words for the result ("Approved with conditions"), where the query reads it (#5595). It can be a
+    # sentence that names a person or an address, so every route serving these cards cleans it like the headline.
+    outcome: Optional[str] = None
 
 
 class Lens(BaseModel):
@@ -403,6 +406,7 @@ def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:
         description=row.get("snippet"),
         # Selected only by the decision list (meeting_type_subquery); None elsewhere.
         meeting_type=meeting_type_label(row.get("meeting_type")),
+        outcome=(row.get("outcome") or "").strip() or None,
     )
 
 
@@ -1015,4 +1019,4 @@ async def get_lenses(
             activity=activity,
             window=window,
             location_label=location_label,
-        ), SNIPPET_FIELDS | {"event_description"})
+        ), DECISION_CARD_FIELDS)

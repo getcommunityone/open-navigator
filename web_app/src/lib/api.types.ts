@@ -5811,6 +5811,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/decision-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Decision Topics
+         * @description How many of one government's decisions belong to each topic. Zeros and an empty list when we have read none.
+         *
+         *     Example::
+         *
+         *         GET /api/places/tuscaloosa_0177256/decision-topics
+         */
+        get: operations["place_decision_topics_api_places__jurisdiction_id__decision_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{jurisdiction_id}/decisions": {
         parameters: {
             query?: never;
@@ -9116,6 +9140,11 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /**
+             * Unsettled Mayors
+             * @description Names our records give as the current mayor when they give more than one and no date says who holds the office now (#5595). They are left out of ``members`` and ``member_count``.
+             */
+            unsettled_mayors?: string[];
         };
         /** BodyMeeting */
         BodyMeeting: {
@@ -12270,6 +12299,21 @@ export interface components {
             prevailing_label?: string | null;
             /** Primary Theme */
             primary_theme?: string | null;
+        };
+        /**
+         * DecisionTopicCount
+         * @description One topic of the short list and how many of the place's decisions belong to it.
+         */
+        DecisionTopicCount: {
+            /** Decisions */
+            decisions: number;
+            /** Label */
+            label: string;
+            /**
+             * Slug
+             * @description The value the ``topic`` filter of GET /api/decisions takes.
+             */
+            slug: string;
         };
         /** DeploymentJobModel */
         DeploymentJobModel: {
@@ -15534,6 +15578,8 @@ export interface components {
             jurisdiction: string;
             /** Meeting Type */
             meeting_type?: string | null;
+            /** Outcome */
+            outcome?: string | null;
             /**
              * Speakers
              * @default []
@@ -18760,6 +18806,26 @@ export interface components {
             video_id: string;
             /** Video Url */
             video_url?: string | null;
+        };
+        /** PlaceDecisionTopicsResponse */
+        PlaceDecisionTopicsResponse: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Meetings
+             * @description The recorded meetings those decisions come from.
+             */
+            meetings: number;
+            /**
+             * Topics
+             * @description Largest first; a topic with no decision is left out.
+             */
+            topics: components["schemas"]["DecisionTopicCount"][];
+            /**
+             * Total
+             * @description Every decision we have read for the place, those that fit no topic included.
+             */
+            total: number;
         };
         /** PlaceDecisionsResponse */
         PlaceDecisionsResponse: {
@@ -26828,6 +26894,11 @@ export interface components {
             name_source?: string | null;
             /** Recent Speakers */
             recent_speakers: components["schemas"]["RecentSpeaker"][];
+            /**
+             * Unsettled Mayors
+             * @description Names our records give as the current mayor when they give more than one and no date says who holds the office now (#5595). They are left out of ``members`` and ``member_count``.
+             */
+            unsettled_mayors?: string[];
         };
         /** Body */
         api__routes__governing_body__Body: {
@@ -31538,6 +31609,10 @@ export interface operations {
                 outcome?: ("approved" | "denied" | "moratorium" | "deferred" | "other") | null;
                 /** @description Meeting id — keep only decisions from this meeting (item_interestingness.meeting_id = event_meeting_id). */
                 meeting_id?: number | null;
+                /** @description One government, by its exact id; state and city are then ignored (#5595). */
+                jurisdiction_id?: string | null;
+                /** @description One topic of the short list (the values of GET /api/places/{id}/decision-topics and of the topic filter of GET /api/meetings), e.g. housing-and-zoning (#5595). */
+                topic?: string | null;
                 /** @description 2-letter code or full state name (normalized). */
                 state?: string | null;
                 /** @description City name (ILIKE on city / jurisdiction_name). */
@@ -33979,6 +34054,8 @@ export interface operations {
                 county?: string | null;
                 /** @description Force a specific level: city|county|state|school_district. Omit for the city→county→state cascade. */
                 level?: string | null;
+                /** @description One government, by its exact id; state, city, county and level are then ignored, and a government with no row of its own is a 404, never another place's figures (#5595). */
+                jurisdiction_id?: string | null;
                 /** @description Fiscal year to serve (4 digits, e.g. 2024). Omit for the latest year on file. Each cascade step looks only at this year; with no row for it anywhere the response is a 404, never another year. */
                 year?: string | null;
             };
@@ -36541,6 +36618,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TractRecords"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_decision_topics_api_places__jurisdiction_id__decision_topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDecisionTopicsResponse"];
                 };
             };
             /** @description Validation Error */

@@ -151,6 +151,8 @@ export interface ApiCard {
   status?: string | null
   /** Meeting type label (e.g. "City Council"); absent when the stored type is blank/UNKNOWN. */
   meeting_type?: string | null
+  /** The record's own words for the result ("Approved with conditions"); absent when the query has none (#5595). */
+  outcome?: string | null
 }
 
 // Normalized card the grid renders, from either live API or demo fallback.

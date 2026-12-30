@@ -1,4 +1,4 @@
-import { MAP_STATE_PARAM } from './mapDrill'
+import { MAP_STATE_PARAM, mapCounty, withMapCounty } from './mapDrill'
 import { MEETING_PARAM, MEETING_TOPICS } from './meetingTopics'
 import { STATE_FIPS_TO_CODE } from './stateFips'
 
@@ -58,4 +58,12 @@ export function mapsEntryHref(savedPlace: { state?: string | null } | null | und
   const code = (savedPlace?.state ?? '').trim().toUpperCase()
   const local = `${DATA_EXPLORER_ENTRY}?${MEETING_PARAM}=${MEETING_TOPICS[0]!.slug}`
   return Object.values(STATE_FIPS_TO_CODE).includes(code) ? `${local}&${MAP_STATE_PARAM}=${code}` : local
+}
+
+/** The same map opened on a town's own county (#5595). A town with no county on record opens on its state. */
+export function townMapHref(place: { state_code?: string | null; county_geoid?: string | null }): string {
+  const [path, query] = mapsEntryHref({ state: place.state_code }).split('?') as [string, string]
+  const params = new URLSearchParams(query)
+  const county = mapCounty(new URLSearchParams({ county: place.county_geoid ?? '' }), params.get(MAP_STATE_PARAM))
+  return `${path}?${withMapCounty(params, county)}`
 }

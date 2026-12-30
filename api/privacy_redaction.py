@@ -34,6 +34,7 @@ from core_lib.privacy.names import ADDRESS_MASK
 from core_lib.privacy.served import build_official_index, hide_same_addresses, read_officials
 
 __all__ = [
+    "DECISION_CARD_FIELDS",
     "DECISION_JSON_FIELDS",
     "LEGISLATION_FIELDS",
     "NAME_FIELDS",
@@ -88,6 +89,8 @@ NAME_FIELDS: frozenset[str] = frozenset({"speaker_name", "possible_name"})
 # Search results and decision cards put the snippet in ``description`` and AI text in ``headline``/``title``; those
 # endpoints pass these too.
 SNIPPET_FIELDS: frozenset[str] = TEXT_FIELDS | {"description", "headline", "title", "summary"}
+# A decision's card also gives its result in the record's own words, which can name a person or an address (#5595).
+DECISION_CARD_FIELDS: frozenset[str] = SNIPPET_FIELDS | {"event_description", "outcome"}
 
 # A decision's AI-written JSON blobs and parsed agenda/minutes: every string inside is redacted. The two labels are what the
 # decision timeline takes out of competing_views (#5560).

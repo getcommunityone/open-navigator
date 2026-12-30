@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { initials, memberCards, speakingLine, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
+import { initials, memberCards, speakingLine, unsettledMayorNote, type JurisdictionBodies, type MemberCard } from '../../lib/governingBodies'
 import HowCalculated from '../stance/HowCalculated'
 
 /** A photo from the official's own government site; initials when there is none or it won't load. */
-function Face({ card }: { card: MemberCard }) {
+export function Face({ card }: { card: MemberCard }) {
   const [broken, setBroken] = useState(false)
   if (card.photo_url && !broken) {
     return (
@@ -33,12 +33,14 @@ function Face({ card }: { card: MemberCard }) {
 export default function MemberCards({ data }: { data: JurisdictionBodies }) {
   const cards = memberCards(data.bodies)
   const main = data.bodies.find((b) => b.is_primary)
-  if (!main || cards.length === 0) return null
+  const mayors = unsettledMayorNote(main)
+  if (!main || (cards.length === 0 && !mayors)) return null
   return (
     <section aria-labelledby="member-cards-heading" className="mb-8" data-testid="member-cards">
       <h2 id="member-cards-heading" className="text-xl font-bold text-gray-900">
         {data.jurisdiction_name} {main.body_name}
       </h2>
+      {mayors && <p className="mt-1 text-sm text-gray-700">{mayors}</p>}
       <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
           <li key={c.key} className="flex gap-4 rounded-lg border border-gray-200 bg-white p-4">

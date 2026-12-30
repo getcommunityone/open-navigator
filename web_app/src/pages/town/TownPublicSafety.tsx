@@ -245,7 +245,7 @@ function PublicSafetyHeroCard({ item, picture: chosen }: { item: PublicSafetyNew
   )
 }
 
-function PublicSafetyTile({ item, picture: chosen }: { item: PublicSafetyNewsItem; picture?: StoryPictureName }) {
+export function PublicSafetyTile({ item, picture: chosen }: { item: PublicSafetyNewsItem; picture?: StoryPictureName }) {
   const label = newsTopicLabel(item.topic_slug)
   const Icon = TOPIC_ICONS[item.topic_slug] ?? Shield
   const picture = chosen ?? topicPicture({ query_id: item.topic_slug, name: label })

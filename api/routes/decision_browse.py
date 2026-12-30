@@ -19,6 +19,8 @@ Filters are all query-time (no new dbt models):
 - topic_id    -> resolve_topic_tsquery() + JOIN event_decision.search_tsv
 - question_id -> EXISTS against public.question_instance (local_decision)
 - state       -> normalize_state_input() -> ii.state_code
+- jurisdiction_id -> ii.jurisdiction_id, one government by its exact id (#5595)
+- topic       -> the wordings of one topic of api/decision_topics.py -> ii.primary_theme (#5595)
 - city / q    -> ILIKE over the display columns
 
 Patterns mirror lenses.py / decisions.py: asyncpg pool via get_db_pool(), an
@@ -35,7 +37,9 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.decision_topics import DECISION_TOPICS, themes_for, topic_by_slug
 from api.meeting_type import meeting_type_available, meeting_type_subquery
+from api.place_scope import clean_place_id
 from api.routes.lenses import (
     LensCard,
     body_name_subquery,
@@ -47,7 +51,7 @@ from api.routes.lenses import (
 )
 from api.routes.search import resolve_topic_tsquery, require_cause_tsquery
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import DECISION_CARD_FIELDS, SNIPPET_FIELDS, redact_response
 
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 
@@ -86,7 +90,8 @@ _CARD_COLS = """
     ii.total_votes,
     ii.competing_views_count,
     ii.net_dollar_impact,
-    ii.interestingness_score
+    ii.interestingness_score,
+    ii.outcome
 """
 
 # Sort modes. `contested` leads with the most opposing views, then the closest
@@ -129,6 +134,8 @@ def _build_filters(
     q: Optional[str],
     meeting_id: Optional[int] = None,
     outcome: Optional[str] = None,
+    place_id: Optional[str] = None,
+    themes: Optional[List[str]] = None,
 ) -> tuple[str, str, List[Any], str]:
     """
     Build the shared FROM/JOIN clause + WHERE predicate + ordered params + the
@@ -192,6 +199,18 @@ def _build_filters(
         params.append(meeting_id)
         idx += 1
 
+    if place_id:
+        # One government, by id (#5595). Its state and city are decided by it, and a city and its county can share a name.
+        clauses.append(f"ii.jurisdiction_id = ${idx}")
+        params.append(place_id)
+        idx += 1
+        state_code = city = None
+
+    if themes is not None:
+        clauses.append(f"ii.primary_theme = ANY(${idx}::text[])")
+        params.append(themes)
+        idx += 1
+
     if state_code:
         clauses.append(f"ii.state_code = ${idx}")
         params.append(state_code)
@@ -214,6 +233,9 @@ def _build_filters(
 
     where_sql = " AND ".join(clauses) if clauses else "TRUE"
     return from_sql, where_sql, params, snippet_sql
+
+
+_THEMES_SQL = "SELECT DISTINCT primary_theme FROM item_interestingness WHERE primary_theme IS NOT NULL"
 
 
 @router.get("", response_model=DecisionListResponse)
@@ -239,6 +261,13 @@ async def list_decisions(
     meeting_id: Optional[int] = Query(
         None, description="Meeting id — keep only decisions from this meeting "
                           "(item_interestingness.meeting_id = event_meeting_id).",
+    ),
+    jurisdiction_id: Optional[str] = Query(
+        None, description="One government, by its exact id; state and city are then ignored (#5595).",
+    ),
+    topic: Optional[str] = Query(
+        None, description="One topic of the short list (the values of GET /api/places/{id}/decision-topics and of the "
+                          "topic filter of GET /api/meetings), e.g. housing-and-zoning (#5595).",
     ),
     state: Optional[str] = Query(
         None, description="2-letter code or full state name (normalized).",
@@ -280,8 +309,17 @@ async def list_decisions(
         )
     state_code = normalize_state_input(state)
     q = q.strip() if q and q.strip() else None
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    asked = topic_by_slug(topic) if topic and topic.strip() else None
+    if topic and topic.strip() and asked is None:
+        raise HTTPException(status_code=422, detail=f"topic must be one of {[t.slug for t in DECISION_TOPICS]}")
 
     with tracer.start_as_current_span("decisions-list") as span:
+        span.set_attribute("decisions.jurisdiction_id", place_id or "")
+        span.set_attribute("decisions.topic", asked.slug if asked else "")
         span.set_attribute("decisions.sort", sort_key)
         span.set_attribute("decisions.state_code", state_code or "")
         span.set_attribute("decisions.city", city or "")
@@ -327,16 +365,18 @@ async def list_decisions(
                 if topic_tsquery else cause_tsquery
             )
 
-        from_sql, where_sql, params, snippet_sql = _build_filters(
-            topic_tsquery, question_id, state_code, city, q, meeting_id, outcome
-        )
-        if sort_key == "contested":
-            where_sql = f"({where_sql}) AND {_CONTESTED_WHERE}"
-
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 with tracer.start_as_current_span("decisions-list.query") as qspan:
+                    themes = themes_for(asked.slug, [r["primary_theme"] for r in await conn.fetch(_THEMES_SQL)]) if asked else None
+                    from_sql, where_sql, params, snippet_sql = _build_filters(
+                        topic_tsquery, question_id, state_code, city, q, meeting_id, outcome, place_id, themes
+                    )
+                    if themes is not None and snippet_sql == "NULL":
+                        snippet_sql = "ii.summary"  # what was decided, in the record's words: why it is under this topic
+                    if sort_key == "contested":
+                        where_sql = f"({where_sql}) AND {_CONTESTED_WHERE}"
                     count_sql = f"SELECT COUNT(*) FROM {from_sql} WHERE {where_sql}"
                     total = int(await conn.fetchval(count_sql, *params) or 0)
                     qspan.set_attribute("decisions.total", total)
@@ -374,4 +414,4 @@ async def list_decisions(
             pagination=DecisionListPagination(
                 total=total, limit=limit, offset=offset
             ),
-        ), SNIPPET_FIELDS)
+        ), DECISION_CARD_FIELDS)

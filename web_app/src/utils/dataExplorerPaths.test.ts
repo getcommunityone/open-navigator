@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mapKindOf } from '../components/explorer/MapKindSwitch'
-import { DATA_EXPLORER_ENTRY, mapsEntryHref, resolveMapLegacyRedirect } from './dataExplorerPaths'
+import { DATA_EXPLORER_ENTRY, mapsEntryHref, resolveMapLegacyRedirect, townMapHref } from './dataExplorerPaths'
 
 describe('resolveMapLegacyRedirect (#1942)', () => {
   it('redirects /data-explorer/map-legacy/us/:vintage/:metric to /data-explorer/map/us/:vintage/:metric', () => {
@@ -49,5 +49,17 @@ describe('where Maps opens (#5597, #5633)', () => {
     expect(mapsEntryHref({ state: 'Alabama' })).toBe(LOCAL)
     // The page reads it as the local issues map, not the community data one.
     expect(mapKindOf(new URLSearchParams(LOCAL.split('?')[1]))).toBe('government')
+  })
+})
+
+// #5595: the Map link under a town's name.
+describe('townMapHref', () => {
+  it('opens the same map on the town’s own state and county', () => {
+    const county = new URLSearchParams(townMapHref({ state_code: 'AL', county_geoid: '01125' }).split('?')[1])
+    expect([county.get('map_state'), county.get('county')]).toEqual(['AL', '01125'])
+  })
+  it('opens on the state when no county is on record, or the one on record is another state’s', () => {
+    expect(townMapHref({ state_code: 'AL', county_geoid: null })).toBe(mapsEntryHref({ state: 'AL' }))
+    expect(townMapHref({ state_code: 'AL', county_geoid: '13121' })).toBe(mapsEntryHref({ state: 'AL' }))
   })
 })

@@ -73,7 +73,9 @@ export default function YourTown({
   const tabParam = params.get('tab')
   // The town selected, else the account's, else the only one they follow (#5628).
   const own = useReaderPlace()
-  const target = yourTownTarget(params, own.place)
+  // "Find another town" on a town's page (#5595) asks, whatever town is saved, and changes nothing the reader has saved.
+  const finding = params.has('find')
+  const target = finding ? null : yourTownTarget(params, own.place)
   const place = useQuery({
     queryKey: ['place', 'by-name', target?.state, target?.city],
     queryFn: () => fetchPlace(target!),
@@ -84,7 +86,7 @@ export default function YourTown({
   const missing = target !== null && !target.id && place.data === null
   useDocumentTitle(ask?.title ?? (target && !missing ? 'My Town' : PLAIN_NAMES.findTown))
   // Their follows are still being read, and may name it: the question isn't asked and then taken back.
-  if (!target && own.pending)
+  if (!target && !finding && own.pending)
     return (
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         <PageSkeleton what="your town" />

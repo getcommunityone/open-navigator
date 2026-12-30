@@ -33,6 +33,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.place_scope import clean_place_id
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 
 router = APIRouter(prefix="/api/local-finance", tags=["local-finance"])
@@ -90,6 +91,16 @@ _COUNTY_SQL = f"""
       AND ($3::int IS NULL OR fiscal_year = $3::int)
     ORDER BY (lower(jurisdiction_name) = lower($2)) DESC,
              fiscal_year DESC
+    LIMIT 1
+"""
+
+# One government by its exact id (#5595): a village and its town, or a city and its county, can share a name.
+_PLACE_SQL = f"""
+    SELECT {_FINANCE_COLS}
+    FROM jurisdiction_finance
+    WHERE jurisdiction_id = $1
+      AND ($2::int IS NULL OR fiscal_year = $2::int)
+    ORDER BY fiscal_year DESC, direct_expenditure DESC NULLS LAST
     LIMIT 1
 """
 
@@ -439,6 +450,14 @@ async def get_local_finance(
             "Omit for the city→county→state cascade."
         ),
     ),
+    jurisdiction_id: Optional[str] = Query(
+        None,
+        description=(
+            "One government, by its exact id; state, city, county and level are then "
+            "ignored, and a government with no row of its own is a 404, never "
+            "another place's figures (#5595)."
+        ),
+    ),
     year: Optional[str] = Query(
         None,
         description=(
@@ -471,6 +490,11 @@ async def get_local_finance(
             )
         year_int = int(y)
 
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
     _ALLOWED_LEVELS = {"city", "county", "state", "school_district"}
     if level is not None and level not in _ALLOWED_LEVELS:
         raise HTTPException(
@@ -484,6 +508,7 @@ async def get_local_finance(
         span.set_attribute("local_finance.state_code", state_code)
         span.set_attribute("local_finance.city", city or "")
         span.set_attribute("local_finance.county", county or "")
+        span.set_attribute("local_finance.jurisdiction_id", place_id or "")
         span.set_attribute("local_finance.requested_level", level or "")
         span.set_attribute("local_finance.requested_year", year_int or 0)
 
@@ -494,7 +519,17 @@ async def get_local_finance(
                 level_out = "state"
                 matched = False
 
-                if level is not None:
+                if place_id:
+                    # That government or nothing: no cascade to the county or the state.
+                    level = city = county = None
+                    with tracer.start_as_current_span("local-finance-place"):
+                        row = await conn.fetchrow(_PLACE_SQL, place_id, year_int)
+                    if row is None:
+                        span.set_attribute("local_finance.found", False)
+                        raise HTTPException(status_code=404, detail="No finance data available for this government.")
+                    level_out, matched = row["gov_type"], True
+
+                elif level is not None:
                     # Forced single-level fetch: skip the cascade entirely.
                     if level == "city":
                         if not city:
