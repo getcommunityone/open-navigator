@@ -21,12 +21,13 @@ import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any, NamedTuple
 
 from core_lib.privacy.given_names import given_names
 from core_lib.privacy.ordinary_words import is_ordinary
 
-from api.reel_map_rules import on_roster, find_office, speakers_of
+from api.reel_map_rules import find_office, on_roster, speakers_of, word_set
 
 
 class Official(NamedTuple):
@@ -39,8 +40,8 @@ class Official(NamedTuple):
 
 # fmt: off
 #: Words around a name that are not it: forms of address, offices, bodies, departments and the reading's own fillers.
-_NOT_A_NAME = frozenset("""
-    mr mrs ms miss dr rev reverend sir madam madame madame mister the and of for at from by his her our
+_NOT_A_NAME = word_set("""
+    mr mrs ms miss dr rev reverend sir madam madame mister the and of at from by his her our
     unknown unidentified unnamed null none role person speaker male female man woman member members
     president vice chair chairman chairwoman chairperson chairs mayor councilmember councilman councilwoman councilor
     councillor alderman alderwoman commissioner commissioners supervisor supervisors selectman selectwoman trustee chief
@@ -48,28 +49,29 @@ _NOT_A_NAME = frozenset("""
     council board commission committee city town county village state district ward position seat select school public
     building health human services service finance planning water fire police safety zoning library housing parks works
     special beverage adjustment light department office staff task force highway engineer planner parliamentarian
-    alabama florida georgia illinois massachusetts washington wisconsin al fl ga il ma wa wi
+    maam god self awesome echo compressional deafening ducking trifles cip cipc cityof
     one two three four five six seven eight nine ten
-""".split())
+""")
+_STATES = word_set("alabama florida georgia illinois massachusetts washington wisconsin al fl ga il ma wa wi")
 #: First names people are called by, which a surname hardly ever is: "Council member Mike" says too little.
-_ONLY_FIRST = frozenset("""
+_ONLY_FIRST = word_set("""
     alan alison allison amy andrea andrew andy angela ann anna anne arlene barbara ben betty bill bob brandon brian caleb
     carl carol cathy charlie chris christine christopher cindy cynthia dan daniel dave david deb debbie deborah dennis diane
-    dick don donna doug ed edward elizabeth emily eric frank fred gary george greg heather henry jack jacob jake james jane
+    dick don donna doug ed edward elizabeth emily eric frank fred gary george greg heather henry ingrid jack jacob jake james jane
     janet jason jay jean jeff jennifer jeremiah jeremy jerry jessica jim jimmy joan joe john johnny jon jonathan joseph josh
     joshua judy julie karen kate katherine kathy keith ken kenneth kevin kim kirk larry laura laurie linda lisa liz lori
-    louie lydia margaret maria mark martha mary matt matthew megan melissa michael michelle mike nancy nate nathan nicole
-    nick pam pamela pat patricia patrick paul peggy peter phil philip rachel randy rebecca rich richard rick rob robbie
-    robert robin roger ron ronald rosie ruth ryan sally sam samuel sandra sandy sara sarah sean sharon sheila sonia sonja
+    louie lydia lyn lynn margaret maria mark martha mary matt matthew megan melissa michael mickey michelle mike nancy nate nathan nicole
+    nick pam pamela pat patricia patrick paul peggy peter phil philip rachel randy rebecca rhonda rich richard rick rob robbie
+    robert robin rodney roger ron ronald rosie ruth ryan sally sam samuel sandra sandy sara sarah sean sharon sheila sonia sonja
     sonny sonya stefan stephan stephanie stephen steve steven sue susan tanya ted teresa terry tim timothy tina todd tom tony
     trina vanessa vicki walter wendy william zach
-""".split())
+""")
 #: Ordinary words that are common surnames too: "Council member Green".
-_SURNAMES_TOO = frozenset("""
+_SURNAMES_TOO = word_set("""
     banks barber best bishop black brown bush church cook craft cross day field fields fish fisher forest fox green hall hill
     hope hunt judge king knight lane law laws levy little long love marsh mills moss page park parks pope power powers price
     rice rose small snow stone street swift wall ward waters weaver wells west white wood woods young
-""".split())
+""")
 #: The heads of a council are members of it: "Council president Sample" and "Council member Sample" are one person.
 _BODY = {
     "Council member": "council", "Council president": "council", "Deputy mayor": "council", "Vice mayor": "council",
@@ -79,6 +81,16 @@ _BODY = {
 #: The office shown for someone recorded under several: the one said most, and on a tie not the plain member's.
 _PLAIN = frozenset({"Council member", "Select board member", "Commissioner", "Supervisor"})
 # fmt: on
+#: Offices that private groups and workplaces have too. The surname is shown only when the record says which public body.
+_NEEDS_A_BODY = {
+    "Chair": frozenset(
+        {"board", "commission", "commissioners", "committee", "council", "authority"}
+    ),
+    "Vice chair": frozenset(
+        {"board", "commission", "commissioners", "committee", "council", "authority"}
+    ),
+    "Supervisor": frozenset({"board", "county", "supervisors"}),
+}
 _SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv"})
 _SAME_SURNAME = 0.8
 _SAME_FIRST_NAME = 0.7
@@ -132,7 +144,8 @@ def _words(tokens: Sequence[str], places: Collection[str]) -> list[str]:
             out.append(f"o{t}")
         elif t.isalpha() and t not in _NOT_A_NAME and t not in _SUFFIXES and t not in places:  # fmt: skip
             out.append(t)
-    # An initial between two names says nothing; one before a surname is a first name.
+    # Letters with no vowel are initials ("cj"). An initial between two names says nothing; before a surname it is a first name.
+    out = [t for t in out if len(t) == 1 or t == "ng" or re.search(r"[aeiouy]", t)]
     return [t for i, t in enumerate(out) if len(t) > 1 or (i == 0 and len(out) > 1)]
 
 
@@ -144,7 +157,9 @@ def _name_part(slug: str, places: Collection[str]) -> list[str]:
         return []
     before = _words(words[: at.start], places)
     if before:
-        return before
+        # "ann_sample_landmarks_committee_chair": the committee's own word is not the surname.
+        of_a_committee = {"committee", "commission"} & set(words[: at.start])
+        return before[:2] if of_a_committee else before
     after = words[at.end :]
     # What comes before "city council", or after "city of", is the place: "mayor_springfield_city_council".
     for i, w in enumerate(after):
@@ -165,8 +180,16 @@ def _places(slugs: Iterable[str], town: str | None) -> frozenset[str]:
         at = find_office(slug)
         if at and _words(words[: at.start], out):
             out.update(words[at.end :])
-        out.update(b for a, b in zip(words, words[1:], strict=False) if a == "of")
-    return frozenset(out)
+        named = [w for w in words if w.isalpha()]
+        if at is None and named[:2] == ["unknown", "unknown"]:
+            out.add(named[-1])
+        for a, b in pairwise(words):
+            # "city_of_springfield", "council_member_2_springfield"
+            if a == "of" or a.isdigit():
+                out.add(b)
+            elif b in _STATES:
+                out.add(a)
+    return frozenset(out | _STATES)
 
 
 def _read(words: Sequence[str], clear: Collection[str], titled: bool) -> _Heard | None:
@@ -213,7 +236,11 @@ def _find(people: Sequence[_Person], heard: _Heard, group: str, decision: int) -
     return [
         p for p in same_group
         if decision not in p.decisions
-        and (_same_surname(p.last, joined) or (len(heard.words) == 1 and heard.words[0] in p.firsts))
+        and (
+            _same_surname(p.last, joined)
+            or _same_surname(p.last, heard.words[-1])
+            or (len(heard.words) == 1 and heard.words[0] in p.firsts)
+        )
     ]  # fmt: skip
 
 
@@ -240,7 +267,11 @@ def officials_in_meeting(
                 continue
             titled = bool({"mr", "mrs", "ms"} & set(slug.lower().split("_")))
             confirmed = on_roster(slug, at.family, town, roster)
-            seen.append((i, at.label, confirmed, _read(parts[slug], clear, titled)))
+            heard = _read(parts[slug], clear, titled)
+            body = _NEEDS_A_BODY.get(at.label)
+            if heard and body and not body & set(slug.lower().split("_")):
+                heard = heard._replace(last=None)
+            seen.append((i, at.label, confirmed, heard))
     often = Counter(h.last for _, _, _, h in seen if h and h.last)
     seen.sort(key=lambda s: (
         s[2] is None, not (s[3] and s[3].last), not (s[3] and s[3].first),
@@ -261,7 +292,9 @@ def officials_in_meeting(
                 people.append(person)
         elif heard:
             fits = _find(people, heard, group, i)
-            exact = [p for p in fits if heard.last and _bare(p.last) == _bare(heard.last)]
+            exact = [
+                p for p in fits if heard.last and _bare(p.last) == _bare(heard.last)
+            ]
             fits = exact or fits
             if len(fits) == 1 or (len(fits) > 1 and heard.last and not exact):
                 person = fits[0]
