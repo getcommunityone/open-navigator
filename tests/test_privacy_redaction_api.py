@@ -45,6 +45,8 @@ HANDLERS: dict[str, list[str]] = {
     "trending_terms": ["trending_term_evidence"],
     "topics": ["list_topic_meetings", "topic_states", "list_topic_decisions"],
     "topic_outcomes": ["topic_outcomes"],
+    "topic_counted_meetings": ["topic_counted_meetings"],
+    "topic_reading_meetings": ["topic_meetings_by_reading"],
     "topic_upcoming": ["topic_upcoming"],
     "topic_companies": ["topic_companies"],
     "topic_organizations": ["topic_organizations"],
@@ -56,7 +58,8 @@ HANDLERS: dict[str, list[str]] = {
     "meeting_quotes": ["topic_quotes"],
     "policy_questions": ["get_question_meetings", "get_question_jev", "get_question_instances", "get_policy_question"],
     "meeting_browse": ["list_meetings"],
-    "meetings": ["get_meeting"],
+    "next_meetings": ["next_meetings"],
+    "meetings": ["get_meeting", "get_meeting_by_video"],
     "meeting_comparison": ["get_meeting_comparison", "analyze_document_gaps"],
     "decisions": ["get_decision", "get_decision_map", "get_related_decisions", "get_decision_thread"],
     "decision_browse": ["list_decisions"],
@@ -67,6 +70,7 @@ HANDLERS: dict[str, list[str]] = {
     "short_term_rentals": ["platform_companies"],
     "editions": ["get_edition"],
     "event_bills": ["get_bill_reference"],
+    "reels": ["list_reels"],
 }
 CASES = [(m, h) for m, hs in HANDLERS.items() for h in hs]
 

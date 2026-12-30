@@ -1,4 +1,4 @@
-// Decisions a reader saved (#5475). The list is kept on this device only, in local storage: nothing here is sent to the
+// Decisions and meetings (#5569) a reader saved (#5475). The list is kept on this device only, in local storage: nothing here is sent to the
 // server, logged or counted. Reels, the Home cards, the decision lists and the saved list all read it through this file,
 // so they never disagree.
 import { useSyncExternalStore } from 'react'
@@ -10,7 +10,7 @@ export const SAVED_PATH = '/settings?section=saved'
 export const SAVED_NOTE = 'Saved on this device. No account needed.'
 
 export interface SavedDecision {
-  /** The decision's id (`event_decision_id`). */
+  /** The decision's id (`event_decision_id`), or a meeting's own path (`meetings/82196`), see `savedPath`. */
   id: string
   /** The words the card showed, so the list draws without a request. */
   headline: string
@@ -67,9 +67,27 @@ export function isSaved(id: string): boolean {
 export function toggleSaved(entry: SavedEntry, now: Date = new Date()): boolean {
   const list = listSaved()
   const on = !list.some((d) => d.id === entry.id)
-  const next = on
-    ? [{ id: entry.id, headline: entry.headline, place: entry.place, date: entry.date, saved_at: now.toISOString() }, ...list].slice(0, MAX_SAVED)
-    : list.filter((d) => d.id !== entry.id)
+  keep(
+    on
+      ? [{ id: entry.id, headline: entry.headline, place: entry.place, date: entry.date, saved_at: now.toISOString() }, ...list].slice(0, MAX_SAVED)
+      : list.filter((d) => d.id !== entry.id),
+  )
+  return on
+}
+
+/** Undo of a Remove (#5593): the entry goes back where it was, with the time it was first saved. */
+export function restoreSaved(entry: SavedDecision, index: number): void {
+  const list = listSaved()
+  if (list.some((d) => d.id === entry.id)) return
+  keep([...list.slice(0, index), entry, ...list.slice(index)].slice(0, MAX_SAVED))
+}
+
+/** False once the browser has refused storage: the list then lasts only while the page is open. */
+export function savedOnDevice(): boolean {
+  return kept === null
+}
+
+function keep(next: SavedDecision[]): void {
   try {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify(next))
     kept = null
@@ -78,7 +96,6 @@ export function toggleSaved(entry: SavedEntry, now: Date = new Date()): boolean 
     kept = next
   }
   watchers.forEach((tell) => tell())
-  return on
 }
 
 /** The id in one of our own decision links (`/decisions/:id`), or null. */
@@ -90,6 +107,16 @@ export function decisionIdFromUrl(url: string | null | undefined): string | null
   } catch {
     return null
   }
+}
+
+/** What Save keeps for a meeting (#5569): its own page's path stands in for an id, so it sits in the same list. */
+export function meetingEntryId(path: string): string {
+  return path.replace(/^\/+/, '').replace(/[?#].*$/, '')
+}
+
+/** Our own page for a saved row: a meeting's (`meetings/82196`, `meetings/video/…`), else a decision's. */
+export function savedPath(entry: Pick<SavedEntry, 'id'>): string {
+  return /^meetings\/[^?#]+$/.test(entry.id) ? `/${entry.id}` : `/decisions/${encodeURIComponent(entry.id)}`
 }
 
 /** What Save keeps for a decision card: null when the card doesn't open one of our decision pages. */

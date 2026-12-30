@@ -16,7 +16,11 @@ from datetime import datetime
 from typing import Any
 
 import asyncpg
-from core_lib.privacy.news_gate import headline_withheld, public_figures
+from core_lib.privacy.news_gate import (
+    headline_withheld,
+    is_excluded_source,
+    public_figures,
+)
 from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
@@ -160,7 +164,7 @@ async def fetch_jev_rationale(conn: Any, news_item_ids: Iterable[str | None]) ->
 
 
 def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
-    """Name gate and de-duplication over candidate rows (newest first). Returns (kept, withheld_by_name_gate).
+    """Publisher gate, name gate and de-duplication over candidate rows (newest first). Returns (kept, withheld).
     Two rows with one headline (the same story under two URLs, or one story under two topics) keep the first."""
     kept: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -170,6 +174,9 @@ def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
         if not key or key in seen:
             continue
         if _SCHOOL_TOPIC_RE.search(r.get("topic_slug") or "") or not (r.get("url") or "").lower().startswith(("http://", "https://")):
+            withheld += 1
+            continue
+        if is_excluded_source(r.get("url"), r.get("publisher")):  # a hate site or one side's own outlet (#5603)
             withheld += 1
             continue
         if not passes_name_gate(r["title"], r["state_code"], r.get("jurisdiction_name")):

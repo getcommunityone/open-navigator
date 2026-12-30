@@ -248,12 +248,7 @@ function stem(t: string): string {
  * Checked by hand against captions: `web_docs/docs/development/decision-page-wording.md`.
  */
 export function findItemStart(cues: Cue[], itemText: string): ItemStart | null {
-  const keywords = new Set(
-    itemTokens(itemText)
-      .filter((t) => !ITEM_STOPWORDS.has(t) && (t.length >= 4 || /\d{2,}/.test(t)))
-      .map(stem)
-      .filter((t) => t.length >= 3 || /\d/.test(t)),
-  )
+  const keywords = itemWords(itemText)
   if (keywords.size < MIN_ITEM_WORDS || cues.length < 5) return null
 
   // Each time a word of the item is heard, and in how many half minutes of the meeting it is.
@@ -344,4 +339,41 @@ export function findItemStart(cues: Cue[], itemText: string): ItemStart | null {
   const windowIndices: number[] = []
   for (let i = start.cue; i < cues.length && cues[i].start - start.at <= 15; i++) windowIndices.push(i)
   return { startSeconds: start.at, windowIndices }
+}
+
+/** How many different words of the item must be heard around a clip's start for it to be this item. */
+const MIN_CLIP_WORDS = 3
+/** And their share of the item's words, so a long decision needs more than three common ones. */
+const MIN_CLIP_SHARE = 0.25
+
+/** The item's own words (headline and decision), without the ones nearly every item uses. */
+function itemWords(itemText: string): Set<string> {
+  return new Set(
+    itemTokens(itemText)
+      .filter((t) => !ITEM_STOPWORDS.has(t) && (t.length >= 4 || /\d{2,}/.test(t)))
+      .map(stem)
+      .filter((t) => t.length >= 3 || /\d/.test(t)),
+  )
+}
+
+/**
+ * The moment the page plays from (#5569): where the words say the meeting takes the item up (`findItemStart`), else the
+ * start `decision_clip` gives, but only when the item's own words are heard there. Null when neither can be trusted.
+ *
+ * On 2026-12-29, of 60 clips with a transcript, `findItemStart` also found the item in 12. It agreed with the clip within
+ * 4 seconds in 6; in the other 6 the clip was wrong by 5 to 40 minutes (one started at the opening prayer).
+ */
+export function itemMoment(cues: Cue[], itemText: string, clipStart?: number | null): ItemStart | null {
+  const found = findItemStart(cues, itemText)
+  if (found || clipStart == null) return found
+  const words = itemWords(itemText)
+  const heard = new Set<string>()
+  const windowIndices: number[] = []
+  cues.forEach((c, i) => {
+    if (c.start < clipStart - 5 || c.start > clipStart + ITEM_WINDOW) return
+    for (const t of itemTokens(c.text)) if (words.has(stem(t))) heard.add(stem(t))
+    if (c.start <= clipStart + 15) windowIndices.push(i)
+  })
+  if (windowIndices.length === 0 || heard.size < MIN_CLIP_WORDS || heard.size < MIN_CLIP_SHARE * words.size) return null
+  return { startSeconds: clipStart, windowIndices }
 }

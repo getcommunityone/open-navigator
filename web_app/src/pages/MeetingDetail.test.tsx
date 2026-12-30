@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import MeetingDetail from './MeetingDetail'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 // The player draws whatever the page puts under the video, so the test can see where the summary lands.
 vi.mock('../components/MeetingPlayer', () => ({
   default: ({
@@ -107,5 +108,72 @@ describe('MeetingDetail shows exactly one summary, under the video (#3090, #3114
     expect(turns).toContain('data-summary-source="claude_pass2"')
     const captions = render({ ...BASE, summary: SUMMARY, transcript_kind: 'captions' })
     expect(captions).toContain('data-transcript-kind="captions"')
+  })
+})
+
+describe('MeetingDetail opens with the record top (#5569)', () => {
+  const DECISIONS = [
+    { event_decision_id: 'd1', headline: 'Road contract', outcome: 'Approved', primary_theme: 'Roads', vote_yes: 4, vote_no: 1 },
+    { event_decision_id: 'd2', headline: 'Fence request', outcome: 'Denied', primary_theme: 'Zoning', vote_yes: null, vote_no: null },
+    { event_decision_id: 'd3', headline: 'Bridge repair', outcome: 'Approved', primary_theme: 'Roads', vote_yes: 0, vote_no: 0 },
+  ]
+  const FULL = {
+    ...BASE,
+    summary: SUMMARY,
+    decisions: DECISIONS,
+    jurisdiction_id: 'example_0100000',
+    jurisdiction_place_name: 'Example City',
+    financial_items: [{ event_financial_item_id: 'f1', financial_item_id: 'x', event_description: 'Road contract', amount: 5, amount_type: 'contract' }],
+    provenance: { model: 'gemini-test' },
+  }
+
+  it('lists every part of the page in order: the new top first, all that was there before further down', () => {
+    const html = render(FULL)
+    const parts = [
+      'data-testid="record-trail"',
+      'data-testid="record-top"',
+      'data-testid="record-picture"',
+      'Public meeting',
+      'data-testid="record-topic"',
+      '<h1',
+      'data-testid="record-town"',
+      'data-testid="record-tally"',
+      'data-testid="record-watch"',
+      'data-testid="record-save"',
+      'data-testid="record-share"',
+      'data-testid="record-follow"',
+      'No agenda',
+      'Minutes not yet published',
+      'data-testid="record-source"',
+      'data-testid="on-this-page"',
+      'Decisions at this meeting',
+      'Watch the meeting',
+      'data-testid="meeting-summary"',
+      'data-testid="discussion-breakdown"',
+      'Money discussed',
+      'data-testid="analysis-provenance"',
+      'For information and research only',
+    ]
+    const at = parts.map((p) => html.indexOf(p))
+    expect(parts.filter((_, i) => at[i] < 0)).toEqual([])
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  })
+
+  it('names the meeting, counts its decisions by result, and gives each its own', () => {
+    const html = render(FULL)
+    expect(html).toMatch(/<h1[^>]*>City Council, May 1, 2026<\/h1>/)
+    expect(html).toContain('3 decisions: 2 approved, 1 denied')
+    expect(html).toContain('data-testid="record-topic">Roads<')
+    for (const d of DECISIONS) expect(html).toContain(`href="/decisions/${d.event_decision_id}"`)
+    expect(html).toContain('4–1 vote')
+    // No count on record, and a 0–0 count, are never drawn as a vote.
+    expect(count(html, 'No vote count recorded')).toBe(2)
+    expect(html).not.toContain('0–0')
+  })
+
+  it('says so when it holds no decision, and never fills one in', () => {
+    const html = render({ ...BASE, summary: SUMMARY })
+    expect(html).toContain('No decisions on record from this meeting')
+    expect(html).not.toContain('Decisions at this meeting')
   })
 })

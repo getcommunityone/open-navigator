@@ -12,10 +12,16 @@ A separate dbt model LEFT JOINs this cache into ``event_place``; this package
 only produces and populates the cache table.
 """
 
-from .census_batch import CensusBatchGeocoder, CensusGeocodeResult, parse_census_csv
+from .census_batch import (
+    CensusBatchGeocoder,
+    CensusGeocodeResult,
+    lookup_census_block,
+    parse_census_csv,
+)
 
 __all__ = [
     "CensusBatchGeocoder",
     "CensusGeocodeResult",
+    "lookup_census_block",
     "parse_census_csv",
 ]

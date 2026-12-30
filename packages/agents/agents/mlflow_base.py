@@ -14,7 +14,7 @@ from mlflow.pyfunc import PythonModel
 from mlflow.models import infer_signature
 from mlflow.tracking import MlflowClient
 import pandas as pd
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import AgentRole, AgentMessage, AgentStatus
@@ -114,7 +114,7 @@ class MLflowAgentBase(PythonModel, ABC):
                             result = self._process_request(request)
                             result["status"] = "success"
                             result["agent_id"] = self.agent_id
-                            result["timestamp"] = datetime.utcnow().isoformat()
+                            result["timestamp"] = datetime.now(UTC).isoformat()
                             results.append(result)
                             
                             req_span.set_attribute("status", "success")
@@ -124,7 +124,7 @@ class MLflowAgentBase(PythonModel, ABC):
                                 "status": "error",
                                 "error": str(e),
                                 "agent_id": self.agent_id,
-                                "timestamp": datetime.utcnow().isoformat()
+                                "timestamp": datetime.now(UTC).isoformat()
                             }
                             results.append(error_result)
                             

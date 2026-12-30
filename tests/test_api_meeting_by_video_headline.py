@@ -9,6 +9,7 @@ import asyncio
 from typing import Any
 
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from api.routes import meetings
@@ -16,14 +17,18 @@ from api.routes import meetings
 VID = "abcdefghijk"
 
 
+RECENT = {"recent_transcribed_meeting": {"state_code": "AL", "jurisdiction_name": "Tuscaloosa City Schools"}}
+
+
 class _Row(dict):
     """asyncpg.Record stand-in."""
 
 
 class _Conn:
-    def __init__(self, emid: int | None, headline: dict[str, Any] | None):
+    def __init__(self, emid: int | None, headline: dict[str, Any] | None, recording: dict[str, dict[str, Any]] | None = None):
         self.emid = emid
         self.headline = headline
+        self.recording = RECENT if recording is None else recording
         self.calls: list[str] = []
 
     async def fetchval(self, sql: str, *params: Any):
@@ -35,8 +40,9 @@ class _Conn:
     async def fetchrow(self, sql: str, *params: Any):
         self.calls.append(sql)
         assert params == (VID,)
-        if "recent_transcribed_meeting" in sql:
-            return _Row(state_code="AL", jurisdiction_name="Tuscaloosa City Schools")
+        for table in ("recent_transcribed_meeting", "place_transcribed_meeting"):
+            if table in sql:
+                return _Row(self.recording[table]) if table in self.recording else None
         return _Row(self.headline) if self.headline is not None else None
 
 
@@ -104,14 +110,45 @@ def test_a_meeting_page_wins_and_no_headline_is_looked_up(monkeypatch) -> None:
 
 def test_no_page_and_no_headline_is_still_404(monkeypatch) -> None:
     empty = {"headline_title": None, "headline_summary": None, "headline_decisions": None}
-    assert _get(monkeypatch, _Conn(None, empty)).status_code == 404
-    assert _get(monkeypatch, _Conn(None, None)).status_code == 404
+    assert _get(monkeypatch, _Conn(None, empty, {})).status_code == 404
+    assert _get(monkeypatch, _Conn(None, None, {})).status_code == 404
+
+
+def _held(**kw) -> dict[str, Any]:
+    return {"meeting_title": "Example City Council", "meeting_date": "2026-12-08", "jurisdiction_id": "example_01",
+            "jurisdiction_name": "Example City", "city": None, "state_code": "AL", **kw}
+
+
+@pytest.mark.parametrize("table", ["recent_transcribed_meeting", "place_transcribed_meeting"])
+def test_a_recording_nobody_has_read_still_gives_its_own_title_day_and_town(monkeypatch, table: str) -> None:
+    """#5569: 51,659 recordings opened a page called only "Meeting recording", with no town and no day."""
+    async def fetch(self, sql: str, *params: Any):
+        return [{"jurisdiction_id": "example_01", "name": "Example City", "display_name": "Example City", "state_code": "AL"}]
+
+    monkeypatch.setattr(_Conn, "fetch", fetch, raising=False)
+    body = _get(monkeypatch, _Conn(None, None, {table: _held()})).json()
+    assert body == {
+        "video_id": VID, "event_meeting_id": None, "title": "Example City Council", "meeting_date": "2026-12-08",
+        "jurisdiction_name": "Example City", "state_code": "AL", "jurisdiction_id": "example_01",
+        "jurisdiction_place_name": "Example City",
+    }
+    # A town of the same name in another state is not this one: no page to open, nothing to follow.
+    other = _get(monkeypatch, _Conn(None, None, {table: _held(state_code="GA")})).json()
+    assert other["jurisdiction_name"] == "Example City" and other["jurisdiction_id"] is None
+
+
+def test_the_recordings_title_goes_through_the_privacy_filter(monkeypatch) -> None:
+    held = {"recent_transcribed_meeting": _held(meeting_title="Hearing for 4127 Elmwood Street")}
+    assert "4127" not in _get(monkeypatch, _Conn(None, None, held)).json()["title"]
 
 
 def test_the_headline_text_is_redacted_like_every_served_headline(monkeypatch) -> None:
     private = "Johnathan Pemberton of 4127 Elmwood Street asked for a variance."
     body = _get(monkeypatch, _Conn(None, _headline(headline_summary=private))).json()
     assert "4127 Elmwood" not in body["headline_summary"]
+    decided = '[{"headline": "Johnathan Pemberton of 4127 Elmwood Street got a variance", "outcome": "approved"}]'
+    body = _get(monkeypatch, _Conn(None, _headline(headline_decisions=decided))).json()
+    assert "4127 Elmwood" not in body["headline_decisions"][0]["headline"]
 
 
 def test_the_headline_is_redacted_with_its_place(monkeypatch) -> None:

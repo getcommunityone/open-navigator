@@ -133,10 +133,10 @@ describe('what people say at meetings (#5492, #5532)', () => {
     expect(out).toContain('Test quote number 1')
   })
 
-  it('draws three topics at the most, and the third from 900 px only: the feed starts sooner on a phone', () => {
+  it('draws three topics at the most, on a phone too: the quotes come after the first decisions now (#5566)', () => {
     const out = draw([...pair('A', 1), ...pair('B', 3), ...pair('C', 5), ...pair('D', 7)])
     const cards = [...out.matchAll(/<li class="([^"]*)" data-testid="home-quote-topic"/g)].map((m) => m[1])
-    expect(cards.map((c) => c.includes('max-[899px]:hidden'))).toEqual([false, false, true])
+    expect(cards.map((c) => c!.includes('hidden'))).toEqual([false, false, false])
   })
 })
 

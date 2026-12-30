@@ -75,9 +75,8 @@ export function QuoteLink({ q, testId = 'home-quote', showPlay = false }: { q: S
 }
 
 const BOX = 'mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4'
-/** Three across on a computer, two on a tablet, one on a phone. Below 900 px the third topic is left out: the feed starts sooner. */
-const GRID = 'mt-3 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))] min-[900px]:mt-4 min-[900px]:gap-4'
-const LATER = 'max-[899px]:hidden'
+/** Three across on a computer, two on a tablet, one on a phone, and every topic on each of them (#5566). */
+const GRID = 'mt-2 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))] min-[900px]:mt-3 min-[900px]:gap-4'
 /** How many topics are drawn at the most. */
 const TOPICS = 3
 
@@ -89,10 +88,10 @@ export function HomeQuotesView({ quotes, pending = false, counts = null }: { quo
   if (pending) {
     return (
       <div className={BOX} aria-hidden="true" data-testid="home-quotes-wait">
-        <div className="h-[72px] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa]" />
+        <div className="h-[92px] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa]" />
         <div className={GRID}>
           {Array.from({ length: TOPICS }, (_, i) => (
-            <div key={i} className={`h-[250px] rounded-2xl border border-stone-200 bg-white ${i > 1 ? LATER : ''}`} />
+            <div key={i} className="h-[250px] rounded-2xl border border-stone-200 bg-white" />
           ))}
         </div>
       </div>
@@ -116,8 +115,8 @@ export function HomeQuotesView({ quotes, pending = false, counts = null }: { quo
         <ChevronRight className="flex-none text-[#115e59]" size={24} aria-hidden="true" />
       </Link>
       <ul className={GRID} aria-label="Topics">
-        {pairs.map((qs, i) => (
-          <li key={qs[0]!.proposition_slug} className={`rounded-2xl border border-stone-200 bg-white p-2 pt-3 ${i > 1 ? LATER : ''}`} data-testid="home-quote-topic">
+        {pairs.map((qs) => (
+          <li key={qs[0]!.proposition_slug} className="rounded-2xl border border-stone-200 bg-white p-2 pt-3" data-testid="home-quote-topic">
             <h3 className="px-2 text-sm font-bold text-teal-800">{qs[0]!.topic_name}</h3>
             <ul className="mt-1 list-none space-y-1 p-0">
               {qs.map((q) => <li key={q.meeting_reading_side_id} data-testid="home-quote"><QuoteLink q={q} /></li>)}

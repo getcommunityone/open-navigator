@@ -66,6 +66,23 @@ describe('saved decisions', () => {
     expect(ids).not.toContain('d0')
   })
 
+  it('puts a removed one back where it was, with the time it was first saved (#5593)', async () => {
+    const store = storage()
+    const lib = await open(store)
+    for (const [id, day] of [['d1', '01'], ['d2', '02'], ['d3', '03']]) lib.toggleSaved(entry(id), new Date(`2026-01-${day}T10:00:00Z`))
+    const before = store.kept.get('saved-decisions')
+    for (const at of [0, 1, 2]) {
+      const gone = lib.listSaved()[at]
+      lib.toggleSaved(gone)
+      expect(lib.listSaved()).toHaveLength(2)
+      lib.restoreSaved(gone, at)
+      expect(store.kept.get('saved-decisions')).toBe(before)
+    }
+    // Saved again since: one row, not two.
+    lib.restoreSaved(lib.listSaved()[0], 2)
+    expect(store.kept.get('saved-decisions')).toBe(before)
+  })
+
   it('keeps the list while the page is open when the browser refuses storage', async () => {
     const lib = await open(storage(true))
     expect(lib.toggleSaved(entry('d1'))).toBe(true)
@@ -106,5 +123,17 @@ describe('saved decisions', () => {
     expect(lib.decisionIdFromUrl('/meetings/5')).toBeNull()
     expect(lib.decisionIdFromUrl('https://example.test/decisions/abc')).toBeNull()
     expect(lib.decisionIdFromUrl(undefined)).toBeNull()
+  })
+})
+
+describe('a saved meeting (#5569)', () => {
+  it('sits in the same list as the decisions, and each row opens its own page', async () => {
+    const lib = await open(storage())
+    expect(lib.meetingEntryId('/meetings/82196?t=30#summary')).toBe('meetings/82196')
+    lib.toggleSaved(entry('abc'))
+    lib.toggleSaved(entry(lib.meetingEntryId('/meetings/82196')))
+    expect(lib.listSaved().map((d) => lib.savedPath(d))).toEqual(['/meetings/82196', '/decisions/abc'])
+    expect(lib.savedPath({ id: 'meetings/video/abcdefghijk' })).toBe('/meetings/video/abcdefghijk')
+    expect(lib.isSaved('meetings/82196')).toBe(true)
   })
 })

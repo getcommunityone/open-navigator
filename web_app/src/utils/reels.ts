@@ -121,7 +121,7 @@ export function nextOffset({ offset, limit, total }: { offset: number; limit: nu
   return offset + limit < total ? offset + limit : undefined
 }
 
-export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; townName: string } | { kind: 'next' }
+export type FollowStep = { kind: 'follow'; placeId: string; townName: string } | { kind: 'prompt'; placeId: string; townName: string } | { kind: 'next' }
 
 /**
  * What Follow on a clip (or a right swipe) does: follow the clip's town, ask a signed-out reader to sign in, or just move on
@@ -130,7 +130,7 @@ export type FollowStep = { kind: 'follow'; placeId: string; townName: string } |
 export function followStep(reel: Pick<Reel, 'jurisdictionId' | 'townName'>, signedIn: boolean, followed: ReadonlySet<string>): FollowStep {
   const { jurisdictionId: placeId, townName } = reel
   if (!placeId || !townName) return { kind: 'next' }
-  if (!signedIn) return { kind: 'prompt', townName }
+  if (!signedIn) return { kind: 'prompt', placeId, townName }
   return followed.has(placeId) ? { kind: 'next' } : { kind: 'follow', placeId, townName }
 }
 
@@ -184,4 +184,52 @@ export function swipeAction(dx: number, dy: number, threshold = 80): Swipe {
   if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return null
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'follow' : 'skip'
   return dy < 0 ? 'next' : 'previous'
+}
+
+export type ReelGeoScope = 'block' | 'block_group' | 'tract' | 'place'
+
+/** Reader's Census block / block group carried in router state from /near-home (never in URL, analytics, or storage). */
+export interface NearBlockFilter {
+  block?: string
+  blockGroup?: string
+  place?: string
+  placeName?: string
+}
+
+const BLOCK_RE = /^\d{15}$/
+const BLOCK_GROUP_RE = /^\d{12}$/
+
+/** Extract a valid near-block filter from React Router location state, or null. */
+export function parseNearBlockState(state: unknown): NearBlockFilter | null {
+  if (!state || typeof state !== 'object' || !('nearBlock' in state)) return null
+  const raw = (state as { nearBlock?: unknown }).nearBlock
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const block = typeof r.block === 'string' && BLOCK_RE.test(r.block) ? r.block : undefined
+  const blockGroup = !block && typeof r.blockGroup === 'string' && BLOCK_GROUP_RE.test(r.blockGroup) ? r.blockGroup : undefined
+  if (!block && !blockGroup) return null
+  const place = typeof r.place === 'string' && r.place.trim() ? r.place.trim() : undefined
+  const placeName = typeof r.placeName === 'string' && r.placeName.trim() ? r.placeName.trim() : undefined
+  return { block, blockGroup, place, placeName }
+}
+
+/** Plain-language label describing which geographic area matched the reader's block/neighborhood Reels request. */
+export function nearBlockBanner(
+  matchedScope: ReelGeoScope | null | undefined,
+  near: NearBlockFilter,
+): string | null {
+  if (!matchedScope) return null
+  const askedBlock = Boolean(near.block)
+  if (matchedScope === 'block') return 'Showing Reels on your block.'
+  if (matchedScope === 'block_group') {
+    return askedBlock
+      ? 'No Reels on your exact block yet — showing your block group.'
+      : 'Showing Reels for your neighborhood.'
+  }
+  if (matchedScope === 'tract') {
+    return askedBlock
+      ? 'No Reels on your block yet — showing your census tract.'
+      : 'No Reels in your block group yet — showing your census tract.'
+  }
+  return `No Reels mapped to your ${askedBlock ? 'block' : 'neighborhood'} yet — showing ${near.placeName ?? 'your town'}.`
 }

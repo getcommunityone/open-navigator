@@ -33,7 +33,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
         <h2 id="town-latest-meetings" className="text-xl font-bold text-gray-900">
           {skip.length > 0 ? 'Other' : 'Latest'} meetings in {place.name}
         </h2>
-        <Link to={townPath(place.jurisdiction_id, 'meetings')} className="font-semibold text-teal-800 hover:underline">
+        <Link to={townPath(place.jurisdiction_id, 'meetings')} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 hover:underline sm:min-h-0">
           All meetings →
         </Link>
       </div>
@@ -87,7 +87,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
                   <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-600">
                     {facts.length > 0 && <span>{facts.join(' · ')}</span>}
                     {recordsHref && (
-                      <a href={recordsHref} target="_blank" rel="noopener noreferrer" className="relative z-10 font-semibold text-teal-800 underline underline-offset-2">
+                      <a href={recordsHref} target="_blank" rel="noopener noreferrer" className="relative z-10 font-semibold text-teal-800 underline underline-offset-2 max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-inset-y-3.5 max-sm:after:content-['']">
                         View the records
                       </a>
                     )}

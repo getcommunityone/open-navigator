@@ -39,20 +39,23 @@ def test_counts_only_skips_every_row_leg_and_keeps_real_counts(monkeypatch):
     async def docs_count(*a, **k):
         return 4
 
+    async def places_count(*a, **k):
+        return 6
+
     monkeypatch.setattr(search_postgres, "search_bills_pg", row_leg)
     monkeypatch.setattr(search_postgres, "search_documents_pg", row_leg)
     monkeypatch.setattr(search_postgres, "search_jurisdictions_pg", row_leg)
     monkeypatch.setattr(search, "count_bills", bills_count)
     monkeypatch.setattr(search, "count_documents", docs_count)
+    monkeypatch.setattr(search, "count_jurisdictions", places_count)
     monkeypatch.setattr(search, "SUBSEARCH_TIMEOUT_S", 2.0)
 
     res = _get({"types": "bills,documents,jurisdictions", "q": "health", "limit": 1, "counts_only": "true"})
     assert res.status_code == 200
     body = res.json()
     assert row_calls == []
-    assert body["type_totals"] == {"bills": 17, "documents": 4}
-    # jurisdictions has no count query: omitted (no badge), never a total from a capped row fetch.
-    assert "jurisdictions" not in body["type_totals"]
+    # Places are counted like the rest (#5568), so their number can't be a capped row fetch.
+    assert body["type_totals"] == {"bills": 17, "documents": 4, "jurisdictions": 6}
     assert all(v == [] for v in body["results"].values())
 
 

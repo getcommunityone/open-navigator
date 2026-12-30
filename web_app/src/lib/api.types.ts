@@ -4683,7 +4683,8 @@ export interface paths {
          * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
          *
          *     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-         *     so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
+         *     so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+         *     headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
          */
         get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
         put?: never;
@@ -4878,6 +4879,56 @@ export interface paths {
          *     meetings whose body row names that jurisdiction. Empty ``bodies`` when the place has none.
          */
         get: operations["list_meeting_bodies_api_meetings_bodies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Meeting Topics
+         * @description The topics the ``topic`` filter of ``GET /api/meetings`` takes (#5566), in the short list's own order.
+         *
+         *     A topic no decision in the scope belongs to is left out, so a button never opens an empty list.
+         *
+         *     Example:
+         *         GET /api/meetings/topics?jurisdiction_id=tuscaloosa_0177256
+         */
+        get: operations["list_meeting_topics_api_meetings_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Meetings
+         * @description The next public meetings, soonest first.
+         *
+         *     Examples:
+         *         GET /api/meetings/upcoming?limit=3
+         *         GET /api/meetings/upcoming?state_code=AL
+         *         GET /api/meetings/upcoming?jurisdiction_id=tuscaloosa_0177256
+         */
+        get: operations["next_meetings_api_meetings_upcoming_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6098,8 +6149,9 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place or theme (or several), the newest meetings' clips. A place, theme or known topic with
-         *     no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
+         *     meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
+         *     is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -11719,6 +11771,8 @@ export interface components {
             c1_event_id?: string | null;
             /** City */
             city?: string | null;
+            /** Clip Start Seconds */
+            clip_start_seconds?: number | null;
             /** Competing Views */
             competing_views?: unknown | null;
             /** Decision Id */
@@ -11732,6 +11786,8 @@ export interface components {
             documents: components["schemas"]["api__routes__decisions__MeetingDocument"][];
             /** Event Decision Id */
             event_decision_id: string;
+            /** Event Meeting Id */
+            event_meeting_id?: number | null;
             /** Expected Minutes Date */
             expected_minutes_date?: string | null;
             /** Extracted At */
@@ -11752,8 +11808,12 @@ export interface components {
             headline?: string | null;
             /** Human Element */
             human_element?: unknown | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Legislation Refs */
@@ -15053,6 +15113,10 @@ export interface components {
             primary_theme?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Topic Label */
+            topic_label?: string | null;
             /** Yes */
             yes?: number | null;
         };
@@ -15903,6 +15967,7 @@ export interface components {
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
          *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
          *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
+         *     With no meeting page, the recording's own title, day and town come too when a meeting list holds them (#5569).
          */
         MeetingByVideo: {
             /** Event Meeting Id */
@@ -15915,6 +15980,18 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
             /** Video Id */
             video_id: string;
         };
@@ -16045,6 +16122,10 @@ export interface components {
             outcome?: string | null;
             /** Primary Theme */
             primary_theme?: string | null;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
         };
         /** MeetingDetail */
         MeetingDetail: {
@@ -16087,8 +16168,12 @@ export interface components {
             headline_summary?: string | null;
             /** Headline Title */
             headline_title?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Jurisdiction Place Name */
+            jurisdiction_place_name?: string | null;
             /** Jurisdiction Type */
             jurisdiction_type?: string | null;
             /** Meeting Date */
@@ -16398,6 +16483,24 @@ export interface components {
             text: string;
         };
         /**
+         * MeetingTopic
+         * @description One topic of the short list: the ``topic`` filter's value and its plain name.
+         */
+        MeetingTopic: {
+            /** Label */
+            label: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
+         * MeetingTopicsResponse
+         * @description The topics decisions on record belong to, in the list's own order (it is no ranking).
+         */
+        MeetingTopicsResponse: {
+            /** Topics */
+            topics: components["schemas"]["MeetingTopic"][];
+        };
+        /**
          * MeetingTranscript
          * @description Timed transcript for a meeting recording, keyed by YouTube video_id.
          */
@@ -16531,6 +16634,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -17071,6 +17176,59 @@ export interface components {
              * @default
              */
             website: string;
+        };
+        /** NextMeeting */
+        NextMeeting: {
+            /**
+             * Agenda Url
+             * @description The posted agenda; null until one is posted.
+             */
+            agenda_url?: string | null;
+            /**
+             * Canceled
+             * @description The notice says the meeting is canceled.
+             * @default false
+             */
+            canceled: boolean;
+            /**
+             * Jurisdiction Id
+             * @description The place's page is /jurisdiction/{jurisdiction_id}.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Meeting Date
+             * @description ISO date, in the place's own time zone.
+             */
+            meeting_date: string;
+            /** Place Name */
+            place_name: string;
+            /**
+             * Start Time
+             * @description As the notice writes it; null when it gives none.
+             */
+            start_time?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Title
+             * @description The board or council, or the notice's title, in plain words.
+             */
+            title: string;
+            /** Upcoming Meeting Id */
+            upcoming_meeting_id: string;
+        };
+        /** NextMeetings */
+        NextMeetings: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["NextMeeting"][];
+            /**
+             * Total
+             * @description With jurisdiction_id: every upcoming meeting we hold for the place, as its page counts them. Null for the country or a state, where the list is only a few of them.
+             */
+            total?: number | null;
         };
         /** NextStep */
         NextStep: {
@@ -20330,6 +20488,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
@@ -20353,10 +20513,20 @@ export interface components {
             items: components["schemas"]["ReelClip"][];
             /** Limit */
             limit: number;
+            /** Matched Scope */
+            matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
             /** Offset */
             offset: number;
             /** Place */
             place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Topic */
             topic?: string | null;
             /** Total */
@@ -34262,6 +34432,12 @@ export interface operations {
                 topic_id?: number | null;
                 /** @description Canonical-theme slug — fallback axis (public.meeting_topic_link, link_type=canonical_theme). */
                 theme?: string | null;
+                /** @description A topic of the short list (GET /api/meetings/topics), e.g. housing-and-zoning — keep only meetings with a decision on it; each card leads with that decision. */
+                topic?: string | null;
+                /** @description Keep only meetings with a decision a card can lead with (not a vote on the agenda or minutes). */
+                decided?: boolean;
+                /** @description Keep only meetings where a No vote is on record for a decision; each card leads with it. */
+                split?: boolean;
                 /** @description Policy-question id — keep only meetings that instantiate it (public.meeting_question_link). */
                 question_id?: string | null;
                 /** @description 2-letter code or full state name (normalized). */
@@ -34274,7 +34450,7 @@ export interface operations {
                 q?: string | null;
                 /** @description Governing body type that held the meeting (public.meeting_body_type), e.g. planning_zoning. */
                 body_type?: ("council" | "county_commission" | "school_board" | "planning_zoning" | "committee" | "board_of_health" | "parks_recreation" | "housing_authority" | "other_board") | null;
-                /** @description recent | interesting | decisions (default recent). */
+                /** @description recent | places | interesting | decisions (default recent). places: the newest meeting of every place, newest first, then each one's second newest. */
                 sort?: string;
                 /** @description sort=recent without a content filter: also list Open Publica meetings for our places (#2191), source='openpublica'. */
                 include_openpublica?: boolean;
@@ -34332,6 +34508,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingBodiesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_meeting_topics_api_meetings_topics_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter code or full state name (normalized). */
+                state?: string | null;
+                /** @description City name, as GET /api/meetings reads it. */
+                city?: string | null;
+                /** @description One government, by its exact id; state and city are then ignored. */
+                jurisdiction_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingTopicsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_meetings_api_meetings_upcoming_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Two-letter code or full name; ignored with jurisdiction_id. */
+                state_code?: string | null;
+                /** @description One place's own meetings: a jurisdiction_id, or a census geoid. */
+                jurisdiction_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextMeetings"];
                 };
             };
             /** @description Validation Error */
@@ -36309,7 +36556,7 @@ export interface operations {
             query: {
                 /** @description A city, town or county jurisdiction_id. */
                 jurisdiction_id: string;
-                /** @description 311 or boat_registration; omit for all. */
+                /** @description One of: 311, boat_registration, local_code, permits, business_license, trash, short_term_rental, property_tax. Omit for all. */
                 service?: string | null;
             };
             header?: never;
@@ -36423,6 +36670,20 @@ export interface operations {
                 place?: string | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
+                /** @description Optional state, two capital letters, e.g. AL. */
+                state?: string | null;
+                /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
+                meeting?: number | null;
+                /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name. */
+                q?: string | null;
+                /** @description Optional 15-digit 2020 Census block GEOID. */
+                block?: string | null;
+                /** @description Optional 12-digit Census block group GEOID. */
+                block_group?: string | null;
+                /** @description Optional 11-digit Census tract GEOID. */
+                tract?: string | null;
+                /** @description When true with block, block_group, or tract, widen through parent Census areas (and place, if given) if a narrower level has no clips. */
+                fallback?: boolean;
                 /** @description Page size (1..60). */
                 limit?: number;
                 /** @description Pagination offset. */
@@ -36613,8 +36874,10 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
-                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
+                /** @description The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only. */
+                name_starts?: boolean;
                 /** @description When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories. */
                 per_type?: boolean;
                 /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */

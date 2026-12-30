@@ -111,9 +111,9 @@ describe('the decisions that lead the page', () => {
   })
 
   it('puts what was decided in sight under the picture, with whose words they are', () => {
-    const html = draw(<JustDecided meetings={[meeting(1, { decision_statement: 'The board approved a new path.' })]} decided today={TODAY} of="Testville" />)
-    expect(html).toContain('Just decided in Testville</h2>')
-    expect(html).toMatch(/data-testid="card-sentence"[^>]*>The board approved a new path\.</)
+    const html = draw(<JustDecided meetings={[meeting(1, { decision_statement: 'The board approved a new path.' })]} decided today={TODAY} />)
+    expect(html).toContain('Just decided</h2>')
+    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*AI summary.*The board approved a new path\.<\/p>/)
     expect(html).toContain('AI wrote these sentences')
     expect(html).toContain('Details has the source.')
     expect(html).toContain(NEUTRAL_LINE)
@@ -124,7 +124,7 @@ describe('the decisions that lead the page', () => {
 describe('a meeting on its own town\'s page', () => {
   it('names the public body, not the town again, and offers no second Follow', () => {
     const p = townPost(meeting(1, { decision_statement: 'The board approved a new path.' }))
-    expect(p).toMatchObject({ place: '', body: 'Testville Parks Board', sentence: 'The board approved a new path.', summary: null, placeId: null, townName: null })
+    expect(p).toMatchObject({ place: '', body: 'Testville Parks Board', sentence: 'The board approved a new path.', placeId: null, townName: null })
   })
 
   it('saves a decision with its town, though the card leaves the town out', () => {
@@ -233,28 +233,32 @@ describe('the list of meetings under the cards', () => {
   })
 })
 
-describe('the example on /your-town', () => {
+describe('the example on /your-town (#5601)', () => {
   const sample: [unknown[], unknown] = [['editions', 'sample'], { jurisdiction_id: place.jurisdiction_id, week_start: '2026-06-08', display_name: 'Testville, Alabama' }]
-  const latest = (list: MeetingCard[]): [unknown[], unknown] => [['town', 'latest-meetings', place.jurisdiction_id], list]
 
-  it('says whose page it is and links to it', () => {
-    const html = draw(<SampleTown />, [sample, latest([meeting(1, {})])])
-    expect(html).toContain('An example: this is Testville, Alabama. Yours has its own.')
+  it('is one small card that names a real town and opens its page', () => {
+    const html = draw(<SampleTown />, [sample])
+    expect(html).toContain('data-testid="find-town-example"')
+    // The server may name a town run by a board, so the card doesn't call its decisions a council's.
+    expect(html).toContain('Testville, Alabama · Recorded decisions and meetings.')
+    expect(html.match(/<a /g)).toHaveLength(1)
     expect(html).toContain('href="/jurisdiction/testville_0100001"')
-    expect(html).toContain('in Testville</h2>')
+    expect(html).toContain('aria-label="Browse example: Testville, Alabama"')
+    expect(html).toContain('min-h-[44px]')
   })
 
-  it('shows nothing until there is a real decision to show', () => {
+  it('shows nothing until the server has named one', () => {
     expect(draw(<SampleTown />)).toBe('')
-    expect(draw(<SampleTown />, [sample, latest([meeting(1, null)])])).toBe('')
     expect(draw(<SampleTown />, [[['editions', 'sample'], { jurisdiction_id: null, week_start: null, display_name: null }]])).toBe('')
   })
 
-  it('is under the box that asks for a town, and not on a page that asks for another reason', () => {
-    const seeds: [unknown[], unknown][] = [sample, latest([meeting(1, {})])]
+  it('is under the box, with none of the town’s decisions or meetings, and not on a page that asks for another reason', () => {
+    const seeds: [unknown[], unknown][] = [sample, [['town', 'latest-meetings', place.jurisdiction_id], [meeting(1, {})]]]
     const html = draw(<YourTown />, seeds, '/your-town')
-    expect(html.indexOf('data-testid="pick-your-town"')).toBeLessThan(html.indexOf('data-testid="sample-town"'))
+    expect(html.indexOf('data-testid="find-town"')).toBeLessThan(html.indexOf('data-testid="find-town-example"'))
     expect(html.match(/<h1/g)).toHaveLength(1)
-    expect(draw(<YourTown ask={{ title: 'Money and talk', line: 'Pick your town.' }} />, seeds, '/money-and-talk')).not.toContain('sample-town')
+    expect(html).not.toContain('Test park plan')
+    expect(html).not.toMatch(/Just decided|Coming up/)
+    expect(draw(<YourTown ask={{ title: 'Money and talk', line: 'Pick your town.' }} />, seeds, '/money-and-talk')).not.toContain('find-town-example')
   })
 })

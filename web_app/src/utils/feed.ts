@@ -1,8 +1,11 @@
-// The home feed's rules, kept pure so they are tested: what the feed is filtered to, which follows feed it, and how the
-// followed lists are merged. The label and the query both read the same `FeedScope` (web_app/CLAUDE.md, scope label rule).
+// Home's feed rules (#5532, #5566), kept pure so they are tested: when Home has a feed at all, what it is filtered to, which
+// follows feed it, and how the lists are merged. The label and the query both read the same `FeedScope` (web_app/CLAUDE.md,
+// scope label rule).
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
 import { STATE_CODES } from '../lib/usStates'
+import { expandStateName } from './formatters'
+import { PLAIN_NAMES } from './plainNames'
 
 export interface FeedPlace {
   stateCode: string
@@ -20,33 +23,59 @@ export interface PlaceSource {
   kind: 'place'
   jurisdictionId: string
   name: string
+  /** The reader follows it. False for a town that is only the one they picked. */
+  followed: boolean
 }
 
 export type FeedSource = TopicSource | PlaceSource
 
 /**
- * What the feed lists (`?feed=`). Absent (`foryou`): the reader's own towns and what they follow, or, with none, the same as
- * `decided`. The other four are the National tab's filters.
+ * What the feed lists (`?feed=`). Absent (`foryou`): the reader's own towns, or, with none, the same as `decided`. `split` is
+ * the decisions with a No vote on record; `followed`, on National, the topics the reader follows across the country.
  */
-export const FEED_VIEWS = ['foryou', 'decided', 'latest', 'contested', 'flags'] as const
+export const FEED_VIEWS = ['foryou', 'decided', 'split', 'latest', 'flags', 'followed'] as const
 export type FeedView = (typeof FEED_VIEWS)[number]
 export const FEED_PARAM = 'feed'
+/** One topic of the short list (`/api/meetings/topics`), and one of the reader's towns, by its record's id. */
+export const TOPIC_PARAM = 'topic'
+export const TOWN_PARAM = 'town'
+const HOME_FEED_PARAMS = [FEED_PARAM, TOPIC_PARAM, TOWN_PARAM]
 
 export function feedView(params: URLSearchParams): FeedView {
   const v = params.get(FEED_PARAM)
-  return FEED_VIEWS.find((x) => x === v) ?? 'foryou'
+  // "Disputed decisions" (`contested`) was the name before #5566; its old links open what replaced it.
+  return FEED_VIEWS.find((x) => x === (v === 'contested' ? 'split' : v)) ?? 'foryou'
+}
+
+/** The topic button the address carries, by its slug, or null. */
+export function feedTopic(params: URLSearchParams): string | null {
+  const slug = (params.get(TOPIC_PARAM) ?? '').trim().toLowerCase()
+  return /^[a-z]+(?:-[a-z]+)*$/.test(slug) ? slug : null
 }
 
 export type FeedScope =
   | { mode: 'following'; sources: FeedSource[] }
   | { mode: 'all'; place: FeedPlace | null }
 
+const isNational = (params: URLSearchParams) => params.get('scope') === 'national'
+
 /** The place the address carries (`?state=&city=`), or null. */
 export function addressPlace(params: URLSearchParams): FeedPlace | null {
-  if (params.get('scope') === 'national') return null
+  if (isNational(params)) return null
   const stateCode = (params.get('state') ?? '').trim().toUpperCase()
   if (!STATE_CODES.includes(stateCode)) return null
   return { stateCode, city: (params.get('city') ?? '').trim() || null }
+}
+
+/**
+ * Which Home the reader gets (#5566). `short`: no town known and nothing asked for, so the picture card, what people are
+ * talking about, the quotes and the tiles, and no feed. `feed`: a town is known, or the address asks for National, a place or
+ * a filter. `wait`: a signed-in reader whose towns are still being read, so neither is drawn and then swapped.
+ */
+export function homeShape(params: URLSearchParams, reader: { town: boolean; sources: number; pending: boolean }): 'short' | 'feed' | 'wait' {
+  if (addressPlace(params) || isNational(params) || HOME_FEED_PARAMS.some((k) => params.get(k))) return 'feed'
+  if (reader.town || reader.sources > 0) return 'feed'
+  return reader.pending ? 'wait' : 'short'
 }
 
 /** One of the reader's own towns, with its record's id: the active one, or the one kept with the account (#5524). */
@@ -66,28 +95,43 @@ export function feedSources(
   titles: ReadonlyMap<string, string>,
   own: readonly OwnTown[] = [],
 ): FeedSource[] {
-  const out: FeedSource[] = own.map((t) => ({ kind: 'place', jurisdictionId: t.id, name: t.label }))
+  const places = new Set(follows.filter((f) => f.target_type === 'place').map((f) => f.target_id))
+  const out: FeedSource[] = own.map((t) => ({ kind: 'place', jurisdictionId: t.id, name: t.label, followed: places.has(t.id) }))
   for (const f of follows) {
     if (f.target_type === 'topic') {
       const topic = topics.find((t) => t.query_id === f.target_id && (t.status === undefined || t.status === 'active'))
       if (topic) out.push({ kind: 'topic', slug: f.target_id, topicId: topic.topic_id, name: titles.get(f.target_id) ?? topic.name })
     } else if (f.target_type === 'place' && !own.some((t) => t.id === f.target_id)) {
-      out.push({ kind: 'place', jurisdictionId: f.target_id, name: titles.get(f.target_id) ?? f.label ?? 'A place you follow' })
+      out.push({ kind: 'place', jurisdictionId: f.target_id, name: titles.get(f.target_id) ?? f.label ?? 'A place you follow', followed: true })
     }
   }
   return out
 }
 
+export const placeSources = (sources: readonly FeedSource[]): PlaceSource[] => sources.filter((s): s is PlaceSource => s.kind === 'place')
+export const topicSources = (sources: readonly FeedSource[]): TopicSource[] => sources.filter((s): s is TopicSource => s.kind === 'topic')
+
+/** "Atlanta, GA" as a city and its state, for the one list that is asked by name; null for a place whose name has no state. */
+export function townParts(name: string): { city: string; stateCode: string } | null {
+  const m = /^(.+), ([A-Z]{2})$/.exec(name.trim())
+  return m && STATE_CODES.includes(m[2]!) ? { city: m[1]!, stateCode: m[2]! } : null
+}
+
 /**
  * What the feed is filtered to. A place or "National" in the address is the reader's explicit filter and wins; else the
- * page opens on the reader's towns and follows; the National tab, and a reader with neither, see the whole country.
+ * page opens on the reader's towns, or on the one of them `?town=` names; the National tab, and a reader with neither, see
+ * the whole country.
  */
 export function feedScope(params: URLSearchParams, sources: FeedSource[]): FeedScope {
   const place = addressPlace(params)
   if (place) return { mode: 'all', place }
-  const national = params.get('scope') === 'national'
-  if (!national && feedView(params) === 'foryou' && sources.length > 0) return { mode: 'following', sources }
-  return { mode: 'all', place: null }
+  const own = ['foryou', 'split'].includes(feedView(params))
+  if (isNational(params) || !own || sources.length === 0) return { mode: 'all', place: null }
+  // A reader who follows topics and has no town: a topic button or split votes has no town to be held to.
+  if (placeSources(sources).length === 0 && (feedTopic(params) || feedView(params) === 'split')) return { mode: 'all', place: null }
+  const town = params.get(TOWN_PARAM)
+  const one = placeSources(sources).find((s) => s.jurisdictionId === town)
+  return { mode: 'following', sources: one ? [one, ...topicSources(sources)] : sources }
 }
 
 /** Which tab the feed is on: the reader's own, National, or neither for a place the address names. */
@@ -101,53 +145,81 @@ export function feedTab(scope: FeedScope): 'mine' | 'national' | null {
  * we hold none. Null when their own list is shown, or when they asked for National.
  */
 export function nationalInstead(params: URLSearchParams, scope: FeedScope, town: { name: string; stateCode: string } | null, failed: boolean): string | null {
-  if (!town || scope.mode !== 'all' || scope.place || feedView(params) !== 'foryou' || params.get('scope') === 'national') return null
+  if (!town || scope.mode !== 'all' || scope.place || feedView(params) !== 'foryou' || isNational(params)) return null
   const name = `${town.name}, ${town.stateCode}`
   return failed ? `Meetings for ${name} could not be loaded right now. These are from the whole country.` : `We have no recorded meetings for ${name} yet. These are from the whole country.`
 }
 
-/** The filter in effect: the page's own address (no `?feed=`) is one of the filters too, so one is always marked. */
-export function shownView(view: FeedView, scope: FeedScope): Exclude<FeedView, 'foryou'> | 'foryou' {
-  if (scope.mode === 'following') return 'foryou'
-  // A place's list is simply its newest meetings; nationally the page opens on the meetings with decisions (#5343).
-  if (scope.place) return view === 'foryou' || view === 'decided' ? 'latest' : view
+/** The filter in effect: the page's own address (no `?feed=`) is the first of them, so one is always marked. */
+export function shownView(view: FeedView): Exclude<FeedView, 'foryou'> {
   return view === 'foryou' ? 'decided' : view
 }
 
-/** The address of a filter, keeping the place (and National) the feed already carries. */
-export function feedViewHref(params: URLSearchParams, view: FeedView): string {
+/**
+ * The address of a filter, keeping the place (or National) and the town the feed is held to. A topic and a view are one
+ * choice, so each clears the other; another town clears both, as its topics are its own.
+ */
+export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?: string; town?: string | null }): string {
   const next = new URLSearchParams()
   for (const key of ['state', 'city', 'scope']) {
     const v = params.get(key)
     if (v) next.set(key, v)
   }
-  if (view !== 'foryou') next.set(FEED_PARAM, view)
+  // `?feed=decided` is National on its own address, and every filter pressed there stays there.
+  if (!next.size && !['foryou', 'split'].includes(feedView(params))) next.set('scope', 'national')
+  const town = to.town === undefined ? params.get(TOWN_PARAM) : to.town
+  if (town) next.set(TOWN_PARAM, town)
+  if (to.topic) next.set(TOPIC_PARAM, to.topic)
+  else if (to.view && to.view !== 'foryou' && to.view !== 'decided') next.set(FEED_PARAM, to.view)
   const q = next.toString()
   return q ? `/?${q}` : '/'
 }
 
-/** The words that name the filter in effect. */
+/** National, on purpose. */
+export const NATIONAL_HREF = '/?scope=national'
+
+/** The words that name the scope in effect. */
 export function feedScopeLabel(scope: FeedScope): string {
-  if (scope.mode === 'following') return scope.sources.map((s) => s.name).join(' · ')
+  if (scope.mode === 'following') {
+    const places = placeSources(scope.sources)
+    const names = (places.length ? places : scope.sources).map((s) => s.name)
+    const list = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names
+    // With no town, the topics are followed across the country, and the label says so.
+    return places.length ? list.join(' · ') : `${list.join(' · ')} · National`
+  }
   if (!scope.place) return 'National'
-  return scope.place.city ? `${scope.place.city}, ${scope.place.stateCode}` : scope.place.stateCode
+  const { city, stateCode } = scope.place
+  return city ? `${city}, ${stateCode}` : expandStateName(stateCode)
 }
+
+const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1)
+
+/** What the list holds, before the scope: "Recent decisions", "The latest on housing and zoning". */
+export function feedWhat(view: Exclude<FeedView, 'foryou'>, topicLabel: string | null): string {
+  if (topicLabel) return `The latest on ${inSentence(topicLabel)}`
+  return { decided: 'Recent decisions', split: SPLIT_VOTES, latest: PLAIN_NAMES.latest, flags: PLAIN_NAMES.closerLook, followed: 'Topics you follow' }[view]
+}
+
+export const SPLIT_VOTES = 'Split votes'
 
 export interface Dated {
   key: string
   /** ISO yyyy-mm-dd, or null. */
   date: string | null
+  /** The recording, by which one meeting is known whatever list it came from. */
+  videoId?: string | null
 }
 
 /**
- * Several followed lists as one, newest first, one entry per meeting. Each list holds its own newest `limit`, so the
- * first `limit` of the merge are the newest of everything followed.
+ * Several lists as one, newest first, one entry per meeting: when two lists hold it, the first list's. Each list holds its own
+ * newest `limit`, so the first `limit` of the merge are the newest of everything.
  */
 export function mergeFeed<T extends Dated>(lists: readonly (readonly T[])[], limit: number): T[] {
   const seen = new Set<string>()
+  const id = (item: T) => item.videoId || item.key
   return lists
     .flat()
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-    .filter((item) => !seen.has(item.key) && Boolean(seen.add(item.key)))
+    .filter((item) => !seen.has(id(item)) && Boolean(seen.add(id(item))))
     .slice(0, limit)
 }
