@@ -3845,7 +3845,7 @@ export interface paths {
         };
         /**
          * Get Internet Archive Transcript
-         * @description Return the loaded timestamped transcript for an archive.org meeting.
+         * @description Return the loaded timestamped transcript for an archive.org meeting, private people's full names shortened.
          */
         get: operations["get_internet_archive_transcript_api_internet_archive_meetings__identifier__transcript_get"];
         put?: never;
@@ -4706,8 +4706,8 @@ export interface paths {
          * Get Meeting By Video
          * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
          *
-         *     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-         *     so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+         *     An Open Publica copy ('openpublica:<id>') and an archive.org one ('ia:<identifier>', #5700) resolve to their meeting's
+         *     main copy first (#3218, ``meeting_source_map``), so their links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
          *     headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
          */
         get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
@@ -5365,7 +5365,7 @@ export interface paths {
         };
         /**
          * Get Openpublica Meeting By Video
-         * @description Open Publica's copy of one of our recordings (a YouTube id), or null when they don't have it.
+         * @description Open Publica's copy of one of our recordings (a YouTube id, or 'ia:<archive.org identifier>'), or null when they don't have it.
          *
          *     The copy is the Open Publica meeting with the same ``meeting_key`` in ``meeting_source_map`` (#3218), else the one
          *     whose source is this video.
@@ -33406,6 +33406,8 @@ export interface operations {
                 jurisdiction_id: string;
                 /** @description Only meetings dated on or after YYYY-MM-DD. */
                 since?: string | null;
+                /** @description Only recordings whose words we don't hold; the others are in the place's own meeting list. */
+                without_transcript?: boolean;
                 limit?: number;
             };
             header?: never;
@@ -34838,7 +34840,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id, or 'openpublica:<id>', of a meeting recording */
+                /** @description YouTube video id, 'ia:<archive.org identifier>' or 'openpublica:<id>', of a meeting recording */
                 video_id: string;
             };
             cookie?: never;
@@ -35029,7 +35031,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id of the meeting recording */
+                /** @description YouTube video id, or 'ia:<archive.org identifier>', of the meeting recording */
                 video_id: string;
             };
             cookie?: never;

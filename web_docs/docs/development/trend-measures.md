@@ -110,7 +110,7 @@ it is too few to compare (#3202).
 ## For new work
 
 **The numerator and the denominator must count the same meetings (#2596, 8 Dec 2026).** `recorded_meeting_year`
-counts every dated transcript in `event_documents` (LocalView, OpenPublica, YouTube captions and the rest) plus the
+counts every dated transcript in `event_documents` (LocalView, OpenPublica, YouTube captions, archive.org (#5700) and the rest) plus the
 YouTube meetings that data center mentions read, placed the way the topic counts place them. The catalog is
 `int_recorded_meeting`. A meeting whose state and name match one government city or town takes that government,
 even when a same-named town or city also exists; `municipality` counts as city or town. When the city and the town

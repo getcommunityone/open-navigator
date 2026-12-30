@@ -61,7 +61,8 @@ unchanged.
   (every transcript source: YouTube captions, LocalView, Granicus and Open Publica, with the junk-channel gate), with
   `meeting_title_regex` and not in `event_meeting`, for meetings dated 2025-01-01 to today whose place resolves in
   `jurisdictions`. An Open Publica meeting is left out: the town page lists those in its own Open Publica section,
-  so none shows twice. A meeting placed only by its transcript's source (LocalView, Granicus), or one the YouTube
+  so none shows twice. An archive.org recording (`ia:<identifier>`, #5700) is listed under the government
+  `meeting_internet_archive` gives it, and left out when it is a copy of another recording. A meeting placed only by its transcript's source (LocalView, Granicus), or one the YouTube
   catalog places in another government, is listed only when its title names its own
   place, and a title naming "[place] County" or "[place] Township" only on a county or a town: LocalView files a
   regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College meetings) and

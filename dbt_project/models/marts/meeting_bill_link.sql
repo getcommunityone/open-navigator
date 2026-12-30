@@ -471,10 +471,13 @@ select
         when f.method = 'transcript' and coalesce(f.source_url, '') like '%youtu%' and f.start_seconds is not null
             then f.source_url || (case when f.source_url like '%?%' then '&' else '?' end)
                  || 't=' || floor(f.start_seconds)::int || 's'
-        when f.method in ('transcript', 'analysis') and f.video_id is not null and f.start_seconds is not null
+        -- An archive.org recording (#5700): its page starts at ?start=.
+        when f.method = 'transcript' and f.video_id like 'ia:%' and f.start_seconds is not null
+            then f.source_url || '?start=' || floor(f.start_seconds)::int
+        when f.method in ('transcript', 'analysis') and f.video_id ~ '^[A-Za-z0-9_-]{11}$' and f.start_seconds is not null
             then 'https://www.youtube.com/watch?v=' || f.video_id || '&t=' || floor(f.start_seconds)::int || 's'
         when f.source_url is not null then f.source_url
-        when f.video_id is not null then 'https://www.youtube.com/watch?v=' || f.video_id
+        when f.video_id ~ '^[A-Za-z0-9_-]{11}$' then 'https://www.youtube.com/watch?v=' || f.video_id
     end)::text                                                                      as url
 from final as f
 left join meeting_by_video as mv
