@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import httpx
-
 from scrapers.discovery import vendor_sweep as vs
 from scrapers.discovery.municode_sweep import Place
 
@@ -64,7 +63,7 @@ def test_civicplus_vendor_registered_and_honors_robots_and_429() -> None:
                 return httpx.Response(200, text="User-agent: *\nAllow: /\n")
             if req.url.path == "/AgendaCenter":
                 return httpx.Response(200, headers={"content-type": "text/html"}, text=AGENDA_CENTER_HTML)
-        if req.url.host == "www.disallowed.gov" and req.url.path == "/robots.txt":
+        if req.url.host == "www.disallowed.org" and req.url.path == "/robots.txt":
             return httpx.Response(200, text="User-agent: *\nDisallow: /AgendaCenter\n")
         if req.url.host == "www.limited.gov":
             if req.url.path == "/robots.txt":
@@ -74,7 +73,7 @@ def test_civicplus_vendor_registered_and_honors_robots_and_429() -> None:
         return httpx.Response(404)
 
     ok_place = Place("ok_01", "OkCity", "AL", "city", "0100010", 50000, website_url="https://www.okcity.gov/")
-    dis_place = Place("dis_01", "DisCity", "AL", "city", "0100011", 40000, website_url="https://www.disallowed.gov/")
+    dis_place = Place("dis_01", "DisCity", "AL", "city", "0100011", 40000, website_url="https://www.disallowed.org/")
     lim_place = Place("lim_01", "LimCity", "AL", "city", "0100012", 30000, website_url="https://www.limited.gov/")
 
     async def run_all():
@@ -91,3 +90,96 @@ def test_civicplus_vendor_registered_and_honors_robots_and_429() -> None:
     assert o_ok.tenant == "www.okcity.gov"
     assert o_dis.result == "none"
     assert o_lim.result == "blocked"
+
+
+def _check(url: str, handler) -> tuple[vs.Outcome, list[str]]:
+    asked: list[str] = []
+
+    def record(req: httpx.Request) -> httpx.Response:
+        asked.append(str(req.url))
+        return handler(req)
+
+    place = Place("p_01", "Example", "AL", "city", "0100010", 50000, website_url=url)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(record)) as client:
+            session = vs.Session(client=client, pacer=vs.Pacer(0.0), dns_pacer=vs.Pacer(0.0))
+            return await vs.check_place(place, vs.VENDORS["civicplus_agenda_center"], session, vs.name_index([place]))
+
+    return asyncio.run(run()), asked
+
+
+def _page(req: httpx.Request) -> httpx.Response:
+    if req.url.path == "/AgendaCenter":
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=AGENDA_CENTER_HTML)
+    return httpx.Response(404)
+
+
+def test_a_site_that_forwards_to_its_www_twin_is_followed_once() -> None:
+    def handler(req):
+        if req.url.host == "example.gov" and req.url.path == "/AgendaCenter":
+            return httpx.Response(301, headers={"location": "https://www.example.gov/AgendaCenter"})
+        return _page(req)
+
+    outcome, asked = _check("https://example.gov", handler)
+    assert (outcome.result, outcome.tenant) == ("found", "www.example.gov")
+    assert asked.count("https://www.example.gov/AgendaCenter") == 1
+
+
+def test_a_forward_anywhere_else_is_not_followed() -> None:
+    for to in ("https://elsewhere.com/AgendaCenter", "https://www.example.gov/", "https://example.gov/AgendaCenter/", "/login", ""):
+        outcome, asked = _check(
+            "https://example.gov",
+            lambda req, to=to: httpx.Response(302, headers={"location": to}) if req.url.path == "/AgendaCenter" else httpx.Response(404),
+        )
+        assert outcome.result == "none" and {httpx.URL(u).host for u in asked} == {"example.gov"}, to
+
+
+def test_a_loop_between_twins_ends() -> None:
+    def handler(req):
+        other = "example.gov" if req.url.host.startswith("www.") else "www.example.gov"
+        return httpx.Response(301, headers={"location": f"https://{other}/AgendaCenter"})
+
+    outcome, asked = _check("https://example.gov", handler)
+    assert outcome.result == "none" and len(asked) == 4  # robots.txt and the page, once for each host
+
+
+def test_a_governments_own_robots_disallow_does_not_stop_the_read_but_its_long_delay_does() -> None:
+    def rules(text):
+        return lambda req: httpx.Response(200, text=text) if req.url.path == "/robots.txt" else _page(req)
+
+    assert _check("https://example.gov", rules("User-agent: *\nDisallow: /"))[0].result == "found"
+    assert _check("https://example.org", rules("User-agent: *\nDisallow: /"))[0].result == "none"
+    assert _check("https://example.gov", rules("User-agent: *\nCrawl-delay: 600"))[0].result == "none"
+
+
+def _check_with_home_line(vpn, home) -> tuple[vs.Outcome, list[str]]:
+    asked: list[str] = []
+
+    async def home_get(url):
+        asked.append(url)
+        return home(httpx.Request("GET", url))
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(vpn)) as client:
+            session = vs.Session(client, vs.Pacer(0.0), vs.Pacer(0.0), home_line_get=home_get)
+            place = Place("p_01", "Example", "AL", "city", "0100010", 50000, website_url="https://example.gov")
+            return await vs.check_place(place, vs.VENDORS["civicplus_agenda_center"], session, vs.name_index([place]))
+
+    return asyncio.run(run()), asked
+
+
+def test_a_site_that_refuses_the_vpn_is_read_from_the_home_line() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(403), _page)
+    assert outcome.result == "found"
+    assert asked == ["https://example.gov/robots.txt", "https://example.gov/AgendaCenter"]
+
+
+def test_a_second_refusal_from_the_home_line_stops() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(403), lambda _req: httpx.Response(403))
+    assert outcome.result == "blocked" and len(asked) == 1
+
+
+def test_too_many_requests_is_never_retried() -> None:
+    outcome, asked = _check_with_home_line(lambda _req: httpx.Response(429), _page)
+    assert outcome.result == "blocked" and asked == []
