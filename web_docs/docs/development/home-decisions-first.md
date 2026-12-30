@@ -14,14 +14,16 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
 
 | Who | What Home is |
 | --- | --- |
-| No town known | One screen (783 px before the footer at 1440 wide; the issue asked for about 900). The picture card (heading, one line, search, **Get weekly email**, **See a sample**), one card **What people are talking about**, and three quiet links: Reels, Maps and decisions across the U.S. |
+| No town known | The picture card (heading, one line, search, **Get weekly email**, **See a sample**), **What people are talking about** with a picture card for each topic that asks a question, picture tiles for Reels and Maps, and one quiet link to decisions across the U.S. (#5764). |
 | A town known, picked or signed in | Topic buttons and decision cards. Beside them: next public meetings, the weekly email, my towns, shortcuts, topics. The quotes and the three tiles come after the feed. |
 | Everyone's decisions, picked on purpose (`?scope=national`) | The same page for the whole country. A reader with no town reads **National** and has the two tabs. A reader with a town reads **Everywhere**, with **Back to** their town over the list. |
 
 - `homeShape` in `web_app/src/utils/feed.ts` chooses the shape.
 - On a phone the weekly email, the next meeting and the Reels strip come right after the first decision, and how the town's
   officials voted after the second (#5633).
-- **The third quiet link** isn't in the prototypes. It is there because a reader with no town has no other link to the whole
+- **The Reels tile for a reader with no town** has one fixed picture, the Bartow, Florida city commission from its own
+  recording, picked by eye. The newest clip's picture could carry a broadcaster's "LIVE" badge or cut off a head (#5764).
+- **The quiet link** isn't in the prototypes. It is there because a reader with no town has no other link to the whole
   country's decisions.
 - **What people are talking about** lists up to six topics (`TALKING_TOPICS`): data centers, license plate cameras, short-term
   rentals, gun control, pickleball and water fluoridation. One shows only when it is switched on in the topic catalog, so it

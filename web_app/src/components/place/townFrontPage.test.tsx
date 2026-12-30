@@ -212,6 +212,7 @@ describe('the line under the photo', () => {
   it('says what the email is, and its button opens the box on the front page', () => {
     const html = draw(<WeeklyStrip place={place}><button type="button">Save</button></WeeklyStrip>)
     expect(html).toContain('One email a week</strong> about Testville.')
+    expect(html).not.toContain('max-sm:hidden') // a phone reads how often it comes, too
     expect(html).toContain('href="/jurisdiction/testville_0100001#get-weekly"')
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
     expect(html).toMatch(/data-testid="town-actions"[^>]*><button/)

@@ -148,7 +148,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       <WeeklyStrip place={place}>
         <TownLinks place={place} />
         <MakeMyTown place={place} />
-        <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
+        <span className="max-sm:-order-2"><SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact /></span>
       </WeeklyStrip>
 
       <nav aria-label={`${place.name} sections`} className="relative mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3" data-testid="town-tabs">

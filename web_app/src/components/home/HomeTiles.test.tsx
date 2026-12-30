@@ -48,6 +48,14 @@ describe('the tiles', () => {
     expect(waiting).not.toContain('clips from public meetings')
   })
 
+  it('for a reader with no town, show a fixed picture of a commission, never the newest clip’s', () => {
+    const html = draw({ short: true, weekly: null })
+    expect(html).toContain('/vi/H42Oi6OEAEQ/')
+    expect(html).not.toContain('abcdefghijk')
+    expect(html).toContain('aria-label="Reels and Maps"')
+    expect(draw()).toContain('/vi/abcdefghijk/')
+  })
+
   it('leave out a page with nothing to show: no clips, no edition', () => {
     expect(draw({ clips: 0, clipVideoId: null })).not.toContain('home-tile-reels')
     expect(draw({ weekly: null })).not.toContain('home-tile-weekly')

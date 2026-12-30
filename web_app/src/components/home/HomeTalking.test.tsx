@@ -89,6 +89,15 @@ describe('the banner', () => {
     expect(list.split(/<[^>]*>/).join('')).not.toMatch(/\d/)
   })
 
+  it('asks a question on each topic’s card, beside its picture, with the pictures credited', () => {
+    const live = ['data-centers', 'license-plate-readers', 'short-term-rentals', 'guns', 'pickleball', 'water-fluoridation'].map((id) => ({ id, title: id })) as unknown as LiveStory[]
+    const html = draw(<HomeTalking topics={live} />)
+    expect(html.match(/<li/g)).toHaveLength(6)
+    expect(html.match(/data-story-picture=/g)).toHaveLength(6)
+    expect(html.match(/font-display text-\[17px\][^>]*>[^<]+\?</g)).toHaveLength(6)
+    expect(html).toContain('data-testid="picture-note"')
+  })
+
   it('holds the topics’ room while the list is read, and never shows part of it', () => {
     const html = draw(<HomeTalking topics={topics.slice(0, 1)} waiting />)
     expect(html).toContain('data-testid="home-talking-waiting"')
