@@ -188,7 +188,8 @@ its still, headline, place and date with the words marked, and plays at its own 
 
 One meeting's clips four ways, and the same for every town ([#5525](https://github.com/getcommunityone/open-navigator/issues/5525),
 after the ChatGPT prototype). It opens over the card, at `/reels?map=map`, `officials`, `topics` or `timeline`, and the
-browser's Back closes it. The video stops while it is open.
+browser's Back closes it. The video stops while it is open. Its scrollbars are dark like the sheet, and the page under it
+doesn't scroll while it is open (#5623).
 
 | Tab | One meeting | All towns |
 |---|---|---|

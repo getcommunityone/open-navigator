@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Officials in the Topic map (#5623): the picture, the clips beside it, the short list and the dark scrollbars. Every record
 // here is a test stand-in. Without a DOM, a press is the handler of the real button in the element tree.
+import { readFileSync } from 'node:fs'
 import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -154,6 +155,10 @@ describe('in the Topic map', () => {
       expect(tags(html, 'topic-map')[0]).toContain('[scrollbar-color:#4b5f5b_transparent]')
       expect(html.match(/\[color-scheme:|\[scrollbar-color:/g)).toHaveLength(2)
     }
+  })
+  it('keeps the page under it still, so the page’s light scrollbar isn’t beside it, and gives it back after', () => {
+    const code = readFileSync(new URL('./TopicMap.tsx', import.meta.url), 'utf8')
+    expect(code).toMatch(/page\.overflow = 'hidden'\s+return \(\) => {\s+page\.overflow = before/)
   })
   it('on a phone gives the picture the room: the line of moments is once, at the end, with no bar under it', () => {
     const html = open('officials')

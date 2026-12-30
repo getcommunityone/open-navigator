@@ -56,6 +56,15 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
+  // The page under the map doesn't scroll, so its light scrollbar isn't beside the dark sheet (#5623).
+  useEffect(() => {
+    const page = document.documentElement.style
+    const before = page.overflow
+    page.overflow = 'hidden'
+    return () => {
+      page.overflow = before
+    }
+  }, [])
   const [all, setAll] = useState(startAll)
   const [meetingId, setMeetingId] = useState(reel.meetingId)
   const { data, isPending, isError, refetch } = useMeetingMap(meetingId)
