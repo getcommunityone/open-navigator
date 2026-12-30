@@ -50,6 +50,28 @@ def test_no_checked_source_invents_nothing():
     assert "checked official source" in out["note"]
 
 
+def test_the_tool_and_the_api_list_the_same_services():
+    from pathlib import Path
+
+    # Read as text: this package doesn't import the API.
+    route = (Path(__file__).resolve().parents[3] / "api/routes/public_services.py").read_text(encoding="utf-8")
+    listed = route.split("SERVICES = (", 1)[1].split(")", 1)[0]
+    assert tuple(part.strip().strip('"') for part in listed.split(",") if part.strip()) == h.PUBLIC_SERVICES
+    assert set(h.SERVICE_LABELS) == set(h.SERVICES)  # every service has plain words for "we have no checked source"
+
+
+@pytest.mark.parametrize("asked", ["local_code", "Local code", "business license", "short-term rental", "trash"])
+def test_a_link_without_steps_says_so(asked):
+    row = {**TUSC_311, "service": h._service_key(asked), "service_name": "Municipal Code", "steps": [], "phone": None,
+           "portal_url": "https://library.municode.com/al/tuscaloosa", "checked_date": "2026-12-16"}
+    ctx, api = ctx_for(_routes({"available": True, "items": [row]}))
+    out = h.get_service(ctx, "tuscaloosa_0177256", asked)
+    assert api.calls[-1][1]["service"] == h._service_key(asked)
+    assert out["available"] is True and out["steps"] == [] and out["fees"] is None
+    notes = " ".join(out["notes"])
+    assert "no steps or fees" in notes and "official page's own words" not in notes
+
+
 def test_unpublished_table_is_not_available():
     ctx, _ = ctx_for(_routes({"available": False, "items": []}))
     assert h.get_service(ctx, "tuscaloosa_0177256", "311")["available"] is False

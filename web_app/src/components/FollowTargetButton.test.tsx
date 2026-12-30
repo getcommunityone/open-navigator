@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const auth = vi.hoisted(() => ({
-  value: { isAuthenticated: false, isLoading: false, login: (() => {}) as (p: string, r?: string) => void },
+  value: { isAuthenticated: false, isLoading: false, login: (() => {}) as (p: string, r?: string, f?: unknown) => void },
 }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth.value }))
 
@@ -158,14 +158,28 @@ describe('clicks', () => {
   it('the sign-in prompt returns to the page it was opened on', () => {
     const login = vi.fn()
     const back = 'https://navigator.example/jurisdiction/test_place_al/meetings'
-    const el = SignInToFollow({ who: ' Testville', login, returnTo: back }) as ReactElement<{ children: ReactElement[] }>
+    const follow = { type: 'place' as const, id: 'test_place_al', name: 'Testville' }
+    const el = SignInToFollow({ who: ' Testville', login, returnTo: back, follow }) as ReactElement<{ children: ReactElement[] }>
     const html = renderToStaticMarkup(el)
     expect(html).toContain('Sign in to follow Testville')
     expect(html).toContain('Continue with Google')
     const buttons = (el.props.children[1] as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>).props
       .children
     buttons[0]!.props.onClick()
-    expect(login).toHaveBeenCalledWith('google', back)
+    // #5593: what was pressed goes with it, and only now.
+    expect(login).toHaveBeenCalledWith('google', back, follow)
+  })
+
+  it('the prompt itself says what following turns on, before the provider buttons (#5593)', () => {
+    const prompt = (type: 'place' | 'topic' | 'leader', verb?: 'subscribe') => {
+      const html = renderToStaticMarkup(<SignInToFollow who=" Testville" login={() => {}} returnTo="" verb={verb} follow={{ type, id: 'x', name: 'Testville' }} />)
+      return html.slice(0, html.indexOf('<button')).split(/<[^>]*>/).join('')
+    }
+    expect(prompt('place')).toBe('Sign in to follow Testville. Following it turns on its weekly email, sent on Mondays. You&#x27;ll come back to this page.')
+    expect(prompt('topic')).toContain('Following it turns on its alerts')
+    expect(prompt('place', 'subscribe')).toContain('Signing in follows Testville and turns on its weekly email.')
+    // An official has no email: nothing is promised.
+    expect(prompt('leader')).toBe('Sign in to follow Testville. You&#x27;ll come back to this page.')
   })
 })
 

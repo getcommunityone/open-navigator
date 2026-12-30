@@ -37,6 +37,12 @@ export function searchStartQuery(shown: HeaderPlaceState): string {
 const isGovernmentMap = (pathname: string, search: URLSearchParams) =>
   pathname.startsWith(DATA_EXPLORER_MAP_BASE) && (search.has(MEETING_PARAM) || search.get('cameras') === '1')
 
+/**
+ * Reels plays a state's clips at `/reels?state=AL` (#5589), and its own bar names that state. It isn't the reader's town, so
+ * there the header names the saved town, Home's link carries no place, and a picked town leaves the address alone.
+ */
+const stateIsAFilter = (pathname: string) => pathname.replace(/\/+$/, '') === '/reels'
+
 const isHome = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'
 
 /**
@@ -57,6 +63,7 @@ export function homeDrilledPlace(
 
 /** The place the address carries to the header's links and searches (#2719): ?state=&city=, or on home the drilled state. */
 export function carriedPlace(pathname: string, search: URLSearchParams): { state: string; city: string | null } | null {
+  if (stateIsAFilter(pathname)) return null
   const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null)
   return place ? { state: place.stateCode, city: place.city } : null
 }
@@ -116,7 +123,7 @@ export function headerPlaceState(
     const back = headerPlace(search, saved)
     return back ? { kind: 'national-saved', saved: back } : { kind: 'national' }
   }
-  if (!isScopeAwarePath(pathname)) return { kind: 'town', place: headerPlace(search, saved) }
+  if (!isScopeAwarePath(pathname)) return { kind: 'town', place: headerPlace(stateIsAFilter(pathname) ? new URLSearchParams() : search, saved) }
   const fromUrl = headerPlace(search, null)
   if (fromUrl) return { kind: 'scoped', place: fromUrl }
   const savedPlace = headerPlace(new URLSearchParams(), saved)
@@ -181,6 +188,7 @@ export function headerPlaceLabel(p: HeaderPlace | null): string | null {
  */
 export function searchAfterPick(pathname: string, search: URLSearchParams, loc: { state?: string; city?: string }): URLSearchParams {
   const next = new URLSearchParams(search)
+  if (stateIsAFilter(pathname)) return next
   next.delete('state')
   next.delete('city')
   next.delete('scope')
@@ -219,7 +227,7 @@ export function phonePlaceState(pathname: string, search: URLSearchParams, saved
   // one or "Find your town" over it. The page has no National side, so the town half only (#4576).
   const pageLabel = pagePlace ? headerPlaceLabel(pagePlace) : null
   if (pageLabel) return { mode: 'toggle', place: pageLabel, active: 'place', canToggle: false }
-  const fromUrl = headerPlace(search, null)
+  const fromUrl = stateIsAFilter(pathname) ? null : headerPlace(search, null)
   const savedPlace = headerPlace(new URLSearchParams(), saved)
   // #2719: a drilled state is the page's place on home, with National not selected.
   const drilledHome = isHomePath(pathname) ? homeDrilledPlace(search, saved) : null

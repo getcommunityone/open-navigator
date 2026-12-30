@@ -1,7 +1,7 @@
 // Records here are test stand-ins.
 import { describe, expect, it } from 'vitest'
 import type { Moment } from '../api/reelMap'
-import { bubbleSize, byOfficial, byPlace, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
+import { bubbleSize, byOfficial, byPlace, byState, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
 
 const m = (id: string, over: Partial<Moment> = {}): Moment => ({
   event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
@@ -54,4 +54,12 @@ describe('moments by theme', () => {
 
 it('counts in words', () => {
   expect([moments(1), moments(2325)]).toEqual(['1 moment', '2,325 moments'])
+})
+
+it('adds a state’s places up, and leaves out a place with no state on record (#5589)', () => {
+  const town = (state_code: string | null, state: string | null, n: number) => ({ state_code, state, moments: n })
+  expect(byState([town('GA', 'Georgia', 7), town('AL', 'Alabama', 106), town(null, null, 3), town('AL', 'Alabama', 399)])).toEqual([
+    { code: 'AL', name: 'Alabama', count: 505 },
+    { code: 'GA', name: 'Georgia', count: 7 },
+  ])
 })

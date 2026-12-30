@@ -1,6 +1,6 @@
 // The Topic map of Reels (#5525), kept pure so it is tested: which tab is open, and one meeting's clips by place, official
 // and theme. Everything is counted from the clips themselves; nothing is estimated and no vote is worked out.
-import type { Moment } from '../api/reelMap'
+import type { Moment, TownCount } from '../api/reelMap'
 import { themeLabel } from '../lib/themeLabel'
 
 export const MAP_TABS = ['map', 'officials', 'topics', 'timeline'] as const
@@ -91,6 +91,24 @@ export function byTheme(all: readonly Moment[]): ThemeMoments[] {
     themes.set(m.theme, t)
   }
   return [...themes.values()].sort((a, b) => b.moments.length - a.moments.length || a.label.localeCompare(b.label))
+}
+
+export interface StateClips {
+  code: string
+  name: string
+  count: number
+}
+
+/** The states with clips by name, each with its places' clips added up: the number `GET /api/reels?state=` answers with. */
+export function byState(towns: readonly Pick<TownCount, 'state' | 'state_code' | 'moments'>[]): StateClips[] {
+  const states = new Map<string, StateClips>()
+  for (const t of towns) {
+    if (!t.state_code || !t.state) continue
+    const s = states.get(t.state_code) ?? { code: t.state_code, name: t.state, count: 0 }
+    s.count += t.moments
+    states.set(t.state_code, s)
+  }
+  return [...states.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** What the theme circles show: the one theme with the most clips, or a plain count when two or more tie. */

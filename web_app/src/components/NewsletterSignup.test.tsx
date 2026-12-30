@@ -47,6 +47,8 @@ describe('after a press on another button for the same email (#5542)', () => {
     expect(draw(asked, true)).toContain('type="email"')
     vi.stubGlobal('window', { location: { href: 'http://localhost/' } })
     expect(draw(asked, false)).toContain('data-testid="newsletter-sign-in"')
+    // #5593: the prompt says that signing in follows the town and turns the email on.
+    expect(draw(asked, false).split('<button')[0]).toContain('Signing in follows Testville and turns on its weekly email.')
     vi.unstubAllGlobals()
     auth.isAuthenticated = true
     // Signed in, it still asks before it turns the email on.
