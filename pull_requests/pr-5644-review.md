@@ -5,7 +5,7 @@ title: "feat(maps): search an address on every map and see the topic's places ar
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 14e00814f4320a962b2f00d3e070deb16dda8a0a
+head_sha: e787a3fc1eae8f06fbca0a031a465c5aff8ac438
 verdict: approve-with-nits
 ---
 
@@ -52,6 +52,8 @@ None.
 - **Nobody is tied to a home:** the card has the address only. A test checks for owner, parcel, value and tax words.
 - The nearest place is a distance from our own list ("on our map"), with how it is measured behind the ⓘ. Domestic violence
   shelters stay out, and the note saying so is beside the map.
+
+CodeQL flagged one line on the first push: a test helper in `PinnedStreets.test.tsx` that stripped tags with a single pattern. The helper now reads the title's text directly (36 passed, 0 failed in that file). No served code was involved.
 
 ## Verification
 - `pytest` on the new route: 17 passed. With the place search and Near my home tests: 57.
