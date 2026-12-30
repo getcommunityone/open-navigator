@@ -19,7 +19,11 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isA
 // Test values only: none of this is served.
 const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   id: `d${n}`,
+  kind: 'decision',
   meetingId: n,
+  topics: [],
+  topicMentions: null,
+  matchedPhrases: [],
   videoId: `vid0000000${n}`.slice(0, 11),
   start: 10,
   end: 40,
@@ -139,7 +143,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
 describe('the request', () => {
   // A served clip, as GET /api/reels gives it. Test values only.
   const clip = (n: number): ReelClip => ({
-    event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, start_seconds: 10, end_seconds: 50,
+    reel_id: `d${n}`, kind: 'decision', event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, start_seconds: 10, end_seconds: 50,
     headline: `Council votes on test item ${n}`, outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
     jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   })
@@ -154,7 +158,7 @@ describe('the request', () => {
     )
   const filled = (items: ReelClip[], total: number) => {
     const client = new QueryClient()
-    client.setQueryData(stripQuery.queryKey, { items, total, limit: STRIP_ASKS, offset: 0 })
+    client.setQueryData(stripQuery.queryKey, { items, total, kinds: [], limit: STRIP_ASKS, offset: 0 })
     return client
   }
 
@@ -190,17 +194,17 @@ describe('the request', () => {
     expect(failed).toMatchObject({ reels: [], total: 0, pending: false })
     expect(draw(failed.reels, failed.total, failed.pending)).toBe('')
     // The same call with an answer draws it: the check above is not passing on a missing feature.
-    const loaded = stripState({ places: [], own: [], all: { data: { items: [clip(1)], total: 17, limit: STRIP_ASKS, offset: 0 }, isPending: false } })
+    const loaded = stripState({ places: [], own: [], all: { data: { items: [clip(1)], total: 17, kinds: [], limit: STRIP_ASKS, offset: 0 }, isPending: false } })
     expect(draw(loaded.reels, loaded.total)).toContain('See all (17)')
   })
 })
 
 describe('the reader’s own places (#5637)', () => {
   const clip = (id: string, town: string): ReelClip => ({
-    event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
+    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
     jurisdiction_id: `${town.toLowerCase()}_0100001`, jurisdiction_name: `${town} city`, state_code: 'AL',
   })
-  const answer = (items: ReelClip[], total: number) => ({ data: { items, total, limit: 12, offset: 0 }, isPending: false })
+  const answer = (items: ReelClip[], total: number) => ({ data: { items, total, kinds: [], limit: 12, offset: 0 }, isPending: false })
   const testville = { id: 'testville_0100001', name: 'Testville, AL', town: true }
   const otherton = { id: 'otherton_0100002', name: 'Otherton, AL', town: true }
   const all = answer([clip('n1', 'Farville')], 2325)
@@ -254,10 +258,10 @@ describe('the reader’s own places (#5637)', () => {
 
   async function withTown(url: string, items: ReelClip[], total: number) {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: testville.id }
-    vi.mocked(fetchReels).mockResolvedValueOnce({ items, total, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValueOnce({ items, total, kinds: [], limit: 12, offset: 0 })
     const client = new QueryClient()
     await client.prefetchQuery(followQuery({ target_type: 'place', target_id: testville.id }))
-    client.setQueryData(stripQuery.queryKey, { items: [clip('n1', 'Farville')], total: 2325, limit: STRIP_ASKS, offset: 0 })
+    client.setQueryData(stripQuery.queryKey, { items: [clip('n1', 'Farville')], total: 2325, kinds: [], limit: STRIP_ASKS, offset: 0 })
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[url]}>

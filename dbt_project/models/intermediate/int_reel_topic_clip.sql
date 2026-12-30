@@ -1,0 +1,115 @@
+{{
+    config(
+        materialized='table',
+        on_schema_change='fail',
+        indexes=[
+            {'columns': ['video_id', 'topic_id'], 'unique': True},
+            {'columns': ['reel_id']}
+        ],
+        tags=['intermediate', 'topic', 'transcript', 'clips', 'privacy']
+    )
+}}
+
+/*
+    Which topic minutes become clips of Reels, and which clip each topic goes on (#5698).
+
+    GRAIN: one row per (video_id, topic_id) that passed every rule below. PK: (video_id, topic_id).
+    reel_id is the clip the topic belongs to. A row whose is_clip is true makes that clip. The others only add their topic
+    to it, because their minute shares at least half of it: a better topic minute of the same recording, or a decision clip.
+
+    RULES (AGENTS.md, "Minors and students", "Privacy and data ethics" and "Content safety"). A minute is left out when:
+      - the topic is said fewer than reel_topic_min_mentions times in it, or is a held-back topic (macros/reel_topic_rules.sql);
+      - it lasts under 15 seconds;
+      - the recording is a school board's (int_school_board_recording, body type school_board), shows a student event
+        (student_event_video), or isn't a public body's meeting (int_not_a_meeting_recording);
+      - we can't tell: the recording has no meeting_body_type row, or no government;
+      - the government is a school district, or a school word is in the government's, body's or recording's name;
+      - the recording's title, or anything said in the clip, has a youth word (decision_clip_youth_pattern), a speaker's own
+        status (first_person_status_regex), a home address being given (reel_home_words_pattern), or strong or explicit
+        language (reel_unsafe_speech_pattern).
+*/
+
+with candidate as (
+    select
+        m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
+        g.jurisdiction_id, l.event_date as meeting_date, b.body_name
+    from {{ ref('int_topic_busiest_minute') }} as m
+    -- live links only: a link that left the topic is not served
+    inner join {{ ref('topic_transcript_link') }} as l on l.video_id = m.video_id and l.topic_id = m.topic_id
+    inner join {{ ref('meeting_video_jurisdiction') }} as g on g.video_id = m.video_id
+    inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = g.jurisdiction_id
+    inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
+    where m.n_mentions >= {{ reel_topic_min_mentions() }}
+      and m.topic_id not in ({{ reel_held_topic_ids() }})
+      and m.end_seconds - m.start_seconds >= 15
+      and b.body_type is distinct from 'school_board'
+      and coalesce(j.jurisdiction_type, '') !~* 'school'
+      and concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, l.event_title) !~* {{ decision_clip_school_name_pattern() }}
+      and concat_ws(' ', l.event_title, m.minute_text) !~* {{ decision_clip_youth_pattern() }}
+      and m.minute_text !~* {{ first_person_status_regex() }}
+      and m.minute_text !~* {{ reel_home_words_pattern() }}
+      and concat_ws(' ', l.event_title, m.minute_text) !~* {{ reel_unsafe_speech_pattern() }}
+      and not exists (select 1 from {{ ref('int_school_board_recording') }} as v where v.video_id = m.video_id)
+      and not exists (select 1 from {{ ref('student_event_video') }} as v where v.video_id = m.video_id)
+      and not exists (select 1 from {{ ref('int_not_a_meeting_recording') }} as v where v.video_id = m.video_id)
+),
+
+-- a decision clip that shares at least half the minute already plays this moment
+with_decision as (
+    select c.*, d.event_decision_id
+    from candidate as c
+    left join lateral (
+        select k.event_decision_id
+        from {{ ref('decision_clip') }} as k
+        where k.video_id = c.video_id and abs(k.clip_start_seconds - c.start_seconds) < 30
+        order by abs(k.clip_start_seconds - c.start_seconds), k.event_decision_id
+        limit 1
+    ) as d on true
+),
+
+-- a topic minute makes a clip unless a better one of the same recording starts within 30 seconds of it
+judged as (
+    select
+        w.*,
+        w.event_decision_id is null and not exists (
+            select 1
+            from with_decision as o
+            where o.video_id = w.video_id
+              and o.event_decision_id is null
+              and abs(o.start_seconds - w.start_seconds) < 30
+              and (o.n_mentions, -o.topic_id) > (w.n_mentions, -w.topic_id)
+        ) as is_clip
+    from with_decision as w
+),
+
+placed as (
+    select
+        j.*,
+        case
+            when j.event_decision_id is not null then j.event_decision_id
+            when j.is_clip then 'topic-' || md5(j.video_id || '|' || j.topic_id)
+            else (
+                select 'topic-' || md5(o.video_id || '|' || o.topic_id)
+                from judged as o
+                where o.video_id = j.video_id and o.is_clip and abs(o.start_seconds - j.start_seconds) < 30
+                order by o.n_mentions desc, o.topic_id
+                limit 1
+            )
+        end as reel_id
+    from judged as j
+)
+
+select
+    video_id::text               as video_id,
+    topic_id::integer            as topic_id,
+    reel_id::text                as reel_id,
+    is_clip::boolean             as is_clip,
+    n_mentions::integer          as n_mentions,
+    matched_phrases::text[]      as matched_phrases,
+    start_seconds::numeric(12, 3) as start_seconds,
+    end_seconds::numeric(12, 3)  as end_seconds,
+    jurisdiction_id::text        as jurisdiction_id,
+    nullif(btrim(body_name), '')::text as body_name,
+    meeting_date::date           as meeting_date
+from placed
+where reel_id is not null

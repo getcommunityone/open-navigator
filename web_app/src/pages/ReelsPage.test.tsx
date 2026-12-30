@@ -25,11 +25,11 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip: ReelClip = {
-  event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50,
+  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50,
   headline: 'Council approves a test item', outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: null,
 }
-const list = (items: ReelClip[]) => ({ items, total: items.length, limit: 12, offset: 0 })
+const list = (items: ReelClip[]) => ({ items, total: items.length, kinds: [], limit: 12, offset: 0 })
 
 const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
   renderToStaticMarkup(
@@ -264,13 +264,13 @@ describe('Reels near your block (#5580)', () => {
 
 describe('where /reels opens (#5637)', () => {
   const home = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
-  const national: ReelClip = { ...clip, event_decision_id: 'n1', headline: 'A test item from elsewhere', jurisdiction_id: 'farville_1', jurisdiction_name: 'Farville city' }
+  const national: ReelClip = { ...clip, reel_id: 'n1', event_decision_id: 'n1', headline: 'A test item from elsewhere', jurisdiction_id: 'farville_1', jurisdiction_name: 'Farville city' }
 
   /** The page at `url` with everyone's clips and the reader's town both answered; the town holds `items`. */
   async function at(url: string | { pathname: string; search: string; state: unknown }, items: ReelClip[] = [clip], total = items.length) {
     saved.location = home
     const qc = new QueryClient()
-    vi.mocked(fetchReels).mockResolvedValue({ items, total, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValue({ items, total, kinds: [], limit: 12, offset: 0 })
     await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
     vi.mocked(fetchReels).mockResolvedValue({ ...list([national]), total: 2325 })
     await qc.prefetchInfiniteQuery(feedQuery)
@@ -359,7 +359,7 @@ describe('where /reels opens (#5637)', () => {
     expect(html).not.toContain('from everywhere')
   })
   it('plays the clip pressed on the strip first, when the list’s first page doesn’t have it', async () => {
-    const opened = reelFromClip({ ...clip, event_decision_id: 'far', headline: 'The item pressed on Home' })!
+    const opened = reelFromClip({ ...clip, reel_id: 'far', event_decision_id: 'far', headline: 'The item pressed on Home' })!
     const html = await at({ pathname: '/reels', search: '?tab=national&reel=far', state: { opened } })
     expect(html).toContain('The item pressed on Home')
     expect(html).not.toContain('A test item from elsewhere')
@@ -373,7 +373,7 @@ describe('where /reels opens (#5637)', () => {
 })
 
 describe('the reader’s own list past one page (#5637)', () => {
-  const page = (...ids: string[]) => list(ids.map((id) => ({ ...clip, event_decision_id: id })))
+  const page = (...ids: string[]) => list(ids.map((id) => ({ ...clip, reel_id: id, event_decision_id: id })))
   it('takes turns page by page, so a page that arrives moves nothing already there', () => {
     const first = joinOwnPages([[page('a1', 'a2')], [page('b1')]]).map((r) => r.id)
     const both = joinOwnPages([[page('a1', 'a2'), page('a3')], [page('b1'), page('b2', 'a1')]]).map((r) => r.id)

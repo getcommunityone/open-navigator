@@ -70,6 +70,15 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
     "topic_meeting",
     "meeting_video_jurisdiction",  # the government each meeting is counted for on the question maps (#5155)
+    # The topic clips of Reels (#5698). The lists of school boards, bodies and videos that aren't meetings come first: a
+    # recording without a row in meeting_body_type makes no clip.
+    "int_school_board_recording",
+    "int_not_a_meeting_recording",
+    "meeting_body_type",
+    "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first
+    "int_reel_topic_clip",
+    "reel",
+    "reel_topic",
     "int_civic__decision_place",  # keep decision governments current with newly analysed decisions (#5337)
     "topic_meeting_year",
     "recorded_meeting_year",

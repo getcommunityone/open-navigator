@@ -6261,10 +6261,10 @@ export interface paths {
         };
         /**
          * List Reels
-         * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
-         *     meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
-         *     is 404.
+         * @description Meeting clips that can be played now: decisions, and with ``kinds`` also the minutes where a topic is said most.
+         *     Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, words or
+         *     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
+         *     known topic with no clips is an empty list; an unknown topic is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -6284,7 +6284,8 @@ export interface paths {
         };
         /**
          * Reels Meeting
-         * @description One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip.
+         * @description One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip of the
+         *     kinds asked.
          */
         get: operations["reels_meeting_api_reels_meetings__event_meeting_id__get"];
         put?: never;
@@ -6304,7 +6305,7 @@ export interface paths {
         };
         /**
          * Reels Overview
-         * @description Every playable clip counted by theme and by town, newest town first.
+         * @description Every playable clip of the kinds asked, counted by theme, by topic and by town, newest town first.
          */
         get: operations["reels_overview_api_reels_overview_get"];
         put?: never;
@@ -16865,15 +16866,22 @@ export interface components {
             /** End Seconds */
             end_seconds: number;
             /** Event Decision Id */
-            event_decision_id: string;
+            event_decision_id: string | null;
             /** Event Meeting Id */
-            event_meeting_id: number;
+            event_meeting_id: number | null;
             /** Headline */
             headline: string;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "decision" | "topic";
+            /** Matched Phrases */
+            matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
             /** Meeting Date */
@@ -16883,6 +16891,8 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /** Reel Id */
+            reel_id: string;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -16893,6 +16903,10 @@ export interface components {
             summary?: string | null;
             /** Theme */
             theme?: string | null;
+            /** Topic Mentions */
+            topic_mentions?: number | null;
+            /** Topics */
+            topics?: components["schemas"]["ReelTopic"][];
             /** Video Id */
             video_id: string;
             /** Vote No */
@@ -20960,21 +20974,30 @@ export interface components {
             /** End Seconds */
             end_seconds: number;
             /** Event Decision Id */
-            event_decision_id: string;
+            event_decision_id: string | null;
             /** Event Meeting Id */
-            event_meeting_id: number;
+            event_meeting_id: number | null;
             /** Headline */
             headline: string;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "decision" | "topic";
+            /** Matched Phrases */
+            matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /** Reel Id */
+            reel_id: string;
             /** Start Seconds */
             start_seconds: number;
             /** State */
@@ -20985,6 +21008,10 @@ export interface components {
             summary?: string | null;
             /** Theme */
             theme?: string | null;
+            /** Topic Mentions */
+            topic_mentions?: number | null;
+            /** Topics */
+            topics?: components["schemas"]["ReelTopic"][];
             /** Video Id */
             video_id: string;
             /** Vote No */
@@ -20996,6 +21023,8 @@ export interface components {
         ReelList: {
             /** Items */
             items: components["schemas"]["ReelClip"][];
+            /** Kinds */
+            kinds: ("decision" | "topic")[];
             /** Limit */
             limit: number;
             /** Matched Scope */
@@ -21017,10 +21046,21 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ReelTopic */
+        ReelTopic: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /** ReelsOverview */
         ReelsOverview: {
+            /** Kinds */
+            kinds: ("decision" | "topic")[];
             /** Themes */
             themes: components["schemas"]["ThemeCount"][];
+            /** Topics */
+            topics: components["schemas"]["TopicCount"][];
             /** Total */
             total: number;
             /** Towns */
@@ -24112,6 +24152,15 @@ export interface components {
              */
             unmapped: string[];
         };
+        /** TopicCount */
+        TopicCount: {
+            /** Moments */
+            moments: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /**
          * TopicDecision
          * @description One decision whose headline or statement matched the topic's keywords, with where it was taken and why it is (or
@@ -25680,7 +25729,9 @@ export interface components {
             /** Latest Date */
             latest_date?: string | null;
             /** Latest Meeting Id */
-            latest_meeting_id: number;
+            latest_meeting_id: number | null;
+            /** Latest Video Id */
+            latest_video_id: string;
             /** Meetings */
             meetings: number;
             /** Moments */
@@ -37350,6 +37401,8 @@ export interface operations {
     list_reels_api_reels_get: {
         parameters: {
             query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
                 /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
@@ -37360,7 +37413,7 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
                 meeting?: number | null;
-                /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name. */
+                /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
                 block?: string | null;
@@ -37403,7 +37456,10 @@ export interface operations {
     };
     reels_meeting_api_reels_meetings__event_meeting_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
+            };
             header?: never;
             path: {
                 event_meeting_id: number;
@@ -37434,7 +37490,10 @@ export interface operations {
     };
     reels_overview_api_reels_overview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37448,6 +37507,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReelsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

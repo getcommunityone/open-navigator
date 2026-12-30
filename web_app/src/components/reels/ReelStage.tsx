@@ -10,7 +10,7 @@ import { formatDateOnly } from '../../lib/dates'
 import { themeLabel } from '../../lib/themeLabel'
 import { formatTimestamp } from '../../lib/timestamp'
 import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
-import { CLIP_DATE, swipeAction, voteTally, type Reel, type Swipe } from '../../utils/reels'
+import { CLIP_DATE, swipeAction, topicSaid, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import SaveDecisionButton from '../SaveDecisionButton'
 import ReelDetails from './ReelDetails'
@@ -31,7 +31,7 @@ const TONE: Record<OutcomeTone, string> = {
   neutral: 'bg-[#e7e5e4] text-[#1c1917]',
 }
 
-export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, wide = false, onPlay, onAction, onSaved, onMap, onTopic, onMoment }: {
+export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, wide = false, onPlay, onAction, onSaved, onMap, onTopic, onTopicSlug, topicSlug, onMoment }: {
   reel: Reel
   playing: boolean
   following: boolean
@@ -48,6 +48,10 @@ export default function ReelStage({ reel, playing, following, position = null, c
   onMap: (tab: MapTab) => void
   /** Plays the clips of the topic pressed. Without it the topic is plain words: its clips are the ones playing. */
   onTopic?: (theme: string) => void
+  /** The same for a topic clip's topics, by their slugs. */
+  onTopicSlug?: (slug: string) => void
+  /** The slug of the topic whose clips are playing. */
+  topicSlug?: string
   /** Plays another moment of the meeting, chosen in Details. */
   onMoment?: (reel: Reel) => void
 }) {
@@ -72,7 +76,13 @@ export default function ReelStage({ reel, playing, following, position = null, c
   }
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
-  const summary = `Summary: ${reel.headline}`
+  // A topic clip is not a decision: its headline is the topic's name, never called a summary.
+  const summary = reel.kind === 'topic' ? reel.headline : `Summary: ${reel.headline}`
+  // Its own topic is that headline, so the name isn't said again: a small button plays the topic, unless its clips are
+  // the ones playing. Its other topics keep their names. A decision clip shows no topics of this kind.
+  const own = reel.kind === 'topic' ? (reel.topics.find((t) => t.name === reel.headline) ?? reel.topics[0]) : undefined
+  const clipTopics = reel.kind === 'topic' ? reel.topics.filter((t) => t !== own || (onTopicSlug && t.slug !== topicSlug)) : []
+  const under = [reel.bodyName, reel.kind === 'topic' ? topicSaid(reel) : 'Summary'].filter(Boolean).join(' · ')
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
   // On a short screen the buttons stay on the card and the words give way, sooner while the video takes its share of it.
@@ -104,7 +114,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
             </div>
           )}
           <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
-            <SaveDecisionButton entry={{ id: reel.id, headline: reel.headline, place: reel.place, date: reel.date }} dark onChange={onSaved} />
+            {/* A topic clip has no decision page: it is saved as its meeting's page, at that second. */}
+            <SaveDecisionButton entry={{ id: reel.kind === 'topic' ? reel.meetingUrl.slice(1) : reel.id, headline: reel.headline, place: reel.place, date: reel.date }} dark onChange={onSaved} />
             {town &&
               (following ? (
                 <span className={`${pill} border border-white/40 text-stone-200`} data-testid="reel-following">
@@ -145,7 +156,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
           </div>
         )}
         {/* Its own dark ground over the still, so the words read on a pale picture too. */}
-        <div className={`relative shrink-0 ${playing ? 'pt-2' : `bg-gradient-to-t from-black/90 via-black/75 via-75% to-transparent ${topic ? 'pt-4 [@media(max-height:540px)]:pt-12' : 'pt-12'}`}`} data-testid="reel-words">
+        <div className={`relative shrink-0 ${playing ? 'pt-2' : `bg-gradient-to-t from-black/90 via-black/75 via-75% to-transparent ${topic || clipTopics.length > 0 ? 'pt-4 [@media(max-height:540px)]:pt-12' : 'pt-12'}`}`} data-testid="reel-words">
           {topic && reel.theme && (
             <div className={`flex min-h-[44px] items-center px-4 ${topicHide}`} data-testid="reel-topic">
               {onTopic ? (
@@ -157,24 +168,40 @@ export default function ReelStage({ reel, playing, following, position = null, c
               )}
             </div>
           )}
+          {clipTopics.length > 0 && (
+            <div className={`flex min-h-[44px] flex-wrap items-center gap-x-2 px-4 ${topicHide}`} data-testid="reel-topic">
+              {clipTopics.map((t) => {
+                const words = t === own ? 'More clips on this topic' : t.name
+                return onTopicSlug && t.slug !== topicSlug ? (
+                  <button key={t.slug} type="button" onClick={() => onTopicSlug(t.slug)} aria-label={t === own ? `${words}: ${t.name}` : `${t.name}: play this topic’s clips`} className="group flex min-h-[44px] min-w-0 items-center">
+                    <span className={`${tag} group-hover:bg-[#134e4a]`}>{words}</span>
+                  </button>
+                ) : (
+                  <span key={t.slug} className={tag}>{words}</span>
+                )
+              })}
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-3 px-4 text-sm">
             <p className="min-w-0 font-semibold">{[reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>
             {position && <p className="shrink-0 text-stone-200" data-testid="reel-position">{position}</p>}
           </div>
           <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2 md:[@media(min-height:721px)_and_(max-height:800px)]:text-[22px] [@media(max-height:720px)]:text-[20px] [@media(max-height:620px)]:line-clamp-1' : 'line-clamp-4 [@media(max-height:620px)]:line-clamp-2 [@media(max-height:620px)]:text-[20px]'}`}>
-            <Link to={reel.decisionUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
+            <Link to={reel.decisionUrl ?? reel.meetingUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
           </h2>
-          <p className={`mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200 ${shortHide}`}>{[reel.bodyName, 'Summary'].filter(Boolean).join(' · ')}</p>
-          <div role="group" aria-label="Topic map of this meeting" className={`grid gap-1.5 px-4 pt-2.5 ${wide ? 'grid-cols-3' : 'grid-cols-4'}`} data-testid="reel-map-buttons">
-            {MAP_TABS.filter((t) => !(wide && t === 'timeline')).map((t) => {
-              const Icon = TAB_ICON[t]
-              return (
-                <button key={t} type="button" onClick={() => onMap(t)} aria-haspopup="dialog" className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border border-white/25 bg-black/50 text-[13px] font-semibold leading-none text-white hover:bg-[#292524]">
-                  <Icon size={17} aria-hidden="true" />{MAP_TAB_LABEL[t]}
-                </button>
-              )
-            })}
-          </div>
+          <p className={`mx-4 mt-1.5 text-[15px] text-stone-200 ${reel.kind === 'topic' ? 'line-clamp-2' : 'line-clamp-1'} ${shortHide}`}>{under}</p>
+          {reel.meetingId !== null && (
+            <div role="group" aria-label="Topic map of this meeting" className={`grid gap-1.5 px-4 pt-2.5 ${wide ? 'grid-cols-3' : 'grid-cols-4'}`} data-testid="reel-map-buttons">
+              {MAP_TABS.filter((t) => !(wide && t === 'timeline')).map((t) => {
+                const Icon = TAB_ICON[t]
+                return (
+                  <button key={t} type="button" onClick={() => onMap(t)} aria-haspopup="dialog" className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg border border-white/25 bg-black/50 text-[13px] font-semibold leading-none text-white hover:bg-[#292524]">
+                    <Icon size={17} aria-hidden="true" />{MAP_TAB_LABEL[t]}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <div className="grid grid-cols-4 gap-2 px-4 pt-2 md:grid-cols-3 [@media(max-height:720px)]:pb-2">
             <button type="button" onClick={() => onAction('previous')} disabled={!canPrevious} aria-label="Prev: the clip before" className={`${step} ${quiet}`}>
               <ArrowLeft size={18} aria-hidden="true" />Prev

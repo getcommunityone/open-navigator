@@ -4,6 +4,10 @@ import type { components } from '../lib/api.types'
 
 export type ReelClip = components['schemas']['ReelClip']
 export type ReelList = components['schemas']['ReelList']
+export type ReelTopic = components['schemas']['ReelTopic']
+
+/** The kinds of clip our pages ask for. Home, Reels and the Topic map all send these, so they count the same clips (#5698). */
+export const REEL_KINDS: readonly ReelClip['kind'][] = ['decision', 'topic']
 
 export interface ReelQuery {
   limit?: number
@@ -44,8 +48,10 @@ export async function fetchReels({
   tract,
   fallback,
 }: ReelQuery = {}): Promise<ReelList> {
+  // One meeting's list is its decisions, as its Topic map counts them, so "Play all" plays the number it says.
+  const kinds = (meeting === undefined ? REEL_KINDS : ['decision']).join()
   const { data } = await api.get<ReelList>('/reels', {
-    params: { limit, offset, topic, place, theme, state, meeting, q, block, block_group, tract, fallback },
+    params: { kinds, limit, offset, topic, place, theme, state, meeting, q, block, block_group, tract, fallback },
   })
   return data
 }

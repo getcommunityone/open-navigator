@@ -1,25 +1,29 @@
 """Ready-to-play clips for the Reels page (#5432, #5580).
 
-``GET /api/reels?topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
+``GET /api/reels?kinds=&topic=&place=&theme=&state=&meeting=&q=&block=&block_group=&tract=&fallback=&limit=&offset=``
 
-Reads ``public.decision_clip`` (one row per decision with a playable YouTube moment), ``public.decision_clip_topic``
-when a topic is asked, and ``public.meeting_place_tract`` when a Census block (15 digits), block group (12 digits), or
-tract (11 digits) is asked. All are dbt models: nothing is derived here. Private-home rows are always excluded from
-playable clips (``NOT mpt.is_private_home``), and GEOIDs are never logged or attached to trace spans. Listings that
-hold unsafe words are left out of the items and the total (``api.content_safety``), and headlines pass through name
-redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``). ``summary`` is the
-decision's sentence as its own page serves it (#5590).
+Reads ``public.reel`` (one row per playable YouTube clip), ``public.reel_topic`` with ``public.civicsearch_topic`` for each
+clip's topics, and ``public.meeting_place_tract`` when a Census block (15 digits), block group (12 digits), or tract (11
+digits) is asked. All are dbt models: nothing is derived here. ``kinds`` chooses the clips (#5698): ``decision``, the
+default, is a decision on record; ``topic`` is the minute of a recording where a topic is said most. A topic clip is not a
+decision: it has no decision id, outcome, vote, theme or summary, its headline is the topic's own name, and it may have no
+meeting page. Census areas and themes are read from decisions, so they leave decision clips only. Private-home rows are
+always excluded from playable clips (``NOT mpt.is_private_home``), and GEOIDs are never logged or attached to trace spans.
+Listings that hold unsafe words are left out of the items and the total (``api.content_safety``), and headlines pass through
+name redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``). ``summary`` is
+the decision's sentence as its own page serves it (#5590).
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
@@ -30,6 +34,10 @@ from api.routes.topics import _DETAIL_SQL
 router = APIRouter(prefix="/reels", tags=["reels"])
 tracer = trace.get_tracer(__name__)
 
+ReelKind = Literal["decision", "topic"]
+REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
+KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision and topic.")]
+
 GeoScope = Literal["block", "block_group", "tract", "place"]
 _CensusScope = Literal["block", "block_group", "tract"]
 _GEO_COLUMNS: dict[_CensusScope, str] = {
@@ -39,22 +47,25 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
 }
 
 # ``clip_start_seconds`` came with #5591. Read through the row's JSON it is null, not an error, where the table was built before.
-_COLUMNS = """c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds, c.clip_end_seconds,
-    to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
+_COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id, c.window_start_seconds,
+    c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
-    c.outcome, c.vote_yes, c.vote_no,
+    c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
+    (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
+     FROM reel_topic rt JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id WHERE rt.reel_id = c.reel_id) AS topics,
     (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
      ORDER BY e.extracted_at DESC LIMIT 1) AS decision_statement,
     (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
      ORDER BY e.extracted_at DESC LIMIT 1) AS primary_theme"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
-_ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
+_ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id"
 # Within one topic, place, theme, or Census area: the newest meetings' clips.
-_FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+_FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id"
 # Within one meeting: as it happened, like the Topic map's timeline.
-_MEETING_ORDER = "c.window_start_seconds, c.event_decision_id"
+_MEETING_ORDER = "c.window_start_seconds, c.reel_id"
 #: The decision's own theme, from its latest reading. The Topic map counts themes with the same join, so the counts match.
+#: An inner join: a topic clip has no decision, so a theme leaves decision clips only.
 THEME_JOIN = """ JOIN LATERAL (
         SELECT e.primary_theme FROM event_decision e
         WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
@@ -71,16 +82,17 @@ def _queries(
     state: str | None = None,
     meeting: int | None = None,
     newest: bool = False,
-) -> tuple[str, str, list[int | str]]:
+    kinds: Sequence[ReelKind] = ("decision",),
+) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
     ``newest`` asks for the newest meetings first with no filter, as a search does.
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
-    source, where, params = "decision_clip c", [_SAFE], []
+    source, where, params = "reel c", [_SAFE], []
     if topic_id is not None:
         params.append(topic_id)
-        source += " JOIN decision_clip_topic t ON t.event_decision_id = c.event_decision_id"
+        source += " JOIN reel_topic t ON t.reel_id = c.reel_id"
         where.append(f"t.topic_id = ${len(params)}::int")
     if place is not None:
         params.append(place)
@@ -102,8 +114,12 @@ def _queries(
             "EXISTS (SELECT 1 FROM meeting_place_tract mpt "
             f"WHERE mpt.event_decision_id = c.event_decision_id AND NOT mpt.is_private_home AND mpt.{col} = ${len(params)}::text)"
         )
+    # ``kinds`` is bound last and is not a choice of the reader's for the order: with no other filter it stays the default one.
+    filtered = bool(params) or newest
+    params.append(list(kinds))
+    where.append(f"c.kind = ANY(${len(params)}::text[])")
     body = f"FROM {source} WHERE {' AND '.join(where)}"
-    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if params or newest else _ALL_ORDER
+    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
@@ -147,14 +163,27 @@ def _geo_steps(
     return [(None, None, None, place)]
 
 
+class ReelTopic(BaseModel):
+    #: ``civicsearch_topic.query_id``, as the ``topic`` filter takes it.
+    slug: str
+    name: str
+
+
 class ReelClip(WithDecisionSentence):
-    event_decision_id: str
-    event_meeting_id: int
+    #: The clip's own id. A decision clip's is its ``event_decision_id``, so saved clips and old links still work.
+    reel_id: str
+    #: ``decision``: a decision on record. ``topic``: the minute of a recording where a topic is said most.
+    kind: ReelKind
+    #: Null on a topic clip.
+    event_decision_id: str | None
+    #: Null when the recording has no meeting page.
+    event_meeting_id: int | None
     video_id: str
-    #: Where the page starts playing: ``decision_clip.clip_start_seconds``, or the window's start before that column is there.
+    #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
     #: Where the page stops playing: at most 60 seconds after ``start_seconds``.
     end_seconds: float
+    #: The decision's headline, or the topic's own name on a topic clip.
     headline: str
     jurisdiction_id: str | None = None
     jurisdiction_name: str | None = None
@@ -174,14 +203,22 @@ class ReelClip(WithDecisionSentence):
     #: words. ``add_summary`` sets it.
     summary: str | None = None
     #: With ``q``: the headline or the decision's sentence that has the words, ``<mark>`` around them. Null without ``q``, and
-    #: when only the place, the body or the state has them.
+    #: when only the place, the body, the state or a topic's name has them.
     matched_text: str | None = None
+    #: The clip's topics, by name.
+    topics: list[ReelTopic] = Field(default_factory=list)
+    #: How often the topic is said in the clip; null on a decision clip.
+    topic_mentions: int | None = None
+    #: Our phrases for the topic that are said in the clip; empty on a decision clip.
+    matched_phrases: list[str] = Field(default_factory=list)
 
 
 class ReelList(BaseModel):
     items: list[ReelClip]
     #: Clips matching the same filters as ``items``.
     total: int
+    #: The kinds of clip asked: ``decision`` unless ``kinds`` said otherwise.
+    kinds: list[ReelKind]
     #: The slug the ``topic`` filter resolved to; null when no topic was asked.
     topic: str | None = None
     #: The ``place`` filter as asked; null when no place was asked.
@@ -197,8 +234,18 @@ class ReelList(BaseModel):
     offset: int
 
 
+def parse_kinds(kinds: str) -> list[ReelKind]:
+    """The ``kinds`` parameter, each kind once and in one order. Anything else, and nothing at all, is 422."""
+    asked = {k.strip() for k in kinds.split(",")}
+    if not asked <= set(REEL_KINDS):
+        raise HTTPException(status_code=422, detail="kinds is a comma list of decision and topic.")
+    return [k for k in REEL_KINDS if k in asked]
+
+
 def _clip(r) -> ReelClip:
     return ReelClip(
+        reel_id=r["reel_id"],
+        kind=r["kind"],
         event_decision_id=r["event_decision_id"],
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
@@ -216,6 +263,10 @@ def _clip(r) -> ReelClip:
         vote_yes=r["vote_yes"],
         vote_no=r["vote_no"],
         theme=r["primary_theme"],
+        # asyncpg gives json as text; null when the clip has no topic.
+        topics=json.loads(r["topics"] or "[]"),
+        topic_mentions=r["topic_mentions"],
+        matched_phrases=r["matched_phrases"] or [],
     )
 
 
@@ -228,6 +279,7 @@ def add_summary(clips: Sequence[ReelClip]) -> None:
 
 @router.get("", response_model=ReelList)
 async def list_reels(
+    kinds: KindsParam = "decision",
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
     place: str | None = Query(
         None, min_length=1, max_length=120, description="Optional jurisdiction_id of one place, e.g. mobile_0150000."
@@ -243,7 +295,7 @@ async def list_reels(
         None,
         min_length=2,
         max_length=80,
-        description="Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name.",
+        description="Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names.",
     ),
     block: str | None = Query(
         None, pattern=r"^\d{15}$", description="Optional 15-digit 2020 Census block GEOID."
@@ -261,10 +313,11 @@ async def list_reels(
     limit: int = Query(12, ge=1, le=60, description="Page size (1..60)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> ReelList:
-    """Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-    comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
-    meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
-    is 404."""
+    """Meeting clips that can be played now: decisions, and with ``kinds`` also the minutes where a topic is said most.
+    Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, words or
+    Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
+    known topic with no clips is an empty list; an unknown topic is 404."""
+    asked_kinds = parse_kinds(kinds)
     geo_count = sum(x is not None for x in (block, block_group, tract))
     if geo_count > 1:
         raise HTTPException(status_code=422, detail="Pass at most one of block, block_group, or tract.")
@@ -275,6 +328,7 @@ async def list_reels(
     ref = (topic or "").strip()
     with tracer.start_as_current_span("reels-list") as span:
         span.set_attribute("reels.topic", ref)
+        span.set_attribute("reels.kinds", ",".join(asked_kinds))
         span.set_attribute("reels.place", place or "")
         span.set_attribute("reels.theme", theme or "")
         span.set_attribute("reels.state", state or "")
@@ -300,7 +354,7 @@ async def list_reels(
                     if found is None:
                         raise HTTPException(status_code=404, detail="Unknown topic.")
                     slug, topic_id = found["query_id"], found["topic_id"]
-                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None}
+                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds}
                 # A search reads every clip the other filters leave, and pages and counts what matches.
                 page = (limit, offset) if q is None else (None, 0)
                 with tracer.start_as_current_span("reels-list.query"):
@@ -346,6 +400,7 @@ async def list_reels(
             ReelList(
                 items=items,
                 total=total,
+                kinds=asked_kinds,
                 topic=slug,
                 place=place,
                 theme=theme,

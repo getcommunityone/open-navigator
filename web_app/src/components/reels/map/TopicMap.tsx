@@ -13,6 +13,7 @@ import { MAP_TAB_LABEL, MAP_TABS, moments, type MapTab } from '../../../utils/re
 import NeutralLineNote from '../../NeutralLineNote'
 import LoadError from '../../loading/LoadError'
 import PanelSkeleton from '../../loading/PanelSkeleton'
+import { NO_DECISION_CLIPS } from '../MeetingPanel'
 import MeetingTrack from '../MeetingTrack'
 import PlayAll from '../PlayAll'
 import { useMeetingMap } from '../useMeetingMap'
@@ -25,7 +26,7 @@ import { TAB_ICON } from './tabIcons'
 import TimelineTab from './TimelineTab'
 import TopicsTab from './TopicsTab'
 
-const scope = (on: boolean) => `min-h-[44px] flex-1 rounded-full px-3 text-[15px] font-bold ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#1d2b29]'}`
+const scope = (on: boolean) => `min-h-[44px] flex-1 rounded-full px-3 text-[15px] font-bold disabled:opacity-40 ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#1d2b29]'}`
 
 export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, choice = null, startAll = false }: {
   /** The clip the reader was on. */
@@ -65,8 +66,10 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
       page.overflow = before
     }
   }, [])
-  const [all, setAll] = useState(startAll)
+  // A clip with no meeting page has no map of one meeting: it opens on All towns.
+  const [all, setAll] = useState(startAll || reel.meetingId === null)
   const [meetingId, setMeetingId] = useState(reel.meetingId)
+  const [townId, setTownId] = useState(reel.jurisdictionId)
   const { data, isPending, isError, refetch } = useMeetingMap(meetingId)
   const body = useRef<HTMLDivElement>(null)
   // A new tab, meeting or scope starts at its top.
@@ -95,8 +98,9 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
     shown = (
       <AllTowns
         tab={open}
-        onTown={(id) => {
+        onTown={(id, jurisdictionId) => {
           setMeetingId(id)
+          setTownId(jurisdictionId)
           setAll(false)
           // The row pressed goes with its list: the keyboard stays in the map.
           panel.current?.focus()
@@ -108,7 +112,19 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
     )
   } else if (isPending) shown = <PanelSkeleton className={DARK_LOADING} what="this meeting" minHeight={320} />
   else if (isError) shown = <LoadError className="!text-stone-200" what="this meeting’s clips" onRetry={() => void refetch()} />
-  else if (!data) shown = <p className="text-[15px] text-stone-200">There are no clips from this meeting.</p>
+  else if (!data) {
+    // The map is of decisions. A meeting with topic clips alone has none, so the place's clips are offered instead.
+    shown = (
+      <>
+        <p className="text-[15px] text-stone-200">{NO_DECISION_CLIPS}</p>
+        {townId && (
+          <button type="button" onClick={() => onChoose({ kind: 'place', value: townId })} className="mt-3 min-h-[44px] rounded-full bg-[#0f766e] px-5 text-[15px] font-bold text-white hover:bg-[#115e59]">
+            Play this place’s clips
+          </button>
+        )}
+      </>
+    )
+  }
   else if (open === 'officials') shown = <OfficialsTab key={meetingId} data={data} town={town} {...row} />
   else if (open === 'topics') shown = <TopicsTab key={meetingId} data={data} {...row} />
   else if (open === 'timeline') shown = <TimelineTab data={data} {...row} />
@@ -134,10 +150,10 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
             <h2 id={titleId} className="ml-auto text-lg font-bold">Topic map</h2>
           </div>
           <div role="group" aria-label="Which clips" className="mt-1 flex gap-1 rounded-full bg-[#16211f] p-1 md:max-w-sm">
-            <button type="button" aria-pressed={!all} onClick={() => setAll(false)} className={scope(!all)}>One meeting</button>
+            <button type="button" aria-pressed={!all} onClick={() => setAll(false)} disabled={meetingId === null} className={scope(!all)}>One meeting</button>
             <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={scope(all)}>All towns</button>
           </div>
-          {!all && data && (
+          {!all && data && meetingId !== null && (
             <div className="mt-2 flex items-center gap-2">
               <select
                 aria-label="Meeting"

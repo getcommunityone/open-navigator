@@ -13,12 +13,33 @@ Issues [#5431](https://github.com/getcommunityone/open-navigator/issues/5431) (t
 - One decision a public body made, played from the recording at the moment it was discussed.
 - The start and end come from the meeting's AI read, which marks where each decision is discussed
   (`stg_decision_media_anchor`). A clip is 15 to 60 seconds: a longer discussion stops at a minute.
-- No recorded window, no reel. Nothing is estimated.
+- No recorded window, no decision clip. Nothing is estimated.
 - YouTube's own player plays it with `start` and `end`, and is asked to open with its own captions on. No video is
   downloaded or re-hosted, and nothing covers the player.
 
 Before #5432 the page built each clip from a topic mention plus a whole transcript, and almost none qualified: 0 of the 96
 newest topic meetings on 28 December 2026.
+
+## Topic clips
+
+Issue [#5698](https://github.com/getcommunityone/open-navigator/issues/5698). Few meetings have an AI read, so decision clips
+come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
+topics is said most.
+
+- **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
+  vote and no summary, because we have read none.
+- **Said four times or more.** The first mention is usually the agenda being read out: two blind judges found 59 of 120 clips
+  that started there to be about their topic. With the busiest minute, 4 or more mentions and seven topics held back, 105 of
+  120 clips from meetings nobody had looked at were (30 December 2026).
+- **Held-back topics:** Parks funding, Animal shelters, Gas stations, Swimming pools, Entertainment, Viral, and Children, youth and
+  childcare. Their phrases often mean something else, or the topic is about minors. The list is `reel_held_topic_ids` in
+  `dbt_project/macros/reel_topic_rules.sql`.
+- **Left out for safety,** on top of the rules under [What is left out](#what-is-left-out): a recording whose body or
+  government we don't know, and a minute in which a speaker gives a home address or their own health, housing or immigration status,
+  or uses strong language. The recording can't be redacted, so the whole clip goes.
+- **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
+
+`topic-nightly` reads the new recordings and rebuilds the clips each morning.
 
 ## Where the clips come from
 
@@ -27,19 +48,24 @@ newest topic meetings on 28 December 2026.
 | dbt model | `int_recording_last_caption` | One row per recording a clip can come from that has timed captions, with the second its last caption starts |
 | dbt mart | `decision_clip` | One row per decision with a playable window. Primary key `event_decision_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
+| dbt model | `int_topic_busiest_minute` | One row per recording and topic: the minute the topic is said most, and how often. Reads new recordings only |
+| dbt model | `int_reel_topic_clip` | The topic minutes that passed every rule, and the clip each topic goes on |
+| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
+| dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
 the record gives no count). The page plays from `clip_start_seconds` to `clip_end_seconds`. `meeting_clip_number` counts a
 meeting's clips in order, so the feed can show one clip from each meeting before a second from any.
 
-These tables are rebuilt by hand, in this order: `int_recording_last_caption`, `decision_clip`, `decision_clip_topic`. Until
+The decision clips are rebuilt by hand, in this order: `int_recording_last_caption`, `decision_clip`, `decision_clip_topic`. Until
 `decision_clip` is rebuilt with `clip_start_seconds`, the API starts a clip at `window_start_seconds`, the same second.
 
 ### `GET /api/reels`
 
 | Parameter | Meaning |
 |---|---|
+| `kinds` | Which clips: `decision` (the default), `topic`, or both with a comma. Anything else is a 422 |
 | `limit` | 1 to 60, 12 by default |
 | `offset` | Clips to skip |
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
@@ -49,9 +75,10 @@ These tables are rebuilt by hand, in this order: `int_recording_last_caption`, `
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
-`meeting_date`. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
+`meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
+when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
 words `/decisions/:id` shows, after the name and address filter; it is null when the sentence has unsafe words, and the clip
 stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). The answer also gives `total` and repeats
 every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's

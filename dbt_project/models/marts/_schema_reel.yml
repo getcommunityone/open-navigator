@@ -1,0 +1,194 @@
+version: 2
+
+# #5698: every clip Reels plays (GET /api/reels): the decision clips as they are, and the topic clips.
+models:
+  - name: reel
+    description: >
+      One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that
+      passed the rules of int_reel_topic_clip (4 or more mentions of the topic in the clip, no school meeting, student event
+      or youth word, no speaker's own status or home address, no strong language).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(kind = 'decision') = (event_decision_id is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "kind = 'decision' or (topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null)"
+    columns:
+      - name: reel_id
+        description: "Primary key. The event_decision_id of a decision clip; 'topic-' and a hash of the recording and topic for a topic clip."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: kind
+        description: "'decision' (a row of decision_clip) or 'topic' (the minute a topic is said most)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['decision', 'topic']
+      - name: event_decision_id
+        description: "The decision (event_decision.event_decision_id); null on a topic clip."
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('decision_clip')
+                field: event_decision_id
+      - name: event_meeting_id
+        description: "Foreign key to event_meeting.event_meeting_id; null when the recording has no meeting page."
+        data_type: integer
+        constraints:
+          - type: foreign_key
+            to: ref('event_meeting')
+            to_columns: [event_meeting_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id. Always there on a topic clip."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: video_id
+        description: "The recording: an 11-character YouTube video id."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: window_start_seconds
+        description: "Where the discussion window starts, in seconds."
+        data_type: numeric(12, 3)
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: clip_start_seconds
+        description: "Where the page starts playing, in seconds."
+        data_type: numeric(12, 3)
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: clip_end_seconds
+        description: "Where the page stops playing: 15 to 60 seconds after clip_start_seconds."
+        data_type: numeric(12, 3)
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: headline
+        description: "The decision's headline, or the topic's own name on a topic clip."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: outcome
+        description: "The record's own word for what was decided; null on a topic clip."
+        data_type: text
+      - name: vote_yes
+        description: "Votes for, as recorded; null when the record has none, and on a topic clip."
+        data_type: integer
+      - name: vote_no
+        description: "Votes against, as recorded; null when the record has none, and on a topic clip."
+        data_type: integer
+      - name: topic_mentions
+        description: "How many times the topic's phrases are said in the clip; null on a decision clip."
+        data_type: integer
+      - name: matched_phrases
+        description: "The phrases of ours that are said in the clip; null on a decision clip."
+        data_type: text[]
+      - name: jurisdiction_name
+        description: "The government's name."
+        data_type: text
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: body_name
+        description: "The body that met, when a source names it."
+        data_type: text
+      - name: meeting_date
+        description: "The date of the meeting."
+        data_type: date
+      - name: meeting_clip_number
+        description: "The clip's number within its recording and kind, from 1."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+
+  - name: reel_topic
+    description: >
+      One row per (clip, topic). A decision clip has the topics its own text names, and those said most in the same minute. A
+      topic clip has the topic it was made for, and any other whose busiest minute starts within 30 seconds of it.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [reel_id, topic_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [reel_id, topic_id]
+    columns:
+      - name: reel_id
+        description: "Foreign key to reel.reel_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('reel')
+            to_columns: [reel_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('reel')
+                field: reel_id
+      - name: topic_id
+        description: "Foreign key to civicsearch_topic.topic_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id

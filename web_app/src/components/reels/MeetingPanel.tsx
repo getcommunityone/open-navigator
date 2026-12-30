@@ -19,11 +19,14 @@ import { useMeetingMap } from './useMeetingMap'
 
 const link = 'inline-flex min-h-[44px] items-center gap-1 rounded-full border border-stone-400 px-4 text-[15px] font-bold text-white hover:bg-[#292524]'
 
-export const ONLY_CLIP = 'This is the only clip we have from this meeting.'
+export const ONLY_CLIP = 'This is the only decision clip we have from this meeting.'
+/** A topic clip can come from a recording with no decision clip, or with no meeting page at all. */
+export const NO_DECISION_CLIPS = 'We have no decision clips from this meeting.'
 
 export default function MeetingPanel({ reel, onPlay }: { reel: Reel; onPlay: (reel: Reel) => void }) {
   const { data, isPending, refetch } = useMeetingMap(reel.meetingId)
   const all = useMemo(() => numbered(data?.moments ?? []), [data])
+  const none = reel.meetingId === null || (reel.kind === 'topic' && data === null)
   // A clip changed with Prev, Next or a mark can be out of the list's view.
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
@@ -39,13 +42,15 @@ export default function MeetingPanel({ reel, onPlay }: { reel: Reel; onPlay: (re
       </div>
       <MeetingTrack moments={all} currentId={reel.id} onPlay={onPlay} className="shrink-0" />
       <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pb-4 [scrollbar-color:#57534e_transparent]" data-testid="panel-list">
-        {isPending ? (
+        {none ? (
+          <p className="m-0 text-[15px] text-stone-200">{NO_DECISION_CLIPS}</p>
+        ) : isPending ? (
           <PanelSkeleton className={DARK_LOADING} what="this meeting" minHeight={320} />
         ) : all.length === 0 ? (
           <LoadError className="!text-stone-200" what="this meeting’s clips" onRetry={() => void refetch()} />
         ) : (
           <>
-            {all.length === 1 && <p className="m-0 text-[15px] text-stone-200">{ONLY_CLIP}</p>}
+            {all.length === 1 && reel.kind !== 'topic' && <p className="m-0 text-[15px] text-stone-200">{ONLY_CLIP}</p>}
             <ol aria-label="Moments of this meeting" className="m-0 flex list-none flex-col gap-1 p-0">
               {all.map(({ n, reel: m }) => {
                 const on = m.id === reel.id
