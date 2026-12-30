@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { nominatimUsStateCode } from '../utils/stateMapping'
 import { tracedFetch } from '../lib/api'
-import { looksLikeStreetAddress, NO_STREET_ADDRESS } from '../utils/resolvePlace'
+import { lookUpAddress } from '../api/addressLookup'
+import { ADDRESS_NOTE, ADDRESS_NOT_FOUND, ADDRESS_UNAVAILABLE, addressResult } from '../utils/addressSearch'
+import { looksLikeStreetAddress } from '../utils/resolvePlace'
 
 /** Smallest geographic unit the search result actually identifies. */
-export type MapPlaceGranularity = 'state' | 'county' | 'place'
+export type MapPlaceGranularity = 'state' | 'county' | 'place' | 'address'
 
 export interface MapPlaceResult {
   displayName: string
@@ -17,6 +19,8 @@ export interface MapPlaceResult {
   city: string
   /** Classifies the Nominatim hit so callers can route to the right map tier. */
   granularity: MapPlaceGranularity
+  /** The county an address is in, where the search says (#5639). */
+  countyGeoid?: string | null
 }
 
 interface MapPlaceSearchProps {
@@ -48,7 +52,7 @@ interface NominatimSuggestion {
  * - `state`   when the result IS a state (e.g. "Georgia")
  * - `county`  when the result IS a county (e.g. "Tuscaloosa County")
  * - `place`   when the result is a city/town/village/CDP or a ZIP code (e.g. "Tuscaloosa")
- * - null      for a house, a street or a building: the map never looks up an address (owner, #4340)
+ * - null      for a house, a street or a building: an address is looked up only on Enter, by `lookUpAddress` (#5639)
  *
  * Nominatim's `addresstype` is the primary signal; we fall back to inspecting
  * the parsed `address` object for ambiguous cases (e.g. a hit on a city named
@@ -92,13 +96,17 @@ export default function MapPlaceSearch({
   onClear,
   initialValue = '',
   className = '',
-  placeholder = 'Search a city, county or ZIP',
+  placeholder = 'Search an address, city, county or ZIP',
 }: MapPlaceSearchProps) {
   const [value, setValue] = useState(initialValue)
   const [suggestions, setSuggestions] = useState<NominatimSuggestion[]>([])
   const [open, setOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
   const [loading, setLoading] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const asked = useRef(0)
+  const noteId = useId()
+  const address = looksLikeStreetAddress(value)
   const debounceRef = useRef<number | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
 
@@ -112,11 +120,13 @@ export default function MapPlaceSearch({
   }, [])
 
   const fetchSuggestions = async (query: string) => {
-    if (query.trim().length < 3 || looksLikeStreetAddress(query)) {
+    // A number shorter than a ZIP code is most likely the start of an address, so it isn't sent (#5639).
+    if (query.trim().length < 3 || /^\s*\d{1,4}\s*$/.test(query) || looksLikeStreetAddress(query)) {
       setSuggestions([])
       setOpen(false)
       return
     }
+    const turn = asked.current
     setLoading(true)
     try {
       // Same-origin proxy (api/routes/geocode.py) — avoids Nominatim CORS and
@@ -126,6 +136,7 @@ export default function MapPlaceSearch({
       )
       if (!r.ok) return
       const raw: NominatimSuggestion[] = await r.json()
+      if (turn !== asked.current) return // the reader has typed more since
       const seen = new Set<string>()
       const deduped = raw.filter((s) => {
         if (!classifyGranularity(s)) return false
@@ -140,13 +151,40 @@ export default function MapPlaceSearch({
     } catch {
       // ignore network blips — user can retype
     } finally {
-      setLoading(false)
+      if (turn === asked.current) setLoading(false)
+    }
+  }
+
+  /** One request, on Enter or the button: nothing is sent while an address is being typed. */
+  const findAddress = async () => {
+    const turn = ++asked.current
+    setProblem(null)
+    setLoading(true)
+    try {
+      const found = addressResult(await lookUpAddress(value.trim()))
+      if (turn !== asked.current) return
+      if (!found) return setProblem(ADDRESS_NOT_FOUND)
+      setValue(found.shortLabel)
+      setOpen(false)
+      onPick(found)
+    } catch {
+      if (turn === asked.current) setProblem(ADDRESS_UNAVAILABLE)
+    } finally {
+      if (turn === asked.current) setLoading(false)
     }
   }
 
   const handleChange = (v: string) => {
+    asked.current++
+    setProblem(null)
+    setLoading(false)
     setValue(v)
     if (debounceRef.current) window.clearTimeout(debounceRef.current)
+    if (looksLikeStreetAddress(v)) {
+      setSuggestions([])
+      setOpen(true)
+      return
+    }
     debounceRef.current = window.setTimeout(() => fetchSuggestions(v), 280)
   }
 
@@ -186,6 +224,14 @@ export default function MapPlaceSearch({
       setOpen(false)
       return
     }
+    if (address) {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        setOpen(true)
+        void findAddress()
+      }
+      return
+    }
     if (!open || !suggestions.length) {
       if (e.key === 'Enter') {
         e.preventDefault()
@@ -207,6 +253,9 @@ export default function MapPlaceSearch({
   }
 
   const clear = () => {
+    asked.current++
+    setProblem(null)
+    setLoading(false)
     setValue('')
     setSuggestions([])
     setOpen(false)
@@ -220,13 +269,16 @@ export default function MapPlaceSearch({
         <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
         <input
           type="text"
-          aria-label="Search a city, county or ZIP code"
+          aria-label="Search an address, city, county or ZIP code"
+          aria-describedby={address ? noteId : undefined}
+          // An address is private: the browser isn't asked to remember what is typed here.
+          autoComplete="off"
           value={value}
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => {
-            if (suggestions.length) setOpen(true)
+            if (suggestions.length || address) setOpen(true)
           }}
           onKeyDown={onKeyDown}
         />
@@ -241,11 +293,21 @@ export default function MapPlaceSearch({
           </button>
         ) : null}
       </div>
-      {/* Says why nothing is found: an address is never looked up (owner, #4340). */}
-      <p role="status" className={looksLikeStreetAddress(value) ? 'mt-1 px-3 text-xs text-slate-700' : 'sr-only'}>
-        {looksLikeStreetAddress(value) ? NO_STREET_ADDRESS : ''}
-      </p>
-      {open && suggestions.length > 0 ? (
+      {address ? (
+        // Over what is under the box, so nothing moves while an address is typed.
+        <div className={open ? 'absolute left-0 right-0 top-[110%] z-40 rounded-xl border border-slate-300 bg-white p-3 shadow-xl' : 'sr-only'}>
+          <button type="button" onClick={() => void findAddress()} disabled={loading} tabIndex={open ? 0 : -1} className="min-h-11 w-full rounded-md bg-teal-800 px-3 text-[15px] font-semibold text-white hover:bg-teal-900 disabled:opacity-70">
+            {loading ? 'Looking up the address…' : 'Find this address'}
+          </button>
+          <p role="status" className="text-[14px] font-semibold text-slate-900">
+            {problem ? <span className="mt-2 block">{problem}</span> : null}
+          </p>
+          <p id={noteId} className="mt-2 text-[13px] leading-snug text-slate-700">
+            {ADDRESS_NOTE}
+          </p>
+        </div>
+      ) : null}
+      {open && !address && suggestions.length > 0 ? (
         <ul
           role="listbox"
           className="absolute left-0 right-0 top-[110%] z-40 max-h-72 overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
@@ -273,7 +335,7 @@ export default function MapPlaceSearch({
           })}
         </ul>
       ) : null}
-      {loading ? (
+      {loading && !address ? (
         <div className="pointer-events-none absolute right-10 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
           …
         </div>

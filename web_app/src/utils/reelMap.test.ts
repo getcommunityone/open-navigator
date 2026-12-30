@@ -1,7 +1,7 @@
 // Records here are test stand-ins.
 import { describe, expect, it } from 'vitest'
 import type { Moment } from '../api/reelMap'
-import { bubbleSize, byOfficial, byPlace, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
+import { bubbleSize, byOfficial, byPlace, byState, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
 
 const m = (id: string, over: Partial<Moment> = {}): Moment => ({
   event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
@@ -25,10 +25,10 @@ describe('moments by place', () => {
 })
 
 describe('moments by official', () => {
-  it('lists each once with their moments: confirmed people first, then offices, most named first', () => {
-    const [ann, mayor, member] = [{ name: 'Ann Test', role: 'Council member' }, { name: null, role: 'Mayor' }, { role: 'Council member' }]
+  it('lists each once with their moments: people first, then offices with no name, most named first', () => {
+    const [ann, mayor, member] = [{ name: 'Ann Test', role: 'Council member', heard: true }, { name: null, role: 'Mayor', heard: false }, { role: 'Council member', heard: false }]
     const people = byOfficial([m('a', { officials: [mayor, member] }), m('b', { officials: [ann, member] }), m('c')])
-    expect(people.map((p) => [p.name, p.role, p.moments.length])).toEqual([['Ann Test', 'Council member', 1], [null, 'Council member', 2], [null, 'Mayor', 1]])
+    expect(people.map((p) => [p.name, p.role, p.heard, p.moments.length])).toEqual([['Ann Test', 'Council member', true, 1], [null, 'Council member', false, 2], [null, 'Mayor', false, 1]])
   })
   it('makes initials from the first and last name', () => {
     expect(['Ann B. Test', 'Test', 'Bo Test Jr.', 'Ángel Óscar', ''].map(initials)).toEqual(['AT', 'T', 'BT', 'ÁÓ', ''])
@@ -54,4 +54,12 @@ describe('moments by theme', () => {
 
 it('counts in words', () => {
   expect([moments(1), moments(2325)]).toEqual(['1 moment', '2,325 moments'])
+})
+
+it('adds a state’s places up, and leaves out a place with no state on record (#5589)', () => {
+  const town = (state_code: string | null, state: string | null, n: number) => ({ state_code, state, moments: n })
+  expect(byState([town('GA', 'Georgia', 7), town('AL', 'Alabama', 106), town(null, null, 3), town('AL', 'Alabama', 399)])).toEqual([
+    { code: 'AL', name: 'Alabama', count: 505 },
+    { code: 'GA', name: 'Georgia', count: 7 },
+  ])
 })

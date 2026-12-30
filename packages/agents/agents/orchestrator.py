@@ -3,7 +3,7 @@ Multi-Agent Orchestrator for coordinating the policy analysis pipeline.
 """
 import asyncio
 from typing import Dict, List, Optional, Any
-from datetime import datetime
+from datetime import UTC, datetime
 from collections import defaultdict
 from loguru import logger
 
@@ -106,7 +106,7 @@ class OrchestratorAgent(BaseAgent):
         # Initialize workflow state
         self.active_workflows[workflow_id] = {
             "id": workflow_id,
-            "started_at": datetime.utcnow(),
+            "started_at": datetime.now(UTC),
             "stage": WorkflowStage.SCRAPE,
             "config": workflow_config,
             "status": "running"

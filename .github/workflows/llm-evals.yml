@@ -1,0 +1,153 @@
+name: LLM Evals (Prompt & Quality Gate)
+
+# Runs deterministic AI evals + golden regression checks whenever prompts, LLM code,
+# or human-reviewed corrections change (#5606). Paid live-model checks are strictly opt-in
+# via workflow_dispatch (AGENTS.md: "Every paid run needs the owner's yes and a cap").
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'prompts/**'
+      - 'packages/llm/src/llm/**'
+      - 'packages/llm/tests/**'
+      - 'dbt_project/seeds/reviewed_meeting_summary.csv'
+      - '.github/workflows/llm-evals.yml'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'prompts/**'
+      - 'packages/llm/src/llm/**'
+      - 'packages/llm/tests/**'
+      - 'dbt_project/seeds/reviewed_meeting_summary.csv'
+      - '.github/workflows/llm-evals.yml'
+  workflow_dispatch:
+    inputs:
+      run_live_eval:
+        description: 'Run opt-in live-model smoke check against golden summaries (requires GEMINI_API_KEY)'
+        type: boolean
+        default: false
+      model:
+        description: 'Model name for opt-in live smoke check'
+        type: string
+        default: 'gemini-2.5-flash'
+
+concurrency:
+  group: llm-evals-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  eval-gate:
+    name: Unified Eval Gate & Golden Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install lightweight eval dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest loguru httpx pyyaml pydantic
+          pip install --no-deps -e packages/core -e packages/core-lib -e packages/agents -e packages/llm
+
+      - name: Run unified LLM eval suite and publish scorecard
+        run: |
+          python -m llm.eval.suite --gate --markdown | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run eval and gold-set unit tests
+        run: |
+          python -m pytest -q -p no:cacheprovider \
+            packages/llm/tests/test_score_golden_446.py \
+            packages/llm/tests/test_eval_suite_5606.py \
+            packages/llm/tests/test_speaker_stance.py \
+            packages/llm/tests/test_screen_news_headlines.py \
+            packages/llm/src/llm/claude/tests/test_side_reasons.py
+
+  live-model-smoke:
+    name: Opt-In Live Model Eval Smoke Check
+    runs-on: ubuntu-latest
+    needs: [eval-gate]
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_eval == true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install loguru httpx pyyaml google-genai
+          pip install --no-deps -e packages/core -e packages/core-lib -e packages/llm
+
+      - name: Run capped live-model rubric smoke check
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EVAL_MODEL: ${{ inputs.model }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, time
+          from pathlib import Path
+          from llm.eval import score_golden as sg, text_rubric as tr
+
+          api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+          if not api_key:
+              print("GEMINI_API_KEY secret is not configured; skipping live-model smoke check.")
+              sys.exit(0)
+
+          from google import genai
+
+          model = os.environ.get("EVAL_MODEL") or "gemini-2.5-flash"
+          client = genai.Client(api_key=api_key)
+          golden_files = sorted(sg.GOLDEN_DIR.glob("*.json"))[:3]  # hard cap: max 3 meetings
+          rows = []
+          for path in golden_files:
+              doc = json.loads(path.read_text(encoding="utf-8"))
+              evidence = (doc.get("regression_source") or {}).get("evidence") or " ".join(doc.get("quotes") or [])
+              prompt = (
+                  "Write one neutral, factual 2-sentence civic meeting summary based strictly on this verified "
+                  f"meeting evidence. Use plain nonpartisan verbs only.\n\nEvidence:\n{evidence}"
+              )
+              t0 = time.monotonic()
+              resp = client.models.generate_content(model=model, contents=prompt)
+              ms = int((time.monotonic() - t0) * 1000)
+              text = (getattr(resp, "text", None) or "").strip()
+              ev = tr.evaluate_text(
+                  text,
+                  case_id=doc["meeting_id"],
+                  kind="live_smoke_summary",
+                  contradiction_checks=doc.get("contradiction_checks") or [],
+              )
+              rows.append((doc["meeting_id"], ev.passed, ms, ", ".join(ev.violations) or "OK"))
+
+          lines = [
+              f"## Opt-In Live Model Eval (`{model}`, capped at {len(rows)} golden meetings)",
+              "",
+              "| Meeting | Rubric | Latency | Notes |",
+              "| --- | :---: | ---: | --- |",
+          ]
+          for mid, ok, ms, note in rows:
+              lines.append(f"| `{mid}` | **{'PASS' if ok else 'FAIL'}** | {ms}ms | {note} |")
+          summary = "\n".join(lines) + "\n"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          if not all(r[1] for r in rows):
+              sys.exit(1)
+          PY

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from typing import Any, Optional
 
 from loguru import logger
@@ -353,11 +354,13 @@ async def redact_response(
     name_fields: frozenset[str] = NAME_FIELDS,
     state_code: Optional[str] = None,
     jurisdiction: Optional[str] = None,
+    then: Optional[Callable[[Any], Any]] = None,
 ) -> Any:
     """``redact_payload`` after making sure the officials index is loaded. Returns ``payload``.
 
     ``state_code``/``jurisdiction`` give the place when the payload itself doesn't carry one. Pass
-    ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims).
+    ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims). ``then`` is a last
+    step on the filtered payload, in the same thread (a decision's speaker ids, #5610).
 
     Runs the regex-heavy redaction pass in a worker thread (#3479) so large quote lists (240–950 ms CPU per
     response on a quiet host, seconds under load) never block the event loop or starve uvicorn's health check.
@@ -365,12 +368,11 @@ async def redact_response(
     await ensure_officials()
     ctx: Ctx = (state_code, jurisdiction, is_school_board(jurisdiction))
     snapshot: OfficialsSnapshot = (_cache["by_place"], _cache["by_state"])
-    return await asyncio.to_thread(
-        redact_payload,
-        payload,
-        fields,
-        ctx,
-        deep_fields=deep_fields,
-        name_fields=name_fields,
-        _officials=snapshot,
-    )
+
+    def work() -> Any:
+        served = redact_payload(
+            payload, fields, ctx, deep_fields=deep_fields, name_fields=name_fields, _officials=snapshot
+        )
+        return then(served) if then else served
+
+    return await asyncio.to_thread(work)

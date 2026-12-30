@@ -1,6 +1,6 @@
 // The Topic map of Reels (#5525), kept pure so it is tested: which tab is open, and one meeting's clips by place, official
 // and theme. Everything is counted from the clips themselves; nothing is estimated and no vote is worked out.
-import type { Moment } from '../api/reelMap'
+import type { Moment, TownCount } from '../api/reelMap'
 import { themeLabel } from '../lib/themeLabel'
 
 export const MAP_TABS = ['map', 'officials', 'topics', 'timeline'] as const
@@ -51,19 +51,21 @@ export function byPlace(all: readonly Moment[]): PlacedMoments {
 }
 
 export interface OfficialMoments {
-  /** The person when the town's list confirms the name, else null: the office alone. */
+  /** As the town's list spells it, or the surname as heard; null for an office with no name we can rely on. */
   name: string | null
   role: string
+  /** The name is as heard in the meeting: its spelling may be wrong. */
+  heard: boolean
   moments: Moment[]
 }
 
-/** The officials the clips' records name: people we can confirm first, then the offices, the one with most clips first. */
+/** The officials the clips' records name: people first, then the offices with no name, the one with most clips first. */
 export function byOfficial(all: readonly Moment[]): OfficialMoments[] {
   const people = new Map<string, OfficialMoments>()
   for (const m of all) {
-    for (const { name = null, role } of m.officials ?? []) {
+    for (const { name = null, role, heard } of m.officials ?? []) {
       const key = `${name ?? ''}|${role}`
-      const person = people.get(key) ?? { name, role, moments: [] }
+      const person = people.get(key) ?? { name, role, heard: Boolean(name && heard), moments: [] }
       person.moments.push(m)
       people.set(key, person)
     }
@@ -91,6 +93,24 @@ export function byTheme(all: readonly Moment[]): ThemeMoments[] {
     themes.set(m.theme, t)
   }
   return [...themes.values()].sort((a, b) => b.moments.length - a.moments.length || a.label.localeCompare(b.label))
+}
+
+export interface StateClips {
+  code: string
+  name: string
+  count: number
+}
+
+/** The states with clips by name, each with its places' clips added up: the number `GET /api/reels?state=` answers with. */
+export function byState(towns: readonly Pick<TownCount, 'state' | 'state_code' | 'moments'>[]): StateClips[] {
+  const states = new Map<string, StateClips>()
+  for (const t of towns) {
+    if (!t.state_code || !t.state) continue
+    const s = states.get(t.state_code) ?? { code: t.state_code, name: t.state, count: 0 }
+    s.count += t.moments
+    states.set(t.state_code, s)
+  }
+  return [...states.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** What the theme circles show: the one theme with the most clips, or a plain count when two or more tie. */

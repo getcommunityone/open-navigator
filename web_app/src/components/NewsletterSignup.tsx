@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { confirmedPlaces, fetchNewsletterStatus, subscribeByEmail } from '../api/newsletter'
 import { fetchPlace } from '../api/places'
 import { useAuth } from '../contexts/AuthContext'
+import { useReaderFollows } from './feed/useReaderFollows'
 import { track } from '../lib/analytics'
 import { useActionShown } from '../lib/actionReach'
 import { useEmailPrefs } from '../lib/emailPrefs'
@@ -116,7 +117,7 @@ export function BriefSubscribed({ placeName, settings = false, allOff = false }:
   )
 }
 
-function SignInToSubscribe({ placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
+function SignInToSubscribe({ jurisdictionId, placeName, quiet, buttonLabel, asked = false }: NewsletterSignupProps) {
   const { login } = useAuth()
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const [open, setOpen] = useState(asked)
@@ -126,7 +127,7 @@ function SignInToSubscribe({ placeName, quiet, buttonLabel, asked = false }: New
       <p className="mb-2 text-gray-700">
         We can&apos;t sign you up with only an email address right now. {NEWSLETTER_NAME} is one email a week, on Mondays, and you can turn it off any time.
       </p>
-      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} providers={providers} />
+      <SignInToFollow who={` to ${newsletterFor(placeName)}`} verb="subscribe" login={login} returnTo={window.location.href} follow={{ type: 'place', id: jurisdictionId, name: placeName }} providers={providers} />
     </div>
   )
 }
@@ -136,13 +137,22 @@ function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief, asked 
   const [asking, setAsking] = useState(asked)
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
-  const subscribe = useSubscribeWeekly(jurisdictionId)
+  const subscribe = useSubscribeWeekly(jurisdictionId, placeName)
+  const follows = useReaderFollows().follows.some((f) => f.target_type === 'place' && f.target_id === jurisdictionId)
   if (current.on) {
     if (brief) return <BriefSubscribed placeName={placeName} settings allOff={prefs?.all_off === true} />
     return (
       <SubscribedView placeName={placeName} allOff={prefs?.all_off === true}>
         <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
       </SubscribedView>
+    )
+  }
+  if (follows) {
+    return (
+      <div role="status" data-testid="newsletter-followed">
+        <p className="mb-2 text-gray-800">You follow {placeName}. Its weekly email is off.</p>
+        <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
+      </div>
     )
   }
   if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setAsking(true)} />

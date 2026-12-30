@@ -7,7 +7,7 @@ import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { accountTownId, placeFromAccount, rememberAccountTownId } from '../contexts/accountTown'
 import { useAuth } from '../contexts/AuthContext'
 import { savedNow, useLocation as useSavedTown, type LocationData } from '../contexts/LocationContext'
-import { myTowns, ownTown, sameTown, townToLocation, type MyTown, type NamedTown } from '../utils/myTowns'
+import { myTowns, ownTown, readerPlace, sameTown, townToLocation, type MyTown, type NamedTown } from '../utils/myTowns'
 
 const HOUR = 60 * 60_000
 
@@ -32,10 +32,21 @@ export function useMyTowns(): { towns: MyTown[]; pending: boolean } {
   return { towns, pending: reader.pending }
 }
 
-/** Is this place the active town? */
-export function useIsActiveTown(place: { jurisdiction_id: string; name: string; state_code?: string | null }): boolean {
+/** The reader's own place (`readerPlace`): what My Town, Home and Reels open. `pending`: their follows may still name it. */
+export function useReaderPlace(): { place: LocationData | null; pending: boolean } {
   const { location } = useSavedTown()
-  return sameTown(ownTown(location), { stateCode: place.state_code ?? '', name: place.name, id: place.jurisdiction_id })
+  const account = useAccountTown()
+  const reader = useReaderFollows()
+  const key = JSON.stringify([location, account])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const place = useMemo(() => readerPlace(location, account, reader.follows), [key, reader.follows])
+  return { place, pending: reader.pending && ownTown(place) === null }
+}
+
+/** Is this place the reader's town? */
+export function useIsActiveTown(place: { jurisdiction_id: string; name: string; state_code?: string | null }): boolean {
+  const { place: mine } = useReaderPlace()
+  return sameTown(ownTown(mine), { stateCode: place.state_code ?? '', name: place.name, id: place.jurisdiction_id })
 }
 
 /**
@@ -93,15 +104,13 @@ function useTownRecord(town: NamedTown | null): { town: { id: string; label: str
   return { town: town && id ? [{ id, label: `${town.name}, ${town.stateCode}` }] : [], pending: asked && record.isPending, failed: asked && record.isError }
 }
 
-/** The active town and the account's, by their records: the clips Reels plays and the meetings Home lists from them. */
+/** The reader's one town, by its record: with the follows, what Reels plays and Home lists. */
 export function useOwnTowns(): { towns: { id: string; label: string }[]; pending: boolean; failed: boolean } {
-  const { location } = useSavedTown()
-  const active = ownTown(location), kept = ownTown(useAccountTown())
-  const a = useTownRecord(active)
-  const b = useTownRecord(sameTown(active, kept) ? null : kept)
-  // By name the two can turn out to be one record.
-  const found = [...a.town, ...b.town.filter((t) => t.id !== a.town[0]?.id)]
+  const { place, pending } = useReaderPlace()
+  // Owner, 2026-12-29: one selected town at a time.
+  const a = useTownRecord(ownTown(place))
+  const found = a.town
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const towns = useMemo(() => found, [JSON.stringify(found)])
-  return { towns, pending: a.pending || b.pending, failed: a.failed || b.failed }
+  return { towns, pending: pending || a.pending, failed: a.failed }
 }

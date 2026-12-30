@@ -1,0 +1,89 @@
+/* The short message with Undo (#5593): bottom centre, above whatever bar the page has there. */
+.notice-at-page,
+.notice-at-panel {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--phone-nav-height, 0px) + var(--page-bar-height, 0px) + 16px);
+  left: 12px;
+  /* Over the page's bars, and under the header's dialogs: one that opens covers it, and it waits (Notice.tsx). */
+  z-index: 46;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.notice-at-panel {
+  position: absolute;
+  bottom: 16px;
+}
+/* A story's bar (Back, Next) and a record page's main action are pinned there too, on a phone. */
+@media (max-width: 767px) {
+  :root:has(.story-bottombar) {
+    --page-bar-height: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  :root:has([data-testid='record-actions-bar']) {
+    --page-bar-height: 70px;
+  }
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  max-width: 560px;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 16px;
+  border-radius: 12px;
+  background: #1c1917;
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.28);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.notice p {
+  flex: 1 1 0;
+  min-width: 140px;
+  margin: 0;
+  padding: 8px 8px 8px 0;
+}
+.notice a,
+.notice button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5eead4;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.notice a:focus-visible,
+.notice button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+/* In Reels: the page's own line above the clip, in its colour. */
+.notice-at-line {
+  flex-shrink: 0;
+}
+.notice-at-line .notice {
+  justify-content: center;
+  max-width: none;
+  padding: 0 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+}
+.notice-at-line .notice p {
+  flex: 0 1 auto;
+  padding: 0;
+  color: #5eead4;
+}

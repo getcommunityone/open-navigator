@@ -16,6 +16,12 @@ describe('homeOpensOnFeed', () => {
     expect(homeOpensOnFeed({ ...out, signedIn: true }, { state: 'AL', city: '', county: '' })).toBe(false)
   })
 
+  it('waits for a signed-in reader’s follows, which may name their town (#5628): no picture card that then goes', () => {
+    expect(homeOpensOnFeed({ ...out, signedIn: true }, null, true)).toBe(true)
+    expect(homeOpensOnFeed({ ...out, signedIn: true }, null, false)).toBe(false)
+    expect(homeOpensOnFeed(out, null, true)).toBe(false)
+  })
+
   it('is decided from the start while a kept sign-in is read, so the picture card never shows for a moment first', () => {
     expect(homeOpensOnFeed({ signedIn: false, loading: true, token: true }, town)).toBe(true)
     // No sign-in in this browser: nothing to wait for.

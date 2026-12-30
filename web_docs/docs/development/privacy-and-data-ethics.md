@@ -105,12 +105,76 @@ real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not eve
 An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
 first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
 
+**Which word is the first name (#5610, 29 December 2026).** A decision's record names its speakers by an id written from their
+name, usually first name first but not always. "First L." made from the first word of "whitfield_karen" would show the whole last
+name. `core_lib.privacy.name_order` tells the order from the two words: a stored list says how much more often each word is a first
+name than a last name (single words carried by at least 4 people, no person in it; rebuilt with
+`python -m core_lib.privacy.name_order --write`). A name is turned round only when its second word is known as a first name. When
+the words don't settle it, no name is shown. We checked it on names the list had not seen: 9,622 two-word names of current
+officials, one in five, with the list rebuilt from the other four. Written first name first, 94.0% stayed as they are, 5.7% were
+left out and 0.2% were turned round by mistake. Written last name first, 79.7% were turned round, 18.4% were left out and 1.9%
+would still show the last name.
+
+**The people inside a decision's record (#5610).** `api/decision_voices.py` reads a decision last, after the site's name filter:
+
+- **Ids.** A resident's id keeps the first name and an initial, or only the role when the order can't be told. An official's id
+  stays: the titles are one list, `_ROLE_PHRASES` and `LEAD_TITLES` in `api/routes/decision_people.py`, and
+  `web_app/src/lib/speakers.ts` has the same ones. At a school board no resident's id is served, on the page, on the cards or in
+  search. An id written from what the item is about ("lien_karen_whitfield") loses the name too.
+- **Text.** It stays as the site's filter left it. If the full name of a resident the ids name is still there, first and last name
+  next to each other in either order, it reads "[name]". A single word is never touched: it can be the town's name, a business's
+  or somebody else's. The name also stays when it belongs to an official, a council or board member, staff, somebody the text
+  says was appointed or elected, or an organization or place in the decision.
+- **Cards.** Search results, maps and lists don't carry the ids the text rule needs. They show what the site's filter leaves.
+
+**A sensitive detail never stands beside a name (#5610).** A resident's story in that record about health, disability, age, faith,
+race or ethnicity, immigration, orientation, being a victim, a criminal record or money troubles (`core_lib.privacy.sensitive`)
+loses its id, and the name in it reads "[name]", in its headline too. So does the same person's name in another text of the
+decision that touches such a subject. What was said stays. A child loses the name and the id in the whole decision, whether the id
+says "student" or the text gives an age under 18 or a school grade.
+
 When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
 still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
 
 Two people named one after the other, as in captions and lists with one name a line, are read as two ("Maria Doe John Q. Smith
 is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
 over two captions is removed from both.
+
+Some surnames are common words or end a place's name (#5574). One function (`_word_surname`) decides for all of them, in this
+order:
+
+1. **A clear sign of a person: shortened, whatever the word is.** The name comes right after "my name is", "I'm", "Mr.", "Mrs.",
+   "Ms.", "Applicant", "Resident" or "Petitioner", or right before "(resident of Ward 2)", ", a resident," or "Jr."
+2. **A clear sign of a place, a day, a law or an institution: kept.** A word before it says so ("at Curtis Hall", "Residents of
+   Maggie Lane", "the Town of Hope Mills", "Proclaiming India Day", "under Taylor Law"), a word after it does ("Lincoln Hall roof",
+   "Franklin Street campus", "Martin Hall Basketball"), or it is one ("Supreme Court", "First Baptist Church", "Chase Bank"). It
+   stays when it "said" or "asked" something too: "Grace Church requested a permit".
+3. **A weaker sign of a person: shortened.** What a person does comes right after the name ("spoke", "asked", "requested"), or an
+   address we remove, or "who". Or "moved by", "on behalf of" or "in memory of" comes before it, or a zoning board's case number, or
+   the name has a middle initial or a common second first name ("Susan J. Lane", "Susan Ann Lane").
+4. **No sign: what our own text shows.** We looked at what a first name before each word turned out to be in our headlines, agenda
+   items and meeting summaries:
+   - **Mostly people, shortened:** Banks, Bridges, Fields, Good, Hall, Little, Long, Mills, Powers, Rivers, Short, Waters and Weeks.
+     "Motion by Susan Hall" becomes "Motion by Susan H."
+   - **Mixed:** Day, Law, Laws and Parks. Shortened when nothing capitalized runs into the name and the first name is only a first
+     name ("Comments from Susan Parks"). "Greater Augusta Day", "Rose Day" and "Houston Parks" stay.
+   - **Mostly places, kept:** Bank, Bridge, Church, Court, Fair, Field, Justice, Lake, Lane, Mill, Park, Place, Plant, Point, Post,
+     Power, River, Store, Street, Towers and Way. A resident listed with no sign at all ("Speakers: Ann Doe, Mary Lane") stays in
+     full: here we can't tell her from a street.
+
+A few pairs that are real towns, halls, laws or a company ("Perry Hall", "Hope Mills", "Taylor Law", "JD Powers";
+`_PLACES_LIKE_PEOPLE`) are kept when there is no sign, and the names of a few people everyone knows ("Rosa Parks"; `_KNOWN_NAMES`) are always kept. A town whose name
+reads as a person's is shortened when it does what a person does ("Moses Lake asked"), unless the words before it say it is a town.
+
+In a school board's text such a name is masked with no sign either, for both groups, because it may be a student's. A sign of a
+place still keeps it ("Repairs at Emily Park"), and so does a word from the second list after a full name ("Floyd Lamb Park").
+
+A person listed in bold as a resident, a neighbor or a homeowner is shortened whatever the first name is: "**Zork Quenby**
+(resident)", "**Zork Quenby (Ward 2 resident)**", "**Zork Q. Quenby**, a District 2 resident". An official listed by title
+("**Councilmember Quenby** (resident)") stays.
+
+Only a zoning board's case number ("ZBA 12-26") is a sign of a person. In our text the words after other case numbers are nearly
+always a place or a subject, so "Case 24-10 Highland Park" stays, and "Case 12-26 Susan Quenby" is shortened as it would be anywhere.
 
 An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
 vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
@@ -346,8 +410,19 @@ in served data stay "First L." unless the person claims their comment and choose
 - **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
   and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
   `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
-  The census map's search finds places, not addresses. A form may still ask for a public place's address, such as where a
+  The one exception since 2026-12-29 is the search on Maps, in the next point. A form may still ask for a public place's address, such as where a
   service in an obituary is held.
+- **Maps can pin a street address (owner, 2026-12-29, #5639).** The owner asked to keep the old map's search by address, on
+  every Maps view. It is the only place on the site that takes one, and the reader decides to use it:
+  - Nothing is sent while an address is being typed. Enter or "Find this address" sends it once, in the body of
+    `POST /api/geocode/address`, and the box says first that the Census Bureau looks it up and we don't keep it.
+  - We pass it to the U.S. Census Geocoder and answer with `Cache-Control: no-store`. It is in no log, trace, cache or error:
+    a failure is logged by its kind only, and `httpx`'s own request lines are off because they would hold it.
+  - The pin lives in the page's memory. The web address says only that there is one (`pin=1`), and no analytics event, storage
+    or saved place gets it. The box the map asks its places for is rounded outward to about a kilometer.
+  - The card beside the map shows the address and nothing about it. We never show an owner, a value or a tax record: that would
+    tie a person to a home.
+  - `/who-governs`, `/near-home`, the home box and the town picker still take a ZIP code or the device's location only.
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point, its block or its block group. The reader is shown their own tract and block (#5562). Distances are rounded to a tenth of a mile, and a decision is listed

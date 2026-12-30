@@ -1350,11 +1350,8 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
       introduced: 'bg-blue-100 text-blue-700',
     }
     const statusClass = item.status ? (statusColors[item.status.toLowerCase()] ?? 'bg-gray-100 text-gray-600') : 'bg-gray-100 text-gray-600'
-    return (
-      <Link
-        to={item.url}
-        className="block bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md hover:border-gray-300 transition-all"
-      >
+    const body = (
+      <>
         <div className="flex items-start justify-between gap-3 mb-1">
           <span className="text-xs font-mono text-gray-500">{item.identifier}</span>
           {item.status && (
@@ -1378,7 +1375,16 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             </span>
           )}
         </div>
+      </>
+    )
+    const box = 'block bg-white rounded-lg border border-gray-200 p-4'
+    // An item we hold no page for has no address, so its card is not a link (#5628).
+    return item.url ? (
+      <Link to={item.url} className={`${box} hover:shadow-md hover:border-gray-300 transition-all`}>
+        {body}
       </Link>
+    ) : (
+      <div className={box}>{body}</div>
     )
   }
 

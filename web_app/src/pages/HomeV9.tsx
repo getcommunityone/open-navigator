@@ -13,14 +13,14 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEditionSample } from '../api/editions'
 import { fetchPlacePhoto } from '../api/placePhoto'
 import { fetchPlace } from '../api/places'
-import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import MissionStrip from '../components/MissionStrip'
+import Notice from '../components/Notice'
 import SiteFooter from '../components/SiteFooter'
 import { useHomeOpensOnFeed } from '../hooks/useHomeOpensOnFeed'
-import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
+import { useMyTowns, useOwnTowns, useReaderPlace } from '../hooks/useMyTowns'
 import { useTopicStories } from '../hooks/useTopicStories'
 import NeutralLineNote from '../components/NeutralLineNote'
 import HomeHero, { heroSearchPlace, homeTown, weeklyPlaceId } from '../components/home/HomeHero'
@@ -118,7 +118,8 @@ function useSettleAt(id: string) {
 
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function HomeV9() {
-  const { location } = useLocationContext()
+  // The town selected, else the account's, else the only one they follow (#5628).
+  const { place: location } = useReaderPlace()
   const routerLocation = useLocation()
   // A place carried in the address (?state=&city=) sets the feed's scope (#975; CLAUDE.md: filters carry over via the URL).
   const [urlParams] = useSearchParams()
@@ -140,7 +141,7 @@ export default function HomeV9() {
   const shape = homeShape(urlParams, { town: ownTown(location) !== null, sources: sources.length, pending: reader.signedIn && pending })
 
   // The menu's count of towns, and the words Reels uses. Until we know whether there is a list, the tab opens it all the same.
-  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending }
+  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending, town: towns.length > 1 ? 'my towns' : (towns[0]?.name ?? null) }
 
   // The page's town, and the one the weekly email is for: on National, and on a state's page, still the reader's own.
   const pageTown = homeTown(urlParams, location)
@@ -243,6 +244,8 @@ export default function HomeV9() {
       <NeutralLineNote className="mx-auto mb-6 mt-4 max-w-[60em] px-4 text-center text-xs text-[#57534e]" />
       </main>
       <SiteFooter />
+      {/* Home is drawn outside Layout, which has the site's other one (#5593). */}
+      <Notice />
     </div>
   )
 }

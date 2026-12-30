@@ -1,5 +1,9 @@
 /** Shared by every Leaflet map popup in the app, so the padding is defined once. */
 
+/** How wide a popup's words may be, so it fits a phone's map with its margins. */
+export const popupWidth = (screenWidth: number): number => Math.min(300, Math.max(200, screenWidth - 150))
+const POPUP_WIDTH = popupWidth(typeof window === 'undefined' ? 1280 : window.innerWidth)
+
 /** Pan the map so a popup has room on every side, with extra space at the top for the
  *  page header, so anything inside it (a button, a link) can always be clicked. */
 export const MAP_POPUP_OPTIONS = {
@@ -7,6 +11,8 @@ export const MAP_POPUP_OPTIONS = {
   keepInView: true,
   autoPanPaddingTopLeft: [40, 90] as [number, number],
   autoPanPaddingBottomRight: [40, 40] as [number, number],
+  // A phone's map is about 366 px wide, and the room on each side is 40: Leaflet's own 300 px left the right edge cut off.
+  maxWidth: POPUP_WIDTH,
 }
 
 /** For popup content built as an HTML string (`bindPopup`). */

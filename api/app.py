@@ -780,6 +780,10 @@ app.include_router(deadly_crash_points_routes.router, prefix="/api")
 from api.routes import entertainment_locations as entertainment_locations_routes
 
 app.include_router(entertainment_locations_routes.router, prefix="/api")
+# One state's mapped places by county, beside the Maps pins (#5638).
+from api.routes import places_map_counties as places_map_counties_routes
+
+app.include_router(places_map_counties_routes.router, prefix="/api")
 # Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
 from api.routes import care_links as care_links_routes
 

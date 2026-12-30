@@ -13,7 +13,8 @@ from fastapi import FastAPI
 
 from api import privacy_redaction
 from api.content_safety import safe_sql
-from api.reel_map_rules import may_show, office_of, officials_on_record
+from api.reel_map_rules import find_office, may_show
+from api.reel_officials import Official, officials_in_meeting
 from api.routes import reel_map, reels
 
 SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
@@ -208,60 +209,68 @@ def test_a_business_address_the_lookup_did_not_find_in_town_is_left_out(monkeypa
         assert r.json()["moments"][0]["place"] is None and "1 Test Street" not in r.text
 
 
-def test_a_name_is_shown_only_when_office_and_name_match_the_roster(monkeypatch) -> None:
-    views = _views("jim_testrel_mayor_testville", "councilmember_ana_sample_testville", against=("lunch_later_council_member",))
+def test_the_rosters_spelling_wins_and_a_name_not_on_it_is_marked_as_heard(monkeypatch) -> None:
+    views = _views("jim_testrel_mayor_testville", "councilmember_ana_sample_testville", against=("lunch_later_council_member", "exampel_council_member_testville"))
     conn = _Conn(meeting=[_row(competing_views=views), _row("d2", competing_views=views)], roster=ROSTER)
     r = _get(monkeypatch, conn, "meetings/7")
-    # The roster's spelling, not the one heard. A misheard name repeated on two clips is still only an office.
     assert r.json()["moments"][1]["officials"] == [
-        {"name": "Jim Testrell", "role": "Mayor"}, {"name": "Ana B. Sample", "role": "Council member"},
-        {"name": None, "role": "Council member"},
-    ]  # fmt: skip
-    assert "Lunch" not in r.text and "Testrel " not in r.text
-    # Somebody is named, so the town's roster isn't offered in their place.
+        {"name": "Ana B. Sample", "role": "Council member", "heard": False},
+        {"name": "Exampel", "role": "Council member", "heard": True},
+        {"name": "Jim Testrell", "role": "Mayor", "heard": False},
+        {"name": None, "role": "Council member", "heard": False},
+    ]
+    assert "Lunch" not in r.text and "Testrel\"" not in r.text
+    # Somebody is confirmed, so the town's roster isn't offered in their place.
     assert r.json()["roster"] == []
+
+
+MAYOR = Official("Jim Testrell", "Mayor")
 
 
 @pytest.mark.parametrize(
     ("slug", "expected"),
     [
-        # A resident is never the official who shares the surname, and an office with another title isn't either.
+        # A resident is never the official who shares the surname.
         ("testrell_resident", []),
         ("mrs_testrell", []),
         ("jim_testrell_resident", []),
         ("jim_testrell_testville", []),
-        ("testrell_police_chief", [(None, "Police chief")]),
-        ("testrell_council_member", [(None, "Council member")]),
+        # An office with another title isn't the roster's person: the name is only as heard.
+        ("testrell_police_chief", [Official("Testrell", "Police chief", True)]),
+        ("testrell_council_member", [Official("Testrell", "Council member", True)]),
         # One surname, one mayor.
-        ("testrell_mayor", [("Jim Testrell", "Mayor")]),
-        # Two members share this surname.
-        ("sample_council_member", [(None, "Council member")]),
-        ("leo_sample_council_member", [("Leo Sample", "Council member")]),
-        # Not the office itself, staff, and a child.
+        ("testrell_mayor", [MAYOR]),
+        ("leo_sample_council_member", [Official("Leo Sample", "Council member")]),
+        # Not the office itself, staff, a candidate, a child, and the chair of a private group.
         ("sam_other_assistant_city_manager", []),
+        ("sam_other_deputy_city_manager", []),
         ("jim_testrell_former_mayor", []),
+        ("jim_testrell_mayoral_candidate", []),
+        ("sam_other_candidate_mayor", []),
         ("sam_other_staff", []),
         ("student_mayor_jim_testrell", []),
+        ("sam_other_chair_friends_of_the_library", []),
+        ("sam_other_chair_first_church_testville", []),
         # The office with no name at all.
-        ("mayor_testville", [(None, "Mayor")]),
+        ("mayor_testville", [Official(None, "Mayor")]),
     ],
 )
 def test_who_the_record_names(slug, expected) -> None:
-    assert officials_on_record({"dominant_view": {"held_by": [slug]}}, None, "Testville", ROSTER) == expected
+    assert officials_in_meeting([({"dominant_view": {"held_by": [slug]}}, None)], "Testville", ROSTER) == [expected]
 
 
 def test_a_record_with_no_views_or_odd_ones_names_no_one() -> None:
-    for views, speakers in ((None, None), ([], "x"), ({"dominant_view": None, "counter_views": "x"}, None)):
-        assert officials_on_record(views, speakers, "Testville", ROSTER) == []
-    assert office_of("") is None
-    assert officials_on_record(None, ["jim_testrell_mayor", "jim_testrell_mayor"], None, ROSTER) == [("Jim Testrell", "Mayor")]
+    odd = [(None, None), ([], "x"), ({"dominant_view": None, "counter_views": "x"}, None)]
+    assert officials_in_meeting(odd, "Testville", ROSTER) == [[], [], []]
+    assert find_office("") is None
+    assert officials_in_meeting([(None, ["jim_testrell_mayor", "jim_testrell_mayor"])], None, ROSTER) == [[MAYOR]]
 
 
 def test_the_roster_stands_in_when_no_clip_has_a_confirmed_name(monkeypatch) -> None:
     roster = [{"full_name": "Di Today", "title": "Mayor"}, {"full_name": "Di Today", "title": "Councilor"}, {"full_name": "Ed Today", "title": "Councilor"}]
     body = _get(monkeypatch, _Conn(meeting=[_row(competing_views=_views("and_snake_mayor"))], roster=roster), "meetings/7").json()
-    assert body["moments"][0]["officials"] == [{"name": None, "role": "Mayor"}]
-    assert body["roster"] == [{"name": "Di Today", "role": "Mayor"}, {"name": "Ed Today", "role": "Councilor"}]
+    assert body["moments"][0]["officials"] == [{"name": None, "role": "Mayor", "heard": False}]
+    assert body["roster"] == [{"name": "Di Today", "role": "Mayor", "heard": False}, {"name": "Ed Today", "role": "Councilor", "heard": False}]
 
 
 def test_a_meeting_without_a_playable_or_safe_clip_is_404(monkeypatch) -> None:

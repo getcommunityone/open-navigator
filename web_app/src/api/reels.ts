@@ -14,6 +14,12 @@ export interface ReelQuery {
   place?: string
   /** A theme as `GET /api/reels/overview` lists it. */
   theme?: string
+  /** Two capital letters. */
+  state?: string
+  /** An event_meeting_id: that meeting's clips, in the order they happened. */
+  meeting?: number
+  /** Words, 2 to 80 characters: every one is in the clips that come back. */
+  q?: string
   /** A 15-digit 2020 Census block GEOID. */
   block?: string
   /** A 12-digit Census block group GEOID. */
@@ -30,13 +36,16 @@ export async function fetchReels({
   topic,
   place,
   theme,
+  state,
+  meeting,
+  q,
   block,
   block_group,
   tract,
   fallback,
 }: ReelQuery = {}): Promise<ReelList> {
   const { data } = await api.get<ReelList>('/reels', {
-    params: { limit, offset, topic, place, theme, block, block_group, tract, fallback },
+    params: { limit, offset, topic, place, theme, state, meeting, q, block, block_group, tract, fallback },
   })
   return data
 }

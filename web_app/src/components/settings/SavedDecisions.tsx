@@ -1,8 +1,9 @@
 // The reader's saved decisions and meetings (#5475, #5569): kept on this device and shown without an account. Each row
 // opens our own page for it.
 import { Link } from 'react-router-dom'
-import { SAVED_NOTE, savedPath, toggleSaved, useSavedDecisions } from '../../lib/savedDecisions'
+import { SAVED_NOTE, savedPath, useSavedDecisions } from '../../lib/savedDecisions'
 import { formatRelativeDate } from '../../utils/relativeDate'
+import { pressSave } from '../SaveDecisionButton'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const NO_SAVED = 'You haven’t saved a decision yet. Press Save on a clip in Reels, on a decision card, or at the top of a decision’s or a meeting’s page.'
@@ -29,7 +30,7 @@ export default function SavedDecisions() {
                 type="button"
                 className="min-h-[44px] shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100"
                 aria-label={`Take off your list: ${d.headline}`}
-                onClick={() => toggleSaved(d)}
+                onClick={() => pressSave(d)}
               >
                 Remove
               </button>

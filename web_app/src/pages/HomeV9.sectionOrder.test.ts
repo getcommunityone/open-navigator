@@ -43,8 +43,8 @@ describe('Home with a town, or National', () => {
     expect(feed).toContain('asked={weeklyAsked} onAsk={onWeekly}')
   })
 
-  it('has beside it the next meetings, the weekly email, my towns, the shortcuts and the topics', () => {
-    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && weekly}', '<MyTownsCard', '<Shortcuts', '<FollowedTopics', '<SuggestedTopics', '<MoneyMovesTeaser'])
+  it('has beside it the next meetings, the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
+    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
   })
 
   it('draws the weekly email and the next meetings once: on a phone, under the first decision', () => {

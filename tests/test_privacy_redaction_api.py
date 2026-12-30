@@ -70,6 +70,8 @@ HANDLERS: dict[str, list[str]] = {
     "short_term_rentals": ["platform_companies"],
     "editions": ["get_edition"],
     "event_bills": ["get_bill_reference"],
+    "reels": ["list_reels"],
+    "reel_map": ["reels_meeting"],
 }
 CASES = [(m, h) for m, hs in HANDLERS.items() for h in hs]
 

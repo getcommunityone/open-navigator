@@ -1,6 +1,7 @@
-// The home feed (#5532, #5566): whose meetings (my towns, or National), a row of topic buttons, then one column of decision
-// cards. "My towns" lists the reader's own towns and the topics they follow there, newest first. A place in the address
-// (`?state=&city=`) is on neither tab. Every filter is in the address, and the heading names the one in effect.
+// The home feed (#5532, #5566): a row of topic buttons, then one column of decision cards. A reader with a town sees their own
+// towns' decisions and the topics they follow there, newest first, and no tabs (#5637): everyone's decisions are one link at
+// the end of the list, read "Everywhere", and have a way back. A reader with no town has the "My town" and "National" tabs. A
+// place in the address (`?state=&city=`) is on neither. Every filter is in the address, and the heading names the one in effect.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
@@ -91,6 +92,8 @@ const tab = (on: boolean) =>
 export interface OwnTab {
   label: string
   list: boolean
+  /** The reader's town ("Mobile"), or "my towns" with two or more. With one there are no tabs (#5637). */
+  town?: string | null
 }
 
 const pressed = (name: string, attributes: Record<string, string | number>) => tracer.startSpan(name, { attributes }).end()
@@ -107,6 +110,17 @@ function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: OwnTab }) {
       )}
       <Link to={NATIONAL_HREF} className={tab(at === 'national')} aria-current={at === 'national' ? 'true' : undefined} onClick={press('national')}>National</Link>
     </nav>
+  )
+}
+
+/** In the tabs' place for a reader with a town who is looking at everyone's decisions, or another place's. */
+function BackToMine({ town }: { town: string }) {
+  return (
+    <p className="m-0 mb-2">
+      <Link to="/" data-testid="feed-back" className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-teal-800 underline underline-offset-4" onClick={() => pressed('feed.tab', { 'feed.tab': 'mine' })}>
+        <span aria-hidden="true">←&nbsp;</span>Back to {town}
+      </Link>
+    </p>
   )
 }
 
@@ -396,7 +410,9 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   const { signedIn } = useReaderFollows()
   const topic = feedTopic(params)
   const view = shownView(feedView(params))
-  const label = feedScopeLabel(scope)
+  // A reader with a town has no National: everyone's list reads "Everywhere", as on Reels (#5637).
+  const everyone = scope.mode === 'all' && !scope.place
+  const label = everyone && own.town ? 'Everywhere' : feedScopeLabel(scope)
   const { here, all } = useTopics(scope)
   const topicLabel = topic ? (all.find((t) => t.slug === topic)?.label ?? topic.replace(/-/g, ' ')) : null
   const mine = placeSources(sources)
@@ -407,15 +423,16 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   const nothing = (
     <>
       <Note>
-        No {missing(view, topicLabel)} on record for {label === 'National' ? 'the U.S.' : label} yet.{' '}
-        {at !== 'national' && <Link to={feedHref(new URLSearchParams('scope=national'), topic ? { topic } : { view })} className="font-semibold text-teal-800 underline">See the whole U.S.</Link>}
+        No {missing(view, topicLabel)} on record for {everyone ? 'the U.S.' : label} yet.{' '}
+        {at !== 'national' && <Link to={feedHref(new URLSearchParams('scope=national'), topic ? { topic } : { view })} className="font-semibold text-teal-800 underline">{own.town ? 'See decisions from everywhere' : 'See the whole U.S.'}</Link>}
       </Note>
       {under}
     </>
   )
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
-      <Tabs at={at} own={own} />
+      {/* No way back from everyone's list standing in for a town we have no record of: it would only open itself. */}
+      {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}
       {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}
       {at === 'mine' && mine.length > 1 && <TownButtons towns={mine} params={params} />}
       <TopicRow buttons={topicButtons(here, scope, topicSources(sources).length > 0)} chosen={topic ?? view} params={params} />
@@ -431,7 +448,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
               Change town
             </button>
           )}
-          {scope.mode === 'all' && scope.place && <Link to={NATIONAL_HREF} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">Show all of the U.S.</Link>}
+          {scope.mode === 'all' && scope.place && !own.town && <Link to={NATIONAL_HREF} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">Show all of the U.S.</Link>}
         </span>
       </div>
       {!topic && view === 'flags' ? (
@@ -453,6 +470,13 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
             />
           ) : nothing}
         />
+      )}
+      {own.town && at === 'mine' && (
+        <p className="m-0 mt-4 text-center">
+          <Link to={NATIONAL_HREF} data-testid="feed-everywhere" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline" onClick={() => pressed('feed.tab', { 'feed.tab': 'everywhere' })}>
+            Decisions from everywhere
+          </Link>
+        </p>
       )}
       {/* Said once for every card above (#5566); each card's sentence carries the short label too. */}
       <p className="m-0 mt-4 text-center text-sm text-stone-600" data-testid="feed-ai-note">

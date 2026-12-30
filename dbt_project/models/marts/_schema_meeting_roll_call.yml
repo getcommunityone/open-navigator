@@ -1,0 +1,207 @@
+version: 2
+
+# #5632: votes by name, for GET /api/places/{jurisdiction_id}/official-votes. Built into gold, published to public.
+models:
+  - name: meeting_roll_call_item
+    description: >
+      One row per recorded vote we hold from the government's own record: Legistar's published votes, and a clerk's
+      meeting record. Counts are the names in meeting_roll_call. A record that names no one has null counts, and nothing
+      is filled in. Not a trend or a denominator: it covers only the places whose record we hold.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'roll_call', 'serving']
+      indexes:
+        - columns: ["jurisdiction_id", "is_split desc", "meeting_date desc"]
+          type: btree
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "names_known = (yes_count is not null) and names_known = (no_count is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not is_split or (yes_count > 0 and no_count > 0)"
+    columns:
+      - name: roll_call_item_id
+        description: "Primary key: md5 of the source and its own ids for the vote."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the government that voted."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_name
+        description: "The government's name (jurisdictions.name)."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: body_name
+        description: "The body that voted, as its record names it."
+        data_type: text
+      - name: meeting_date
+        description: "The meeting's date in the record."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: item_title
+        description: "What was voted on, in the record's words, without house numbers. The API shortens residents' names."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: result
+        description: "passed or failed, as recorded; null when the record doesn't say."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['passed', 'failed']
+      - name: action
+        description: "The action as recorded (Tabled, Adopted as amended): what a Yes was a vote for. Null when not given."
+        data_type: text
+      - name: yes_count
+        description: "Members recorded as voting yes; null when the record names no one."
+        data_type: integer
+      - name: no_count
+        description: "Members recorded as voting no; null when the record names no one."
+        data_type: integer
+      - name: is_split
+        description: "At least one member voted each way."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: names_known
+        description: "The record says how each member voted."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: source
+        description: "legistar (the government's published votes) or clerk_record (its clerk's meeting record)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['legistar', 'clerk_record']
+      - name: source_url
+        description: "The record itself: the minutes or the meeting's page on the government's platform."
+        data_type: text
+      - name: video_id
+        description: "Our recording of that meeting, only when exactly one fits the place, the day and the body."
+        data_type: text
+
+  - name: meeting_roll_call
+    description: >
+      One row per recorded vote and official: how the record says they voted. Officials acting in their role are public.
+      Non-voting members and words that are no vote are left out, as is a member the record lists with two different votes.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'roll_call', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [roll_call_item_id, official_name]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [roll_call_item_id, official_name]
+    columns:
+      - name: roll_call_item_id
+        description: "FK -> meeting_roll_call_item.roll_call_item_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('meeting_roll_call_item')
+            to_columns: [roll_call_item_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('meeting_roll_call_item')
+                field: roll_call_item_id
+      - name: official_name
+        description: "The official's name as the record prints it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: vote
+        description: "yes, no, abstain, absent or recused."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['yes', 'no', 'abstain', 'absent', 'recused']
+      - name: position
+        description: "The official's place in the record's own order."
+        data_type: integer
+
+  - name: meeting_roll_call_topic
+    description: "One row per recorded vote and topic: the item's title says one of the topic's phrases. Our own topics only."
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'roll_call', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [roll_call_item_id, topic_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [roll_call_item_id, topic_id]
+    columns:
+      - name: roll_call_item_id
+        description: "FK -> meeting_roll_call_item.roll_call_item_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('meeting_roll_call_item')
+            to_columns: [roll_call_item_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('meeting_roll_call_item')
+                field: roll_call_item_id
+      - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id

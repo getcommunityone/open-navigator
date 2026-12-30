@@ -3432,6 +3432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/geocode/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geocode Address
+         * @description Where a street address is, for the pin on Maps. The address is looked up once and not kept.
+         */
+        post: operations["geocode_address_api_geocode_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/geocode/reverse": {
         parameters: {
             query?: never;
@@ -5698,6 +5718,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places-map/counties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places By County */
+        get: operations["places_by_county_api_places_map_counties_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/lookup": {
         parameters: {
             query?: never;
@@ -5797,6 +5834,26 @@ export interface paths {
          * @description Official in-person attendance, parking, and advance written-comment instructions for a place's public meetings.
          */
         get: operations["place_meeting_participation_api_places__jurisdiction_id__meeting_participation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/official-votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Official Votes
+         * @description Recorded votes on our topics, with each official's own vote where the record names them (#5632).
+         */
+        get: operations["get_official_votes_api_places__jurisdiction_id__official_votes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6149,8 +6206,9 @@ export interface paths {
         /**
          * List Reels
          * @description Clips of meeting decisions that can be played now. Without a topic, one clip from each of the newest meetings
-         *     comes first; with a topic, place, theme, or Census area (or several), the newest meetings' clips. A place, theme,
-         *     Census area, or known topic with no clips is an empty list; an unknown topic is 404.
+         *     comes first; with a topic, place, theme, state, words or Census area (or several), the newest meetings' clips; with a
+         *     meeting, its clips in the order they happened. A filter or known topic with no clips is an empty list; an unknown topic
+         *     is 404.
          */
         get: operations["list_reels_api_reels_get"];
         put?: never;
@@ -8155,6 +8213,37 @@ export interface components {
             state?: string | null;
             /** Zip */
             zip?: string | null;
+        };
+        /** AddressMatch */
+        AddressMatch: {
+            /**
+             * County Geoid
+             * @description The county's five-digit Census GEOID, for its outline.
+             */
+            county_geoid?: string | null;
+            /** Found */
+            found: boolean;
+            /**
+             * Label
+             * @description The address as the Census Bureau matched it.
+             */
+            label?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** AddressQuery */
+        AddressQuery: {
+            /**
+             * Address
+             * @description A one-line U.S. street address. Looked up once and not kept.
+             */
+            address: string;
         };
         /**
          * AdminApplicationLink
@@ -10747,6 +10836,18 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** CountyPlaces */
+        CountyPlaces: {
+            /** County */
+            county: string;
+            /**
+             * County Geoid
+             * @description The county's five-digit Census code.
+             */
+            county_geoid: string;
+            /** Places */
+            places: number;
         };
         /** CrashCluster */
         CrashCluster: {
@@ -15878,6 +15979,11 @@ export interface components {
         };
         /** MapOfficial */
         MapOfficial: {
+            /**
+             * Heard
+             * @default false
+             */
+            heard: boolean;
             /** Name */
             name?: string | null;
             /** Role */
@@ -16635,6 +16741,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -16648,6 +16756,8 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
             /** Theme */
             theme?: string | null;
             /** Video Id */
@@ -17433,6 +17543,114 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** OfficialVoteItem */
+        OfficialVoteItem: {
+            /**
+             * Action
+             * @description The action as recorded, which says what a Yes was a vote for.
+             */
+            action?: string | null;
+            /** Body Name */
+            body_name?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Split
+             * @default false
+             */
+            is_split: boolean;
+            /** Meeting Date */
+            meeting_date: string;
+            /**
+             * Meeting Href
+             * @description Our page for the meeting, when one recording of it is certain.
+             */
+            meeting_href?: string | null;
+            /** Members */
+            members?: components["schemas"]["OfficialVoteMember"][];
+            /** Names Known */
+            names_known: boolean;
+            /**
+             * No
+             * @description Members named as voting no; null when the record names no one.
+             */
+            no?: number | null;
+            /** Result */
+            result?: ("passed" | "failed") | null;
+            /** Source Label */
+            source_label: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Title */
+            title: string;
+            /** Topics */
+            topics?: components["schemas"]["OfficialVoteTopic"][];
+            /**
+             * Yes
+             * @description Members named as voting yes; null when the record names no one.
+             */
+            yes?: number | null;
+        };
+        /** OfficialVoteMember */
+        OfficialVoteMember: {
+            /**
+             * Name
+             * @description The official's name as the record prints it.
+             */
+            name: string;
+            /**
+             * Vote
+             * @enum {string}
+             */
+            vote: "yes" | "no" | "abstain" | "absent" | "recused";
+        };
+        /** OfficialVoteTopic */
+        OfficialVoteTopic: {
+            /** Query Id */
+            query_id: string;
+            /** Title */
+            title: string;
+        };
+        /** OfficialVoteTopicCount */
+        OfficialVoteTopicCount: {
+            /** Query Id */
+            query_id: string;
+            /**
+             * Split
+             * @description Of those, how many had members on both sides.
+             */
+            split: number;
+            /** Title */
+            title: string;
+            /**
+             * Votes
+             * @description Recorded votes on this topic here.
+             */
+            votes: number;
+        };
+        /** OfficialVotesResponse */
+        OfficialVotesResponse: {
+            /** Items */
+            items?: components["schemas"]["OfficialVoteItem"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Split Total
+             * @description Of those, how many had members on both sides.
+             * @default 0
+             */
+            split_total: number;
+            /** Topic */
+            topic?: string | null;
+            /** Topics */
+            topics?: components["schemas"]["OfficialVoteTopicCount"][];
+            /**
+             * Total
+             * @description Recorded votes on our topics here (on the picked topic, when one is picked).
+             * @default 0
+             */
+            total: number;
         };
         /** OfficialsRequest */
         OfficialsRequest: {
@@ -18708,6 +18926,38 @@ export interface components {
             /**
              * Total
              * @description Open public schools here.
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlacesByCounty */
+        PlacesByCounty: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Counties
+             * @default []
+             */
+            counties: components["schemas"]["CountyPlaces"][];
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "cameras" | "crashes" | "venues";
+            /**
+             * No County
+             * @description Places in the total with no county on record.
+             * @default 0
+             */
+            no_county: number;
+            /** State Code */
+            state_code: string;
+            /**
+             * Total
+             * @description Every place the map counts in the state.
              * @default 0
              */
             total: number;
@@ -20487,6 +20737,8 @@ export interface components {
             jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
+            /** Matched Text */
+            matched_text?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
@@ -20497,6 +20749,10 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Video Id */
             video_id: string;
             /** Vote No */
@@ -20512,10 +20768,18 @@ export interface components {
             limit: number;
             /** Matched Scope */
             matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
             /** Offset */
             offset: number;
             /** Place */
             place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
             /** Topic */
             topic?: string | null;
             /** Total */
@@ -32196,6 +32460,39 @@ export interface operations {
             };
         };
     };
+    geocode_address_api_geocode_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressMatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     geocode_reverse_api_geocode_reverse_get: {
         parameters: {
             query: {
@@ -35935,6 +36232,40 @@ export interface operations {
             };
         };
     };
+    places_by_county_api_places_map_counties_get: {
+        parameters: {
+            query: {
+                /** @description Which places. */
+                layer: "cameras" | "crashes" | "venues";
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesByCounty"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_place_api_places_lookup_get: {
         parameters: {
             query?: {
@@ -36090,6 +36421,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingParticipationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_official_votes_api_places__jurisdiction_id__official_votes_get: {
+        parameters: {
+            query?: {
+                /** @description One of our topics, by its slug. Every topic when left out. */
+                topic?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialVotesResponse"];
                 };
             };
             /** @description Validation Error */
@@ -36661,6 +37027,12 @@ export interface operations {
                 place?: string | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
+                /** @description Optional state, two capital letters, e.g. AL. */
+                state?: string | null;
+                /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
+                meeting?: number | null;
+                /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body or state name. */
+                q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
                 block?: string | null;
                 /** @description Optional 12-digit Census block group GEOID. */

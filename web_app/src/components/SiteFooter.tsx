@@ -100,6 +100,15 @@ const LEGAL = [
 // The release this build came from (#3594): shown only for a real release tag, otherwise nothing.
 const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
+/** One quiet line of links under the main ones: plain words, a line under them only on hover or focus, as in the mockups (#5628). */
+const FOOTER_CSS = `
+[data-site-footer] .sf-link { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; color: ${ICON}; text-decoration: none; }
+[data-site-footer] .sf-link:hover, [data-site-footer] .sf-link:focus-visible { color: #0f766e; text-decoration: underline; text-underline-offset: 3px; }
+[data-site-footer] .sf-main { font-size: 14px; font-weight: 600; color: #1c1917; }
+[data-site-footer] .sf-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+@media (pointer: coarse) { [data-site-footer] .sf-link { min-height: 44px; } }
+`
+
 export default function SiteFooter() {
   const { pathname } = useLocation()
   const giveHref = useGiveHref()
@@ -111,163 +120,28 @@ export default function SiteFooter() {
         borderTop: '1px solid #e7e5e4',
       }}
     >
+      <style>{FOOTER_CSS}</style>
+      {/* The page's own width (#5628), so the logo, the page and the footer start at one edge. */}
       <div
         className="v9-footer-inner"
         style={{
-          maxWidth: 1180,
+          maxWidth: 1240,
           margin: '0 auto',
           padding: '20px 24px 24px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 16,
+          gap: 8,
         }}
       >
-        {/* The main sections as plain links on every page (#2192): crawlers read them when choosing Sitelinks. */}
-        <nav
-          aria-label="Explore CommunityOne"
-          data-testid="footer-explore"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}
-        >
-          {EXPLORE_LINKS.map((item) => (
-            <Link
-              key={item.href}
-              to={item.href}
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'none',
-              }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-          }}
-        >
-          <nav aria-label="Site" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
-            <Link
-              to="/chat"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Chat & Contact
-            </Link>
-            <Link
-              to="/about"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              About
-            </Link>
-            <Link
-              to="/explore"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Take action
-            </Link>
-            {/* #1064: how anyone shown on the site asks for a correction or removal. */}
-            <Link
-              to="/corrections"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Corrections
-            </Link>
-            {/* #4762: the research we use, for academics. Footer only, so it never crowds the main site. */}
-            <Link
-              to="/research"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              For researchers
-            </Link>
-            {/* #4768: footer-only page for researchers, local officials and legislatures. */}
-            <Link
-              to="/partners"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Partners
-            </Link>
-            {/* #5564, #5572: useGiveHref picks the form. */}
-            <a
-              href={giveHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid="footer-donate-link"
-              style={{ fontSize: 13, fontWeight: 600, color: ICON, textDecoration: 'underline', textUnderlineOffset: 3 }}
-            >
-              Donate
-            </a>
-            {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
-            <Link
-              to="/about#impact"
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: ICON,
-                textDecoration: 'underline',
-                textUnderlineOffset: 3,
-              }}
-            >
-              Our mission
-            </Link>
-            {LEGAL.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: ICON,
-                  textDecoration: 'underline',
-                  textUnderlineOffset: 3,
-                }}
-              >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 24px' }}>
+          {/* The main sections as plain links on every page (#2192): crawlers read them when choosing Sitelinks. */}
+          <nav aria-label="Explore CommunityOne" data-testid="footer-explore" className="sf-links">
+            {EXPLORE_LINKS.map((item) => (
+              <Link key={item.href} to={item.href} className="sf-link sf-main">
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
-
           <nav aria-label="CommunityOne on social media" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {SOCIAL.map((item) => (
               <a
@@ -293,42 +167,63 @@ export default function SiteFooter() {
           </nav>
         </div>
 
-        {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
-        <ReportMistake key={pathname} about={{ recordType: 'page' }} />
+        <nav aria-label="Site" className="sf-links">
+          <Link to="/about" className="sf-link">About</Link>
+          {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
+          <Link to="/about#impact" className="sf-link">Our mission</Link>
+          {/* #5564, #5572: useGiveHref picks the form. */}
+          <a href={giveHref} target="_blank" rel="noopener noreferrer" data-testid="footer-donate-link" className="sf-link">Donate</a>
+          <Link to="/chat" className="sf-link">Chat & Contact</Link>
+          <Link to="/explore" className="sf-link">Take action</Link>
+          {/* #1064: how anyone shown on the site asks for a correction or removal. */}
+          <Link to="/corrections" className="sf-link">Corrections</Link>
+          {/* #4762: the research we use, for academics. Footer only, so it never crowds the main site. */}
+          <Link to="/research" className="sf-link">For researchers</Link>
+          {/* #4768: footer-only page for researchers, local officials and legislatures. */}
+          <Link to="/partners" className="sf-link">Partners</Link>
+          {LEGAL.map((item) => (
+            <a key={item.href} href={item.href} className="sf-link">
+              {item.label}
+            </a>
+          ))}
+        </nav>
 
-        {/* Owner, 2026-12-26: the tag line. The brand page quotes it word for word. */}
-        <p className="font-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-          A nonprofit, nonpartisan navigator for your local government.
-        </p>
-
-        <span style={{ fontSize: 12.5, color: MUTED }}>
-          CommunityOne Navigator · a 501(c)(3) nonprofit ·{' '}
-          {/* The public record of the EIN (#1084): donors and partners can verify the charity. */}
-          <a
-            href="https://projects.propublica.org/nonprofits/organizations/422467803"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'inherit', textDecoration: 'underline' }}
-          >
-            EIN 42-2467803
-          </a>{' '}
-          · Tuscaloosa, Alabama
-          {RELEASE && (
-            <>
-              {' · '}
-              <a
-                href={RELEASE.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="footer-release"
-                title={RELEASE.title}
-                style={{ color: 'inherit', textDecoration: 'underline' }}
-              >
-                {RELEASE.label}
-              </a>
-            </>
-          )}
-        </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', borderTop: '1px solid #f5f5f4', paddingTop: 12 }}>
+          {/* Owner, 2026-12-26: the tag line. The brand page quotes it word for word. */}
+          <p className="font-display" style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+            A nonprofit, nonpartisan navigator for your local government.
+          </p>
+          <span style={{ fontSize: 12.5, color: MUTED }}>
+            CommunityOne Navigator · a 501(c)(3) nonprofit ·{' '}
+            {/* The public record of the EIN (#1084): donors and partners can verify the charity. */}
+            <a
+              href="https://projects.propublica.org/nonprofits/organizations/422467803"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'inherit', textDecoration: 'underline' }}
+            >
+              EIN 42-2467803
+            </a>{' '}
+            · Tuscaloosa, Alabama
+            {RELEASE && (
+              <>
+                {' · '}
+                <a
+                  href={RELEASE.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-release"
+                  title={RELEASE.title}
+                  style={{ color: 'inherit', textDecoration: 'underline' }}
+                >
+                  {RELEASE.label}
+                </a>
+              </>
+            )}
+          </span>
+          {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
+          <ReportMistake key={pathname} about={{ recordType: 'page' }} />
+        </div>
       </div>
     </footer>
   )

@@ -23,6 +23,7 @@ import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
 import { ResidentMoneyPrograms } from '../../components/place/ResidentMoneyPrograms'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
+import OfficialVotes from '../../components/place/OfficialVotes'
 import PlaceDecisionsList from '../../components/place/PlaceDecisionsList'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -136,13 +137,14 @@ export function LocalLaws({ items, total, placeName }: { items: LegislationItem[
       <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
         {items.map((i) => {
           const title = `${i.identifier}: ${i.title}`
-          const isExternal = /^https?:\/\//.test(i.url)
+          const isExternal = /^https?:\/\//.test(i.url ?? '')
           const meta = [i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
             .filter(Boolean)
             .join(' · ')
           return (
             <li key={i.legislative_item_id} className="px-4 py-3">
-              {isExternal ? (
+              {/* A resolution we hold no page for has no address (#5628). */}
+              {isExternal || !i.url ? (
                 <span className="font-medium text-gray-900">{title}</span>
               ) : (
                 <Link to={i.url} className="font-medium text-gray-900 hover:underline">
@@ -153,7 +155,7 @@ export function LocalLaws({ items, total, placeName }: { items: LegislationItem[
                 <p className="text-sm text-gray-600">
                   {meta}
                   {meta && isExternal ? ' · ' : null}
-                  {isExternal && (
+                  {isExternal && i.url && (
                     <a href={i.url} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline hover:text-teal-900">
                       View the source
                     </a>
@@ -257,7 +259,8 @@ export function TownGovernment() {
               testId="government-hero"
             />
           )}
-          <div className="mt-6">
+          <OfficialVotes key={place.jurisdiction_id} jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+          <div className="mt-10">
             <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
           </div>
           {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}

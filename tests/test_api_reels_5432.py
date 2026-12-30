@@ -24,7 +24,7 @@ def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
         "window_start_seconds": Decimal("12.500"), "clip_end_seconds": Decimal("72.500"),
         "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville", "state_code": "AL",
         "state": "Alabama", "body_name": "City Council", "meeting_date": date(2026, 12, 1), "jurisdiction_id": "testville_0100000",
-        "outcome": "Approved", "vote_yes": 5, "vote_no": 0, "decision_statement": None, **over,
+        "outcome": "Approved", "vote_yes": 5, "vote_no": 0, "decision_statement": None, "primary_theme": None, **over,
     }  # fmt: skip
 
 
@@ -94,9 +94,11 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "end_seconds": 72.5, "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
+                "theme": None, "summary": None, "matched_text": None,
             }
         ],
-        "total": 9, "topic": None, "place": None, "matched_scope": None, "limit": 12, "offset": 0,
+        "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
+        "matched_scope": None, "limit": 12, "offset": 0,
     }  # fmt: skip
 
 
@@ -155,7 +157,7 @@ def test_a_residents_name_in_a_headline_is_shortened(monkeypatch) -> None:
 
 
 def test_a_headline_loses_the_home_address_only_its_sentence_reveals(monkeypatch) -> None:
-    """#5543. The street is made up; the sentence is read for the filter and never served."""
+    """#5543. The street is made up; the sentence is served without the address (#5590), never as it was recorded."""
     said = "The permit for the house at 4127 Elmwood Road was deferred for two weeks."
     conn = _Conn([_row(headline="Patio permit at 4127 Elmwood deferred two weeks", decision_statement=said)], total=1)
     r = _get(monkeypatch, conn)
