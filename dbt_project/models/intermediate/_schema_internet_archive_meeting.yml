@@ -28,6 +28,27 @@ models:
         data_tests:
           - not_null
 
+  - name: int_internet_archive__meeting_title
+    description: >
+      The archive.org items whose title is a government meeting's, with the state their tags name and the words of the title
+      (#5699). One row per identifier. School, youth and candidate events are left out.
+    columns:
+      - name: identifier
+        description: Archive.org item identifier (primary key).
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('int_internet_archive_meeting')
+                field: identifier
+      - name: state_code
+        description: The one state the tags name; null when they name none, or two.
+      - name: words
+        description: The title's words, in order.
+        data_tests:
+          - not_null
+
   - name: int_internet_archive__meeting_place
     description: >
       The government an archive.org meeting belongs to, read from its channel, its title and its tags (#5699). One row per

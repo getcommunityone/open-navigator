@@ -50,6 +50,7 @@ from hosting.topic_nightly import (
 #: The models that give an item its town, in build order. Never a ``+model`` walk.
 PLACE_MODELS: tuple[str, ...] = (
     "int_internet_archive_meeting",
+    "int_internet_archive__meeting_title",
     "int_internet_archive__meeting_place",
 )
 

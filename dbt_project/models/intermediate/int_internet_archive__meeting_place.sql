@@ -16,19 +16,17 @@
       station_town  the same on a public access station, and every word of the title is an ordinary one ("Planning Board 01.27.25").
                     A word used by fewer than 12 uploaders may be a neighbour's name we don't know, so such a title is left out.
 
+    The items, their one state and the words of their titles come from int_internet_archive__meeting_title, a table of its own so
+    that Postgres knows how many there are: inside one query it guessed 46 for 300,000 and ran out of temporary space.
+
     Never placed: school and youth meetings (minors), candidate events (we take no side), shows and ceremonies, state legislatures,
     and Open Publica's own uploads, which come from Open Publica (#2190).
 */
 
 {%- set body = "city|town|village|township|borough|common|select|selectboard|selectmen|selectpersons|board|planning|plan|zoning|council|commission|commissioners|conservation|finance|aldermen|trustees|metro|metropolitan|municipal|mayor|committee|development|redevelopment|design|historic|historical|housing|recreation|economic" %}
 
-with items as materialized (
-    select m.identifier, btrim(m.creator) as creator, m.channel_prefix, m.title, i.subjects, 'Government Access TV' = any(i.subjects) as is_own_channel
-    from {{ ref('stg_bronze_internet_archive_item') }} as m
-    join {{ source('bronze', 'bronze_internet_archive_item') }} as i on i.identifier = m.identifier
-    where nullif(btrim(m.creator), '') is not null and m.creator <> 'OpenPublica'
-      and m.title ~* '\m(council|committee|commission|commissioners|board|authority|hearing|briefing|select\s?board|selectmen|aldermen|trustees|town meeting)\M'
-      and m.title !~* '\m(school|schools|education|student|students|youth|teen|teens|kids|children|university|college|candidate|candidates|debate|league of women|swearing|inauguration|ceremony|theater|theatre|concert|parade|festival|awards|graduation|worship|senate|house of representatives|house committee|conference committee|legislature|legislative|assembly)\M'
+with items as (
+    select identifier, creator, channel_prefix, title, subjects, is_own_channel from {{ ref('int_internet_archive__meeting_title') }}
 ),
 
 governments as materialized (
@@ -48,19 +46,13 @@ tags as materialized (
     from items as i cross join lateral unnest(i.subjects) as t
 ),
 
-item_state as materialized (
-    select t.identifier, min(s.state_code) as state_code
-    from tags as t join state_names as s on s.name = t.tag
-    group by t.identifier
-    having count(distinct s.state_code) = 1
+item_state as (
+    select identifier, state_code from {{ ref('int_internet_archive__meeting_title') }} where state_code is not null
 ),
 
 -- ---- the title: a government's name right before a body's name, or after "City of" ----
-title_words as materialized (
-    select i.identifier, i.creator, s.state_code,
-           regexp_split_to_array(btrim(regexp_replace(i.title, '[^[:alnum:].''’&-]+', ' ', 'g')), ' ') as w
-    from items as i
-    join item_state as s using (identifier)
+title_words as (
+    select identifier, creator, state_code, words as w from {{ ref('int_internet_archive__meeting_title') }} where state_code is not null
 ),
 
 -- every run of one to three words that starts with a capital; joined at once to the names of the state, so it is never stored
