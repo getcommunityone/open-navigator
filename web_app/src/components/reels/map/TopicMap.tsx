@@ -2,19 +2,20 @@
 // opens over the card; a moment pressed here plays in Reels, and "Play all" makes a topic, a place, a state or the meeting
 // the list it plays (#5589). From 1,024 px the timeline stays in view on the left.
 import { useEffect, useId, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
-import { fetchMeetingMap } from '../../../api/reelMap'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { formatDateOnly } from '../../../lib/dates'
 import { formatTimestamp } from '../../../lib/timestamp'
-import { CLIP_DATE, reelFromClip, type Reel } from '../../../utils/reels'
+import { numbered } from '../../../utils/meetingTrack'
+import { CLIP_DATE, REELS_WIDE, reelFromClip, type Reel } from '../../../utils/reels'
 import { reelKey, type ReelChoice } from '../../../utils/reelChoice'
 import { MAP_TAB_LABEL, MAP_TABS, moments, type MapTab } from '../../../utils/reelMap'
 import NeutralLineNote from '../../NeutralLineNote'
 import LoadError from '../../loading/LoadError'
 import PanelSkeleton from '../../loading/PanelSkeleton'
+import MeetingTrack from '../MeetingTrack'
 import PlayAll from '../PlayAll'
+import { useMeetingMap } from '../useMeetingMap'
 import { useSheet } from '../useSheet'
 import AllTowns from './AllTowns'
 import { DARK_LOADING } from './mapColors'
@@ -41,7 +42,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   startAll?: boolean
 }) {
   const titleId = useId()
-  const wide = useMediaQuery('(min-width: 1024px)')
+  const wide = useMediaQuery(REELS_WIDE)
   const { panel } = useSheet(onClose)
   // M closes the map as it opened it. The sheet keeps its keys from the page, so this listens beside it.
   const close = useRef(onClose)
@@ -57,12 +58,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   }, [])
   const [all, setAll] = useState(startAll)
   const [meetingId, setMeetingId] = useState(reel.meetingId)
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['reels', 'meeting-map', meetingId],
-    queryFn: () => fetchMeetingMap(meetingId),
-    staleTime: 10 * 60_000,
-    retry: 1,
-  })
+  const { data, isPending, isError, refetch } = useMeetingMap(meetingId)
   const body = useRef<HTMLDivElement>(null)
   // A new tab, meeting or scope starts at its top.
   useEffect(() => {
@@ -75,7 +71,13 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   const tabs = MAP_TABS.filter((t) => !(split && t === 'timeline'))
   const head = data ? reelFromClip(data.moments[0]!) : null
   const town = head?.townName || 'this place'
+  const jump = numbered(data?.moments ?? [])
   const row = { currentId: reel.id, onPlay }
+  // The line of marks and its times, where the timeline isn't in view. A short phone has the line at the end of the tab, so
+  // the tab keeps its room.
+  const jumps = !split && !all && open !== 'timeline' && jump.length > 1
+  const short = useMediaQuery('(max-height: 740px)')
+  const track = jumps && <MeetingTrack moments={jump} currentId={reel.id} onPlay={onPlay} touch lead="Jump to a moment" current="The clip you were on" className={short ? 'mt-6' : undefined} />
 
   let shown: React.ReactNode
   if (all) {
@@ -99,7 +101,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   else if (open === 'officials') shown = <OfficialsTab data={data} town={town} {...row} />
   else if (open === 'topics') shown = <TopicsTab key={meetingId} data={data} {...row} />
   else if (open === 'timeline') shown = <TimelineTab data={data} {...row} />
-  else shown = <PlacesTab key={meetingId} data={data} town={town} {...row} />
+  else shown = <PlacesTab key={meetingId} data={data} town={town} listed={split} {...row} />
 
   return (
     <div className="fixed inset-0 z-[70] flex justify-center bg-black/70 md:items-center md:p-6" onClick={onClose}>
@@ -165,24 +167,24 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
           )}
           <div ref={body} className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-4" data-testid="map-body" tabIndex={0} role="region" aria-label={MAP_TAB_LABEL[open]}>
             {shown}
+            {short && track}
             <NeutralLineNote className="mt-6 text-xs leading-snug text-stone-400" />
           </div>
         </div>
-        {!split && !all && data && data.moments.length > 1 && open !== 'timeline' && (
+        {jumps && (
           <div className="shrink-0 border-t border-[#2c3a38] px-4 [@media(max-height:620px)]:hidden pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
-            <p className="text-[13px] font-semibold text-stone-300" id={`${titleId}-jump`}>Jump to a moment</p>
-            <ul aria-labelledby={`${titleId}-jump`} className="m-0 mt-1 flex list-none gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin]">
-              {data.moments.flatMap((m) => {
-                const r = reelFromClip(m)
-                if (!r) return []
+            {!short && track}
+            <ul aria-label="Jump to a moment" className="m-0 mt-1.5 flex list-none gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin]">
+              {jump.map(({ n, reel: r }) => {
                 const on = r.id === reel.id
-                return [
+                return (
                   <li key={r.id} className="shrink-0">
                     <button type="button" onClick={() => onPlay(r)} aria-current={on ? 'true' : undefined} aria-label={`${formatTimestamp(r.start)}: ${r.headline}`} className={`min-h-[44px] rounded-full px-4 text-[15px] font-bold tabular-nums ${on ? 'bg-[#fcd34d] text-stone-900' : 'bg-[#1d2b29] text-teal-200 hover:bg-[#29403c]'}`}>
+                      <span className={`mr-2 ${on ? '' : 'text-stone-300'}`}>{n}</span>
                       {formatTimestamp(r.start)}
                     </button>
-                  </li>,
-                ]
+                  </li>
+                )
               })}
             </ul>
           </div>

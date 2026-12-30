@@ -20,6 +20,8 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   outcome: 'Approved',
   voteYes: 4,
   voteNo: 1,
+  theme: null,
+  summary: null,
   jurisdictionId: 'testville_0100000',
   stateCode: 'AL',
   townName: 'Testville',
