@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import api from '../lib/api'
 import DecisionsMapPage from './DecisionsMapPage'
 
 vi.mock('react-leaflet', () => ({
@@ -50,6 +51,17 @@ describe('DecisionsMapPage', () => {
     expect(out).toContain('2 decisions at this point')
     expect(out).toContain('2 mapped decisions in this view')
     expect(out.split('Variance a')).toHaveLength(2)
+  })
+
+  it('asks for every pin the API gives, so a dot lists all its decisions', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { pins: [] } })
+    const client = new QueryClient()
+    renderToStaticMarkup(
+      <MemoryRouter><QueryClientProvider client={client}><DecisionsMapPage /></QueryClientProvider></MemoryRouter>,
+    )
+    await client.getQueryCache().find({ queryKey: ['decisions-map', '', ''] })!.fetch()
+    expect(get).toHaveBeenCalledWith('/decision/map', { params: { limit: '5000' } })
+    get.mockRestore()
   })
 
   it('names the dashed outline and the mixed colour in the key only when they are drawn', () => {

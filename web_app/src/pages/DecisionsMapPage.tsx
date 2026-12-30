@@ -143,7 +143,8 @@ export default function DecisionsMapPage() {
   } = useQuery<DecisionPin[]>({
     queryKey: ['decisions-map', selectedState, selectedTheme],
     queryFn: async () => {
-      const params: Record<string, string> = { limit: '1000' }
+      // The most the API gives: with fewer, a dot would count and list only some of its decisions.
+      const params: Record<string, string> = { limit: '5000' }
       if (selectedState) params.state = selectedState
       if (selectedTheme) params.theme = selectedTheme
       // Trace the data load with low-cardinality attributes only.
