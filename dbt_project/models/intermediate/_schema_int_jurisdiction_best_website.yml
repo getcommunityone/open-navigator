@@ -6,8 +6,9 @@ models:
       The one website served for each jurisdiction (#5738), picked from every address on record
       (int_jurisdiction_websites): an owner override first, then a site that at least two sources name (addresses that
       forward to the same site count as one; a .gov comes first, then a .gov that is the place's own name, unless its last check found nothing there), then
-      the better source. A site whose last check found no such host goes
-      last. GRAIN: one row per jurisdiction_id. Feeds jurisdictions.website_url.
+      the better source. A .gov that is a neighbour's name counts only as an ordinary agreed site. A site whose last
+      check found no such host goes last. An address that now forwards to an unrelated site (a lapsed town address on a
+      gambling site) is never served: a place with nothing else has no row. GRAIN: one row per jurisdiction_id. Feeds jurisdictions.website_url.
     columns:
       - name: jurisdiction_id
         description: "PK (tested unique and not null). Canonical jurisdiction id."
@@ -74,8 +75,37 @@ unit_tests:
           # A state's is its name or its letters.
           - {jurisdiction_id: MA, website_source: gsa, website_url: "https://anofficema.gov"}
           - {jurisdiction_id: MA, website_source: gsa, website_url: "https://ma.gov"}
+          # Two sources list a neighbour's .gov; the city's own name wins.
+          - {jurisdiction_id: ptc, website_source: league, website_url: "https://peachtree-city.gov"}
+          - {jurisdiction_id: ptc, website_source: gsa, website_url: "https://peachtreecornersga.gov"}
+          - {jurisdiction_id: ptc, website_source: wikidata, website_url: "https://peachtreecornersga.gov"}
+          # A consolidated county has only its city's: it still counts.
+          - {jurisdiction_id: duval, website_source: gsa, website_url: "https://jacksonville.gov"}
+          - {jurisdiction_id: duval, website_source: naco, website_url: "https://www.jacksonville.gov"}
+          - {jurisdiction_id: duval, website_source: gsa, website_url: "https://anoffice.gov"}
+          # houstontx.gov is the city's, not the county's.
+          - {jurisdiction_id: houstonco, website_source: gsa, website_url: "https://houstontx.gov"}
+          - {jurisdiction_id: houstonco, website_source: naco, website_url: "http://www.co.houston.tx.us"}
+          - {jurisdiction_id: houstonco, website_source: wikidata, website_url: "http://www.co.houston.tx.us"}
+          # Two sources still list an address a stranger holds now; and one place has nothing else, so it gets no row.
+          - {jurisdiction_id: calico, website_source: league, website_url: "http://calicotown.com"}
+          - {jurisdiction_id: calico, website_source: wikidata, website_url: "http://calicotown.com"}
+          - {jurisdiction_id: calico, website_source: census_cog, website_url: "http://calicotown.org"}
+          - {jurisdiction_id: lapsed, website_source: wikidata, website_url: "http://lapsedtown.com"}
+          # A sign-in page is not a new address, and two places on one shared host are two sites.
+          - {jurisdiction_id: tyro, website_source: league, website_url: "https://sites.google.com/site/cityoftyro"}
+          - {jurisdiction_id: tyro, website_source: wikidata, website_url: "https://sites.google.com/site/other"}
+          - {jurisdiction_id: tyro, website_source: wikipedia, website_url: "https://sites.google.com/site/other/"}
       - input: ref('int_jurisdictions')
         rows:
+          - {jurisdiction_id: ptc, name: Peachtree City, state_code: GA, state: Georgia, jurisdiction_type: municipality}
+          - {jurisdiction_id: corners, name: Peachtree Corners, state_code: GA, state: Georgia, jurisdiction_type: municipality}
+          - {jurisdiction_id: duval, name: Duval County, state_code: FL, state: Florida, jurisdiction_type: county}
+          - {jurisdiction_id: jax, name: Jacksonville, state_code: FL, state: Florida, jurisdiction_type: municipality}
+          - {jurisdiction_id: houstonco, name: Houston County, state_code: TX, state: Texas, jurisdiction_type: county}
+          - {jurisdiction_id: calico, name: Calico, state_code: AR, state: Arkansas, jurisdiction_type: municipality}
+          - {jurisdiction_id: lapsed, name: Lapsed, state_code: AR, state: Arkansas, jurisdiction_type: municipality}
+          - {jurisdiction_id: tyro, name: Tyro, state_code: KS, state: Kansas, jurisdiction_type: municipality}
           - {jurisdiction_id: oldtown, name: Oldtown, state_code: ME, state: Maine, jurisdiction_type: municipality}
           - {jurisdiction_id: refuses, name: Refuses, state_code: CA, state: California, jurisdiction_type: municipality}
           - {jurisdiction_id: MA, name: Massachusetts, state_code: MA, state: Massachusetts, jurisdiction_type: state}
@@ -90,6 +120,9 @@ unit_tests:
           - {url: "https://xeniatownshipoh.gov", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://xeniatownshipoh.gov", error: null}
           - {url: "http://www.norwalkct.org", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://www.norwalkct.gov/", error: null}
           - {url: "https://gone.gov", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: false, status_code: null, final_url: null, error: "ConnectError: [Errno -2] Name or service not known"}
+          - {url: "http://calicotown.com", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://strangershop.com/", error: null}
+          - {url: "http://lapsedtown.com", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://strangershop.com/", error: null}
+          - {url: "https://sites.google.com/site/cityoftyro", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://accounts.google.com/v3/signin", error: null}
           # An older answer than a newer working one doesn't count.
           - {url: "https://nashville.gov", checked_at: "2026-12-01 15:00+00", is_checked: true, is_working: false, status_code: null, final_url: null, error: "ConnectError: [Errno -2] Name or service not known"}
           - {url: "https://nashville.gov", checked_at: "2026-12-30 15:00+00", is_checked: true, is_working: true, status_code: 200, final_url: "https://www.nashville.gov/", error: null}
@@ -107,3 +140,8 @@ unit_tests:
         - {jurisdiction_id: refuses, website_url: "https://refusesca.gov", website_source: gsa, source_count: 1}
         - {jurisdiction_id: MA, website_url: "https://ma.gov", website_source: gsa, source_count: 1}
         - {jurisdiction_id: twice, website_url: "https://twice.org", website_source: wikidata, source_count: 2}
+        - {jurisdiction_id: ptc, website_url: "https://peachtree-city.gov", website_source: league, source_count: 1}
+        - {jurisdiction_id: duval, website_url: "https://jacksonville.gov", website_source: gsa, source_count: 2}
+        - {jurisdiction_id: houstonco, website_url: "http://www.co.houston.tx.us", website_source: naco, source_count: 2}
+        - {jurisdiction_id: calico, website_url: "http://calicotown.org", website_source: census_cog, source_count: 1}
+        - {jurisdiction_id: tyro, website_url: "https://sites.google.com/site/other", website_source: wikidata, source_count: 2}
