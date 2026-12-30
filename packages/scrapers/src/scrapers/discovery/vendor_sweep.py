@@ -153,6 +153,9 @@ class Vendor:
     robots_per_host: bool = False
     # The page must name the government and its state (the address alone doesn't say which place it is).
     page_names_place: bool = False
+    # The vendor's portal page names no government at all (San Antonio's says "Search - PrimeGov Portal"), so the address
+    # is judged instead: the place's name with its state, or a name only one large place has.
+    page_is_silent: bool = False
     # The host came from the government's own website_url record (not a guessed tenant name).
     trust_own_site: bool = False
     # Honour robots.txt Disallow rules. False only where the owner approved sweeping (2026-12-19, #4448);
@@ -466,7 +469,7 @@ PRIMEGOV = Vendor(
     read=primegov_read,
     dns_first=True,
     robots_per_host=True,
-    page_names_place=True,
+    page_names_place=True, page_is_silent=True,
     respect_robots_disallow=False,  # owner, 2026-12-19, #4448
 )
 
@@ -606,6 +609,20 @@ _SCHOOL_NAME = re.compile(
 )
 
 
+def best_known(place: Place, index: dict[tuple[str, bool, str], list[Place]]) -> bool:
+    """Whether a bare name can only mean this place: it has at least 50,000 people and ten times those of every other
+    government of the same kind and name in the country. Seattle and Detroit are; Erie, Pennsylvania (Colorado has one)
+    isn't."""
+    others = [
+        r.population or 0
+        for (_, is_county, base), rivals in index.items()
+        if is_county == place.is_county and base == base_name(place)
+        for r in rivals
+        if r.jurisdiction_id != place.jurisdiction_id
+    ]
+    return (place.population or 0) >= max(50_000, 10 * max(others, default=0))
+
+
 def judge_page(
     place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
 ) -> tuple[str, str]:
@@ -614,17 +631,20 @@ def judge_page(
     # "Gloucester County Public Schools" names the schools, not the county.
     text = _SCHOOL_NAME.sub(" ", text)
     named = names_government(text, gov) or names_government(text, _government(place, _SUFFIX.sub("", core_name(place))))
-    if not named:
+    with_state = guess.host == f"{base_name(place)}{'county' if place.is_county else ''}{place.state_code.lower()}"
+    if not named and not (vendor.page_is_silent and (with_state or best_known(place, index))):
         return "rejected", "the page doesn't name the government"
     host = vendor.host(guess.host)
     if not vendor_host_agrees_with_state(host, gov):
         return "rejected", "the address carries another state"
-    if not (names_state(text, gov) or guess.host.endswith(place.state_code.lower())):
+    if not (names_state(text, gov) or guess.host.endswith(place.state_code.lower()) or best_known(place, index)):
         return "rejected", f"the page doesn't name {place.state_code}"
     rivals = index.get((place.state_code, place.is_county, base_name(place)), [])
     others = {r.jurisdiction_id for r in rivals} - {place.jurisdiction_id}
     if others and not _owner(place, rivals):
         return "ambiguous", f"{len(others)} other government(s) in {place.state_code} share this name"
+    if not named:
+        return "found", "the address is the place's own name, and this vendor's page names nobody"
     return "found", "the page names the government and its state"
 
 
@@ -861,6 +881,18 @@ async def robots_allow(client: httpx.AsyncClient, vendor: Vendor) -> bool:
     return allowed
 
 
+def rejected_ids(path: Path) -> set[str]:
+    """Places whose last answer was a portal we turned down: worth asking again when the rule for judging one changes."""
+    last: dict[str, str] = {}
+    for line in path.read_text().splitlines() if path.exists() else []:
+        try:
+            row = json.loads(line)
+            last[row["jurisdiction_id"]] = row["result"]
+        except (ValueError, KeyError):
+            continue
+    return {jid for jid, result in last.items() if result == "rejected"}
+
+
 async def sweep(
     args: argparse.Namespace, conn: Any, client: httpx.AsyncClient | None = None, resolver: Callable[[str], Any] = resolve,
 ) -> dict[str, Any]:
@@ -875,6 +907,8 @@ async def sweep(
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "checked.jsonl"
     done = set() if args.recheck else checked_ids(log_path)
+    if getattr(args, "recheck_rejected", False):
+        done -= rejected_ids(log_path)
     todo = [p for p in todo if p.jurisdiction_id not in done]
     if args.limit:
         todo = todo[: args.limit]
@@ -962,6 +996,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=0, help="check at most this many places")
     p.add_argument("--gap", type=float, default=DEFAULT_GAP_S, help="seconds between requests to the vendor")
     p.add_argument("--recheck", action="store_true", help="check places already in checked.jsonl again")
+    p.add_argument("--recheck-rejected", action="store_true", help="also check the places whose portal was turned down")
     p.add_argument("--include-other-vendors", action="store_true",
                    help="also check places that already have another meeting vendor, last")
     p.add_argument("--needs-agendas", action="store_true",

@@ -324,9 +324,10 @@ def legistar_page_judge(place: Place, tenant: str, html_body: str, others: list[
 def test_legistar_page_must_name_the_place_and_its_state():
     seattle = Place("s", "Seattle", "WA", "city", population=750000)
     assert legistar_page_judge(seattle, "seattle", SEATTLE_LEGISTAR) == "found"
-    # Bare name with no state in the page must be rejected.
-    no_state = "<html><title>SEATTLE CITY COUNCIL - Welcome!</title><body>City of Seattle</body></html>"
-    assert legistar_page_judge(seattle, "seattle", no_state) == "rejected"
+    # A small place's bare name with no state in the page must be rejected (a large one: see best_known's test).
+    small = Place("f", "Fairview", "TN", "city", population=9000)
+    no_state = "<html><title>FAIRVIEW CITY COUNCIL - Welcome!</title><body>City of Fairview</body></html>"
+    assert legistar_page_judge(small, "fairview", no_state) == "rejected"
     # Wrong state in page or host must be rejected.
     assert legistar_page_judge(Place("s2", "Seattle", "OR", "city"), "seattle", SEATTLE_LEGISTAR) == "rejected"
     assert legistar_page_judge(seattle, "seattle-or", SEATTLE_LEGISTAR) == "rejected"
@@ -683,3 +684,29 @@ def test_a_name_our_resolver_gives_up_on_is_asked_of_a_public_one(body, said):
             return await vs.resolve_over_https("nowhere.primegov.com", client)
 
     assert asyncio.run(go()) is said
+
+
+SEATTLE, ERIE = Place("s", "Seattle", "WA", "city", population=750000), Place("e", "Erie", "PA", "city", population=94000)
+ERIE_CO = Place("ec", "Erie", "CO", "town", population=30000)
+
+
+def test_a_page_without_its_state_is_the_place_only_one_large_place_has_that_name():
+    index = name_index([SEATTLE, ERIE, ERIE_CO])
+    judged = lambda place, tenant, text: vs.judge_page(place, vs.VENDORS["legistar"], Guess(tenant, "exact"), text, index)[0]
+    assert judged(SEATTLE, "seattle", "City of Seattle - Calendar") == "found"
+    assert judged(ERIE, "erie", "City of Erie - Calendar") == "rejected"
+    assert judged(SEATTLE, "seattle", "Calendar") == "rejected"  # Legistar's page does name its government
+
+
+def test_primegovs_page_names_nobody_so_the_address_is_judged():
+    index = name_index([SEATTLE, ERIE, ERIE_CO])
+    judged = lambda place, tenant: vs.judge_page(
+        place, vs.VENDORS["primegov"], Guess(tenant, "exact"), "Search - PrimeGov Portal", index)[0]
+    assert (judged(SEATTLE, "seattle"), judged(ERIE, "eriepa"), judged(ERIE, "erie")) == ("found", "found", "rejected")
+
+
+def test_only_the_portals_turned_down_are_asked_again(tmp_path: Path):
+    path = tmp_path / "checked.jsonl"
+    rows = [("a", "rejected"), ("b", "none"), ("c", "rejected"), ("c", "found")]
+    path.write_text("".join(json.dumps({"jurisdiction_id": j, "result": r}) + "\n" for j, r in rows))
+    assert vs.rejected_ids(path) == {"a"} and vs.rejected_ids(tmp_path / "none") == set()
