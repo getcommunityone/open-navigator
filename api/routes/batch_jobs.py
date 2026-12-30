@@ -1372,7 +1372,7 @@ def _launch_operator_signals(
     }
 
 
-# #5149: about 200 YouTube searches a day can't reach the smallest places, so a page launch leaves them out.
+# #5149: a page launch leaves the smallest places to the nightly run, which searches every place, biggest first.
 DISCOVER_MIN_POPULATION = 10_000
 
 
