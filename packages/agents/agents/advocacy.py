@@ -3,7 +3,7 @@ Advocacy Writer Agent for generating personalized outreach materials.
 """
 import asyncio
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import BaseAgent, AgentRole, AgentMessage, MessageType, AgentStatus
@@ -195,7 +195,7 @@ class AdvocacyWriterAgent(BaseAgent):
                 "social_media": social_media,
                 "policy_brief": policy_brief
             },
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "metadata": {
                 "source_url": opportunity["source_url"],
                 "meeting_date": opportunity["meeting_date"]
