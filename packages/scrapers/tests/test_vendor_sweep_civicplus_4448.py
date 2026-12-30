@@ -132,7 +132,7 @@ def test_a_forward_anywhere_else_is_not_followed() -> None:
             "https://example.gov",
             lambda req, to=to: httpx.Response(302, headers={"location": to}) if req.url.path == "/AgendaCenter" else httpx.Response(404),
         )
-        assert outcome.result == "none" and all("//example.gov/" in u for u in asked), to
+        assert outcome.result == "none" and {httpx.URL(u).host for u in asked} == {"example.gov"}, to
 
 
 def test_a_loop_between_twins_ends() -> None:
