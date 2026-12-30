@@ -8,10 +8,15 @@
 # Patch town pages go first. 16 shards of about 386 sites each stay under the 350-minute job limit; at about 30–50 s
 # a site, all 6,171 sites take about 2–3 days, and each shard's artifact can be loaded as soon as it finishes.
 # A 403, a second 429, or a second run of 3 refused/timed-out connections stops a shard and keeps what it read.
+# Every night (#5673) it reads only NIGHTLY_SITES, the sites matched to a place, over the last 5 days (about 10 minutes).
+# The warehouse machine downloads that artifact and loads it (`hosting.news_nightly`). The full list is still by hand.
 # Docs: web_docs/docs/data-sources/internet-archive-local-news.md.
 name: Internet Archive local news
 
 on:
+  # 23:17 Central in winter, 00:17 in summer: done hours before the 4:00 a.m. Central load (news-nightly.timer).
+  schedule:
+    - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       since_days:
@@ -31,9 +36,15 @@ on:
 permissions:
   contents: read
 
+# The nightly and the by-hand run share one group, so only one of them asks the Wayback Machine at a time. A nightly run
+# that starts during a by-hand full run waits for it.
 concurrency:
-  group: ia-local-news-wayback-${{ github.event_name }}
+  group: ia-local-news-wayback-${{ github.event_name == 'pull_request' && 'pull-request' || 'read' }}
   cancel-in-progress: false
+
+env:
+  # The sites matched to a place (int_ia_local_news_site__place), 12 in December 2026. Add a site here when it is matched.
+  NIGHTLY_SITES: aberdeennews.com,ajc.com,baltimoresun.com,bemidjipioneer.com,caller.com,chillicothegazette.com,dailyamerican.com,roughdraftatlanta.com,seattletimes.com,tuscaloosanews.com,tuscaloosathread.com,wvua23.com
 
 jobs:
   read:
@@ -45,7 +56,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        shard: ${{ (github.event_name == 'pull_request' || inputs.sites != '') && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
+        shard: ${{ (github.event_name != 'workflow_dispatch' || inputs.sites != '') && fromJSON('[0]') || fromJSON('[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,6 +73,11 @@ jobs:
           # A pull request reads only these non-competitor archive.org sites, to check the Wayback Machine answers and how fast.
           PR_SITES: tuscaloosanews.com,ajc.com,roughdraftatlanta.com,seattletimes.com
         run: |
+          # A scheduled run has no inputs: the matched sites, the last 5 days.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SITES="$NIGHTLY_SITES"
+            SINCE_DAYS=5
+          fi
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python -m ingestion.internet_archive.local_news wayback --out out --since-days "$SINCE_DAYS" --sites "$PR_SITES"
           elif [ -n "$SITES" ]; then

@@ -1177,6 +1177,13 @@ These services transcribe, summarize and index local government meetings, the sa
 
 ---
 
+## Local outlets' own news feeds
+
+Each night we read the RSS and Atom feeds that local outlets publish, listed with the day each one's `robots.txt` was
+checked in `dbt_project/seeds/local_news_feeds.csv`. We keep each headline, its link and its date, keep no article
+text, and link readers to the outlet's own page. The stories belong to their publishers. How it works:
+[Local news every night](./local-news-nightly.md) (#5673).
+
 ## Local news networks
 
 **In this section:**
