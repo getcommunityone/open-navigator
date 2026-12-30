@@ -132,10 +132,14 @@ cue as materialized (
         regexp_replace(coalesce(e.value ->> 'text', ''), '\s+', ' ', 'g')  as words
     from chosen as c
     inner join {{ ref('event_documents') }} as d on d.event_document_id = c.event_document_id
-    left join {{ ref('stg_openpublica__transcript') }} as ot
-        on d.segments is null
-       and c.video_id like 'openpublica:%'
-       and ot.meeting_id = split_part(c.video_id, ':', 2)
+    left join lateral (
+        select ot.segments
+        from {{ ref('stg_openpublica__transcript') }} as ot
+        where d.segments is null
+          and c.video_id like 'openpublica:%'
+          and ot.meeting_id = split_part(c.video_id, ':', 2)
+        limit 1
+    ) as ot on true
     cross join lateral jsonb_array_elements(
         case
             when jsonb_typeof(coalesce(d.segments, ot.segments)) = 'array' then coalesce(d.segments, ot.segments)
