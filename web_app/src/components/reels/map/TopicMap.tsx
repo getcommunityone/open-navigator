@@ -76,7 +76,9 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   // The line of marks and its times, where the timeline isn't in view. A short phone has the line at the end of the tab, so
   // the tab keeps its room.
   const jumps = !split && !all && open !== 'timeline' && jump.length > 1
-  const short = useMediaQuery('(max-height: 740px)')
+  const low = useMediaQuery('(max-height: 740px)')
+  // The picture of officials needs the room too, on any phone (#5623).
+  const short = low || open === 'officials'
   const track = jumps && <MeetingTrack moments={jump} currentId={reel.id} onPlay={onPlay} touch lead="Jump to a moment" current="The clip you were on" className={short ? 'mt-6' : undefined} />
 
   let shown: React.ReactNode
@@ -98,7 +100,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   } else if (isPending) shown = <PanelSkeleton className={DARK_LOADING} what="this meeting" minHeight={320} />
   else if (isError) shown = <LoadError className="!text-stone-200" what="this meeting’s clips" onRetry={() => void refetch()} />
   else if (!data) shown = <p className="text-[15px] text-stone-200">There are no clips from this meeting.</p>
-  else if (open === 'officials') shown = <OfficialsTab data={data} town={town} {...row} />
+  else if (open === 'officials') shown = <OfficialsTab key={meetingId} data={data} town={town} {...row} />
   else if (open === 'topics') shown = <TopicsTab key={meetingId} data={data} {...row} />
   else if (open === 'timeline') shown = <TimelineTab data={data} {...row} />
   else shown = <PlacesTab key={meetingId} data={data} town={town} listed={split} {...row} />
@@ -113,7 +115,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
         tabIndex={-1}
         data-testid="topic-map"
         onClick={(e) => e.stopPropagation()}
-        className={`flex h-[100dvh] w-full flex-col bg-[#0f1716] text-white focus:outline-none md:h-[min(860px,calc(100dvh-48px))] md:rounded-2xl md:shadow-2xl ${split ? 'max-w-[1000px]' : 'max-w-[640px]'}`}
+        className={`flex h-[100dvh] w-full flex-col bg-[#0f1716] text-white [color-scheme:dark] [scrollbar-color:#4b5f5b_transparent] focus:outline-none md:h-[min(860px,calc(100dvh-48px))] md:rounded-2xl md:shadow-2xl ${split ? 'max-w-[1000px] xl:max-w-[1240px]' : 'max-w-[640px]'}`}
       >
         <div className="shrink-0 border-b border-[#2c3a38] px-4 pb-3 pt-2">
           <div className="flex items-center gap-2">
@@ -171,7 +173,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
             <NeutralLineNote className="mt-6 text-xs leading-snug text-stone-400" />
           </div>
         </div>
-        {jumps && (
+        {jumps && open !== 'officials' && (
           <div className="shrink-0 border-t border-[#2c3a38] px-4 [@media(max-height:620px)]:hidden pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
             {!short && track}
             <ul aria-label="Jump to a moment" className="m-0 mt-1.5 flex list-none gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin]">
