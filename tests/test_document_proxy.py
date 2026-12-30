@@ -325,3 +325,75 @@ async def test_fetch_public_document_follows_public_redirect(monkeypatch):
     _patch_httpx(monkeypatch, handler)
     status, body, ctype = await documents.fetch_public_document("https://portal.example.gov/a.pdf", headers={})
     assert (status, body, ctype) == (200, b"%PDF-1.4", "application/pdf")
+
+
+GRANICUS = "https://comstock-mi.granicus.com/AgendaViewer.php?view_id=2&clip_id=235"
+BUCKET = "granicus_production_attachments"
+
+
+@pytest.mark.asyncio
+async def test_granicus_file_is_fetched_by_path_so_its_certificate_can_be_checked(monkeypatch):
+    """#5715: a bucket name with underscores fails Python's TLS check as a host name."""
+    async def _fake_pool():
+        return _FakePool(known=True)
+
+    monkeypatch.setattr(documents, "get_db_pool", _fake_pool)
+    _patch_dns(monkeypatch, {"comstock-mi.granicus.com": ["93.184.216.34"], "s3.amazonaws.com": ["52.216.0.1"]})
+
+    def _handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "comstock-mi.granicus.com":
+            return httpx.Response(302, headers={"Location": f"https://{BUCKET}.s3.amazonaws.com/comstock-mi/7f54.pdf"})
+        return httpx.Response(200, content=b"%PDF-1.4", headers={"Content-Type": "application/pdf"})
+
+    requested = _patch_httpx(monkeypatch, _handler)
+    async with _asgi_client(_make_app()) as client:
+        resp = await client.get("/api/document/proxy", params={"url": GRANICUS})
+    assert resp.status_code == 200
+    assert requested[-1] == f"https://s3.amazonaws.com/{BUCKET}/comstock-mi/7f54.pdf"
+    status, body, _ = await documents.fetch_public_document(GRANICUS, headers={})
+    assert (status, body) == (200, b"%PDF-1.4")
+
+
+@pytest.mark.asyncio
+async def test_rewritten_address_is_still_checked(monkeypatch):
+    async def _fake_pool():
+        return _FakePool(known=True)
+
+    monkeypatch.setattr(documents, "get_db_pool", _fake_pool)
+    _patch_dns(monkeypatch, {"comstock-mi.granicus.com": ["93.184.216.34"], "s3.amazonaws.com": ["10.0.0.7"]})
+    requested = _patch_httpx(
+        monkeypatch, lambda _req: httpx.Response(302, headers={"Location": f"https://{BUCKET}.s3.amazonaws.com/a.pdf"})
+    )
+    async with _asgi_client(_make_app()) as client:
+        resp = await client.get("/api/document/proxy", params={"url": GRANICUS})
+    assert resp.status_code == 403
+    assert requested == [GRANICUS]
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://my-bucket.s3.amazonaws.com/a.pdf",  # no underscore: the certificate covers it
+        f"http://{BUCKET}.s3.amazonaws.com/a.pdf",
+        f"https://{BUCKET}.s3.amazonaws.com/a.pdf?X-Amz-Signature=abc",  # the signature names the host
+        f"https://{BUCKET}.s3.amazonaws.com.example.org/a.pdf",
+        "https://a_b.example.org/a.pdf",
+    ],
+)
+def test_other_redirects_are_followed_as_given(location: str):
+    assert documents._redirect_target(GRANICUS, location) == location
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("status", "asked"), [(404, 1), (403, 1), (429, 1), (503, 3)])
+async def test_a_refusal_is_not_asked_again(monkeypatch, status: int, asked: int):
+    async def _fake_pool():
+        return _FakePool(known=True)
+
+    monkeypatch.setattr(documents, "get_db_pool", _fake_pool)
+    _patch_dns(monkeypatch, {"portal.example.gov": ["93.184.216.34"]})
+    requested = _patch_httpx(monkeypatch, lambda _req: httpx.Response(status))
+    async with _asgi_client(_make_app()) as client:
+        resp = await client.get("/api/document/proxy", params={"url": "https://portal.example.gov/agenda.pdf"})
+    assert resp.status_code == 502
+    assert len(requested) == asked

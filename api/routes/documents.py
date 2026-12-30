@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import re
 import socket
 from urllib.parse import urljoin, urlparse
 
@@ -50,6 +51,9 @@ _TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=15.0, pool=10.0)
 # retry. We retry transient failures (timeouts, 5xx) AND empty 200s a few times.
 _RETRY_ATTEMPTS = 3
 _RETRY_BACKOFF_S = 1.0
+
+# An S3 bucket named with an underscore, addressed by host name: see _redirect_target.
+_S3_UNDERSCORE_BUCKET = re.compile(r"([a-z0-9.-]*_[a-z0-9._-]*)\.s3\.amazonaws\.com")
 
 # SSRF allow-list: a URL is proxyable only if it is a document we already serve.
 _URL_KNOWN_SQL = """
@@ -122,6 +126,21 @@ def _resolve_response_type(upstream_content_type: str | None) -> tuple[str, str]
     return "application/octet-stream", "attachment"
 
 
+def _redirect_target(current_url: str, location: str) -> str:
+    """The address a redirect leads to, in a form Python's TLS check can verify (#5715).
+
+    Granicus keeps its agendas and minutes in an S3 bucket with underscores in its name. The certificate's wildcard
+    doesn't cover such a host for Python (it does for browsers), so the same file is asked for by its path on
+    s3.amazonaws.com, whose certificate is checked as usual. A signed address is left alone: its signature names the host.
+    """
+    target = urljoin(current_url, location)
+    parsed = urlparse(target)
+    match = _S3_UNDERSCORE_BUCKET.fullmatch((parsed.hostname or "").lower())
+    if parsed.scheme != "https" or not match or "signature=" in parsed.query.lower():
+        return target
+    return parsed._replace(netloc="s3.amazonaws.com", path=f"/{match.group(1)}{parsed.path}").geturl()
+
+
 async def _stream_bounded_body(resp: httpx.Response) -> bytes:
     """Stream ``resp`` up to ``_MAX_BYTES``, aborting immediately if exceeded."""
     content_length = resp.headers.get("content-length")
@@ -155,7 +174,7 @@ async def fetch_public_document(
                     location = resp.headers.get("location")
                     if not location:
                         return resp.status_code, b"", None
-                    current_url = urljoin(current_url, location)
+                    current_url = _redirect_target(current_url, location)
                     continue
                 if resp.status_code != 200:
                     return resp.status_code, b"", None
@@ -204,7 +223,7 @@ async def proxy_document(
                                 if not location:
                                     last_status = resp.status_code
                                     break
-                                current_url = urljoin(current_url, location)
+                                current_url = _redirect_target(current_url, location)
                                 continue
 
                             last_status = resp.status_code
@@ -240,7 +259,9 @@ async def proxy_document(
                         url, attempt + 1, _RETRY_ATTEMPTS, exc,
                     )
                 else:
-                    if content:
+                    # The source has answered: it doesn't have the file, or won't give it. Asking again only makes the
+                    # reader wait (#5715), and a 403 or 429 means stop.
+                    if content or (last_status is not None and 400 <= last_status < 500):
                         break
 
                 if attempt < _RETRY_ATTEMPTS - 1:
