@@ -22,9 +22,9 @@ export interface HeadlineFields {
   headline_source?: 'ai_headline' | null
 }
 
-export const AI_SUMMARY_LABEL = 'AI summary'
-export const AI_SUMMARY_TOOLTIP =
-  'Written by an AI from part of the meeting transcript; may miss items.'
+export const SUMMARY_LABEL = 'Summary'
+export const SUMMARY_TOOLTIP =
+  'From part of the meeting transcript; may miss items.'
 
 const OUTCOME_LABELS: Record<HeadlineOutcome, string> = {
   approved: 'Approved',
@@ -69,13 +69,13 @@ export function pickHeadline(hasAnalysis: boolean, h: HeadlineFields): HeadlineC
   return { title, summary, decisions: headlineDecisions(h) }
 }
 
-export function AiSummaryLabel() {
+export function SummaryLabel() {
   return (
     <span
-      title={AI_SUMMARY_TOOLTIP}
+      title={SUMMARY_TOOLTIP}
       className="inline-flex cursor-help items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600"
     >
-      {AI_SUMMARY_LABEL}
+      {SUMMARY_LABEL}
     </span>
   )
 }
@@ -96,7 +96,7 @@ export function OutcomeChip({ outcome }: { outcome?: string | null }) {
 export function HeadlineDecisionList({ decisions }: { decisions: HeadlineDecision[] }) {
   if (decisions.length === 0) return null
   return (
-    <ul className="mt-2 space-y-1" aria-label="Decisions (AI summary)">
+    <ul className="mt-2 space-y-1" aria-label="Decisions (summary)">
       {decisions.map((d, i) => (
         <li key={i} className="flex items-start gap-1.5 text-[12.5px] leading-snug text-gray-700">
           <span className="min-w-0">{clean(d.headline)}</span>
@@ -131,7 +131,7 @@ export default function HeadlineSummary({
   return (
     <div data-testid="headline-summary" className="mt-2">
       <div className="mb-1 flex items-center gap-2">
-        <AiSummaryLabel />
+        <SummaryLabel />
       </div>
       {showTitle && <p className="text-sm font-semibold text-gray-900">{pick.title}</p>}
       <p className={`text-[13.5px] leading-snug text-[#56635e] ${clamp ? 'line-clamp-3' : ''}`}>{pick.summary}</p>

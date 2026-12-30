@@ -117,7 +117,7 @@ describe('the decisions that lead the page', () => {
   it('puts what was decided in sight under the picture, with whose words they are', () => {
     const html = draw(<JustDecided meetings={[meeting(1, { decision_statement: 'The board approved a new path.' })]} decided today={TODAY} />)
     expect(html).toContain('Just decided</h2>')
-    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*AI summary.*The board approved a new path\.<\/p>/)
+    expect(html).toMatch(/data-testid="card-sentence"[^>]*>.*>Summary<.*The board approved a new path\.<\/p>/)
     expect(html).toContain('AI wrote these sentences')
     expect(html).toContain('Details has the source.')
     expect(html).toContain(NEUTRAL_LINE)

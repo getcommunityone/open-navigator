@@ -9,7 +9,7 @@ import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
 import { NOT_ANALYZED, isPlatformMeeting, meetingHref } from '../../utils/whatsNewCard'
 import DateBadge from '../DateBadge'
-import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
+import { SUMMARY_LABEL, SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 
 const CHIP: Record<OutcomeTone, string> = {
   approved: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -48,7 +48,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
           if (platform) facts.push(m.record_label || 'Meeting records')
           else if (analyzed) {
             if (m.decision_count > 0) facts.push(`${m.decision_count.toLocaleString('en-US')} ${m.decision_count === 1 ? 'decision' : 'decisions'} recorded`)
-          } else facts.push(light ? AI_SUMMARY_LABEL : NOT_ANALYZED)
+          } else facts.push(light ? SUMMARY_LABEL : NOT_ANALYZED)
           const ownPage = Boolean(href && !/^https?:\/\//.test(href))
           // The government's records: this row's own link for a records-only meeting, or the records listed apart from it.
           const recordsOf = platform ? m : records
@@ -82,7 +82,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
                     )}
                   </p>
                 )}
-                {light && <p className="mt-0.5 line-clamp-2 text-sm text-gray-700" title={AI_SUMMARY_TOOLTIP}>{light.title}</p>}
+                {light && <p className="mt-0.5 line-clamp-2 text-sm text-gray-700" title={SUMMARY_TOOLTIP}>{light.title}</p>}
                 {(facts.length > 0 || recordsHref) && (
                   <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-600">
                     {facts.length > 0 && <span>{facts.join(' · ')}</span>}

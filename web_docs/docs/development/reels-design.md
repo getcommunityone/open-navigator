@@ -100,7 +100,7 @@ From the top of the card:
    own player takes its place at its own shape (16:9), and nothing covers it.
 3. **The words:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
    list, and no tag for the 16 clips without a topic); then place and date, the clip's number ("3 of 2,242"), the headline,
-   which opens the decision, then the body and "AI summary". A value the record lacks is left out.
+   which opens the decision, then the body and "Summary". A value the record lacks is left out.
 4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map). From
    1,024 px there is no Timeline button: the panel beside the card is the timeline.
 5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
@@ -159,7 +159,7 @@ From 1,024 px wide the card is on the left and one panel is on the right
   line.
 - **Only the list scrolls.** The heading and the line stay in view, so a mark doesn't move from under the pointer.
 - **The list** has the same numbers, with each moment's headline, time and topic. The clip on screen is marked in both, and
-  its row has the decision's sentence, marked **AI summary**.
+  its row has the decision's sentence, marked **Summary**.
 - **Pressing a mark or a row** plays that moment right after the clip on screen, so **Prev** goes back to it.
 - **One clip:** "This is the only clip we have from this meeting." Every panel links to the full meeting and the town.
 

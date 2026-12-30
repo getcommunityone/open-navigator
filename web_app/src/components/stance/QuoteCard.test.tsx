@@ -61,7 +61,7 @@ describe('QuoteCard (#1108)', () => {
         analysisUrl="/meetings/12?state=GA"
       />,
     )
-    expect(html).toContain('AI summary')
+    expect(html).toContain('qcard-summary-label')
     // React-escaped: markup in the record is shown as text, never rendered.
     expect(html).toContain('The board &lt;b&gt;discussed&lt;/b&gt; a pause.')
     expect(html).toContain('class="qcard-summary-text"')
@@ -71,7 +71,7 @@ describe('QuoteCard (#1108)', () => {
   })
   it('shows no summary block and no link without them (#1124)', () => {
     const html = renderToStaticMarkup(<QuoteCard place="Testville, GA" quote="a passage" summary="   " analysisUrl={null} />)
-    expect(html).not.toContain('AI summary')
+    expect(html).not.toContain('qcard-summary-label')
     expect(html).not.toContain('qcard-summary')
     expect(html).not.toContain('Open the meeting analysis')
   })
@@ -105,7 +105,7 @@ describe('QuoteCard inline video (#1277, the story maps hover card)', () => {
   })
   it('compact leaves out the AI summary', () => {
     const html = renderToStaticMarkup(<QuoteCard compact place="Testville, AZ" quote="q" summary="A summary." />)
-    expect(html).not.toContain('AI summary')
+    expect(html).not.toContain('qcard-summary-label')
   })
   it('compact is person-first: quote, then who said it, then meeting · place · date; no filler (#1277)', () => {
     const html = renderToStaticMarkup(

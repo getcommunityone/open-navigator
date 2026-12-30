@@ -80,7 +80,7 @@ describe('/reels', () => {
     expect(html).toContain('City Council')
     expect(html).toMatch(/<h2[^>]*><a[^>]*href="\/decisions\/d1"[^>]*>Council approves a test item<\/a><\/h2>/)
     // The headline is ours, and the card says so.
-    expect(html).toContain('City Council · AI summary')
+    expect(html).toContain('City Council · Summary')
     expect(html).toContain('>1 of 2,325<')
   })
   it('shows the outcome, with a tally only when both counts are recorded', () => {
@@ -147,7 +147,7 @@ describe('the full card (#5520)', () => {
   it('leaves out what the record lacks', () => {
     const html = draw({ body_name: null, jurisdiction_name: null, state_code: null })
     expect(html).not.toMatch(/null|undefined/)
-    expect(html).toContain('>AI summary</p>')
+    expect(html).toContain('>Summary</p>')
   })
   it('has the whole phone screen: no search box or town button above it there', () => {
     const css = readFileSync(new URL('../components/PhoneNav.css', import.meta.url), 'utf8')
@@ -167,7 +167,7 @@ describe('Details on a clip (#5520)', () => {
     expect(html).toMatch(/href="\/jurisdiction\/testville_1"[^>]*>More from Testville/)
     expect(html).toContain('City Council · Approved 4–1')
     expect(html).toContain('This clip is 40 seconds, from')
-    expect(html).toContain('AI summary of what the meeting decided.')
+    expect(html).toContain('Summary of what the meeting decided.')
   })
   it('keeps Share and skipping, and says we take no position', () => {
     const html = sheet()

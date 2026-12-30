@@ -3,16 +3,18 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
 import ReactPlayer from 'react-player/youtube'
+import { popupPlace, scrolledAway } from '../lib/recordingPopup'
 import { jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
-import { XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
+import { ArrowsPointingOutIcon, XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { captionWords, mayQuote } from './record/momentWords'
 import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch, itemMoment, type Cue } from '../lib/transcriptMatch'
@@ -23,8 +25,12 @@ import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch,
  * Any <EvidenceLink text="…the claim…" /> dropped next to an assertion resolves
  * that text against the meeting's timestamped transcript cues (the SAME IDF
  * matcher MeetingPlayer uses) and, on click, opens ONE persistent floating
- * player docked bottom-right (full-width bottom sheet on mobile), seeked to that
- * moment, with the matched cue quoted underneath.
+ * player, seeked to that moment, with the matched cue quoted underneath. It opens
+ * large; once the reader scrolls it moves to the bottom-left corner (the bottom
+ * edge on a phone) and keeps playing, so it never covers what they are reading.
+ *
+ * ONE VIDEO: a page that shows its own player (MeetingPlayer) plays there instead.
+ * Watch goes to it, and a claim's pill uses it when it is on screen (#5679).
  *
  * HONESTY: timestamps are DERIVED from the real transcript, never fabricated. If
  * a claim has no confident cue match (or the meeting has no transcript), the
@@ -35,6 +41,14 @@ interface Resolved {
   seconds: number
   label: string
   cueText: string
+}
+
+/** The player drawn in the page itself, which `MeetingPlayer` hands over while it is on the page. */
+export interface PagePlayer {
+  onScreen: () => boolean
+  /** Bring the player into view. */
+  show: () => void
+  play: (seconds: number) => void
 }
 
 interface MeetingVideoCtx {
@@ -49,6 +63,8 @@ interface MeetingVideoCtx {
   videoId: string | null
   /** The recording's timed words, empty while they load or when we hold none. */
   cues: Cue[]
+  /** Hands over the page's own player, or takes it back with null. */
+  setPagePlayer: (player: PagePlayer | null) => void
 }
 
 const Ctx = createContext<MeetingVideoCtx | null>(null)
@@ -95,8 +111,13 @@ export function MeetingVideoProvider({
   children: ReactNode
 }) {
   const playerRef = useRef<ReactPlayer>(null)
+  const pagePlayer = useRef<PagePlayer | null>(null)
+  const setPagePlayer = useCallback((player: PagePlayer | null) => {
+    pagePlayer.current = player
+  }, [])
   const [mounted, setMounted] = useState(false) // player mounted after first open
   const [open, setOpen] = useState(false)
+  const [docked, setDocked] = useState(false) // small, in the corner, once the reader scrolls
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const pendingRef = useRef<number | null>(null) // seek queued until player ready
@@ -158,8 +179,46 @@ export function MeetingVideoProvider({
     [mounted, seek],
   )
 
-  const playClip = useCallback((text: string) => play(matchText(text)), [matchText, play])
-  const playItem = useCallback(() => play(item), [item, play])
+  const close = useCallback(() => {
+    setOpen(false)
+    setPlaying(false)
+    setDocked(false)
+  }, [])
+
+  /** Play in the page's own player, so the same recording is never on screen twice. False when the popup must do it. */
+  const playInPage = useCallback(
+    (moment: Resolved | null, goThere: boolean): boolean => {
+      const player = pagePlayer.current
+      if (!player || !(goThere || player.onScreen())) return false
+      close()
+      if (goThere) player.show()
+      player.play(moment?.seconds ?? 0)
+      return true
+    },
+    [close],
+  )
+
+  const playClip = useCallback(
+    (text: string) => {
+      const moment = matchText(text)
+      if (!playInPage(moment, false)) play(moment)
+    },
+    [matchText, play, playInPage],
+  )
+  const playItem = useCallback(() => {
+    if (!playInPage(item, true)) play(item)
+  }, [item, play, playInPage])
+
+  // Only classes change when it docks: moving or remounting the iframe would restart the video.
+  useEffect(() => {
+    if (!open || docked) return
+    const from = window.scrollY
+    const onScroll = () => {
+      if (scrolledAway(from, window.scrollY)) setDocked(true)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [open, docked])
 
   const onReady = () => {
     setReady(true)
@@ -171,8 +230,8 @@ export function MeetingVideoProvider({
   }
 
   const ctx = useMemo<MeetingVideoCtx>(
-    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem, videoId: videoId || null, cues: cueIndex.cues }),
-    [videoId, matchText, playClip, item, playItem, cueIndex],
+    () => ({ hasVideoId: !!videoId, resolve: matchText, playClip, item, playItem, videoId: videoId || null, cues: cueIndex.cues, setPagePlayer }),
+    [videoId, matchText, playClip, item, playItem, cueIndex, setPagePlayer],
   )
 
   return (
@@ -181,24 +240,36 @@ export function MeetingVideoProvider({
 
       {mounted && videoId && (
         <div
-          className={`fixed left-1/2 top-1/2 z-50 max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto transition-opacity ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          data-testid="recording-popup"
+          data-docked={docked}
+          className={`fixed z-50 max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto transition-opacity ${popupPlace(docked)} ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-900/5">
             <div className="flex items-center justify-between bg-slate-900 px-3 py-2">
-              <span className="flex items-center gap-2 font-mono text-[11px] text-slate-300">
-                <FilmIcon className="h-3.5 w-3.5 text-teal-400" />
-                {caption || 'Meeting recording'}
+              <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-slate-300">
+                <FilmIcon className="h-3.5 w-3.5 shrink-0 text-teal-400" />
+                <span className={docked ? 'line-clamp-1' : ''}>{caption || 'Meeting recording'}</span>
               </span>
-              <button
-                onClick={() => {
-                  setOpen(false)
-                  setPlaying(false)
-                }}
-                aria-label="Close video"
-                className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
-              >
-                <XMarkIcon className="h-4 w-4" />
-              </button>
+              <span className="flex shrink-0 items-center gap-1">
+                {docked && (
+                  <button
+                    type="button"
+                    onClick={() => setDocked(false)}
+                    aria-label="Make the video bigger"
+                    title="Make the video bigger"
+                    className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                  >
+                    <ArrowsPointingOutIcon className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  onClick={close}
+                  aria-label="Close video"
+                  className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                >
+                  <XMarkIcon className="h-4 w-4" />
+                </button>
+              </span>
             </div>
             <div className="relative w-full bg-black" style={{ aspectRatio: '16 / 9' }}>
               <ReactPlayer
@@ -214,7 +285,7 @@ export function MeetingVideoProvider({
                 config={{ playerVars: { modestbranding: 1, rel: 0, start: firstStart } }}
               />
             </div>
-            {active?.cueText && (
+            {active?.cueText && !docked && (
               <div className="px-3 py-3">
                 <div className="font-mono text-[10px] text-teal-600">
                   ▶ {active.label}

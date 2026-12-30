@@ -19,7 +19,7 @@ The order, on every screen size (#5365, #5569):
    Follow.
 2. The decision, or "What was discussed", in one block, then the words spoken when we may quote them, and the source. It is the only place the decision text shows: a takeaway that
    repeats it word for word is left out (`withoutDecisionText`; 42 of 12,840 records on 2026-12-25).
-3. The notes: the agenda and minutes, the AI note, and the "For information and research only" line, always as visible
+3. The notes: the agenda and minutes, the note with "Check the recording" and Details, and the "For information and research only" line, always as visible
    text.
 4. The deferral notice and the item's other meetings, when there are any, then Key Takeaways and the rest.
 
@@ -65,10 +65,10 @@ a video have one in the local database (5,251 of 12,869). The rest say "Watch th
 rules repeats the hand check on new meetings. The small time pills use an older, looser search that has not been checked
 this way (#5377).
 
-## The AI note is one line
+## The note is one line
 
-"Written by an AI. Check the recording." The second sentence opens the recording; with no recording it is plain text.
-"Details" opens the model, the date, the prompt and the record number, and says the summary was made from the meeting
+"Check the recording" opens the recording; with no recording it is plain text. It said "Written by an AI" first until the
+owner took that out on 30 December 2026: Details is enough (#5671). "Details" opens the model, the date, the prompt and the record number, and says the summary was made from the meeting
 transcript and can contain mistakes. "Report a mistake" stays beside it (see [Reader reports](reader-reports.md)).
 
 ## The outcome chip says what it is

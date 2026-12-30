@@ -56,7 +56,7 @@ describe('SpeakerTurnTranscript (#3090 part 2)', () => {
   it('draws who spoke, when, what they said, and a held-back marker, never invented text', () => {
     const html = renderToStaticMarkup(<SpeakerTurnTranscript turns={TURNS} onSeek={() => {}} />)
     expect(html).toContain('data-testid="speaker-turn-transcript"')
-    expect(html).toContain('4 speaker turns · click to jump')
+    expect(html).toContain('4 turns · press one to play it')
     expect(html).toContain('Official · Sam Smith')
     expect(html).toContain('Good morning. I call the meeting to order.')
     expect(html).toContain('Public speaker · Jane D.')

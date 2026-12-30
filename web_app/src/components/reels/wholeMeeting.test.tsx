@@ -103,9 +103,9 @@ describe('The whole meeting', () => {
       expect(all.map((t) => t.includes('aria-current="true"'))).toEqual([false, true, false])
     }
   })
-  it('shows the clip’s sentence, marked AI summary, and none for a clip that has none', () => {
-    expect(words(panel(three[1]!))).toContain('AI summaryThe council decided on b.')
-    expect(panel(three[2]!)).not.toContain('AI summary')
+  it('shows the clip’s sentence, marked Summary, and none for a clip that has none', () => {
+    expect(words(panel(three[1]!))).toContain('SummaryThe council decided on b.')
+    expect(panel(three[2]!)).not.toContain('Summary')
   })
   it('plays the moment of a row that is pressed', () => {
     const play = vi.fn()
@@ -235,8 +235,8 @@ describe('what the player says', () => {
 
 describe('Details', () => {
   const sheet = (clip: Moment, moments = three) => wrap(<ReelDetails reel={reel(clip)} onClose={() => {}} onSkip={() => {}} onMoment={() => {}} />, moments)
-  it('shows the decision’s sentence under “AI summary”, and nothing in its place when it is empty', () => {
-    expect(words(sheet(three[0]!))).toContain('AI summary of what the meeting decided. Check it against the recording.The council decided on a.')
+  it('shows the decision’s sentence under “Summary”, and nothing in its place when it is empty', () => {
+    expect(words(sheet(three[0]!))).toContain('Summary of what the meeting decided. Check it against the recording.The council decided on a.')
     expect(sheet(three[2]!)).not.toContain('reel-summary')
   })
   it('lists the meeting’s other moments, and plays the one pressed', () => {

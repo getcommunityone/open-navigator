@@ -11,7 +11,7 @@ import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
 import { storyPicture } from '../../utils/storyPictures'
 import FollowTargetButton from '../FollowTargetButton'
-import { AiSummaryLabel } from '../HeadlineSummary'
+import { SummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
 import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import SaveDecisionButton from '../SaveDecisionButton'
@@ -150,7 +150,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
       {p.why && <p className="m-0 px-4 pt-2.5 text-sm font-semibold text-teal-800" data-testid="card-why">{p.why}</p>}
       {p.sentence && (
         <p className={`m-0 line-clamp-3 px-4 text-[15px] leading-snug text-stone-800 ${p.why ? 'mt-1' : 'mt-2.5'}`} data-testid="card-sentence">
-          <AiSummaryLabel /> {p.sentence}
+          <SummaryLabel /> {p.sentence}
         </p>
       )}
       {(p.excerpt || p.note) && (

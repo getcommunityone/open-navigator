@@ -74,6 +74,8 @@ the bracket.
 | An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
 | A meeting place in a notice ("The meeting will be held at 2201 University Blvd.", "City Hall Council Chambers, 2201 University Blvd."), with nothing about a home | Kept (release review v1.0.0-rc.1) |
 | An address after a speaker's name (of / from / at / on, or none: "Mike Smith of 45 Elm Street", "Jane Doe at 12 Oak Avenue", "Mike Smith 45 Elm Street"), even when a public place is named in the same sentence | "(address removed)" (release review v1.0.0-rc.1) |
+| The same with no street word, after a person's name and of / from / at ("Jane Doe of 12 Example Hollow"), then every other number on that named street in the same text | "(address removed)" (#5684). A company, a group, a count or a time keeps its number ("Jane Doe of 12 Example LLC", "from 9 AM") |
+| Two capitalised words right before "of" or "from" and a removed address, when the second is no everyday word | Shortened to "First L.", even when we don't know the first name (#5684) |
 | Any private name in a school board's meeting (a resident there may be a student) | `[name]`, a lone first name included |
 | A roster official of that government (`person_government`, `body_membership`), or a state-level official of that state | Kept as said |
 | A name right after an office title ("Councilman Joe Roe", "Superintendent Dana Whitley") | Kept: a public role |

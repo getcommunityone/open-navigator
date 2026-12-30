@@ -7,7 +7,7 @@ import PanelSkeleton from '../loading/PanelSkeleton'
 import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { type MeetingCard } from '../../api/meetings'
 import { NOT_ANALYZED, isPlatformMeeting, meetingHref, meetingToCard, platformSourceNote } from '../../utils/whatsNewCard'
-import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
+import { SUMMARY_LABEL, SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
 import { lensRuleLine } from '../../utils/lensRule'
@@ -140,8 +140,8 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
               )}
               <div style={{ padding: '14px 16px' }}>
                 {!analyzed && (
-                  <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                    {platform ? m.record_label || 'Meeting records' : light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
+                  <span title={light ? SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
+                    {platform ? m.record_label || 'Meeting records' : light ? SUMMARY_LABEL : NOT_ANALYZED}
                   </span>
                 )}
                 <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>

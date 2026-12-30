@@ -113,7 +113,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
     expect(html).toContain('href="/reels?reel=d3"')
     expect(html).toContain('https://i.ytimg.com/vi/vid00000001/hqdefault.jpg')
     // The words on the clip come first in its name (WCAG 2.5.3).
-    expect(html).toContain('aria-label="Testville, AL, Clip: AI summary: Council votes on test item 3, Approved 4–1"')
+    expect(html).toContain('aria-label="Testville, AL, Clip: Summary: Council votes on test item 3, Approved 4–1"')
     expect(html.split('loading="lazy"').length - 1).toBe(4)
   })
 
@@ -121,7 +121,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
     const bare = draw([reel(1, { outcome: null, voteYes: null, voteNo: null, place: '', townName: null })])
     expect(bare).not.toContain('Approved')
     expect(bare).not.toContain('Testville')
-    expect(bare).toContain('aria-label="Clip: AI summary: Council votes on test item 1"')
+    expect(bare).toContain('aria-label="Clip: Summary: Council votes on test item 1"')
   })
 
   it('keeps its room while the clips load, with no number, so the cards under it don’t move', () => {
