@@ -43,7 +43,16 @@ _OTHER_FILE_ENDINGS = (".doc", ".docx", ".rtf", ".odt", ".htm", ".html", ".xls",
 _SQL = """
     SELECT document_type, document_url, document_title, meeting_date, match_basis, is_this_meeting, source
     FROM meeting_official_document
-    WHERE video_id = $1
+    WHERE video_id = (
+        -- a recording we first met through Open Publica is filed under that key, and its page asks with the YouTube id
+        SELECT k.key
+        FROM (SELECT $1::text AS key, 0 AS pick
+              UNION ALL
+              SELECT 'openpublica:' || o.meeting_id, 1 FROM meeting_openpublica AS o WHERE o.video_id = $1) AS k
+        WHERE EXISTS (SELECT 1 FROM meeting_official_document AS d WHERE d.video_id = k.key)
+        ORDER BY k.pick, k.key
+        LIMIT 1
+    )
     ORDER BY is_this_meeting DESC,
              CASE document_type WHEN 'agenda' THEN 0 WHEN 'packet' THEN 1 ELSE 2 END,
              document_title NULLS LAST, document_url

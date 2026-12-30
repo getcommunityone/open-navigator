@@ -22,6 +22,8 @@ describe('DocumentViewer', () => {
       </MemoryRouter>,
     )
     expect(html).toContain('Loading the file…')
+    // Without it the page grows as wide as a zoomed PDF on a phone (the compare page), instead of scrolling inside the box.
+    expect(html).toContain('class="mb-6 min-w-0 ')
     expect(html).toContain(`href="${URL}" target="_blank"`)
     expect(html).toContain(`href="/api/document/proxy?url=${encodeURIComponent(URL)}" download="agenda-december-7-2026.pdf"`)
   })

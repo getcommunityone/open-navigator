@@ -82,6 +82,9 @@ describe('OfficialDocuments', () => {
     expect(html).toContain('Other files from Testville that day')
     expect(html).toContain('We can’t tell which meeting these files belong to.')
     expect(html).toContain('<details class="mt-2" data-testid="same-day-documents">')
+    expect(html).toContain('Read an agenda from that day')
+    expect(html).not.toContain('Read the agenda')
+    expect(html).toContain('All agendas and minutes for Testville')
   })
 
   it('says in one line that it has none, and links to the town’s agendas and minutes', () => {

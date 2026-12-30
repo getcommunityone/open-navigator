@@ -113,6 +113,29 @@ describe('MeetingDetail shows exactly one summary, under the video (#3090, #3114
   })
 })
 
+describe('MeetingDetail shows the meeting’s agenda and minutes (#5714)', () => {
+  // Test fixtures, not records.
+  const FILED = [
+    { document_type: 'agenda', document_url: 'https://example.gov/a.pdf', doc_date: '2026-05-01' },
+    { document_type: 'other', document_url: 'https://example.gov/o.pdf' },
+  ]
+
+  it('asks for the files of its recording, in the top card', () => {
+    const html = render({ ...BASE, summary: SUMMARY })
+    expect(count(html, 'data-testid="official-documents"')).toBe(1)
+    expect(html).toContain('data-testid="official-documents-loading"')
+    expect(html.indexOf('data-testid="official-documents"')).toBeLessThan(html.indexOf('data-testid="player"'))
+    expect(html).not.toContain('Minutes not yet published')
+  })
+
+  it('shows the files filed with a meeting that has no recording, and says so when there are none', () => {
+    const html = render({ ...BASE, video_id: null, summary: SUMMARY, documents: FILED })
+    expect(html).toContain('Read the agenda')
+    expect(count(html, 'data-testid="official-document"')).toBe(1)
+    expect(render({ ...BASE, video_id: null, summary: SUMMARY })).toContain('We don’t have an agenda or minutes for this meeting.')
+  })
+})
+
 describe('MeetingDetail hands its address to the player (#5678)', () => {
   it('so a link to the summary or the transcript opens that tab beside the video', () => {
     expect(render({ ...BASE, summary: SUMMARY }, '#transcript')).toContain('data-link="#transcript"')
@@ -151,8 +174,7 @@ describe('MeetingDetail opens with the record top (#5569)', () => {
       'data-testid="record-save"',
       'data-testid="record-share"',
       'data-testid="record-follow"',
-      'No agenda',
-      'Minutes not yet published',
+      'Agenda and minutes',
       'data-testid="record-source"',
       'data-testid="on-this-page"',
       'Decisions at this meeting',

@@ -26,7 +26,8 @@ const PLAIN_BUTTON = `inline-flex min-h-[44px] items-center rounded-full border 
 
 const ICONS = { agenda: ClipboardList, minutes: FileText, packet: Files }
 
-function FileButton({ button, look }: { button: DocumentButton; look: string }) {
+function FileButton({ button, tied }: { button: DocumentButton; tied: boolean }) {
+  const look = tied ? OWN : OTHER
   const viewer = useDocumentViewer()
   const { doc, label, detail } = button
   const Icon = ICONS[doc.document_type] ?? FileText
@@ -60,7 +61,7 @@ function FileButton({ button, look }: { button: DocumentButton; look: string }) 
       type="button"
       onClick={(e) => {
         opened()
-        viewer.openDocument(documentTarget(doc), e.currentTarget)
+        viewer.openDocument(documentTarget(doc, tied), e.currentTarget)
       }}
       className={`${BUTTON} ${look}`}
       data-testid="official-document"
@@ -70,16 +71,17 @@ function FileButton({ button, look }: { button: DocumentButton; look: string }) 
   )
 }
 
-function FileList({ docs, look }: { docs: OfficialDocument[]; look: string }) {
+/** `tied`: the files are this meeting's own. */
+function FileList({ docs, tied }: { docs: OfficialDocument[]; tied: boolean }) {
   const [all, setAll] = useState(false)
-  const buttons = documentButtons(docs)
+  const buttons = documentButtons(docs, tied)
   const { first, rest } = firstAndRest(buttons)
   return (
     <>
       <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0 sm:flex-row sm:flex-wrap">
         {(all ? buttons : first).map((button) => (
           <li key={`${button.doc.document_type} ${button.doc.document_url}`} className="min-w-0 sm:max-w-sm">
-            <FileButton button={button} look={look} />
+            <FileButton button={button} tied={tied} />
           </li>
         ))}
       </ul>
@@ -129,7 +131,7 @@ export function OfficialDocumentsView({
           </button>
         </div>
       )}
-      {data && own.length > 0 && <FileList docs={own} look={OWN} />}
+      {data && own.length > 0 && <FileList docs={own} tied />}
       {data && own.length === 0 && (
         <p className="m-0 mt-1 text-base text-stone-600">
           {sameDay.length > 0
@@ -137,7 +139,7 @@ export function OfficialDocumentsView({
             : 'We don’t have an agenda or minutes for this meeting.'}
         </p>
       )}
-      {data && own.length === 0 && sameDay.length === 0 && townId && (
+      {data && own.length === 0 && townId && (
         <Link to={`${townPath(townId, 'meetings')}#documents`} className={`inline-flex min-h-[44px] items-center font-semibold text-[#0f766e] underline underline-offset-2 ${FOCUS}`}>
           All agendas and minutes for {townName || 'this town'}
         </Link>
@@ -148,7 +150,7 @@ export function OfficialDocumentsView({
             Other files from {townName || 'this town'} that day
           </summary>
           <p className="m-0 text-sm text-stone-700">We can’t tell which meeting these files belong to.</p>
-          <FileList docs={sameDay} look={OTHER} />
+          <FileList docs={sameDay} tied={false} />
         </details>
       )}
     </section>

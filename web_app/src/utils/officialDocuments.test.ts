@@ -72,4 +72,15 @@ describe('button words', () => {
     })
     expect(documentTarget(doc({ document_type: 'packet', meeting_date: null })).caption).toBeUndefined()
   })
+
+  it('never calls a file of another meeting that day "the" agenda, on its button or once it is open', () => {
+    const others = [doc(), doc({ document_type: 'minutes' }), doc({ document_type: 'packet' })]
+    expect(documentButtons(others, false).map((b) => b.label)).toEqual([
+      'Read an agenda from that day',
+      'Read minutes from that day',
+      'Read an agenda packet from that day',
+    ])
+    expect(documentButtons([doc(), doc()], false)[0].label).toBe('Read an agenda from that day, file 1 of 2')
+    expect(documentTarget(doc(), false).caption).toBe('Not tied to this meeting · December 7, 2026')
+  })
 })

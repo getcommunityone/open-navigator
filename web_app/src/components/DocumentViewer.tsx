@@ -305,7 +305,7 @@ export default function DocumentViewer({
 
   return (
     <div
-      className={fill ? 'flex h-full min-h-0 flex-col p-3 sm:p-5' : 'mb-6 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5'}
+      className={fill ? 'flex h-full min-h-0 flex-col p-3 sm:p-5' : 'mb-6 min-w-0 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5'}
       data-testid="document-viewer"
     >
       {backHref && (

@@ -13,7 +13,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import LazyRouteBoundary from './LazyRouteBoundary'
 
-// The PDF code is large: it loads when a reader opens a file, not with the page.
+// The PDF code is large: a page that only offers files loads it when a reader opens one.
 const DocumentViewer = lazy(() => import('./DocumentViewer'))
 
 /**

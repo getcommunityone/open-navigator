@@ -78,6 +78,12 @@ def test_own_files_and_the_days_other_files_are_apart(monkeypatch):
     assert body["documents"][0]["meeting_date"] == "2026-12-07"
 
 
+def test_a_recording_filed_under_open_publicas_key_is_found_by_its_youtube_id():
+    sql = meeting_official_documents._SQL
+    assert "FROM meeting_openpublica AS o WHERE o.video_id = $1" in sql and "'openpublica:' || o.meeting_id" in sql
+    assert "ORDER BY k.pick, k.key" in sql  # the files under its own key come first
+
+
 def test_an_unknown_recording_has_empty_lists(monkeypatch):
     r = _client(monkeypatch, _Conn()).get("/api/meeting-documents", params={"video_id": "nothing0000"})
     assert r.status_code == 200 and r.json() == {"video_id": "nothing0000", "documents": [], "same_day": []}
