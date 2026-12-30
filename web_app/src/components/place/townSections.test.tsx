@@ -13,15 +13,20 @@ import { MEMBERS_BASIS, memberCards, type BodyMember, type GoverningBody, type J
 import TownFrontPage, { safetyHeadlines } from '../../pages/town/TownFrontPage'
 import MemberCards from '../bodies/MemberCards'
 import PhoneFold from '../PhoneFold'
-import { DecisionTopicsView, topicChips, topicsBasis } from './DecisionTopics'
-import { latestResults, LatestResultsView } from './LatestResults'
+import DecisionTopics, { DecisionTopicsView, topicChips, topicsBasis } from './DecisionTopics'
+import LatestResults, { latestResults, LatestResultsView } from './LatestResults'
 import TownLinks from './TownLinks'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { localIsoDate } from '../../utils/townFront'
-import { largestShares, taxesTitle, WhereTaxesGoView } from './WhereTaxesGo'
+import WhereTaxesGo, { largestShares, taxesTitle, WhereTaxesGoView } from './WhereTaxesGo'
 import { WhoDecidesView } from './WhoDecides'
 
 const auth = { isAuthenticated: false }
+const get = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/api', async (real) => {
+  const actual = await real<typeof import('../../lib/api')>()
+  return { ...actual, default: Object.assign(Object.create(actual.default), { get }) }
+})
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ ...auth, isLoading: false, login: () => undefined }) }))
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: () => {} }) }))
 
@@ -321,11 +326,54 @@ describe('the front page as a whole', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
+  it('has the same parts, in the same order, on a county’s page', () => {
+    const html = page({ ...place, jurisdiction_type: 'county', name: 'Test County' }, everything)
+    const order = ['who-decides', 'decision-topics', 'town-taxes', 'latest-results', 'town-teasers'].map((t) => at(html, t))
+    expect(order.every((i) => i > 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(html).toContain('What Test County decided, by topic')
+  })
+
   it('keeps the rest of the page for a town with no officials and no decisions', () => {
     const html = page(place, [[bodiesQuery(id).queryKey, bodies([])], [['town', 'decision-topics', id], { ...topics, total: 0, topics: [] }]])
     expect(at(html, 'who-decides')).toBe(-1)
     expect(at(html, 'decision-topics')).toBe(-1)
     for (const t of ['town-taxes', 'town-teasers']) expect(at(html, t)).toBeGreaterThan(0)
+  })
+})
+
+describe('what the page asks for', () => {
+  /** Draw a section, then run the request it made: static drawing never does. */
+  const asked = async (node: React.ReactNode, key: readonly unknown[], seed: [readonly unknown[], unknown][] = []) => {
+    const client = new QueryClient()
+    for (const [k, value] of seed) client.setQueryData(k, value)
+    renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/?topic=a']}>{node}</MemoryRouter></QueryClientProvider>)
+    const query = client.getQueryCache().find({ queryKey: key })!
+    const run = (query.options as { queryFn: (context: unknown) => Promise<unknown> }).queryFn
+    get.mockReset()
+    get.mockImplementation((url: string) => Promise.resolve({ data: url === '/meetings' ? { items: [{ meeting_id: 7, date: '2026-12-15' }, { meeting_id: null, date: '2026-12-16' }] } : { decisions: [{ headline: 'Test paving', outcome: 'Approved' }] } }))
+    return { answer: await run({ pageParam: 0 }), calls: get.mock.calls.map(([url, config]) => [url, (config as { params?: Record<string, unknown> } | undefined)?.params]) }
+  }
+  const id = place.jurisdiction_id
+
+  it('lists every decision of the pressed topic by the government’s exact id, newest first', async () => {
+    // Without `sort: recent` the list holds only the disputed ones, and the count on the button is wrong.
+    const { calls } = await asked(<DecisionTopics place={place} />, ['town', 'decisions-on', id, 'a'], [[['town', 'decision-topics', id], topics]])
+    expect(calls).toHaveLength(1)
+    expect(calls[0]![0]).toBe('/decisions')
+    expect(calls[0]![1]).toMatchObject({ jurisdiction_id: id, topic: 'a', sort: 'recent', limit: 3, offset: 0 })
+  })
+
+  it('asks for the spending of that government alone', async () => {
+    const { calls } = await asked(<WhereTaxesGo place={place} />, ['local-finance', 'place', id])
+    expect(calls).toEqual([['/local-finance', expect.objectContaining({ state: 'AL', jurisdiction_id: id })]])
+  })
+
+  it('reads the newest six listed meetings, and skips one we haven’t read', async () => {
+    const { calls, answer } = await asked(<LatestResults jurisdictionId={id} placeName="Testville" />, ['town', 'latest-results', id])
+    expect(calls[0]).toEqual(['/meetings', expect.objectContaining({ jurisdiction_id: id, sort: 'recent', limit: 6 })])
+    expect(calls.slice(1).map(([url]) => url)).toEqual(['/meeting/7'])
+    expect(answer).toMatchObject({ meetings: 1, days: ['2026-12-15'], by: { approved: 1 } })
   })
 })
 
