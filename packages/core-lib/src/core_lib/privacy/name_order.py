@@ -27,10 +27,16 @@ from pathlib import Path
 DATA_FILE = Path(__file__).with_name("_name_order_data.py")
 
 # Words that follow or lead a name and are never a first or a last name in a record's speaker id.
-NOT_NAMES = frozenset("jr sr ii iii iv junior senior mr mrs ms miss dr rev reverend sir unknown none null".split())
+NOT_NAMES = frozenset(
+    {
+        *("jr", "sr", "ii", "iii", "iv", "junior", "senior", "mr", "mrs", "ms", "miss", "dr", "rev", "reverend", "sir"),
+        *("coach", "father", "pastor", "unknown", "none", "null"),
+    }
+)
 
-# How far apart the two words must be. The usual order is first name first, so one step that way is enough, and turning a
-# name round takes three.
+# How far apart the two words must be. The usual order is first name first, so one step that way is enough. Turning a name
+# round takes three, and a second word known as a first name: "Chandler" is mostly a last name, but "Chandler Hail" is no
+# reason to show "Hail C.".
 AS_WRITTEN = 1
 TURNED_ROUND = 3
 
@@ -76,9 +82,9 @@ def first_and_last(tokens: Sequence[str]) -> tuple[str, str] | None:
     if len(words) == 2:
         if start - end >= AS_WRITTEN:
             return words[0], words[1]
-        return (words[1], words[0]) if end - start >= TURNED_ROUND else None
+        return (words[1], words[0]) if end > 0 and end - start >= TURNED_ROUND else None
     # Three or more: "first middle last", or "last first middle".
-    second_is_first = second - start >= TURNED_ROUND
+    second_is_first = second > 0 and second - start >= TURNED_ROUND
     if start - end >= AS_WRITTEN and not second_is_first:
         return words[0], words[-1]
     return (words[1], words[0]) if second_is_first and end >= start else None

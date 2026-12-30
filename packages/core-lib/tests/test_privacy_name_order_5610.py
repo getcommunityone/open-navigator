@@ -20,6 +20,12 @@ def test_no_answer_when_the_words_do_not_say():
     assert first_and_last([]) is None
 
 
+def test_a_name_is_turned_round_only_for_a_word_known_as_a_first_name():
+    assert leanings()["whitfield"] < 0 and "vbnmq" not in leanings()
+    assert first_and_last(["whitfield", "vbnmq"]) is None  # "Vbnmq W." could be a last name
+    assert first_and_last(["whitfield", "vbnmq", "karen"]) is None
+
+
 def test_words_that_are_not_names_are_never_read_as_one():
     assert first_and_last(["karen", "reverend"]) is None
     assert first_and_last(["karen", "whitfield", "sr"]) == ("karen", "whitfield")

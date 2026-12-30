@@ -682,7 +682,7 @@ pamela:6 pan:-2 pannell:-3 panter:-2 paola:3 pape:-2 pappas:-4 paquette:-3 parad
 parden:-2 pardue:-3 pare:-2 paredes:-2 paredez:-2 parent:-3 parham:-5 paris:-1 parish:-3 parisi:-3 park:-2 parker:-3
 parkinson:-3 parks:-3 parmer:-3 parnell:-1 parr:-4 parra:-3 parris:-3 parrish:-4 parrott:-4 parry:-3 parson:-3
 parsons:-5 partain:-3 parten:-3 partin:-3 partlow:-3 partnership:3 parton:-3 partrich:-4 partridge:-4 paschal:-3
-paschall:-3 pascual:-2 pasquale:1 pass:-3 passmore:-3 paster:-3 pasteur:-2 pastor:-1 pat:5 patch:-2 patchett:-2
+paschall:-3 pascual:-2 pasquale:1 pass:-3 passmore:-3 paster:-3 pasteur:-2 pat:5 patch:-2 patchett:-2
 pate:-5 patel:-5 patenaude:-3 patino:-3 patrice:3 patricia:6 patrick:2 patsy:5 patt:1 patten:-3 patterson:-4 patti:3
 pattie:2 pattillo:-3 patton:-5 patty:1 paul:3 paula:4 paulette:2 pauley:-2 pauline:4 paulino:-1 paulk:-3 paulsen:-2
 paulson:-4 pavino:-2 pavlik:-2 pawlowski:-3 paxton:-1 pay:-3 payne:-6 payson:-2 payton:-1 paz:-3 peabody:-2 peace:-3
