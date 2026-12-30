@@ -38,6 +38,10 @@ export function weeklyTile(town: HomeTown | null, placeId: string | undefined, h
   return weeklySample(sample)
 }
 
+/** The Reels tile's picture for a reader with no town (#5764): the Bartow, Florida city commission, from its own recording.
+ *  Picked by eye: the newest clip's picture can carry a broadcaster's "LIVE" badge, or cut off a speaker's head. */
+const COMMISSION_STILL = 'https://i.ytimg.com/vi/H42Oi6OEAEQ/maxresdefault.jpg'
+
 const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
 
 function Tile({ to, icon, name, words, picture, testId }: { to: string; icon: ReactNode; name: string; words?: string; picture: ReactNode; testId: string }) {
@@ -61,7 +65,7 @@ function Tile({ to, icon, name, words, picture, testId }: { to: string; icon: Re
 }
 
 /** The drawing. Pure, so it is tested without a request. A tile whose page has nothing to show is left out. */
-export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings', clipsTo = '/reels', weekly, photo, saved = null }: {
+export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings', clipsTo = '/reels', weekly, photo, saved = null, short = false }: {
   /** The strip's first clip's recording, for the Reels tile's picture. */
   clipVideoId: string | null
   /** How many clips the strip's list holds: null while it loads, or when that isn't known. */
@@ -74,10 +78,12 @@ export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings
   photo: PlacePhoto | null | undefined
   /** The reader's saved place: Maps opens on its state (#5597), as the header's does. */
   saved?: { state?: string | null } | null
+  /** Home with no town: a fixed picture of a commission at its table, not the newest clip's. */
+  short?: boolean
 }) {
   const drawn = !photo && weekly
   return (
-    <section className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4" aria-label="Reels, Maps and the weekly email" data-testid="home-tiles">
+    <section className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4" aria-label={weekly ? 'Reels, Maps and the weekly email' : 'Reels and Maps'} data-testid="home-tiles">
       <ul className="grid list-none grid-flow-col gap-2 p-0 [grid-auto-columns:minmax(0,1fr)] min-[900px]:gap-4">
         {clips !== 0 && (
           <Tile
@@ -86,7 +92,9 @@ export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings
             icon={<Clapperboard size={22} />}
             name="Reels"
             words={clips ? `${clips.toLocaleString('en-US')} ${clips === 1 ? 'clip' : 'clips'} from ${clipsFrom}` : undefined}
-            picture={clipVideoId && <img src={still(clipVideoId)} alt="" loading="lazy" decoding="async" />}
+            picture={short
+              ? <img src={COMMISSION_STILL} className="object-[50%_30%]" alt="" loading="lazy" decoding="async" />
+              : clipVideoId && <img src={still(clipVideoId)} alt="" loading="lazy" decoding="async" />}
           />
         )}
         {/* The outline of the states, in one colour: it shows no figure, so it has no key. */}
@@ -107,7 +115,8 @@ export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings
   )
 }
 
-export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | null; placeId: string | undefined; photo: PlacePhoto | null | undefined }) {
+/** `short`: Home with no town, whose picture card already has the weekly email's button and sample, so it has no email tile. */
+export default function HomeTiles({ town, placeId, photo, short = false }: { town: HomeTown | null; placeId: string | undefined; photo: PlacePhoto | null | undefined; short?: boolean }) {
   // The feed's Reels strip reads the same hook, so the two counts can't differ.
   const clips = useReelStrip()
   // The key is the town page's, so it is one request.
@@ -123,7 +132,7 @@ export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | n
   const sample = useQuery({
     queryKey: ['editions', 'sample'],
     queryFn: fetchEditionSample,
-    enabled: !hasEdition && !(placeId && editions.isPending),
+    enabled: !short && !hasEdition && !(placeId && editions.isPending),
     staleTime: 60 * 60_000,
     retry: 1,
   })
@@ -133,7 +142,8 @@ export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | n
       clips={clips.pending ? null : clips.total}
       clipsFrom={clips.from}
       clipsTo={clips.allTo}
-      weekly={weeklyTile(town, placeId, hasEdition, sample.data)}
+      weekly={short ? null : weeklyTile(town, placeId, hasEdition, sample.data)}
+      short={short}
       photo={placeId ? photo : null}
       saved={useSavedLocation()}
     />

@@ -15,14 +15,15 @@ const inOrder = (text: string, marks: string[]) => {
 const short = page.slice(page.indexOf("{shape === 'short' ? ("), page.indexOf("{shape === 'wait' ||"))
 
 describe('Home with no town known', () => {
-  it('is the picture card, what people are talking about, and a row of quiet links', () => {
-    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
-    // The whole country's decisions have no other link this reader sees, so they are in the row beside Reels and Maps.
-    inOrder(short, ['<Link to="/reels"', '<Link to={mapsEntryHref(null)}', '<Link to={NATIONAL_HREF}'])
+  it('is the picture card, what people are talking about, the Reels and Maps tiles, and a link to the whole country', () => {
+    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', '<HomeTiles town={null}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
+    // The whole country's decisions have no other link this reader sees, so they keep one under the tiles.
+    expect(short).toContain('<Link to={NATIONAL_HREF}')
   })
 
-  it('has no feed, no quotes and no picture tiles, and asks for no email address', () => {
-    for (const part of ['<HomeFeed', '<HomeQuotes', '<HomeTiles', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+  it('has no feed and no quotes, and asks for the weekly email once, in the picture card', () => {
+    for (const part of ['<HomeFeed', '<HomeQuotes', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+    expect(short).toContain('photo={null} short />')
   })
 
   it('sends an old link to its quotes to the page that has them all', () => {
@@ -34,7 +35,7 @@ describe('Home with a town, or National', () => {
   it('has the feed first, then the quotes and the tiles', () => {
     const rest = page.slice(page.indexOf("{shape === 'wait' ||"))
     inOrder(rest, ['<HomeFeed\n', '<HomeQuotes state={homeState(', '<HomeTiles '])
-    for (const part of ['<HomeQuotes ', '<HomeTiles ']) expect(page.split(part).length - 1, part).toBe(1)
+    for (const part of ['<HomeQuotes ', '<HomeTiles ']) expect(rest.split(part).length - 1, part).toBe(1)
   })
 
   it('takes a reader who asked for the weekly email first to their town’s box, and only once they have a town', () => {

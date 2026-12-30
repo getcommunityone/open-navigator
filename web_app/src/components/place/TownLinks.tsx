@@ -11,9 +11,9 @@ export default function TownLinks({ place }: { place: Pick<PlaceIdentity, 'state
   const { isAuthenticated } = useAuth()
   return (
     <>
-      <Link to={townMapHref(place)} className={LINK} data-testid="town-map-link">Map</Link>
-      <Link to="/your-town?find=1" className={LINK} data-testid="find-another-town">Find another town</Link>
-      {isAuthenticated && <Link to="/alerts" className={LINK} data-testid="manage-follows">Manage towns and topics</Link>}
+      <Link to={townMapHref(place)} className={`${LINK} max-sm:-order-1`} data-testid="town-map-link">Map</Link>
+      <Link to="/your-town?find=1" className={`${LINK} max-sm:order-1`} data-testid="find-another-town">Find another town</Link>
+      {isAuthenticated && <Link to="/alerts" className={`${LINK} max-sm:order-1`} data-testid="manage-follows">Manage towns and topics</Link>}
     </>
   )
 }

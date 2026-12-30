@@ -9,11 +9,23 @@ import { fmt } from '../../utils/stanceGame'
 import type { LiveStory } from '../../utils/storyNav'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { COMMENT_YEAR, DATA_CENTERS, SAY_PATH, sayHref } from '../say/sayWords'
+import StoryPicture, { PictureNote } from '../StoryPicture'
+import { topicPicture } from '../../utils/storyPictures'
 import { commentMetricsQuery } from './HomeQuotes'
 
 /** The topics the card may list, in this order (#5566). One shows only while we have a page and real meetings for it. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const TALKING_TOPICS = ['data-centers', 'license-plate-readers', 'short-term-rentals', 'guns', 'pickleball', 'water-fluoridation'] as const
+
+/** The question on each topic's card, as ChatGPT's prototype asks it (V21). Neutral: it never says what a town should do. */
+const TOPIC_QUESTIONS: Record<(typeof TALKING_TOPICS)[number], string> = {
+  'data-centers': 'How do towns decide on data centers?',
+  'license-plate-readers': 'How are license plate cameras approved?',
+  'short-term-rentals': 'How do towns regulate short-term rentals?',
+  guns: 'What do councils decide about firearms?',
+  pickleball: 'Where do towns put pickleball courts?',
+  'water-fluoridation': 'How do towns decide on fluoride in water?',
+}
 
 /** Those of the short list that are live, under the name their own page has. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -28,9 +40,9 @@ export function talkingLine(m: Pick<DataCenterCommentMetrics, 'comments' | 'gove
   return `${speakers} on data centers, at ${where} in ${state ? `${STATE_CODE_TO_NAME[state] ?? state}, ` : ''}${COMMENT_YEAR}`
 }
 
-const row = 'flex h-full min-h-[48px] items-center justify-between gap-2 px-4 py-2 leading-tight text-[15px] font-semibold text-stone-900 no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700'
+const card = 'group flex h-full min-h-[84px] items-center gap-3 rounded-2xl border border-stone-200 bg-white p-2.5 text-stone-900 no-underline hover:border-teal-700 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
 
-/** `topics`: the list under the banner, on the short Home. Without it the banner is one row in the feed. `waiting`: the topic
+/** `topics`: the picture cards under the banner, on the short Home. Without it the banner is one row in the feed. `waiting`: the topic
  *  list is still being read, so its room is held instead of showing part of it. `state`: the page is about one state or all of
  *  them (/meetings, #5596), so the count and the page it opens are that state's. `inFeed`: a row between two decisions (#5633),
  *  where a state with no speaker on record gives way to the whole country. */
@@ -52,22 +64,34 @@ export default function HomeTalking({ topics, waiting = false, state: asked = nu
     </>
   )
   const banner = 'flex min-h-[72px] items-center gap-3 border-l-4 border-l-[#0f766e] px-4 py-3 text-inherit no-underline hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700'
+  const cards = topics && !waiting && topics.length > 0
   return (
-    <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white" data-testid="home-talking">
-      <Link to={state ? sayHref(DATA_CENTERS, state) : SAY_PATH} className={banner}>{inside}</Link>
-      {topics && waiting && <div className="min-h-[105px] border-t border-stone-200 min-[640px]:min-h-[49px]" aria-hidden="true" data-testid="home-talking-waiting" />}
-      {topics && !waiting && topics.length > 0 && (
-        // Each cell draws its own line, so a last row that isn't full has no grey block.
-        <ul className="grid list-none grid-cols-2 gap-px border-t border-stone-200 p-0 min-[640px]:grid-cols-3" aria-label="Topics" data-testid="home-talking-topics">
-          {topics.map((t) => (
-            <li key={t.id} className="shadow-[0_0_0_1px_#e7e5e4] last:odd:col-span-2 min-[640px]:last:odd:col-span-1">
-              <Link to={`/stories/${encodeURIComponent(t.id)}`} className={row}>
-                {t.title}
-                <ChevronRight size={16} className="flex-none text-[#0f766e]" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <section data-testid="home-talking">
+      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <Link to={state ? sayHref(DATA_CENTERS, state) : SAY_PATH} className={banner}>{inside}</Link>
+      </div>
+      {/* The cards' room is held, so the tiles under them don't move. */}
+      {topics && waiting && <div className="mt-2 min-h-[268px] min-[900px]:mt-3 min-[900px]:min-h-[94px]" aria-hidden="true" data-testid="home-talking-waiting" />}
+      {cards && (
+        <>
+          <ul className="mt-2 grid list-none gap-2 p-0 min-[900px]:mt-3 min-[900px]:grid-cols-3 min-[900px]:gap-3" aria-label="Topics" data-testid="home-talking-topics">
+            {topics.map((t) => (
+              <li key={t.id} className="min-w-0">
+                <Link to={`/stories/${encodeURIComponent(t.id)}`} className={card}>
+                  <StoryPicture name={topicPicture({ query_id: t.id, name: t.title })} className="!aspect-square h-16 w-16 flex-none rounded-xl min-[900px]:h-[72px] min-[900px]:w-[72px]" sizes="128px" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold leading-tight text-[#0f766e]">{t.title}</span>
+                    {t.id in TOPIC_QUESTIONS && (
+                      <span className="mt-1 block font-display text-[17px] font-bold leading-snug">{TOPIC_QUESTIONS[t.id as keyof typeof TOPIC_QUESTIONS]}</span>
+                    )}
+                  </span>
+                  <ChevronRight size={18} className="flex-none text-[#0f766e]" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <PictureNote className="mt-1.5" />
+        </>
       )}
     </section>
   )
