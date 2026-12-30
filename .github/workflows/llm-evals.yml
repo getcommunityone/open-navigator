@@ -59,8 +59,8 @@ jobs:
       - name: Install lightweight eval dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest loguru httpx pyyaml
-          pip install --no-deps -e packages/core -e packages/core-lib -e packages/llm
+          pip install pytest loguru httpx pyyaml pydantic
+          pip install --no-deps -e packages/core -e packages/core-lib -e packages/agents -e packages/llm
 
       - name: Run unified LLM eval suite and publish scorecard
         run: |
