@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -49,6 +50,17 @@ _SHORT_STAGE_LABELS: dict[str, str] = {
     "transcripts_diarized": "Speakers",
     "analyses_light": "Analysis",
 }
+# The least each stage should produce in 24 hours, about half or less of an ordinary day in December 2026: 2,250 places
+# searched, 700 to 1,800 videos, 1,000 to 2,150 transcripts and 150 speaker-labelled meetings (#5666). Fixed numbers, not
+# an average of the last days: after a week of failure the average is low too.
+MIN_24H: dict[str, tuple[str, str, int]] = {
+    "discover": ("places searched", "pace_search_24h", 1500),
+    "videos": ("new videos", "added_24h", 100),
+    "transcripts": ("new transcripts", "added_24h", 500),
+    "transcripts_diarized": ("meetings with speakers labelled", "added_24h", 50),
+}
+_URGENT_STAMP = "ntfy_brief/too_low_urgent_on.txt"
+URGENT_FROM_HOUR = 7  # Central; the brief can run every hour, and nobody should be woken for this
 _DEFAULT_UNITS: tuple[str, ...] = (
     "discover-watch.service",
     "openpublica-nightly.service",
@@ -219,6 +231,39 @@ def _pipeline_line(
     if not parts:
         return ""
     return "Pipeline: " + " · ".join(parts) + "."
+
+
+def too_low(pipeline: dict | None) -> list[str]:
+    """Stages that produced less than ``MIN_24H`` in the last day: a job can end with "success" and still do nothing.
+
+    A stage the API gave no number for is left out, and so is Discover once no place is left to search.
+    """
+    stages = (pipeline or {}).get("stages") or {}
+    low: list[str] = []
+    for key, (words, field, least) in MIN_24H.items():
+        row = stages.get(key) or {}
+        made = row.get(field)
+        if made is None or (key == "discover" and not row.get("not_searched")):
+            continue
+        if int(made) < least:
+            low.append(f"{int(made):,} {words} in 24 hours, expected {least:,} or more")
+    return low
+
+
+def urgent_is_due(cache_root: Path, now: datetime) -> bool:
+    """True once a day, from ``URGENT_FROM_HOUR`` Central: the first brief that finds a stage too low is loud."""
+    here = now.astimezone(ZoneInfo("America/Chicago"))
+    try:
+        last = (cache_root / _URGENT_STAMP).read_text(encoding="utf-8").strip()
+    except OSError:
+        last = ""
+    return here.hour >= URGENT_FROM_HOUR and last != here.date().isoformat()
+
+
+def note_urgent_sent(cache_root: Path, now: datetime) -> None:
+    path = cache_root / _URGENT_STAMP
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(now.astimezone(ZoneInfo("America/Chicago")).date().isoformat(), encoding="utf-8")
 
 
 def _pipeline_meaning(pipeline: dict) -> str:
@@ -486,12 +531,18 @@ def build_message(
         meaning = "No small-batch city loads ran in the last 24 hours."
 
     detail_parts: list[str] = []
+    need = "nothing"
+    low = too_low(pipeline)
+    if low:
+        detail_parts.append(meaning)
+        meaning = "Too low: " + "; ".join(low) + "."
+        need = "ask Claude why, and to fix it"
     if pipeline_line:
         detail_parts.append(pipeline_line)
     if batch_rows or not pipeline_line:
         detail_parts.append(city_line)
     detail_parts.extend([topic_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
-    return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need="nothing")
+    return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need=need)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -563,7 +614,12 @@ def main(argv: list[str] | None = None) -> int:
 
     attach = screenshot if ntfy.ntfy_token(os.environ) else None
     try:
-        sent = ntfy.daily(message, screenshot=attach, env=os.environ)
+        if too_low(pipeline) and urgent_is_due(args.root, now):
+            sent = ntfy.needs_you("Pipeline: too little done", message, screenshot=attach, env=os.environ)
+            if sent:
+                note_urgent_sent(args.root, now)
+        else:
+            sent = ntfy.daily(message, screenshot=attach, env=os.environ)
         if not sent:
             logger.warning("NTFY_TOPIC / JOB_WATCH_NTFY_TOPIC is not set: logged only")
             print(message)
