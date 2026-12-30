@@ -35,6 +35,8 @@ models:
         description: "60 seconds later, or the last caption."
       - name: minute_text
         description: "What is said in the clip, kept for the safety rules only. Null when the topic is said too seldom to make a clip. Never served."
+      - name: transcript_length
+        description: "The length of the transcript read. Captions fetched again keep their document id, so a new length is how the recording is read again."
 
   - name: int_reel_topic_clip
     description: >

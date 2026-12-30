@@ -35,7 +35,7 @@
     and is never served.
 
     INCREMENTAL: a run reads the newest recordings that have a link with no row here, or a row made from another
-    transcript or phrase list (event_document_id, phrase_key), at most topic_minute_max_videos of them (Postgres's 5 GB
+    transcript or phrase list (event_document_id and its length, phrase_key), at most topic_minute_max_videos of them (Postgres's 5 GB
     temp_file_limit). Repeat the run until it adds no rows. A link that leaves keeps its row here; int_reel_topic_clip joins to the
     live links, so it is never served.
 */
@@ -69,7 +69,7 @@ link as (
 
 -- the transcript the link was made from: the longest of the recording
 document as (
-    select distinct on (d.video_id) d.video_id, d.event_document_id
+    select distinct on (d.video_id) d.video_id, d.event_document_id, d.content_length
     from {{ ref('event_documents') }} as d
     where d.document_type = 'transcript'
       and d.content_tsv is not null
@@ -78,7 +78,7 @@ document as (
 ),
 
 pending as (
-    select l.*, d.event_document_id
+    select l.*, d.event_document_id, d.content_length
     from link as l
     inner join document as d on d.video_id = l.video_id
     {% if is_incremental() %}
@@ -86,6 +86,8 @@ pending as (
         select 1 from {{ this }} as x
         where x.video_id = l.video_id and x.topic_id = l.topic_id
           and x.event_document_id = d.event_document_id and x.phrase_key = l.phrase_key
+          -- the id is made from the video, so captions fetched again keep it: their length tells them apart
+          and x.transcript_length is not distinct from d.content_length
     )
     {% endif %}
 ),
@@ -182,7 +184,7 @@ best as (
 
 clip as (
     select
-        l.video_id, l.topic_id, l.event_document_id, l.phrase_key,
+        l.video_id, l.topic_id, l.event_document_id, l.phrase_key, l.content_length,
         b.n_mentions, b.n_phrases, b.matched_phrases,
         -- no mention, no times (greatest and least skip a null, so say so)
         case when b.at is not null then greatest(b.at - 4, 0) end          as start_seconds,
@@ -212,6 +214,7 @@ select
     c.matched_phrases::text[]                  as matched_phrases,
     c.start_seconds::numeric(12, 3)            as start_seconds,
     c.end_seconds::numeric(12, 3)              as end_seconds,
-    s.minute_text::text                        as minute_text
+    s.minute_text::text                        as minute_text,
+    c.content_length::integer                  as transcript_length
 from clip as c
 left join spoken as s on s.video_id = c.video_id and s.topic_id = c.topic_id

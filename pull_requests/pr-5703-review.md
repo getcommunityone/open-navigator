@@ -4,8 +4,7 @@ branch: feat/5698-reels-topic-clips
 title: "feat(reels): thousands of clips by topic, from the minute each topic is said most (#5698)"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: 567ef787e0cec39aa440846b4d67ed543ad8e35a
+reviewer: an independent subagent, then the coordinator on the fixes
 verdict: approve-with-nits
 ---
 
@@ -13,80 +12,69 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #5703 on `feat/5698-reels-topic-clips`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Reels gets a second kind of clip: the minute of a recording in which a topic is said most. The independent review said
+request-changes. It found two blocking problems, both about residents' privacy, and four others. All six are fixed and were read
+again. Two small ones are left.
 
 ## Scope of Change
 
-- `api/reel_search.py`
-- `api/routes/reel_map.py`
-- `api/routes/reels.py`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/reel.odcs.yaml`
-- `dbt_project/contracts/reel_topic.odcs.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/macros/reel_topic_rules.sql`
-- `dbt_project/models/intermediate/_schema_int_reel_topic_clip.yml`
-- `dbt_project/models/intermediate/int_reel_topic_clip.sql`
-- `dbt_project/models/intermediate/int_topic_busiest_minute.sql`
-- `dbt_project/models/marts/_schema_reel.yml`
-- `dbt_project/models/marts/reel.sql`
-- `dbt_project/models/marts/reel_topic.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/hosting/src/hosting/topic_nightly.py`
-- `packages/hosting/tests/test_topic_nightly_4582.py`
-- `tests/test_api_reel_map_5525.py`
-- `tests/test_api_reels_5432.py`
-- `tests/test_api_reels_choice_5589.py`
-- `tests/test_api_reels_topic_clips_5698.py`
-- `tests/test_reel_topic_rules_5698.py`
-- `web_app/src/api/reelMap.ts`
-- `web_app/src/api/reels.ts`
-- `web_app/src/components/SaveDecisionButton.test.tsx`
-- `web_app/src/components/reels/FromThisMeeting.tsx`
-- `web_app/src/components/reels/MeetingPanel.tsx`
-- `web_app/src/components/reels/ReelDetails.tsx`
-- `web_app/src/components/reels/ReelSearch.tsx`
-- `web_app/src/components/reels/ReelStage.topicClip.test.tsx`
-- `web_app/src/components/reels/ReelStage.tsx`
-- `web_app/src/components/reels/ReelsStrip.test.tsx`
-- `web_app/src/components/reels/ReelsStrip.tsx`
-- `web_app/src/components/reels/SaidInClip.test.tsx`
-- `web_app/src/components/reels/map/AllTowns.tsx`
-- `web_app/src/components/reels/map/MomentRow.tsx`
-- `web_app/src/components/reels/map/TopicMap.tsx`
-- `web_app/src/components/reels/map/officials.test.tsx`
-- `web_app/src/components/reels/map/topicMap.test.tsx`
-- `web_app/src/components/reels/useMeetingMap.ts`
-- …and 16 more
-
-## CI Status
-
-See the PR checks on `567ef787e0ce`.
+- Areas touched: dbt (two intermediate models, the marts `reel` and `reel_topic`, one macro file, contracts), API (`reels`, `reel_map`,
+  `reel_search`), web app (`components/reels`, `ReelsPage`), the nightly topics step, one docs page
+- Range reviewed: `origin/main..HEAD`
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets, fabricated data: clean. A topic clip shows no outcome, vote or summary, because none was read.
+- Personal data: the captions of a clip's minute are kept in `intermediate` for the safety rules and never served.
+- Destructive data changes: none. `decision_clip` is rebuilt every night now. A read-only run of its query gave the same 2,242 clips.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The rule was judged blind before it was built on: a fresh sample of 120 clips, two judges, 110 and 108 about their topic.
+- Every safety rule has a recording in the unit test that only that rule keeps out.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-None.
+Both fixed:
 
-### 🟡 Should fix (Important)
+1. Residents' own stories of addiction, prison, arrest or disability got through, because `first_person_status_regex` was written
+   for one-line quotes. `reel_own_story_pattern` now leaves out a minute in which someone tells their own or a relative's. All six
+   examples the reviewer gave are out. The sensitive topics themselves stay: a council on shelters is the public's business.
+2. Three ways of saying a home address got through. `reel_spoken_address_pattern` catches a street number and street said by someone
+   introducing themselves. An address in the staff's own words ("the rezoning at 100 Oak Street") stays, and the unit test
+   has both.
 
-None from automated heuristics.
+### 🟡 Should fix (Important, non-blocking)
 
-### 🔵 Nit (Minor)
+All fixed:
 
-None from automated heuristics.
+1. Captions fetched again kept their old clip, because the document id is made from the video. The transcript's length is stored now,
+   and a new length reads the recording again.
+2. The theme circles compared decision clips with the total of both kinds. They use the decision clips' own total.
+3. The nightly step rebuilt the lists of school boards and non-meetings but not `decision_clip`, so a new entry could stop the Reels
+   step. `int_recording_last_caption`, `decision_clip` and `decision_clip_topic` are in the step now.
+4. `GET /api/reels?topic=` with no `kinds` answers with a few more decision clips than before. This is meant, and noted on the issue:
+   a decision clip now also has the topic said most in its minute.
+
+### 🔵 Nits / suggestions (Minor)
+
+- Two bodies of one place that say the same phrases of a topic as often within three days count as one minute. None was seen.
+- `/reels?reel=<id>` opens a clip only when it is in the first page or was pressed on Home. Share links go to the meeting page, so
+  no reader gets such an address today.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | `Closes #5698`, story CORE-4.2 |
+| dbt for transformations, keys declared | Yes | `reel` and `reel_topic` have primary and foreign keys |
+| Our numbers always match | Yes | The overview's count of each topic equals that topic's list |
+| Privacy and minors | Yes | After the two fixes |
+| Docs | Yes | `reels-design.md` |
+| Tests | Yes | dbt unit tests, API, web and nightly step |
 
 ## Verdict
 
-**approve-with-nits**
+**approve-with-nits.** Nothing blocking is left.
