@@ -8,7 +8,7 @@ database's ``weekly_edition`` and ``weekly_edition_item`` (``EDITIONS_DATABASE_U
   linked to its record.
 
 Every title goes through the same privacy filter as the site (``core_lib.privacy.served``, #5551): a private name is
-"First L.", a home address is "a home in Census tract 125.02" (#5560), and the place's officials keep their
+"First L.", a home address is "a home in northeast Springfield near Main St" (#5560), and the place's officials keep their
 names. An email can't be taken back.
 
 No summaries (decision summaries are model-written), no topic passages (transcript text), no speaker names, no trend

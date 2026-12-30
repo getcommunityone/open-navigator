@@ -1,6 +1,7 @@
 {#-
-    How the public views show a private home (#5560): its random home_id, its Census tract and a point inside that tract.
-    Its block group is never served (#5636). Its address, its slug and its own point stay in gold, where nothing is changed.
+    How the public views show a private home (#5560): its random home_id, its Census tract, the name of its area and a point
+    inside that area. The area is its block when 10 or more homes are in it, else its tract (#5636). The codes of its block and
+    block group are never served. Its address, its slug and its own point stay in gold, where nothing is changed.
     Used by publish_public_serving in both modes (view and materialize).
 
     A model these views read is swapped for a new one when it is built, and the views on the old one go with it. Its post_hook,
@@ -45,7 +46,8 @@ select
     case when h.is_home then null else g.geocode_query end as geocode_query,
     case when h.is_home then h.latitude else g.latitude end as latitude,
     case when h.is_home then h.longitude else g.longitude end as longitude,
-    case when h.is_home then 'census_tract' else g.geocode_source end as geocode_source,
+    case when h.is_home then case when h.area_name like 'the Census block %' then 'census_block' else 'census_tract' end
+         else g.geocode_source end as geocode_source,
     g.geocode_status, g.linked_decision_ids,
     case when h.is_home then null else g.linked_item_ids end as linked_item_ids,
     g.mention_count, g.source_ai_model, g.extracted_at,
