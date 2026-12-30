@@ -37,7 +37,7 @@ describe('the tiles', () => {
 
   it('open the map on the reader’s own state once a town is saved, and on the whole country before (#5597)', () => {
     const maps = (html: string) => /<a [^>]*data-testid="home-tile-maps"[^>]*>/.exec(html)![0]
-    expect(maps(draw({ saved: { state: 'AL' } }))).toContain(`href="${mapsEntryHref({ state: 'AL' }).replace('&', '&amp;')}"`)
+    expect(maps(draw({ saved: { state: 'AL' } }))).toContain(`href="${mapsEntryHref({ state: 'AL' }).replace(/&/g, '&amp;')}"`)
     expect(maps(draw({ saved: null }))).toContain(`href="${mapsEntryHref(null)}"`)
   })
 
