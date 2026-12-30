@@ -21,7 +21,7 @@ from typing import Any, NamedTuple
 
 from core_lib.privacy.names import ADDRESS_MASK
 
-from api.privacy_redaction import redact_text
+from api.privacy_redaction import address_may_show, redact_text
 from api.routes.decision_people import MINOR_TOKENS, parse_slug
 
 
@@ -204,10 +204,7 @@ def may_show(row: Mapping[str, Any]) -> bool:
     """Whether a decision's address may be served beside its headline (privacy-and-data-ethics.md, "Names and addresses in
     quoted meeting text"). It fails closed: an address the rules can't read as a road is treated as one property."""
     label, headline = str(row["place_label"]), str(row["headline"] or "")
-    sentence = redact_text(
-        f"{headline} at {label}", row["state_code"], row["jurisdiction_name"], school=False
-    )  # fmt: skip
-    if ADDRESS_MASK in (sentence or ADDRESS_MASK):
+    if not address_may_show(headline, label, row["state_code"], row["jurisdiction_name"]):
         # The headline's own address is masked, and the map must not give it back.
         return False
     # An approximate place is a home's area (#5560): one property, whatever its label says.

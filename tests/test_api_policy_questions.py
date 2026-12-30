@@ -277,6 +277,38 @@ def test_instances_carry_headline_place_company_and_nearby_sites(get) -> None:
     assert item["nearby_sites"] == [{"data_center_site_id": "s1", "site_name": "Meta Montgomery", "owner": "Meta"}]
 
 
+@pytest.mark.parametrize(
+    ("headline", "statement", "label", "shown"),
+    [
+        # The headline's own address is masked, so the field beside it must not give it back (#5529).
+        ("Rezoning of 1 Test Street approved", None, "1 Test Street, Testville, AL", False),
+        ("Variance for a fence approved", None, "1 Test Street, Testville, AL", False),
+        (None, None, "1 Test Street, Testville, AL", False),
+        # The headline names a business, and the decision's own sentence says the address is a home (#5543).
+        (
+            "Data center rezoning approved for Test Tech Inc",
+            "The permit for the house at 1 Test Street was approved.", "1 Test Street, Testville, AL", False,
+        ),
+        # The headline is served with this very address, unless the decision's sentence hides it. Another address isn't it.
+        ("Data center expansion approved at 1 Test Street", None, "1 Test St, Testville, AL", True),
+        ("Data center expansion approved at 1 Test Street", "The house at 1 Test Street was discussed.", "1 Test St, Testville, AL", False),
+        ("Data center expansion approved at 1 Test Court", None, "1 Test Street, Testville, AL", False),
+        ("Data center expansion approved at 11 Test Street", None, "1 Test Street, Testville, AL", False),
+        # A business's address, and a road or a crossing without a house number.
+        ("Data center rezoning approved for Test Tech Inc", None, "1 Test Street, Testville, AL", True),
+        ("Variance for a fence approved", None, "Test Street, Testville, AL", True),
+        ("Sidewalk repairs approved", "The house at 1 Test Street was discussed.", "Test Street and 9th Avenue, Testville, AL", True),
+        ("Sidewalk repairs approved", None, None, False),
+    ],
+)  # fmt: skip
+def test_instances_never_show_an_address_the_filter_hides_beside_the_headline(get, headline, statement, label, shown) -> None:
+    row = _instance_row(headline=headline, decision_statement=statement, place_label=label)
+    r = get(_Conn(rows=[row]), f"/api/policy-question/{QID}/instances")
+    assert r.json()[0]["place_label"] == (label if shown else None)
+    assert shown or not label or label not in r.text
+    assert "decision_statement" not in r.text
+
+
 def test_instances_label_a_company_named_in_the_meeting_and_link_to_it(get) -> None:
     # #525: a passage of the decision's own meeting; the link is the recording at the passage's moment.
     mentions = (

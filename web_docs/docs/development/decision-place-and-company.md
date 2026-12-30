@@ -42,6 +42,10 @@ the government's own centre point than twice the radius of a circle of its area 
 and its label stay. When we don't hold the government's centre or area, nothing shows the point is outside, so it's kept.
 The dbt test `assert_decision_place_label_point_in_jurisdiction_5528` fails when a served point is outside.
 
+**The API has the last word on privacy** ([#5529](https://github.com/getcommunityone/open-navigator/issues/5529)). An
+address the privacy filter would hide beside the decision's headline is served as null (`address_may_show`; see
+[Privacy and data ethics](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text)).
+
 ## Who: `decision_company_mention`
 
 A company is named for a data center decision from one of two places, and `evidence_source` says which:

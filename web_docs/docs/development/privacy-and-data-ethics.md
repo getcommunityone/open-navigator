@@ -230,6 +230,13 @@ home: "special use permit for a convenience store at 1200 Maxham Road" keeps it;
 residential to commercial", "the fence at 1 Pinehurst Drive" and any address after "I live at" or a speaker's name lose
 it. When a sentence could be either, the address goes. The full recording stays linked: it is the government's record.
 
+**An address in a field of its own follows its headline
+([#5529](https://github.com/getcommunityone/open-navigator/issues/5529)).** `decision_place_label` holds a decision's
+address apart from its words. `address_may_show` (`api/privacy_redaction.py`) decides whether it's served: not when the
+filter would hide it in the headline's sentence, nor when the decision's own sentence hides it. A road or a crossing
+without a house number stays. The policy question rows (`place_label`) and the Topic map of Reels both use it, and Reels
+adds stricter rules of its own.
+
 **Meeting notices and speakers (release review v1.0.0-rc.1, 2026-12-18).** After "of" or "from", an address is kept only
 when the capitalised words just before it name a business or public place ("Acme Paving LLC of 300 Industrial Parkway"),
 because "Name of/from address" is how a speaker is introduced. Before a comma, the same run of capitalised words decides

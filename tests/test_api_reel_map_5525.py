@@ -169,6 +169,16 @@ def test_an_address_that_could_be_a_home_is_never_served(monkeypatch, headline, 
     assert ("1 Test Street" in r.text) == shown
 
 
+def test_the_map_uses_the_shared_address_rule(monkeypatch) -> None:
+    """#5529: one helper decides for this route and for the policy question rows."""
+    row = _row(headline=BAR, place_label="1 Test Street, Testville, MA", latitude=42.58, longitude=-71.09)
+    assert may_show(row)
+    asked: list[tuple[Any, ...]] = []
+    monkeypatch.setattr("api.reel_map_rules.address_may_show", lambda *a: bool(asked.append(a)))
+    assert not may_show(row)
+    assert asked == [(BAR, "1 Test Street, Testville, MA", "MA", "Testville")]
+
+
 def test_the_map_hides_what_the_decisions_own_sentence_hides(monkeypatch) -> None:
     """#5543: no pin and no address when the decision's page masks one, though the headline names a business."""
     said = "The board approved outdoor seating at 1 Test Street, next to the homes on the block."
