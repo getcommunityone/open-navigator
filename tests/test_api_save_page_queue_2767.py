@@ -32,6 +32,8 @@ class Task:
     saved_path: str | None = None
     links_found: int | None = None
     submitted_at: object = None
+    correct_url: str | None = None
+    other_url: str | None = None
 
 
 class TaskStateError(ValueError):
@@ -62,12 +64,22 @@ def _fake_queue(tasks: dict[int, Task], saved: list):
             raise TaskStateError("only a skipped task can go back")
         return replace(t, status="todo")
 
+    def set_address(t, url):
+        if t.kind != "government_site":
+            raise TaskStateError("only a government's website can be given another address")
+        if "." not in url:
+            raise ValueError("that isn't a website address")
+        return replace(t, status="done", correct_url=url)
+
     class Store:
         def __init__(self, conn):
-            pass
+            self.conn = types.SimpleNamespace(rollback=lambda: None)
 
         def ensure(self):
             pass
+
+        def add_government_sites(self):
+            raise RuntimeError("the survey table is missing")
 
         def get(self, i):
             return tasks.get(i)
@@ -91,7 +103,7 @@ def _fake_queue(tasks: dict[int, Task], saved: list):
             out["total"] = len(tasks)
             return out
 
-    return types.SimpleNamespace(TaskStore=Store, submit=submit, skip=skip, reopen=reopen, TaskStateError=TaskStateError)
+    return types.SimpleNamespace(TaskStore=Store, submit=submit, set_address=set_address, skip=skip, reopen=reopen, TaskStateError=TaskStateError)
 
 
 def _setup(monkeypatch):
@@ -254,3 +266,16 @@ def test_a_failed_place_match_keeps_the_save(monkeypatch):
         assert r.json()["task"]["status"] == "done" and r.json()["matched_places"] is None
     finally:
         app.dependency_overrides.pop(require_admin, None)
+
+
+def test_a_government_gets_its_right_address_5754(monkeypatch):
+    tasks, saved = _setup(monkeypatch)
+    tasks[9] = Task("http://old.example/", "GA", "government_site", "x", task_id=9, other_url="https://new.example/")
+    base = "/api/admin/website-lookup/save-page/tasks"
+    assert _call("GET", f"{base}/9").json()["task"]["other_url"] == "https://new.example/"
+    assert _call("POST", f"{base}/9/address", json={"url": "hello"}).status_code == 422
+    assert saved == []
+    done = _call("POST", f"{base}/9/address", json={"url": "https://new.example/"}).json()["task"]
+    assert (done["status"], done["correct_url"]) == ("done", "https://new.example/")
+    assert _call("POST", f"{base}/1/address", json={"url": "https://new.example/"}).status_code == 409
+    assert _call("POST", f"{base}/404/address", json={"url": "https://new.example/"}).status_code == 404

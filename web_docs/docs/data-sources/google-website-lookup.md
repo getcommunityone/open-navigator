@@ -207,6 +207,29 @@ no city, town or county in PA we could match."
 - **Tests:** `packages/ingestion/tests/test_state_directories_saved_page_matches_2767.py`,
   `tests/test_api_save_page_queue_2767.py` and `SavePageQueue.test.tsx`.
 
+### Government websites that turned us away (sixth slice, #5754, 2026-12-30)
+
+A city, town or county joins the queue by itself when its own website refused the site survey (which already tries the
+home line once) and we hold no meetings for it. The largest places come first. On 2026-12-30 that was 2,219 places, and
+for 1,239 of them we also hold another address. School districts are not queued yet (1,941 were blocked).
+
+For each one a person does one of two things:
+
+- **Copy the page.** Open the link, wait for the page, press Ctrl+A and Ctrl+C, then Ctrl+V in the box. The browser
+  copies the links too, so there is no need for view-source. The page is filed in
+  `data/cache/government_sites/<ST>/`, and its agenda portals and video channels go to
+  `bronze.bronze_jurisdiction_meeting_source` (`found_on = 'saved_page_sweep'`, which the survey never clears). The
+  nightly portal reader reads the portals from there.
+- **Give the right address,** when the one we hold is old. The other address we hold is shown as a suggestion. It is
+  never used without a person, because the older of two addresses is often the one that opens.
+
+An old page that names the official website itself is followed: when a small page links to exactly one other site as the
+official one, that becomes the address (`correct_url`). Stockbridge, GA was the first case: `cityofstockbridge.com`
+points to `stockbridgega.org`. `int_jurisdiction_websites` serves `correct_url` as an `override`; a row in the
+`jurisdiction_website_url_overrides` seed still wins.
+
+We never pass a bot check ourselves, and a pasted bot-check page is refused.
+
 ### Not built yet
 
 - Running `save_page_queue build` on the owner's machine, where the cache is, and saving the pages.
