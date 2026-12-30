@@ -179,7 +179,7 @@ def test_the_surname_never_shows(first: str, school: bool) -> None:
 
 
 def test_a_home_address_goes_when_the_surname_is_a_place_word() -> None:
-    assert REDACT("Ed Church, 45 Elm Street") == "Ed Church, (address removed)"
+    assert REDACT("Ed Church, 45 Elm Street") == "Ed C., (address removed)"
     assert "45 Elm" not in (REDACT("Bill Plant at 45 Elm Street asked.") or "")
 
 
