@@ -274,7 +274,7 @@ unit_tests:
       - input: ref('decision_clip')
         rows:
           - {event_decision_id: 'decision1', video_id: 'keep0000002', clip_start_seconds: 910, clip_end_seconds: 970}
-          - {event_decision_id: 'decision2', video_id: 'keep0000001', clip_start_seconds: 130, clip_end_seconds: 190}
+          - {event_decision_id: 'decision2', video_id: 'keep0000001', clip_start_seconds: 131, clip_end_seconds: 191}  # shares 29 of 60 seconds: just under half
     expect:
       rows:  # 'topic-' and the md5 of 'keep0000001|100001' and of 'keep0000001|100002'
         - {video_id: 'keep0000001', topic_id: 100001, reel_id: 'topic-04f3f5e2fb0c1929cfcbba99c60bda1d', is_clip: true}
