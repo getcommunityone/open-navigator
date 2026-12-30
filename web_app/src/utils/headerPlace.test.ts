@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
+import { carriedPlace, headerPlace, headerPlaceLabel, headerPlaceState, pagePlaceOf, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -167,5 +167,19 @@ describe('a page about one place names it (release review 2026-12-18)', () => {
     expect(pagePlaceOf({ state_code: 'AL', name: 'Alabama', jurisdiction_type: 'state' })).toEqual({ stateCode: 'AL', city: null })
     expect(pagePlaceOf({ state_code: null, name: 'Nowhere' })).toBeNull()
     expect(pagePlaceOf(undefined)).toBeNull()
+  })
+})
+
+describe('Reels plays a state from its address (#5589)', () => {
+  const saved = { state: 'AL', city: 'Tuscaloosa' }
+  it('keeps the reader’s town in the header, the search and Home’s link', () => {
+    const shown = headerPlaceState('/reels', sp('state=GA'), saved)
+    expect(shown).toEqual({ kind: 'town', place: { stateCode: 'AL', city: 'Tuscaloosa' } })
+    expect(searchStartQuery(shown)).toBe('?state=AL&city=Tuscaloosa')
+    expect(headerPlaceState('/reels', sp('state=GA'), null)).toEqual({ kind: 'town', place: null })
+    expect(carriedPlace('/reels', sp('state=GA'))).toBeNull()
+  })
+  it('a town picked there is saved, and never becomes the state that plays', () => {
+    for (const here of ['', 'tab=following', 'theme=Parks', 'state=GA']) expect(searchAfterPick('/reels', sp(here), saved).toString()).toBe(here)
   })
 })

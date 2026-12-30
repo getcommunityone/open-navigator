@@ -1,6 +1,7 @@
 import { lazy, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Route, Routes, Navigate, useParams, useLocation } from 'react-router-dom'
+import { useKeptFollow } from './hooks/useKeptFollow'
 import { useStorySearchParams } from './hooks/useStorySearchParams'
 import { canonicalStoryLocation } from './utils/storyPath'
 import { activeSite } from './topicSites/topicSites'
@@ -263,6 +264,7 @@ function StoryRoute() {
 }
 
 function App() {
+  useKeptFollow()
   return (
     <>
       <SkipLink />

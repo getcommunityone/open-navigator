@@ -126,6 +126,8 @@ def test_merge_keeps_channels_first_and_caps_per_platform():
         ("", 403, "http_403"),
         ("", 429, "http_429"),
         ("<html><body>Incapsula incident ID: 123</body></html>", 200, "incapsula"),
+        ("<html><script>window.location.reload()</script><title>One moment, please...</title></html>", 200, "one_moment"),
+        ("<html><title>City of Example</title><p>One moment, please, while the map loads.</p></html>", 200, None),
         (HOMEPAGE, 200, None),
     ],
 )
@@ -601,6 +603,39 @@ def _html(body: str = "ok"):
     return httpx.Response(200, headers={"content-type": "text/html"}, text=f"<html><body>{body}</body></html>")
 
 
+def test_a_waiting_page_is_blocked_and_never_waited_out_in_the_browser(monkeypatch):
+    """"One moment, please..." reloads itself after a few seconds: a browser would pass the bot check (#5588)."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        page = "<html><title>One moment, please...</title><script>location.reload()</script></html>"
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=page)
+
+    async def go():
+        f, _ = _fetcher(handler)
+        f._use_browser = True
+        opened: list[str] = []
+
+        async def render(url: str) -> str:
+            opened.append(url)
+            return "<a href='/a'>a</a>" * 20
+
+        async def no_retry(url: str, reason: str) -> None:
+            return None
+
+        monkeypatch.setattr(f, "_render", render)
+        monkeypatch.setattr(f, "_home_line_retry", no_retry)
+        try:
+            return await f.fetch("https://www.cityofx.gov/"), opened
+        finally:
+            await f.close()
+
+    page, opened = asyncio.run(go())
+    assert (page.outcome, page.reason, page.html) == ("blocked", "one_moment", "")
+    assert opened == []
+
+
 def test_disallowed_non_government_url_is_not_fetched():
     seen: list[str] = []
 
@@ -946,7 +981,8 @@ def test_classify_link_negative(url, text):
 
 def test_every_kind_has_a_positive_example():
     # these two depend on the page as well as the link; examples in test_document_hosts_4371.py and test_agenda_page_4379.py
-    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page"}
+    # the service kinds are typed by pl.service_kinds, apart from classify_link; examples in test_service_links_5588.py
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page", *pl.SERVICE_KINDS}
 
 
 _CIVICPLUS_HOME = """
@@ -1031,7 +1067,8 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
         "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0,
-        "meeting_documents": 0, "agenda_page": 0}
+        "meeting_documents": 0, "agenda_page": 0, "permits": 0, "business_license": 0, "trash": 0,
+        "short_term_rental": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1095,7 +1132,7 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
     add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
            "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment', "
-           "'meeting_documents', 'agenda_page'))")
+           "'meeting_documents', 'agenda_page', 'permits', 'business_license', 'trash', 'short_term_rental'))")
     assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]
