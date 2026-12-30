@@ -98,7 +98,7 @@ def test_websites_source_joins_the_website_table_for_any_type():
     )
     assert (
         "bronze_jurisdictions_counties_scraped" in sql
-        and "int_jurisdiction_websites" in sql
+        and "int_jurisdiction_best_website" in sql  # the site we show (#5738)
     )
     assert params == ["county", ["AL"]]
     assert "s.youtube_channel_url" in sql
@@ -307,10 +307,10 @@ def test_select_sql_can_be_limited_to_one_jurisdiction():
     assert "j.jurisdiction_id = %s" not in sql_all and "wheeling_5486452" not in params_all
 
 
-def test_websites_source_puts_a_curated_override_first():
-    """#2018: Wheeling's override (wheelingwv.gov) must beat bethlehemwv.gov, which sorts first by name."""
+def test_websites_source_reads_the_website_the_site_shows():
+    """#2018, #5738: one rule picks a place's website (override first), and this check takes its answer."""
     from scrapers.youtube import rescan_homepage_channels as r
 
     sql, _ = r.select_sql([], include_rescanned=True, jtype="municipality", source="websites")
-    order = sql[sql.index("ORDER BY (ws.website_source"):]
-    assert order.index("'override'") < order.index(".gov")
+    assert "JOIN intermediate.int_jurisdiction_best_website w ON w.jurisdiction_id = j.jurisdiction_id" in sql
+    assert ".gov" not in sql

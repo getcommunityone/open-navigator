@@ -44,8 +44,8 @@ not fan out the grain:
   - population  <- public.jurisdiction_acs.total_population (on geoid); for a town or township, which the ACS table
                    does not hold, the Census population estimate of its county subdivision
                    (bronze_census_subcounty_population, summary level 061, newest vintage; #4468)
-  - website_url <- intermediate.int_jurisdiction_websites (best 1 per
-                   jurisdiction_id, ranked by source quality)
+  - website_url <- intermediate.int_jurisdiction_best_website (1 per
+                   jurisdiction_id, the address the sources agree on)
 
 jurisdiction_type is mapped to the values the API level filter expects
 (level_mapping in search_postgres.py: city/county/town/village/
@@ -76,39 +76,10 @@ quality_filtered AS (
         )
 ),
 
--- Best single website per jurisdiction (avoid fan-out; up to 136 rows/jurisdiction)
-websites_ranked AS (
-    SELECT
-        jurisdiction_id,
-        website_url,
-        ROW_NUMBER() OVER (
-            PARTITION BY jurisdiction_id
-            ORDER BY
-                CASE website_source
-                    WHEN 'override'        THEN 1
-                    WHEN 'gsa'             THEN 2
-                    WHEN 'naco'            THEN 3
-                    WHEN 'nces_directory'  THEN 4
-                    WHEN 'league'          THEN 5
-                    WHEN 'state_directory' THEN 6
-                    WHEN 'uscm'            THEN 7
-                    WHEN 'wikidata'        THEN 8
-                    WHEN 'wikipedia'       THEN 9
-                    WHEN 'owner_lookup'    THEN 10
-                    WHEN 'census_cog'      THEN 11  -- #2872: fills gaps only
-                    ELSE 99
-                END,
-                website_url
-        ) AS rn
-    FROM {{ ref('int_jurisdiction_websites') }}
-    WHERE jurisdiction_id IS NOT NULL
-      AND website_url IS NOT NULL
-),
-
+-- One website per jurisdiction: the address the sources agree on (#5738).
 best_website AS (
     SELECT jurisdiction_id, website_url
-    FROM websites_ranked
-    WHERE rn = 1
+    FROM {{ ref('int_jurisdiction_best_website') }}
 ),
 
 -- #2577: a consolidated city-town (Census FUNCSTAT C township) inherits the same-named
