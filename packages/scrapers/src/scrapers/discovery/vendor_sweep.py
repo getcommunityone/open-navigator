@@ -116,6 +116,7 @@ from scrapers.platforms.http import (
     robots_allows,
     robots_crawl_delay,
 )
+from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
@@ -592,7 +593,21 @@ def judge(place: Place, guess: Guess, text: str, index: dict[tuple[str, bool, st
     return "found", "the address is the place's own name and state" + ("; its events name it" if named else "")
 
 
-async def probe(client: httpx.AsyncClient, vendor: Vendor, tenant: str) -> str | None:
+def www_twin(resp: httpx.Response, url: str) -> str | None:
+    """The host this answer forwards the same page to, when it differs only by ``www.`` (one in four own sites does)."""
+    if not 300 <= resp.status_code < 400:
+        return None
+    asked, to = httpx.URL(url), httpx.URL(url).join(resp.headers.get("location", ""))
+    same_page = to.path.rstrip("/").lower() == asked.path.rstrip("/").lower()
+    if to.scheme != "https" or not same_page or to.host == asked.host:
+        return None
+    return to.host if to.host.removeprefix("www.") == asked.host.removeprefix("www.") else None
+
+
+async def probe(
+    client: httpx.AsyncClient, vendor: Vendor, tenant: str, twins: dict[str, str] | None = None,
+) -> str | None:
+    """The portal page's text, or None. ``twins`` notes the ``www.`` twin a government's own site forwards to."""
     url = vendor.probe_url(tenant)
     try:
         resp = await client.get(url)
@@ -602,6 +617,8 @@ async def probe(client: httpx.AsyncClient, vendor: Vendor, tenant: str) -> str |
     reason = challenge_reason(resp.text if "html" in ctype else "", resp.status_code)
     if resp.status_code in (403, 429) or reason:
         raise VendorBlocked(f"{url}: {reason or resp.status_code}")
+    if vendor.trust_own_site and twins is not None and (twin := www_twin(resp, url)):
+        twins[tenant] = twin
     return vendor.read(resp)
 
 
@@ -747,6 +764,9 @@ def _effective_crawl_delay(parser: Any, vendor: Vendor) -> float:
     return max((robots_crawl_delay(parser, a) for a in agents), default=0.0)
 
 
+MAX_OWN_SITE_DELAY_S = 60.0  # a site that asks for longer waits is left out
+
+
 async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
     host = vendor.host(tenant)
     if host not in s.robots:
@@ -762,10 +782,17 @@ async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
             raise VendorBlocked(f"{url}: {reason or resp.status_code}")
         parser = parse_robots(url, resp.status_code, resp.text)
         delay = _effective_crawl_delay(parser, vendor)
-        if delay > s.pacer.gap and not vendor.trust_own_site:
+        if vendor.trust_own_site:  # each host is another government's: its delay is waited here, not set for all
+            if delay > MAX_OWN_SITE_DELAY_S:
+                s.robots[host] = False
+                return False
+            if delay > s.pacer.gap:
+                await asyncio.sleep(delay - s.pacer.gap)
+        elif delay > s.pacer.gap:
             logger.info("{}: honouring Crawl-delay of {}s (raising gap from {}s)", host, delay, s.pacer.gap)
             s.pacer.gap = delay
-        if not vendor.respect_robots_disallow:
+        # A government's own .gov, .mil or .us site is public record: its Disallow doesn't stop us (owner, #2736).
+        if not vendor.respect_robots_disallow or (vendor.trust_own_site and is_government_host(host)):
             s.robots[host] = True
         else:
             s.robots[host] = robots_allows(parser, vendor.probe_url(tenant), ROBOT_NAME)
@@ -777,7 +804,9 @@ async def check_place(
 ) -> Outcome:
     tried: list[str] = []
     last: Outcome | None = None
-    for g in vendor.guesses(place):
+    guesses = vendor.guesses(place)
+    twins: dict[str, str] = {}
+    for g in guesses:  # grows by one when the place's own site forwards to its www. twin
         tried.append(g.host)
         host = vendor.host(g.host)
         try:
@@ -794,8 +823,10 @@ async def check_place(
                 continue
             if host not in s.pages:
                 await s.pacer.wait()
-                s.pages[host] = await probe(s.client, vendor, g.host)
+                s.pages[host] = await probe(s.client, vendor, g.host, twins)
             text = s.pages[host]
+            if text is None and (twin := twins.get(g.host)) and twin not in tried:
+                guesses.append(Guess(twin, g.kind))
         except VendorBlocked as exc:
             return Outcome(place.jurisdiction_id, "blocked", g.host, tried, str(exc)[:300])
         except VendorError as exc:
