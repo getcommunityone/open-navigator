@@ -26,7 +26,7 @@ from typing import Any
 from loguru import logger
 
 from core_lib.privacy import is_school_board
-from core_lib.privacy.home_area import Home, address_in_words, load_homes
+from core_lib.privacy.home_area import Home, address_in_words, load_homes, without_names
 from core_lib.privacy.served import (
     NO_OFFICIALS,
     Officials,
@@ -161,13 +161,15 @@ def _field(row: Any, key: str) -> Any:
 
 
 def _served_title(row: Any, officials: Officials, homes: Mapping[str, Home] = NO_HOMES) -> str:
-    """The line's title after the site's privacy filter (#5551)."""
+    """The line's title after the site's privacy filter (#5551). Beside the area of a home nobody private is named (#5560)."""
     place = _field(row, "jurisdiction_name") or str(row["from_name"] or "").split(",")[0].strip() or None
     school = is_school_board(place, _field(row, "body_name"), _field(row, "jurisdiction_type"))
     title = redact_headline(
         row["title"], _field(row, "decision_statement"), _field(row, "state_code"), place, school, officials=officials
     )
-    return _one_line(address_in_words(title or "", homes.get(_field(row, "event_decision_id") or "")))
+    home = homes.get(_field(row, "event_decision_id") or "")
+    title = title or ""
+    return _one_line(address_in_words(without_names(title) if home and home.area else title, home))
 
 
 def _line(

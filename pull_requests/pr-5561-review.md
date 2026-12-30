@@ -70,6 +70,7 @@ The reviewer changed the area to the tract, and fixed eight other things. They a
 | The Census step saved "no tract" for addresses the service never answered, and sent addresses with no shapes to match | Only answered addresses are saved. It stops when most of a batch has no answer, and asks nothing without the shapes |
 | Four behaviours could break with no test failing | Each has a test |
 | An answer written while the areas couldn't be read was cached | It is sent `no-store`, and the response cache now honours that |
+| The weekly email named a private person beside the area (found after GitHub failed on that email's old test table) | The name becomes "a person" there too. The test now has a name in that line |
 
 ## CI Status
 
