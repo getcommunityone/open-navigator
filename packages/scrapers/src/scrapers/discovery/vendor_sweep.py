@@ -121,6 +121,7 @@ TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
 TIMEOUT_S = 20.0
 MAX_ERRORS_IN_A_ROW = 10
+DNS_OVER_HTTPS = "https://cloudflare-dns.com/dns-query"
 DNS_GAP_S = 0.05  # between DNS lookups; they go to our resolver, not the vendor
 _SUFFIX = re.compile(r"\s+(city|town|village|borough|township)$", re.IGNORECASE)
 # A tenant can be the place's school board (``hanovercova`` is Hanover County Public Schools): its events say so.
@@ -633,13 +634,40 @@ async def resolve(host: str) -> bool | None:
     The name is looked up fully qualified (a trailing dot): otherwise the resolver also tries it under the local search
     domain (``.lan``), and a missing name then took 10 to 23 seconds instead of 0.01 (2026-12-18).
     """
+    domain = ".".join(host.rstrip(".").split(".")[-2:])
+    if domain in _gave_up:
+        return await resolve_over_https(host)
     try:
         await asyncio.get_running_loop().getaddrinfo(host.rstrip(".") + ".", 443, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         if exc.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
             return False
-        return None
+        _gave_up.add(domain)
+        return await resolve_over_https(host)
     return True
+
+
+#: Vendor domains our own resolver has given up on: their names go straight to the public one, not 10 seconds later.
+_gave_up: set[str] = set()
+
+
+async def resolve_over_https(host: str, client: httpx.AsyncClient | None = None) -> bool | None:
+    """Ask a public DNS service when this machine's own resolver gives up. It did for every missing PrimeGov name, after
+    10 seconds each (2026-12-30), while the public answer is a plain "no such name"."""
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=10.0)
+    try:
+        resp = await client.get(DNS_OVER_HTTPS, params={"name": host.rstrip("."), "type": "A"},
+                                headers={"accept": "application/dns-json"})
+        body = resp.json() if resp.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError):
+        return None
+    finally:
+        if own:
+            await client.aclose()
+    if body.get("Status") == 3:  # NXDOMAIN
+        return False
+    return bool(body.get("Answer")) if body.get("Status") == 0 else None
 
 
 @dataclass
@@ -887,13 +915,20 @@ async def sweep(
                     found.append({**outcome.as_json(), "name": place.name, "state_code": place.state_code})
                 if outcome.result == "found" and not args.dry_run and outcome.tenant:
                     write_found(conn, vendor, place, outcome.tenant)
-                if outcome.result == "blocked":
+                if outcome.result == "blocked" and vendor.trust_own_site:
+                    # Each place is asked on its own site, so a refusal is that site's alone. Settled: not asked again.
+                    logger.info("{} ({}): its site refused us ({}); left alone", place.name, place.state_code, outcome.detail)
+                    if not args.dry_run:
+                        log.write(json.dumps(outcome.as_json()) + "\n")
+                        log.flush()
+                elif outcome.result == "blocked":
                     logger.warning("{} answered with a block ({}); stopping the sweep", vendor.name, outcome.detail)
                     break
                 if outcome.result == "error":
                     logger.warning("{} ({}): no answer from {} ({})", place.name, place.state_code, outcome.tenant,
                                    outcome.detail)
-                errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
+                # Ten refusals in a row are no longer one site's: something is refusing us everywhere.
+                errors_in_a_row = errors_in_a_row + 1 if outcome.result in ("error", "blocked") else 0
                 if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
                     logger.warning("{} places in a row got no answer (last: {}); stopping", errors_in_a_row, outcome.detail)
                     break

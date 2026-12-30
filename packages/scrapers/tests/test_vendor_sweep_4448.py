@@ -86,7 +86,7 @@ def run_sweep(
 
         def execute(self, sql: str, params=None) -> None:
             if "FROM public.jurisdictions" in sql:
-                self.rows = [(p.jurisdiction_id, p.name, p.state_code, p.jurisdiction_type, p.geoid, p.population)
+                self.rows = [(p.jurisdiction_id, p.name, p.state_code, p.jurisdiction_type, p.geoid, p.population, p.website_url)
                              for p in places]
             else:
                 self.rows = []
@@ -649,3 +649,37 @@ def test_robots_403_or_429_stops_before_any_probe(tmp_path: Path):
         assert summary["stopped"] == "blocked" and seen == []
 
 
+
+
+def _town(n: int) -> Place:
+    return Place(f"p{n}", f"Town{n}", "AL", "city", population=1000 - n, website_url=f"https://www.town{n}.gov")
+
+
+def test_one_towns_refusal_stops_only_that_town_on_its_own_site(tmp_path: Path):
+    """CivicPlus is asked on each town's own site; on 2026-12-30 one 403 ended the search for the other 1,200."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(403 if request.url.host == "www.town1.gov" else 404)
+
+    summary = run_sweep(tmp_path, handler, [_town(1), _town(2), _town(3)], dry_run=False, vendor="civicplus_agenda_center")
+    assert summary["by_result"] == {"blocked": 1, "none": 2}
+    # The refusal is remembered, so the next run leaves that town alone.
+    log = (tmp_path / "civicplus_agenda_center" / "checked.jsonl").read_text()
+    assert [json.loads(line)["jurisdiction_id"] for line in log.splitlines()] == ["p1", "p2", "p3"]
+
+
+def test_refusals_everywhere_stop_the_search(tmp_path: Path):
+    summary = run_sweep(tmp_path, lambda request: httpx.Response(403), [_town(n) for n in range(30)], vendor="civicplus_agenda_center")
+    assert summary["by_result"] == {"blocked": vs.MAX_ERRORS_IN_A_ROW}
+
+
+@pytest.mark.parametrize(("body", "said"), [
+    ({"Status": 3}, False), ({"Status": 0, "Answer": [{"data": "192.0.2.1"}]}, True), ({"Status": 0}, False), ({"Status": 2}, None),
+])
+def test_a_name_our_resolver_gives_up_on_is_asked_of_a_public_one(body, said):
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body))) as client:
+            return await vs.resolve_over_https("nowhere.primegov.com", client)
+
+    assert asyncio.run(go()) is said
