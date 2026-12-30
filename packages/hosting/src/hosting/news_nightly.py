@@ -121,9 +121,9 @@ class RunRecord:
     shrunk: list[str] = field(default_factory=list)
 
 
-def read_runs(root: Path) -> list[dict]:
+def read_runs(root: Path, runs_file: Path = RUNS_FILE) -> list[dict]:
     """The run lines, oldest first; a damaged line is skipped."""
-    path = root / RUNS_FILE
+    path = root / runs_file
     if not path.is_file():
         return []
     out = []
@@ -249,23 +249,25 @@ def _archive(root: Path, loaded_before: int | None) -> ArchiveRead:
     return read_archive(root, loaded_before, gh=gh_bin(), now=datetime.now(UTC))
 
 
-def _parse(project: Path) -> int:
-    return _run_guarded(["parse", "--target-path", str(PARSE_TARGET)], cwd=project)
+# ``parse_target`` lets another nightly job (hosting.platform_nightly) use these with its own manifest folder.
+def _parse(project: Path, parse_target: Path = PARSE_TARGET) -> int:
+    return _run_guarded(["parse", "--target-path", str(parse_target)], cwd=project)
 
 
-def _manifest(project: Path) -> dict:
-    return nightly_guard.load_manifest(project / PARSE_TARGET / "manifest.json")
+def _manifest(project: Path, parse_target: Path = PARSE_TARGET) -> dict:
+    return nightly_guard.load_manifest(project / parse_target / "manifest.json")
 
 
-def _protected(project: Path, names: Sequence[str]) -> list[str]:
-    return nightly_guard.protected_in_selection(names, nightly_guard.protected_models(_manifest(project)))
+def _protected(project: Path, names: Sequence[str], parse_target: Path = PARSE_TARGET) -> list[str]:
+    protected = nightly_guard.protected_models(_manifest(project, parse_target))
+    return nightly_guard.protected_in_selection(names, protected)
 
 
-def _count(project: Path, names: Sequence[str]) -> dict[str, int | None]:
+def _count(project: Path, names: Sequence[str], parse_target: Path = PARSE_TARGET) -> dict[str, int | None]:
     url = nightly_guard.database_url()
     if not url:
         raise LookupError("no LOCAL_DATABASE_URL or OPEN_NAVIGATOR_DATABASE_URL")
-    tables = nightly_guard.counted_tables_for_names(_manifest(project), names, COUNTED_SCHEMAS)
+    tables = nightly_guard.counted_tables_for_names(_manifest(project, parse_target), names, COUNTED_SCHEMAS)
     return nightly_guard.count_rows(tables, nightly_guard._psycopg2_connect(url))
 
 
@@ -273,8 +275,8 @@ def build_args() -> list[str]:
     return ["build", "--select", *NIGHTLY_MODELS, "--indirect-selection", "buildable"]
 
 
-def _write_record(root: Path, record: RunRecord) -> None:
-    path = root / RUNS_FILE
+def _write_record(root: Path, record: RunRecord, runs_file: Path = RUNS_FILE) -> None:
+    path = root / runs_file
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(asdict(record), sort_keys=True) + "\n")

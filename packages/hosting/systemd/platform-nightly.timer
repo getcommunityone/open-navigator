@@ -1,0 +1,9 @@
+[Unit]
+Description=Platform nightly at 12:30 a.m. Central, before the 7:05 brief (#5725)
+
+[Timer]
+OnCalendar=*-*-* 00:30:00 America/Chicago
+Persistent=true
+
+[Install]
+WantedBy=timers.target

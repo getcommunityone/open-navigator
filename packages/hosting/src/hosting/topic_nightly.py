@@ -207,8 +207,13 @@ def _run_guarded(
     ]
     env = dict(os.environ)
     env.setdefault("DBT_PROFILES_DIR", str(cwd))
+    return run_stoppable(cmd, cwd=cwd, env=env)
+
+
+def run_stoppable(cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str]) -> int:
+    """Run a child and return its exit code; a stop asks it to end (SIGINT) before it is killed."""
     logger.info("{}", " ".join(cmd))
-    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env)
+    proc = subprocess.Popen(list(cmd), cwd=str(cwd), env=dict(env))
     try:
         return proc.wait()
     except Stopped:
