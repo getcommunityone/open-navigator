@@ -16,10 +16,13 @@ from api.content_safety import safe_sql
 from api.routes import reels
 
 SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
+#: What is bound when the reader asks for no ``kinds``.
+DECISIONS = ["decision"]
 
 
 def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
     return {
+        "reel_id": decision_id, "kind": "decision", "topics": None, "topic_mentions": None, "matched_phrases": None,
         "event_decision_id": decision_id, "event_meeting_id": 7, "video_id": "abcdefghijk",
         "window_start_seconds": Decimal("12.500"), "clip_end_seconds": Decimal("72.500"),
         "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville", "state_code": "AL",
@@ -83,10 +86,10 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
     conn = _Conn([_row()], total=9)
     body = _get(monkeypatch, conn).json()
     (count_sql, count_params), (sql, params) = conn.calls
-    assert "ORDER BY c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id" in sql
-    assert "decision_clip_topic" not in sql + count_sql
+    assert "ORDER BY c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in sql
+    assert "FROM reel c" in sql and "FROM reel c" in count_sql and "JOIN reel_topic t" not in sql + count_sql
     assert SAFE in sql and SAFE in count_sql
-    assert params == (12, 0) and count_params == ()
+    assert params == (DECISIONS, 12, 0) and count_params == (DECISIONS,)
     assert body == {
         "items": [
             {
@@ -94,11 +97,12 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "end_seconds": 72.5, "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
-                "theme": None, "summary": None, "matched_text": None,
+                "theme": None, "summary": None, "matched_text": None, "reel_id": "d1", "kind": "decision", "topics": [],
+                "topic_mentions": None, "matched_phrases": [],
             }
         ],
         "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
-        "matched_scope": None, "limit": 12, "offset": 0,
+        "matched_scope": None, "limit": 12, "offset": 0, "kinds": DECISIONS,
     }  # fmt: skip
 
 
@@ -106,10 +110,11 @@ def test_a_topic_joins_the_clip_topics_on_its_integer_id(monkeypatch) -> None:
     conn = _Conn([_row(meeting_date=None)], total=22, topic={"topic_id": 100018, "query_id": "homelessness"})
     body = _get(monkeypatch, conn, topic="homelessness", limit=3, offset=6).json()
     (count_sql, count_params), (sql, params) = conn.calls
-    assert "JOIN decision_clip_topic t" in sql and "JOIN decision_clip_topic t" in count_sql
-    assert "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id" in sql
+    joined = "JOIN reel_topic t ON t.reel_id = c.reel_id"
+    assert joined in sql and joined in count_sql
+    assert "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id" in sql
     assert SAFE in sql and SAFE in count_sql
-    assert params == (100018, 3, 6) and count_params == (100018,)
+    assert params == (100018, DECISIONS, 3, 6) and count_params == (100018, DECISIONS)
     assert (body["topic"], body["total"], body["limit"], body["offset"]) == ("homelessness", 22, 3, 6)
     assert body["items"][0]["meeting_date"] is None
 
@@ -120,7 +125,7 @@ def test_a_theme_filters_the_clips_and_their_count(monkeypatch) -> None:
     (count_sql, count_params), (sql, params) = conn.calls
     for q in (count_sql, sql):
         assert reels.THEME_JOIN in q and "d.primary_theme = $1::text" in q and SAFE in q
-    assert params == ("Zoning and Land Use", 3, 0) and count_params == ("Zoning and Land Use",)
+    assert params == ("Zoning and Land Use", DECISIONS, 3, 0) and count_params == ("Zoning and Land Use", DECISIONS)
     assert body["total"] == 4
 
 
@@ -181,10 +186,10 @@ def test_a_place_filters_by_its_id_newest_meeting_first(monkeypatch) -> None:
     body = _get(monkeypatch, conn, place="mobile_0150000", limit=2).json()
     (count_sql, count_params), (sql, params) = conn.calls
     assert "c.jurisdiction_id = $1::text" in sql and "c.jurisdiction_id = $1::text" in count_sql
-    assert "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id LIMIT $2 OFFSET $3" in sql
-    assert "decision_clip_topic" not in sql and "mobile_0150000" not in sql + count_sql
+    assert "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id LIMIT $3 OFFSET $4" in sql
+    assert "JOIN reel_topic t" not in sql and "mobile_0150000" not in sql + count_sql
     assert SAFE in sql and SAFE in count_sql
-    assert params == ("mobile_0150000", 2, 0) and count_params == ("mobile_0150000",)
+    assert params == ("mobile_0150000", DECISIONS, 2, 0) and count_params == ("mobile_0150000", DECISIONS)
     assert (body["place"], body["topic"], body["total"]) == ("mobile_0150000", None, 413)
 
 
@@ -194,8 +199,9 @@ def test_a_place_and_a_topic_both_apply(monkeypatch) -> None:
     (count_sql, count_params), (sql, params) = conn.calls
     for text in (sql, count_sql):
         assert "t.topic_id = $1::int" in text and "c.jurisdiction_id = $2::text" in text
-    assert "LIMIT $3 OFFSET $4" in sql
-    assert params == (100018, "nowhere_0000000", 12, 0) and count_params == (100018, "nowhere_0000000")
+    assert "LIMIT $4 OFFSET $5" in sql
+    assert params == (100018, "nowhere_0000000", DECISIONS, 12, 0)
+    assert count_params == (100018, "nowhere_0000000", DECISIONS)
     assert r.status_code == 200
     assert (r.json()["items"], r.json()["total"], r.json()["topic"], r.json()["place"]) == (
         [], 0, "homelessness", "nowhere_0000000",
@@ -227,7 +233,7 @@ def test_census_geo_filters_exclude_private_homes_and_bind_geoid(monkeypatch, pa
         assert f"mpt.{col} = $1::text" in q
         assert geoid not in q
         assert SAFE in q
-    assert count_params == (geoid,) and params == (geoid, 5, 0)
+    assert count_params == (geoid, DECISIONS) and params == (geoid, DECISIONS, 5, 0)
     assert body["matched_scope"] == param and body["total"] == 3
 
 
@@ -246,10 +252,10 @@ def test_block_fallback_widens_through_block_group_tract_and_place(monkeypatch) 
     body = _get(monkeypatch, conn, block="011250101001002", place="testville_0100000", fallback=True).json()
     assert body["matched_scope"] == "tract" and body["total"] == 2
     assert [p for _, p in conn.calls] == [
-        ("011250101001002",),
-        ("011250101001",),
-        ("01125010100",),
-        ("01125010100", 12, 0),
+        ("011250101001002", DECISIONS),
+        ("011250101001", DECISIONS),
+        ("01125010100", DECISIONS),
+        ("01125010100", DECISIONS, 12, 0),
     ]
 
     # Empty on every Census level, falls back to place (town).
@@ -257,11 +263,11 @@ def test_block_fallback_widens_through_block_group_tract_and_place(monkeypatch) 
     body2 = _get(monkeypatch, conn2, block="011250101001002", place="testville_0100000", fallback=True).json()
     assert body2["matched_scope"] == "place" and body2["total"] == 7
     assert [p for _, p in conn2.calls] == [
-        ("011250101001002",),
-        ("011250101001",),
-        ("01125010100",),
-        ("testville_0100000",),
-        ("testville_0100000", 12, 0),
+        ("011250101001002", DECISIONS),
+        ("011250101001", DECISIONS),
+        ("01125010100", DECISIONS),
+        ("testville_0100000", DECISIONS),
+        ("testville_0100000", DECISIONS, 12, 0),
     ]
 
     # Empty everywhere -> empty list and matched_scope is None.

@@ -26,6 +26,7 @@ BAR = "Outdoor seating approved for The Test Bar and Grill"
 
 def _row(decision_id: str = "d1", **over: Any) -> dict[str, Any]:
     return {
+        "reel_id": decision_id, "kind": "decision", "topics": None, "topic_mentions": None, "matched_phrases": None,
         "event_decision_id": decision_id, "event_meeting_id": 7, "video_id": "abcdefghijk",
         "window_start_seconds": 12.5, "clip_end_seconds": 72.5, "headline": "Council approves sidewalk repairs",
         "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "body_name": "City Council",
@@ -50,6 +51,7 @@ class _Conn:
         for word, key in (
             ("person_government", "roster"),
             ("AS theme", "themes"),
+            ("AS slug", "topics"),
             ("latest_meeting_id", "towns"),
             ("place_label", "meeting"),
             ("AS moments", "town_meetings"),
@@ -123,7 +125,7 @@ def test_a_meeting_serves_its_moments_with_theme_and_place(monkeypatch) -> None:
     assert first["place"] == {"label": "1 Test St, Testville, MA", "latitude": 42.58, "longitude": -71.09, "location_is_approximate": False}
     assert (second["theme"], second["place"], second["officials"]) == (None, None, [])
     assert body["town_meetings"] == [{"event_meeting_id": 7, "meeting_date": "2026-12-01", "body_name": "City Council", "moments": 2}]
-    assert all(SAFE in sql for sql, _ in conn.calls if "decision_clip c" in sql)
+    assert all(SAFE in sql for sql, _ in conn.calls if "FROM reel c" in sql)
 
 
 @pytest.mark.parametrize(
@@ -299,11 +301,15 @@ def test_an_unsafe_clip_is_left_out_of_a_meeting(monkeypatch) -> None:
 def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
     town = {
         "jurisdiction_name": "Testville", "state_code": "MA", "state": "Massachusetts", "jurisdiction_id": "testville_2500000",
-        "moments": 3, "meetings": 2, "latest_meeting_id": 7, "latest_date": date(2026, 12, 1),
+        "moments": 3, "meetings": 2, "latest_meeting_id": 7, "latest_video_id": "abcdefghijk", "latest_date": date(2026, 12, 1),
     }  # fmt: skip
-    conn = _Conn(total=3, themes=[{"theme": "Parks", "moments": 2}], towns=[town])
+    topic = {"slug": "parks-funding", "name": "Parks funding", "moments": 2}
+    conn = _Conn(total=3, themes=[{"theme": "Parks", "moments": 2}], topics=[topic], towns=[town])
     body = _get(monkeypatch, conn, "overview").json()
-    assert body == {"total": 3, "themes": [{"theme": "Parks", "moments": 2}], "towns": [{**town, "latest_date": "2026-12-01"}]}
+    assert body == {
+        "kinds": ["decision"], "total": 3, "themes": [{"theme": "Parks", "moments": 2}], "topics": [topic],
+        "towns": [{**town, "latest_date": "2026-12-01"}],
+    }  # fmt: skip
     # The feed's own total and its theme filter read the same rows with the same rules.
     assert conn.calls[0][0] == reels._queries(None, None)[0]
     themes_sql = next(sql for sql, _ in conn.calls if "AS theme" in sql)

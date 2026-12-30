@@ -18,7 +18,7 @@ vi.mock('../../../api/reels', () => ({ fetchReels: vi.fn() }))
 vi.mock('../../../api/reelMap', () => ({ fetchMeetingMap: vi.fn(), fetchReelsOverview: vi.fn() }))
 
 const m = (id: string, start: number, over: Partial<Moment> = {}): Moment => ({
-  event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
   jurisdiction_name: 'Testville city', state_code: 'AL', meeting_date: '2026-01-02', theme: 'Parks', officials: [], ...over,
 })
 const data: MeetingMap = {
@@ -29,8 +29,10 @@ const data: MeetingMap = {
 }
 const overview: ReelsOverview = {
   total: 1200,
+  kinds: ['decision', 'topic'],
+  topics: [],
   themes: [{ theme: 'Parks', moments: 700 }, { theme: 'Housing', moments: 500 }],
-  towns: [{ jurisdiction_name: 'Testville', state_code: 'AL', state: 'Alabama', moments: 1200, meetings: 9, latest_meeting_id: 5, latest_date: '2026-01-02' }],
+  towns: [{ jurisdiction_name: 'Testville', state_code: 'AL', state: 'Alabama', moments: 1200, meetings: 9, latest_meeting_id: 5, latest_video_id: 'abcdefghijk', latest_date: '2026-01-02' }],
 }
 const row = { currentId: 'a', onPlay: () => {} }
 const wrap = (node: React.ReactNode, qc = new QueryClient()) => renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
@@ -60,7 +62,7 @@ it('has a jump button for each moment, except on the timeline, which is that lis
 })
 
 it('says so when the meeting has no clips', () => {
-  expect(open('map', null)).toContain('There are no clips from this meeting.')
+  expect(open('map', null)).toContain('We have no decision clips from this meeting.')
 })
 
 it('with no address to show, draws the town and says that is all it is, and still lists the moments', () => {

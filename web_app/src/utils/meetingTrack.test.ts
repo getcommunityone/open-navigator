@@ -4,7 +4,7 @@ import type { ReelClip } from '../api/reels'
 import { layTrack, numbered, spread, trackEnd, trackTicks, trackTitle } from './meetingTrack'
 
 const clips = (...starts: number[]): ReelClip[] =>
-  starts.map((s, i) => ({ event_decision_id: `m${i}`, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: s, end_seconds: s + 40, headline: `Item ${i}` }))
+  starts.map((s, i) => ({ reel_id: `m${i}`, kind: 'decision' as const, event_decision_id: `m${i}`, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: s, end_seconds: s + 40, headline: `Item ${i}` }))
 const H = 3600
 
 describe('which moments, and how far the line runs', () => {

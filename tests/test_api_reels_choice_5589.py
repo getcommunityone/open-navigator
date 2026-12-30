@@ -11,9 +11,16 @@ import pytest
 from api import privacy_redaction, reel_search
 from api.reel_search import is_match, matched_text, search_words
 from api.routes import reel_map, reels
-from tests.test_api_reels_5432 import SAFE, _Conn, _get, _no_officials_load, _row  # noqa: F401  (an autouse fixture)
+from tests.test_api_reels_5432 import (  # noqa: F401  (``_no_officials_load`` is an autouse fixture)
+    DECISIONS,
+    SAFE,
+    _Conn,
+    _get,
+    _no_officials_load,
+    _row,
+)
 
-NEWEST = "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.event_decision_id"
+NEWEST = "ORDER BY c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id"
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +41,7 @@ def test_a_state_filters_the_clips_and_their_count(monkeypatch) -> None:
     for text in (count_sql, sql):
         assert "c.state_code = $1::text" in text and SAFE in text
     assert NEWEST in sql
-    assert count_params == ("AL",) and params == ("AL", 3, 0)
+    assert count_params == ("AL", DECISIONS) and params == ("AL", DECISIONS, 3, 0)
     assert (body["state"], body["total"]) == ("AL", 505)
 
 
@@ -43,8 +50,8 @@ def test_a_meeting_plays_in_the_order_it_happened(monkeypatch) -> None:
     body = _get(monkeypatch, conn, meeting=7).json()
     (count_sql, count_params), (sql, params) = conn.calls
     assert "c.event_meeting_id = $1::int" in count_sql and SAFE in count_sql
-    assert "ORDER BY c.window_start_seconds, c.event_decision_id LIMIT $2 OFFSET $3" in sql
-    assert count_params == (7,) and params == (7, 12, 0)
+    assert "ORDER BY c.window_start_seconds, c.reel_id LIMIT $3 OFFSET $4" in sql
+    assert count_params == (7, DECISIONS) and params == (7, DECISIONS, 12, 0)
     assert (body["meeting"], body["total"]) == (7, 9)
 
 
@@ -61,10 +68,10 @@ def test_a_value_out_of_shape_is_rejected(monkeypatch, params) -> None:
 def test_the_list_and_the_topic_map_count_the_same_clips() -> None:
     """The number on a topic, a place or a state is the list's own total: one table, one filter, one join for the theme."""
     for sql in (reel_map._THEMES_SQL, reel_map._TOWNS_SQL, reel_map._MEETING_SQL, reel_map._TOWN_MEETINGS_SQL):
-        assert "FROM decision_clip c" in sql and SAFE in sql
+        assert "FROM reel c" in sql and SAFE in sql
     for asked in ({"theme": "Parks"}, {"place": "a_1"}, {"state": "AL"}, {"meeting": 7}):
         count_sql, items_sql, _ = reels._queries(None, **{"place": None, **asked})
-        assert count_sql.split(" WHERE ")[0].startswith("SELECT count(*) FROM decision_clip c") and SAFE in count_sql
+        assert count_sql.split(" WHERE ")[0].startswith("SELECT count(*) FROM reel c") and SAFE in count_sql
         assert count_sql.removeprefix("SELECT count(*) ") in items_sql
     assert reels.THEME_JOIN in reels._queries(None, None, "Parks")[0] and reels.THEME_JOIN in reel_map._THEMES_SQL
 
@@ -77,7 +84,7 @@ def test_a_search_counts_and_pages_only_what_matches_newest_first(monkeypatch) -
     conn, body = _search(monkeypatch, rows, "rezoning", limit=2, offset=1)
     ((sql, params),) = conn.calls
     # Every clip is read once, newest meeting first, and the page is cut from the matches.
-    assert NEWEST in sql and params == (None, 0) and "rezoning" not in sql
+    assert NEWEST in sql and params == (DECISIONS, None, 0) and "rezoning" not in sql
     assert (body["total"], body["q"], body["limit"], body["offset"]) == (3, "rezoning", 2, 1)
     assert [i["event_decision_id"] for i in body["items"]] == ["d1", "d2"]
     assert body["items"][0]["matched_text"] == "<mark>Rezoning</mark> item 1 approved"
@@ -171,7 +178,8 @@ def test_a_choice_and_a_census_area_go_together(monkeypatch) -> None:
     body = _get(monkeypatch, conn, state="AL", block="011250101001002").json()
     (count_sql, count_params), (_, params) = conn.calls
     assert "c.state_code = $1::text" in count_sql and "mpt.block_geoid = $2::text" in count_sql
-    assert count_params == ("AL", "011250101001002") and params == ("AL", "011250101001002", 12, 0)
+    assert count_params == ("AL", "011250101001002", DECISIONS)
+    assert params == ("AL", "011250101001002", DECISIONS, 12, 0)
     assert (body["state"], body["matched_scope"], body["total"]) == ("AL", "block", 2)
     rows = [_row("d1"), _row("d2", headline="Budget approved")]
     assert _search(monkeypatch, rows, "budget", tract="01125010100")[1]["matched_scope"] == "tract"
@@ -186,7 +194,7 @@ def test_words_with_no_letters_or_digits_find_nothing(monkeypatch) -> None:
 def _clip(**over):
     base = {
         "headline": "Stormwater rezoning approved", "decision_statement": "Current rates stay.", "jurisdiction_name": "Mobile",
-        "body_name": "City Council", "state": "Alabama", "state_code": "AL", "meeting_date": date(2026, 1, 2),
+        "body_name": "City Council", "state": "Alabama", "state_code": "AL", "meeting_date": date(2026, 1, 2), "topics": [],
     }  # fmt: skip
     return SimpleNamespace(**{**base, **over})
 

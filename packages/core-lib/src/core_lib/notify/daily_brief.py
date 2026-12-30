@@ -67,6 +67,7 @@ _DEFAULT_UNITS: tuple[str, ...] = (
     "gemini-free-daily.service",
     "topic-nightly.service",
     "news-nightly.service",
+    "archive-meetings-nightly.service",
 )
 #: The local news job runs once a night (#5673): with no good run for this long, a night was missed or failed.
 NEWS_OVERDUE_HOURS = 26

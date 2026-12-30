@@ -1,6 +1,8 @@
-// What a reel is, kept pure so it is tested: a clip of a decision as `GET /api/reels` serves it, and what a swipe means.
+// What a reel is, kept pure so it is tested: a clip of a decision, or of the minute a topic is said most (#5698), as
+// `GET /api/reels` serves it, and what a swipe means.
 // Nothing is estimated: a value the record lacks stays null.
-import type { ReelClip } from '../api/reels'
+import type { ReelClip, ReelTopic } from '../api/reels'
+import { meetingPageHref } from '../lib/meetingHref'
 import { plainTownName } from './myTowns'
 import { STATE_FIPS_TO_CODE } from './stateFips'
 
@@ -10,9 +12,12 @@ export const MAX_CLIP_SECONDS = 60
 export const REELS_WIDE = '(min-width: 1024px)'
 
 export interface Reel {
-  /** The decision's id. */
+  /** The clip's `reel_id`. A decision clip's is the decision's id. */
   id: string
-  meetingId: number
+  /** A decision on record, or the minute of a recording where a topic is said most. */
+  kind: ReelClip['kind']
+  /** Null when the recording has no meeting page. */
+  meetingId: number | null
   videoId: string
   start: number
   end: number
@@ -31,8 +36,14 @@ export interface Reel {
   place: string
   bodyName: string | null
   date: string | null
+  topics: ReelTopic[]
+  /** How often the topic is said in the clip; null on a decision clip. */
+  topicMentions: number | null
+  /** Our phrases for the topic that are said in the clip. */
+  matchedPhrases: string[]
   meetingUrl: string
-  decisionUrl: string
+  /** Null on a topic clip, which is not a decision. */
+  decisionUrl: string | null
 }
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -43,27 +54,44 @@ export function reelFromClip(clip: ReelClip): Reel | null {
   const end = Math.floor(clip.end_seconds)
   if (end - start < MIN_CLIP_SECONDS || !YT_ID.test(clip.video_id)) return null
   const townName = clip.jurisdiction_name?.replace(/\s+(city|town|village|borough|township|municipality|cdp)$/, '') || null
+  // A topic clip is not a decision: whatever it came with, it has no outcome, vote, theme or sentence on what was decided.
+  const decision = clip.kind === 'topic' ? null : clip
+  const meetingId = clip.event_meeting_id ?? null
   return {
-    id: clip.event_decision_id,
-    meetingId: clip.event_meeting_id,
+    id: clip.reel_id,
+    kind: clip.kind,
+    meetingId,
     videoId: clip.video_id,
     start,
     end,
     headline: clip.headline,
-    outcome: clip.outcome ?? null,
-    voteYes: clip.vote_yes ?? null,
-    voteNo: clip.vote_no ?? null,
-    theme: clip.theme ?? null,
-    summary: clip.summary ?? null,
+    outcome: decision?.outcome ?? null,
+    voteYes: decision?.vote_yes ?? null,
+    voteNo: decision?.vote_no ?? null,
+    theme: decision?.theme ?? null,
+    summary: decision?.summary ?? null,
     jurisdictionId: clip.jurisdiction_id ?? null,
     stateCode: clip.state_code ?? null,
     townName,
     place: [townName, clip.state_code].filter(Boolean).join(', '),
     bodyName: clip.body_name ?? null,
     date: clip.meeting_date ?? null,
-    meetingUrl: `/meetings/${clip.event_meeting_id}?t=${start}`,
-    decisionUrl: `/decisions/${encodeURIComponent(clip.event_decision_id)}`,
+    topics: clip.topics ?? [],
+    topicMentions: clip.topic_mentions ?? null,
+    matchedPhrases: clip.matched_phrases ?? [],
+    // With no meeting page, our own page for the recording; the video id was checked above, so there is one.
+    meetingUrl: meetingId === null ? meetingPageHref({ videoId: clip.video_id, startSeconds: start })! : `/meetings/${meetingId}?t=${start}`,
+    decisionUrl: decision?.event_decision_id ? `/decisions/${encodeURIComponent(decision.event_decision_id)}` : null,
   }
+}
+
+/** How often a topic clip says its topic, from the record's own count; null without one. */
+export function topicSaid({ topicMentions: n, matchedPhrases }: Pick<Reel, 'topicMentions' | 'matchedPhrases'>): string | null {
+  if (!n) return null
+  const times = `${n.toLocaleString('en-US')} ${n === 1 ? 'time' : 'times'}`
+  const [first, second] = matchedPhrases
+  if (!first) return `The topic comes up ${times} in this clip`
+  return second ? `The topic comes up ${times} in this clip, including “${first}”` : `“${first}” said ${times} in this clip`
 }
 
 /** "Dec 15, 2026" on a clip. */
