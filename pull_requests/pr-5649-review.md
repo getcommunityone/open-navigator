@@ -47,6 +47,6 @@ None.
 - The neutral line stays beside the map.
 
 ## Verification
-- `pytest`: 47 passed. `vitest` on the changed files: all passed after the merge (180, then 89 on the five files that changed again). `npx tsc --noEmit`: exit 0.
+- `pytest`: 47 passed. `vitest` on the changed files and the places maps: 187 passed, 0 failed. `npx tsc --noEmit`: exit 0.
 - As a Tuscaloosa reader at 390 and 1440 wide: Maps opened with `?state=AL`, Local issues kept Alabama, Jefferson County showed 26 in
   the title's list and in the panel, and switching back kept the state and the county. No page errors, no sideways scroll.
