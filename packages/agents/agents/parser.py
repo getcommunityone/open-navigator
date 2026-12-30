@@ -132,12 +132,12 @@ class ParserAgent(BaseAgent):
             logger.error(f"Error parsing document {doc.get('document_id')}: {e}")
             return None
     
-    def _extract_date(self, content: str, fallback_date: Optional[str]) -> str:
-        """Extract meeting date from content."""
+    def _extract_date(self, content: str, fallback_date: Optional[str]) -> Optional[str]:
+        """The meeting's date as its document or its source gives it, or None: never a made-up one (#5618)."""
         match = self.patterns["date"].search(content)
         if match:
             return match.group(0)
-        return fallback_date or datetime.now(UTC).isoformat()
+        return fallback_date or None
     
     def _extract_time(self, content: str) -> Optional[str]:
         """Extract meeting time from content."""

@@ -242,7 +242,11 @@ class AdvocacyWriterAgent(BaseAgent):
         
         # Add urgency if applicable
         if template["urgency"]:
-            body_parts.append("\n\n" + template["urgency"].format(**variables))
+            urgency = template["urgency"]
+            if not variables["meeting_date"]:
+                # A document without a date has none to name (#5618).
+                urgency = urgency.replace(" for {meeting_date}", "")
+            body_parts.append("\n\n" + urgency.format(**variables))
         
         # Add policy benefits
         body_parts.append("\n\n**Key Benefits:**")
