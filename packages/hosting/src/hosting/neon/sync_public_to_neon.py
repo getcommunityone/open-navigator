@@ -589,6 +589,9 @@ LAKEBASE_SERVING = frozenset(
         # decision clips and their topics for /api/reels (#5432): under 3k small rows
         "decision_clip",
         "decision_clip_topic",
+        # every clip Reels plays, the topic clips with them (#5698): under 10k small rows
+        "reel",
+        "reel_topic",
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",

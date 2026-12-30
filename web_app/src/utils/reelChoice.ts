@@ -6,7 +6,7 @@ import { themeLabel } from '../lib/themeLabel'
 import { CLIP_DATE, type PickedReel, type Reel } from './reels'
 import { stateName } from './routeMeta'
 
-export type ReelChoice = { kind: 'theme' | 'place' | 'state' | 'meeting' | 'q'; value: string }
+export type ReelChoice = { kind: 'theme' | 'topic' | 'place' | 'state' | 'meeting' | 'q'; value: string }
 
 /** The shortest and longest words the API takes. */
 export const SEARCH_MIN = 2
@@ -20,6 +20,7 @@ const VALID: Record<ReelChoice['kind'], (v: string) => boolean> = {
   meeting: (v) => /^[1-9]\d{0,9}$/.test(v) && Number(v) <= MEETING_MAX,
   place: (v) => v.length > 0 && v.length <= 120,
   state: (v) => /^[A-Z]{2}$/.test(v),
+  topic: (v) => /^[a-z0-9-]{1,120}$/.test(v),
   theme: (v) => v.length > 0 && v.length <= 120,
 }
 const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
@@ -45,12 +46,13 @@ export const choiceQuery = ({ kind, value }: ReelChoice): ReelQuery => (kind ===
 export const clipCount = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'clip' : 'clips'}`
 export const playAllLabel = (n: number): string => `Play all ${n.toLocaleString('en-US')}`
 
-const KIND_LABEL: Record<ReelChoice['kind'], string> = { theme: 'Topic', place: 'Place', state: 'State', meeting: 'Meeting', q: 'Search' }
+const KIND_LABEL: Record<ReelChoice['kind'], string> = { theme: 'Topic', topic: 'Topic', place: 'Place', state: 'State', meeting: 'Meeting', q: 'Search' }
 
-/** What the bar says is on. A place and a meeting are named by their own clips, so `name` is null until one is here. */
-export function choiceLabel({ kind, value }: ReelChoice, first: Pick<Reel, 'place' | 'date'> | undefined): { kind: string; name: string | null } {
+/** What the bar says is on. A topic, a place and a meeting are named by their own clips, so `name` is null until one is here. */
+export function choiceLabel({ kind, value }: ReelChoice, first: (Pick<Reel, 'place' | 'date'> & Partial<Pick<Reel, 'topics'>>) | undefined): { kind: string; name: string | null } {
   const name = {
     theme: () => themeLabel(value),
+    topic: () => first?.topics?.find((t) => t.slug === value)?.name ?? null,
     state: () => stateName(value) ?? value,
     q: () => `“${value}”`,
     place: () => first?.place || null,

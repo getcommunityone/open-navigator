@@ -2,8 +2,9 @@
 
 ``GET /api/reels/meetings/{event_meeting_id}`` and ``GET /api/reels/overview``.
 
-Both read the clips ``GET /api/reels`` serves (``public.decision_clip``), with the same safety filter, so the counts match.
-What is added per clip:
+Both read the clips ``GET /api/reels`` serves (``public.reel``), with the same ``kinds`` (decision clips unless asked
+otherwise, #5698) and the same safety filter, so the counts match. A topic clip is not a decision: it has no theme, place or
+official, and its recording may have no meeting page. What is added per decision clip:
 
 - ``place``: a road, or the address of a business or public building, that passed the place checks
   (``public.decision_place_label``, #508) and ``may_show`` in ``api/reel_map_rules.py``: never a property that could be a
@@ -34,7 +35,19 @@ from api.home_places import fetch_places
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.reel_map_rules import in_town, may_show
 from api.reel_officials import officials_in_meeting
-from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip, add_summary
+from api.routes.reels import (
+    _COLUMNS,
+    _SAFE,
+    THEME_JOIN,
+    KindsParam,
+    ReelClip,
+    ReelKind,
+    ReelTopic,
+    _clip,
+    _queries,
+    add_summary,
+    parse_kinds,
+)
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/reels", tags=["reels"])
@@ -49,7 +62,7 @@ _MEETING_SQL = f"""
            s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
            p.location_is_approximate AS location_is_approximate,
            j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
-    FROM decision_clip c
+    FROM reel c
     LEFT JOIN LATERAL (
         SELECT e.competing_views FROM event_decision e
         WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
@@ -57,15 +70,16 @@ _MEETING_SQL = f"""
     LEFT JOIN decision_speakers s ON s.event_decision_id = c.event_decision_id
     LEFT JOIN decision_place_label p ON p.event_decision_id = c.event_decision_id
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
-    WHERE c.event_meeting_id = $1::int AND {_SAFE}
-    ORDER BY c.window_start_seconds, c.event_decision_id
+    WHERE c.event_meeting_id = $1::int AND c.kind = ANY($2::text[]) AND {_SAFE}
+    ORDER BY c.window_start_seconds, c.reel_id
 """
 _TOWN_MEETINGS_SQL = f"""
-    SELECT c.event_meeting_id, c.meeting_date, min(c.body_name) AS body_name, count(*) AS moments
-    FROM decision_clip c
-    WHERE c.jurisdiction_name = $1::text AND c.state_code = $2::text AND {_SAFE}
-    GROUP BY c.event_meeting_id, c.meeting_date
-    ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC
+    SELECT c.event_meeting_id, max(c.meeting_date) AS meeting_date, min(c.body_name) AS body_name, count(*) AS moments
+    FROM reel c
+    WHERE c.jurisdiction_name = $1::text AND c.state_code = $2::text AND c.event_meeting_id IS NOT NULL
+      AND c.kind = ANY($3::text[]) AND {_SAFE}
+    GROUP BY c.event_meeting_id
+    ORDER BY max(c.meeting_date) DESC NULLS LAST, c.event_meeting_id DESC
     LIMIT {TOWN_MEETINGS_LIMIT}
 """
 #: The people who sit on the town's governing body and its mayor, not its boards and staff.
@@ -78,16 +92,31 @@ _ROSTER_SQL = f"""
 """
 _THEMES_SQL = f"""
     SELECT d.primary_theme AS theme, count(*) AS moments
-    FROM decision_clip c{THEME_JOIN}
-    WHERE d.primary_theme IS NOT NULL AND {_SAFE}
+    FROM reel c{THEME_JOIN}
+    WHERE d.primary_theme IS NOT NULL AND c.kind = ANY($1::text[]) AND {_SAFE}
     GROUP BY 1 ORDER BY 2 DESC, 1
 """
+# Only the topic a slug resolves to (the highest id, as ``_DETAIL_SQL`` picks it), so each count is that list's ``total``.
+_TOPICS_SQL = f"""
+    SELECT ct.query_id AS slug, ct.name, count(*) AS moments
+    FROM reel c
+    JOIN reel_topic rt ON rt.reel_id = c.reel_id
+    JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id
+    WHERE c.kind = ANY($1::text[]) AND {_SAFE}
+      AND ct.topic_id = (SELECT max(x.topic_id) FROM civicsearch_topic x WHERE x.query_id = ct.query_id)
+    GROUP BY ct.query_id, ct.name
+    ORDER BY count(*) DESC, ct.name
+"""
+# ``latest_meeting_id`` opens the meeting's map, which draws decisions, so it is the newest meeting that has one.
 _TOWNS_SQL = f"""
     SELECT c.jurisdiction_name, c.state_code, min(c.state) AS state, max(c.jurisdiction_id) AS jurisdiction_id,
-           count(*) AS moments, count(DISTINCT c.event_meeting_id) AS meetings, max(c.meeting_date) AS latest_date,
-           (array_agg(c.event_meeting_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC))[1] AS latest_meeting_id
-    FROM decision_clip c
-    WHERE {_SAFE}
+           count(*) AS moments, count(DISTINCT c.video_id) AS meetings, max(c.meeting_date) AS latest_date,
+           (array_agg(c.event_meeting_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC)
+                FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id,
+           (array_agg(c.video_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC NULLS LAST, c.video_id))[1]
+               AS latest_video_id
+    FROM reel c
+    WHERE c.kind = ANY($1::text[]) AND {_SAFE}
     GROUP BY c.jurisdiction_name, c.state_code
     ORDER BY max(c.meeting_date) DESC NULLS LAST, count(*) DESC, c.jurisdiction_name
 """
@@ -143,7 +172,7 @@ class MeetingMap(BaseModel):
     moments: list[Moment]
     #: The town's current officials, only when no moment has a confirmed name; empty when we hold no roster for the town.
     roster: list[MapOfficial]
-    #: The town's meetings that have clips, newest first.
+    #: The town's meetings that have a meeting page and clips of the kinds asked, newest first.
     town_meetings: list[TownMeeting]
 
 
@@ -158,15 +187,28 @@ class TownCount(BaseModel):
     state: str | None = None
     jurisdiction_id: str | None = None
     moments: int
+    #: Recordings with clips.
     meetings: int
-    latest_meeting_id: int
+    #: The newest meeting that has a meeting page; null when none of the town's clips has one.
+    latest_meeting_id: int | None
+    #: The recording of the town's newest clip.
+    latest_video_id: str
     latest_date: str | None = None
 
 
+class TopicCount(ReelTopic):
+    moments: int
+
+
 class ReelsOverview(BaseModel):
-    #: Every clip that can be played: the ``total`` of ``GET /api/reels``.
+    #: The kinds of clip counted, as ``GET /api/reels`` takes them.
+    kinds: list[ReelKind]
+    #: Every clip of those kinds that can be played: the ``total`` of ``GET /api/reels``.
     total: int
+    #: Decision clips only: a topic clip has no theme.
     themes: list[ThemeCount]
+    #: Most clips first. ``moments`` is the ``total`` of ``GET /api/reels?topic=<slug>`` with the same ``kinds``.
+    topics: list[TopicCount]
     towns: list[TownCount]
 
 
@@ -216,23 +258,27 @@ def _unavailable(span: Any, exc: Exception, what: str) -> HTTPException:
 
 
 @router.get("/overview", response_model=ReelsOverview)
-async def reels_overview() -> ReelsOverview:
-    """Every playable clip counted by theme and by town, newest town first."""
+async def reels_overview(kinds: KindsParam = "decision") -> ReelsOverview:
+    """Every playable clip of the kinds asked, counted by theme, by topic and by town, newest town first."""
+    asked = parse_kinds(kinds)
+    count_sql, _, count_params = _queries(None, None, kinds=asked)  # the list's own total
     with tracer.start_as_current_span("reels-overview") as span:
+        span.set_attribute("reels.kinds", ",".join(asked))
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                total = await conn.fetchval(
-                    f"SELECT count(*) FROM decision_clip c WHERE {_SAFE}"
-                )
-                themes = await conn.fetch(_THEMES_SQL)
-                towns = await conn.fetch(_TOWNS_SQL)
+                total = await conn.fetchval(count_sql, *count_params)
+                themes = await conn.fetch(_THEMES_SQL, asked)
+                topics = await conn.fetch(_TOPICS_SQL, asked)
+                towns = await conn.fetch(_TOWNS_SQL, asked)
         except Exception as exc:
             raise _unavailable(span, exc, "overview") from exc
         span.set_attribute("reels.towns", len(towns))
         return ReelsOverview(
+            kinds=asked,
             total=int(total or 0),
             themes=[ThemeCount(theme=r["theme"], moments=r["moments"]) for r in themes],
+            topics=[TopicCount(slug=r["slug"], name=r["name"], moments=r["moments"]) for r in topics],
             towns=[
                 TownCount(
                     jurisdiction_name=r["jurisdiction_name"],
@@ -242,6 +288,7 @@ async def reels_overview() -> ReelsOverview:
                     moments=r["moments"],
                     meetings=r["meetings"],
                     latest_meeting_id=r["latest_meeting_id"],
+                    latest_video_id=r["latest_video_id"],
                     latest_date=_iso(r["latest_date"]),
                 )
                 for r in towns
@@ -252,23 +299,28 @@ async def reels_overview() -> ReelsOverview:
 @router.get("/meetings/{event_meeting_id}", response_model=MeetingMap)
 async def reels_meeting(
     event_meeting_id: int = Path(..., ge=1, le=2_147_483_647),
+    kinds: KindsParam = "decision",
 ) -> MeetingMap:
-    """One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip."""
+    """One meeting's clips with their themes, checked addresses and the officials on record. 404 when it has no clip of the
+    kinds asked."""
+    asked = parse_kinds(kinds)
     with tracer.start_as_current_span("reels-meeting") as span:
         span.set_attribute("reels.meeting", event_meeting_id)
+        span.set_attribute("reels.kinds", ",".join(asked))
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = [
                     r
-                    for r in await fetch_places(conn, _MEETING_SQL, event_meeting_id)
+                    for r in await fetch_places(conn, _MEETING_SQL, event_meeting_id, asked)
                     if _is_safe(r)
                 ]
                 if not rows:
                     raise HTTPException(
                         status_code=404, detail="No clips from this meeting."
                     )
-                head = rows[0]
+                # A decision's row heads the answer when there is one: it names the body more often than a topic clip does.
+                head = next((r for r in rows if r["kind"] == "decision"), rows[0])
                 town, state_code = head["jurisdiction_name"], head["state_code"]
                 roster = (
                     await conn.fetch(_ROSTER_SQL, head["jurisdiction_id"])
@@ -276,7 +328,7 @@ async def reels_meeting(
                     else []
                 )
                 meetings = (
-                    await conn.fetch(_TOWN_MEETINGS_SQL, town, state_code)
+                    await conn.fetch(_TOWN_MEETINGS_SQL, town, state_code, asked)
                     if town and state_code
                     else []
                 )

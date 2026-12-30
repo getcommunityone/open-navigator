@@ -3,10 +3,10 @@
 Only the words we serve are searched, after the name and address filter: a resident's surname that the site shortens to an
 initial, or a home address it takes out, finds nothing.
 
-Every word asked has to be in the clip: in its headline, the decision's sentence, the place, the body or the state. A word
-of five letters or more is found anywhere in a longer one ("water" in "stormwater", "zoning" in "rezoning"); a shorter one
-only where a word starts, so "rent" doesn't find "current"; a single letter only on its own. ``markWords`` in
-``web_app/src/utils/reelChoice.ts`` marks the place by the same rule.
+Every word asked has to be in the clip: in its headline, the decision's sentence, the place, the body, the state or the name
+of one of its topics. A word of five letters or more is found anywhere in a longer one ("water" in "stormwater", "zoning" in
+"rezoning"); a shorter one only where a word starts, so "rent" doesn't find "current"; a single letter only on its own.
+``markWords`` in ``web_app/src/utils/reelChoice.ts`` marks the place by the same rule.
 """
 
 from __future__ import annotations
@@ -46,14 +46,15 @@ _SEARCHED = ("headline", "decision_statement", *_WHERE)
 
 
 def is_match(clip: Any, words: list[str], fields: tuple[str, ...] = _SEARCHED) -> bool:
-    """Whether every word is in the clip. No words, no match."""
-    texts = [getattr(clip, f) for f in fields]
+    """Whether every word is in ``fields`` of the clip or the name of one of its topics. No words, no match. A topic's name
+    is our own label, so the name and address filter never changes it."""
+    texts = [getattr(clip, f) for f in fields] + [t.name for t in clip.topics]
     return bool(words) and all(any(_found(w, t) for t in texts) for w in words)
 
 
 def matched_text(clip: Any, words: list[str]) -> str | None:
     """The headline, or the decision's sentence when more of the words are in it, with ``<mark>`` around them. Null when the
-    match is only in the place, the body or the state."""
+    match is only in the place, the body, the state or a topic's name that isn't the headline."""
     count, _, text = max(
         (sum(_found(w, t) for w in words), first, t or "") for first, t in ((1, clip.headline), (0, clip.decision_statement))
     )
@@ -65,7 +66,7 @@ def matched_text(clip: Any, words: list[str]) -> str | None:
 
 #: What the filter changes on a clip, and what its answer depends on.
 _FILTERED = ("headline", "decision_statement", "outcome")
-_READ = ("event_decision_id", *_FILTERED, "jurisdiction_name", "state_code", "body_name")
+_READ = ("reel_id", *_FILTERED, "jurisdiction_name", "state_code", "body_name")
 #: Clips already filtered: ``_READ`` as recorded, to ``_FILTERED`` as served. The filter takes about a millisecond a clip, so
 #: without this every search on a common word would take seconds. It starts again with each new list of officials (hourly).
 _served: dict[str, Any] = {"officials": None, "clips": {}}
