@@ -48,6 +48,7 @@ from scrapers.platforms.public_portals import BOARD_NOTE
 from scrapers.platforms.public_portals import READABLE as PUBLIC_PORTALS
 from scrapers.platforms.public_video import READABLE as PUBLIC_VIDEO
 from scrapers.platforms.public_video import vimeo_key
+from scrapers.platforms.store import PORTAL_TABLE
 
 SURVEY_TABLE = "bronze.bronze_jurisdiction_meeting_source"
 LANDED_TABLE = "bronze.bronze_platform_meeting"
@@ -67,6 +68,10 @@ class PortalTarget:
     granicus_host: Optional[str] = None  # for a Legistar client: the same government's Granicus host
     name: Optional[str] = None
     url: Optional[str] = None  # surveyed page, for vendors other than Legistar/Granicus
+    # Set by due_targets (#5725): why the portal is due, and its portal row before this read.
+    due_group: str | None = None
+    held_status: str | None = None
+    held_detail: str | None = None
 
 
 # Explicitly registered public meeting portals not in the #460 data-center survey (#2011).
@@ -462,3 +467,141 @@ def load_candidates(cur: Any, exclude_jurisdictions: Iterable[str], limit: int) 
         extra = [r["granicus_slug"]] if r.get("granicus_slug") else []
         out.append(Candidate(government=_gov(r), data_center=bool(r["dc"]), extra_slugs=extra))
     return out
+
+
+# --------------------------------------------------------------------------------
+# The nightly list (#5725)
+# --------------------------------------------------------------------------------
+
+#: The platforms ``--due`` reads. Left out of ``run.READABLE_PLATFORMS``, because no reader or another command reads
+#: them: cablecast (no portal has ever listed a meeting) and primegov (robots.txt refuses them). novusagenda is dropped
+#: (#3237), and own_website and parentsquare have their own commands.
+DUE_PLATFORMS: tuple[str, ...] = (
+    "boardbook", "civicclerk", "civicplus_agenda_center", "civicweb", "eboard", "escribe", "granicus", "iqm2",
+    "legistar", "municode_meetings", "powerdms", "swagit", "vimeo",
+)
+#: Vendors that serve every government from one host, the portal being "host/id": one site when it refuses us.
+ONE_HOST_PLATFORMS: tuple[str, ...] = ("boardbook", "eboard", "powerdms")
+#: A portal is active with a meeting dated this many days back to this many days ahead.
+ACTIVE_BACK_DAYS = 14
+ACTIVE_AHEAD_DAYS = 7
+#: The groups, in the order they are read.
+DUE_GROUPS: tuple[str, ...] = ("week", "active", "quiet", "error", "refused")
+#: How long ago a portal of each group must have been read to be due. 30 days for a site that refused us.
+DUE_AFTER_HOURS: dict[str, int] = {"week": 20, "active": 20, "quiet": 7 * 24, "error": 30 * 24, "refused": 30 * 24}
+
+# A CivicClerk tenant can be stored under two addresses (x.civicclerk.com and x.portal.civicclerk.com); its meetings are
+# always under the second, so ``held_as`` is one per tenant. ``site`` is what a refusal closes: the same host with and
+# without www.
+_DUE_SQL = f"""
+WITH p AS (
+    SELECT platform, portal, portal_url, jurisdiction_id, state_code, found_via, data_center, status, detail,
+           checked_at,
+           CASE WHEN platform = 'civicclerk' THEN split_part(portal, '.', 1) || '.portal.civicclerk.com'
+                ELSE portal END AS held_as,
+           regexp_replace(CASE WHEN platform = ANY(%(one_host)s) THEN split_part(portal, '/', 1) ELSE portal END,
+                          '^www[.]', '') AS site
+    FROM {PORTAL_TABLE}
+    WHERE platform = ANY(%(platforms)s)
+),
+one AS (
+    SELECT DISTINCT ON (platform, held_as) p.*, max(checked_at) OVER (PARTITION BY platform, held_as) AS last_checked
+    FROM p
+    ORDER BY platform, held_as, (portal = held_as) DESC, checked_at DESC, portal
+),
+near AS (
+    SELECT platform, portal AS held_as, bool_or(meeting_date >= current_date) AS this_week
+    FROM {LANDED_TABLE}
+    WHERE platform = ANY(%(platforms)s)
+      AND meeting_date BETWEEN current_date - %(back)s AND current_date + %(ahead)s
+    GROUP BY 1, 2
+),
+grouped AS (
+    SELECT one.*,
+           CASE WHEN one.status = 'blocked' THEN 'refused'
+                WHEN one.status NOT IN ('ok', 'empty') THEN 'error'
+                WHEN near.this_week THEN 'week'
+                WHEN near.held_as IS NOT NULL THEN 'active'
+                ELSE 'quiet' END AS due_group
+    FROM one
+    LEFT JOIN near ON near.platform = one.platform AND near.held_as = one.held_as
+    WHERE one.status <> 'robots_disallowed'
+)
+SELECT g.platform, g.portal, g.portal_url, g.jurisdiction_id, g.state_code, g.found_via, g.data_center, g.status,
+       g.detail, g.due_group
+FROM grouped g
+WHERE g.last_checked < now() - make_interval(hours => (%(hours)s)[array_position(%(groups)s, g.due_group)])
+  AND NOT EXISTS (
+      SELECT 1 FROM p b
+      WHERE b.platform = g.platform AND b.site = g.site AND b.status = 'blocked'
+        AND b.checked_at > now() - make_interval(hours => %(refused_hours)s)
+  )
+ORDER BY array_position(%(groups)s, g.due_group), g.last_checked, g.platform, g.portal
+"""
+
+
+def _legistar_granicus_hosts(cur: Any) -> tuple[dict[str, str], dict[str, str]]:
+    """The Granicus host of each Legistar client: the one its held videos play on, and by government for the rest."""
+    cur.execute(
+        f"SELECT portal, mode() WITHIN GROUP (ORDER BY split_part(split_part(video_url, '//', 2), '/', 1)) "
+        f"FROM {LANDED_TABLE} WHERE platform = 'legistar' AND video_url_source = 'granicus_clip' GROUP BY portal"
+    )
+    by_client = dict(cur.fetchall())
+    cur.execute(
+        f"SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, portal FROM {PORTAL_TABLE} "
+        "WHERE platform = 'granicus' AND jurisdiction_id IS NOT NULL "
+        "ORDER BY jurisdiction_id, (status = 'ok') DESC, portal"
+    )
+    return by_client, dict(cur.fetchall())
+
+
+def due_targets(
+    cur: Any, *, platforms: Iterable[str] | None = None, state_code: str | None = None
+) -> list[PortalTarget]:
+    """The portals due for a read tonight, in the order to read them (#5725).
+
+    - **week** / **active**: a portal that answered, with a meeting from 14 days ago to 7 days ahead, not read for 20
+      hours. ``week`` has one today or in the next 7 days, and goes first.
+    - **quiet**: any other portal that answered, not read for 7 days.
+    - **error**: not read for 30 days.
+    - **refused**: not read for 30 days; no portal of a site is listed while the site, with or without ``www.``, refused
+      us in the last 30 days.
+
+    A portal robots.txt disallows is never listed. Within a group, the one read longest ago comes first. Each target
+    keeps its portal row's page, government and ``found_via``.
+    """
+    wanted = [p for p in DUE_PLATFORMS if platforms is None or p in {x.lower() for x in platforms}]
+    if not wanted:
+        return []
+    cur.execute(
+        _DUE_SQL,
+        {
+            "platforms": wanted,
+            "one_host": list(ONE_HOST_PLATFORMS),
+            "back": ACTIVE_BACK_DAYS,
+            "ahead": ACTIVE_AHEAD_DAYS,
+            "groups": list(DUE_GROUPS),
+            "hours": [DUE_AFTER_HOURS[g] for g in DUE_GROUPS],
+            "refused_hours": DUE_AFTER_HOURS["refused"],
+        },
+    )
+    rows = cur.fetchall()
+    by_client, by_government = _legistar_granicus_hosts(cur) if any(r[0] == "legistar" for r in rows) else ({}, {})
+    return [
+        PortalTarget(
+            platform=platform,
+            portal=portal,
+            jurisdiction_id=jurisdiction_id,
+            state_code=state,
+            found_via=found_via,
+            data_center=data_center,
+            granicus_host=(by_client.get(portal) or by_government.get(jurisdiction_id))
+            if platform == "legistar" else None,
+            url=url,
+            due_group=group,
+            held_status=status,
+            held_detail=detail,
+        )
+        for platform, portal, url, jurisdiction_id, state, found_via, data_center, status, detail, group in rows
+        if state_code is None or (state or "").upper() == state_code.upper()
+    ]

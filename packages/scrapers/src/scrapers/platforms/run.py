@@ -20,11 +20,16 @@ Usage::
     python -m scrapers.platforms.run --jurisdiction-id tuscaloosa_0177256 --apply   # current sources from the dated history (#1824)
     python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
     python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-board --concurrency 4 --limit 20 --apply   # board names (#5716)
+    python -m scrapers.platforms.run --due --max-minutes 90 --apply          # the portals due tonight (#5725)
 
 ``--missing-board`` reads again the known CivicPlus Agenda Center portals whose held meetings have no board, one page
 (and robots.txt) each, places with the most recent recordings first. A held row keeps its government and its links, and
 no name is cleared. It stops after 5 portals in a row refuse, or 10 in all, and a second run goes on where the first
 stopped.
+
+``--due`` reads the portals the nightly job should read tonight (``discover.due_targets``: those with a meeting near
+today once a day, the others once a week), the last 45 days and everything ahead. It never empties a held value or link,
+and counts what it added from the warehouse. See :mod:`scrapers.platforms.due` for when it stops.
 
 Up to ``--concurrency`` portals (default 16, or 4 with ``--missing-board``) are read at once, each on a different host, and
 every host still gets one request at a time (#3562). Portals that share one vendor host (every
@@ -43,15 +48,16 @@ import json
 import re
 import time
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
 from loguru import logger
 
-from scrapers.platforms import boardbook, eboard, granicus, legistar, powerdms, public_portals, public_video
+from scrapers.platforms import boardbook, due, eboard, granicus, legistar, powerdms, public_portals, public_video
 from scrapers.platforms.discover import (
     PortalTarget,
+    due_targets,
     landed_targets,
     load_candidates,
     load_survey_rows,
@@ -152,6 +158,8 @@ async def read_target(
 
 
 DEFAULT_CONCURRENCY = 16
+#: How far back a run reads unless ``--since`` says otherwise (``--due`` reads ``due.SINCE_DAYS``).
+DEFAULT_SINCE = date(2025, 1, 1)
 
 #: The platform whose listing names a board, for ``--missing-board`` (#5716).
 BOARD_PLATFORM = "civicplus_agenda_center"
@@ -310,6 +318,16 @@ def board_line(board: dict[str, Any], *, applied: bool) -> str:
         f"({board['places_read']:,} places), {board['refused']:,} refused, {board['errors']:,} errors; {files}; "
         f"{pace}; {board['portals_left']:,} portals not asked this run"
     )
+
+
+def write_due(store: Any, res: PortalResult, t: PortalTarget) -> due.Added:
+    """Write one ``--due`` read without taking anything from a held row; returns what the warehouse gained (#5725)."""
+    due.keep_board_note(res, t)
+    uids = [m.meeting_uid for m in res.meetings]
+    before = store.held_counts(res.platform, uids) if uids else (0, 0, 0)
+    store.write_portal(res, keep=BOARD_KEEP, fill=BOARD_FILL, never_blank=True)
+    after = store.held_counts(res.platform, uids) if uids else (0, 0, 0)
+    return after[0] - before[0], after[1] - before[1], after[2] - before[2]
 
 
 def summarize(results: Sequence[PortalResult]) -> dict[str, Any]:
@@ -478,12 +496,21 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
                   or getattr(args, "powerdms_site", None) or getattr(args, "boardbook_org", None)
                   or getattr(args, "eboard_site", None))
     board_run = getattr(args, "missing_board", False)
+    due_run = getattr(args, "due", False)
+    if due_run and (board_run or manual or args.data_center or args.jurisdiction_id or args.pattern_target):
+        raise SystemExit("--due takes its own list (with --platform, --state-code, --limit or --sample if wanted), "
+                         "not another list of portals")
+    if not due_run and (getattr(args, "max_minutes", 0) or getattr(args, "sample", 0)
+                        or getattr(args, "summary_file", None)):
+        raise SystemExit("--max-minutes, --sample and --summary-file only work with --due")
+    if args.since is None:
+        args.since = date.today() - timedelta(days=due.SINCE_DAYS) if due_run else DEFAULT_SINCE
     if board_run and ([p.lower() for p in args.platform or []] != [BOARD_PLATFORM] or manual or args.data_center
                       or args.jurisdiction_id or args.pattern_target):
         raise SystemExit(f"--missing-board takes --platform {BOARD_PLATFORM} (with --state-code and --limit if wanted), "
                          "not another list of portals")
-    if getattr(args, "limit", 0) and not board_run:
-        raise SystemExit("--limit only works with --missing-board")
+    if getattr(args, "limit", 0) and not (board_run or due_run):
+        raise SystemExit("--limit only works with --missing-board or --due")
     if args.jurisdiction_id and not manual and not args.data_center:
         if store is None:
             raise SystemExit("--jurisdiction-id alone needs the warehouse (it reads the meeting source history)")
@@ -502,6 +529,17 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             targets = targets[: args.limit]
         before = store.board_counts(BOARD_PLATFORM, [t.portal for t in targets])
         logger.info("{:,} portals hold meetings with no board and are not read yet; reading {:,}", listed, len(targets))
+    due_listed: list[PortalTarget] = []
+    if due_run:
+        if cur is None:
+            raise SystemExit("--due needs the warehouse (it reads when each portal was last read)")
+        due_listed = due_targets(cur, platforms=args.platform, state_code=args.state_code)
+        targets = due.spread(due_listed, args.sample)
+        if args.limit:
+            targets = targets[: args.limit]
+        by_group = Counter(t.due_group for t in due_listed)
+        logger.info("{:,} portals are due ({}); reading {:,}", len(due_listed),
+                    ", ".join(f"{n:,} {group}" for group, n in by_group.items()) or "none", len(targets))
     if args.data_center:
         if cur is None:
             raise SystemExit("--known-sources needs the warehouse (it reads bronze_jurisdiction_meeting_source)")
@@ -572,7 +610,24 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         concurrency = BOARD_CONCURRENCY if board_run else DEFAULT_CONCURRENCY
     async with PoliteClient(min_interval_s=args.min_interval) as http:
         started = time.monotonic()
-        read = await read_targets(http, targets, args, store, concurrency=concurrency)
+        if due_run:
+            import psycopg2
+
+            night = await due.read_due(
+                targets,
+                read_one=lambda t: read_target(http, t, args, store),
+                write_one=(lambda res, t: write_due(store, res, t)) if args.apply else None,
+                host_of=target_host,
+                stopped_hosts=http.stopped_hosts,
+                concurrency=concurrency,
+                refusals_in_a_row=STOP_AFTER_REFUSALS,
+                refusals_in_all=STOP_AFTER_REFUSALS_IN_ALL,
+                max_minutes=args.max_minutes,
+                rejected=(psycopg2.DataError, psycopg2.IntegrityError),
+            )
+            results, read = list(night.results), []
+        else:
+            read = await read_targets(http, targets, args, store, concurrency=concurrency)
         seconds = time.monotonic() - started
         for t, res in zip(targets, read):
             results.append(res)
@@ -605,6 +660,11 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         held, named = store.board_counts(BOARD_PLATFORM, answered)
         summary["board"] = board_summary(results, listed=listed, before=before, after=after, held=held, named=named,
                                          seconds=seconds)
+    if due_run:
+        summary["due"] = due.due_summary(night, listed=due_listed, applied=bool(args.apply), seconds=seconds)
+        if args.summary_file:
+            args.summary_file.parent.mkdir(parents=True, exist_ok=True)
+            args.summary_file.write_text(json.dumps(summary["due"], indent=2))
     resurvey = record_outcomes(store, outcomes, apply=bool(args.apply))
     summary["resurvey"] = resurvey
     summary["source_outcomes"] = [{"platform": r["platform"], "url": r["url"], "status": st} for r, st, _ in outcomes]
@@ -626,7 +686,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--platform", action="append", help="with --known-sources, only this platform (repeatable)")
     p.add_argument("--missing-board", action="store_true",
                    help=f"with --platform {BOARD_PLATFORM}: read again the known portals whose meetings have no board")
-    p.add_argument("--limit", type=int, default=0, help="with --missing-board, the most portals to read (0 = all)")
+    p.add_argument("--due", action="store_true",
+                   help="read the portals due tonight, by when each was last read and its meetings (#5725)")
+    p.add_argument("--max-minutes", type=float, default=0,
+                   help="with --due, start no new portal after this many minutes (0 = no limit)")
+    p.add_argument("--limit", type=int, default=0,
+                   help="with --missing-board or --due, the most portals to read (0 = all)")
+    p.add_argument("--sample", type=int, default=0,
+                   help="with --due, read this many portals taken evenly from the whole list, to time a night")
+    p.add_argument("--summary-file", type=Path, help="with --due, also write what the run did to this JSON file")
     p.add_argument("--pattern-target", type=int, default=0, help="find this many more Legistar portals by URL pattern")
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
@@ -639,7 +707,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant; "
                    "alone, read that government's current sources from the dated history (#1824)")
     p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --known-sources, limits the portals to this state")
-    p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
+    p.add_argument("--since", type=date.fromisoformat,
+                   help=f"leave out older meetings (default {DEFAULT_SINCE}; {due.SINCE_DAYS} days ago with --due)")
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")
     p.add_argument("--concurrency", type=int,
@@ -673,6 +742,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     logger.success("Summary: {}", json.dumps(summary, default=str))
     if "board" in summary:
         logger.success("{}", board_line(summary["board"], applied=summary["applied"]))
+    if "due" in summary:
+        logger.success("{}", due.due_line(summary["due"]))
     return 0
 
 
