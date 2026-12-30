@@ -158,8 +158,38 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
   return { drag, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClickCapture, onDragStart } }
 }
 
-// One wheel or trackpad gesture is many events in a row. Kept here, so it is still one gesture on the next clip's card.
-const wheel = { at: -Infinity, sum: 0, spent: false }
+/** The window is too short for the page (a small window, or a page made larger): then the wheel and Page Down scroll it. */
+export const pageScrolls = () => document.documentElement.scrollHeight > document.documentElement.clientHeight + 1
+
+/** Events closer together than this are one gesture. */
+const WHEEL_GAP_MS = 200
+const WHEEL_DISTANCE = 40
+export const newWheel = () => ({ at: -Infinity, sum: 0, spent: false })
+
+/** One wheel or trackpad gesture is many events in a row and changes one clip: the step to take now, if any. */
+export function wheelStep(wheel: ReturnType<typeof newWheel>, e: Pick<WheelEvent, 'timeStamp' | 'deltaY' | 'deltaMode'>): 'next' | 'previous' | null {
+  if (e.timeStamp - wheel.at > WHEEL_GAP_MS) Object.assign(wheel, { sum: 0, spent: false })
+  wheel.at = e.timeStamp
+  if (wheel.spent) return null
+  wheel.sum += e.deltaY * (e.deltaMode === 1 ? 40 : 1)
+  if (Math.abs(wheel.sum) < WHEEL_DISTANCE) return null
+  wheel.spent = true
+  return wheel.sum > 0 ? 'next' : 'previous'
+}
+
+/** Whether this turn of the wheel is for the clips, not for something that scrolls or zooms. */
+export function wheelIsForClips(e: Pick<WheelEvent, 'target' | 'ctrlKey' | 'deltaX' | 'deltaY'>, slot: HTMLElement): boolean {
+  // Only over the card: the sheet of Details scrolls as any sheet does. A pinch zooms, and sideways isn't a change.
+  // While a card slides in, the slot itself shows beside it: that is still the card, or the page would scroll.
+  const on = e.target as Element
+  if ((on !== slot && !on.closest('[data-testid="reel"]')) || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return false
+  // With the sign-in box up on a short window the column scrolls, so every button stays in reach.
+  const column = slot.closest('[data-testid="reel-column"]')
+  return !(column && column.scrollHeight > column.clientHeight + 1) && !pageScrolls()
+}
+
+// Kept here, so it is still one gesture on the next clip's card.
+const wheel = newWheel()
 
 /** The wheel over the card changes the clip. `slot` stays in place from clip to clip, so no event slips past. */
 export function useWheelClips(slot: RefObject<HTMLElement>, steps: {
@@ -173,22 +203,10 @@ export function useWheelClips(slot: RefObject<HTMLElement>, steps: {
     const el = slot.current
     if (!el) return
     const turn = (e: WheelEvent) => {
-      // Only over the card: the sheet of Details scrolls as any sheet does. A pinch zooms, and sideways isn't a change.
-      // While a card slides in, the slot itself shows beside it: that is still the card, or the page would scroll.
-      const on = e.target as Element
-      if ((on !== el && !on.closest('[data-testid="reel"]')) || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-      // With the sign-in box up on a short window the column scrolls, so every button stays in reach.
-      const column = el.closest('[data-testid="reel-column"]')
-      if (column && column.scrollHeight > column.clientHeight + 1) return
+      if (!wheelIsForClips(e, el)) return
       e.preventDefault()
-      if (e.timeStamp - wheel.at > 200) Object.assign(wheel, { sum: 0, spent: false })
-      wheel.at = e.timeStamp
-      if (wheel.spent) return
-      wheel.sum += e.deltaY * (e.deltaMode === 1 ? 40 : 1)
-      if (Math.abs(wheel.sum) < 40) return
-      wheel.spent = true
-      const down = wheel.sum > 0
-      if (down ? latest.current.canNext : latest.current.canPrevious) latest.current.onAction(down ? 'next' : 'previous')
+      const step = wheelStep(wheel, e)
+      if (step && (step === 'next' ? latest.current.canNext : latest.current.canPrevious)) latest.current.onAction(step)
     }
     el.addEventListener('wheel', turn, { passive: false })
     return () => el.removeEventListener('wheel', turn)

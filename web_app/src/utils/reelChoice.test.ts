@@ -90,6 +90,14 @@ describe('the keys (#5589)', () => {
   it('M is the Topic map, Space plays, and the arrows change the clip', () => {
     expect(['m', 'M', ' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'x'].map((k) => press(k))).toEqual(['map', 'map', 'play', 'next', 'previous', 'next', 'previous', null])
   })
+  it('Page Up and Page Down scroll when there is something to scroll', () => {
+    const page = (key: string, selector: string | null, pageScrolls: boolean) =>
+      reelKey({ key, ctrlKey: false, metaKey: false, altKey: false, target: { closest: (s: string) => (selector && s.includes(selector) ? {} : null) } }, pageScrolls)
+    expect(page('PageDown', null, false)).toBe('next')
+    expect(page('PageDown', null, true)).toBeNull()
+    expect(page('PageUp', 'meeting-panel', false)).toBeNull()
+    expect(page('ArrowDown', null, true)).toBe('next')
+  })
   it('does nothing while the reader types in a field', () => {
     for (const field of ['input', 'textarea', 'select', '[contenteditable="true"]']) {
       for (const key of ['m', ' ', 'ArrowDown']) expect(press(key, field)).toBeNull()

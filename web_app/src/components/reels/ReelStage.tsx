@@ -193,7 +193,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
             </h2>
             <p className={`mx-4 mt-1.5 text-[15px] text-stone-200 ${reel.kind === 'topic' ? 'line-clamp-2' : 'line-clamp-1'} ${shortHide}`}>{under}</p>
             {reel.meetingId !== null && (
-              <div role="group" aria-label="Topic map of this meeting" className={`grid gap-1.5 px-4 pt-2.5 ${wide ? 'grid-cols-3' : 'grid-cols-4'}`} data-testid="reel-map-buttons">
+              <div role="group" aria-label="Topic map" className={`grid gap-1.5 px-4 pt-2.5 ${wide ? 'grid-cols-3' : 'grid-cols-4'}`} data-testid="reel-map-buttons">
                 {MAP_TABS.filter((t) => !(wide && t === 'timeline')).map((t) => {
                   const Icon = TAB_ICON[t]
                   return (

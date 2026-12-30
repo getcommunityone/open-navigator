@@ -3,10 +3,12 @@
 // (#5589), and is offered only where Reels would play exactly what is listed.
 import { useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import type { TownCount } from '../../../api/reelMap'
 import { fetchReels } from '../../../api/reels'
 import { formatDateOnly } from '../../../lib/dates'
+import { readMeetingHref } from '../../../lib/meetingHref'
 import { themeLabel } from '../../../lib/themeLabel'
 import { CLIP_DATE, nextOffset } from '../../../utils/reels'
 import { byState, moments, sinceFor, whenSaid, type MapTab, type When } from '../../../utils/reelMap'
@@ -34,24 +36,36 @@ type Choose = (choice: ReelChoice) => void
 type OpenTown = (meetingId: number, jurisdictionId: string | null) => void
 
 function TownList({ towns, onTown, onChoose }: { towns: readonly TownCount[]; onTown: OpenTown; onChoose?: Choose }) {
-  // A town with no meeting page to open plays its clips instead.
-  const press = (t: TownCount) => {
-    if (t.latest_meeting_id != null) onTown(t.latest_meeting_id, t.jurisdiction_id ?? null)
-    else if (t.jurisdiction_id) onChoose?.({ kind: 'place', value: t.jurisdiction_id })
+  // A town with no meeting page to open plays its clips instead. In a list narrowed by topic or date Reels can't play just
+  // those, so there it opens its newest recording.
+  const press = (t: TownCount): (() => void) | null => {
+    const { latest_meeting_id: meeting, jurisdiction_id: place } = t
+    if (meeting != null) return () => onTown(meeting, place ?? null)
+    return onChoose && place ? () => onChoose({ kind: 'place', value: place }) : null
   }
+  const row = 'flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left'
+  const words = (t: TownCount, opens: boolean) => (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-white">{townName(t)}</span>
+        <span className="block text-[13px] text-stone-300">
+          {moments(t.moments)}{t.latest_date ? ` · newest ${formatDateOnly(t.latest_date, CLIP_DATE)}` : ''}
+        </span>
+      </span>
+      {opens && <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-teal-300" />}
+    </>
+  )
   return (
     <ul aria-label="Places with clips" className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
       {towns.map((t) => (
         <li key={`${t.jurisdiction_name}|${t.state_code}`} className="flex items-center rounded-lg border border-[#2c3a38] bg-[#16211f]">
-          <button type="button" onClick={() => press(t)} data-testid="map-town" className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#1d2b29]">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-white">{townName(t)}</span>
-              <span className="block text-[13px] text-stone-300">
-                {moments(t.moments)}{t.latest_date ? ` · newest ${formatDateOnly(t.latest_date, CLIP_DATE)}` : ''}
-              </span>
-            </span>
-            <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-teal-300" />
-          </button>
+          {press(t) ? (
+            <button type="button" onClick={press(t)!} data-testid="map-town" className={`${row} hover:bg-[#1d2b29]`}>{words(t, true)}</button>
+          ) : t.latest_video_id ? (
+            <Link to={readMeetingHref(t.latest_video_id)!} data-testid="map-town" className={`${row} hover:bg-[#1d2b29]`}>{words(t, true)}</Link>
+          ) : (
+            <div data-testid="map-town" className={row}>{words(t, false)}</div>
+          )}
           {onChoose && t.jurisdiction_id && (
             <PlayAll count={t.moments} of={townName(t)} onPress={() => onChoose({ kind: 'place', value: t.jurisdiction_id! })} className="mr-2" />
           )}
@@ -130,11 +144,18 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, theme =
   const whole = !theme && !since
   const playTopic = theme && topic && !since && <PlayAll count={data.total} of={topic} onPress={() => onChoose({ kind: 'theme', value: theme })} />
   if (tab === 'officials') {
+    const decided = data.towns.filter((t) => t.latest_meeting_id != null)
     return (
       <>
         <h3 className={title}>Whose officials?</h3>
-        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with a decision{narrowedTo(topic)}.</p>
-        <TownList towns={data.towns.filter((t) => t.latest_meeting_id != null)} onTown={onTown} />
+        {decided.length > 0 ? (
+          <>
+            <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with a decision{narrowedTo(topic)}.</p>
+            <TownList towns={decided} onTown={onTown} />
+          </>
+        ) : (
+          <p className="mt-1 text-[15px] text-stone-200">No meetings with a decision{narrowedTo(topic)}.</p>
+        )}
       </>
     )
   }

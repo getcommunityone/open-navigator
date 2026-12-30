@@ -27,6 +27,7 @@ import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
 import ReelStage from '../components/reels/ReelStage'
 import { ReelSlide } from '../components/reels/ReelSwipe'
+import { pageScrolls } from '../components/reels/useCardSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
@@ -340,7 +341,7 @@ export default function ReelsPage() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const does = searching ? null : reelKey(e)
+      const does = searching ? null : reelKey(e, pageScrolls())
       if (does === 'next' || does === 'previous') {
         e.preventDefault()
         act(does)

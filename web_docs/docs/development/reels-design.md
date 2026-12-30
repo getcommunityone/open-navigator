@@ -183,6 +183,11 @@ gives only a little. A mouse drag does the same. A reader who asks for less moti
 
 **From 768 px wide, two round buttons beside the card** go up and down one clip, and the card has no Prev and Next of its own.
 One wheel or trackpad gesture over the card is one clip; Details, the meeting beside the card and the map scroll as usual.
+In a window too short for the page (a small window, or a page made larger), the wheel, Page Up and Page Down scroll the page
+instead, and the arrow keys and the buttons still change the clip.
+
+In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
+or, in a list narrowed by topic or date, opens the page of its newest recording.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
 button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.

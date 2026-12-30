@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReelsOverview } from '../../api/reelMap'
 import api from '../../lib/api'
 import { reelFromClip } from '../../utils/reels'
@@ -15,7 +15,7 @@ import AllTowns from './map/AllTowns'
 import ReelPager from './ReelPager'
 import ReelStage from './ReelStage'
 import { ReelPeek, SwipeStamp } from './ReelSwipe'
-import { cardStyle, SIDE_DISTANCE, type CardDrag } from './useCardSwipe'
+import { cardStyle, LEAVE_MS, newWheel, SIDE_DISTANCE, SWIPE_DISTANCE, useCardSwipe, wheelIsForClips, wheelStep, type CardDrag } from './useCardSwipe'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
@@ -43,7 +43,9 @@ describe('the buttons beside the card', () => {
 
   it('are off at the ends of the list', () => {
     const buttons = wrap(<ReelPager canPrevious={false} canNext onPrevious={none} onNext={none} />).split('<button').slice(1)
-    expect(buttons.map((b) => b.includes(' disabled=""'))).toEqual([true, false])
+    expect(buttons.map((b) => b.includes(' aria-disabled="true"'))).toEqual([true, false])
+    // Only marked off: a button that goes dead under the keyboard loses the reader's place.
+    expect(buttons.join('')).not.toContain(' disabled=""')
   })
 })
 
@@ -80,6 +82,103 @@ describe('dragging a card', () => {
   })
 })
 
+describe('letting a card go', () => {
+  const steps = { canPrevious: true, canNext: true, onAction: vi.fn(), onTap: vi.fn() }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { setTimeout, clearTimeout })
+    steps.onAction.mockClear()
+    steps.onTap.mockClear()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  /** Press, move to each point, and lift at the last one, `ms` later. */
+  const swipe = (points: [number, number][], { ms = 1000, on = '', ...over }: { ms?: number; on?: string; canNext?: boolean } = {}) => {
+    let card!: ReturnType<typeof useCardSwipe>['handlers']
+    const Card = () => {
+      card = useCardSwipe({ ...steps, ...over }).handlers
+      return null
+    }
+    renderToStaticMarkup(<Card />)
+    const event = ([x, y]: [number, number], timeStamp: number) =>
+      ({ pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'touch', clientX: x, clientY: y, timeStamp, currentTarget: {},
+        target: { closest: (s: string) => (on && s.includes(on) ? {} : null) } }) as unknown as React.PointerEvent
+    card.onPointerDown(event([0, 0], 0))
+    points.forEach((p) => card.onPointerMove(event(p, ms)))
+    card.onPointerUp(event(points[points.length - 1] ?? [0, 0], ms))
+    vi.advanceTimersByTime(LEAVE_MS)
+    const click = { detail: 1, preventDefault: vi.fn(), stopPropagation: vi.fn() }
+    card.onClickCapture(click as unknown as React.MouseEvent)
+    return { did: steps.onAction.mock.calls.map(([a]) => a), clickStopped: click.stopPropagation.mock.calls.length > 0 }
+  }
+
+  it('changes the clip up and down, skips left and follows right', () => {
+    expect(swipe([[0, -20], [0, -SWIPE_DISTANCE]]).did).toEqual(['next'])
+    steps.onAction.mockClear()
+    expect(swipe([[0, 20], [0, SWIPE_DISTANCE]]).did).toEqual(['previous'])
+    steps.onAction.mockClear()
+    expect(swipe([[20, 0], [SIDE_DISTANCE, 0]]).did).toEqual(['follow'])
+    steps.onAction.mockClear()
+    expect(swipe([[-20, 0], [-SIDE_DISTANCE, 0]]).did).toEqual(['skip'])
+  })
+
+  it('does nothing for a slow drag let go early, or past the last clip', () => {
+    expect(swipe([[0, -20], [0, 1 - SWIPE_DISTANCE]]).did).toEqual([])
+    expect(swipe([[20, 0], [SIDE_DISTANCE - 1, 0]]).did).toEqual([])
+    expect(swipe([[0, -20], [0, -200]], { canNext: false }).did).toEqual([])
+    expect(steps.onTap).not.toHaveBeenCalled()
+  })
+
+  it('takes a quick flick up, but never a quick flick sideways: following turns on an email', () => {
+    expect(swipe([[0, -20], [0, -40]], { ms: 60 }).did).toEqual(['next'])
+    steps.onAction.mockClear()
+    expect(swipe([[20, 0], [60, 0]], { ms: 60 }).did).toEqual([])
+  })
+
+  it('plays on a press of the picture, and a drag begun on a link never opens it', () => {
+    expect(swipe([])).toEqual({ did: [], clickStopped: false })
+    expect(steps.onTap).toHaveBeenCalledTimes(1)
+    expect(swipe([], { on: 'a,button' }).clickStopped).toBe(false)
+    expect(steps.onTap).toHaveBeenCalledTimes(1)
+    expect(swipe([[0, -30]], { on: 'a,button' }).clickStopped).toBe(true)
+  })
+})
+
+describe('the wheel over the card', () => {
+  const page = (scrollHeight: number) => vi.stubGlobal('document', { documentElement: { scrollHeight, clientHeight: 600 } })
+  const slot = (columnHeight = 600) => ({ closest: () => ({ scrollHeight: columnHeight, clientHeight: 600 }) }) as unknown as HTMLElement
+  const over = (inside: boolean) => ({ closest: () => (inside ? {} : null) }) as unknown as Element
+  const turn = { ctrlKey: false, deltaX: 0, deltaY: 60 }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('changes one clip for one gesture, however long it runs, and one more after a rest', () => {
+    const wheel = newWheel()
+    const at = (timeStamp: number, deltaY: number, deltaMode = 0) => wheelStep(wheel, { timeStamp, deltaY, deltaMode })
+    expect([at(0, 15), at(16, 15), at(32, 15), at(48, 120), at(200, 120)]).toEqual([null, null, 'next', null, null])
+    expect(at(401, -40)).toBe('previous')
+    expect(at(700, 1, 1)).toBe('next')
+    expect(at(1000, 39)).toBeNull()
+  })
+
+  it('leaves the page to scroll when the window or the column is too short', () => {
+    page(600)
+    expect(wheelIsForClips({ ...turn, target: over(true) }, slot())).toBe(true)
+    expect(wheelIsForClips({ ...turn, target: over(true) }, slot(900))).toBe(false)
+    page(900)
+    expect(wheelIsForClips({ ...turn, target: over(true) }, slot())).toBe(false)
+  })
+
+  it('leaves Details, a pinch and a sideways turn alone', () => {
+    page(600)
+    expect(wheelIsForClips({ ...turn, target: over(false) }, slot())).toBe(false)
+    expect(wheelIsForClips({ ...turn, target: over(true), ctrlKey: true }, slot())).toBe(false)
+    expect(wheelIsForClips({ ...turn, target: over(true), deltaX: 90 }, slot())).toBe(false)
+  })
+})
+
 describe('the Topic map narrowed by topic and date', () => {
   const overview: ReelsOverview = {
     kinds: ['decision', 'topic'], total: 2, themes: [{ theme: 'Parks', moments: 2 }], topics: [],
@@ -112,6 +211,21 @@ describe('the Topic map narrowed by topic and date', () => {
     expect(at('any', 'Parks')).toContain('Play all')
     expect(at('month', 'Parks')).not.toContain('Play all')
     expect(at('month', 'Parks')).toContain('past 30 days')
+  })
+
+  it('opens a town with no meeting page at its newest recording, where Reels can’t play just what is listed', () => {
+    const towns = [{ ...overview.towns[0], latest_meeting_id: null }]
+    const html = (when: 'any' | 'month', video: string | null = 'abcdefghijk') => {
+      const qc = new QueryClient()
+      const data = { ...overview, towns: towns.map((t) => ({ ...t, latest_video_id: video })) }
+      for (const theme of [null, 'Parks']) qc.setQueryData(['reels', 'overview', theme, sinceFor(when) ?? null], data)
+      qc.setQueryData(['reels', 'overview'], data)
+      return wrap(<AllTowns tab="map" theme={null} when={when} onTown={none} onChoose={none} onPlay={none} currentId={null as never} />, qc)
+    }
+    expect(html('month')).toMatch(/<a [^>]*data-testid="map-town"[^>]*href="\/meetings\/video\/abcdefghijk"|<a [^>]*href="\/meetings\/video\/abcdefghijk"[^>]*data-testid="map-town"/)
+    expect(html('any')).toMatch(/<button [^>]*data-testid="map-town"/)
+    // Nothing to open: a row that doesn't look like it can be pressed.
+    expect(html('month', null)).toMatch(/<div [^>]*data-testid="map-town"/)
   })
 
   it('asks the API for the same kinds the list plays, with the topic and date', async () => {
