@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiErrorText, placesFor, progressLabel, safePageUrl, yieldLabel } from './savePageQueue'
+import { apiErrorText, placesFor, progressLabel, safePageUrl, yieldLabel, pastedPage } from './savePageQueue'
 
 describe('progressLabel', () => {
   it('says done, skipped and to do out of the total', () => {
@@ -40,4 +40,11 @@ describe('apiErrorText', () => {
     expect(apiErrorText({ response: { data: { detail: 'No task 9' } } })).toBe('No task 9')
     expect(apiErrorText({ message: 'Network Error' })).toBe('Network Error')
   })
+})
+
+describe('pastedPage (#5754)', () => {
+  const link = '<p><a href="https://town.example/agendas">Agendas</a></p>'
+  it('keeps the links of a copied page', () => expect(pastedPage(link, 'Agendas')).toBe(link))
+  it('keeps copied source as it is', () => expect(pastedPage('<pre>x</pre>' + link, '<!DOCTYPE html><html></html>')).toBe('<!DOCTYPE html><html></html>'))
+  it('falls back to the words', () => expect(pastedPage('', 'Agendas')).toBe('Agendas'))
 })

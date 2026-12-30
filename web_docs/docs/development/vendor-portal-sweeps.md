@@ -28,7 +28,7 @@ python -m scrapers.discovery.vendor_sweep --vendor civicclerk --needs-agendas   
 | eScribe | `pub-<tenant>.escribemeetings.com`; the tenant is often the bare name (`pub-orinda`), sometimes with the state (`pub-marvinnc`, `pub-alamance-nc`) or "city of" (`pub-cityofbaraboo`); counties also `pub-<name>county` | A made-up name has no DNS record, so most guesses cost one DNS lookup and no web request. A name that resolves is read once (its robots.txt first), and its page must name the government and its state ("City of Orinda", "Orinda, CA"), because a bare name is shared by places in many states |
 | CivicClerk | `<tenant>.portal.civicclerk.com`; the tenant is the name and state: `abbevillela` for a city or town, `adamscowa` or `adamscountywa` for a county (`<name>parishla` too in Louisiana) | The tenant's API, `<tenant>.api.civicclerk.com/v1/Events`, answers with a list of events; it answers 404 for a tenant that doesn't exist. The portal page itself is the same for every name, so it can't confirm anything |
 | Legistar | `<tenant>.legistar.com/`; counties try `<name>county`, `<name>`, `<name><st>`, `<name>county<st>`, `countyof<name>`; municipalities try `<name>`, `<name><st>`, `<name>-<st>`, `cityof<name>` / `townof<name>` | We do not sweep `webapi.legistar.com` (HTTP 403 Akamai "Access Denied" for unknown tenants). A made-up portal name returns HTTP 200 with `"Invalid parameters!"` instead of a 404 or DNS miss, so each guess is read once on the portal host and its page text (title and body, without scripts or styles) must name the government and its state |
-| CivicPlus Agenda Center | `https://<website_host>/AgendaCenter`, using each government's own `website_url` on record (social/non-gov hosts skipped) | Checks that host's `robots.txt` first; keeps HTTP 200 pages that carry real CivicPlus AgendaCenter markup (`/AgendaCenter/ViewFile/(Agenda|Minutes)/_MMDDYYYY-ID`, `catAgendaRow`, `cp-Agenda`, or `cat-listing` + `CivicPlus`), rejecting 404s, redirects, and soft-404 pages |
+| CivicPlus Agenda Center | `https://<website_host>/AgendaCenter`, using each government's own `website_url` on record (social/non-gov hosts skipped) | Checks that host's `robots.txt` first; keeps HTTP 200 pages that carry real CivicPlus AgendaCenter markup (`/AgendaCenter/ViewFile/(Agenda|Minutes)/_MMDDYYYY-ID`, `catAgendaRow`, `cp-Agenda`, or `cat-listing` + `CivicPlus`), rejecting 404s, redirects, and soft-404 pages. A site that forwards the same page to its `www.` twin is followed once (one in four of these sites does). A .gov, .mil or government .us site's own Disallow doesn't stop the read (#2736); a Crawl-delay is waited, and one over 60 seconds leaves the site out |
 
 Still to come: BoardDocs. Dropped: NovusAGENDA (wildcard DNS `69.5.90.24` dropping TLS, #3237). Owner decisions
 (2026-12-19, #4448; checked 2026-12-18):
@@ -87,6 +87,8 @@ The sweep follows AGENTS.md "Scraping" and "Public meeting platforms":
   except named AI crawlers, and says `ai-train=no`: we never train a model on it.
 - No login and no bot check. A 403, 429 or bot check stops the sweep, and so do 10 places in a row with no answer. CivicPlus is
   read on each town's own site, so one town's refusal ends only that town, and 10 refusals among the last 20 sites end the sweep.
+  A town's site that refuses the VPN (a 403 or a bot check) is tried once from the home line (#2555), and counts as a refusal
+  only when that fails too. A 429 is never retried.
 
 ## What it writes
 
