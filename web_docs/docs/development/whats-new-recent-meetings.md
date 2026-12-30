@@ -89,12 +89,13 @@ Precision first: a distinct meeting is never dropped on a guess.
 1. **Within the platforms**: rows for the same place, date and body name are one meeting, for example a Granicus event
    and its clip, or "Board Workshop on 2026-12-04 9:00 AM" on Granicus and "Board Workshop" on Legistar. The key
    (`platform_meeting_body_key`) keeps letters and digits only and drops dates, times, "on", "at" and a Granicus field
-   prefix ("Name, "). The row with the most records wins. A CivicPlus Agenda Center file has no body
-   name or title, so each one is its own meeting.
+   prefix ("Name, "). The row with the most records wins. A CivicPlus Agenda Center row is one file, keyed by
+   the file's own id and never by its board (`platform_meeting_file_key`, #5716): only copies of one file merge.
 2. **Against the meetings the list already holds** (transcribed or analyzed, same place and date): a platform meeting is
    the same meeting when both body types are known and equal (`meeting_body_type_pattern`, the classifier
    `meeting_body_type` uses), or when a body type is unknown and the place has exactly one listed meeting and exactly one
-   platform meeting that day. dbt drops those rows.
+   platform meeting that day. dbt drops those rows. A CivicPlus file matches only by that one-to-one rule: its board's
+   type is shared with other files that day.
 3. **Against Open Publica**: the same rule fills `openpublica_meeting_id`; the API leaves those rows out when it lists
    Open Publica meetings (`include_openpublica`).
 

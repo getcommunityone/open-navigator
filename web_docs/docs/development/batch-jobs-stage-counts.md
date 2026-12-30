@@ -14,8 +14,8 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 |---|---|---|
 | **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, a finished search, or a website check (`site_checked_at`, [#4593](https://github.com/getcommunityone/open-navigator/issues/4593)); while Discover runs, also its log |
 | **2 · Videos** | Every meeting video held in the Filter, each once, shown as a full count of videos held with no bar or percentage (it has no target), with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
-| **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
-| **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
+| **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica, and archive.org ([#5706](https://github.com/getcommunityone/open-navigator/issues/5706)). An Open Publica or archive.org meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
+| **4 · Speaker-labelled transcripts** | Meetings we know the speakers of, each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)), with a line per source: Gemini, Open Publica's voices, the names our rules add to them, and VidNavigator ([#5706](https://github.com/getcommunityone/open-navigator/issues/5706)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: a paid Gemini batch starts only on the owner's yes. | The newest label from any source. Its "Overdue" follows Gemini alone |
 | **5 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
 | **6 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
 | **7, 8 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
@@ -81,13 +81,28 @@ out, 7 in the 09:00 hour and 5 in the 10:00 hour). At the last 24 hours' rate th
 
 ## Speaker-labelled transcripts
 
-Captions and LocalView transcripts don't say who is talking, so a resident can't be told from an official. The
-Gemini audio pass writes one row per speaker turn to `bronze.bronze_meeting_pass2_turn` (speaker label, role, start
-time, text). Row 4 counts the distinct `video_id`s there (`_diarized_by_state`), placed in a state and place through
-`public.meeting_reading`; a meeting it can't place counts in the national (ALL) row only. Its total is the
-Transcripts row's count, so the bar shows how much of what we hold has speakers.
+Captions and LocalView transcripts don't say who is talking, so a resident can't be told from an official. Four
+sources do, and row 4 has a line for each ([#5706](https://github.com/getcommunityone/open-navigator/issues/5706);
+`SPEAKER_SOURCES` in `api/batch_jobs/batch_job_db.py`):
 
-Local warehouse, 2026-12-13: 501 meetings with speaker turns, 499 of them placed in a state.
+| Line | Table | What it says | Out of | Runs |
+|---|---|---|---|---|
+| Gemini audio pass | `bronze.bronze_meeting_pass2_turn` | Each turn's speaker label, role, start time and words | YouTube and LocalView transcripts | Every night, a small free batch |
+| Open Publica, voices told apart | `bronze.bronze_openpublica_transcript` with segments | A speaker number on every segment | Open Publica's own transcripts | Every night, with its transcripts |
+| Open Publica, names added by our rules | `bronze.bronze_openpublica_speaker_name` | A name or role for some of those numbers ([how](speaker-names-from-self-introductions.md)) | The line before it | Every night, right after |
+| VidNavigator, who spoke | `bronze.bronze_vidnavigator_speaker_read` | A list of who spoke, with a quote each. Not a label on every turn | The 1,046 videos it was asked about, most of them archive.org copies we hold no transcript of | One run, 16 and 17 December 2026 |
+
+- **The headline counts a meeting once.** A meeting with labels from two sources is one meeting
+  (`public.meeting_source_map.meeting_key`), so the lines add up to more than the headline. A meeting the map doesn't
+  hold counts under its own id. Its place is the map's, else `public.meeting_reading`'s, its YouTube video's or its
+  archive.org copy's; one with none counts in the national (ALL) row only.
+- **Only Gemini can be late.** It always has meetings waiting, so a day with none is a failure, and the row's "Overdue"
+  and the phone alert follow Gemini's own line. Open Publica adds nothing on a night with no new meetings, and a
+  source that ran once says so.
+- **Counts only.** VidNavigator's answers and Open Publica's names include residents. They stay in bronze; the page and
+  its API never read or show a name.
+- **Loading VidNavigator's answers:** `python -m ingestion.youtube.vidnavigator_speakers load
+  data/cache/vidnavigator_speakers` lands each saved answer whole, one row per video. It is safe to run again.
 
 ## Videos by platform
 
@@ -122,6 +137,9 @@ source not given, 3,232 Cablecast, 2,187 Swagit, 258 city sites. No Facebook or 
   - `bronze_event_youtube_transcript`. `transcript_source = 'localview'` is LocalView; every other source except
     the `tombstone:` / `excluded:` markers is a YouTube caption.
   - `bronze_openpublica_transcript` (`status = 'ok'`), placed through `gold.openpublica_jurisdiction_crosswalk`.
+  - `bronze_internet_archive_transcript` (`status = 'ok'`), placed through `public.meeting_internet_archive`. One whose
+    YouTube video already has a transcript is left out. The video is the matched one, else the 11 characters an
+    archive.org name ends with. Its 24-hour count is also on its own line, so the phone alert can leave it out.
 - **Readings:** `bronze_transcript_screen_jev`, `bronze_transcript_topic_lean_jev`,
   `bronze_transcript_proposition_jev`, and `bronze_event_youtube.policy_analysis_at`.
 - **A video's state:** `bronze_event_youtube`, else LocalView (`bronze_events_localview.datasource_id` is the YouTube
@@ -135,9 +153,9 @@ it (#683). A state Filter, such as Priority states, uses the resolved state.
 
 ## Speed
 
-Two of the new counts read whole tables: the readings take about 5 s and the transcripts about 2 s on the local
-warehouse. The page polls every few seconds while a run is live, so each count is held for two minutes
-(`_cached_counts`). Videos, failures and the YouTube stamps stay uncached.
+Three of the counts read whole tables: the readings take about 5 s, the speaker sources about 5 s and the transcripts
+about 2 s on the local warehouse. The page polls every few seconds while a run is live, so each count is held for two minutes
+(`_cached_counts`), and the speaker sources, which move once a night, for ten. Videos, failures and the YouTube stamps stay uncached.
 
 ## The pace on the row
 

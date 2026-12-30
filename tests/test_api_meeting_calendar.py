@@ -8,6 +8,7 @@ from typing import Any
 
 import asyncpg
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from api.routes import meeting_calendar as mc
@@ -201,3 +202,9 @@ def test_upcoming_meeting_not_published_is_404_not_500(monkeypatch) -> None:
         _get(monkeypatch, _Old(), f"/api/meetings/{UID}/calendar.ics").status_code
         == 404
     )
+
+
+@pytest.mark.parametrize("field", ["title", "body_name"])
+def test_an_unsafe_title_or_board_is_404_never_an_entry(monkeypatch, field: str) -> None:
+    r = _get(monkeypatch, _Conn(_upcoming(**{field: "XXX adult videos"})), f"/api/meetings/{UID}/calendar.ics")
+    assert r.status_code == 404 and "XXX" not in r.text

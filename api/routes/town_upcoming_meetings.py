@@ -7,6 +7,7 @@ the ``upcoming_meeting_id`` that ``GET /api/meetings/{id}/calendar.ics`` turns i
 once one is posted. Where ``upcoming_meeting`` isn't published yet, the list falls back to ``public.topic_upcoming``
 (only meetings tied to a topic), as before #4571. A meeting whose title says it was canceled is kept
 and marked, so a reader who planned to go learns it is off. An empty list means we hold none, not that none are planned.
+Unsafe text is never listed (``api/content_safety.py``); as on /meetings, ``total`` still counts the calendar's entry.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.content_safety import is_unsafe
 from api.place_scope import clean_place_id, place_by_id
 from api.routes.search_postgres import get_db_pool
 
@@ -316,7 +318,7 @@ async def place_upcoming_meetings(
         span.set_attribute("town_upcoming_meetings.count", len(rows))
         return UpcomingMeetings(
             jurisdiction_id=place["jurisdiction_id"],
-            items=shape(rows),
+            items=shape([r for r in rows if not is_unsafe(r["title"], r["body_name"])]),
             total=rows[0]["total"] if rows else 0,
             participation=participation,
         )
