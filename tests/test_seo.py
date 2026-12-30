@@ -945,7 +945,7 @@ def test_detail_page_html_carries_the_record(monkeypatch, built_index):
 # --- the record's words go through the privacy filter (#5547); every name and address here is made up --------------
 
 _FETCH_DETAIL = seo_detail._fetch_detail
-_AREA = "Census tract 125.02"
+_AREA = "northeast Springfield near Main St and I-20"
 _SENTENCE = "The board deferred the patio permit for the home of Dana Quillfeather at 4127 Elmwood Drive for two weeks."
 _HEADLINE = "Patio permit at 4127 Elmwood deferred two weeks"
 _PLACE = {"jurisdiction_name": "Exampleton", "city": "Exampleton", "state": "Alabama", "state_code": "AL"}

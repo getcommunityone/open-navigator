@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: int_census__home_area
+    description: >
+      What a private home's Census area is called in place of its address (#5636). One row per area a home may be shown by: a
+      2020 block with 10 or more housing units and streets we can name around it, or a tract by its part of town and main
+      roads. Public Census data only. Read by event_place_home.
+    columns:
+      - name: area_geoid
+        description: "Primary key: a 15-digit block or an 11-digit tract."
+        data_type: text
+        tests: [unique, not_null]
+      - name: area_kind
+        description: "'block' or 'tract'."
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['block', 'tract']
+      - name: area_name
+        description: "The name, written to stand after the word 'in'."
+        data_type: text
+        tests: [not_null]
+      - name: latitude
+        description: "Latitude of a point inside the block; empty for a tract, whose point event_place_home takes from its shape."
+        data_type: double precision
+      - name: longitude
+        description: "Longitude of a point inside the block; empty for a tract."
+        data_type: double precision

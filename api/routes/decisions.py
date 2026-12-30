@@ -268,9 +268,10 @@ class DecisionMapPin(BaseModel):
     event_date: Optional[str] = None
     #: A business's or public place's address. Empty for a private home.
     normalized_address: Optional[str] = None
-    #: A private home: the point is one inside its Census tract, never the home itself (#5560).
+    #: A private home: the point is one inside its Census area, never the home itself (#5560).
     location_is_approximate: bool = False
-    #: That tract's name, "Census tract 125.02". Null when the place isn't a home.
+    #: That area in words: "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave" when 10 or more homes are in
+    #: the block, else its tract, "northeast Springfield near Main St" (#5636). Null when the place isn't a home.
     area_name: Optional[str] = None
     is_primary: bool = False
 
@@ -376,7 +377,7 @@ async def get_decision_map(
     (decision, geocoded place); primary places are ordered first. All filters
     are optional, supporting nation -> state -> viewport drill-down.
 
-    A private home's pin is a point inside its Census tract, and says so
+    A private home's pin is a point inside its Census area, and says so
     (``location_is_approximate``, #5560). Every home in a tract shares that point.
 
     Example::

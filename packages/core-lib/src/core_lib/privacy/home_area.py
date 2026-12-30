@@ -4,17 +4,18 @@ The mask stays the safe first step: ``names.py`` takes the address out, and only
 left into a sentence. It never sees the address, so it can't bring one back. Nothing stored changes.
 
     Demolition ordered at (address removed)
-    -> Demolition ordered at a home in Census tract 125.02          the record calls it a home, and the area is known
-    -> Demolition ordered at an address in Census tract 125.02      it may be a home, and the area is known
+    -> Demolition ordered at a home in <area>                       the record calls it a home, and the area is known
+    -> Demolition ordered at an address in <area>                   it may be a home, and the area is known
     -> Demolition ordered at a home (address not shown)             the record calls it a home, but there is no one area
     -> Demolition ordered at an address (not shown)                 nothing more is known
 
-The area's name is written once, by the dbt macro ``home_area_name``, and stored in ``event_decision_home``. This module
-only puts that text in, so another way to name the area is a change to the macro alone.
+The area's name is written once, by the dbt model ``int_census__home_area``, to stand after "in", and stored in
+``event_decision_home`` (#5636): "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave" when 10 or more homes are in
+that block, else the tract, "northeast Springfield near Main St and I-20". This module only puts that text in.
 
 The area never stands beside a private person's name, because it would say where that person lives (owner's rule, #5560). So
 where the area is shown the name goes: "Jane D. asked for a fence at (address removed)" is "A person asked for a fence at a
-home in Census tract 125.02" (``without_names``). When a name can't be taken out cleanly, the area is left out instead. The
+home in <area>" (``without_names``). When a name can't be taken out cleanly, the area is left out instead. The
 area is also left out when the text means several addresses. A quote keeps the speaker's own words, so ``address_in_words`` is not
 for quotes and transcripts: the bracket shows where we cut them (``names_cut``).
 """

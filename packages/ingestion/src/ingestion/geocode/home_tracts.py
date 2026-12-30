@@ -23,10 +23,10 @@ from loguru import logger
 from psycopg2.extras import execute_values
 
 from ingestion.geocode.census_batch import (
+    VINTAGE_2020,
     CensusAddress,
     CensusBatchGeocoder,
     CensusGeocodeResult,
-    VINTAGE_2020,
 )
 
 BATCH = 1000  # with blocks the service takes about 30 seconds for 1,000 addresses, so a batch stays well inside its time limit

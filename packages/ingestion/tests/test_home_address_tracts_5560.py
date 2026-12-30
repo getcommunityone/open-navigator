@@ -43,6 +43,10 @@ CREATE TABLE gold.item_interestingness (event_decision_id text, meeting_id int, 
   votes_yes int, votes_no int, total_votes int, competing_views_count int, has_competing_views boolean,
   public_comment_speaker_count int, net_dollar_impact numeric, appearance_idx int, is_reversal boolean, is_revisit boolean,
   primary_latitude float8, primary_longitude float8, time_decay float8, interestingness_score float8, top_signals jsonb);
+CREATE TABLE bronze.bronze_census_block_2020 (block_geoid text primary key, state_fips text, county_fips text, place_fips text, cousub_fips text,
+  population int);
+CREATE TABLE gold.jurisdictions (jurisdiction_id text, geoid text, jurisdiction_type text, name text, latitude numeric, longitude numeric,
+  area_sq_miles numeric, population bigint, is_government boolean);
 CREATE TABLE gold.census_block_group (geoid text primary key, state_code text, state text, latitude float8, longitude float8);
 INSERT INTO gold.census_block_group VALUES ('010970001001','AL','Alabama',30.5,-88.3), ('010970001002','AL','Alabama',30.5,-88.5), ('010970099003','AL','Alabama',30.9,-88.9),
   ('130970125021','GA','Georgia',33.5,-84.5);
@@ -220,7 +224,7 @@ def filled(url, shapes):
                     "VALUES (%s,'AL',%s,%s,%s,%s,%s)", [f"d{i}", f"rezoning_{slug}", f"rezoning {slug.replace('_', ' ')}", said, *point_of(slug)])  # fmt: skip
     add_place(cur, "city_hall", "", kind="facility", raw="City Hall")
     cur.execute(
-        "CREATE TABLE bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz default now(), block_group_geoid text)"
+        "CREATE TABLE bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz default now(), block_group_geoid text, block_geoid text)"
     )
     cur.execute(
         "INSERT INTO bronze.place_home_tract SELECT event_place_id, left(%s, 11), now(), %s FROM gold.event_place WHERE place_id = ANY(%s)",
@@ -240,6 +244,7 @@ def build(cur, mode="view", **variables):
     for model in (
         "event_place_geocoded",
         "stg_places__home_address",
+        "int_census__home_area",
         "event_place_home",
         "event_decision_home",
     ):
@@ -927,6 +932,7 @@ def test_the_job_adds_the_block_group_and_tract_and_changes_no_row(url, db):
     assert home_tracts.run(url, geocode=fake_geocode, block_groups=fake_groups) == {
         "homes": 4,
         "with_tract": 1,
+        "with_block": 0,
     }
     found = rows(
         db,
@@ -949,6 +955,7 @@ def test_the_job_does_not_stop_the_night_when_the_homes_view_is_missing(url, db)
     assert home_tracts.run(url, geocode=fake_geocode, block_groups=fake_groups) == {
         "homes": 0,
         "with_tract": 0,
+        "with_block": 0,
     }
 
 

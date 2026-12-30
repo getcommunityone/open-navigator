@@ -16,7 +16,7 @@ models:
       government (state, city/county) — see the model header for the exact rule. A decision
       with no row shows no place; vague or contradicting places (speech-to-text county names
       such as "Dicab County") are never labelled. The public view labels a private home by its Census tract
-      ("A home in Census tract 125.02"), never its address (#5560).
+      ("A home in northeast Springfield near Main St and I-20"), never its address (#5560).
     config:
       meta:
         # what the public view changes (macros/served_home_area.sql)
@@ -24,7 +24,7 @@ models:
           added:
             - name: location_is_approximate
               data_type: boolean
-              description: "True for a private home: the label names its Census tract, and the point is one inside it."
+              description: "True for a private home: the label names its Census area, and the point is one inside it."
       materialized: table
       on_schema_change: fail
       contract:

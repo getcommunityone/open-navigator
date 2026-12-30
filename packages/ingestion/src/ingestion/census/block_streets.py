@@ -26,6 +26,7 @@ import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import httpx
 import psycopg2
@@ -84,7 +85,7 @@ def read_layer(data: bytes):
 def meters(points: Sequence[Sequence[float]]) -> float:
     east = math.cos(math.radians(points[0][1]))
     return METERS_PER_DEGREE * sum(
-        math.hypot((b[0] - a[0]) * east, b[1] - a[1]) for a, b in zip(points, points[1:], strict=False)
+        math.hypot((b[0] - a[0]) * east, b[1] - a[1]) for a, b in pairwise(points)
     )
 
 

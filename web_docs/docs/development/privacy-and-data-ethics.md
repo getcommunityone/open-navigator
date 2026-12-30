@@ -58,9 +58,9 @@ quote can carry a resident's full name even when the speaker label beside it say
 John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or someone names a neighbour.
 
 **The rule.** Before any meeting text leaves the API, one shared step rewrites it. Where the table says "(address removed)",
-a decision's own headline and sentence say it in words, naming the Census tract when we know it: "a home in Census tract
-125.02" (#5560, [how it works](./meeting-mentions.md#home-addresses-from-earlier-extractions-5560)). Quotes keep
-the bracket.
+a decision's own headline and sentence say it in words, naming the area when we know it: its Census block by the streets
+around it when 10 or more homes are in it, else its part of town, "a home in northeast Springfield near Main St and I-20"
+(#5560, #5636, [how it works](./meeting-mentions.md#home-addresses-from-earlier-extractions-5560)). Quotes keep the bracket.
 
 | In the text | Served as |
 |---|---|

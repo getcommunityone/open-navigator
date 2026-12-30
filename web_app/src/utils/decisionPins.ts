@@ -1,4 +1,4 @@
-// #5560: the decisions map draws one dot per point. A private home is placed at one point inside its Census tract, so the homes there
+// #5560: the decisions map draws one dot per point. A private home is placed at one point inside its Census area, so the homes there
 // share a point; drawn as one dot each, only the top one could be opened.
 
 export interface PlacedPin {
@@ -29,7 +29,7 @@ export function pinSpots<T extends PlacedPin>(pins: readonly T[]): PinSpot<T>[] 
   return [...spots.values()]
 }
 
-/** "Approximate location: a point inside Census tract 125.02", or null for an exact place. */
+/** "Approximate location: a point inside northeast Springfield near Main St", or null for an exact place. */
 export function approximateLine(pin: PlacedPin): string | null {
-  return pin.location_is_approximate ? `Approximate location: a point inside ${pin.area_name || 'its Census tract'}` : null
+  return pin.location_is_approximate ? `Approximate location: a point inside ${pin.area_name || 'its Census area'}` : null
 }

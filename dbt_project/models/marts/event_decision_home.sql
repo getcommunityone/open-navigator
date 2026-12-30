@@ -21,7 +21,8 @@
                                     the area, is_called_home and no other column (core_lib.privacy.home_area writes the words).
     is_called_home                  the record calls every one of them a home. The API then says "a home" where an address was
                                     taken out, and "an address" for any other decision.
-    tract_geoid, area_name          set only when those homes are all in one known tract: "an address in Census tract 125.02".
+    tract_geoid, area_name          set only when those homes are all in one known tract. The name is their block's when they are all shown by
+                                    one block, else the tract's (#5636): "an address in northeast Springfield near Main St and I-20".
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
@@ -57,6 +58,7 @@ refs as (
 judged as (
     select
         r.event_decision_id, r.ord, h.is_home, h.is_called_home, h.home_id, h.house_number, h.street_word, h.tract_geoid, h.area_name,
+        h.tract_area_name,
         h.latitude, h.longitude,
         case when h.is_home then h.home_id
              when h.is_home is not null or r.place_id !~ '\d' then r.place_id end as shown_id,
@@ -78,7 +80,8 @@ shown as (
         case when bool_and(is_home and tract_geoid is not null) filter (where is_said)
               and count(distinct tract_geoid) filter (where is_said) = 1
              then max(tract_geoid) filter (where is_said) end                              as tract_geoid,
-        max(area_name) filter (where is_said)                                             as area_name,
+        case when count(distinct area_name) filter (where is_said) = 1 then max(area_name) filter (where is_said)
+             else max(tract_area_name) filter (where is_said) end                         as area_name,
         -- the addresses its places have, to find them in the decision's other ids
         coalesce(jsonb_agg(jsonb_build_object('id', home_id, 'like', {{ home_address }})) filter (where is_home), '[]') as homes,
         string_agg({{ home_address }}, '|') filter (where is_home)                                                     as home_like,
