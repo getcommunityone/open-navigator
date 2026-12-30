@@ -310,6 +310,13 @@ describe('the page', () => {
     expect(await page()).toContain('play this topic’s clips')
     expect(await page('/reels?theme=Zoning+and+Land+Use')).not.toContain('play this topic’s clips')
   })
+  it('lets the card scroll with the box to sign in, so Prev, Details and Next can be reached on a short screen', async () => {
+    const source = readFileSync(new URL('../../pages/ReelsPage.tsx', import.meta.url), 'utf8')
+    expect(source).toMatch(/\$\{prompt \? 'overflow-y-auto' : ''\}`\} data-testid="reel-column"/)
+    expect(source).toContain("prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'")
+    // With no box the card fits, and nothing scrolls.
+    expect(tags(await page(), 'reel-column')[0]).not.toContain('overflow-y-auto')
+  })
   it('puts a moment played from the panel right after the clip on screen, and leaves the map’s own step in the history alone', () => {
     const source = readFileSync(new URL('../../pages/ReelsPage.tsx', import.meta.url), 'utf8')
     expect(source).toContain('<MeetingPanel reel={reel} onPlay={playNext} />')
