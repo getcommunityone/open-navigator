@@ -204,6 +204,10 @@ function MeetingDetailBody() {
     : undefined
   const playerTargetText = highlightFinancial?.event_description || undefined
 
+  // Open Publica's links and transcript of the same recording (#2191, #3218), under the video (#5713). Its summary shows
+  // with ours: the main one when we hold none, else "Summary from OpenPublica" under ours.
+  const openPublicaLinks = <OpenPublicaPanel videoId={data.video_id} showSummary={false} />
+
   const content = (
     <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8">
       {/* The "i" buttons keep their size; on a phone their touch area is 44 px. */}
@@ -281,12 +285,13 @@ function MeetingDetailBody() {
               targetText={playerTargetText}
               startAt={startAt}
               link={location}
-              belowVideo={
+              summary={
                 <>
                   <MeetingSummarySection summary={data.summary} headline={headline} report={reportAbout} />
                   <OpenPublicaSummarySection copy={data.openpublica} mainSource={data.summary?.source} />
                 </>
               }
+              underVideo={openPublicaLinks}
               transcriptKind={data.transcript_kind}
               meetingId={data.event_meeting_id}
             />
@@ -348,10 +353,6 @@ function MeetingDetailBody() {
             </div>
           </div>
         )}
-
-        {/* Open Publica's links and transcript of the same meeting (#2191, #3218). Its summary shows above: the main
-            one when we hold none, else "Summary from OpenPublica" under ours. */}
-        <OpenPublicaPanel videoId={data.video_id} showSummary={false} />
 
         {/* State bills its records name by number (#1072) */}
         <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
