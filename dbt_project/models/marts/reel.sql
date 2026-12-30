@@ -28,7 +28,8 @@
     The topics of both kinds are in reel_topic.
 
     meeting_clip_number numbers a recording's clips, so a feed ordered by it first shows one clip from each meeting:
-    decisions in playing order (as in decision_clip), topic clips from the one that says its topic most.
+    decisions in playing order (as in decision_clip), then its topic clips from the one that says its topic most.
+    Every clip of a recording has the same meeting_date: the meeting page's, and the topic link's where there is no page.
 */
 
 with decision as (
@@ -46,9 +47,15 @@ with decision as (
 
 -- the page of the recording; where two readings share it, the older one, as decision_clip keeps the lowest id
 meeting as (
-    select video_id, min(event_meeting_id) as event_meeting_id
+    select distinct on (video_id) video_id, event_meeting_id, {{ safe_iso_date('meeting_date') }} as meeting_date
     from {{ ref('event_meeting') }}
     where video_id is not null
+    order by video_id, event_meeting_id
+),
+
+decided as (
+    select video_id, max(meeting_clip_number) as n_clips, max(meeting_date) as meeting_date
+    from decision
     group by video_id
 ),
 
@@ -73,14 +80,15 @@ topic as (
         j.state_code::text                        as state_code,
         j.state_name::text                        as state,
         c.body_name,
-        c.meeting_date,
-        row_number() over (
+        coalesce(d.meeting_date, m.meeting_date, c.meeting_date) as meeting_date,
+        (coalesce(d.n_clips, 0) + row_number() over (
             partition by c.video_id order by c.n_mentions desc, c.start_seconds, c.reel_id
-        )::integer                                as meeting_clip_number
+        ))::integer                               as meeting_clip_number
     from {{ ref('int_reel_topic_clip') }} as c
     inner join {{ ref('civicsearch_topic') }} as t on t.topic_id = c.topic_id
     inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = c.jurisdiction_id
     left join meeting as m on m.video_id = c.video_id
+    left join decided as d on d.video_id = c.video_id
     where c.is_clip
 )
 

@@ -107,11 +107,12 @@ _TOPICS_SQL = f"""
     GROUP BY ct.query_id, ct.name
     ORDER BY count(*) DESC, ct.name
 """
+# ``latest_meeting_id`` opens the meeting's map, which draws decisions, so it is the newest meeting that has one.
 _TOWNS_SQL = f"""
     SELECT c.jurisdiction_name, c.state_code, min(c.state) AS state, max(c.jurisdiction_id) AS jurisdiction_id,
            count(*) AS moments, count(DISTINCT c.video_id) AS meetings, max(c.meeting_date) AS latest_date,
            (array_agg(c.event_meeting_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC)
-                FILTER (WHERE c.event_meeting_id IS NOT NULL))[1] AS latest_meeting_id,
+                FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id,
            (array_agg(c.video_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC NULLS LAST, c.video_id))[1]
                AS latest_video_id
     FROM reel c

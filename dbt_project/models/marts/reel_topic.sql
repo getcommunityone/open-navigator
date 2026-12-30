@@ -21,8 +21,16 @@ with named as (
     select event_decision_id as reel_id, topic_id from {{ ref('decision_clip_topic') }}
     union
     select reel_id, topic_id from {{ ref('int_reel_topic_clip') }}
+),
+
+-- two topic lists name some questions twice (civicsearch 83 and curated 100135 are both 'affordable-housing'): the higher id
+-- stands for the question, as it does in GET /api/reels?topic=
+one_id as (
+    select topic_id, max(topic_id) over (partition by coalesce(query_id, topic_id::text)) as kept_id
+    from {{ ref('civicsearch_topic') }}
 )
 
-select n.reel_id::text as reel_id, n.topic_id::integer as topic_id
+select distinct n.reel_id::text as reel_id, o.kept_id::integer as topic_id
 from named as n
+inner join one_id as o on o.topic_id = n.topic_id
 inner join {{ ref('reel') }} as r on r.reel_id = n.reel_id

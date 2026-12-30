@@ -13,7 +13,7 @@
     )
 }}
 {%- set max_videos = var('topic_minute_max_videos', 3000) | int -%}
-{%- set since = var('topic_minute_since', '2026-06-01') -%}
+{%- set since = var('topic_minute_since', '2026-01-01') -%}
 
 /*
     The minute of a recording in which a topic is said most (#5698), for the topic clips of Reels.
@@ -184,8 +184,9 @@ clip as (
     select
         l.video_id, l.topic_id, l.event_document_id, l.phrase_key,
         b.n_mentions, b.n_phrases, b.matched_phrases,
-        greatest(b.at - 4, 0)                                             as start_seconds,
-        least(greatest(b.at - 4, 0) + 60, r.last_caption_seconds)          as end_seconds
+        -- no mention, no times (greatest and least skip a null, so say so)
+        case when b.at is not null then greatest(b.at - 4, 0) end          as start_seconds,
+        case when b.at is not null then least(greatest(b.at - 4, 0) + 60, r.last_caption_seconds) end as end_seconds
     from pending as l
     inner join chosen as c on c.video_id = l.video_id
     left join best as b on b.video_id = l.video_id and b.topic_id = l.topic_id
