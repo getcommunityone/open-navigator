@@ -25244,8 +25244,9 @@ export interface components {
         };
         /**
          * TopicStanceStateCount
-         * @description One state's meetings and the AI reading of them (#1127). The counts are distinct meetings in
-         *     ``topic_meeting_lean`` (#1126), never counted speakers; 0 where the state has no reading.
+         * @description One state's meetings and the AI reading of them (#1127). The counts are the topic's own meetings, each once, from the
+         *     reading every screen shares (#5615; ``topic_meeting_lean`` where ``reading`` is "v1"), never counted speakers; 0 where the
+         *     state has no reading.
          */
         TopicStanceStateCount: {
             /**
