@@ -115,10 +115,14 @@ closes it.
 **Said in this clip**, in Details, is the caption lines that start between the clip's start and end, marked "Machine-made
 captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026).
 
-- It is there only when we hold timed captions with words in the clip: 280 of the 2,242 clips.
+- It is there only when we hold timed captions with words in the clip that we can show: 279 of the 2,242 clips. While they
+  load, their room is kept, so the links below don't move. If the load fails, it says so, with **Try again**.
 - The lines come from `GET /api/meeting/{video_id}/transcript`, asked for when Details opens, with that route's name and address
-  filter. A line that may still name a resident, give an address or be about a child is left out with the lines beside it,
-  and "…" marks the gap (`saidInClip` in `components/reels/clipWords.ts`).
+  filter. Captions are cut and misheard, so that filter misses some. A line that may still name a resident, give an address
+  or be about a child or someone's family is left out with the lines beside it, and "…" marks the gap (`GIVES_AWAY` and
+  `saidInClip` in `components/reels/clipWords.ts`). 78 of the 279 have a gap.
+- When a speaker is asked for a name and address, the captions that follow are left out too, also when they were asked in the
+  half minute before the clip.
 - The words are not laid over the video. YouTube's own captions are there, and nothing covers the player.
 
 | Gesture | Button | Effect |
