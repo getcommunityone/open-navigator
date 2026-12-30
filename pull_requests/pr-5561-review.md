@@ -5,7 +5,7 @@ title: "feat(privacy): show a private home by its Census area, never its address
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 61276506316c5e6058af57120249e91a9762a400
+head_sha: ac5f5375e58b3a972c5466d868acf2b439f6e04e
 verdict: approve-with-nits
 ---
 
@@ -54,11 +54,26 @@ The reviewer changed the area to the tract, and fixed eight other things. They a
 | `e619a5337` | The decisions map listed a decision twice when it is about two homes at one point, and counted it twice |
 | `6403e81fe` | The decisions map asked for 1,000 of about 2,200 pins, as `main` does. Its busiest dot said 42 decisions instead of 95. It now asks for all of them |
 | `612765063` | Current `main` (`1af1c1681`) merged in, with no conflicts |
+| `8e1f6a105` | The third round, below |
+
+**Third round (three more reviewers, 2026-12-30)**
+
+| Finding | What changed |
+| --- | --- |
+| 🔴 The tract stood beside a private person's name when the name was in the decision's other sentence, or in a map popup | The name becomes "a person" in every text of a decision whose area the answer gives, and "[name]" in a quote. The same holds for place labels and approximate pins |
+| 🔴 Opening most dots on the decisions map crashed the page (on `main` too) | The vote record is an object; it now reads "5–2 vote" |
+| With older views, the API gave homes' exact points as exact, and said nothing | It leaves out every numbered place there, and logs a warning |
+| A numbered text the rule didn't recognise was served as "not a home" | It has no answer, and the views leave it out: 353 readings |
+| One address could be public in one meeting and a home in another | One answer per address and city |
+| Businesses were called "a home" | "An address" unless the record says home. More business words count: dispensary, billboard, cell tower, event venue and others |
+| Each rebuild took six public views away until the run ended | A post-hook points them at the new table first. A test rebuilds each one |
+| The Census step saved "no tract" for addresses the service never answered, and sent addresses with no shapes to match | Only answered addresses are saved. It stops when most of a batch has no answer, and asks nothing without the shapes |
+| Four behaviours could break with no test failing | Each has a test |
+| An answer written while the areas couldn't be read was cached | It is sent `no-store`, and the response cache now honours that |
 
 ## CI Status
 
-Not run on these commits: they haven't been pushed. The checks were green on the last pushed commit, `81e5bfa20`, which has
-the old design. Wait for the required checks on the new head before merging.
+Pushed on 2026-12-30. Merge only when every required check is green on the newest commit.
 
 ## Findings
 
@@ -77,7 +92,8 @@ None.
 
 ### 🔵 Nits
 
-- `dbt_project/macros/mask_home_places.sql` holds only a comment, and nothing calls it. It should go before the merge.
+- `dbt_project/macros/mask_home_places.sql` holds only a comment, and nothing calls it. It can be deleted.
+- A sentence that ends with a name loses its full stop ("… the permit for a person").
 - The all-states map's answer is now 1.2 MB instead of 0.5 MB. The API gives at most 5,000 pins, and there are 2,208 today.
 - 9 places are served with their address because one meeting gives it twice, once as a public place ("the old school"). 7
   place labels come from them.
@@ -89,7 +105,9 @@ None.
 
 - **Every faith alike:** church, mosque, synagogue, temple, gurdwara, and place or house of worship are all public places. A
   street named Church or Temple is still a street. Tests cover both.
-- **No area beside a private person's name,** and none when a sentence gives several addresses. Tests cover both.
+- **No area beside a private person's name,** anywhere in one answer, and none when a sentence gives several addresses. Tests
+  cover both. Read on 1,082 real texts: 27 named a private person, and none still does beside an area. Two read oddly
+  ("the former Econo a person"), where the filter had already cut a business's name.
 - **A home's block group is never served.** None was found in the six home views, the API's answers or the contracts, and tests
   check it. In `public.meeting_place_tract` a home has a tract and no block group, as on `main`. Reels, near home, alerts and
   the weekly email don't use a home's block group.
@@ -131,6 +149,9 @@ named an applicant in full (`0078a2a9`). Both come from the filter on `main`.
 **The home rule (E).** Before the fixes, of 40 exact pins, 38 were businesses or public places and 2 were short-term rentals.
 Of 40 numbered places with no pin, about 8 looked like homes. Of 40 called a home, 1 looked like a business.
 
+**Third round.** 81 database, 547 and 183 Python and 93 web tests pass (the two Python runs share files), and `npx tsc --noEmit`
+is clean. The counts in (A) to (E) are from the first two rounds; step 1 gives the new ones.
+
 **Tests (F).** 1,511 Python and 180 web tests pass in the related files, after `main` was merged in. 31 behaviours were broken
 on purpose over the two rounds, 10 of them for the tract. A test now fails for each.
 
@@ -142,7 +163,7 @@ difference. `npx tsc --noEmit` is clean.
 
 **Order (I)**
 
-- **After the merge, before step 1:** the API answers from the old views and shows no more than `main` does today.
+- **After the merge, before step 1:** an API on the new code leaves out every numbered place, so the map shows about 95 points.
 - **If another dbt run publishes the views before step 1:** they hide every address nobody has checked. The map falls from
   4,028 points to 95 until step 1 runs.
 - **After step 1, before step 2:** the figures in the table apply. Homes not looked up yet have no area or pin, unless we
@@ -150,7 +171,7 @@ difference. `npx tsc --noEmit` is clean.
 
 ## After the merge
 
-Run step 1 soon after merging: the nightly jobs start at 03:00. Use a clean checkout. `git pull` in the main folder would be
+Run step 1 straight after merging. Use a clean checkout. `git pull` in the main folder would be
 refused, because `api/routes/reel_map.py` and `web_app/src/lib/api.types.ts` have another session's unsaved edits there.
 
 ```bash
