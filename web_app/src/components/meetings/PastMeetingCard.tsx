@@ -34,7 +34,8 @@ export default function PastMeetingCard({ meeting: m }: { meeting: MeetingCard }
           {p.meetingUrl ? <Link to={p.meetingUrl} className={`text-white no-underline after:absolute after:inset-0 after:content-[''] hover:underline ${ring}`}>{p.headline}</Link> : p.headline}
         </h3>
         <p className="m-0 mt-0.5 text-sm font-semibold text-stone-100">
-          {p.placeUrl ? <Link to={p.placeUrl} className={`relative -my-3 inline-flex min-h-[44px] items-center text-white underline underline-offset-2 ${ring}`}>{p.place}</Link> : p.place}
+          {/* The room a finger needs is all below the town's name: above it is the headline, which opens the meeting. */}
+          {p.placeUrl ? <Link to={p.placeUrl} className={`relative -mb-6 inline-flex min-h-[44px] items-start text-white underline underline-offset-2 ${ring}`}>{p.place}</Link> : p.place}
           {p.body && ` · ${p.body}`}
           {day && <> · <span className="whitespace-nowrap">{day}</span></>}
         </p>

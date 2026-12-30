@@ -72,7 +72,8 @@ export default function ComingUp({ view, allStates }: { view: MeetingsView; allS
     <section className={CARD} aria-labelledby="coming-up" data-testid="coming-up">
       <h2 id="coming-up" className={H2}>
         Coming up in {view.place}
-        {total > 0 && <span className={COUNT} data-testid="coming-total"> · {fmt(total)} {total === 1 ? 'meeting' : 'meetings'}</span>}
+        {/* The total counts entries that are no meeting; with nothing to list, a number would contradict the line under it. */}
+        {items.length > 0 && <span className={COUNT} data-testid="coming-total"> · {fmt(total)} {total === 1 ? 'meeting' : 'meetings'}</span>}
       </h2>
       {q.isPending ? (
         <PanelSkeleton what="the next meetings" minHeight={480} />

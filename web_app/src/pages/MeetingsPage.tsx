@@ -25,14 +25,6 @@ function Banner({ view, children }: { view: MeetingsView; children: React.ReactN
     <header className="relative flex min-h-[170px] flex-col justify-end overflow-clip rounded-2xl bg-[#134e4a] text-white min-[900px]:min-h-[210px]" data-testid="meetings-banner">
       {post && <MeetingThumbnail fill videoId={newest!.video_id} alt="" />}
       <div className="z-[1] flex flex-1 flex-col justify-end bg-[linear-gradient(to_top,rgba(0,0,0,0.85),rgba(0,0,0,0.6))] px-4 pb-4 min-[900px]:px-6 min-[900px]:pb-5">
-        {post?.meetingUrl && (
-          <p className="m-0 mb-auto text-right text-xs">
-            <Link to={post.meetingUrl} className="inline-flex min-h-[44px] items-center text-stone-100 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-              {/* Its own dark ground: the picture can be a page of small print. */}
-              <span className="rounded bg-black/70 px-2 py-0.5">Picture: {[post.place, meetingDay(newest!.date)].filter(Boolean).join(', ')}</span>
-            </Link>
-          </p>
-        )}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <h1 className="m-0 font-display text-3xl font-bold leading-tight text-white min-[900px]:text-4xl">Meetings in {view.place}</h1>
@@ -40,6 +32,15 @@ function Banner({ view, children }: { view: MeetingsView; children: React.ReactN
           </div>
           {children}
         </div>
+        {/* After the state picker, the page's first control, and drawn above the title. */}
+        {post?.meetingUrl && (
+          <p className="order-first m-0 mb-auto text-right text-xs">
+            <Link to={post.meetingUrl} className="inline-flex min-h-[44px] items-center text-stone-100 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+              {/* Its own dark ground: the picture can be a page of small print. */}
+              <span className="rounded bg-black/70 px-2 py-0.5">Picture: {[post.place, meetingDay(newest!.date)].filter(Boolean).join(', ')}</span>
+            </Link>
+          </p>
+        )}
       </div>
     </header>
   )

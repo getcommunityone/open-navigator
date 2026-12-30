@@ -63,6 +63,12 @@ describe('/meetings', () => {
     expect(html).toMatch(/<option value="AL" selected="">Alabama<\/option>/)
   })
 
+  it('puts the picture’s own link after the state picker', () => {
+    const main = part(html, 'meetings-banner').split('</header>')[0]!
+    expect(main.indexOf('Picture: ')).toBeGreaterThan(main.indexOf('data-testid="meetings-state"'))
+    expect(main.indexOf('data-testid="meetings-state"')).toBeGreaterThan(0)
+  })
+
   it('starts on the saved town’s state, and on all states when none is saved or they are asked for', () => {
     saved.state = 'GA'
     expect(text(draw(''))).toContain('Meetings in Georgia')
@@ -137,6 +143,13 @@ describe('past meetings', () => {
     expect(text(cards[0]!)).toContain('Zoning and land use')
   })
 
+  it('keeps the town’s touch room off the headline, which opens the meeting', () => {
+    const town = /<a[^>]*class="([^"]*)"[^>]*href="\/jurisdiction\//.exec(cards[0]!)![1]!
+    expect(town).toContain('min-h-[44px]')
+    // Room taken back above the line lies over the headline's last words.
+    expect(town).not.toMatch(/(^|\s)-m[yt]-/)
+  })
+
   it('gives the result, the vote as recorded and how many decisions there were', () => {
     expect(text(cards[0]!)).toMatch(/Approved4–3 vote3 decisions at this meeting/)
     expect(text(cards[1]!)).toMatch(/No result on recordNo vote count on record1 decision at this meeting/)
@@ -182,6 +195,11 @@ describe('with nothing to list', () => {
     expect(html).toContain('We have no upcoming meetings on record for Wyoming. See all states')
     expect(html).toContain('We have no past meetings with a decision on record for Wyoming yet. See all states')
     expect(draw('?state=WY&topic=zoning_and_land_use', {}, ['zoning_and_land_use', '', '', false])).toContain('href="/meetings?topic=zoning_and_land_use&amp;scope=national"')
+  })
+  it('gives no number beside "none on record" when the calendar holds only entries that are no meeting', () => {
+    const only = text(part(draw('?state=WY', { coming: [], comingTotal: 1 }), 'coming-up').split('</section>')[0]!)
+    expect(only).toContain('We have no upcoming meetings on record for Wyoming.')
+    expect(only).not.toMatch(/1 meeting|Show more/)
   })
   it('says when it is the filter that leaves nothing', () => {
     expect(text(draw('?state=WY&split=1', {}, ['', '', '', true]))).toContain('No past meeting on record in Wyoming fits this filter. See all states')
