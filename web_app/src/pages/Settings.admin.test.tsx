@@ -132,6 +132,24 @@ describe('Settings: the Admin section (#5467)', () => {
       'ADMIN_JURISDICTION_QUALITY',
       'ADMIN_STORY_QUALITY',
     ])
-    expect(src).toContain('navigate(path)')
+  })
+
+  // #5686: each card also closed the panel, which went back a page after the new one had opened, so every link in Settings
+  // ended on the page the reader came from.
+  it.each([
+    ['admin', 'Data quality', '/admin/jurisdiction-quality'],
+    ['admin', 'Story quality', '/admin/story-quality'],
+    ['admin', 'Batch jobs', '/admin/batch-jobs'],
+  ])('in %s, "%s" is a plain link to its page', (section, title, href) => {
+    auth.user = person(true)
+    const html = render(`/settings?section=${section}`)
+    const card = html.match(/<a [^>]*>(?:(?!<\/a>).)*<\/a>/g)?.find((a) => a.includes(`>${title}</span>`))
+    expect(card, title).toContain(`href="${href}"`)
+  })
+
+  it('no card in Settings closes the panel and opens a page in one press', () => {
+    const card = src.slice(src.indexOf('const linkCard'), src.indexOf('const linkCard') + 1400)
+    expect(card).toContain('replace')
+    expect(card).not.toMatch(/handleClose\(|navigate\(/)
   })
 })
