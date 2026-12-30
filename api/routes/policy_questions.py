@@ -20,6 +20,7 @@ macro question_outcome_family), never re-derived here.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any, List, Literal, Optional
 
@@ -30,7 +31,7 @@ from pydantic import BaseModel
 
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, WithDecisionSentence, redact_response
+from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, WithDecisionSentence, address_may_show, redact_response
 
 router = APIRouter(prefix="/policy-question", tags=["policy-question"])
 tracer = trace.get_tracer(__name__)
@@ -119,7 +120,8 @@ class InstanceOut(WithDecisionSentence):
     event_decision_id: Optional[str] = None
     headline: Optional[str] = None
     # A street-level address that agrees with the decision's own government
-    # (dbt decision_place_label); null when there is none we can trust.
+    # (dbt decision_place_label); null when there is none we can trust, or when the privacy
+    # filter would hide it beside this headline (address_may_show, #5529).
     place_label: Optional[str] = None
     # Companies named for the decision: from its own headline/statement, or (#525) from a
     # passage of its own meeting, each with the matched text and a verbatim quote.
@@ -418,6 +420,11 @@ def _instance(row: Any) -> InstanceOut:
     d = dict(row)
     mentions = [_mention(m) for m in json.loads(d.pop("company_mentions", None) or "[]")]
     sites = [NearbySiteOut(**s) for s in json.loads(d.pop("nearby_sites", None) or "[]")]
+    if d.get("place_label") and not address_may_show(
+        d.get("headline"), d["place_label"], d.get("state_code"), d.get("jurisdiction_name"),
+        statement=d.get("decision_statement"),
+    ):
+        d["place_label"] = None
     return InstanceOut(
         **d,
         company_mentions=mentions,
@@ -660,7 +667,9 @@ async def get_question_instances(
                 _INSTANCES_RECENT_SQL if order == "recent" else _INSTANCES_SQL,
                 question_id, state_code, city_param, outcome, limit, offset,
             )
-        return await redact_response([_instance(r) for r in rows], SNIPPET_FIELDS)
+        # In a thread: the address check runs the privacy filter's expressions on every row.
+        items = await asyncio.to_thread(lambda: [_instance(r) for r in rows])
+        return await redact_response(items, SNIPPET_FIELDS)
 
 
 @router.get("/{question_id}/meetings", response_model=List[QuestionMeetingOut])

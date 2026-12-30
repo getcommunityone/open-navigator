@@ -20,6 +20,7 @@ too, so a decision's headline never shows the address its own sentence hides.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Callable
 from typing import Any, Optional
@@ -40,6 +41,7 @@ __all__ = [
     "TEXT_FIELDS",
     "OfficialsSnapshot",
     "WithDecisionSentence",
+    "address_may_show",
     "build_official_index",
     "current_officials_snapshot",
     "ensure_officials",
@@ -264,6 +266,47 @@ def redact_headline(
 ) -> Optional[str]:
     """A decision's headline as its own page serves it, for a route that doesn't use ``redact_response``."""
     return shared.redact_headline(headline, sentence, state_code, jurisdiction, school, officials=current_officials_snapshot())
+
+
+def _names_address(text: str, address: str) -> bool:
+    """Whether ``text`` says this house number and street: "1571 West Samford Avenue" for "1571 West Samford Ave, Auburn"."""
+    number, *street = [re.escape(w.rstrip(".")) for w in address.split(",", 1)[0].split() if w.strip(".")] or [""]
+    if not number[:1].isdigit() or not street:
+        return False
+    # The street's type may be shortened (Ave, Blvd, Pkwy), so its first letter is enough. A one-word street has none.
+    if len(street) > 1:
+        street[-1] = rf"{street[-1][0]}\w*"
+    said = r"\s+".join([number, *street])
+    return re.search(rf"(?<![\w.\-]){said}\b", text, re.IGNORECASE) is not None
+
+
+def address_may_show(
+    headline: Optional[str],
+    address: str,
+    state_code: Optional[str],
+    jurisdiction: Optional[str],
+    *,
+    statement: Optional[str] = None,
+) -> bool:
+    """Whether a decision's address may be served in a field of its own, beside its headline (#5529).
+
+    No when the filter masks an address in the headline, or would mask this one in the headline's sentence: the field must
+    not give back what the headline hides. An address the headline is served with is no secret. No, too, when the decision's
+    sentence (``statement``) hides that same address (#5543). A road or a crossing without a house number is no address to
+    the filter, so it stays.
+    """
+
+    def filtered(text: str) -> str:
+        return redact_text(text, state_code, jurisdiction, school=False) or ""
+
+    said = filtered(headline or "")
+    if ADDRESS_MASK in said:
+        return False
+    if not _names_address(said, address) and ADDRESS_MASK in (filtered(f"{headline or ''} at {address}") or ADDRESS_MASK):
+        return False
+    if not statement:
+        return True
+    return not hide_same_addresses({"statement": statement}, {"statement": filtered(statement), "address": address})
 
 
 def _compared(said: dict[str, str], served: dict[str, str]) -> dict[str, Optional[str]]:
