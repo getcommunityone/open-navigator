@@ -28,6 +28,7 @@ DEDUPLICATION (precision first: a distinct meeting is never dropped for a guess)
      exactly one listed meeting and exactly one platform meeting that day. Those rows are dropped here.
   3. Against Open Publica (meeting_openpublica, shown by the API only with include_openpublica): the same rule, but
      the row is kept and openpublica_meeting_id names the Open Publica meeting; the API drops it when that leg is on.
+     Open Publica's date is often a day late, so its day here is meeting_source_map's, the one the list shows (#5707).
   A CivicPlus row matches in 2 and 3 only by (b): its body type is served and filtered on, never matched (#5716).
 
 body_type is classified from body_name, else title, with the meeting_body_type_pattern seed, exactly as
@@ -40,7 +41,7 @@ PK   : platform_meeting_id.
 FK   : platform_meeting_id -> platform_meeting; jurisdiction_id -> jurisdictions (not null).
 
 SOURCE : platform_meeting, jurisdictions, place_transcribed_meeting, event_meeting, meeting_body_type,
-         meeting_openpublica, meeting_body_type_pattern, meeting_body_type_label.
+         meeting_openpublica, meeting_source_map, meeting_body_type_pattern, meeting_body_type_label.
 TARGET : public.place_platform_meeting (served via publish_public_serving).
 */
 
@@ -202,14 +203,17 @@ same_as_listed as (
        or ((l.body_type is null or p.match_type is null) and ld.n = 1 and pd.n = 1)
 ),
 
--- Open Publica meetings the API lists with include_openpublica (step 3), with their body type.
+-- Open Publica meetings the API lists with include_openpublica (step 3), with their body type and their day: the one
+-- meeting_source_map gives every copy of the meeting, else Open Publica's corrected date.
 openpublica as (
     select
         o.meeting_id,
         o.jurisdiction_id,
-        o.meeting_date,
+        coalesce(k.meeting_date, o.meeting_date)  as meeting_date,
         bt.body_type
     from {{ ref('meeting_openpublica') }} as o
+    left join {{ ref('meeting_source_map') }} as k
+        on k.source_id = 'openpublica:' || o.meeting_id
     left join lateral (
         select b.body_type
         from {{ ref('meeting_body_type') }} as b
@@ -220,7 +224,7 @@ openpublica as (
     ) as bt on true
     where o.jurisdiction_id is not null
       and not o.in_our_archive
-      and o.meeting_date >= date '2025-01-01'
+      and coalesce(k.meeting_date, o.meeting_date) >= date '2025-01-01'
 ),
 
 openpublica_day as (

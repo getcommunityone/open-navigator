@@ -38,6 +38,7 @@ TABLES = """
     CREATE TEMP TABLE tmp_meeting_openpublica (
         meeting_id text, jurisdiction_id text, meeting_date date, video_id text, in_our_archive boolean
     );
+    CREATE TEMP TABLE tmp_meeting_source_map (source_id text, meeting_date date);
     CREATE TEMP TABLE tmp_event_meeting_document (
         event_meeting_document_id text, jurisdiction_id text, state_code text, state text, doc_date date,
         body_name text, meeting_title text, document_url text, document_type text, source text, created_at timestamp
@@ -146,6 +147,22 @@ def test_a_board_type_never_hides_a_civicplus_file_behind_a_recording(cur) -> No
     _meeting(cur, "alone", "date '2026-12-08'", body="Farm Committee", agenda=_file(3))  # one-to-one, as before
     cur.execute(f"SELECT platform_meeting_id FROM ({_render('models/marts/place_platform_meeting.sql')}) p ORDER BY 1")
     assert cur.fetchall() == [("farm",), ("library",)]
+
+
+@pytest.mark.db
+def test_an_open_publica_meeting_matches_on_its_corrected_day(cur) -> None:
+    """#5707: Open Publica dates the council a day late; meeting_source_map holds the day the list shows."""
+    cur.execute("INSERT INTO tmp_meeting_body_type_pattern VALUES (1, 'council', 'council')")
+    cur.execute("INSERT INTO tmp_meeting_openpublica VALUES ('late', 'j1', '2026-12-08', NULL, false), "
+                "('week', 'j1', '2026-12-14', NULL, false)")
+    cur.execute("INSERT INTO tmp_meeting_body_type VALUES ('openpublica:late', 'j1', '2026-12-08', 'council'), "
+                "('openpublica:week', 'j1', '2026-12-14', 'council')")
+    cur.execute("INSERT INTO tmp_meeting_source_map VALUES ('openpublica:late', '2026-12-07')")
+    for key, day in (("first", "2026-12-07"), ("second", "2026-12-14"), ("third", "2026-12-21")):
+        _meeting(cur, key, f"date '{day}'", platform="legistar", body="City Council", agenda=f"https://l.gov/{key}")
+    cur.execute(f"SELECT platform_meeting_id, openpublica_meeting_id "
+                f"FROM ({_render('models/marts/place_platform_meeting.sql')}) p ORDER BY meeting_date")
+    assert cur.fetchall() == [("first", "late"), ("second", "week"), ("third", None)]
 
 
 @pytest.mark.db
