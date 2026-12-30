@@ -58,7 +58,8 @@ the meeting-source survey keeps it when it surveys the place again. Every place 
 ``data/cache/vendor_sweep/<vendor>/checked.jsonl``, and a re-run skips it (``--recheck`` to try again).
 
 Order is best first (AGENTS.md, Big jobs): places with no meeting vendor, counties and cities by population, then
-towns. Time ``--limit 50 --dry-run`` before a full run.
+towns. ``--needs-agendas`` cuts the list to places we hold recordings for but no agenda or minutes, most recordings
+first. Time ``--limit 50 --dry-run`` before a full run.
 
 Usage::
 
@@ -738,10 +739,11 @@ async def check_place(
 
 def select_places(
     every: Sequence[Place], platforms: dict[str, set[str]], vendor: Vendor,
-    states: Sequence[str] = (), include_other_vendors: bool = False,
+    states: Sequence[str] = (), include_other_vendors: bool = False, recordings: dict[str, int] | None = None,
 ) -> list[Place]:
     """The places to check, best first. A place already on this vendor is never checked; a place on another vendor
-    only with ``include_other_vendors``, and last."""
+    only with ``include_other_vendors``, and last. With ``recordings`` (place -> recorded meetings), only those places
+    are checked, the most recordings first."""
     wanted = {s.upper() for s in states}
     others = set(OTHER_VENDORS) - {vendor.platform}
     todo = [
@@ -750,13 +752,28 @@ def select_places(
         and (not wanted or p.state_code in wanted)
         and (include_other_vendors or not platforms.get(p.jurisdiction_id, set()) & others)
     ]
+    if recordings is not None:
+        todo = [p for p in todo if recordings.get(p.jurisdiction_id)]
+        todo.sort(key=lambda p: (-recordings[p.jurisdiction_id], p.state_code, p.name))
+        return todo
     todo.sort(key=lambda p: (bool(platforms.get(p.jurisdiction_id, set()) & others),
                              p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
     return todo
 
 
+def recordings_without_agendas(cur: Any) -> dict[str, int]:
+    """Places we hold recordings for this year but no agenda or minutes at all, with their number of recordings."""
+    cur.execute(
+        "SELECT m.jurisdiction_id, count(*) FROM public.meeting_source_map m "
+        "WHERE m.is_recorded AND m.meeting_date BETWEEN date_trunc('year', current_date)::date AND current_date "
+        "AND m.jurisdiction_id NOT IN (SELECT d.jurisdiction_id FROM public.event_meeting_document d "
+        "WHERE d.document_type IN ('agenda', 'minutes') AND d.jurisdiction_id IS NOT NULL) GROUP BY 1"
+    )
+    return {jid: n for jid, n in cur.fetchall()}
+
+
 def load_places(cur: Any, vendor: Vendor, states: Sequence[str] = (), include_other_vendors: bool = False,
-                ) -> tuple[list[Place], list[Place]]:
+                needs_agendas: bool = False) -> tuple[list[Place], list[Place]]:
     cur.execute(
         "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population, "
         "website_url FROM public.jurisdictions WHERE jurisdiction_type IN ('city', 'town', 'county') AND is_government "
@@ -768,7 +785,8 @@ def load_places(cur: Any, vendor: Vendor, states: Sequence[str] = (), include_ot
     platforms: dict[str, set[str]] = defaultdict(set)
     for jid, platform in cur.fetchall():
         platforms[jid].add(platform)
-    return every, select_places(every, platforms, vendor, states, include_other_vendors)
+    recordings = recordings_without_agendas(cur) if needs_agendas else None
+    return every, select_places(every, platforms, vendor, states, include_other_vendors, recordings)
 
 
 def write_found(conn: Any, vendor: Vendor, place: Place, tenant: str) -> None:
@@ -820,7 +838,8 @@ async def sweep(
 ) -> dict[str, Any]:
     vendor = VENDORS[args.vendor]
     with conn.cursor() as cur:
-        every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors)
+        every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors,
+                                  getattr(args, "needs_agendas", False))
     index = name_index(every)
     out_dir = Path(args.out_dir) / vendor.name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -908,6 +927,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--recheck", action="store_true", help="check places already in checked.jsonl again")
     p.add_argument("--include-other-vendors", action="store_true",
                    help="also check places that already have another meeting vendor, last")
+    p.add_argument("--needs-agendas", action="store_true",
+                   help="only places we hold recordings for this year but no agenda or minutes, most recordings first")
     p.add_argument("--dry-run", action="store_true", help="write nothing: no warehouse rows, no checked list")
     p.add_argument("--out-dir", default=str(cache_dir()))
     p.add_argument("--dsn", help="warehouse DSN (default: the local warehouse, never Neon)")

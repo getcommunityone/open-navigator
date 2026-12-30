@@ -182,6 +182,18 @@ def test_places_on_this_vendor_are_skipped_and_other_vendors_go_last():
     assert vs.parse_states("al, ga") == ["AL", "GA"]
 
 
+def test_needs_agendas_takes_only_places_with_recordings_most_first():
+    places = [Place(i, i.title(), "TN", kind, population=n) for i, kind, n in
+              (("big", "city", 900), ("busy", "town", 5), ("quiet", "city", 50), ("other", "city", 70))]
+    platforms = {"other": {"legistar"}}
+    recordings = {"busy": 40, "quiet": 2, "other": 9, "no_such_place": 7}
+    ids = lambda **kw: [p.jurisdiction_id for p in vs.select_places(
+        places, platforms, vs.CIVICCLERK, recordings=recordings, **kw)]
+    assert ids() == ["busy", "quiet"]  # "big" has no recording; "other" is on another vendor
+    assert ids(include_other_vendors=True) == ["busy", "other", "quiet"]
+    assert vs.select_places(places, platforms, vs.CIVICCLERK, recordings={}) == []
+
+
 
 # ------------------------------------------------------------------------------------------------------ eScribe
 
