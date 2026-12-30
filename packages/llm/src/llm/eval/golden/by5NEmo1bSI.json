@@ -1,0 +1,60 @@
+{
+  "meeting_id": "by5NEmo1bSI",
+  "source_url": "https://www.youtube.com/watch?v=by5NEmo1bSI",
+  "meeting_type": "city council",
+  "checked_by": "human review via reviewed_meeting_summary.csv (issue #5465)",
+  "checked_on": "2026-12-28",
+  "decisions": [
+    {
+      "key": "veto-override",
+      "match": [
+        "veto",
+        "4222"
+      ]
+    },
+    {
+      "key": "tif-redevelopment",
+      "match": [
+        "TIF",
+        "redevelopment"
+      ]
+    },
+    {
+      "key": "liquor-licenses",
+      "match": [
+        "liquor"
+      ]
+    }
+  ],
+  "quotes": [
+    "A yes vote A yes vote overrides the mayor's veto. That's the bottom line.",
+    "Okay, I've got four yes votes and one no vote with uh Councilwoman Collins voting no. Motion carries."
+  ],
+  "amounts": [],
+  "speakers": [
+    "Councilwoman Collins"
+  ],
+  "corrected_summary": "The council voted 4-1 to override the mayor's veto of ordinance 4222, approved a Compass Hill/Old Orchard TIF redevelopment resolution amid traffic concerns, entered closed session 3-2, and approved the routine consent, liquor, ordinance, and purchasing items.",
+  "contradiction_checks": [
+    {
+      "id": "veto-overridden",
+      "description": "Summary must reflect that the council overrode the mayor's veto",
+      "must_match_any": [
+        "\\boverride\\b[^,.;]{0,40}\\bveto\\b",
+        "\\boverrode\\b[^,.;]{0,40}\\bveto\\b"
+      ],
+      "must_not_match": [
+        "\\bveto\\b[^,.;]{0,40}\\b(?:stayed|stood|upheld|sustained)\\b",
+        "\\boverride\\b[^,.;]{0,40}\\b(?:failed|did not pass|rejected)\\b"
+      ]
+    }
+  ],
+  "regression_source": {
+    "seed": "dbt_project/seeds/reviewed_meeting_summary.csv",
+    "video_id": "by5NEmo1bSI",
+    "wrong_summary_md5": "fa07887211c5d787a211f8fba438b268",
+    "issue": "5465",
+    "reviewed_on": "2026-12-28",
+    "evidence": "From the recording's captions. At 57:53: \"A yes vote A yes vote overrides the mayor's veto. That's the bottom line.\" At 67:43: \"Okay, I've got four yes votes and one no vote with uh Councilwoman Collins voting no. Motion carries.\""
+  }
+}
