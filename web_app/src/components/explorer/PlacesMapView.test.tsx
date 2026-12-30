@@ -11,7 +11,8 @@ import { DATA_CENTER_SITE_POINTS_KEY } from '../stance/sitePointsQuery'
 import type { MapSite } from '../stance/siteMarkers'
 import { albersPoint, toFeats } from '../../lib/dotMatrix'
 import MeetingTopicsGroup from './MeetingTopicsGroup'
-import PlacesMapView, { bubbleUnit } from './PlacesMapView'
+import PlacesMapView from './PlacesMapView'
+import { bubbleUnit } from './PlacesPinsMap'
 import { placesMapOf } from './placesMaps'
 
 const box = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
@@ -106,6 +107,29 @@ describe('PlacesMapView (#5631)', () => {
     expect(title(state)).toBe('30 license plate reader cameras mapped in Alabama')
     expect(sum(state, 'data-point-count')).toBe(30)
     for (const html of [nation, state]) expect(html).toContain(POINT_LAYERS.cameras.kinds.camera!.color)
+  })
+
+  it('lists what the map shows: the states, then the open state’s own places (#5638)', () => {
+    const nation = draw('places=sites', withSites)
+    expect(nation).toContain('Data center locations by state')
+    expect(nation).not.toContain('data-testid="site-list"')
+    const state = draw('places=sites&map_state=AL', withSites)
+    expect(state).not.toContain('Data center locations by state')
+    const list = state.slice(state.indexOf('data-testid="site-list"'))
+    expect(list).toContain('Data center locations in Alabama')
+    expect([...list.matchAll(/>Site ([a-e])</g)].map((x) => x[1])).toEqual(['a', 'b', 'c'])
+    expect(list).toContain('>operating<')
+  })
+
+  it('lists an open state’s cameras by county, with the ones that have no county said apart (#5638)', () => {
+    const html = draw('cameras=1&map_state=AL', (qc) => {
+      qc.setQueryData(['point-layer', 'cameras', 'states'], { available: true, states: [{ code: 'AL', n: 30, title: '' }], line: () => null })
+      qc.setQueryData(['places-map', 'counties', 'cameras', 'AL'], { layer: 'cameras', state_code: 'AL', available: true, total: 30, no_county: 2, counties: [{ county_geoid: '01073', county: 'Jefferson County', places: 21 }, { county_geoid: '01101', county: 'Montgomery County', places: 7 }] })
+    })
+    expect(html).toContain('in Alabama, by county')
+    expect(html).toMatch(/Jefferson County<\/span>.*?>21<\/span>/)
+    expect(html).toContain('2 license plate reader cameras more, with no county on record.')
+    expect(html).not.toContain('by state')
   })
 
   it('says so when a state has none, and when the places can’t be read yet', () => {

@@ -5698,6 +5698,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places-map/counties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places By County */
+        get: operations["places_by_county_api_places_map_counties_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/lookup": {
         parameters: {
             query?: never;
@@ -10747,6 +10764,18 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** CountyPlaces */
+        CountyPlaces: {
+            /** County */
+            county: string;
+            /**
+             * County Geoid
+             * @description The county's five-digit Census code.
+             */
+            county_geoid: string;
+            /** Places */
+            places: number;
         };
         /** CrashCluster */
         CrashCluster: {
@@ -18716,6 +18745,38 @@ export interface components {
             /**
              * Total
              * @description Open public schools here.
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlacesByCounty */
+        PlacesByCounty: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Counties
+             * @default []
+             */
+            counties: components["schemas"]["CountyPlaces"][];
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "cameras" | "crashes" | "venues";
+            /**
+             * No County
+             * @description Places in the total with no county on record.
+             * @default 0
+             */
+            no_county: number;
+            /** State Code */
+            state_code: string;
+            /**
+             * Total
+             * @description Every place the map counts in the state.
              * @default 0
              */
             total: number;
@@ -35942,6 +36003,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    places_by_county_api_places_map_counties_get: {
+        parameters: {
+            query: {
+                /** @description Which places. */
+                layer: "cameras" | "crashes" | "venues";
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesByCounty"];
                 };
             };
             /** @description Validation Error */
