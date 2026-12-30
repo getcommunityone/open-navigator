@@ -9,7 +9,7 @@ import { themeLabel } from '../../../lib/themeLabel'
 import { formatTimestamp } from '../../../lib/timestamp'
 import { INITIAL_THUMBNAIL_STATE, onThumbnailError } from '../../../lib/youtubeThumbnail'
 import { markWords } from '../../../utils/reelChoice'
-import { CLIP_DATE, reelFromClip, type Reel } from '../../../utils/reels'
+import { CLIP_DATE, reelFromClip, topicSaid, type Reel } from '../../../utils/reels'
 
 export interface RowProps {
   /** The clip the reader was on when they opened the map. */
@@ -31,6 +31,8 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   const reel = reelFromClip(clip)
   if (!reel) return null
   const current = reel.id === currentId
+  // A topic clip's headline is only the topic's name: how often it is said is why the clip is here.
+  const said = reel.kind === 'topic' ? topicSaid(reel) : null
   const time = formatTimestamp(reel.start)
   const over = note === undefined ? themeLabel(clip.theme) : note
   const where = [reel.place, formatDateOnly(reel.date, CLIP_DATE), search && reel.bodyName].filter(Boolean).join(' · ')
@@ -55,6 +57,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
         <span className="min-w-0 flex-1">
           {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
           <span className="block text-[15px] font-semibold leading-snug text-white">{mark(reel.headline)}</span>
+          {said && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{said}</span>}
           {sentence && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{highlightSnippet(excerptAroundMark(sentence, 130))}</span>}
           {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{mark(where)}</span>}
           {current && <span className="block text-[13px] font-semibold leading-snug text-amber-300">The clip you were on</span>}
@@ -70,7 +73,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
 export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean; search?: string }) {
   return (
     <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0">
-      {clips.map((c) => <MomentRow key={c.event_decision_id} clip={c} {...row} />)}
+      {clips.map((c) => <MomentRow key={c.reel_id} clip={c} {...row} />)}
     </ul>
   )
 }

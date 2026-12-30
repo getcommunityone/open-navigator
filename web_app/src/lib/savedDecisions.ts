@@ -10,7 +10,7 @@ export const SAVED_PATH = '/settings?section=saved'
 export const SAVED_NOTE = 'Saved on this device. No account needed.'
 
 export interface SavedDecision {
-  /** The decision's id (`event_decision_id`), or a meeting's own path (`meetings/82196`), see `savedPath`. */
+  /** The decision's id (`event_decision_id`), or a meeting's own path (`meetings/82196`, with `?t=600` from a topic clip), see `savedPath`. */
   id: string
   /** The words the card showed, so the list draws without a request. */
   headline: string
@@ -116,7 +116,7 @@ export function meetingEntryId(path: string): string {
 
 /** Our own page for a saved row: a meeting's (`meetings/82196`, `meetings/video/…`), else a decision's. */
 export function savedPath(entry: Pick<SavedEntry, 'id'>): string {
-  return /^meetings\/[^?#]+$/.test(entry.id) ? `/${entry.id}` : `/decisions/${encodeURIComponent(entry.id)}`
+  return /^meetings\/[^?#]+(\?t=\d+)?$/.test(entry.id) ? `/${entry.id}` : `/decisions/${encodeURIComponent(entry.id)}`
 }
 
 /** What Save keeps for a decision card: null when the card doesn't open one of our decision pages. */

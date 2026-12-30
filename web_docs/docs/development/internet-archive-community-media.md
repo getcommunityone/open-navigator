@@ -1,14 +1,16 @@
 ---
 sidebar_position: 48
 title: Internet Archive Community Media (meetings and audio)
-description: What archive.org's Community Media collection holds, what we read from it and what we leave alone, how we identify ourselves and pace requests, how items are matched to places, the numbers measured on 19 December 2026, and the sum the owner sees before any MP3 download or transcription (#4740).
+description: What archive.org's Community Media collection holds, how we fetch its free transcripts every night, how we identify ourselves and pace requests, how items are matched to places, and the sum the owner sees before any MP3 download or transcription (#4740, #5699).
 ---
 
 # Internet Archive Community Media
 
 Issue: [#4740](https://github.com/getcommunityone/open-navigator/issues/4740). Related:
 [#4687](https://github.com/getcommunityone/open-navigator/issues/4687) (Discover worker) and
-[#3483](https://github.com/getcommunityone/open-navigator/issues/3483) (YouTube sign-in cookies). The citation is in
+[#3483](https://github.com/getcommunityone/open-navigator/issues/3483) (YouTube sign-in cookies),
+[#5699](https://github.com/getcommunityone/open-navigator/issues/5699) (the transcripts) and
+[#5700](https://github.com/getcommunityone/open-navigator/issues/5700) (showing them on the site). The citation is in
 [CITATIONS.md, Internet Archive](https://github.com/getcommunityone/open-navigator/blob/main/CITATIONS.md#internet-archive-archiveorg).
 
 ## What the collection is
@@ -20,7 +22,44 @@ it. On 19 December 2026 it held 3,406,416 items (archive.org search API, count q
 
 Each item has an `identifier`, a `title`, a `date`, a `creator` (usually the station or the government, for example
 "City of Shreveport"), subject tags (state, city, channel type) and its files: the video, an MP3 of the soundtrack and
-a still every minute. Items carry no transcript file. None of the 20 items we read in full had a `licenseurl`.
+a still every minute. None of the 20 items we read in full had a `licenseurl`.
+
+**Most meetings come with a transcript.** An earlier version of this page said items carry no transcript file. That was wrong.
+On 30 December 2026, 106,178 of the items with a council, board, commission, committee or hearing title listed a caption
+file (`SubRip` or `Web Video Text Tracks`), with the time of every line.
+
+## The transcripts
+
+Fetching them is free: no YouTube request and no AI model. We had 2,282 of them on 30 December 2026.
+
+| List | Meetings | What it is |
+|---|---|---|
+| First | 30,067 | up to 5 of the newest for each place, places we hold nothing for first |
+| Second | 55,644 | the rest of the meetings with a known town, one per place at a time, newest first |
+| Third | 19,517 | school meetings, and meetings whose town we can't tell yet |
+
+**The sum:** about 105,000 meetings at 1,250 an hour is about 84 hours, or 3.5 days, for all three lists. The first list alone is one
+day. The order means a run that stops early has done the ones that matter. The compressed files take about 14 GB, and a run stops when
+the disk has less than 20 GB left.
+
+**How it runs**
+
+- `python -m ingestion.internet_archive.captions --out data/cache/ia_captions --limit 500` fetches the next ones, best
+  first. It skips a meeting whose YouTube transcript we hold, and one it already asked for.
+- Most meetings take one request: 95 in 100 items name their caption file after themselves, so we ask for that file first and read the
+  item's file list only when it isn't there. archive.org can answer "200" with an empty body for a file that doesn't exist; that counts
+  as not there.
+- `python -m ingestion.internet_archive.captions load data/cache/ia_captions` puts them in
+  `bronze.bronze_internet_archive_transcript`: the whole text, and `segments`, a list of `{text, start, duration}`. A transcript we
+  hold is never replaced by an empty answer.
+- **Every night at 2:00 a.m. Central**, after the backup, `python -m hosting.archive_meetings_nightly` lists what was added to
+  archive.org since the last run, gives each meeting its town, and fetches and loads the transcripts. A 403 or a second 429 stops
+  it, and a failure sends one phone alert. Turn it off with `systemctl --user disable --now archive-meetings-nightly.timer`.
+- **One download at a time.** While another run is fetching (`data/cache/ia_captions/.fetch.lock`), a second one asks archive.org for
+  nothing. The nightly run then still lists the new meetings and loads what the other run has fetched.
+
+**Spanish files.** About 5 in 100 meetings have only a `.es.vtt` file. In the ones we opened, the meeting was held in English and the file is
+an automatic Spanish version. They are loaded with `language = 'es'`, and English topic words won't match them.
 
 ## What we use and what we don't
 
@@ -64,7 +103,32 @@ How every read behaves (AGENTS.md "Scraping"):
   an `IncompleteRead`); each retry succeeded.
 - No login, and nothing behind one.
 
-## How items match jurisdictions
+## How a meeting gets its town
+
+`int_internet_archive__meeting_place` (#5699) gives one row per item that gets a government. No row means we can't tell, and
+the meeting stays unplaced: a meeting under the wrong town is worse than a missing one. In this order:
+
+| `match_method` | Why we believe it | Placed | With a transcript |
+|---|---|---|---|
+| `title` | The title names one government of the state: "Mariemont Village Council 7/28/25" | 48,953 | 32,513 |
+| `source_channel` | The uploader has 3 or more recordings we already hold from YouTube, all of one government | 37,686 | 28,575 |
+| `own_channel` | Tagged "Government Access TV", with one town among its tags | 28,736 | 20,493 |
+| `station_town` | A station that films one town, and a title of ordinary words: "Planning Board 01.27.25" | 6,686 | 4,768 |
+
+How we checked it, on 30 December 2026:
+
+- **The channel rule** was tried on 7,908 recordings whose town we knew and had set aside: 99.2% were right.
+- **The transcripts themselves:** in 2,656 transcripts, 81% say the town's name out loud. In the others we looked at every one that names
+  another town of the state three times or more (31). One was filed wrong, and the rule that let it through was fixed.
+- **Against our own YouTube record** the two disagree on about 1 in 13. We read the 40 largest groups of disagreement: in nearly all of
+  them our own record had the wrong place, often a town of the same name in another state (Canby, Larkspur, Lakeville, River Falls).
+
+A station that films several towns is never given to one of them by its tags. School channels, candidate events, ceremonies and state
+legislatures are left out, and so are Open Publica's own uploads, which reach us from Open Publica.
+
+## The older match, still used by the site
+
+This is what `meeting_internet_archive` serves until #5700 moves it to the model described here.
 
 `int_internet_archive_meeting` gives one row per `identifier`, with a nullable `jurisdiction_id` and a `match_method`:
 

@@ -46,3 +46,26 @@ sources:
             description: >
               The uploader's text as the source gave it (several values joined by line breaks), NULL when there is
               none (#5717). A later read with none keeps the held one. It can link a meeting's agenda or minutes.
+      - name: bronze_internet_archive_transcript
+        description: >
+          One row per archive.org item whose caption file was asked for (identifier), with the whole file's text and its timed lines.
+          Written by `python -m ingestion.internet_archive.captions load` and the nightly run (#5012, #5699). PK identifier.
+        columns:
+          - name: identifier
+            description: "archive.org item identifier (primary key)."
+          - name: caption_file
+            description: "The caption file read, e.g. 'City_Council.en.vtt'."
+          - name: transcript_text
+            description: "What was said, one caption line per line, each line once."
+          - name: chars
+            description: "Length of transcript_text."
+          - name: cue_count
+            description: "Number of cues in the file."
+          - name: status
+            description: "ok, empty, missing (no caption file) or error."
+          - name: language
+            description: "From the file's name: 'en', 'es'. A 'es' file is often YouTube's guess for a meeting held in English."
+          - name: segments
+            description: "The same lines with their times: a list of {text, start, duration}, in seconds."
+          - name: fetched_at
+            description: "When the row was last written."

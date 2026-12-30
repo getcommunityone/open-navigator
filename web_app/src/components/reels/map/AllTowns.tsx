@@ -28,12 +28,19 @@ const more = 'mt-3 min-h-[44px] w-full rounded-full border border-teal-300 px-4 
 
 type Choose = (choice: ReelChoice) => void
 
-function TownList({ towns, onTown, onChoose }: { towns: readonly TownCount[]; onTown: (meetingId: number) => void; onChoose?: Choose }) {
+type OpenTown = (meetingId: number, jurisdictionId: string | null) => void
+
+function TownList({ towns, onTown, onChoose }: { towns: readonly TownCount[]; onTown: OpenTown; onChoose?: Choose }) {
+  // A town with no meeting page to open plays its clips instead.
+  const press = (t: TownCount) => {
+    if (t.latest_meeting_id != null) onTown(t.latest_meeting_id, t.jurisdiction_id ?? null)
+    else if (t.jurisdiction_id) onChoose?.({ kind: 'place', value: t.jurisdiction_id })
+  }
   return (
     <ul aria-label="Places with clips" className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
       {towns.map((t) => (
         <li key={`${t.jurisdiction_name}|${t.state_code}`} className="flex items-center rounded-lg border border-[#2c3a38] bg-[#16211f]">
-          <button type="button" onClick={() => onTown(t.latest_meeting_id)} data-testid="map-town" className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#1d2b29]">
+          <button type="button" onClick={() => press(t)} data-testid="map-town" className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#1d2b29]">
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-white">{townName(t)}</span>
               <span className="block text-[13px] text-stone-300">
@@ -80,7 +87,7 @@ function ClipPages({ theme, label, ...row }: RowProps & { theme?: string; label:
 
 export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row }: RowProps & {
   tab: MapTab
-  onTown: (meetingId: number) => void
+  onTown: OpenTown
   onChoose: Choose
   /** What Reels plays now: the map opens on it. */
   choice?: ReelChoice | null
@@ -102,8 +109,8 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row 
     return (
       <>
         <h3 className={title}>Whose officials?</h3>
-        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with clips.</p>
-        <TownList towns={data.towns} onTown={onTown} />
+        <p className="mb-3 mt-1 text-[13px] text-stone-300">Choose a place to see the officials from its newest meeting with a decision.</p>
+        <TownList towns={data.towns.filter((t) => t.latest_meeting_id != null)} onTown={onTown} />
       </>
     )
   }
@@ -118,7 +125,7 @@ export default function AllTowns({ tab, onTown, onChoose, choice = null, ...row 
     const drawn = every || (open && !first.includes(open)) ? themes : first
     return (
       <>
-        <ThemeBubbles themes={drawn} total={data.total} picked={open?.theme ?? null} onPick={pick} />
+        <ThemeBubbles themes={drawn} total={data.themes.reduce((sum, t) => sum + t.moments, 0)} picked={open?.theme ?? null} onPick={pick} />
         {drawn.length < themes.length && (
           <button type="button" onClick={() => setEvery(true)} className={more}>
             Show all {themes.length} topics

@@ -3,6 +3,10 @@ import { useEffect, useRef } from 'react'
 /** How tall a transcript's list may be, so it fits on the screen with the video: beside it, or under it on a phone. */
 export const TRANSCRIPT_LIST_HEIGHT = 'max-h-[45dvh] lg:max-h-[max(20rem,calc(100dvh-var(--site-header-h,0px)-19rem))]'
 
+/** On a computer a long summary scrolls beside the video rather than running on under it (#5713). A phone shows it whole. */
+export const SUMMARY_HEIGHT =
+  'lg:max-h-[max(24rem,min(35rem,calc(100dvh-var(--site-header-h,0px)-12rem)))] lg:overflow-y-auto lg:pr-3'
+
 /** After the reader scrolls the list, it is left alone this long before it follows the video again. */
 const HOLD_MS = 8000
 

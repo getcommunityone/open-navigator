@@ -35,7 +35,7 @@ vi.mock('../AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const m = (id: string, start: number, over: Partial<Moment> = {}): Moment => ({
-  event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
   jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: '2026-01-02',
   theme: 'Zoning and Land Use', summary: `The council decided on ${id}.`, officials: [], ...over,
 })
@@ -115,7 +115,7 @@ describe('The whole meeting', () => {
   it('with one clip says so, draws no line, and links to the full meeting and the town', () => {
     const html = panel(three[0]!, [three[0]!])
     expect(html).toContain(ONLY_CLIP)
-    expect(ONLY_CLIP).toBe('This is the only clip we have from this meeting.')
+    expect(ONLY_CLIP).toBe('This is the only decision clip we have from this meeting.')
     expect(html).toContain('· 1 moment</p>')
     expect(html).not.toContain('meeting-track')
     expect(html).toContain('href="/meetings/5?t=10"')
@@ -288,7 +288,7 @@ describe('the Topic map', () => {
 
 describe('the page', () => {
   async function page(url = '/reels', items = three) {
-    vi.mocked(fetchReels).mockResolvedValue({ items, total: items.length, limit: 12, offset: 0 })
+    vi.mocked(fetchReels).mockResolvedValue({ items, total: items.length, kinds: [], limit: 12, offset: 0 })
     const qc = new QueryClient()
     await qc.prefetchInfiniteQuery(url.includes('theme=') ? choiceFeed({ kind: 'theme', value: 'Zoning and Land Use' }) : feedQuery)
     return wrap(<ReelsPage />, three, url, qc)

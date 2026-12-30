@@ -317,6 +317,15 @@ describe('stageReporting', () => {
     expect(idle.statusLabel).toBe('Manual · no daily timer')
   })
 
+  it('lists the archive.org job among the daily triggers (#5699)', () => {
+    const job = DAILY_TRIGGER_SUMMARY.find((t) => t.name === 'archive-meetings-nightly')
+    expect(job).toEqual({
+      name: 'archive-meetings-nightly',
+      cadence: '2:00 AM CT',
+      feeds: 'archive.org meetings & transcripts',
+    })
+  })
+
   it('lists the local news job among the daily triggers, before the brief (#5673)', () => {
     const news = DAILY_TRIGGER_SUMMARY.find((t) => t.name === 'news-nightly')
     expect(news).toEqual({ name: 'news-nightly', cadence: '4:00 AM CT', feeds: 'Local news on town pages' })
