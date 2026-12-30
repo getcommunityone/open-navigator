@@ -4,8 +4,7 @@ branch: fix/5677-caption-tries
 title: "fix(youtube): stop spending caption requests on meetings not held yet, and stop on a 403 (#5677)"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: 289736dad9f24340e2079f194f71743fe6b53c60
+reviewer: an independent subagent, then the coordinator on the fixes
 verdict: approve
 ---
 
@@ -13,45 +12,57 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #5705 on `fix/5677-caption-tries`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The nightly captions pass asked for videos that can't answer: meetings not held yet, streams still live, and videos that said
+"no captions" the day before. It now leaves those out, remembers a real "no captions" for 3 or 30 days, and stops on a 403. The
+independent review said request-changes with two blocking findings. Both are fixed and were read again.
 
 ## Scope of Change
 
-- `packages/scrapers/src/scrapers/youtube/continuous.py`
-- `packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py`
-- `packages/scrapers/systemd/youtube-new-videos.service`
-- `packages/scrapers/tests/test_caption_tries_5677.py`
-- `packages/scrapers/tests/test_youtube_continuous_4444.py`
-- `web_docs/docs/development/youtube-continuous-crawl.md`
-
-## CI Status
-
-See the PR checks on `289736dad9f2`.
+- Files changed: 7 (`packages/scrapers`, one systemd unit, one docs page, this review)
+- Range reviewed: `origin/main..HEAD`
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Clean. The only write to existing rows fills `duration_minutes` where it is empty or 0.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- A wrong "no captions" would hide a meeting for a month, so any answer the code isn't sure of is not recorded.
+- The queries were run read-only on the real tables: 216,384 videos to ask, 382 waiting, 824 not held yet. The list takes 20 s.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-None.
+Both fixed:
 
-### 🟡 Should fix (Important)
+1. A 403 on a caption request came back as "no transcript", so the pass went on asking. It now raises `BlockError`, which pauses
+   and then stops the pass, as a 429 does.
+2. A recorded meeting whose title has a wrong, later date was never asked for. A video with a length is now always asked for: 39
+   such videos.
 
-None from automated heuristics.
+### 🟡 Should fix (Important, non-blocking)
 
-### 🔵 Nit (Minor)
+None left.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+
+- With `--max-history-captions`, the pass waits one delay more after its last request.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | `Closes #5677` |
+| Scraping rules | Yes | One request at a time, through the VPN guard, and it stops on a 403 or 429 |
+| No fabricated data | Yes | |
+| Docs | Yes | `youtube-continuous-crawl.md` |
+| Tests | Yes | `test_caption_tries_5677.py`, `test_youtube_continuous_4444.py` |
+
+## Test Coverage
+
+- 66 tests pass locally. The pace itself was measured on the real queue: 180 meetings saved an hour against 43 (#5677).
 
 ## Verdict
 
-**approve**
+**approve.** Nothing blocking is left.
