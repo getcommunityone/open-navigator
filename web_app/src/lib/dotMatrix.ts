@@ -80,6 +80,12 @@ export function albersPoint(lon: number, lat: number): [number, number] | null {
   return p ? [p[0], p[1]] : null
 }
 
+/** The longitude/latitude under a point in the albers viewBox, or null where the projection has none (#5638). */
+export function albersLonLat(x: number, y: number): [number, number] | null {
+  const p = ALBERS.invert?.([x, y])
+  return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null
+}
+
 /** The bounding box around a set of features. */
 export function bboxOf(feats: Feat[]): [number, number, number, number] {
   return [

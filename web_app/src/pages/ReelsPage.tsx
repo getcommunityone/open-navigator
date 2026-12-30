@@ -1,9 +1,14 @@
-// Reels (`/reels`): short clips of meeting decisions, one full card at a time (#5520). "National" is the newest meetings
-// everywhere; "My town" is the reader's own town with the places and topics they follow, and reads "My towns" with two or
-// more. Follow on a clip, or a right swipe, is a real follow of the clip's town (#3569), the same one the feed lists. Save
-// keeps the decision on this device (#5475). `?map=` is the Topic map of the clip's meeting (#5525): a moment chosen there
-// plays next, and Prev goes back to the clip the reader was on. One choice at a time (#5589: `?theme=`, `?place=`, `?state=`,
-// `?meeting=` or `?q=`) takes the tabs' place until the reader clears it, and each list keeps the clip they were on.
+// Reels (`/reels`): short clips of meeting decisions, one full card at a time (#5520). The reader's own list
+// (`?tab=following`) is their town with the places and topics they follow; `?tab=national` is the newest meetings
+// everywhere. With no `tab` the page opens on the reader's own list when they have one, else on everyone's; an empty one
+// shows everyone's and says so (#5637). A reader with a town has no tabs: the words name the town ("My towns" with two or
+// more), and everyone's list is reached from the search, reads "Everywhere" and has a way back. A reader with no town has
+// the "My town" (or "My topics") and "National" tabs. Follow on a clip, or a right swipe, is a real follow of the clip's
+// town (#3569), the same one the feed lists. Save keeps the decision on this device (#5475). `?map=` is the Topic map of the
+// clip's meeting (#5525): a moment chosen there plays next, and Prev goes back to the clip the reader was on. One choice at
+// a time (#5589: `?theme=`, `?place=`, `?state=`, `?meeting=` or `?q=`) takes the tabs' place until the reader clears it,
+// and each list keeps the clip they were on. From 1,024 px the whole meeting is beside the clip, on a dark page (#5590);
+// below that the page is the card alone.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation as useRouterLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,6 +20,7 @@ import NeutralLineNote from '../components/NeutralLineNote'
 import Notice from '../components/Notice'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
+import MeetingPanel from '../components/reels/MeetingPanel'
 import ReelFilterBar from '../components/reels/ReelFilterBar'
 import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
@@ -22,6 +28,7 @@ import ReelStage from '../components/reels/ReelStage'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -29,7 +36,7 @@ import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
 import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
-import { emptyReelsText, followStep, myReelSources, nearBlockBanner, parseNearBlockState, playOrder, positionLabel, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, nearBlockBanner, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { readMapTab, type MapTab } from '../utils/reelMap'
 
@@ -57,6 +64,8 @@ interface ReelsState {
   search?: boolean
   from?: string
   nearBlock?: NearBlockFilter
+  /** The clip pressed on Home's strip. */
+  opened?: Reel
 }
 
 const tab = (on: boolean) =>
@@ -68,11 +77,12 @@ export default function ReelsPage() {
   const navigate = useNavigate()
   const { search: searching = false, from = '/reels' } = (routerLocation.state ?? {}) as ReelsState
   const choice = readChoice(params)
-  const followingTab = !choice && params.get('tab') === 'following'
+  const tabParam = params.get('tab')
+  const askedMine = !choice && tabParam === 'following'
   // The reader's block comes from /near-home in the history step alone, never the address (#5580). Each step made here hands
   // it on, so the map, the search and Clear come back to the same clips.
   const nearHome = useMemo(() => parseNearBlockState(routerLocation.state), [routerLocation.state])
-  const nearBlock = choice || followingTab ? null : nearHome
+  const nearBlock = choice || tabParam ? null : nearHome
   const kept: ReelsState = nearHome ? { from, nearBlock: nearHome } : { from }
   const reader = useReaderFollows()
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
@@ -88,8 +98,29 @@ export default function ReelsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [own.towns, reader.follows, followedHere],
   )
-  // Counted by the menu's own rule, so the two never disagree.
+  // The tab of a reader with no town: their town to choose, or the topics they follow.
   const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
+
+  const [skipped, setSkipped] = useState(readSkipped)
+  const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
+
+  // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
+  const waiting = reader.pending || own.pending
+  // With no `tab`, the reader's own list when they have one. Clips near their block come first.
+  const byDefault = !choice && !askedMine && tabParam !== 'national' && !nearHome && (waiting || sources.length > 0)
+  const mineAsked = askedMine || byDefault
+  const { reels: listed, total, matchedScope, pending, failed, moreFailed, hasMore, loaded, loadMore, fellBack } = useReels(
+    mineAsked ? (waiting ? [] : sources) : null,
+    choice,
+    nearBlock,
+    byDefault && !waiting,
+  )
+  const followingTab = mineAsked && !fellBack
+  const linked = params.get('reel')
+  // A clip pressed on Home's strip can be past the list's first page: it is here at once, and only once.
+  const [opened] = useState(() => (routerLocation.state as ReelsState | null)?.opened ?? null)
+  const pressed = !choice && !nearBlock && opened && opened.id === linked && !listed.some((r) => r.id === linked) ? opened : null
+  const reels = useMemo(() => (pressed ? [pressed, ...listed] : listed), [pressed, listed])
 
   // Each list keeps the clip the reader was on while the page is open, so leaving a choice returns to it.
   // Another town picked in the header is another list.
@@ -97,22 +128,26 @@ export default function ReelsPage() {
   const [places, setPlaces] = useState<Record<string, ListPlace>>({})
   const place = places[listKey] ?? LIST_START
   const keep = (next: Partial<ListPlace>, key = listKey) => setPlaces((all) => ({ ...all, [key]: { ...(all[key] ?? LIST_START), ...next } }))
-  const [skipped, setSkipped] = useState(readSkipped)
   // The two tabs play on from one to the other; a choice plays only while it is on.
   const playKey = choice ? listKey : 'tabs'
   const [playingIn, setPlayingIn] = useState<string | null>(null)
   const playing = playingIn === playKey
-  const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
-
-  // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
-  const waiting = reader.pending || own.pending
-  const { reels, total, matchedScope, pending, failed, moreFailed, hasMore, loaded, loadMore } = useReels(
-    followingTab ? (waiting ? [] : sources) : null,
-    choice,
-    nearBlock,
-  )
   const scopeNote = nearBlock ? nearBlockBanner(matchedScope, nearBlock) : null
-  const linked = params.get('reel')
+  // A reader with a town, by the menu's rule, has words where the tabs are (#5637). The words name what the list holds: a
+  // town followed on this page joins it later.
+  const townReader = towns.length > 0
+  const listedPlaces = reelPlaces(own.towns, reader.follows.filter((f) => !followedHere.includes(f.target_id)))
+  const listedTopics = sources.filter((s) => s.target_type === 'topic').length
+  // A town we hold no record of has no list to ask for.
+  const noRecord = townReader && !waiting && !choice && !tabParam && !nearHome && sources.length === 0 && followedHere.length === 0
+  const emptyNote = fellBack
+    ? ownEmptyNote(listedPlaces, listedTopics, townReader)
+    : noRecord
+      ? `${own.failed ? `Clips for ${towns[0]!.label} could not be loaded right now.` : `No clips from ${towns[0]!.label} yet.`} These are from everywhere.`
+      : null
+  const scopeWords = !townReader ? null : followingTab ? ownScopeWords(listedPlaces, listedTopics, towns[0]!.label) : nearBlock ? 'Near you' : 'Everywhere'
+  // No way back from the list that stands in for an empty or unread one: it would only open itself.
+  const backTo = !townReader || followingTab || fellBack || noRecord ? null : towns.length > 1 ? 'my towns' : towns[0]!.name
   // A clip opened from home's strip comes first, even one skipped earlier.
   const shown = useMemo(() => playOrder(reels, place.picked, skipped, linked), [reels, place.picked, skipped, linked])
   // A chosen list says when it is over; a tab stays on its last clip.
@@ -198,7 +233,8 @@ export default function ReelsPage() {
     if (step.kind === 'prompt') return setPrompt(step)
     // A second press while the first follow is on its way sends nothing more.
     if (step.kind === 'follow' && !(follow.isPending && follow.variables?.placeId === step.placeId)) {
-      if (followingTab) setFollowedHere((ids) => [...ids, step.placeId])
+      // Also on National: a first follow must not turn the page into the reader's own list under them.
+      setFollowedHere((ids) => [...ids, step.placeId])
       follow.mutate({ ...step, stateCode: reel.stateCode })
     }
     // The Follow button keeps the reader on the clip; a right swipe moves on.
@@ -231,8 +267,8 @@ export default function ReelsPage() {
   const unskip = (id: string) => {
     if (skipped.includes(id)) keepSkipped(skipped.filter((x) => x !== id))
   }
-  const playMoment = (chosen: Reel) => {
-    closeMap()
+  /** Plays a moment right after the clip on screen, so Prev goes back to that one. */
+  const playNext = (chosen: Reel) => {
     clearNotice()
     setPrompt(null)
     setPlayingIn(playKey)
@@ -242,8 +278,15 @@ export default function ReelsPage() {
     // A clip skipped earlier comes back: the reader asked for it.
     unskip(chosen.id)
     keep({ index: at + 1, id: chosen.id, picked: nextPicked })
-    // The button that opened the map went with its card: the keyboard starts again at the page.
-    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  /** From Details or the map: the button that opened it goes with its card, so the keyboard starts again at the page. */
+  const playMoment = (chosen: Reel) => {
+    playNext(chosen)
+    if (chosen.id !== near?.id) document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  const playFromMap = (chosen: Reel) => {
+    closeMap()
+    playMoment(chosen)
   }
 
   /** The address of the tab the reader is on, or was on when they made the choice. */
@@ -255,7 +298,7 @@ export default function ReelsPage() {
   }
   /** Plays a chosen list, from its first clip or from one the reader pressed. A null choice is the main feed. */
   const choose = (to: ReelChoice | null, start = 0, first?: Reel) => {
-    tracer.startSpan('reels.action', { attributes: { 'reels.action': `choose-${to?.kind ?? 'national'}` } }).end()
+    tracer.startSpan('reels.action', { attributes: { 'reels.action': `choose-${to?.kind ?? (townReader ? 'everywhere' : 'national')}` } }).end()
     const key = to ? choiceKey(to) : 'national'
     if (first) unskip(first.id)
     keep({ index: start, id: first?.id ?? null, picked: [] }, key)
@@ -264,7 +307,7 @@ export default function ReelsPage() {
     setPlayingIn(to ? key : 'tabs')
     // The map or the search was a step of its own: the choice takes its place, so Back goes to the clips the reader left.
     const overlay = searching || (mapTab !== null && mapOpenedHere.current)
-    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
+    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels?tab=national', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
   const clear = () => {
@@ -305,18 +348,24 @@ export default function ReelsPage() {
     return () => window.removeEventListener('keydown', key)
   })
 
+  // The panel's place is kept while the clips load, so the card doesn't move when they come. The search and the end of a list
+  // are about no one meeting, so there the page is the one column.
+  const wide = useMediaQuery(REELS_WIDE)
+  const beside = wide && !searching && (reel !== undefined || pending)
+
   let empty: React.ReactNode = null
   if (!reel && !ended) {
     empty =
-      pending || (followingTab && waiting) ? (
+      pending || (mineAsked && waiting) ? (
         <PanelSkeleton className={DARK_LOADING} what="the clips" minHeight={320} />
       ) : choice?.kind === 'q' && total === 0 ? (
         <NoClips words={choice.value} />
       ) : (
         <>
-          <p>{emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
+          {/* A reader with a town is never asked to choose one: with no record of it there is nothing to list. */}
+          <p>{followingTab && townReader && sources.length === 0 && !own.failed && !reader.failed ? `No clips from ${towns[0]!.label} yet.` : emptyReelsText({ followingTab, followsFailed: reader.failed || (own.failed && sources.length === 0), sources: sources.length, loaded: reels.length, failed })}</p>
           {/* A phone's header has no town button on this page, so the tab that needs a town offers one. */}
-          {followingTab && own.towns.length === 0 && !own.failed && !reader.failed && (
+          {followingTab && !townReader && own.towns.length === 0 && !own.failed && !reader.failed && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))} className="mt-4 min-h-[44px] rounded-full bg-[#0f766e] px-5 font-semibold text-white hover:bg-[#115e59]">
               Choose your town
             </button>
@@ -326,66 +375,90 @@ export default function ReelsPage() {
   }
 
   return (
-    <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6" data-reels>
+    <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6 lg:min-h-[100dvh] lg:bg-stone-950 lg:pb-0" data-reels>
       <SiteHeader />
       <AuthErrorBanner />
-      <main id="main-content" tabIndex={-1} className="mx-auto flex max-w-[465px] flex-col bg-stone-950 focus:outline-none md:rounded-b-2xl" style={{ height: 'calc(100dvh - var(--site-header-h, 56px) - var(--phone-nav-height, 0px))', minHeight: 440 }}>
+      {/* On a computer the neutral line under the card is in view too, unless the window is so short that the card needs its room. */}
+      <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--site-header-h,56px)-var(--phone-nav-height,0px))] min-h-[440px] max-w-[465px] focus:outline-none lg:[@media(min-height:641px)]:h-[calc(100dvh-var(--site-header-h,56px)-36px)] lg:max-w-[1240px] lg:justify-center lg:gap-10 lg:px-6">
         <h1 className="sr-only">Reels</h1>
-        {searching ? (
-          <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} />
-        ) : (
-          <>
-            {choice && label ? (
-              <ReelFilterBar
-                {...label}
-                total={total}
-                change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
-                changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
-                onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
-                onClear={clear}
-              />
-            ) : (
-              <nav aria-label="Which clips" className="flex shrink-0 gap-2 px-3 py-1.5">
-                <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
-                <Link to="/reels" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
-                <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
-                  <Search size={22} aria-hidden="true" />
-                </button>
-              </nav>
-            )}
-            {scopeNote && (
-              <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
-                {scopeNote}{' '}
-                <Link to="/reels" state={null} className="font-semibold text-teal-300 underline">
-                  Show all
-                </Link>
-              </p>
-            )}
-            <Notice at="line" />
-            {prompt && (
-              <div className="shrink-0 px-3 pb-2">
-                <SignInToFollow who={` ${prompt.townName}`} login={login} returnTo={window.location.href} follow={{ type: 'place', id: prompt.placeId, name: prompt.townName }} providers={providers} />
-              </div>
-            )}
-            <div className="min-h-0 flex-1">
-              {reel ? (
-                <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} />
-              ) : ended ? (
-                <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
+        {/* The box to sign in takes the card's room: on a short screen the two scroll together, so no button is out of reach. */}
+        <div className={`flex min-w-0 flex-1 flex-col bg-stone-950 md:rounded-b-2xl lg:max-w-[400px] xl:max-w-[440px] ${prompt ? 'overflow-y-auto' : ''}`} data-testid="reel-column">
+          {searching ? (
+            <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} everywhere={townReader} />
+          ) : (
+            <>
+              {choice && label ? (
+                <ReelFilterBar
+                  {...label}
+                  total={total}
+                  change={choice.kind === 'q' || near ? CHANGE[choice.kind] : null}
+                  changeId={choice.kind === 'q' ? SEARCH_BUTTON : undefined}
+                  onChange={() => (choice.kind === 'q' ? openSearch() : openMap(choice.kind === 'theme' ? 'topics' : 'map', true))}
+                  onClear={clear}
+                />
               ) : (
-                <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
+                <nav aria-label="Which clips" className="flex shrink-0 items-center gap-2 px-3 py-1.5">
+                  {/* Held empty until the reader's towns are read, so a tab never shows to a reader who has one. */}
+                  {waiting ? (
+                    <span className="flex-1" />
+                  ) : scopeWords ? (
+                    <>
+                      <p role="status" data-testid="reels-scope" className="m-0 min-w-0 flex-1 px-2 text-[15px] font-bold leading-tight text-white">{scopeWords}</p>
+                      {backTo && (
+                        <Link to="/reels" state={null} onClick={() => setFollowedHere([])} className="inline-flex min-h-[44px] shrink-0 items-center px-1 text-sm font-bold text-teal-300 underline underline-offset-4">
+                          Back to {backTo}
+                        </Link>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <Link to="/reels?tab=following" className={tab(followingTab)} aria-current={followingTab ? 'true' : undefined}>{mine}</Link>
+                      <Link to="/reels?tab=national" state={null} className={tab(!followingTab && !nearBlock)} aria-current={!followingTab && !nearBlock ? 'true' : undefined}>National</Link>
+                    </>
+                  )}
+                  <button type="button" id={SEARCH_BUTTON} onClick={openSearch} aria-label="Search reels" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white hover:bg-[#292524]">
+                    <Search size={22} aria-hidden="true" />
+                  </button>
+                </nav>
               )}
-            </div>
-          </>
-        )}
+              {emptyNote && (
+                <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">{emptyNote}</p>
+              )}
+              {scopeNote && (
+                <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">
+                  {scopeNote}{' '}
+                  <Link to="/reels?tab=national" state={null} className="font-semibold text-teal-300 underline">
+                    Show all
+                  </Link>
+                </p>
+              )}
+              <Notice at="line" />
+              {prompt && (
+                <div className="shrink-0 px-3 pb-2">
+                  <SignInToFollow who={` ${prompt.townName}`} login={login} returnTo={window.location.href} follow={{ type: 'place', id: prompt.placeId, name: prompt.townName }} providers={providers} />
+                </div>
+              )}
+              <div className={prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'}>
+                {reel ? (
+                  <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onMoment={playMoment} />
+                ) : ended ? (
+                  <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
+                ) : (
+                  <div className="px-6 py-10 text-center text-stone-200">{empty}</div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} /> : <div className="flex-1" />)}
       </main>
       {mapTab && near && !searching && (
         <Suspense fallback={null}>
-          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playMoment} onChoose={choose} choice={choice} startAll={mapOnAll} />
+          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playFromMap} onChoose={choose} choice={choice} startAll={mapOnAll} />
         </Suspense>
       )}
       <footer>
-        <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400 md:mx-auto md:max-w-[465px] md:bg-transparent md:text-stone-600" />
+        <NeutralLineNote className="bg-stone-950 px-4 py-2 text-center text-[11px] leading-snug text-stone-400 md:mx-auto md:max-w-[465px] md:bg-transparent md:text-stone-600 lg:max-w-none lg:text-stone-400" />
       </footer>
     </div>
   )

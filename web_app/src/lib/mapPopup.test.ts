@@ -5,6 +5,7 @@ import {
   fillMeetingsSlot,
   meetingsButtonHtml,
   meetingsSlotHtml,
+  popupWidth,
 } from './mapPopup'
 import { PLACE_POPUP_OPTIONS } from './placePopup'
 
@@ -16,8 +17,18 @@ describe('MAP_POPUP_OPTIONS', () => {
     expect(MAP_POPUP_OPTIONS.autoPanPaddingBottomRight).toEqual([40, 40])
   })
 
+  it('fits a phone’s map: the words, their margins and the room on each side (#5631)', () => {
+    const chrome = 44
+    const map = 390 - 24
+    expect(popupWidth(390) + chrome + 80).toBeLessThanOrEqual(map)
+    expect(popupWidth(1280)).toBe(300)
+    expect(popupWidth(320)).toBe(200)
+  })
+
   it('is what the Places popup builds on', () => {
-    expect(PLACE_POPUP_OPTIONS).toMatchObject(MAP_POPUP_OPTIONS)
+    const { maxWidth, ...shared } = MAP_POPUP_OPTIONS
+    expect(PLACE_POPUP_OPTIONS).toMatchObject(shared)
+    expect(PLACE_POPUP_OPTIONS.maxWidth).toBeLessThanOrEqual(maxWidth)
   })
 })
 

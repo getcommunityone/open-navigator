@@ -38,6 +38,7 @@ from pydantic import BaseModel
 from api.meeting_type import meeting_type_available, meeting_type_subquery
 from api.routes.lenses import (
     LensCard,
+    body_name_subquery,
     build_card,
     contested_where,
     speaker_ids_subquery,
@@ -346,7 +347,7 @@ async def list_decisions(
                     has_type = await meeting_type_available(conn)
                     qspan.set_attribute("decisions.meeting_type_available", has_type)
                     list_sql = f"""
-                        SELECT {_CARD_COLS}, {video_id_subquery('ii')}, {meeting_type_subquery('ii', has_type)}, {speaker_ids_subquery('ii')}, {snippet_sql} AS snippet
+                        SELECT {_CARD_COLS}, {video_id_subquery('ii')}, {meeting_type_subquery('ii', has_type)}, {speaker_ids_subquery('ii')}, {body_name_subquery('ii')}, {snippet_sql} AS snippet
                         FROM {from_sql}
                         WHERE {where_sql}
                         ORDER BY {_ORDER_BY[sort_key]}, ii.event_decision_id DESC

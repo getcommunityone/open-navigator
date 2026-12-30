@@ -13,7 +13,7 @@ export interface LegendItem {
   outline?: string
   /** `square` (default), `dot`, `ring` (a town on record), `box` (an outlined square, for a mark drawn as one),
    *  `hatch` (proposed), `ramp` (darker = more), `line`, `diamond` / `diamond-outline` (a data center site, #2212). */
-  shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line' | 'diamond' | 'diamond-outline' | 'triangle'
+  shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line' | 'diamond' | 'diamond-outline' | 'triangle' | 'pin'
   /** A class that colours the swatch (for marks coloured by a stylesheet class, e.g. `stance-swatch stance-dot--against`). */
   className?: string
   /** The ramp's colours, light to dark (shape `ramp`). */
@@ -82,6 +82,14 @@ export function Swatch({ item }: { item: LegendItem }) {
         <span aria-hidden="true" style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
           <span style={{ width: SW, height: SW * 0.88, background: color, clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
         </span>
+      )
+    case 'pin':
+      // #5639: the address or town a reader pinned.
+      return (
+        <svg aria-hidden="true" width={10} height={13} viewBox="0 0 30 40" style={{ flex: 'none' }}>
+          <path d="M15 39C15 39 28 24 28 14.5A13 13 0 0 0 2 14.5C2 24 15 39 15 39Z" fill={color} />
+          <circle cx="15" cy="14.5" r="5" fill="#fff" />
+        </svg>
       )
     case 'line':
       return <span aria-hidden="true" style={{ ...base, height: 0, width: 14, borderTop: `2px solid ${color}`, alignSelf: 'center' }} />

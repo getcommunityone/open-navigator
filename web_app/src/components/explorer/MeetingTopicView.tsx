@@ -22,6 +22,7 @@ import { rankedPlaces } from '../../utils/rankedPlaces'
 import { OPEN_COUNTY_EDGE } from '../../utils/censusMapTransforms'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, MIN_RECORDED, MIN_TOPIC, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
+import { meetingCountyTitle, meetingMapTitle } from '../../utils/meetingMapTitle'
 import type { MeetingTopic } from '../../utils/meetingTopics'
 import LoadError from '../loading/LoadError'
 import InlineSkeleton from '../loading/InlineSkeleton'
@@ -36,6 +37,7 @@ import RankedPlaces from './RankedPlaces'
 
 const fetchTopo = async (url: string) => (await fetch(url)).json()
 const stale = 10 * 60_000
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const NO_EXTENT = { min: 0, max: 1 }
 const PUERTO_RICO = '72'
 const CODE_TO_FIPS = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
@@ -184,25 +186,24 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
 
   const tied = top ? values.filter((v) => v === top.value).length : 0
   const noun = mapState ? countiesNoun(CODE_TO_FIPS[mapState]) : 'states'
-  const countyShare = county ? (shares[county] ?? null) : null
-  const said = measure === 'came_up' ? 'came up most in' : `${meta.label.toLowerCase()}, highest in`
-  // The title names the open area first, then what its figures show.
-  const finding = county
-    ? countyShare
-      ? `${measure === 'came_up' ? 'came up in' : `${meta.label.toLowerCase()} in`} ${pct(countyShare.value)} of ${meta.of}`
-      : 'too little on record to compare'
-    : zeroSides
-      ? `${meta.label.toLowerCase()}, no public speaker took that side in the meetings read`
-      : !top
-        ? 'too little on record to compare'
-        : tied > 1
-          ? `${said} ${tied} ${noun}, ${pct(top.value)} of ${meta.of} in each`
-          : `${said} ${inWords(names[top.id] ?? '')}, ${pct(top.value)} of ${meta.of}`
-  const title = `${topic.label} in ${area}: ${finding}`
   // A question narrows only the public comment figures; "came up" and votes cover the whole topic.
   const asked = measure === 'for' || measure === 'against' || measure === 'both' || measure === 'none' ? data?.question_label : null
+  const title = county
+    ? meetingCountyTitle({ topic, question: asked, measure, share: shares[county]?.value ?? null, place: area })
+    : meetingMapTitle({
+        topic,
+        question: asked,
+        measure,
+        top: top ? { name: names[top.id] ?? 'one place', value: top.value } : null,
+        tied,
+        among: mapState ? 'counties' : 'states',
+        place: mapState ? place : 'the United States',
+        nobody: zeroSides,
+      })
   const shadeMeta = zeroSides ? MEASURES.came_up : meta
-  const help = `Each area is coloured by ${shadeMeta.label.toLowerCase()} as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
+  const help = `Each area is coloured by ${shadeMeta.what}, as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
+  // The share behind the shades, in words, under a title that says only the takeaway (#5631).
+  const caption = `${asked ? `${topic.label}. ` : ''}${capital(shadeMeta.what)}, as a share of ${shadeMeta.of}, by ${mapState ? 'county' : 'state'}, all time.${zeroSides ? ' No place has the side picked, so the shades show this instead.' : ''}`
   const legend = (
     <>
       <ChoroplethLegend
@@ -332,7 +333,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         <InlineSkeleton width="30ch" />
       </p>
     ) : (
-      <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={`${asked ? `${asked.charAt(0).toUpperCase()}${asked.slice(1)}? · ` : ''}${meta.label}${zeroSides ? ', shaded by came up' : ''}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+      <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={caption} legend={legend}>
         <CensusDrilldownStage
           view={mapState ? 'state' : 'nation'}
           statesTopo={statesTopo.data ?? null}

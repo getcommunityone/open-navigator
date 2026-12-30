@@ -20,6 +20,12 @@ import InlineSkeleton from '../loading/InlineSkeleton'
 import type { ReaderFollows } from './useReaderFollows'
 
 const card = 'rounded-2xl border border-stone-200 bg-white p-4'
+
+/** One card for everything a reader follows (owner, 2026-12-29, #5628): the towns, their topics, then topics to follow. */
+export function FollowCard({ children }: { children: ReactNode }) {
+  return <div className={`${card} divide-y divide-stone-200 [&>section]:py-4 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0`} data-testid="follow-card">{children}</div>
+}
+
 const heading = 'font-display text-lg font-bold text-stone-900'
 const link = 'inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline'
 
@@ -37,7 +43,7 @@ export function MyTownsCard({ towns, reader }: { towns: readonly MyTown[]; reade
     ) : null
   const row = 'flex flex-wrap items-center justify-between gap-x-2'
   return (
-    <section className={card} aria-labelledby="feed-place-h" data-testid="home-my-towns">
+    <section aria-labelledby="feed-place-h" data-testid="home-my-towns">
       <h2 id="feed-place-h" className={heading}>{towns.length ? myTownsLabel(towns.length) : 'Places you follow'}</h2>
       <ul className="mt-1 list-none space-y-1 p-0">
         {towns.map((t) => (
@@ -56,9 +62,7 @@ export function MyTownsCard({ towns, reader }: { towns: readonly MyTown[]; reade
           </li>
         ))}
       </ul>
-      <div className="mt-1 border-t border-stone-200 pt-1">
-        <button type="button" className={link} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>Change town</button>
-      </div>
+      <button type="button" className={link} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))}>Change town</button>
     </section>
   )
 }
@@ -105,7 +109,7 @@ export function FollowedTopics({ reader, titles }: { reader: ReaderFollows; titl
   const topics = reader.follows.filter((f) => f.target_type === 'topic')
   if (!reader.failed && !reader.pending && topics.length === 0) return null
   return (
-    <section className={card} aria-labelledby="feed-topics-h" data-testid="followed-topics">
+    <section aria-labelledby="feed-topics-h" data-testid="followed-topics">
       <h2 id="feed-topics-h" className={heading}>Topics you follow</h2>
       {reader.failed ? (
         <p role="alert" className="mt-1 text-sm text-red-700">Your follows could not be loaded right now.</p>
@@ -137,7 +141,7 @@ export function SuggestedTopics({ live, reader }: { live: readonly LiveStory[]; 
   const suggested = live.filter((s) => !followed.has(s.id)).slice(0, SUGGESTED)
   if (reader.pending) return null
   return (
-    <section className={card} aria-labelledby="feed-suggest-h" data-testid="suggested-topics">
+    <section aria-labelledby="feed-suggest-h" data-testid="suggested-topics">
       <h2 id="feed-suggest-h" className={heading}>Suggested topics to follow</h2>
       {suggested.length === 0 ? (
         <p className="mt-1 text-sm text-stone-600">{live.length === 0 ? 'No topics are available right now.' : 'You follow every suggested topic.'}</p>

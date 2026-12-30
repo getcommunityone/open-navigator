@@ -188,8 +188,8 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
     expect(countyValues.some((v) => v > 0)).toBe(true)
     expect(capturedStageProps?.countyChoroExtent.max).toBeGreaterThan(0)
 
-    expect(html).toContain('Data centers in Alabama: spoke against, no public speaker took that side in the meetings read')
-    expect(html).not.toContain('tie for highest')
+    expect(html).toContain('Offer tax incentives? No public speaker spoke against in the meetings we’ve read')
+    expect(html).not.toContain('most often in')
     expect(html).not.toContain('0.0% to 0.0%')
     expect(html).toContain('of recorded meetings')
     // Real zero side count stays 0 in MeetingFigures.
@@ -219,8 +219,8 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
 
     expect(capturedStageProps?.stateDisplayById).toEqual({ '01': 10, '13': 30 })
     expect(capturedStageProps?.stateChoroExtent).toEqual({ min: 10, max: 30 })
-    expect(html).toContain('Data centers in the United States: spoke for, no public speaker took that side in the meetings read')
-    expect(html).not.toContain('tie for highest')
+    expect(html).toContain('Data centers: no public speaker spoke for in the meetings we’ve read')
+    expect(html).not.toContain('most often in')
     expect(html).not.toContain('0.0% to 0.0%')
     // The key runs over the came-up shares it shades by, and says what they are a share of (#5538).
     expect(html).toMatch(/data-testid="census-legend"[\s\S]*<span>10%<\/span>[\s\S]*<span>30%<\/span>[\s\S]*Darker is a larger share of recorded meetings\./)
@@ -250,8 +250,8 @@ describe('MeetingTopicView zero-sides fallback (#5383)', () => {
 
     expect(capturedStageProps?.stateDisplayById).toEqual({ '01': 50, '13': 0 })
     expect(capturedStageProps?.stateChoroExtent).toEqual({ min: 0, max: 50 })
-    expect(html).toContain('Data centers in the United States: spoke against, highest in Alabama, 50% of meetings read')
-    expect(html).not.toContain('no public speaker took that side in the meetings read')
+    expect(html).toContain('Data centers: the public spoke against most often in Alabama, 50% of the meetings we’ve read')
+    expect(html).not.toContain('o public speaker spoke against')
     expect(html).toContain('of meetings read')
   })
 })

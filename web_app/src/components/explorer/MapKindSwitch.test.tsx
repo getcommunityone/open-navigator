@@ -23,12 +23,13 @@ const press = (kind: MapKind, target: MapKind) => {
 }
 
 describe('MapKindSwitch (#5508)', () => {
-  it('offers the two kinds of map by name, local government first', () => {
+  it('offers the two kinds of map by name, local issues first (#5631: a data center is not a government)', () => {
     const html = renderToStaticMarkup(<MapKindSwitch kind="community" onPick={() => {}} />)
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="What the map shows"')
-    expect(html.indexOf('Local government')).toBeGreaterThan(-1)
-    expect(html.indexOf('Community data')).toBeGreaterThan(html.indexOf('Local government'))
+    expect(html.indexOf('Local issues')).toBeGreaterThan(-1)
+    expect(html.indexOf('Community data')).toBeGreaterThan(html.indexOf('Local issues'))
+    expect(html).not.toContain('Local government')
     expect(html.match(/<button/g)).toHaveLength(2)
   })
 
@@ -70,10 +71,11 @@ describe('MapKindSwitch (#5508)', () => {
 describe('mapKindOf (#5508)', () => {
   const kind = (search: string) => mapKindOf(new URLSearchParams(search))
 
-  it('reads a meeting topic or the camera locations as local government', () => {
+  it('reads a meeting topic or a map of places as local issues', () => {
     expect(kind('meeting=data-centers')).toBe('government')
     expect(kind('meeting=traffic-safety&proposition=add-speed-cameras&map_state=AL')).toBe('government')
     expect(kind('cameras=1')).toBe('government')
+    expect(kind('places=sites&map_state=VA')).toBe('government')
   })
 
   it('reads everything else as community data', () => {
@@ -81,14 +83,15 @@ describe('mapKindOf (#5508)', () => {
     expect(kind('show=counties')).toBe('community')
     expect(kind('meeting=not-a-topic')).toBe('community')
     expect(kind('cameras=0')).toBe('community')
+    expect(kind('places=churches')).toBe('community')
   })
 })
 
 describe('the map page draws the switch for both kinds of map (#5508)', () => {
   const page = readFileSync(fileURLToPath(new URL('../../pages/CensusDrilldownMapPage.tsx', import.meta.url)), 'utf8')
 
-  // The page has two returns: the meeting and camera view, then the Census view.
-  const start = page.indexOf('if (meeting || cameras) {\n    return (')
+  // The page has two returns: the local issues view, then the Census view.
+  const start = page.indexOf('if (meeting || places) {\n    return (')
   const censusReturn = page.indexOf('\n  return (', start)
   const meetingView = page.slice(start, censusReturn)
   const censusView = page.slice(censusReturn)
@@ -101,7 +104,7 @@ describe('the map page draws the switch for both kinds of map (#5508)', () => {
   it('draws it as the first row of the meeting view and of the Census view', () => {
     expect(page.match(/\{kindSwitch\}/g)).toHaveLength(2)
     expect(page).toMatch(/<MapKindSwitch kind=\{mapKindOf\(searchParams\)\} onPick=\{onPickKind\} \/>/)
-    expect(meetingView).toMatch(/^if \(meeting \|\| cameras\) \{\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
+    expect(meetingView).toMatch(/^if \(meeting \|\| places\) \{\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
     expect(censusView).toMatch(/^\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
   })
 

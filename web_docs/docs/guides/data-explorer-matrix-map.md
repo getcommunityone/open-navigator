@@ -473,11 +473,60 @@ where the topic came up. The address keeps the choice (`?meeting=<topic>&proposi
 
 A figure that is not on record shows a dash, and a place with too little on record is left pale.
 
-## Camera locations
+The title says the takeaway in plain words, the topic first: "Data centers come up most in District of Columbia meetings:
+8.4%". What the percentage is a share of is in the line under it. With too little on record to compare, the title says so and
+names no place (`meetingMapTitle`, #5631).
 
-**Camera locations**, in the **Flock and license plate readers** category (`?cameras=1`), colours each state, or each
-county of a state, by the number of license plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap
-(ODbL). These are counts of mapped cameras, not meetings, and the real number is likely higher.
+## Places on the map
+
+Each topic lists two groups. **Places on the map** comes first: where the things themselves are, which nobody has to have said
+in a meeting. **Said in meetings** follows, with the topic's questions (#5631).
+
+| Topic | Places | Address |
+| --- | --- | --- |
+| Data centers | Data center sites: operating, being built or planned | `?places=sites` |
+| Flock and license plate readers | Cameras mapped by volunteers | `?places=cameras` (the old `?cameras=1` still opens it) |
+| Access to health care | Health centers and hospitals | `?places=health` |
+| Homelessness and shelters | Shelters. Domestic violence shelters are left out | `?places=shelters` |
+| Jobs and workforce | American Job Centers | `?places=jobs` |
+| Traffic safety | Crashes where someone died | `?places=crashes` |
+| Entertainment | Parks, music venues, arenas and stadiums | `?places=venues` |
+
+We hold no list of places for short-term rentals, so that topic has questions only.
+
+- **Always pins, never shades.** The country has one numbered circle for each state. An open state (`&map_state=VA`) has its
+  places as pins, with a number where several are close together.
+- **Closer one step at a time, streets last (#5638).** Pressing a number, a pin or a county slides the map closer on the plain
+  county shapes, and numbers come apart into their pins on the way. County names appear once you are inside a state. The
+  street map, with its building shapes, opens only at the last step: on one place, or on places too close together to pull
+  apart. "Back" undoes one step and "Show all of Virginia" goes back to the whole state. A reader who asked for less motion
+  gets each step without the slide. The steps are kept in the page, not in its address.
+- **The list beside the map is about what the map shows (#5638).** For the country it is the states. For an open state's data
+  centers, shelters or job centers it is the places themselves, then only those in view or in the county you opened;
+  pressing one opens it on the map. For cameras, crashes and venues it is the state's counties with their counts
+  (`GET /api/places-map/counties?layer=cameras|crashes|venues&state=VA`, counted from the same rows as the map, with the
+  places that have no county said under it). Health centers and hospitals carry no county, so they have no list.
+- **A place with an approximate location says so** under its street map.
+- **One count.** The title, the circles, the list of states and the pins read the same answer. Places in a territory, or
+  listed without a state, are in the total, and a line under the map says how many aren't drawn.
+- **No "most".** The title gives the total and never says which state leads: a list of mapped places also ranks how well each
+  state has been mapped. The list beside the map gives every state's number.
+- Each map names its source and licence.
+
+## Search for an address or a town
+
+The search box is on every map: over a topic's map, and beside the pickers on Community data (#5639).
+
+- **A state** opens on the map.
+- **A town, a county or a ZIP code** drops a pin and opens its streets.
+- **A street address** is looked up when you press Enter or "Find this address". The pin opens on the streets with their
+  building shapes, and the card beside the map repeats the address. The U.S. Census Bureau looks it up once. We don't keep it,
+  and it isn't in the page's address: a link you share opens the plain map.
+- **The topic's places are drawn around the pin**, on the map of what was said in meetings too. For data centers, shelters and
+  job centers the title says how far the nearest one is in a straight line, and "Show it on the map" brings it into view.
+  Those are looked for within 100 miles, over state lines. Cameras, crashes, health centers and venues are the pin's state's.
+- **Streets or Satellite**, and outlines of the county and its ZIP codes, are in the row over the map.
+- "Back to the map", "Clear pin" and the browser's Back all take the pin off and leave the map as it was.
 
 ## Top places in the sidebar
 
@@ -488,6 +537,6 @@ the rankings score, which pulls a place with few speakers toward the national ra
 
 Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
 topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
-health care". Below 1280px the same cards open from "Meeting topics and camera locations", which shows once
-"Local government" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
+health care". Below 1280px the same cards open from "Choose a topic", which shows once
+"Local issues" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
 `topic_meeting_year`, the same count the maps use (#5299).

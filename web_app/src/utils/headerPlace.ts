@@ -4,6 +4,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { DATA_EXPLORER_MAP_BASE } from './dataExplorerPaths'
 import { MAP_STATE_PARAM, mapDrillState, withMapState } from './mapDrill'
 import { MEETING_PARAM } from './meetingTopics'
+import { placesMapOf } from '../components/explorer/placesMaps'
 
 export interface HeaderPlace {
   stateCode: string
@@ -33,9 +34,9 @@ export function searchStartQuery(shown: HeaderPlaceState): string {
   return `?${new URLSearchParams({ state: place.stateCode, ...(place.city ? { city: place.city } : {}) })}`
 }
 
-/** The explorer's Local government map (a meeting topic, or the cameras). It keeps its open state in `map_state`, not `state`. */
+/** The explorer's Local issues map (a meeting topic, or its places). It keeps its open state in `map_state`, not `state`. */
 const isGovernmentMap = (pathname: string, search: URLSearchParams) =>
-  pathname.startsWith(DATA_EXPLORER_MAP_BASE) && (search.has(MEETING_PARAM) || search.get('cameras') === '1')
+  pathname.startsWith(DATA_EXPLORER_MAP_BASE) && (search.has(MEETING_PARAM) || placesMapOf(search) != null)
 
 /**
  * Reels plays a state's clips at `/reels?state=AL` (#5589), and its own bar names that state. It isn't the reader's town, so

@@ -15,7 +15,7 @@ describe('a place change resets the map drill (#2337)', () => {
 
   // #5597: this map reads its state from `map_state` alone. With it dropped and `state` written, the header named the new town
   // over a map of the whole country.
-  it('a header pick on the Local government map opens that town’s state on it', () => {
+  it('a header pick on the Local issues map opens that town’s state on it', () => {
     const map = '/data-explorer/map/us/2024/median_household_income'
     expect(searchAfterPick(map, sp('meeting=data-centers&map_state=GA&county=13121'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('meeting=data-centers&map_state=AL')
     expect(searchAfterPick(map, sp('cameras=1'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('cameras=1&map_state=AL')

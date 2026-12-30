@@ -5,8 +5,10 @@ import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import FindTown from '../../components/place/FindTown'
 import SampleTown from '../../components/place/SampleTown'
-import { useLocation as usePlaceLocation, type LocationData } from '../../contexts/LocationContext'
+import type { LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
+import MyTownsRow from '../../components/place/MyTownsRow'
+import { useReaderPlace } from '../../hooks/useMyTowns'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { asTownSection, townPath, type TownSection } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -69,8 +71,9 @@ export default function YourTown({
 }: { section?: TownSection; ask?: { title: string; line: string } } = {}) {
   const [params] = useSearchParams()
   const tabParam = params.get('tab')
-  const { location } = usePlaceLocation()
-  const target = yourTownTarget(params, location)
+  // The town selected, else the account's, else the only one they follow (#5628).
+  const own = useReaderPlace()
+  const target = yourTownTarget(params, own.place)
   const place = useQuery({
     queryKey: ['place', 'by-name', target?.state, target?.city],
     queryFn: () => fetchPlace(target!),
@@ -80,9 +83,18 @@ export default function YourTown({
   })
   const missing = target !== null && !target.id && place.data === null
   useDocumentTitle(ask?.title ?? (target && !missing ? 'My Town' : PLAIN_NAMES.findTown))
+  // Their follows are still being read, and may name it: the question isn't asked and then taken back.
+  if (!target && own.pending)
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <PageSkeleton what="your town" />
+      </div>
+    )
   if (!target || missing)
     return (
       <div className="mx-auto w-full max-w-[47rem] px-4 py-6 sm:py-14">
+        {/* A reader who follows two or more towns and has selected none picks one of them here. */}
+        <MyTownsRow hrefOf={(id) => yourTownDestination(id, section, tabParam)} />
         <FindTown
           title={ask?.title ?? PLAIN_NAMES.findTown}
           line={missing ? `We don't have a page for ${target.city}, ${target.state} yet.` : (ask?.line ?? ASK_LINE)}

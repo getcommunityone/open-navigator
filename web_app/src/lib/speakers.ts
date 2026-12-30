@@ -35,7 +35,8 @@ export const ROLE_WORDS = new Set([
   'pastor', 'professor', 'teacher', 'student', 'parent', 'advocate', 'opponent', 'supporter',
   'clerk', 'administrator', 'superintendent', 'sheriff', 'trustee', 'board', 'deputy', 'assistant',
   'alderman', 'alderwoman', 'alderperson', 'supervisor', 'selectman', 'selectwoman', 'chief',
-  'judge', 'officer', 'police', 'fire', 'unknown', 'unidentified', 'person', 'role',
+  'alder', 'councilperson', 'selectperson', 'selectmen', 'selectboard', 'select', 'assemblyman', 'assemblywoman',
+  'assemblymember', 'senator', 'judge', 'officer', 'police', 'fire', 'unknown', 'unidentified', 'person', 'role',
 ])
 
 const MINOR_TOKENS = new Set([
@@ -52,6 +53,8 @@ const OFFICIAL_SINGLE_TITLES = new Set([
   'alderman', 'alderwoman', 'alderperson', 'commissioner', 'supervisor', 'selectman',
   'selectwoman', 'trustee', 'chair', 'chairman', 'chairwoman', 'chairperson',
   'chief', 'sheriff', 'superintendent', 'director', 'staff', 'police', 'officer', 'judge',
+  'alder', 'councilperson', 'selectperson', 'selectmen', 'selectboard', 'assemblyman', 'assemblywoman', 'assemblymember',
+  'senator',
 ])
 
 const OFFICIAL_PHRASES: readonly (readonly string[])[] = [
@@ -63,6 +66,8 @@ const OFFICIAL_PHRASES: readonly (readonly string[])[] = [
   ['council', 'member'],
   ['council', 'president'],
   ['county', 'commissioner'],
+  ['select', 'member'],
+  ['selectboard', 'member'],
   ['select', 'board', 'member'],
   ['select', 'board'],
   ['vice', 'chair'],

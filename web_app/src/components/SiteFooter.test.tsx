@@ -46,3 +46,12 @@ it('has Donate for everyone: our own form where we may ask, PayPal elsewhere (#5
   saved.state = null
   expect(donate(alabama)).toContain(`href="${ZEFFY_FORM_URL}"`)
 })
+
+it('is as wide as the page and the header (#5628)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
+  expect(html).toMatch(/max-width:1240px/)
+  expect(read('./SiteHeader.tsx').match(/\.site-header \.sh-(top|trend) \{[^}]*max-width: 1240px/g)).toHaveLength(2)
+  expect(read('../pages/HomeV9.tsx')).toMatch(/\.v9 \.v9-feed \{[^}]*max-width: 1240px/)
+  expect(read('../pages/town/TownLayout.tsx')).toContain('max-w-[1240px]')
+})

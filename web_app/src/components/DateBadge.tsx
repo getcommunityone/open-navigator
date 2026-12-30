@@ -1,4 +1,4 @@
-// One date badge for the meeting lists (#5402): month, a large day number and the weekday, so the month is never in
+// One date badge for the meeting lists (#5402): a light tile with the month on a teal strip (owner, 2026-12-29, #5628), a large day number and the weekday, so the month is never in
 // doubt, with the full date and year for screen readers. A record's date is a calendar day, so it is read and written in
 // UTC and can't move a day with the reader's time zone.
 import { badgeDateParts } from '../utils/badgeDate'
@@ -18,14 +18,16 @@ export default function DateBadge({ date, muted = false, className = '' }: Props
     <time
       dateTime={parts.iso}
       data-testid="date-badge"
-      className={`flex w-14 shrink-0 flex-col items-center self-start rounded-lg py-1.5 leading-none tabular-nums ${
-        muted ? 'bg-stone-200 text-stone-700' : 'bg-gray-900 text-white'
+      className={`flex w-14 shrink-0 flex-col items-center self-start overflow-hidden rounded-lg border bg-white pb-1.5 leading-none tabular-nums ${
+        muted ? 'border-stone-300 text-stone-600' : 'border-teal-200 text-teal-950'
       } ${className}`}
     >
       <span className="sr-only">{parts.full}</span>
-      <span aria-hidden="true" className="text-[11px] font-bold tracking-wide">{parts.month}</span>
-      <span aria-hidden="true" className="my-0.5 text-2xl font-bold">{parts.day}</span>
-      <span aria-hidden="true" className="text-[11px] font-semibold tracking-wide">{parts.weekday}</span>
+      <span aria-hidden="true" className={`w-full py-1 text-center text-[11px] font-bold tracking-wide ${muted ? 'bg-stone-200 text-stone-700' : 'bg-teal-700 text-white'}`}>
+        {parts.month}
+      </span>
+      <span aria-hidden="true" className="mb-0.5 mt-1.5 text-2xl font-bold">{parts.day}</span>
+      <span aria-hidden="true" className="text-[11px] font-semibold tracking-wide text-stone-600">{parts.weekday}</span>
     </time>
   )
 }

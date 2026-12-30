@@ -10,7 +10,7 @@ import type { LiveStory } from '../../utils/storyNav'
 import type { HomeTown } from '../home/HomeHero'
 import MoneyMovesTeaser from '../MoneyMovesTeaser'
 import Feed, { type OwnTab } from './Feed'
-import { FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
+import { FollowCard, FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 import NextMeetings, { type NextTown } from './NextMeetings'
 import type { ReaderFollows } from './useReaderFollows'
 import WeeklyBox from './WeeklyBox'
@@ -66,10 +66,12 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
       <aside className="v9-rail" aria-label="Next meetings, weekly email and more">
         {!narrow && next}
         {!narrow && weekly}
-        <MyTownsCard towns={towns} reader={reader} />
+        <FollowCard>
+          <MyTownsCard towns={towns} reader={reader} />
+          <FollowedTopics reader={reader} titles={titles} />
+          <SuggestedTopics live={live} reader={reader} />
+        </FollowCard>
         <Shortcuts townId={townId} />
-        <FollowedTopics reader={reader} titles={titles} />
-        <SuggestedTopics live={live} reader={reader} />
         <MoneyMovesTeaser
           national={!spending}
           stateCode={spending?.stateCode}
