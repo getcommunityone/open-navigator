@@ -19,8 +19,8 @@ schema:
   name: upcoming_meeting
   physicalName: public.upcoming_meeting
   logicalType: object
-  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream. One row per (place, date, body). The place''s "Coming up" list and "Add to calendar" read it. Rule and coverage: web_docs/docs/development/upcoming-meetings.md.'
-  dataGranularityDescription: One row per (place, date, body).
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream. One row per (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id). The place''s "Coming up" list and "Add to calendar" read it. Rule and coverage: web_docs/docs/development/upcoming-meetings.md.'
+  dataGranularityDescription: 'One row per (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id).'
   properties:
   - id: upcoming_meeting_id
     name: upcoming_meeting_id

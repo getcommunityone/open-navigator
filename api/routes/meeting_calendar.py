@@ -38,6 +38,7 @@ from fastapi.responses import Response
 from loguru import logger
 from opentelemetry import trace
 
+from api.content_safety import is_unsafe
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/api/meetings", tags=["meetings"])
@@ -117,7 +118,8 @@ def _is_upcoming(day: date | None) -> bool:
 
 def event_from_upcoming(row: Any) -> MeetingCalendarEvent | None:
     meeting_date = _as_date(row["item_date"])
-    if not _is_upcoming(meeting_date):
+    # Unsafe text is never served (#5716): the entry would carry the calendar's own words.
+    if not _is_upcoming(meeting_date) or is_unsafe(row["title"], row["body_name"]):
         return None
     return MeetingCalendarEvent(
         meeting_id=row["topic_upcoming_id"],

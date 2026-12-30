@@ -19,8 +19,14 @@ Usage::
     python -m scrapers.platforms.run --legistar-client dakota --apply
     python -m scrapers.platforms.run --jurisdiction-id tuscaloosa_0177256 --apply   # current sources from the dated history (#1824)
     python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
+    python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-board --concurrency 4 --limit 20 --apply   # board names (#5716)
 
-Up to ``--concurrency`` portals (default 16) are read at once, each on a different host, and
+``--missing-board`` reads again the known CivicPlus Agenda Center portals whose held meetings have no board, one page
+(and robots.txt) each, places with the most recent recordings first. A held row keeps its government and its links, and
+no name is cleared. It stops after 5 portals in a row refuse, or 10 in all, and a second run goes on where the first
+stopped.
+
+Up to ``--concurrency`` portals (default 16, or 4 with ``--missing-board``) are read at once, each on a different host, and
 every host still gets one request at a time (#3562). Portals that share one vendor host (every
 Legistar client is read from ``webapi.legistar.com``, every Vimeo portal from ``vimeo.com``) are
 read one after another. A 403, 429 or bot check stops that host for the rest of the run.
@@ -35,6 +41,7 @@ import asyncio
 import csv
 import json
 import re
+import time
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -48,6 +55,7 @@ from scrapers.platforms.discover import (
     landed_targets,
     load_candidates,
     load_survey_rows,
+    missing_board_targets,
     probe_legistar,
     registered_targets,
     survey_targets,
@@ -145,6 +153,19 @@ async def read_target(
 
 DEFAULT_CONCURRENCY = 16
 
+#: The platform whose listing names a board, for ``--missing-board`` (#5716).
+BOARD_PLATFORM = "civicplus_agenda_center"
+#: ``--missing-board`` stops the whole run after this many portals in a row refuse: CivicPlus runs many of these sites,
+#: so refusals in a row mean the vendor wants us to back off, not only one government.
+STOP_AFTER_REFUSALS = 5
+#: ... and after this many in all, so refusals between answers stop it too.
+STOP_AFTER_REFUSALS_IN_ALL = 10
+#: Fewer hosts at once than other runs: many of these sites are one vendor's.
+BOARD_CONCURRENCY = 4
+#: ``--missing-board`` only fills. A held row keeps its government, and a link the page no longer shows stays.
+BOARD_KEEP = ("jurisdiction_id", "state_code")
+BOARD_FILL = ("agenda_url", "minutes_url")
+
 
 def target_host(t: PortalTarget) -> str:
     """The host a portal's reads go to, by :func:`pace_key` (#3562).
@@ -188,35 +209,107 @@ async def read_targets(
     request to that host (a shared caption or robots host) one at a time as well. A host that
     answered 403, 429 or a bot check is stopped in the client, so its remaining portals come
     back ``blocked`` without a request.
+
+    With ``--missing-board`` a refusal also ends its server's group, no more portals are started once
+    :data:`STOP_AFTER_REFUSALS` in a row or :data:`STOP_AFTER_REFUSALS_IN_ALL` in all were refused, and only the portals
+    read come back.
     """
+    board_run = getattr(args, "missing_board", False)
     by_host: dict[str, list[int]] = {}
     for i, t in enumerate(targets):
-        by_host.setdefault(target_host(t), []).append(i)
+        # A board run holds many sites under both names, x.gov and www.x.gov: one server, so one worker reads both.
+        host = target_host(t).removeprefix("www.") if board_run else target_host(t)
+        by_host.setdefault(host, []).append(i)
     results: dict[int, PortalResult] = {}
     queue: asyncio.Queue[list[int]] = asyncio.Queue()
     for g in by_host.values():
         queue.put_nowait(g)
     total = len(targets)
+    refused_in_a_row = refused = 0
+
+    def enough_refused() -> bool:
+        return refused_in_a_row >= STOP_AFTER_REFUSALS or refused >= STOP_AFTER_REFUSALS_IN_ALL
 
     async def worker() -> None:
+        nonlocal refused_in_a_row, refused
         while True:
             try:
                 group = queue.get_nowait()
             except asyncio.QueueEmpty:
                 return
             for i in group:
+                if board_run and enough_refused():
+                    return
                 t = targets[i]
                 res = await read_target(http, t, args, store)
                 results[i] = res
+                if res.status == "blocked":
+                    already = enough_refused()
+                    refused_in_a_row += 1
+                    refused += 1
+                    if board_run and not already and enough_refused():
+                        logger.warning("{} portals refused, {} of them in a row; starting no more. Run again later to "
+                                       "go on.", refused, refused_in_a_row)
+                elif res.status in ("ok", "empty") and refused_in_a_row < STOP_AFTER_REFUSALS:
+                    refused_in_a_row = 0
                 if store is not None and args.apply:
-                    store.write_portal(res)  # synchronous: no other task runs mid-write
+                    if board_run:
+                        store.write_portal(res, keep=BOARD_KEEP, fill=BOARD_FILL)
+                    else:
+                        store.write_portal(res)  # synchronous: no other task runs mid-write
                 if total > 1:
                     logger.info("[{}/{}] {} {}: {} ({} meetings)", len(results), total, t.platform, t.portal,
                                 res.status, len(res.meetings))
+                if board_run and res.status == "blocked":
+                    break  # x.gov and www.x.gov are one server: it isn't asked again under its other name
 
     workers = max(1, min(int(concurrency or 1), len(by_host) or 1))
     await asyncio.gather(*(worker() for _ in range(workers)))
-    return [results[i] for i in range(total)]
+    return [results[i] for i in sorted(results)]
+
+
+def board_summary(
+    results: Sequence[PortalResult], *, listed: int, before: tuple[int, int], after: tuple[int, int],
+    held: int, named: int, seconds: float,
+) -> dict[str, Any]:
+    """What a ``--missing-board`` run did. ``before`` / ``after`` are ``(files, files with a board)`` for every portal
+    it meant to read; ``held`` / ``named`` are the same two for the portals whose page answered."""
+    status = Counter(r.status for r in results)
+    read = [r for r in results if r.status in ("ok", "empty")]
+    return {
+        "portals_listed": listed,
+        "portals_asked": len(results),
+        "portals_read": len(read),
+        "places_read": len({r.jurisdiction_id for r in read}),
+        "portals_with_a_board": sum(1 for r in read if any(m.body_name for m in r.meetings)),
+        "refused": status["blocked"] + status["robots_disallowed"],
+        "errors": status["error"],
+        "files_on_pages_with_a_board": sum(
+            bool(m.agenda_url) + bool(m.minutes_url) for r in results for m in r.meetings if m.body_name
+        ),
+        "files_held": held,
+        "files_held_with_a_board": named,
+        "files_newly_named": after[1] - before[1],
+        "seconds": round(seconds, 1),
+        "seconds_per_portal": round(seconds / len(results), 2) if results else None,
+        "portals_left": listed - len(results),
+    }
+
+
+def board_line(board: dict[str, Any], *, applied: bool) -> str:
+    """The one line a ``--missing-board`` run ends with."""
+    pace = "no portals asked" if board["seconds_per_portal"] is None else f"{board['seconds_per_portal']} s a portal"
+    files = (
+        f"{board['files_held_with_a_board']:,} of {board['files_held']:,} held files at them have a board "
+        f"({board['files_newly_named']:,} new)"
+        if applied
+        else f"dry run, nothing written: {board['files_on_pages_with_a_board']:,} files on the pages have a board"
+    )
+    return (
+        f"Board names: {board['portals_read']:,} of {board['portals_asked']:,} portals read "
+        f"({board['places_read']:,} places), {board['refused']:,} refused, {board['errors']:,} errors; {files}; "
+        f"{pace}; {board['portals_left']:,} portals not asked this run"
+    )
 
 
 def summarize(results: Sequence[PortalResult]) -> dict[str, Any]:
@@ -384,6 +477,13 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     manual = bool(args.legistar_client or args.granicus_host or getattr(args, "civicclerk_tenant", None)
                   or getattr(args, "powerdms_site", None) or getattr(args, "boardbook_org", None)
                   or getattr(args, "eboard_site", None))
+    board_run = getattr(args, "missing_board", False)
+    if board_run and ([p.lower() for p in args.platform or []] != [BOARD_PLATFORM] or manual or args.data_center
+                      or args.jurisdiction_id or args.pattern_target):
+        raise SystemExit(f"--missing-board takes --platform {BOARD_PLATFORM} (with --state-code and --limit if wanted), "
+                         "not another list of portals")
+    if getattr(args, "limit", 0) and not board_run:
+        raise SystemExit("--limit only works with --missing-board")
     if args.jurisdiction_id and not manual and not args.data_center:
         if store is None:
             raise SystemExit("--jurisdiction-id alone needs the warehouse (it reads the meeting source history)")
@@ -392,6 +492,16 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             logger.warning("{} has no current meeting sources in the history; run the survey or the seed", args.jurisdiction_id)
         targets, history_rows, unread_rows = history_targets(rows, state)
     cur = store._conn.cursor() if store is not None else None  # noqa: SLF001
+    listed, before = 0, (0, 0)
+    if board_run:
+        if cur is None:
+            raise SystemExit("--missing-board needs the warehouse (it reads the portals we hold meetings from)")
+        targets = missing_board_targets(cur, BOARD_PLATFORM, state_code=args.state_code)
+        listed = len(targets)
+        if args.limit:
+            targets = targets[: args.limit]
+        before = store.board_counts(BOARD_PLATFORM, [t.portal for t in targets])
+        logger.info("{:,} portals hold meetings with no board and are not read yet; reading {:,}", listed, len(targets))
     if args.data_center:
         if cur is None:
             raise SystemExit("--known-sources needs the warehouse (it reads bronze_jurisdiction_meeting_source)")
@@ -457,9 +567,13 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     results: list[PortalResult] = []
     outcomes: list[tuple[dict[str, Any], str, Optional[str]]] = []
     probed = 0
-    concurrency = getattr(args, "concurrency", DEFAULT_CONCURRENCY)
+    concurrency = getattr(args, "concurrency", None)
+    if concurrency is None:
+        concurrency = BOARD_CONCURRENCY if board_run else DEFAULT_CONCURRENCY
     async with PoliteClient(min_interval_s=args.min_interval) as http:
+        started = time.monotonic()
         read = await read_targets(http, targets, args, store, concurrency=concurrency)
+        seconds = time.monotonic() - started
         for t, res in zip(targets, read):
             results.append(res)
             row = history_rows.get((t.platform, t.portal))
@@ -485,6 +599,12 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         stopped = dict(http.stopped_hosts)
 
     summary = summarize(results)
+    if board_run:
+        after = store.board_counts(BOARD_PLATFORM, [t.portal for t in targets])
+        answered = [r.portal for r in results if r.status in ("ok", "empty")]
+        held, named = store.board_counts(BOARD_PLATFORM, answered)
+        summary["board"] = board_summary(results, listed=listed, before=before, after=after, held=held, named=named,
+                                         seconds=seconds)
     resurvey = record_outcomes(store, outcomes, apply=bool(args.apply))
     summary["resurvey"] = resurvey
     summary["source_outcomes"] = [{"platform": r["platform"], "url": r["url"], "status": st} for r, st, _ in outcomes]
@@ -504,6 +624,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--known-sources", "--data-center", dest="data_center", action="store_true",
                    help="read every known meeting portal: the survey's, the registered ones and those we hold meetings from")
     p.add_argument("--platform", action="append", help="with --known-sources, only this platform (repeatable)")
+    p.add_argument("--missing-board", action="store_true",
+                   help=f"with --platform {BOARD_PLATFORM}: read again the known portals whose meetings have no board")
+    p.add_argument("--limit", type=int, default=0, help="with --missing-board, the most portals to read (0 = all)")
     p.add_argument("--pattern-target", type=int, default=0, help="find this many more Legistar portals by URL pattern")
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
@@ -519,8 +642,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")
-    p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY,
-                   help="most hosts read at once (one request at a time per host; 1 = one portal at a time)")
+    p.add_argument("--concurrency", type=int,
+                   help=f"most hosts read at once (default {DEFAULT_CONCURRENCY}, {BOARD_CONCURRENCY} with --missing-board; "
+                        "one request at a time per host; 1 = one portal at a time)")
     p.add_argument("--full", action="store_true", help="re-read meetings already landed and unchanged")
     p.add_argument("--apply", action="store_true", help="write to the local warehouse bronze tables")
     p.add_argument("--report-dir", type=Path)
@@ -547,6 +671,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for row in detail:
         logger.info("{platform:9} {portal:28} {status:18} meetings={meetings:<4} newest={newest_held} via={found_via}", **row)
     logger.success("Summary: {}", json.dumps(summary, default=str))
+    if "board" in summary:
+        logger.success("{}", board_line(summary["board"], applied=summary["applied"]))
     return 0
 
 

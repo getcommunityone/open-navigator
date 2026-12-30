@@ -23,6 +23,8 @@ python -m scrapers.platforms.run --known-sources --since 2026-11-01 --concurrenc
 python -m scrapers.platforms.run --legistar-client dakota --jurisdiction-id dakota_27037 --apply
 # the Colab Whisper queue (#489) as TSV
 python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
+# board names for CivicPlus agendas and minutes we already hold (#5716)
+python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-board --apply
 ```
 
 **What `--known-sources` reads.** Three lists, each portal once: the portals the website survey found, the ones registered
@@ -98,6 +100,57 @@ The forms read include `12/02/2025 - 06:00 PM`, `Council 12-02-2025`, `2025-12-0
 `ul`, ...) or at the first ancestor naming two different dates, so one meeting's date never lands
 on another's link. A meeting whose page names no date still gets none. Re-running a portal
 updates `meeting_date` in place.
+
+## CivicPlus board names (#5716)
+
+A CivicPlus Agenda Center page lists files board by board. The reader keeps both facts in the columns bronze already has:
+
+- **`body_name`** is the heading (`h2`) of the list the file's row is in. A page or list with no heading gives none.
+- **`title`** is the words of the row's agenda link. A row with only minutes takes the link's accessible name without the
+  date and `View Agenda`. The `Agenda` button in the download menu is never a title.
+
+The meetings found, their ids, dates and links are the same as before. A later read can change a held `body_name` or
+`title`, but never clears one.
+
+**Reading the held pages again.** `--platform civicplus_agenda_center --missing-board` takes its list from the warehouse:
+the known portals with a meeting that has no board, places with the most recent recordings first. It asks each portal for
+its one page (and its robots.txt). `--limit N` reads at most N portals, `--state-code` keeps one state, and nothing is
+written without `--apply`. It reads 4 hosts at once unless `--concurrency` says otherwise (other runs default to 16).
+
+- A row already held keeps its government, and its agenda and minutes links stay when the page no longer shows them.
+- A 403, a 429 or a bot check stops that host, under its `www` name too. Five refusals in a row, or ten in all, stop the
+  whole run, because CivicPlus runs many of these sites and the last full read (2026-12-20) drew 65 answers of 429.
+- A second run goes on where the first stopped. It skips portals already read (their portal row's `detail` says how many
+  meetings came `with a board`), portals whose robots.txt disallows the page, and for 7 days portals that refused, with
+  their `www` or non-`www` twin. Portals that gave a connection error are tried again, and so are pages that have files
+  but gave no board, since the names may not have been read.
+- A site stored both with and without `www` is read by one worker, one address after the other.
+
+**Only the lists on the page.** The page shows one year for each board, the newest one with files. Once a board posts a
+2027 agenda, its 2026 files are no longer on the page and get no board from this read. On 2026-12-30, 344 portals already
+held a 2027 file. Reading the older year lists would take more requests and is not built.
+
+**Timed sample (2026-12-30, 8 hosts at once, written to the local warehouse).** 23 portals (20 places) in 69 seconds of
+reading, 3.0 seconds a portal. 18 answered and 5 gave a connection error; all 5 answered in a later dry run. None refused.
+Every meeting on an answering page had a board. At the 18, 5,124 of 5,829 held agendas and minutes now have one. Of the
+5,242 held before the sample, 4,537 (86.6%) got one; the rest were not on the page. After the sample 1,956 portals were
+left, about 1 hour 40 minutes at the same speed, or about twice that at the default of 4 hosts.
+
+**On the site.** The board and title arrive at the next nightly rebuild.
+
+- A CivicPlus row is one file, so the upcoming and place meeting lists key it by the file's own id
+  (`platform_meeting_file_key`), never by board: a regular meeting and a work session on one day stay two. Copies of one
+  file under two addresses of a site (`www`, or an old and a new domain) are one row.
+- A board's body type never matches a CivicPlus file to a recorded or Open Publica meeting; only a day with exactly one
+  of each does, as before.
+- Files whose title says the meeting is off drop out of both lists
+  ([Upcoming meetings](upcoming-meetings.md)).
+- A title or board with unsafe words is not listed (`api/content_safety.py`).
+
+**Checked on the 20 sampled places (2026-12-30, the marts' SQL run read-only).** No file is lost to a shared board name.
+Of 4,312 files in the built place list, 222 are not listed by the new SQL: 182 have cancelled titles; 39 were listed
+twice (`www` and not) on a day with one recorded meeting, and merged they now count as that meeting; 1 the old SQL drops
+too.
 
 ## Bronze
 

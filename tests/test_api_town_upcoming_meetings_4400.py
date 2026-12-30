@@ -212,3 +212,11 @@ def test_a_venue_said_twice_is_said_once() -> None:
     )
     assert tum.clean_location("Test Hall") == "Test Hall"
     assert tum.clean_location(" , ") is None
+
+
+def test_an_unsafe_title_or_board_is_never_listed(get) -> None:
+    rows = [row(), row(upcoming_meeting_id="b" * 32, title="XXX adult videos Agenda"),
+            row(upcoming_meeting_id="c" * 32, body_name="Online Casino")]
+    r = get(_Conn(CITY, rows), "/api/places/testville_0100001/upcoming-meetings")
+    assert [i["upcoming_meeting_id"] for i in r.json()["items"]] == ["a" * 32]
+    assert "casino" not in r.text.lower() and "xxx" not in r.text.lower()

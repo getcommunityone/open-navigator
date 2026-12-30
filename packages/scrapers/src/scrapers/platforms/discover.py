@@ -44,6 +44,7 @@ from scrapers.platforms.eboard import site_id as eboard_site_id
 from scrapers.platforms.powerdms import PLATFORM as POWERDMS
 from scrapers.platforms.powerdms import portal_name as powerdms_portal
 from scrapers.platforms.powerdms import site_key as powerdms_site_key
+from scrapers.platforms.public_portals import BOARD_NOTE
 from scrapers.platforms.public_portals import READABLE as PUBLIC_PORTALS
 from scrapers.platforms.public_video import READABLE as PUBLIC_VIDEO
 from scrapers.platforms.public_video import vimeo_key
@@ -142,6 +143,57 @@ def landed_targets(
             url=f"https://{portal}/" if platform == "civicclerk" else None,
         )
         for platform, portal, jurisdiction_id, state in cur.fetchall()
+        if state_code is None or (state or "").upper() == state_code.upper()
+    ]
+
+
+#: A portal that refused us (403, 429, bot check) is left alone this long before ``--missing-board`` asks once more.
+REFUSED_WAIT_DAYS = 7
+#: Recordings we hold, to read first the places where a board name helps most (#5716).
+RECORDED_VIEW = "public.meeting_source_map"
+
+
+def missing_board_targets(cur: Any, platform: str, *, state_code: str | None = None) -> list[PortalTarget]:
+    """Known portals of ``platform`` holding meetings with no board, not yet read for board names (#5716).
+
+    Places with the most recent recordings come first. A portal is left out once a read has written
+    :data:`~scrapers.platforms.public_portals.BOARD_NOTE` on its row (so a stopped run resumes), when robots.txt
+    disallows it, or for :data:`REFUSED_WAIT_DAYS` after it, or the same site with or without ``www.``, refused us. Each
+    target keeps its portal row's page, government and ``found_via``.
+    """
+    cur.execute("SELECT to_regclass(%s)", (RECORDED_VIEW,))
+    if (cur.fetchone() or (None,))[0] is not None:
+        recorded = (
+            f"SELECT jurisdiction_id, max(meeting_date) AS latest, count(*) AS n FROM {RECORDED_VIEW} "
+            "WHERE is_recorded AND meeting_date <= current_date GROUP BY 1"
+        )
+    else:
+        recorded = "SELECT NULL::text AS jurisdiction_id, NULL::date AS latest, 0 AS n WHERE false"
+    cur.execute(
+        f"WITH held AS (SELECT portal, count(*) AS meetings FROM {LANDED_TABLE} WHERE platform = %s "
+        "GROUP BY portal HAVING count(*) FILTER (WHERE body_name IS NULL) > 0), "
+        f"recorded AS ({recorded}) "
+        "SELECT p.portal, p.portal_url, p.jurisdiction_id, p.state_code, p.found_via, p.data_center "
+        "FROM held h JOIN bronze.bronze_platform_portal p ON p.platform = %s AND p.portal = h.portal "
+        "LEFT JOIN recorded r ON r.jurisdiction_id = p.jurisdiction_id "
+        "WHERE p.status <> 'robots_disallowed' AND strpos(coalesce(p.detail, ''), %s) = 0 "
+        "AND NOT EXISTS (SELECT 1 FROM bronze.bronze_platform_portal b WHERE b.platform = p.platform "
+        "AND b.status = 'blocked' AND b.checked_at > now() - make_interval(days => %s) "
+        "AND regexp_replace(b.portal, '^www[.]', '') = regexp_replace(p.portal, '^www[.]', '')) "
+        "ORDER BY r.latest DESC NULLS LAST, r.n DESC NULLS LAST, h.meetings DESC, p.portal",
+        (platform, platform, BOARD_NOTE, REFUSED_WAIT_DAYS),
+    )
+    return [
+        PortalTarget(
+            platform=platform,
+            portal=portal,
+            jurisdiction_id=jurisdiction_id,
+            state_code=state,
+            found_via=found_via,
+            data_center=data_center,
+            url=url,
+        )
+        for portal, url, jurisdiction_id, state, found_via, data_center in cur.fetchall()
         if state_code is None or (state or "").upper() == state_code.upper()
     ]
 
