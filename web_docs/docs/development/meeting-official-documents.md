@@ -22,7 +22,9 @@ Every meeting page shows the government's own agenda and minutes for that meetin
 ## How a file is tied to a recording
 
 `meeting_official_document` (dbt, `dbt_project/models/marts/meeting_official_document.sql`) has one row per recording and
-file. The file and the recording must be of the same place and the same day. Then `match_basis` says why:
+file. The file and the recording must be of the same place and the same day. The day is the date in the recording's title
+when it gives one, because a video is often put up the day after the meeting. Otherwise it is the date we recorded. Then
+`match_basis` says why:
 
 | `match_basis` | When | Called this meeting's? |
 |---|---|---|
@@ -32,8 +34,14 @@ file. The file and the recording must be of the same place and the same day. The
 The rules prefer to say nothing rather than guess:
 
 - "Zoning Board of Appeals" is not "Planning and Zoning Board", and "City Council Policy Committee" is not the council.
-- A work session's agenda is not the evening meeting's.
+- A work session's agenda is not the evening meeting's, and the council's own agenda is not its briefing's.
+- A file that an analyzed meeting links is this meeting's only when the names agree. Some links joined two committees of one
+  day ("Public Projects" on a "Public Safety" recording).
 - When a board has two files of one type that day and their names can't tell them apart, neither is called this meeting's.
+- When the source itself ties two agendas of different names to one recording, only the one whose name is nearer the
+  recording's is this meeting's.
+- A recording filed under the council whose title is another board's ("Planning Board Meeting") doesn't take the council's
+  files.
 - A file or a recording that names no board is never matched by the day alone, even when it is the only one that day.
 - A place that lists a meeting on two platforms shows its file once.
 

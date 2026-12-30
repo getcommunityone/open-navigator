@@ -110,10 +110,14 @@ models:
 unit_tests:
   - name: meeting_official_document_ties_a_file_to_its_own_meeting_5714
     description: >
-      The council's agenda and minutes go to the council's recording, whose title gives the day before the one it was put up, a zoning appeals agenda doesn't go to the planning
-      board's, a work session's agenda doesn't go to the evening meeting, two council agendas of one day with nothing to
-      tell them apart go to neither, a file without a board is never the meeting's, a council committee's recording doesn't take the council's agenda, one listed on two platforms shows
-      once, a Granicus clip keeps its own agenda, and a cancelled meeting's file and Swagit's dead links are left out.
+      The council's agenda and minutes go to the council's recording, whose title gives the day before the one it was put
+      up. A zoning appeals agenda doesn't go to the planning board's, a work session's agenda doesn't go to the evening
+      meeting, and two council agendas of one day with nothing to tell them apart go to neither. A file without a board is
+      never the meeting's. A recording filed under the council whose title is the planning board's doesn't take the
+      council's, and a council committee's recording doesn't take the council's agenda. A pre-council briefing doesn't take
+      the council's agenda, even when our analyzed meeting links it, and a linked file of another committee isn't taken. One
+      file listed on two platforms shows once, a Granicus clip keeps its own agenda, and a cancelled meeting's file and
+      Swagit's dead links are left out.
     model: meeting_official_document
     given:
       - input: ref('meeting_body_type')
@@ -124,15 +128,22 @@ unit_tests:
           - {video_id: 'tie00000001', jurisdiction_id: 'c', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-09', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'only0000001', jurisdiction_id: 'd', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-10', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'committee01', jurisdiction_id: 'i', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-14', body_type: 'council', body_name: 'City Council Policy Committee'}
+          - {video_id: 'misfiled001', jurisdiction_id: 'a', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-07', body_type: 'council', body_name: 'City Council'}
+          - {video_id: 'briefing001', jurisdiction_id: 'j', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-15', body_type: 'council', body_name: 'City Council'}
+          - {video_id: 'linkedcom01', jurisdiction_id: 'k', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-16', body_type: 'other', body_name: 'Community Development Meeting'}
           - {video_id: 'granicus:g.granicus.com:clip7', jurisdiction_id: 'g', state_code: 'OH', state: 'Ohio', meeting_date: '2026-12-12', body_type: 'council', body_name: 'City Council'}
       - input: ref('int_recorded_meeting')
         rows:
           - {video_id: 'council0001', title: 'City Council December 7, 2026'}
           - {video_id: 'evening0001', title: 'City Council Regular Meeting'}
+          - {video_id: 'misfiled001', title: 'Springfield Planning Board Meeting'}
+          - {video_id: 'briefing001', title: 'Pre-Council Briefing'}
       - input: ref('meeting_source_map')
         rows: []
       - input: ref('event_meeting')
-        rows: []
+        rows:
+          - {event_meeting_id: 1, video_id: 'briefing001'}
+          - {event_meeting_id: 2, video_id: 'linkedcom01'}
       - input: ref('jurisdictions')
         rows:
           - {jurisdiction_id: 'a', name: 'Springfield', jurisdiction_type: 'municipality'}
@@ -141,6 +152,8 @@ unit_tests:
           - {jurisdiction_id: 'd', name: 'Dover', jurisdiction_type: 'municipality'}
           - {jurisdiction_id: 'g', name: 'Glen', jurisdiction_type: 'municipality'}
           - {jurisdiction_id: 'i', name: 'Ivy', jurisdiction_type: 'municipality'}
+          - {jurisdiction_id: 'j', name: 'Jasper', jurisdiction_type: 'municipality'}
+          - {jurisdiction_id: 'k', name: 'Kent', jurisdiction_type: 'municipality'}
       - input: ref('meeting_body_type_pattern')
         rows:
           - {priority: 5, pattern: 'agendas?', body_type: 'none'}
@@ -162,12 +175,21 @@ unit_tests:
           - {document_url: 'https://g.granicus.com/AgendaViewer.php?view_id=1&clip_id=7', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-12-12', meeting_title: 'Council Afternoon', source: 'granicus'}
           - {document_url: 'https://g.granicus.com/AgendaViewer.php?view_id=1&clip_id=8', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-12-12', meeting_title: 'City Council', source: 'granicus'}
           - {document_url: 'https://i.gov/1', document_type: 'agenda', jurisdiction_id: 'i', doc_date: '2026-12-14', meeting_title: 'City Council', source: 'legistar'}
+          - {document_url: 'https://j.gov/1', document_type: 'agenda', jurisdiction_id: 'j', doc_date: '2026-12-15', meeting_title: 'City Council Meeting', source: 'suiteone', event_meeting_id: 1}
+          - {document_url: 'https://k.gov/1', document_type: 'agenda', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: 'Community Development Committee', source: 'suiteone', event_meeting_id: 2}
+          - {document_url: 'https://k.gov/2', document_type: 'minutes', jurisdiction_id: 'k', doc_date: '2026-12-16', meeting_title: 'Public Projects Committee', source: 'suiteone', event_meeting_id: 2}
     expect:
       rows:
         - {video_id: 'committee01', document_url: 'https://i.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'briefing001', document_url: 'https://j.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'linkedcom01', document_url: 'https://k.gov/1', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
+        - {video_id: 'linkedcom01', document_url: 'https://k.gov/2', document_type: 'minutes', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'council0001', document_url: 'https://a.gov/1', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
         - {video_id: 'council0001', document_url: 'https://a.gov/2', document_type: 'minutes', match_basis: 'same_board', is_this_meeting: true}
         - {video_id: 'council0001', document_url: 'https://a.gov/3', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'misfiled001', document_url: 'https://a.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'misfiled001', document_url: 'https://a.gov/2', document_type: 'minutes', match_basis: 'same_place_and_day', is_this_meeting: false}
+        - {video_id: 'misfiled001', document_url: 'https://a.gov/3', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'planning001', document_url: 'https://a.gov/1', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'planning001', document_url: 'https://a.gov/2', document_type: 'minutes', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'planning001', document_url: 'https://a.gov/3', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}

@@ -24,9 +24,12 @@
       * same_board            the file's name and the recording's name are the same board (same body type, and for boards that
                               share a type also a word of the name and the same kind: "Zoning Board of Appeals" is not
                               "Planning and Zoning"), in the same sitting (a work session's agenda is not the evening
-                              meeting's). A file the source itself ties to the recording (the same Granicus clip, or an
-                              analyzed meeting that links it) goes first. When a board has two files of one type that
-                              day, the one whose name is nearer the recording's is taken; on a tie, neither;
+                              meeting's, and a council's own agenda is not its briefing's). A file the source ties to the
+                              recording (the same Granicus clip, or an analyzed meeting that links it, when the two
+                              names agree) goes first; of two such files of one type, the one whose name is nearer the
+                              recording's. When a board has two files of one type that day, the one
+                              whose name is nearer the recording's is taken; on a tie, neither. A recording filed under
+                              the council whose title is another board's ("Planning Board Meeting") has no council file;
       * same_place_and_day    everything else of that place and day. is_this_meeting is false: the page lists these apart,
                               as other files from that day.
     A file with no board in its name (CivicPlus files read before #5716) is never this meeting's: taken as the day's only
@@ -54,13 +57,18 @@ with recording as materialized (
         end::date                                 as meeting_date,
         b.body_type,
         coalesce(s.meeting_key, b.video_id)       as meeting_key,
-        concat_ws(' ', b.body_name, r.title)      as recording_name
+        concat_ws(' ', b.body_name, r.title)      as recording_name,
+        -- filed under the council, but the title is another board's: "Planning Board Meeting", "Human Services Commission"
+        b.body_type in ('council', 'county_commission')
+            and coalesce(r.title, '') ~* '\m(planning|zoning|appeals|adjustments?|human services?|parks|recreation|library|historic\w*|preservation|railroad|housing|health|redevelopment|utilit\w+|ethics|airport|transit|conservation)\M[^,;:]{0,30}\m(board|commission|committee|authority|agency)\M'
+            and coalesce(r.title, '') !~* '\m(council|alder\w*|commissioners|select ?(board|men)|trustees|supervisors|(city|town|county|village) (board|commission)|court|legislature|mayor|joint)\M'
+                                                  as is_other_board
     from {{ ref('meeting_body_type') }} as b
     left join {{ ref('int_recorded_meeting') }} as r on r.video_id = b.video_id
     left join {{ ref('meeting_source_map') }} as s on s.source_id = b.video_id
     left join lateral (
         select {{ date_in_title('r.title') }} as title_date
-        where r.title ~ '[0-9]'
+        where r.title ~ '20[0-9]{2}|[0-9][./-][0-9]{1,2}[./-][0-9]'  -- no date is written without one of these
         offset 0  -- so the title is read once
     ) as t on true
     where b.meeting_date is not null
@@ -153,19 +161,22 @@ matched as materialized (
     select
         r.video_id, r.meeting_key, r.jurisdiction_id, r.state_code, r.state, r.meeting_date,
         d.document_url, d.document_type, d.document_title, d.source, d.body_type, d.body_key,
+        -- 'granicus:<host>:clip<n>' is the recording whose own agenda page is https://<host>/AgendaViewer.php?...clip_id=<n>
         coalesce(
-            d.linked_video_id = r.video_id
-            -- 'granicus:<host>:clip<n>' is the recording whose own agenda page is https://<host>/AgendaViewer.php?...clip_id=<n>
-            or (
-                r.video_id like 'granicus:%'
-                and split_part(d.document_url, '/', 3) = split_part(r.video_id, ':', 2)
-                and substring(d.document_url from 'clip_id=(\d+)') = substring(r.video_id from 'clip(\d+)$')
-            ),
+            r.video_id like 'granicus:%'
+            and split_part(d.document_url, '/', 3) = split_part(r.video_id, ':', 2)
+            and substring(d.document_url from 'clip_id=(\d+)') = substring(r.video_id from 'clip(\d+)$'),
             false
-        )                                                           as is_linked,
+        )                                                           as is_same_clip,
+        coalesce(d.linked_video_id = r.video_id, false)             as is_same_record,
+        coalesce(d.words && rn.words, false)                        as is_word_shared,
         coalesce(d.sitting = rn.sitting, false)                     as is_same_sitting,
+        -- the file is the council's own meeting and the recording its briefing, or the other way round
+        coalesce((d.sitting = 'work') <> (rn.sitting = 'work'), false) as is_other_sitting,
+        coalesce(rn.sitting = 'work' and d.sitting <> 'work', false) as is_briefing_only,
         coalesce(
             r.body_type = d.body_type
+            and not r.is_other_board
             and d.kinds = coalesce(rn.kinds, '')
             and (
                 r.body_type in ('council', 'county_commission', 'school_board', 'board_of_health', 'housing_authority')
@@ -187,6 +198,16 @@ matched as materialized (
     left join recording_name as rn on rn.recording_name = r.recording_name
 ),
 
+-- the analyzed meeting that carries a file was sometimes another one of that day ("Public Projects Committee" on the
+-- Public Safety Committee's), so its link counts only when the names agree
+linked as (
+    select
+        m.*,
+        m.is_same_clip
+            or (m.is_same_record and (m.is_same_board or m.is_word_shared) and not m.is_other_sitting) as is_linked
+    from matched as m
+),
+
 -- one copy of a file: of the platforms that list the same name that day, the one tied to the recording, else the first here
 ranked as (
     select
@@ -202,7 +223,7 @@ ranked as (
         bool_or(m.source = 'granicus' and m.document_url ~ 'clip_id=') over (
             partition by m.video_id, m.document_type, m.body_key
         )                                                                                         as has_clip
-    from matched as m
+    from linked as m
 ),
 
 pair as materialized (
@@ -225,7 +246,8 @@ scored as (
         b.n_recordings                                                                            as n_board_recordings,
         bool_or(p.is_linked) over w                                                               as has_linked,
         count(*) filter (where p.is_same_board) over w                                            as n_board_files,
-        max(p.name_score) filter (where p.is_same_board) over w                                   as best_score
+        max(p.name_score) filter (where p.is_same_board) over w                                   as best_score,
+        max(p.name_score) filter (where p.is_linked) over w                                       as best_linked_score
     from pair as p
     left join board_day as b
         on b.jurisdiction_id = p.jurisdiction_id and b.meeting_date = p.meeting_date and b.body_type = p.body_type
@@ -236,13 +258,13 @@ judged as (
     select
         s.*,
         case
-            when s.is_linked then 'same_board'
+            when s.is_linked and s.name_score = s.best_linked_score then 'same_board'
             when s.has_linked then 'same_place_and_day'
             when s.is_same_board
                 and s.name_score = s.best_score
                 and count(*) filter (where s.is_same_board and s.name_score = s.best_score)
                     over (partition by s.video_id, s.document_type) = 1
-                and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1)) then 'same_board'
+                and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1 and not s.is_briefing_only)) then 'same_board'
             else 'same_place_and_day'
         end as match_basis
     from scored as s
