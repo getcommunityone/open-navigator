@@ -5,7 +5,7 @@ title: "fix(api): a topic's public side, meeting count and votes come from one r
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 0bdfa9567a8aa2859d27e3986ea37c626e62e9ea
+head_sha: ae925f96a3fae0625706d771571494b8df7bd274
 verdict: approve-with-nits
 ---
 
@@ -24,7 +24,9 @@ vote than before, on purpose: the old count passed on every AI reading, however 
 - Web: the chart on What was said puts each meeting in one group. No new route, table or model.
 
 ## CI Status
-All checks passed on `c7ff6948b`. The commits after it (the chart, a merge of main) need a new pass before merging.
+Backend Tests failed on `b3edd8cb6`: three tests in `tests/test_api_topics.py` used a stand-in database that knew the people query by
+its old first words. Fixed, and the "a failure is not zero meetings" test now covers the new single read too. A full pass is needed on
+the last commit before merging.
 
 ## Findings
 🔴 Blocking: none.
@@ -45,7 +47,7 @@ All checks passed on `c7ff6948b`. The commits after it (the chart, a merge of ma
 - No new personal data. Suppressed speakers, possible minors and school boards stay filtered in the query, with tests.
 
 ## Verification
-- `pytest`: 303 passed, 7 skipped (they need a test database, which CI has). `npx tsc --noEmit`: clean. `vitest` on the changed files:
+- `pytest` on every file that touches these routes: 964 passed, 25 skipped (they need a test database, which CI has). `npx tsc --noEmit`: clean. `vitest` on the changed files:
   passed.
 - Read-only check of 8 topics nationally and in AL, GA, CA and TX: the screens agree in all 40 on where the public spoke, the votes
   and the meetings (data centers have no Votes screen).
