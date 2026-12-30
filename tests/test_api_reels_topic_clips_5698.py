@@ -78,7 +78,7 @@ def test_both_kinds_are_one_list_and_one_total(monkeypatch, kinds) -> None:
     assert count_params == (BOTH,) and params == (BOTH, 12, 0)
     assert count_sql.removeprefix("SELECT count(*) ") in sql
     # ``kinds`` alone is not a choice: one clip from each meeting still comes first.
-    assert "ORDER BY c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in sql
+    assert "ORDER BY (c.kind <> 'decision'), c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in sql
 
 
 @pytest.mark.parametrize("path", ["list", "overview", "meetings/7"])
