@@ -25,7 +25,7 @@ const site = (id: string, latitude: number) => ({ id, name: id, status: 'operati
 const sites = placesMapFor('data-centers')!
 const cameras = placesMapFor('license-plate-readers')!
 const draw = (spot: Spot, places: typeof sites | null) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><PinnedView spot={spot} places={places} onBack={() => {}} /></QueryClientProvider>)
-const title = (html: string) => /data-chart-title[^>]*>(.*?)<\//.exec(html)?.[1]?.replace(/<[^>]*>/g, '')
+const title = (html: string) => /data-chart-title[^>]*>([^<]*)/.exec(html)?.[1]
 
 beforeEach(() => {
   data = {}
