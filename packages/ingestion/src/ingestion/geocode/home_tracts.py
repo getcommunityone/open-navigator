@@ -57,14 +57,20 @@ CROSS JOIN LATERAL (
 Geocode = Callable[[list[CensusAddress]], list[CensusGeocodeResult]]
 
 
-def lookup_block_groups(cur: Any, points: dict[str, tuple[float, float]]) -> dict[str, str]:
+def lookup_block_groups(
+    cur: Any, points: dict[str, tuple[float, float]]
+) -> dict[str, str]:
     if not points:
         return {}
     rows = [(k, lat, lon) for k, (lat, lon) in points.items()]
     return dict(execute_values(cur, TRACTS_SQL, rows, page_size=1000, fetch=True))
 
 
-def run(database_url: str, geocode: Geocode | None = None, block_groups: Callable = lookup_block_groups) -> dict[str, int]:
+def run(
+    database_url: str,
+    geocode: Geocode | None = None,
+    block_groups: Callable = lookup_block_groups,
+) -> dict[str, int]:
     geocode = geocode or CensusBatchGeocoder().geocode_batch
     counts = {"homes": 0, "with_tract": 0}
     conn = psycopg2.connect(database_url)
@@ -73,18 +79,29 @@ def run(database_url: str, geocode: Geocode | None = None, block_groups: Callabl
             cur.execute(CREATE_SQL)
             cur.execute("SELECT to_regclass(%s)", [HOMES_VIEW])
             if cur.fetchone()[0] is None:  # the nightly job goes on without it
-                logger.warning("{} is not built yet, so no home is looked up", HOMES_VIEW)
+                logger.warning(
+                    "{} is not built yet, so no home is looked up", HOMES_VIEW
+                )
                 return counts
             cur.execute(NEW_HOMES_SQL)
             homes: dict[tuple[str, str, str], list[str]] = {}
             for event_place_id, street, city, state in cur.fetchall():
-                homes.setdefault((street.strip(), city.strip(), state.strip()), []).append(event_place_id)
+                homes.setdefault(
+                    (street.strip(), city.strip(), state.strip()), []
+                ).append(event_place_id)
         addresses = list(homes)
         for start in range(0, len(addresses), MAX_BATCH):
             chunk = addresses[start : start + MAX_BATCH]
-            found = geocode([CensusAddress(str(i), *address) for i, address in enumerate(chunk)])
-            points = {r.record_id: (r.latitude, r.longitude) for r in found if r.matched}
-            with conn, conn.cursor() as cur:  # each batch is saved, so a later failure costs one batch
+            found = geocode(
+                [CensusAddress(str(i), *address) for i, address in enumerate(chunk)]
+            )
+            points = {
+                r.record_id: (r.latitude, r.longitude) for r in found if r.matched
+            }
+            with (
+                conn,
+                conn.cursor() as cur,
+            ):  # each batch is saved, so a later failure costs one batch
                 found_in = block_groups(cur, points)
                 rows = [(pid, (found_in.get(str(i)) or "")[:11] or None, found_in.get(str(i)))
                         for i, address in enumerate(chunk) for pid in homes[address]]  # fmt: skip
@@ -92,7 +109,11 @@ def run(database_url: str, geocode: Geocode | None = None, block_groups: Callabl
                                "VALUES %s ON CONFLICT (event_place_id) DO NOTHING", rows, page_size=1000)  # fmt: skip
             counts["homes"] += len(rows)
             counts["with_tract"] += sum(1 for _, tract, _group in rows if tract)
-            logger.info("Census batch done: {:,} homes so far, {:,} with a tract", counts["homes"], counts["with_tract"])
+            logger.info(
+                "Census batch done: {:,} homes so far, {:,} with a tract",
+                counts["homes"],
+                counts["with_tract"],
+            )
     finally:
         conn.close()
     logger.success("Home tracts: {}", counts)
@@ -103,7 +124,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--database-url", default="")
     args = ap.parse_args(argv)
-    run(args.database_url or os.environ.get("DATABASE_URL") or os.environ["NEON_DATABASE_URL_DEV"])
+    run(
+        args.database_url
+        or os.environ.get("DATABASE_URL")
+        or os.environ["NEON_DATABASE_URL_DEV"]
+    )
     return 0
 
 

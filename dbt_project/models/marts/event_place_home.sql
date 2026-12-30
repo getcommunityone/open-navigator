@@ -26,9 +26,13 @@
     known addresses, and it has no digits. One address in one city has one id in every meeting.
 
     The area is the Census block group: the one ingestion.geocode.home_tracts found for the address, else the one that holds
-    the point we had. A single census block is never used, because it can be one house. latitude and longitude are the
-    block group's own point (census_block_group), which is inside it.
+    the point we had. It counts only when it is in the state recorded for the place; a match in another state is a wrong
+    match, so that home has no area and no point. A single census block is never used, because it can be one house.
+    latitude and longitude are the block group's own point (census_block_group), which is inside it.
 */
+
+{#- The reading writes a state as a code or in full ("GA", "Georgia"). No recorded state means no match. #}
+{%- set in_its_state = "upper(btrim(h.state_code)) in (c.state_code, upper(c.state))" %}
 
 with places as (
     select distinct on (event_place_id) event_place_id, extracted_at, analysis_id, place_id
@@ -37,13 +41,14 @@ with places as (
 ),
 
 numbered as materialized (
-    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, t.block_group_geoid
+    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, h.state_code, c.geoid
     from {{ ref('stg_places__home_address') }} as h
     left join bronze.place_home_id as i on h.is_home and i.place_scope = h.place_scope and i.place_id = h.place_id
     left join {{ source('bronze', 'place_home_tract') }} as t on h.is_home and t.event_place_id = h.event_place_id
+    left join {{ ref('census_block_group') }} as c on c.geoid = t.block_group_geoid and {{ in_its_state }}
 ),
 
--- no match for the address, but a point we already had: the block group that holds it
+-- no usable match for the address, but a point we already had: the block group that holds it
 from_point as (
 {%- if has_shapes %}
     select g.event_place_id, b.geoid
@@ -55,7 +60,7 @@ from_point as (
         order by s.vintage desc, s.geoid
         limit 1
     ) as b
-    where g.event_place_id in (select n.event_place_id from numbered as n where n.is_home and n.block_group_geoid is null)
+    where g.event_place_id in (select n.event_place_id from numbered as n where n.is_home and n.geoid is null)
       and g.latitude is not null and g.longitude is not null
 {%- else %}
     select null::text as event_place_id, null::text as geoid where false
@@ -78,4 +83,4 @@ select
 from places as p
 left join numbered as n on n.event_place_id = p.event_place_id
 left join from_point as f on f.event_place_id = p.event_place_id
-left join {{ ref('census_block_group') }} as c on n.is_home and c.geoid = coalesce(n.block_group_geoid, f.geoid)
+left join {{ ref('census_block_group') }} as c on c.geoid = coalesce(n.geoid, f.geoid) and {{ in_its_state.replace('h.', 'n.') }}

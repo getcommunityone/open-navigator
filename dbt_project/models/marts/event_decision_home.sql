@@ -18,8 +18,8 @@
     legislation_refs, financial_item_refs   without the ids that hold a home's address.
     primary_latitude, primary_longitude     the point inside the area of the home that is the main place.
     block_group_geoid, area_name    set only when every address the headline and statement give is a home, and all of those
-                                    homes are in one known block group. The API then says "a home in Block Group 2, Census
-                                    Tract 125.02" where an address was taken out (core_lib.privacy.home_area). public
+                                    homes are in one known block group. The API then says "a home in Census block group 2,
+                                    tract 125.02" where an address was taken out (core_lib.privacy.home_area). public
                                     serves only these rows and columns.
 */
 

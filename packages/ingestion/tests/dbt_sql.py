@@ -20,7 +20,14 @@ import jinja2
 import psycopg2
 
 DBT = Path(__file__).resolve().parents[3] / "dbt_project"
-BIN = next((p for v in ("17", "16") if (p := Path(f"/usr/lib/postgresql/{v}/bin")).joinpath("initdb").is_file()), None)
+BIN = next(
+    (
+        p
+        for v in ("17", "16")
+        if (p := Path(f"/usr/lib/postgresql/{v}/bin")).joinpath("initdb").is_file()
+    ),
+    None,
+)
 MACROS = ("block_group_name", "served_home_area", "publish_public_serving")
 STUBS = """
 {% macro grant_public_reader_relation(name) %}{% endmacro %}
@@ -30,11 +37,21 @@ STUBS = """
 
 @contextlib.contextmanager
 def server() -> Iterator[str]:
-    root = Path(tempfile.mkdtemp(prefix="pg5560-", dir="/tmp"))  # a short path: a socket's name has a limit
+    root = Path(
+        tempfile.mkdtemp(prefix="pg5560-", dir="/tmp")
+    )  # a short path: a socket's name has a limit
     ctl = [BIN / "pg_ctl", "-D", root / "data", "-l", root / "log", "-w"]
     try:
-        subprocess.run([BIN / "initdb", "-D", root / "data", "-U", "t", "-A", "trust"], check=True, capture_output=True)
-        subprocess.run([*ctl, "-o", f"-k {root} -c listen_addresses='' -c fsync=off", "start"], check=True, capture_output=True)
+        subprocess.run(
+            [BIN / "initdb", "-D", root / "data", "-U", "t", "-A", "trust"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [*ctl, "-o", f"-k {root} -c listen_addresses='' -c fsync=off", "start"],
+            check=True,
+            capture_output=True,
+        )
         yield f"host={root} user=t"
     finally:
         subprocess.run([*ctl, "stop", "-m", "fast"], check=False, capture_output=True)
@@ -67,8 +84,14 @@ class DbtSql:
         return self.query(f"select to_regclass('{relation}')").rows[0][0] is not None
 
     def render(self, source: str, config: dict[str, Any] | None = None) -> str:
-        macros = STUBS + "".join((DBT / "macros" / f"{m}.sql").read_text() for m in MACROS)
-        adapter = SimpleNamespace(get_relation=lambda schema, identifier, **_: self.exists(f"{schema}.{identifier}") or None)
+        macros = STUBS + "".join(
+            (DBT / "macros" / f"{m}.sql").read_text() for m in MACROS
+        )
+        adapter = SimpleNamespace(
+            get_relation=lambda schema, identifier, **_: (
+                self.exists(f"{schema}.{identifier}") or None
+            )
+        )
         return (
             jinja2.Environment(extensions=["jinja2.ext.do"])
             .from_string(macros + source)
@@ -93,11 +116,17 @@ class DbtSql:
             return
         schema, table = relation.split(".")
         self.cur.execute(f"create table {schema}.{table}__new as {sql}")
-        if self.exists(relation):  # kept under another name, so the public views need no rebuild until they are published
-            self.cur.execute(f"alter table {relation} rename to {table}__old_{uuid.uuid4().hex[:8]}")
+        if self.exists(
+            relation
+        ):  # kept under another name, so the public views need no rebuild until they are published
+            self.cur.execute(
+                f"alter table {relation} rename to {table}__old_{uuid.uuid4().hex[:8]}"
+            )
         self.cur.execute(f"alter table {schema}.{table}__new rename to {table}")
         for index in config.get("indexes", []):
-            self.cur.execute(f"create index on {relation} ({', '.join(index['columns'])})")
+            self.cur.execute(
+                f"create index on {relation} ({', '.join(index['columns'])})"
+            )
 
     def publish(self, **variables: Any) -> None:
         self.variables = variables
