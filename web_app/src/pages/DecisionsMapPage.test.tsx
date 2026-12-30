@@ -18,11 +18,11 @@ vi.mock('react-leaflet', () => ({
 const AREA = 'Census tract 125.02'
 const home = (id: string, theme: string) => ({
   event_decision_id: id, place_id: null, latitude: 30.5, longitude: -88.5, headline: `Variance ${id}`, primary_theme: theme,
-  normalized_address: null, location_is_approximate: true, area_name: AREA,
+  vote_tally: { yes: 5, no: 2 }, normalized_address: null, location_is_approximate: true, area_name: AREA,
 })
 const hall = {
   event_decision_id: 'c', place_id: 'hall', latitude: 31, longitude: -88, headline: 'Hall repairs', primary_theme: 'Transportation',
-  normalized_address: '1 Test Plaza, Testville, ZZ', location_is_approximate: false, area_name: null,
+  vote_tally: { yes: null, no: null }, normalized_address: '1 Test Plaza, Testville, ZZ', location_is_approximate: false, area_name: null,
 }
 
 function html(pins: object[]) {
@@ -43,6 +43,8 @@ describe('DecisionsMapPage', () => {
     expect(homes!.split(`Approximate location: a point inside ${AREA}`)).toHaveLength(3)
     expect(exact).toContain('data-dashed="false"')
     expect(exact).toContain('1 Test Plaza, Testville, ZZ')
+    expect(homes).toContain('5–2 vote')
+    expect(exact).not.toContain('Vote:')  // no count on record
     expect(out).toContain('3 mapped decisions in this view')
   })
 
@@ -64,10 +66,16 @@ describe('DecisionsMapPage', () => {
     get.mockRestore()
   })
 
+  it('draws a point that also holds an exact place as an exact one', () => {
+    const out = html([home('a', 'Transportation'), { ...hall, latitude: 30.5, longitude: -88.5 }])
+    expect(out.match(/<section/g)).toHaveLength(1)
+    expect(out).toContain('data-dashed="false"')
+  })
+
   it('names the dashed outline and the mixed colour in the key only when they are drawn', () => {
     const drawn = html([home('a', 'Transportation'), home('b', 'Social Protection')])
     const plain = html([hall])
-    for (const words of ['Approximate location of a private home', 'More than one theme', 'The largest dots hold several decisions']) {
+    for (const words of ['An address that may be a private home', 'More than one theme', 'The largest dots hold several decisions']) {
       expect(drawn).toContain(words)
       expect(plain).not.toContain(words)
     }

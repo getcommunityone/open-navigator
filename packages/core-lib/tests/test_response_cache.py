@@ -137,6 +137,7 @@ def test_errors_cookies_and_non_json_are_never_stored():
     for app in (
         App(status=500),
         App(extra=[(b"set-cookie", b"s=1")]),
+        App(extra=[(b"cache-control", b"no-store")]),
         App(ctype=b"text/html"),
     ):
         m = mw(app)

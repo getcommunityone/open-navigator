@@ -45,8 +45,8 @@ pytestmark = pytest.mark.skipif(dbt_sql.BIN is None, reason="needs the Postgres 
 MIDDLE = TRACT_POINT  # the point inside the homes' tract
 OLD_VIEWS = """
 DROP VIEW public.event_place_geocoded CASCADE; DROP VIEW public.decision_place_label CASCADE;
-CREATE VIEW public.event_place_geocoded AS SELECT * FROM gold.event_place_geocoded WHERE place_id = '500_main_st';
-CREATE VIEW public.decision_place_label AS SELECT * FROM gold.decision_place_label WHERE place_id = '500_main_st';
+CREATE VIEW public.event_place_geocoded AS SELECT * FROM gold.event_place_geocoded WHERE latitude IS NOT NULL;
+CREATE VIEW public.decision_place_label AS SELECT * FROM gold.decision_place_label;
 """
 
 
@@ -89,7 +89,7 @@ def _run(address: str, monkeypatch, module: Any, call: Any) -> Any:
                 async with pool.acquire() as conn:
                     return await load_homes(conn, ids)
 
-            return await in_words(answer.model_dump(mode="json"), lookup)
+            return (await in_words(answer.model_dump(mode="json"), lookup))[0]
 
     return asyncio.run(go())
 
@@ -148,34 +148,59 @@ def test_an_alert_names_the_area_and_gives_no_distance_to_a_home(served, address
     items = scan()
     _hides_every_home(items)
     homes = [i for i in items if i["location_is_approximate"]]
-    assert len(homes) == len(HOMES) and {(i["name"], i["distance"]) for i in homes} == {(f"A home in {AREA}", None)}
+    assert len(homes) == len(HOMES) and {(i["name"], i["distance"]) for i in homes} == {(f"An address in {AREA}", None)}
     public = [i for i in items if not i["location_is_approximate"]]
     assert any(i["name"].startswith("500 Main Street") for i in public) and all(i["distance"] > 0 for i in public)
 
     served.execute(OLD_VIEWS)
-    assert [i["location_is_approximate"] for i in scan()] == [False]
+    old = scan()  # these views don't say which address is a home, so only a place with no number is given
+    assert len(old) == 1 and not old[0]["location_is_approximate"] and not any(c.isdigit() for c in old[0]["name"])
     served.execute("SELECT count(*) FROM staged")
     assert served.fetchone() == (2,)  # the alert is kept when the first read fails
     engine.dispose()
 
 
-def test_a_database_published_before_the_columns_still_answers(served, address, monkeypatch) -> None:
+async def _near(lat: float, lon: float) -> near_home.NearHome:
+    answer = near_home.NearHome(matched=True)
+    await near_home._collect(answer, ["decision"], near_home.mile_sql, (lat, lon, *near_home.box(lat, lon, 1.0), 1.0))
+    return answer
+
+
+def test_a_database_published_before_the_columns_gives_no_numbered_address(served, address, monkeypatch) -> None:
     served.execute(OLD_VIEWS)
     answer = _run(address, monkeypatch, decisions, lambda: decisions.get_decision_map(None, None, None, 100))
-    assert [(p["place_id"], p["location_is_approximate"], p["area_name"]) for p in answer["pins"]] == [("500_main_st", False, None)]
+    assert {(p["place_id"], p["location_is_approximate"], p["area_name"]) for p in answer["pins"]} == {("city_hall", False, None)}
+    assert _run(address, monkeypatch, near_home, lambda: _near(*POINT))["counts"] == {"decision": 0}
+    near = _run(address, monkeypatch, near_home, lambda: _near(*PUBLIC_POINT))
+    assert near["unavailable"] == [] and near["counts"]["decision"] > 0  # the ones about City Hall
+    assert set(_labels(address)) == set()  # every label here is a numbered address
 
 
-def test_the_reel_map_query_and_flag(served, address) -> None:
+def test_a_public_place_comes_before_a_homes_area(served, address, monkeypatch) -> None:
+    served.execute("UPDATE gold.event_place SET latitude = %s, longitude = %s WHERE place_id = 'city_hall'", MIDDLE)
+    items = _run(address, monkeypatch, near_home, lambda: _near(*MIDDLE))["items"]
+    assert items and {(i["location_is_approximate"], i["distance_miles"]) for i in items} == {(False, 0.0)}
+
+
+def _labels(address: str) -> list[tuple[Any, ...]]:
     sql = "SELECT p.place_label, p.location_is_approximate AS location_is_approximate FROM decision_place_label p ORDER BY 1"
 
-    async def go(query: str) -> list[tuple[Any, ...]]:
+    async def go() -> list[tuple[Any, ...]]:
         conn = await asyncpg.connect(address, server_settings={"search_path": "public,gold"})
         try:
-            return [tuple(r) for r in await fetch_places(conn, query)]
+            return [tuple(r) for r in await fetch_places(conn, sql)]
         finally:
             await conn.close()
 
-    assert set(asyncio.run(go(sql))) == {("500 Main Street, Mobile, AL", False), (f"A home in {AREA}", True)}
+    return asyncio.run(go())
+
+
+def test_the_reel_map_query_and_flag(served, address) -> None:
+    assert set(_labels(address)) == {
+        ("500 Main Street, Mobile, AL", False),
+        (f"A home in {AREA}", True),
+        (f"An address in {AREA}", True),
+    }
     assert "p.location_is_approximate AS location_is_approximate" in reel_map._MEETING_SQL
     # a home's label still counts as one property, so the reel map leaves it out unless the headline is about a business
     row = {"place_label": f"A home in {AREA}", "headline": "Porch variance approved", "state_code": "AL", "jurisdiction_name": "Mobile",
@@ -184,6 +209,12 @@ def test_the_reel_map_query_and_flag(served, address) -> None:
     assert reel_map._place(row) is None
     shown = reel_map._place({**row, "headline": "New supermarket approved"})
     assert shown is not None and shown.location_is_approximate and (shown.latitude, shown.longitude) == (30.5, -88.5)
+
+
+def test_the_reel_map_reads_places_through_the_fallback() -> None:
+    old = without_area(reel_map._MEETING_SQL)
+    assert "false AS location_is_approximate" in old
+    assert "LEFT JOIN (SELECT * FROM decision_place_label WHERE concat_ws(' ', place_id, place_label) !~ '[0-9]') p ON" in old
 
 
 def test_only_the_two_columns_change_for_an_older_database() -> None:

@@ -18,7 +18,7 @@ from api.home_words import HomeWordsMiddleware
 
 A, B, C = "a" * 32, "b" * 32, "c" * 32
 AREA = "Census tract 125.02"
-HOMES = {A: Home(AREA), B: Home()}
+HOMES = {A: Home(AREA, called_home=True), B: Home(called_home=True)}
 
 
 def _client(answer: Any, asked: list[set[str]] | None = None, path: str = "/api/x") -> TestClient:
@@ -83,6 +83,58 @@ def test_a_quote_keeps_the_bracket_where_it_was_cut(field: str) -> None:
     assert asked == []
 
 
+def test_no_private_name_stands_with_the_area_of_a_home() -> None:
+    body = _client(
+        {
+            "items": [
+                {
+                    "event_decision_id": A,
+                    "headline": f"Second floor approved at {M}",
+                    "decision_statement": "The board approved a second floor for Pat E.",
+                    "comments": [{"speaker": "Lee F.", "quote": "I am Lee F. and I live next door."}],
+                    "vote": "Council Member Alex Thistlewood voted yes.",
+                },
+                {"event_decision_id": B, "headline": f"Fence for Pat E. at {M}"},
+                {"event_decision_id": C, "headline": "Permit for Pat E."},
+            ]
+        }
+    ).get("/api/x").json()["items"]
+    assert body[0]["headline"] == f"Second floor approved at a home in {AREA}"
+    assert body[0]["decision_statement"] == "The board approved a second floor for a person"
+    assert body[0]["comments"] == [{"speaker": "A speaker", "quote": "I am [name] and I live next door."}]
+    assert body[0]["vote"] == "Council Member Alex Thistlewood voted yes."
+    # no area is given for these, so the name the record shows stays
+    assert body[1]["headline"] == "Fence for Pat E. (address not shown)"
+    assert body[2]["headline"] == "Permit for Pat E."
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        {"location_is_approximate": True, "area_name": AREA},
+        {"place": {"label": f"An address in {AREA}", "location_is_approximate": True}},
+        {"place_label": f"An address in {AREA}"},
+        {"place_label": f"A home in {AREA}"},
+    ],
+)
+def test_no_private_name_stands_with_a_homes_pin_or_label(place: dict[str, Any]) -> None:
+    pins = [
+        {"event_decision_id": A, "headline": "Variance for Pat E. approved", **place},
+        {"event_decision_id": C, "headline": "Variance for Pat E. approved", "place_label": "1 Test Plaza", "location_is_approximate": False},
+    ]
+    asked: list[set[str]] = []
+    said = _client({"pins": pins}, asked).get("/api/x").json()["pins"]
+    assert [p["headline"] for p in said] == ["Variance for a person approved", "Variance for Pat E. approved"]
+    assert asked == []  # nothing is hidden in words, so nothing is looked up
+
+
+def test_a_long_answer_gets_the_same_words() -> None:
+    items = [{"event_decision_id": A, "headline": f"Fence at {M} denied", "note": "x" * 1000}] * 250
+    r = _client({"items": items}).get("/api/x")
+    assert len(r.content) > home_words._THREAD_BYTES
+    assert {i["headline"] for i in r.json()["items"]} == {f"Fence at a home in {AREA} denied"}
+
+
 def test_answers_without_the_mark_or_outside_the_api_pass_untouched() -> None:
     asked: list[set[str]] = []
     r = _client({"event_decision_id": A, "headline": "Budget approved"}, asked).get("/api/x")
@@ -111,7 +163,9 @@ def test_without_the_database_the_address_stays_out(monkeypatch: pytest.MonkeyPa
         return JSONResponse({"event_decision_id": A, "headline": f"Fence at {M} denied"})
 
     app = Starlette(routes=[Route("/api/x", route)], middleware=[Middleware(HomeWordsMiddleware)])
-    assert TestClient(app).get("/api/x").json()["headline"] == "Fence at an address (not shown) denied"
+    r = TestClient(app).get("/api/x")
+    assert r.json()["headline"] == "Fence at an address (not shown) denied"
+    assert r.headers["cache-control"] == "no-store"  # the next reader gets the area
 
 
 def test_the_words_are_written_before_the_answer_is_cached() -> None:

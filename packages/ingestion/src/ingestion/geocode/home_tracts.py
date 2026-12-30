@@ -2,7 +2,8 @@
 
 Reads the homes from ``staging.stg_places__home_address``, asks the Census batch geocoder (free) for a point, and keeps
 only the block group that contains it and its tract (the first 11 digits). Neither the address nor the point is written
-or logged. No match means neither. It only adds rows: a home already looked up is never looked up or changed again.
+or logged. No match means neither. It only adds rows: a home already looked up is never looked up or changed again. An
+address the service gave no answer for is not saved, so the next run asks again.
 ``event_place_home`` reads the answer, and the public views show the area in place of the address.
 
     python -m ingestion.geocode.home_tracts
@@ -44,11 +45,12 @@ WHERE h.is_home AND NOT EXISTS (SELECT 1 FROM bronze.place_home_tract t WHERE t.
 ORDER BY h.event_place_id
 """
 
-TRACTS_SQL = """
+SHAPES = "bronze.bronze_census_block_group"
+TRACTS_SQL = f"""
 SELECT v.key, t.geoid
 FROM (VALUES %s) AS v(key, lat, lon)
 CROSS JOIN LATERAL (
-    SELECT b.geoid FROM bronze.bronze_census_block_group b
+    SELECT b.geoid FROM {SHAPES} b
     WHERE ST_Contains(b.geom, ST_SetSRID(ST_MakePoint(v.lon, v.lat), 4326))
     ORDER BY b.vintage DESC LIMIT 1
 ) AS t
@@ -77,12 +79,11 @@ def run(
     try:
         with conn, conn.cursor() as cur:
             cur.execute(CREATE_SQL)
-            cur.execute("SELECT to_regclass(%s)", [HOMES_VIEW])
-            if cur.fetchone()[0] is None:  # the nightly job goes on without it
-                logger.warning(
-                    "{} is not built yet, so no home is looked up", HOMES_VIEW
-                )
-                return counts
+            for needed in (HOMES_VIEW, SHAPES):
+                cur.execute("SELECT to_regclass(%s)", [needed])
+                if cur.fetchone()[0] is None:  # the nightly job goes on without it
+                    logger.warning("{} is not built yet, so no home is looked up", needed)
+                    return counts
             cur.execute(NEW_HOMES_SQL)
             homes: dict[tuple[str, str, str], list[str]] = {}
             for event_place_id, street, city, state in cur.fetchall():
@@ -95,6 +96,14 @@ def run(
             found = geocode(
                 [CensusAddress(str(i), *address) for i, address in enumerate(chunk)]
             )
+            answered = {r.record_id for r in found}
+            if len(answered) * 2 < len(chunk):
+                logger.error(
+                    "The Census service answered for {:,} of {:,} addresses; nothing from this batch is saved, and the next run asks again",
+                    len(answered),
+                    len(chunk),
+                )
+                break
             points = {
                 r.record_id: (r.latitude, r.longitude) for r in found if r.matched
             }
@@ -104,7 +113,7 @@ def run(
             ):  # each batch is saved, so a later failure costs one batch
                 found_in = block_groups(cur, points)
                 rows = [(pid, (found_in.get(str(i)) or "")[:11] or None, found_in.get(str(i)))
-                        for i, address in enumerate(chunk) for pid in homes[address]]  # fmt: skip
+                        for i, address in enumerate(chunk) if str(i) in answered for pid in homes[address]]  # fmt: skip
                 execute_values(cur, "INSERT INTO bronze.place_home_tract (event_place_id, tract_geoid, block_group_geoid) "
                                "VALUES %s ON CONFLICT (event_place_id) DO NOTHING", rows, page_size=1000)  # fmt: skip
             counts["homes"] += len(rows)

@@ -1,7 +1,8 @@
 {{
     config(
         materialized='view',
-        tags=['marts', 'event-extraction', 'ai', 'geocode']
+        tags=['marts', 'event-extraction', 'ai', 'geocode'],
+        post_hook="{{ republish_home_views(['event_place_geocoded']) }}"
     )
 }}
 

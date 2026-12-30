@@ -9,7 +9,8 @@
             "create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)",
             "create table if not exists bronze.place_home_id (place_scope text not null, place_id text not null, home_id text not null unique, made_at timestamptz not null default now(), primary key (place_scope, place_id))",
             "insert into bronze.place_home_id (place_scope, place_id, home_id) select h.place_scope, h.place_id, 'place_home_' || translate(left(replace(gen_random_uuid()::text, '-', ''), 16), '0123456789', 'ghijklmnop') from (select distinct place_scope, place_id from {{ ref('stg_places__home_address') }} where is_home) as h on conflict do nothing"
-        ]
+        ],
+        post_hook="{{ republish_home_views(['event_place_geocoded', 'event_decision_place', 'decision_place_label']) }}"
     )
 }}
 
@@ -18,6 +19,9 @@
 
     GRAIN: one row per event_place row. PK event_place_id. FK block_group_geoid -> census_block_group. PRIVATE: place_id is
     the address as a slug. Never add it to publish_public_serving.
+
+    is_home is empty for text that starts with a number and may or may not be an address: nobody has checked it, so the
+    public views leave it out. is_called_home says whether the record itself calls it a home, which is when the site may.
 
     Nothing in event_place, event_decision or bronze is changed for a home. The public views join this table and show a home
     as its home_id, its area_name and a point inside that area (macros/served_home_area.sql).
@@ -48,7 +52,7 @@ tracts as materialized (
 ),
 
 numbered as materialized (
-    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, h.state_code, c.tract_geoid, t.block_group_geoid
+    select h.event_place_id, h.is_home, h.is_called_home, h.house_number, h.street_word, i.home_id, h.state_code, c.tract_geoid, t.block_group_geoid
     from {{ ref('stg_places__home_address') }} as h
     left join bronze.place_home_id as i on h.is_home and i.place_scope = h.place_scope and i.place_id = h.place_id
     left join {{ source('bronze', 'place_home_tract') }} as t on h.is_home and t.event_place_id = h.event_place_id
@@ -102,10 +106,11 @@ select
     p.extracted_at::timestamp                   as extracted_at,
     p.analysis_id::integer                      as analysis_id,
     p.place_id::text                            as place_id,
-    coalesce(n.is_home, false)::boolean         as is_home,
+    case when n.event_place_id is null then false else n.is_home end::boolean as is_home,
+    coalesce(n.is_home and n.is_called_home, false)::boolean as is_called_home,
     n.home_id::text                             as home_id,
-    n.house_number::text                        as house_number,
-    n.street_word::text                         as street_word,
+    case when n.is_home is not null then n.house_number end::text as house_number,
+    case when n.is_home is not null then n.street_word end::text as street_word,
     l.tract_geoid::text                         as tract_geoid,
     b.geoid::text                               as block_group_geoid,
     ({{ home_area_name('l.tract_geoid') }})::text as area_name,

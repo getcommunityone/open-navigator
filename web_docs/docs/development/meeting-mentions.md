@@ -221,14 +221,17 @@ the site reads it, and its Census area is shown instead.
 
 | Where | A private home shows |
 | --- | --- |
-| Headlines, sentences, alerts and emails | "a home in Census tract 125.02" |
-| The same, when there isn't one known area | "a home (address not shown)" |
-| The same, when our records don't say it is a home | "an address (not shown)" |
+| Headlines, sentences, alerts and emails | "an address in Census tract 125.02" |
+| The same, when the record itself calls it a home, house or residence | "a home in Census tract 125.02" |
+| The same, when there isn't one known area | "a home (address not shown)" or "an address (not shown)" |
 | Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |
 | Pins | a point inside the tract, marked as approximate |
 
-- The area is left out beside a private person's name ("Pat E."), because it would say where that person lives, and when
-  the text gives several addresses.
+- The area and a private person's name never stand together, because the two would say where that person lives. Wherever an
+  answer gives the area (in words, as a place's label or as a pin), "Pat E." becomes "a person" in every text of that
+  decision, and "[name]" in a quote. When a name can't be taken out cleanly, the area is left out instead. Officials keep
+  their names.
+- The area is also left out when the text gives several addresses.
 - **Why the tract:** the owner's rule ([#5636](https://github.com/getcommunityone/open-navigator/issues/5636)) names a block by
   its bounding streets only when the block has 10 or more homes and we know those streets. We hold no street names yet, so
   every home shows its tract, an area of about 4,000 people. A home's block group is never shown.
@@ -238,9 +241,12 @@ the site reads it, and its Census area is shown instead.
 
 **How it works**
 
-- **Which places are homes** (`stg_places__home_address`): a numbered street address is a home unless the address or its
-  decision names a business or public place and nothing says home. Rules can't tell for most addresses, so most are
-  treated as homes.
+- **Which places are homes** (`stg_places__home_address`): a numbered street address is hidden as a home unless the address or
+  a decision about it names a business or public place and nothing says home. Rules can't tell for most addresses, so most
+  are hidden, and the site calls them "an address" unless the record says home (`is_called_home`).
+  - One address in one city has one answer, from every meeting that names it.
+  - Text that starts with a number but may be no address ("12 Example" as a facility) has no answer (`is_home` is empty), and
+    the public views leave it out.
   - A house number is needed: "10th Avenue", "Highway 31", "200 North" and "100 block of" have none.
   - A road or junction (corridor, intersection, street, bridge) counts only when its text also holds a numbered address.
   - A facility with a name of its own, and a public body's building, is a public place.
@@ -266,7 +272,10 @@ the site reads it, and its Census area is shown instead.
   address.
 - **The area's name** is written in one place, the dbt macro `home_area_name`. `web_app/src/utils/hiddenAddress.ts`
   recognizes it, so change both together.
-- The nightly meeting-places job builds the home tables after its lookup.
+- The nightly meeting-places job builds the home tables after its lookup. Each build points the public views at the new table
+  before the old one goes (`republish_home_views`), so decision pages keep working during the run.
+- A database whose public views are older than this change has no way to say which address is a home. Until its views are
+  published again, the API leaves out every place with a number in its text (`api/home_places.py`).
 
 **To undo:** revert the change and publish the public views again. No stored row was changed, so there is nothing to put
 back.
@@ -281,7 +290,11 @@ back.
 - The home rule is a guess from words. In a sample of 40 exact pins, 38 were businesses or public places and 2 were
   short-term rentals, which now count as homes. In a sample of 40 numbered places with no pin, about 8 looked like homes;
   most were streets said without their "Street", which now count as homes too.
-- When one meeting gives an address twice, once as a public place ("the old school"), that reading is shown with its address:
-  9 places.
+- When one meeting gives an address under two ids, once as a public place ("the old school"), that reading is shown with its
+  address: 9 places.
+- On 2026-12-30 the rule hid 12,711 readings of an address and showed 879 as public places. The record says home for 317 of
+  the hidden ones.
+- `public.event_bill` and `public.event_financial_item` keep ids and texts that can hold a home's address. No page or API
+  answer gives those ids.
 - Homes from the #5463 read keep a tract and a block group in `bronze`. `meeting_place_tract` serves only the tract. Homes read
   before 2026-12-29 have only the tract, because their address was dropped.

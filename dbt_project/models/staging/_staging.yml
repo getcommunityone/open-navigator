@@ -5838,6 +5838,11 @@ models:
           - unique
           - not_null
       - name: is_home
+        description: >
+          True when the address may be a private home, false when a business or public place is named. Empty when the text
+          starts with a number and may be no address: nobody has checked it, so the public views leave it out.
+      - name: is_called_home
+        description: "True when the record itself says home, house, residence and so on. Only then does the site write 'a home'."
         data_tests:
           - not_null
 

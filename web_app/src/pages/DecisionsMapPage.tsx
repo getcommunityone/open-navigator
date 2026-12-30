@@ -8,6 +8,7 @@ import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { STATE_CODES } from '../lib/usStates'
+import { voteText } from '../components/feed/posts'
 import { approximateLine, pinSpots } from '../utils/decisionPins'
 import 'leaflet/dist/leaflet.css'
 
@@ -29,7 +30,7 @@ interface DecisionPin {
   headline: string | null
   primary_theme: string | null
   outcome: string | null
-  vote_tally: string | null
+  vote_tally: { yes?: number | null; no?: number | null } | null
   jurisdiction_name: string | null
   state_code: string | null
   geoid?: string | null
@@ -37,7 +38,7 @@ interface DecisionPin {
   event_date: string | null
   normalized_address: string | null
   is_primary: boolean | null
-  /** A private home: the point is one inside its Census tract, named in `area_name` (#5560). */
+  /** It may be a private home: the point is one inside its Census tract, named in `area_name` (#5560). */
   location_is_approximate?: boolean
   area_name?: string | null
 }
@@ -81,6 +82,7 @@ const isApproximate = (pins: readonly DecisionPin[]): boolean => pins.every((p) 
 function DecisionDetails({ p }: { p: DecisionPin }) {
   const meetingsHref = decisionMeetingsHref(p.geoid)
   const place = approximateLine(p) ?? p.normalized_address
+  const vote = voteText(p.vote_tally?.yes, p.vote_tally?.no)
   return (
     <div className="py-2 first:pt-0 last:pb-0">
       <h4 className="font-bold text-gray-900">{p.headline || 'Untitled decision'}</h4>
@@ -94,9 +96,9 @@ function DecisionDetails({ p }: { p: DecisionPin }) {
           <strong>Outcome:</strong> {p.outcome}
         </p>
       )}
-      {p.vote_tally && (
+      {vote && (
         <p className="text-sm text-gray-700">
-          <strong>Vote:</strong> {p.vote_tally}
+          <strong>Vote:</strong> {vote}
         </p>
       )}
       {p.jurisdiction_name && (
@@ -279,7 +281,7 @@ export default function DecisionsMapPage() {
             {spots.some((s) => isApproximate(s.pins)) && (
               <span className="flex items-center gap-2">
                 <i className="h-3 w-3 rounded-full border border-dashed border-slate-700" />
-                Approximate location of a private home: a point inside its Census tract
+                An address that may be a private home: shown at a point inside its Census tract
               </span>
             )}
             {[...presentThemes, ...(geocoded.some((p) => !p.primary_theme) ? [null] : [])].map((theme) => (

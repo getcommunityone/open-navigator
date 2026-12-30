@@ -44,7 +44,14 @@ describe('feed posts', () => {
     expect(plainMeetingTitle('City Council Work Session (December 1, 2026)')).toBe('City Council Work Session')
     expect(plainMeetingTitle('Governing Body Meeting of December 16, 2026')).toBe('Governing Body Meeting')
     expect(plainMeetingTitle('City Council Meeting — December 16, 2026')).toBe('City Council Meeting')
-    expect(plainHeadline('Demolition ordered at (address removed)')).toBe('Demolition ordered')
+  })
+
+  it('leaves out an address we only know is hidden, and keeps the area of one we can place', () => {
+    for (const hidden of ['at (address removed)', 'at an address (not shown)', 'at a home (address not shown)', 'of homes (addresses not shown)', '(address not shown)']) {
+      expect(plainHeadline(`Demolition ordered ${hidden}`), hidden).toBe('Demolition ordered')
+    }
+    const placed = 'Demolition ordered at a home in Census tract 125.02'
+    expect(plainHeadline(placed)).toBe(placed)
   })
 
   it('names the public body once, without its town', () => {

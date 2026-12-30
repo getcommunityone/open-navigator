@@ -4,22 +4,25 @@ The mask stays the safe first step: ``names.py`` takes the address out, and only
 left into a sentence. It never sees the address, so it can't bring one back. Nothing stored changes.
 
     Demolition ordered at (address removed)
-    -> Demolition ordered at a home in Census tract 125.02          the area is known
-    -> Demolition ordered at a home (address not shown)             a home, but no one area
-    -> Demolition ordered at an address (not shown)                 our records don't say it is a home
+    -> Demolition ordered at a home in Census tract 125.02          the record calls it a home, and the area is known
+    -> Demolition ordered at an address in Census tract 125.02      it may be a home, and the area is known
+    -> Demolition ordered at a home (address not shown)             the record calls it a home, but there is no one area
+    -> Demolition ordered at an address (not shown)                 nothing more is known
 
 The area's name is written once, by the dbt macro ``home_area_name``, and stored in ``event_decision_home``. This module
 only puts that text in, so another way to name the area is a change to the macro alone.
 
-The area is left out when the text means several addresses, and when it names a private person ("Jane D."): the area would
-then say where that person lives. For quotes and transcripts don't call this: a quote keeps the speaker's own words, and the
-bracket shows where we cut it.
+The area never stands beside a private person's name, because it would say where that person lives (owner's rule, #5560). So
+where the area is shown the name goes: "Jane D. asked for a fence at (address removed)" is "A person asked for a fence at a
+home in Census tract 125.02" (``without_names``). When a name can't be taken out cleanly, the area is left out instead. The
+area is also left out when the text means several addresses. A quote keeps the speaker's own words, so ``address_in_words`` is not
+for quotes and transcripts: the bracket shows where we cut them (``names_cut``).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,17 +31,21 @@ from core_lib.privacy.names import ADDRESS_MASK, _lift_marks, _rebuild
 
 @dataclass(frozen=True)
 class Home:
-    """Every address a decision's text gives is a private home. ``area`` is None when we can't say one area for them."""
+    """Every address a decision's text gives may be a private home. ``area`` is None when we can't say one area for them;
+    ``called_home`` is True only when the record itself calls it a home."""
 
     area: str | None = None
+    called_home: bool = False
 
 
 #: A decision with no row here is not known to be about a home, and its hidden address is called "an address".
-HOMES_SQL = "select event_decision_id, area_name from event_decision_home where event_decision_id = any($1::text[])"
+HOMES_SQL = (
+    "select event_decision_id, area_name, is_called_home from event_decision_home where event_decision_id = any($1::text[])"
+)
 
 
 def homes_by_decision(rows: Iterable[Any]) -> dict[str, Home]:
-    return {r["event_decision_id"]: Home(r["area_name"]) for r in rows}
+    return {r["event_decision_id"]: Home(r["area_name"], bool(r["is_called_home"])) for r in rows}
 
 
 async def load_homes(conn: Any, decision_ids: Iterable[str]) -> dict[str, Home]:
@@ -63,7 +70,13 @@ _REST = re.compile(
     r"|\s+(?:North|South|East|West)(?:east|west)?\b(?!\s+(?:Side|End|Park|Street|Avenue|Road|District))"
     r"|\s+(?:NE|NW|SE|SW|[NSEW])\b(?:\.(?=\s+[a-z(]|,))?"
 )
-_NAMED = re.compile(r"\b[A-Z][a-z'’-]+ [A-Z]\.(?=[\s,;'’)]|$)|\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\.|\[name\]")
+#: "Lot B.", "Phase A.": a letter after one of these names a thing.
+_LETTERED = (
+    r"(?:Lots?|Blocks?|Parcels?|Tracts?|Phase|Exhibit|Schedule|Appendix|Attachment|Option|Plan|Alternate|Alternative|Section|Unit|Suite|Building"
+    r"|District|Ward|Zone|Zoning|Group|Class|Type|Category|Tier|Grade|Item|Items|Article|Chapter|Part|Division|Route|Avenue|Street|Area|Site|Bid"
+    r"|Package|Position|Seat|Place|Tax|Hepatitis|Vitamin|Paragraph|Subsection|Title|Case|No|Table|Figure|Level|Step|Well|Zones?|Corporation)"
+)
+_NAMED = re.compile(rf"(?!\b{_LETTERED} )" r"\b[A-Z][a-z'’-]+ [A-Z]\.(?=[\s,;'’)]|$)|\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\.|\[name\]")
 _AFTER_NAME = re.compile(r"(?:[A-Z]\.|\[name\]),?(?:\s+(?:of|at|from))?$")
 
 #: Things that stand somewhere by themselves: "the property in <area>", never "the property at a home".
@@ -104,10 +117,95 @@ _ENDS_NOUN = frozenset(
 _ABBREVIATED = re.compile(r"(?:\b(?:st|no|dr|mr|mrs|ms|jr|sr|vs?|co|inc|ave|rd|blvd|lt|gen|approx|sec|art)|\b[A-Z]|\d)\.$", re.IGNORECASE)
 
 
+_FIRST = r"[A-Z][a-z][A-Za-z'’-]*"
+_WHO = (
+    r"(?:applicants?|petitioners?|appellants?|owners?|property\s+owners?|homeowners?|landowners?|residents?|neighbou?rs?|citizens?|tenants?"
+    r"|landlords?|buyers?|sellers?|developers?|contractors?|builders?|speakers?|requesters?|claimants?|plaintiffs?|defendants?|operators?|hosts?)"
+)
+#: A private person as the name filter leaves them: "Jane D.", "Jane and Sam D.", "Mr. D.", "[name]"; with the word before that
+#: says who they are ("the applicant, Jane D.,").
+_PERSON = re.compile(
+    rf"(?P<who>(?:\b(?P<the>[Tt]he|[Aa]n?)\s+)?\b(?P<role>(?i:{_WHO}))(?P<comma>,)?\s+)?"
+    rf"(?P<name>\[name\]|\b(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?(?!{_LETTERED}\s)(?:{_FIRST}(?:\s+[A-Z]\.)?(?P<two>\s+(?:and|&)\s+))?{_FIRST}\s+[A-Z]\."
+    rf"|\b(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+[A-Z]\.)(?P<own>['’]s\b)?"
+)
+#: Words that start a sentence, so the full stop of "Jane D." before them also ends one.
+_STARTS = frozenset(
+    "the a an board staff council commission committee he she they it its his her their this that these those there motion members one two no"
+    " after before when while in on at both all some several commissioners residents neighbors neighbours".split()
+)
+
+
+def _people(plain: str) -> Iterator[tuple[re.Match[str], str]]:
+    """Each private person named in ``plain``, and the full stop that ends the sentence there, if one does."""
+    for m in _PERSON.finditer(plain):
+        rest = plain[m.end() :]
+        after = re.match(r"\s+([A-Z][A-Za-z'’-]*)", rest)
+        stop = ""
+        if m["name"].endswith(".") and not m["own"]:
+            if after and after[1].lower() in _STARTS:
+                stop = "."
+            elif after and not _NOUN.fullmatch(after[1]) and len(after[1]) > 1:
+                continue  # "Jane D. Smith": a middle initial, so a name the filter kept
+            elif not rest.strip() and re.search(r"[.!?]\s", plain[: m.start()]):
+                stop = "."
+        yield m, stop
+
+
+def names_cut(text: str) -> str:
+    """A quote with each private person's name cut out: "I am [name]". Our words aren't theirs, so the bracket stays."""
+    if not _NAMED.search(text):
+        return text
+    plain, marked = _lift_marks(text)
+    edits = [(m.start("name"), m.end("name"), "[name]" + stop) for m, stop in _people(plain) if m["name"] != "[name]"]
+    return _rebuild(plain, marked, edits) if edits else text
+
+
+def without_names(text: str) -> str:
+    """``text`` with each private person as "a person": for any text shown together with the area of that person's home."""
+    if not _NAMED.search(text):
+        return text
+    plain, marked = _lift_marks(text)
+    edits: list[tuple[int, int, str]] = []
+    met: list[str] = []
+    for m, stop in _people(plain):
+        rest = plain[m.end() :]
+        name = re.sub(r"\W+", " ", m["name"]).strip().lower()
+        start, end = m.start(), m.end()
+        if m["who"]:
+            role = re.sub(r"\s+", " ", m["role"].lower())
+            article = (m["the"] or "the").lower()
+            said = f"{article} {role}"
+            if m["comma"] and rest[:1] == ",":  # "the applicant, Jane D., asked"
+                end += 1
+        elif re.search(r"\b(?:the|an?|this|that|his|her|their)\s+$", plain[:start], re.IGNORECASE):
+            if not re.match(r"\s+[A-Za-z]", rest):
+                continue
+            said = "person's"  # "the Jane D. property"
+        elif m["two"]:
+            said = "two people" if name not in met else "the two people"
+        elif name in met:
+            said = "the person"
+        else:
+            said = "another person" if met else "a person"
+        if name not in met:
+            met.append(name)
+        if of := re.match(rf"(?:,?\s+of|,)(?=\s+{_M})", plain[end:]):  # "Jane D. of (address removed)"
+            end += of.end()
+            stop = " from"
+        if not m["who"] and not m["own"] and not stop and not said.endswith("'s") and _noun_after(rest):
+            said += "'s"  # "Jane D. special exception": the request is theirs
+        said += (m["own"] or "") + stop
+        edits.append((start, end, _begin(plain[:start], said)))
+    return _rebuild(plain, marked, edits) if edits else text
+
+
 def address_in_words(text: str, home: Home | None = None) -> str:
     """``text`` with each "(address removed)" said as part of its sentence. Text without a mask comes back as it is."""
     if ADDRESS_MASK not in text:
         return text
+    if home and home.area:
+        text = without_names(text)
     plain, marked = _lift_marks(text)
     runs = list(_RUN.finditer(plain))
     one = len(runs) == 1 and runs[0].group().count(ADDRESS_MASK) == 1 and not _NAMED.search(plain)
@@ -137,10 +235,11 @@ def _edit(plain: str, start: int, end: int, home: Home | None, one: bool) -> tup
     area = home.area if home and one and not several else None
     aside = "(addresses not shown)" if several else "(address not shown)"
     if area:
-        words, where = f"a home in {area}", f"in {area}"
+        words, where = f"{'a home' if home.called_home else 'an address'} in {area}", f"in {area}"
     else:
-        what = ("homes" if several else "a home") if home else ("addresses" if several else "an address")
-        words, where = f"{what} {aside if home else '(not shown)'}", aside
+        called = bool(home and home.called_home)
+        what = ("homes" if several else "a home") if called else ("addresses" if several else "an address")
+        words, where = f"{what} {aside if called else '(not shown)'}", aside
 
     if _AFTER_NAME.search(before) and _NAMED.search(before[-40:]):
         return _cut(before, r"(?:,|,?\s+(?:of|at|from))$"), end, " " + ("(address not shown)" if not several else aside)

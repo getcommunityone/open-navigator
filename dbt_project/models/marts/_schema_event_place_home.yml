@@ -47,7 +47,12 @@ models:
         description: "The place's slug within that analysis. Never served for a home."
         data_type: text
       - name: is_home
-        description: "True when the numbered address is a private home (stg_places__home_address)."
+        description: >
+          True when the numbered address may be a private home (stg_places__home_address). Empty when the text starts with a
+          number and nobody has checked whether it is an address: the public views leave such a place out.
+        data_type: boolean
+      - name: is_called_home
+        description: "True when the record itself calls it a home, house or residence. Only then does the site say 'a home'."
         data_type: boolean
         constraints:
           - type: not_null
@@ -80,7 +85,7 @@ models:
     description: >
       One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its
       headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'
-      (names_only_homes), and only their id, state and area; the API reads it to say "a home in Census tract 125.02", or "a home" when no one area is known, where an address was taken out.
+      (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in Census tract 125.02" or "an address in Census tract 125.02" where an address was taken out.
     config:
       materialized: table
       on_schema_change: fail
@@ -148,7 +153,12 @@ models:
         description: "That tract in words, as in 'Census tract 125.02'."
         data_type: text
       - name: names_only_homes
-        description: "True when the headline and statement give at least one address and every one is a home. False when none is on record."
+        description: "True when the headline and statement give at least one address and every one may be a home. False when none is on record."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: is_called_home
+        description: "True when the record calls every one of those addresses a home. Only then does the site say 'a home'."
         data_type: boolean
         constraints:
           - type: not_null

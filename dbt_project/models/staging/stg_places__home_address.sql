@@ -3,7 +3,12 @@
 /*
     Which extracted places are private homes (#5560, owner 2026-12-28). One row per event_place row with a numbered street
     address. A numbered address is a home unless the address, or a decision about it, names a business or public place and
-    nothing says home.
+    nothing says home. One address in one city has one answer, from every meeting that names it.
+
+    is_home is null for text that starts with a number but may be no address at all ("12 Oaks" as a facility). The public
+    views don't show it, because nobody has checked it.
+    is_called_home: the record itself says home, house, residence and so on. Only then does the site write "a home"; any
+    other hidden address is "an address".
 
     - A house number is needed. "10th Avenue", "Highway 31", "100 block of" and "54 feet west of" have none.
     - A road or junction (corridor, intersection, street, bridge) is a home's address only when its text also holds a
@@ -28,6 +33,8 @@
 {#- a road's own number, removed before looking for a house number in running text #}
 {%- set road_number = "\\m(highway|hwy|road|route|rte|rt|sr|cr|us|i|interstate|exit)[ .-]*\\d+[a-z]?\\M" %}
 {%- set road_types = "('corridor', 'intersection', 'street', 'bridge', 'road', 'highway')" %}
+{#- an address with its type left out, or a plain word for one #}
+{%- set address_types = "('', 'street_address', 'address', 'property', 'residence', 'residential', 'house', 'home', 'parcel', 'lot')" %}
 {%- set named_types = "('facility', 'campus', 'school', 'park', 'government_agency', 'infrastructure')" %}
 {#- the street's own name: its first word, and a second one that streets often end in #}
 {%- set street_name = "'((north|south|east|west|[ns]?[ew]|[ns])\\.?\\s+)?' || n.street_word || '(\\s+(park|college|center|centre|station|market|plant|school|university|airport))?\\M'" %}
@@ -42,6 +49,29 @@ with places as (
     order by event_place_id, extracted_at desc
 ),
 
+listed as materialized (
+    select *,
+        coalesce(
+            (
+                coalesce(place_type, '') not in {{ road_types }}
+                and street_address ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S'
+            )
+            or (
+                coalesce(place_type, '') in {{ address_types }}
+                and (normalized_address ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S' or raw_text ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S')
+            )
+            or (
+                address_text ~ '\d'
+                and regexp_replace(address_text, '{{ road_number }}', ' ', 'gi')
+                    ~* '\m{{ house_number }}[a-z0-9.'' ]{2,40}\m{{ suffix }}\M'
+            ), false) as is_address,
+        coalesce(
+            coalesce(place_type, '') not in {{ road_types }}
+            and (normalized_address ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S' or raw_text ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S')
+        , false) as may_be_address
+    from places
+),
+
 numbered as materialized (
     select *,
         (regexp_match(address_text, '\d+'))[1] as house_number,
@@ -50,18 +80,8 @@ numbered as materialized (
             address_text,
             '\d+[a-z]?(?:\s*(?:-|/|&|,|and|to)\s*\d+[a-z]?)*\s+(?:(?:north|south|east|west|[ns]?[ew]|[ns])\.?\s+)?([a-z0-9]+)', 'i'
         ))[1]) as street_word
-    from places
-    where (
-            coalesce(place_type, '') not in {{ road_types }}
-        and street_address ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S'
-    )
-       or (
-            place_type = 'street_address'
-        and (normalized_address ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S' or raw_text ~* '^\s*#?([nsew]\.?\s+)?{{ house_number }}\S')
-    )
-       or (address_text ~ '\d'
-           and regexp_replace(address_text, '{{ road_number }}', ' ', 'gi')
-               ~* '\m{{ house_number }}[a-z0-9.'' ]{2,40}\m{{ suffix }}\M')
+    from listed
+    where is_address or may_be_address
 ),
 
 decision_refs as (
@@ -94,7 +114,9 @@ plain as (
         coalesce(n.place_type, '') in {{ named_types }} or n.street_word is null as keeps_name,
 {%- for column, text in [('address_words', 'n.address_text'), ('decision_words', 's.decisions')] %}
         regexp_replace(
-            replace(lower({{ text }}), coalesce(nullif(lower(btrim(n.city)), ''), '|'), ' '),
+            regexp_replace(
+                replace(lower({{ text }}), coalesce(nullif(lower(btrim(n.city)), ''), '|'), ' '),
+                '\m((funeral|nursing) homes?|home depot)\M', ' store ', 'g'),
             '([a-z0-9]+\s+){1,2}{{ suffix }}\M', ' ', 'g') as {{ column }}{{ ',' if not loop.last }}
 {%- endfor %}
     from numbered as n
@@ -119,26 +141,39 @@ words as (
         or n.address_text ~* '\m(city|town|village|county|municipal|government|public|police|fire|sheriff\S*|civic|community)\s+(safety\s+)?(hall|building|department|dept|offices?|annex|complex|headquarters)\M'
             as is_named_public_place
     from plain as n
+),
+
+judged as (
+    select
+        event_place_id, extracted_at, place_id, city, state_code, house_number, street_word, is_address,
+        -- one home keeps one id in every meeting of its city, so an item's meetings stay linked. An id that is only a count
+        -- ("P004") starts again in each meeting.
+        case when place_id !~* '^p(lace)?[-_ ]?\d+$' and nullif(btrim(city), '') is not null and nullif(btrim(state_code), '') is not null
+             then lower(btrim(city)) || ', ' || upper(btrim(state_code))
+             else 'meeting ' || analysis_id end as place_scope,
+        coalesce(nullif(btrim(street_address), ''), normalized_address, raw_text) as address,
+        coalesce(is_named_public_place, false)
+            or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare|dispensar(y|ies)|billboards?|(cell|telecommunications?|wireless|communications?) towers?|event (venue|space|studio|hall)|car wash|night ?club|tattoo|pest control|pharmacy)\M'
+            as says_business,
+        words ~* '\m(residence|residents? of|residential|home|homes|house(?! of worship)|dwelling|single[- ]family|duplex|townho\w+|apartments?|short[- ]term rentals?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
+            as says_home,
+        -- one home, in so many words: not "40 new homes" or "residential zoning"
+        coalesce(words ~* '\m(residence|home(?! (park|improvement))|house(?! (of worship|bill))|dwelling|duplex|townho(me|use)|short[- ]term rental|carport|porch|(back|front|rear|side) ?yard)\M', false)
+            as is_called_home
+    from words
 )
 
 select
     event_place_id,
     extracted_at,
     place_id,
-    -- one home keeps one id in every meeting of its city, so an item's meetings stay linked
-    case when nullif(btrim(city), '') is not null and nullif(btrim(state_code), '') is not null
-         then lower(btrim(city)) || ', ' || upper(btrim(state_code))
-         else 'meeting ' || analysis_id end as place_scope,
-    coalesce(nullif(btrim(street_address), ''), normalized_address, raw_text) as address,
+    place_scope,
+    address,
     city,
     state_code,
     house_number,
     street_word,
-    not (
-        (
-            is_named_public_place
-            or words ~* '\m(llc|inc|corp|company|church|mosque|masjid|synagogue|temple|chapel|cathedral|gurdwara|mandir|worship|school|university|college|library|hospital|clinic|city hall|town hall|courthouse|station|park|center|centre|restaurant|cafe|bar|grill|tavern|brewery|liquor|store|shop|market|salon|hotel|motel|bank|warehouse|plant|facility|museum|theater|theatre|stadium|airport|cemetery|dealership|daycare)\M'
-        )
-        and words !~* '\m(residence|residents? of|residential|home|homes|house(?! of worship)|dwelling|single[- ]family|duplex|townho\w+|apartments?|short[- ]term rentals?|accessory (structure|building)|carport|porch|garage|backyard|front yard|rear yard|side yard)\M'
-    ) as is_home
-from words
+    case when is_address then not (bool_or(says_business) over one_address and not bool_or(says_home) over one_address) end as is_home,
+    (bool_or(is_called_home) over one_address)::boolean as is_called_home
+from judged
+window one_address as (partition by place_scope, place_id)

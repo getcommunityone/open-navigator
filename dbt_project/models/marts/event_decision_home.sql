@@ -1,7 +1,8 @@
 {{
     config(
         materialized='table',
-        tags=['marts', 'event-extraction', 'geocode']
+        tags=['marts', 'event-extraction', 'geocode'],
+        post_hook="{{ republish_home_views(['event_decision', 'item_interestingness', 'event_decision_home']) }}"
     )
 }}
 
@@ -16,10 +17,11 @@
     subject_id                      the home's home_id when the subject is written as the home's address.
     legislation_refs, financial_item_refs   without the ids that hold a home's address.
     primary_latitude, primary_longitude     the point inside the area of the home that is the main place.
-    names_only_homes                every address the headline and statement give is a home. The API then says "a home" where
-                                    an address was taken out, and "an address" for any other decision (core_lib.privacy.
-                                    home_area). public serves only these rows, with the area and no other column.
-    tract_geoid, area_name          set only when those homes are all in one known tract: "a home in Census tract 125.02".
+    names_only_homes                every address the headline and statement give may be a home. public serves only these rows, with
+                                    the area, is_called_home and no other column (core_lib.privacy.home_area writes the words).
+    is_called_home                  the record calls every one of them a home. The API then says "a home" where an address was
+                                    taken out, and "an address" for any other decision.
+    tract_geoid, area_name          set only when those homes are all in one known tract: "an address in Census tract 125.02".
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
@@ -54,10 +56,10 @@ refs as (
 
 judged as (
     select
-        r.event_decision_id, r.ord, h.is_home, h.home_id, h.house_number, h.street_word, h.tract_geoid, h.area_name,
+        r.event_decision_id, r.ord, h.is_home, h.is_called_home, h.home_id, h.house_number, h.street_word, h.tract_geoid, h.area_name,
         h.latitude, h.longitude,
         case when h.is_home then h.home_id
-             when h.event_place_id is not null or r.place_id !~ '\d' then r.place_id end as shown_id,
+             when h.is_home is not null or r.place_id !~ '\d' then r.place_id end as shown_id,
         h.house_number is not null and r.said ~ ('(^|[^0-9])' || h.house_number || '([^0-9]|$)') as is_said
     from refs as r
     left join {{ ref('event_place_home') }} as h on h.analysis_id = r.analysis_id and h.place_id = r.place_id
@@ -72,6 +74,7 @@ shown as (
         max(longitude) filter (where ord = 0 and is_home)                                 as primary_longitude,
         jsonb_agg(shown_id order by ord) filter (where ord > 0 and shown_id is not null)  as place_refs,
         bool_and(is_home) filter (where is_said)                                          as names_only_homes,
+        bool_and(is_called_home) filter (where is_said)                                   as is_called_home,
         case when bool_and(is_home and tract_geoid is not null) filter (where is_said)
               and count(distinct tract_geoid) filter (where is_said) = 1
              then max(tract_geoid) filter (where is_said) end                              as tract_geoid,
@@ -110,6 +113,7 @@ select
     s.primary_longitude::double precision                                                 as primary_longitude,
     s.tract_geoid::text                                                                   as tract_geoid,
     case when s.tract_geoid is not null then s.area_name end::text                        as area_name,
-    coalesce(s.names_only_homes, false)::boolean                                          as names_only_homes
+    coalesce(s.names_only_homes, false)::boolean                                          as names_only_homes,
+    coalesce(s.names_only_homes and s.is_called_home, false)::boolean                     as is_called_home
 from decisions as d
 left join shown as s on s.event_decision_id = d.event_decision_id

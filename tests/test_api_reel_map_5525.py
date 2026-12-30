@@ -304,3 +304,8 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
 @pytest.mark.parametrize("path", ["overview", "meetings/7"])
 def test_a_failed_query_is_unavailable_not_empty(monkeypatch, path) -> None:
     assert _get(monkeypatch, _Conn(fail=True), path).status_code == 503
+
+
+def test_a_homes_area_counts_as_one_property_whatever_its_label_says() -> None:
+    """#5560: "An address (not shown)" has no number in it, and it still isn't pinned beside a headline that isn't about a business."""
+    assert not may_show(_row(headline="Porch approved", place_label="An address (not shown)", location_is_approximate=True))

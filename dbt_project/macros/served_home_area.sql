@@ -3,6 +3,9 @@
     Its block group is never served (#5636). Its address, its slug and its own point stay in gold, where nothing is changed.
     Used by publish_public_serving in both modes (view and materialize).
 
+    A model these views read is swapped for a new one when it is built, and the views on the old one go with it. Its post_hook,
+    republish_home_views, points them at the new one before that happens, so the site never loses them.
+
     It fails safe. A place with a digit in it and no answer in event_place_home is not served, so an address nobody has
     checked is never shown, and neither is a home with no home_id or no area. An answer counts only for the extraction it
     was made for (extracted_at). When event_place_home or event_decision_home isn't built yet, every row is unanswered.
@@ -17,7 +20,7 @@
 gold.{{ name }}
 {%- elif name == 'event_place_home' -%}
 (select null::text as event_place_id, null::timestamp as extracted_at, null::integer as analysis_id, null::text as place_id,
-        null::boolean as is_home, null::text as home_id, null::text as tract_geoid, null::text as area_name,
+        null::boolean as is_home, null::boolean as is_called_home, null::text as home_id, null::text as tract_geoid, null::text as area_name,
         null::double precision as latitude, null::double precision as longitude where false)
 {%- else -%}
 (select null::text as event_decision_id, null::timestamp as extracted_at, null::text as primary_place_id,
@@ -103,14 +106,15 @@ select
     p.event_decision_id, p.state_code, p.jurisdiction_id,
     case when h.is_home then h.home_id else p.place_id end as place_id,
     p.place_type,
-    case when h.is_home then 'A home' || coalesce(' in ' || h.area_name, '') else p.place_label end as place_label,
+    case when h.is_home then case when h.is_called_home then 'A home' else 'An address' end || coalesce(' in ' || h.area_name, ' (not shown)')
+         else p.place_label end as place_label,
     p.agreement_basis,
     case when h.is_home then case when p.latitude is not null then h.latitude end else p.latitude end as latitude,
     case when h.is_home then case when p.longitude is not null then h.longitude end else p.longitude end as longitude,
     coalesce(h.is_home, false) as location_is_approximate
 from gold.decision_place_label as p
 left join lateral (
-    select a.is_home, a.home_id, a.area_name, a.latitude, a.longitude
+    select a.is_home, a.is_called_home, a.home_id, a.area_name, a.latitude, a.longitude
     from gold.event_decision as d
     join {{ home_answers('event_place_home') }} as a on a.analysis_id = d.analysis_id and a.place_id = p.place_id
     where d.event_decision_id = p.event_decision_id
@@ -145,9 +149,37 @@ from gold.item_interestingness as i
 {%- endmacro %}
 
 
-{#- The decisions whose headline or statement may say "a home" where an address was taken out, and the area when it is known. -#}
+{#- The decisions whose hidden addresses may all be homes, the area when it is known, and whether the record says "home". -#}
 {% macro served_event_decision_home() -%}
-select event_decision_id, state_code, tract_geoid, area_name
+select event_decision_id, state_code, tract_geoid, area_name, is_called_home
 from gold.event_decision_home
 where names_only_homes
+{%- endmacro %}
+
+
+{#- A post_hook, in the build's own transaction: each public view named here is written again, so it reads the table just built.
+    Only a view that is there is written, and only in the mode where public holds views of gold. When one can't be written,
+    nothing is lost: publish_public_serving makes it again at the end of the run, as it did before this hook. -#}
+{% macro republish_home_views(names) -%}
+{%- if execute and var('public_serving_mode', 'view') == 'view' and not var('public_serving_launch_scope', false) -%}
+{%- set bodies = {
+    'event_place_geocoded': served_event_place_geocoded(),
+    'event_decision_place': served_event_decision_place(),
+    'decision_place_label': served_decision_place_label(),
+    'event_decision': served_event_decision(),
+    'item_interestingness': served_item_interestingness(),
+    'event_decision_home': served_event_decision_home(),
+} -%}
+{%- set there = run_query("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'v'") -%}
+{%- set views = there.rows | map(attribute=0) | list -%}
+{%- for name in names if name in views %}
+do $republish$
+begin
+    execute 'create or replace view public.{{ name }} as ' || $body${{ bodies[name] }}$body$;
+exception when others then
+    raise notice 'republish_home_views: public.{{ name }} is left for the end of the run (%)', sqlerrm;
+end
+$republish$;
+{%- endfor %}
+{%- endif -%}
 {%- endmacro %}

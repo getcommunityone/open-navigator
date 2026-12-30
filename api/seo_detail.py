@@ -50,7 +50,7 @@ from api.seo import (
     site_url,
 )
 from api.student_events import not_student_event
-from core_lib.privacy.home_area import address_in_words
+from core_lib.privacy.home_area import address_in_words, without_names
 from core_lib.privacy.names import ADDRESS_MASK
 
 DETAIL_TIMEOUT_S = 1.5
@@ -630,8 +630,11 @@ async def private_row(row: Mapping[str, Any]) -> dict[str, Any]:
         if k in served and served[k] != row[k]:
             served[k] = None
     hidden = {k: decision.get(k, decision[""]) for k, v in served.items() if v and ADDRESS_MASK in v}
-    homes = await read_homes(ids) if (ids := {i for i in hidden.values() if i}) else {}
-    served.update({k: address_in_words(served[k], homes.get(i)) for k, i in hidden.items()})
+    homes = (await read_homes(ids) if (ids := {i for i in hidden.values() if i}) else {}) or {}
+    for k, v in served.items():
+        home = homes.get(decision.get(k.replace("sentence", "headline"), decision[""]))
+        if v and k not in LABEL_FIELDS:  # where one text gives the area, no text of that decision names a private person
+            served[k] = address_in_words(without_names(v) if home and home.area else v, home)
     out.update({k: v for k, v in served.items() if k in row})
     if has_pairs:
         out["decision_headlines"] = [served[f"headline {n}"] for n in range(len(pairs))]

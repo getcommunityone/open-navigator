@@ -506,7 +506,13 @@ def test_a_home_is_served_as_its_area_and_a_public_place_as_before(db, mode):
     assert labels == [
         (f"d{i}", "500 Main Street, Mobile, AL", PUBLIC_POINT[0], False)
         if i == 3
-        else (f"d{i}", f"A home in {AREA}", TRACT_POINT[0], True)
+        else (
+            f"d{i}",
+            # "a home" only where the decision says porch or home
+            f"{'A home' if i in (0, 4) else 'An address'} in {AREA}",
+            TRACT_POINT[0],
+            True,
+        )
         for i in range(5)
     ]
 
@@ -750,11 +756,11 @@ def test_an_area_counts_only_in_the_places_own_state(db, state, group, area):
     assert rows(
         db,
         "SELECT area_name FROM public.event_decision_home WHERE event_decision_id='fir'",
-    ) == [(area,)]  # without one it is still "a home"
+    ) == [(area,)]  # without one it is still an address that may be a home
     assert rows(
         db,
         "SELECT place_label, latitude IS NOT NULL FROM public.decision_place_label WHERE event_decision_id='fir'",
-    ) == [(f"A home in {area}" if area else "A home", area is not None)]
+    ) == [(f"An address in {area}" if area else "An address (not shown)", area is not None)]
 
 
 def test_two_block_groups_of_one_tract_are_one_area_and_one_pin(db):
@@ -944,3 +950,79 @@ def test_the_job_does_not_stop_the_night_when_the_homes_view_is_missing(url, db)
         "homes": 0,
         "with_tract": 0,
     }
+
+
+def never_asked(addresses):
+    raise AssertionError("an address was sent")
+
+
+def test_no_address_is_sent_when_the_shapes_are_missing(url, db_without_shapes):
+    dbt_sql.DbtSql(db_without_shapes).build("stg_places__home_address")
+    assert home_tracts.run(url, geocode=never_asked)["homes"] == 0
+
+
+def test_an_address_with_no_answer_is_asked_about_again(url, db):
+    """The service can send a cut-off file: an address it didn't name isn't saved as one with no tract."""
+    verdict(db)
+    db.execute("ALTER TABLE bronze.place_home_tract RENAME TO before_this")
+    most = home_tracts.run(url, geocode=lambda a: fake_geocode(a)[:3], block_groups=fake_groups)
+    assert most["homes"] == 3
+    assert home_tracts.run(url, geocode=lambda a: [], block_groups=fake_groups)["homes"] == 0
+    assert rows(db, "SELECT count(*) FROM bronze.place_home_tract") == [(3,)]
+    assert home_tracts.run(url, geocode=fake_geocode, block_groups=fake_groups)["homes"] == 1
+
+
+# ---- one answer for one address, and what we call it ----
+
+
+def test_one_address_has_one_answer_in_every_meeting(db):
+    """One meeting names the store, the next only the address: it is a business in both. A word for a home still wins."""
+    add_place(db, "2_birch_ave", "2 Birch Avenue", raw="Fern Liquor Store, 2 Birch Avenue")
+    add_place(db, "2_birch_ave", "2 Birch Avenue", analysis=78, event=2)
+    add_place(db, "4_birch_ave", "4 Birch Avenue", raw="Fern Liquor Store, 4 Birch Avenue")
+    add_place(db, "4_birch_ave", "4 Birch Avenue", raw="the residence at 4 Birch Avenue", analysis=78, event=2)
+    # a count is no address: "P001" is another place in each meeting
+    add_place(db, "P001", "6 Birch Avenue", raw="Fern Liquor Store, 6 Birch Avenue")
+    add_place(db, "P001", "8 Birch Avenue", analysis=78, event=2)
+    assert verdict(db, "2_birch_ave") == [(False,)] * 2
+    assert verdict(db, "4_birch_ave") == [(True,)] * 2
+    assert sorted(verdict(db, "P001")) == [(False,), (True,)]
+
+
+def test_a_place_that_may_be_no_address_is_left_out(db):
+    """"12 Fernwood" as a facility could be a name or a house: nobody has checked, so it isn't served."""
+    add_place(db, "case", None, kind="facility", raw="12 Fernwood")
+    assert verdict(db) == [(None,)]
+    build(db)
+    assert rows(db, "SELECT is_home FROM gold.event_place_home WHERE place_id = 'case'") == [(None,)]
+    assert rows(db, "SELECT 1 FROM public.event_place_geocoded WHERE place_id = 'case'") == []
+
+
+@pytest.mark.parametrize(
+    ("said", "called_home"),
+    [
+        ("Variance for a porch at 2 Birch Avenue", True),
+        ("Short-term rental at 2 Birch Avenue", True),
+        ("Setback at 2 Birch Avenue", False),
+        ("Residential zoning at 2 Birch Avenue", False),
+    ],
+)
+def test_it_is_called_a_home_only_when_the_record_says_so(db, said, called_home):
+    add_place(db, "2_birch_ave", "2 Birch Avenue")
+    add_decision(db, "case", said, "2_birch_ave", ["2_birch_ave"])
+    build(db)
+    assert rows(db, "SELECT is_home, is_called_home FROM gold.event_place_home WHERE place_id = '2_birch_ave'") == [(True, called_home)]
+    assert rows(db, "SELECT is_called_home FROM public.event_decision_home WHERE event_decision_id = 'case'") == [(called_home,)]
+
+
+# ---- the public views stay up while the tables under them are built again ----
+
+
+def test_a_rebuild_never_takes_a_public_view_away(db):
+    dbt = build(db)
+    count = "SELECT " + ", ".join(f"(SELECT count(*) FROM public.{t})" for t in TABLES)
+    before = rows(db, count)
+    # each build removes the old relation with everything that reads it, as dbt does
+    for model in ("event_place_geocoded", "event_place_home", "event_decision_home"):
+        dbt.build(model)
+        assert rows(db, count) == before, model

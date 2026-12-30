@@ -5,13 +5,13 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from core_lib.privacy.home_area import HOMES_SQL, Home, address_in_words, load_homes
+from core_lib.privacy.home_area import HOMES_SQL, Home, address_in_words, load_homes, without_names
 from core_lib.privacy.names import ADDRESS_MASK, default_redactor
 
 M = ADDRESS_MASK
 AREA = "Census tract 125.02"
-IN_AREA = Home(AREA)
-HOME = Home()
+IN_AREA = Home(AREA, called_home=True)
+HOME = Home(called_home=True)
 
 # text, with an area, a home without one, and an address our records don't call a home
 SENTENCES = [
@@ -177,14 +177,60 @@ def test_several_addresses_never_get_one_area(text: str, said: str) -> None:
 @pytest.mark.parametrize(
     ("text", "said"),
     [
-        (f"Pat E. of {M} spoke", "Pat E. (address not shown) spoke"),
-        (f"Pat E., {M}, spoke", "Pat E. (address not shown), spoke"),
-        (f"Pat E. asked for a variance at {M}.", "Pat E. asked for a variance at a home (address not shown)."),
-        (f"[name] asked for a deck at {M}.", "[name] asked for a deck at a home (address not shown)."),
+        (f"Fence at {M} approved", f"Fence at an address in {AREA} approved"),
+        (f"The property at {M} was rezoned.", f"The property in {AREA} was rezoned."),
+        (f"{M} rezoning request denied", f"Rezoning request at an address in {AREA} denied"),
     ],
 )
-def test_the_area_never_stands_beside_a_private_persons_name(text: str, said: str) -> None:
+def test_it_is_called_a_home_only_when_the_record_calls_it_one(text: str, said: str) -> None:
+    assert address_in_words(text, Home(AREA)) == said
+    assert "a home" not in address_in_words(text, Home())
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (f"Pat E. asked for a variance at {M}.", f"A person asked for a variance at a home in {AREA}."),
+        (f"[name] asked for a deck at {M}.", f"A person asked for a deck at a home in {AREA}."),
+        (f"The board denied Pat E.'s fence at {M}.", f"The board denied a person's fence at a home in {AREA}."),
+        (f"Pat E. special exception at {M} denied", f"A person's special exception at a home in {AREA} denied"),
+        (f"Pat E. Variance at {M} Denied", f"A person's Variance at a home in {AREA} Denied"),
+        (f"Pat E. of {M} spoke", f"A person from a home in {AREA} spoke"),
+        (f"Pat E., {M}, spoke", f"A person from a home in {AREA}, spoke"),
+        (f"Pat and Sam E. asked for a deck at {M}.", f"Two people asked for a deck at a home in {AREA}."),
+        (f"Mr. E. asked for a deck at {M}.", f"A person asked for a deck at a home in {AREA}."),
+        (f"The applicant, Pat E., asked for a deck at {M}.", f"The applicant asked for a deck at a home in {AREA}."),
+        (f"Property owner Pat E. asked for a deck at {M}.", f"The property owner asked for a deck at a home in {AREA}."),
+        (f"Deck at {M} opposed by Pat E. The board agreed.", f"Deck at a home in {AREA} opposed by a person. The board agreed."),
+        (
+            f"Pat E. asked for a fence at {M}; Lee F. opposed it. Pat E. replied.",
+            f"A person asked for a fence at a home in {AREA}; another person opposed it. The person replied.",
+        ),
+    ],
+)
+def test_the_name_goes_where_the_area_is_shown(text: str, said: str) -> None:
     assert address_in_words(text, IN_AREA) == said
+
+
+def test_the_area_goes_when_the_name_cant_be_taken_out() -> None:
+    said = address_in_words(f"Pat E. Exampleson asked for a deck at {M}.", IN_AREA)
+    assert said == "Pat E. Exampleson asked for a deck at a home (address not shown)."
+
+
+def test_a_name_stays_when_no_area_is_shown() -> None:
+    said = "Pat E. asked for a deck at a home (address not shown)."
+    assert address_in_words(f"Pat E. asked for a deck at {M}.", HOME) == said
+
+
+@pytest.mark.parametrize("text", ["Rezoning of Lot B. was approved", "Phase A. of the plan", "The council approved the budget."])
+def test_a_letter_after_a_thing_is_no_name(text: str) -> None:
+    assert without_names(text) == text
+
+
+def test_the_decisions_other_texts_lose_the_name_too() -> None:
+    assert without_names("Pat E. petitioned. Lee F. opposed. Pat E. left.") == (
+        "A person petitioned. Another person opposed. The person left."
+    )
 
 
 def test_highlighting_stays_around_the_same_words() -> None:
@@ -235,9 +281,12 @@ def test_homes_are_read_in_one_query() -> None:
     class Conn:
         async def fetch(self, sql: str, ids: list[str]) -> list[dict[str, str | None]]:
             asked.append((sql, ids))
-            return [{"event_decision_id": "a", "area_name": AREA}, {"event_decision_id": "b", "area_name": None}]
+            return [
+                {"event_decision_id": "a", "area_name": AREA, "is_called_home": True},
+                {"event_decision_id": "b", "area_name": None, "is_called_home": None},
+            ]
 
-    assert asyncio.run(load_homes(Conn(), ["b", "a", "a", "c"])) == {"a": Home(AREA), "b": Home(None)}
+    assert asyncio.run(load_homes(Conn(), ["b", "a", "a", "c"])) == {"a": Home(AREA, True), "b": Home(None, False)}
     assert asked == [(HOMES_SQL, ["a", "b", "c"])]
     assert asyncio.run(load_homes(Conn(), [])) == {}
     assert len(asked) == 1

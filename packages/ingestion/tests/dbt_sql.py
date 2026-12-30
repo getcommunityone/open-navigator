@@ -105,28 +105,28 @@ class DbtSql:
         )  # fmt: skip
 
     def build(self, name: str) -> None:
-        """The model's pre-hooks, then the model: a view is replaced, a table is swapped for the new one, as dbt does."""
+        """The model as dbt builds it: pre-hooks, the swap for the new one, post-hooks, and then the old one is dropped with
+        everything that still reads it."""
         config: dict[str, Any] = {}
         sql = self.render(self.models[name].read_text(), config)
         for hook in config.get("pre_hook", []):
             self.cur.execute(self.render(hook))
         relation = self.ref(name)
-        if config["materialized"] == "view":
-            self.cur.execute(f"create or replace view {relation} as {sql}")
-            return
+        kind = config["materialized"]
         schema, table = relation.split(".")
-        self.cur.execute(f"create table {schema}.{table}__new as {sql}")
-        if self.exists(
-            relation
-        ):  # kept under another name, so the public views need no rebuild until they are published
-            self.cur.execute(
-                f"alter table {relation} rename to {table}__old_{uuid.uuid4().hex[:8]}"
-            )
-        self.cur.execute(f"alter table {schema}.{table}__new rename to {table}")
+        old = f"{table}__old_{uuid.uuid4().hex[:8]}"
+        self.cur.execute(f"create {kind} {schema}.{table}__new as {sql}")
+        if had_one := self.exists(relation):
+            self.cur.execute(f"alter {kind} {relation} rename to {old}")
+        self.cur.execute(f"alter {kind} {schema}.{table}__new rename to {table}")
         for index in config.get("indexes", []):
             self.cur.execute(
                 f"create index on {relation} ({', '.join(index['columns'])})"
             )
+        if hook := self.render(config.get("post_hook", "")):
+            self.cur.execute(hook)
+        if had_one:
+            self.cur.execute(f"drop {kind} {schema}.{old} cascade")
 
     def publish(self, **variables: Any) -> None:
         self.variables = variables

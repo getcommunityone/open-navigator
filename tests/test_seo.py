@@ -1001,7 +1001,7 @@ class _Conn:
 
     async def fetch(self, sql, *_a):
         if "event_decision_home" in sql:
-            return [{"event_decision_id": i, "area_name": _AREA} for i in _a[0] if i == "d-1"]
+            return [{"event_decision_id": i, "area_name": _AREA, "is_called_home": True} for i in _a[0] if i == "d-1"]
         title = "Hearing on the home of Dana Quillfeather at 4127 Elmwood Drive"
         return [{"meeting_title": title, "meeting_date": "2026-10-13", "event_meeting_id": 4242}]
 
@@ -1041,7 +1041,8 @@ def test_a_page_never_gives_search_engines_a_private_name_or_a_home_address(monk
     whole = json.dumps([m.title, m.description, m.body_html_extra, [c.name for c in m.breadcrumbs], m.jsonld])
     assert "Quillfeather" not in whole and "Elmwood" not in whole and "4127" not in whole
     assert "(address removed)" not in whole  # said in words instead (#5560)
-    assert ("not shown" in whole) == (kind != "bodies")  # a committee's page lists that meeting by its date
+    # the decision's area is known; a meeting's summary and a bill have none, and a committee's page lists the meeting by its date
+    assert ("not shown" in whole) == (kind in ("meetings", "bills"))
     assert (f"a home in {_AREA}" in whole) == (kind in ("meetings", "decisions"))
 
 
@@ -1051,6 +1052,8 @@ def test_an_official_keeps_the_name_and_the_page_says_the_rest(monkeypatch):
     assert f"Patio permit at a home in {_AREA} deferred two weeks" in m.body_html_extra
     d = _page(monkeypatch, "decisions", "d-1", dict(_ROWS["decisions"]))
     assert d.title.startswith(f"Patio permit at a home in {_AREA} deferred two weeks — Exampleton, AL")
+    # the area and the resident's name never stand on one page
+    assert "Dana" not in json.dumps([d.title, d.description, d.body_html_extra])
 
 
 def test_a_school_boards_page_names_no_private_person(monkeypatch):
@@ -1072,7 +1075,7 @@ def test_a_number_that_is_a_street_address_is_left_out(monkeypatch):
 def test_the_outcome_is_filtered_too(monkeypatch):
     row = {**_ROWS["decisions"], "outcome": "Contract talks with Dana Quillfeather opened"}
     m = _page(monkeypatch, "decisions", "d-1", row)
-    assert "Contract talks with Dana Q. opened" in m.body_html_extra
+    assert "Contract talks with a person opened" in m.body_html_extra  # this page gives the area of a home
 
 
 def test_an_address_one_decision_hides_goes_from_the_whole_meeting_page(monkeypatch):

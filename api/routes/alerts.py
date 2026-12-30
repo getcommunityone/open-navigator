@@ -65,7 +65,7 @@ def create_proximity_alert_and_scan(
             WITH scored_places AS (
                 SELECT
                     event_place_id AS id,
-                    CASE WHEN g.location_is_approximate THEN concat_ws(' in ', 'A home', g.area_name)
+                    CASE WHEN g.location_is_approximate THEN concat_ws(' in ', 'An address', g.area_name)
                          ELSE COALESCE(normalized_address, raw_text, place_id) END AS name,
                     g.location_is_approximate AS location_is_approximate,
                     latitude,
