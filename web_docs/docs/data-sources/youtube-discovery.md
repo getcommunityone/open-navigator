@@ -515,7 +515,7 @@ async with YouTubeChannelDiscovery(youtube_api_key=api_key) as discovery:
  ```
 
 **Quota:**
-- Free tier: 10,000 units/day
+- Free tier: 10,000 units/day (our approved project has 60,000 until 2027-06-30, see [what was granted](./youtube-api-audit.md#granted-2026-12-30))
 - Each channel lookup: ~3 units
 - Can check ~3,000 channels/day
 

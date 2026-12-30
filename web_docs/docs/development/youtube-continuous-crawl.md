@@ -130,6 +130,8 @@ captions spends **zero** extra YouTube Data API quota. Without the daily new-vid
 - **Cost:** one unit per channel, plus one for each channel with new videos: at most about 8,600 units for 4,295
   channels (2026-12-23). On that date the four configured keys were two distinct ones, so the allowance is 20,000 units
   a day, not the 40,000 in the baseline. Four full passes a day with the default history budget would pass it.
+  On 2026-12-30 YouTube raised our approved project to 60,000 units and 2,100 searches a day, for 6 months
+  ([what was granted](../data-sources/youtube-api-audit.md#granted-2026-12-30)).
 - **Lock:** it waits 30 minutes for the shared YouTube lock, then gives up with exit code 75 until the next day.
 
 ```bash
