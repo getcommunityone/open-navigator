@@ -10,25 +10,33 @@ The last full backup that finished was from 2026-12-02. The next one ran as an u
 ``warehouse-backup.timer`` runs it every night in the quiet hours, 10:00 p.m. to 1:50 a.m. Central, before the nightly
 jobs begin at 2:05.
 
-- **What it copies:** the source data (``--schemas``, default ``bronze``, ``seeds``, ``public`` and ``recovery_*``), which
-  can't be made again, and the structure, indexes and keys of the whole database. ``gold``, ``intermediate`` and
-  ``staging`` are built from it by dbt; add them with ``--schemas`` for a copy of everything.
+- **What it copies:** every table except the ones dbt makes again from the others. That is all of ``bronze``, ``seeds``,
+  ``public``, ``snapshots`` and any new schema, and the tables in ``gold``, ``intermediate`` and ``staging`` that no dbt model
+  rebuilds whole: the ones a loader writes, and the ones a model only adds to, which hold history. The model files say
+  which (``rebuilt_by_dbt``), so a table nobody thought of is copied. Scratch schemas are left out. ``--everything`` adds
+  the rebuilt tables too. The structure, indexes and keys are always those of the whole database.
 - **Pieces and parts.** Small tables travel in bundles, a big table is a piece of its own. Each piece is one ``pg_dump``
   archive cut into parts (``--part-mb``), so a night that runs out of time loses at most one part. The next night uploads
   the parts that are missing.
 - **Order.** Structure, then bundles, then the big tables that changed most: if a round stops early, what it has is
-  what we would miss most.
-- **Checked twice.** The archive is read back with ``pg_restore`` and its rows counted before a byte is uploaded. After
+  what we would miss most. A round lasts several nights, so each night adds the tables made since, and the structure is
+  copied once more at the end, with the indexes and keys.
+- **Checked twice.** The archive is read back with ``pg_restore`` before a byte is uploaded: its rows are counted, and every
+  table of the piece has to be in it. After
   each upload the size and SHA-256 that Google's server gives must match ours; only then is the local part removed.
 - **It never deletes anything on Drive**, and never writes over a file there that differs. A round goes in its own folder,
   ``source_data_<YYYYMMDD>``. Old rounds stay until a person removes them.
 - **A new round** starts when the last finished one is ``--every-days`` old (default 7).
 - **It only reads the database.** Each dump holds the dbt build lock (``hosting.dbt_guard``), so no rebuild swaps a table
   while it is copied. Uploads don't hold it. At ``--until`` a running dump is dropped and starts again the next night.
-- **The folder must be private.** Before a round and before each piece it asks Drive who can open the folder. Anyone but
-  the owner, or an owner outside ``--owner-domain``, stops the run.
+- **Only in the quiet hours.** It does nothing when ``--until`` is more than ``--max-hours`` away, so a late start can't run
+  into the nightly jobs. For a run in the day, give the time it must end: ``--until 14:00``.
+- **The folder must be private.** Before a round and before each piece it asks Drive who can open the folder and the one
+  above it. Anyone but the owner, or an owner outside ``--owner-domain``, stops the run.
 
-``--alert`` sends one job alert when a run fails, when a round finishes, and when a round is still unfinished after
+``--check <folder>`` proves a downloaded round is whole, and with ``--restored <database>`` that every row came back.
+
+``--alert`` sends one job alert when a run fails or is stopped, when a round finishes, and when a round is still unfinished after
 ``STALE_NIGHTS`` nights. An alert has the job's name and counts, never an error text.
 
 Restore steps: ``web_docs/docs/deployment/backups.md``.
@@ -38,12 +46,15 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import functools
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -61,12 +72,22 @@ from hosting.dbt_guard import acquire, lock_path
 
 DEFAULT_DEST = "gdrive-work:open-navigator-backups/db"
 DEFAULT_HOME = Path.home() / "projects" / "open-navigator-private-backup"
-DEFAULT_SCHEMAS = ("bronze", "seeds", "public", "recovery_*")
+#: Never copied: scratch work and dbt's own test results.
+SKIPPED_SCHEMAS = ("scratch*", "perf_scratch", "overnight_preview", "dbt_test__audit")
+#: Only here can a table be left out because dbt makes it again.
+DBT_SCHEMAS = frozenset({"gold", "intermediate", "staging"})
+#: Models dbt only adds to, that it can still make again whole from ``bronze``. Every other such model holds history.
+REBUILT_INCREMENTAL = frozenset({"event_documents", "events_text_search", "int_grants__line", "grant"})
+FIRST = ("00_structure", "01_sequences")
+#: Copied when every other piece is: the structure as it is at the end of the round, and the indexes and keys.
+LAST = {"98_structure_at_the_end": ["--section=pre-data"], "99_indexes_and_keys": ["--section=post-data"]}
 CENTRAL = ZoneInfo("America/Chicago")
 ROUND_RE = re.compile(r"^source_data_(\d{8})$")
 #: A table this big is a piece of its own; smaller ones share a bundle of about this size.
 BIG_BYTES = 1024**3
 STALE_NIGHTS = 5
+#: Reading who can open a Drive folder needs this version. Ubuntu's own rclone is older, and a systemd job finds it first.
+RCLONE_NEEDED = (1, 66)
 #: Google's folder check, and one part's upload. A hung command ends instead of holding the night.
 RCLONE_TIMEOUT_S = 5 * 60
 UPLOAD_TIMEOUT_S = 60 * 60
@@ -93,63 +114,112 @@ class Table:
 # -- the plan ----------------------------------------------------------------------------------------------------------
 
 
-def make_plan(tables: Sequence[Table], sequences: Sequence[tuple[str, str]] = ()) -> list[dict]:
-    """The round's pieces in copying order: structure, bundles of small tables, big tables by how much they changed, keys."""
-    plan: list[dict] = [{"name": "00_structure", "args": ["--section=pre-data"], "raw": 0}]
-    if sequences:
-        plan.append(
-            {"name": "01_sequences", "args": ["-a", *(x for s, n in sequences for x in ("-t", f'"{s}"."{n}"'))], "raw": 0}
-        )
-    small = sorted((t for t in tables if t.bytes < BIG_BYTES), key=lambda t: (t.schema, t.name))
+def blank(name: str, args: list[str], tables: Sequence[str] = (), raw: int = 0) -> dict:
+    """A piece not copied yet. Every key is there from the start: an upload thread may write the record at any time."""
+    return {
+        "name": name, "args": args, "tables": list(tables), "raw": raw,
+        "status": "pending", "parts": [], "rows": {}, "bytes": 0, "sha256": "", "at": "", "failed": 0, "gone": [],
+    }  # fmt: skip
+
+
+def data_pieces(tables: Sequence[Table], taken: Sequence[str] = ()) -> list[dict]:
+    """Bundles of small tables, then big tables by how much they changed. ``taken`` are piece names already used."""
+    names = set(taken)
+    plan: list[dict] = []
     bundle: list[Table] = []
-    count: dict[str, int] = {}
+
+    def add(name: str, held: Sequence[Table]) -> None:
+        names.add(name)
+        args = ["-a", *(x for t in held for x in ("-t", t.pattern))]
+        plan.append(blank(name, args, [t.pattern for t in held], sum(t.bytes for t in held)))
+
+    def free(stem: str, number: int = 1) -> str:
+        while f"{stem}_{number:02d}" in names:
+            number += 1
+        return f"{stem}_{number:02d}"
 
     def close() -> None:
         if bundle:
-            schema = bundle[0].schema
-            count[schema] = count.get(schema, 0) + 1
-            plan.append(
-                {
-                    "name": f"{schema}__bundle_{count[schema]:02d}",
-                    "args": ["-a", *(x for t in bundle for x in ("-t", t.pattern))],
-                    "tables": [t.pattern for t in bundle],
-                    "raw": sum(t.bytes for t in bundle),
-                }
-            )
+            add(free(f"{bundle[0].schema}__bundle"), bundle)
             bundle.clear()
 
-    for t in small:
+    for t in sorted((t for t in tables if t.bytes < BIG_BYTES), key=lambda t: (t.schema, t.name)):
         if bundle and (bundle[0].schema != t.schema or sum(b.bytes for b in bundle) + t.bytes > BIG_BYTES):
             close()
         bundle.append(t)
     close()
     for t in sorted((t for t in tables if t.bytes >= BIG_BYTES), key=lambda t: (-t.changes, -t.bytes, t.name)):
-        plan.append({"name": f"{t.schema}__{t.name}", "args": ["-a", "-t", t.pattern], "tables": [t.pattern], "raw": t.bytes})
-    plan.append({"name": "99_indexes_and_keys", "args": ["--section=post-data"], "raw": 0})
+        name = f"{t.schema}__{t.name}"
+        add(name if name not in names else free(name, 2), [t])
     return plan
 
 
-def read_tables(url: str, schemas: Sequence[str]) -> tuple[list[Table], list[tuple[str, str]]]:
-    """Every table that holds rows in ``schemas`` (``*`` matches any ending), and the sequences. Read-only."""
+def make_plan(tables: Sequence[Table], sequences: Sequence[tuple[str, str]] = ()) -> list[dict]:
+    """The round's pieces in copying order: structure, the data, and the structure once more with the indexes and keys."""
+    plan = [blank(FIRST[0], ["--section=pre-data"])]
+    if sequences:
+        plan.append(blank(FIRST[1], ["-a", *(x for s, n in sequences for x in ("-t", f'"{s}"."{n}"'))]))
+    return [*plan, *data_pieces(tables), *(blank(name, args) for name, args in LAST.items())]
+
+
+def add_missing(rnd: Round, tables: Sequence[Table]) -> int:
+    """Give the round a piece for every table it doesn't hold yet. Loaders and dbt make tables while a round goes on."""
+    held = {t for p in rnd.pieces() for t in p["tables"]}
+    names = [p["name"] for p in rnd.pieces()]
+    new = data_pieces([t for t in tables if t.pattern not in held], names)
+    last = [p for p in rnd.pieces() if p["name"] in LAST]
+    last += [blank(name, args) for name, args in LAST.items() if name not in names]
+    rnd.state["pieces"] = [*(p for p in rnd.pieces() if p["name"] not in LAST), *new, *last]
+    return sum(len(p["tables"]) for p in new)
+
+
+def models_folder() -> Path:
+    """``dbt_project/models`` of the checkout this runs in."""
+    for start in (Path.cwd(), Path(__file__).resolve()):
+        for root in (start, *start.parents):
+            if (root / "dbt_project" / "models").is_dir():
+                return root / "dbt_project" / "models"
+    raise SystemExit("dbt_project/models was not found, so we can't tell which tables dbt makes again. Nothing was copied.")
+
+
+def rebuilt_by_dbt(models: Path) -> set[str]:
+    """The tables dbt makes again whole. A model it only adds to, or one that is switched off, is not here."""
+    names = set()
+    for path in models.rglob("*.sql"):
+        text = path.read_text()
+        if re.search(r"\benabled\s*=\s*false", text, re.IGNORECASE):
+            continue
+        alias = re.search(r"\balias\s*=\s*['\"](\w+)['\"]", text)
+        name = alias[1] if alias else path.stem
+        if re.search(r"\bmaterialized\s*=\s*['\"]incremental", text) and name not in REBUILT_INCREMENTAL:
+            continue
+        names.add(name)
+    if not names:
+        raise SystemExit(f"No dbt model was found in {models}. Nothing was copied.")
+    return names
+
+
+def worth_copying(table: Table, rebuilt: set[str], everything: bool) -> bool:
+    return everything or table.schema not in DBT_SCHEMAS or table.name not in rebuilt
+
+
+def read_tables(url: str, rebuilt: set[str], everything: bool = False) -> tuple[list[Table], list[tuple[str, str]]]:
+    """Every table the round should hold, and the sequences. Read-only. An extension's own tables come with the extension."""
     import psycopg2
 
-    likes = [s.replace("_", r"\_").replace("*", "%") for s in schemas]
+    skipped = [s.replace("_", r"\_").replace("*", "%") for s in (*SKIPPED_SCHEMAS, "pg_*", "information_schema")]
+    ours = """FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+              WHERE c.relkind = %s AND c.relpersistence <> 't' AND NOT n.nspname LIKE ANY (%s)
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')"""
     with psycopg2.connect(url, options="-c default_transaction_read_only=on -c statement_timeout=60000") as cn:
         cur = cn.cursor()
         cur.execute(
-            """SELECT n.nspname, c.relname, pg_table_size(c.oid),
-                      coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)
-               FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-               LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
-               WHERE c.relkind = 'r' AND c.relpersistence <> 't' AND n.nspname LIKE ANY (%s)""",
-            (likes,),
+            f"SELECT n.nspname, c.relname, pg_table_size(c.oid), coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0) {ours}",
+            ("r", skipped),
         )
-        tables = [Table(*row) for row in cur.fetchall()]
-        cur.execute(
-            """SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-               WHERE c.relkind = 'S' AND n.nspname LIKE ANY (%s) ORDER BY 1, 2""",
-            (likes,),
-        )
+        tables = [t for t in (Table(*row) for row in cur.fetchall()) if worth_copying(t, rebuilt, everything)]
+        cur.execute(f"SELECT n.nspname, c.relname {ours} ORDER BY 1, 2", ("S", skipped))
         return tables, [(a, b) for a, b in cur.fetchall()]
 
 
@@ -198,7 +268,15 @@ class Round:
         total = self.pieces()
         gb = sum(p.get("bytes", 0) for p in done) / 1e9
         rows = sum(sum(p.get("rows", {}).values()) for p in done)
-        return f"{len(done)} of {len(total)} pieces, {rows:,} rows, {gb:.1f} GB"
+        gone = sum(len(p.get("gone", [])) for p in total)
+        return f"{len(done)} of {len(total)} pieces, {rows:,} rows, {gb:.1f} GB" + (f", {gone} tables no longer there" if gone else "")
+
+    def nights(self, now: datetime) -> int:
+        return (now - datetime.fromisoformat(self.state["started_at"])).days if self.state else 0
+
+    def left_over(self, piece: dict) -> int:
+        """Bytes of this piece still here from a try that broke off. The next try writes over them."""
+        return sum(p.stat().st_size for p in self.folder.glob(f"{piece['name']}.dump.*"))
 
 
 def rounds(home: Path) -> list[Round]:
@@ -223,10 +301,29 @@ def pick_round(home: Path, now: datetime, every_days: int) -> Round | None:
 # -- Drive -------------------------------------------------------------------------------------------------------------
 
 
+def rclone_version(binary: str) -> tuple[int, ...]:
+    try:
+        said = subprocess.run([binary, "version"], capture_output=True, text=True, check=False, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return (0,)
+    found = re.search(r"rclone v(\d+)\.(\d+)", said)
+    return (int(found[1]), int(found[2])) if found else (0,)
+
+
+@functools.cache
+def rclone_bin() -> str:
+    """The newest rclone here. A systemd job doesn't have ``~/.local/bin`` on its path, where the newer one is."""
+    known = {str(Path.home() / ".local" / "bin" / "rclone"), shutil.which("rclone") or "", "/usr/bin/rclone"}
+    best = max((b for b in known if b), key=rclone_version)
+    if rclone_version(best) < RCLONE_NEEDED:
+        raise SystemExit(f"STOP: rclone {RCLONE_NEEDED[0]}.{RCLONE_NEEDED[1]} or newer is needed. Nothing was copied.")
+    return best
+
+
 def rclone(args: Sequence[str], timeout: float = RCLONE_TIMEOUT_S) -> tuple[int, str]:
     """(exit code, stdout). rclone's own message is not kept: it can hold a file name or an address."""
     try:
-        done = subprocess.run(["rclone", *args], capture_output=True, text=True, check=False, timeout=timeout)
+        done = subprocess.run([rclone_bin(), *args], capture_output=True, text=True, check=False, timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, ""
     return done.returncode, done.stdout
@@ -236,22 +333,24 @@ Rclone = Callable[..., tuple[int, str]]
 
 
 def check_private(dest: str, owner_domain: str, run: Rclone = rclone) -> None:
-    """Stop unless the top backup folder is owned by ``owner_domain`` and only its owner can open it."""
+    """Stop unless every folder on the way to the rounds is owned by ``owner_domain`` and only its owner can open it."""
     remote, _, path = dest.partition(":")
-    top = path.strip("/").split("/")[0]
-    code, out = run(
-        ["lsjson", f"{remote}:", "--dirs-only", "-M", "--drive-metadata-owner", "read", "--drive-metadata-permissions", "read"]
-    )
-    if code != 0:
-        raise ConnectionError("Google Drive could not be read")
-    folder = next((d for d in json.loads(out or "[]") if d.get("Name") == top), None)
-    if folder is None:
-        raise SystemExit(f"STOP: there is no folder {top} on {remote}. Is it signed in to another account?")
-    meta = folder.get("Metadata") or {}
-    people = json.loads(meta.get("permissions") or "[]")
-    who = {(p.get("type"), p.get("role")) for p in people}
-    if not (meta.get("owner") or "").endswith(f"@{owner_domain}") or who != {("user", "owner")} or len(people) != 1:
-        raise SystemExit(f"STOP: {top} is not private to its owner at {owner_domain}. Nothing was copied.")
+    above = f"{remote}:"
+    for name in path.strip("/").split("/"):
+        code, out = run(
+            ["lsjson", above, "--dirs-only", "-M", "--drive-metadata-owner", "read", "--drive-metadata-permissions", "read"]
+        )
+        if code != 0:
+            raise ConnectionError("Google Drive could not be read")
+        folder = next((d for d in json.loads(out or "[]") if d.get("Name") == name), None)
+        if folder is None:
+            raise SystemExit(f"STOP: there is no folder {name} in {above}. Is it signed in to another account?")
+        meta = folder.get("Metadata") or {}
+        people = json.loads(meta.get("permissions") or "[]")
+        who = {(p.get("type"), p.get("role")) for p in people}
+        if not (meta.get("owner") or "").endswith(f"@{owner_domain}") or who != {("user", "owner")} or len(people) != 1:
+            raise SystemExit(f"STOP: {name} is not private to its owner at {owner_domain}. Nothing was copied.")
+        above = f"{above}{name}/"
 
 
 def ask_until_private(dest: str, owner_domain: str, run: Rclone = rclone, sleep: Callable[[float], None] = time.sleep) -> None:
@@ -363,6 +462,11 @@ def count_rows(lines: Iterator[bytes]) -> dict[str, int]:
     return rows
 
 
+def plain(table: str) -> str:
+    """``"bronze"."a"`` and ``bronze.a`` are one table."""
+    return table.replace('"', "")
+
+
 def read_back(pg_restore: str, files: Sequence[Path]) -> dict[str, int]:
     """Read a whole archive from its parts, as a restore would, and count its rows. Raises when it can't be read."""
     cat = subprocess.Popen(["cat", *map(str, files)], stdout=subprocess.PIPE)
@@ -439,7 +543,7 @@ def run_night(
                     return True
             except ConnectionError:
                 pass  # the line dropped: wait and ask again
-        return False
+        raise RuntimeError("an upload failed four times")
 
     def settle(piece: dict) -> None:
         if all(p["uploaded"] for p in piece["parts"]):
@@ -465,43 +569,50 @@ def run_night(
             for piece in rnd.pieces("dumped"):
                 queue(piece)
                 settle(piece)
-            for piece in sorted(rnd.pieces("pending"), key=lambda p: p["failed"]):
+            for piece in sorted(rnd.pieces("pending"), key=lambda p: (p["name"] in LAST, p["failed"])):
                 collect(block=False)
+                if piece["name"] in LAST and any(p["name"] not in LAST for p in rnd.pieces("pending")):
+                    continue  # the round isn't at its end yet
                 # Our transcripts come out at half their size in the database, everything else at less.
-                while not enough_room(rnd.folder, piece["raw"] // 2, min_free):
+                while not enough_room(rnd.folder, piece["raw"] // 2 - rnd.left_over(piece), min_free):
                     if not waiting:
                         raise RuntimeError("too little free disk space for the next piece")
                     collect(block=True)
                 if time.time() >= deadline:
                     raise OutOfTime
-                if piece["tables"]:
-                    here = exists(url, piece["tables"])
-                    if gone := [x for x in piece["tables"] if x not in here]:
-                        logger.warning("{}: {} table(s) no longer exist: {}", piece["name"], len(gone), ", ".join(gone))
-                        piece["tables"] = [x for x in piece["tables"] if x in here]
-                        piece["args"] = ["-a", *(x for t in piece["tables"] for x in ("-t", t))]
-                    if not piece["tables"]:
-                        settle(piece)
-                        continue
                 private()
                 held = acquire(lock_path(), [JOB, piece["name"]], max(0.0, deadline - time.time()))
                 if held is None:
                     raise OutOfTime
                 try:
                     began = time.time()
+                    if piece["tables"]:  # asked with the lock held, so no rebuild can take one away before its dump
+                        here = exists(url, piece["tables"])
+                        if gone := [x for x in piece["tables"] if x not in here]:
+                            logger.warning("{}: {} table(s) no longer exist: {}", piece["name"], len(gone), ", ".join(gone))
+                            piece["gone"] = [*piece.get("gone", []), *gone]
+                            piece["tables"] = [x for x in piece["tables"] if x in here]
+                            piece["args"] = ["-a", *(x for t in piece["tables"] for x in ("-t", t))]
+                        if not piece["tables"]:
+                            settle(piece)
+                            continue
                     command = [
                         "nice", "-n", "10", pg_dump, "-Fc", "--compress=zstd:level=6", "--no-owner", "--no-privileges",
-                        "--lock-wait-timeout=300s", *piece["args"], clean_url,
+                        "--lock-wait-timeout=300s", *(["--strict-names"] if piece["tables"] else []), *piece["args"], clean_url,
                     ]  # fmt: skip
                     parts, sha = dump_parts(command, env, rnd.folder, piece["name"], part_bytes, deadline)
                     os.close(held)
                     held = None
                     rows = read_back(pg_restore, [rnd.folder / p["name"] for p in parts])
-                except RuntimeError as exc:
+                    if lost := {plain(x) for x in piece["tables"]} - {plain(x) for x in rows}:
+                        raise RuntimeError(f"{len(lost)} table(s) are not in its archive")
+                except OutOfTime:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - a full disk or a lost connection is this piece's failure, not the night's
                     piece["failed"] += 1
                     failed.append(piece["name"])
                     rnd.save()
-                    logger.error("{}; going on with the next piece", exc)
+                    logger.error("{} failed: {}", piece["name"], exc if isinstance(exc, RuntimeError) else type(exc).__name__)
                     continue
                 finally:
                     if held is not None:
@@ -537,10 +648,69 @@ def finish(rnd: Round, dest: str, run: Rclone = rclone) -> None:
     copy = rnd.folder / "state-final.json"
     copy.write_text(json.dumps(rnd.state, indent=1))
     for local, name in ((rnd.folder / "README.txt", "README.txt"), (copy, "state.json")):
-        code, _ = run(["copyto", str(local), f"{dest}/{rnd.name}/{name}"])
-        if code != 0:
+        remote = f"{dest}/{rnd.name}/{name}"
+        code, _ = run(["copyto", str(local), remote])
+        there = on_server(remote, run) if code == 0 else None
+        if not there or there["sha256"] != hashlib.sha256(local.read_bytes()).hexdigest():
+            rnd.state.pop("finished_at")  # so the next night tries again
             raise RuntimeError("the round's record could not be copied to Drive")
     rnd.save()
+
+
+# -- proof that a copy is whole ----------------------------------------------------------------------------------------
+
+
+def check_copy(folder: Path) -> list[str]:
+    """What is wrong with a round downloaded to ``folder``: unfinished, a part missing, or one that differs. Empty when whole."""
+    record = folder / "state.json"
+    if not record.exists():
+        return ["state.json is missing: this round was never finished, or the download wasn't"]
+    state = json.loads(record.read_text())
+    wrong = [] if state.get("finished_at") else ["the round was not finished"]
+    for piece in state["pieces"]:
+        if piece["status"] != "done":
+            wrong.append(f"{piece['name']} was not copied")
+        for part in piece["parts"]:
+            path = folder / part["name"]
+            if not path.exists():
+                wrong.append(f"{part['name']} is missing")
+                continue
+            with path.open("rb") as fh:
+                if hashlib.file_digest(fh, "sha256").hexdigest() != part["sha256"]:
+                    wrong.append(f"{part['name']} differs from what was copied")
+    return wrong
+
+
+def check_restored(folder: Path, url: str) -> list[str]:
+    """Tables whose number of rows in the restored database is not the number that was copied."""
+    import psycopg2
+
+    state = json.loads((folder / "state.json").read_text())
+    wrong = []
+    with psycopg2.connect(url, options="-c default_transaction_read_only=on") as cn:
+        cur = cn.cursor()
+        for table, copied in ((t, n) for p in state["pieces"] for t, n in p["rows"].items()):
+            cur.execute("SELECT to_regclass(%s) IS NOT NULL", (table,))
+            if not cur.fetchone()[0]:
+                wrong.append(f"{table} is missing")
+                continue
+            cur.execute(f"SELECT count(*) FROM {table}")  # the name is pg_dump's own, quoted as it needs to be
+            restored = cur.fetchone()[0]
+            if restored != copied:
+                wrong.append(f"{table}: {restored:,} rows restored, {copied:,} copied")
+    return wrong
+
+
+def prove(folder: Path, restored: str | None) -> int:
+    wrong = check_copy(folder)
+    if not wrong and restored:
+        wrong = check_restored(folder, restored)
+    for line in wrong:
+        logger.error(line)
+    if wrong:
+        return 1
+    logger.success("Every part is there and unchanged{}.", ", and every table has the rows that were copied" if restored else "")
+    return 0
 
 
 def alert(title: str, text: str, urgent: bool) -> None:
@@ -558,8 +728,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--dest", default=DEFAULT_DEST, help="rclone folder that holds the rounds")
     ap.add_argument("--home", type=Path, default=DEFAULT_HOME, help="private folder on this machine for records and parts")
-    ap.add_argument("--schemas", default=",".join(DEFAULT_SCHEMAS), help="comma-separated; * matches any ending")
-    ap.add_argument("--until", default="01:50", help="Central time the night ends, HH:MM (default 01:50)")
+    ap.add_argument("--everything", action="store_true", help="copy the tables dbt makes again as well")
+    ap.add_argument("--until", default="01:50", help="Central time the run ends, HH:MM (default 01:50)")
+    ap.add_argument("--max-hours", type=float, default=4, help="do nothing when --until is further away than this")
     ap.add_argument("--every-days", type=int, default=7, help="days from a finished round to the next")
     ap.add_argument("--part-mb", type=int, default=128)
     ap.add_argument("--uploads", type=int, default=3, help="parts uploaded at once")
@@ -568,9 +739,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--alert", action="store_true", help="send a job alert on failure, on finish and when a round is late")
     ap.add_argument("--dry-run", action="store_true", help="show the plan; copy nothing")
     ap.add_argument("--status", action="store_true", help="show how far the round is")
+    ap.add_argument("--check", type=Path, metavar="FOLDER", help="prove a downloaded round is whole; copies nothing")
+    ap.add_argument("--restored", metavar="DATABASE", help="with --check: compare every table's rows in this database")
     args = ap.parse_args(argv)
     now = datetime.now(CENTRAL)
 
+    if args.check:
+        return prove(args.check, args.restored)
     if args.status:
         past = rounds(args.home)
         for rnd in past:
@@ -578,61 +753,18 @@ def main(argv: list[str] | None = None) -> int:
         if not past:
             logger.info("No round yet in {}", args.home)
         return 0
-
-    url = local_url(dict(os.environ))
     if args.dry_run:
-        tables, sequences = read_tables(url, args.schemas.split(","))
+        tables, sequences = read_tables(local_url(dict(os.environ)), rebuilt_by_dbt(models_folder()), args.everything)
         plan = make_plan(tables, sequences)
         for piece in plan:
             logger.info("{:<55} {:>8.2f} GB in the database", piece["name"], piece["raw"] / 1e9)
         logger.info("{} pieces, {} tables, {:.0f} GB in the database", len(plan), len(tables), sum(p["raw"] for p in plan) / 1e9)
         return 0
 
-    os.umask(0o077)
-    args.home.mkdir(parents=True, exist_ok=True, mode=0o700)
-    guard = (args.home / ".full_pieces.lock").open("w")
+    # A stop from systemd becomes an exception, so the alert goes out.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Stopped before the night was over."))
     try:
-        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        logger.warning("Another backup run is going. Nothing to do.")
-        return 0
-    try:
-        rnd = pick_round(args.home, now, args.every_days)
-        if rnd is None:
-            logger.info("The last round is less than {} days old. Nothing to do.", args.every_days)
-            return 0
-        if not rnd.state:
-            tables, sequences = read_tables(url, args.schemas.split(","))
-            if not tables:
-                raise SystemExit("No table found in the schemas asked for. Nothing was copied.")
-            rnd.folder.mkdir(mode=0o700, exist_ok=True)
-            # Every key is there from the start: an upload thread may be writing the record while a piece is updated.
-            blank = {"status": "pending", "parts": [], "rows": {}, "bytes": 0, "sha256": "", "at": "", "failed": 0}
-            pieces = [{"tables": [], **p, **blank} for p in make_plan(tables, sequences)]
-            rnd.state = {"started_at": now.isoformat(timespec="seconds"), "schemas": args.schemas, "pieces": pieces}
-            rnd.save()
-        logger.info("{}: {}", rnd.name, rnd.line())
-        whole = run_night(
-            rnd,
-            url,
-            args.dest.rstrip("/"),
-            deadline=end_of_window(args.until, now).timestamp(),
-            part_bytes=args.part_mb * 1024**2,
-            uploads=args.uploads,
-            min_free=args.min_free_gb * 1024**3,
-            private=lambda: ask_until_private(args.dest, args.owner_domain),
-        )
-        if whole:
-            finish(rnd, args.dest.rstrip("/"))
-            logger.success("Round finished: {}", rnd.line())
-            if args.alert:
-                alert("Warehouse backup finished", f"{rnd.line()}, checked on Google Drive. You need to: nothing.", False)
-            return 0
-        logger.info("Time is up. {}: {}. The next night carries on.", rnd.name, rnd.line())
-        nights = (now - datetime.fromisoformat(rnd.state["started_at"])).days
-        if args.alert and nights >= STALE_NIGHTS:
-            alert("Warehouse backup is late", f"Started {nights} days ago: {rnd.line()}. It carries on tonight.", True)
-        return 0
+        return one_night(args, now)
     except BaseException as exc:
         if args.alert:
             text = f"It stopped at {datetime.now(CENTRAL):%-I:%M %p}. It tries again tomorrow night. Look at: journalctl --user -u {JOB}.service"
@@ -641,6 +773,65 @@ def main(argv: list[str] | None = None) -> int:
             raise
         logger.error("The backup stopped: {}", exc if isinstance(exc, RuntimeError) else type(exc).__name__)
         return 1
+
+
+def one_night(args: argparse.Namespace, now: datetime) -> int:
+    url = local_url(dict(os.environ))
+    os.umask(0o077)
+    args.home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    guard = (args.home / ".full_pieces.lock").open("w")
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        logger.warning("Another backup run is going. Nothing to do.")
+        return 0
+    rnd = pick_round(args.home, now, args.every_days)
+    if rnd is None:
+        logger.info("The last round is less than {} days old. Nothing to do.", args.every_days)
+        return 0
+
+    def say_if_late() -> None:
+        if args.alert and rnd.nights(now) >= STALE_NIGHTS:
+            text = f"Started {rnd.nights(now)} days ago: {rnd.line()}. It carries on tomorrow night."
+            alert("Warehouse backup is late", text, True)
+
+    end = end_of_window(args.until, now)
+    if end - now > timedelta(hours=args.max_hours):
+        logger.info("Outside the quiet hours: {} is more than {:g} hours away. Nothing to do.", args.until, args.max_hours)
+        say_if_late()
+        return 0
+    everything = args.everything or rnd.state.get("everything", False)
+    tables, sequences = read_tables(url, rebuilt_by_dbt(models_folder()), everything)
+    if not tables:
+        raise RuntimeError("no table was found to copy")
+    if rnd.state:
+        if added := add_missing(rnd, tables):
+            logger.info("{} table(s) were not in the round yet and are now", added)
+    else:
+        rnd.folder.mkdir(mode=0o700, exist_ok=True)
+        rnd.state = {"started_at": now.isoformat(timespec="seconds"), "pieces": make_plan(tables, sequences)}
+    rnd.state["everything"] = everything
+    rnd.save()
+    logger.info("{}: {}", rnd.name, rnd.line())
+    whole = run_night(
+        rnd,
+        url,
+        args.dest.rstrip("/"),
+        deadline=end.timestamp(),
+        part_bytes=args.part_mb * 1024**2,
+        uploads=args.uploads,
+        min_free=args.min_free_gb * 1024**3,
+        private=lambda: ask_until_private(args.dest, args.owner_domain),
+    )
+    if whole:
+        finish(rnd, args.dest.rstrip("/"))
+        logger.success("Round finished: {}", rnd.line())
+        if args.alert:
+            alert("Warehouse backup finished", f"{rnd.line()}, checked on Google Drive. You need to: nothing.", False)
+        return 0
+    logger.info("Time is up. {}: {}. The next night carries on.", rnd.name, rnd.line())
+    say_if_late()
+    return 0
 
 
 if __name__ == "__main__":

@@ -41,7 +41,7 @@ class FakeDrive:
             self.files[args[2]] = data + b"x" if self.spoil else data
             return 0, ""
         if "--dirs-only" in args:
-            return 0, json.dumps([{"Name": "backups", "Metadata": self.meta}])
+            return 0, json.dumps([{"Name": n, "Metadata": self.meta} for n in ("open-navigator-backups", "db")])
         folder, name = args[3], args[5].lstrip("/")
         data = self.files.get(f"{folder}/{name}")
         if data is None:
@@ -68,7 +68,9 @@ def pg_bin(tmp_path):
         "if any('broken' in n for n in names): sys.exit(1)\n"
         "if any('slow' in n for n in names): time.sleep(30)\n"
         "assert os.environ['PGPASSWORD'] == 'secret' and 'secret' not in ' '.join(sys.argv)\n"
-        "for n in names: sys.stdout.write(f'COPY {n} (a) FROM stdin;\\n' + 'row\\n' * 1000 + '\\\\.\\n')\n"
+        "assert not names or '--strict-names' in sys.argv\n"
+        "for n in names:\n"
+        "  if 'lost' not in n: sys.stdout.write(f'COPY {n} (a) FROM stdin;\\n' + 'row\\n' * 1000 + '\\\\.\\n')\n"
     )
     (folder / "pg_restore").write_text("#!/bin/sh\nexec cat\n")
     for f in folder.iterdir():
@@ -79,12 +81,9 @@ def pg_bin(tmp_path):
 def a_round(tmp_path, *names: str) -> fp.Round:
     rnd = fp.Round(tmp_path / "source_data_20261230")
     rnd.folder.mkdir()
-    blank = {"status": "pending", "parts": [], "rows": {}, "bytes": 0, "sha256": "", "at": "", "failed": 0}
     rnd.state = {
         "started_at": NOW.isoformat(),
-        "pieces": [
-            {"name": n, "args": ["-a", "-t", f"bronze.{n}"], "tables": [f"bronze.{n}"], "raw": 0, **blank} for n in names
-        ],
+        "pieces": [fp.blank(n, ["-a", "-t", f"bronze.{n}"], [f"bronze.{n}"]) for n in names],
     }
     rnd.save()
     return rnd
@@ -94,7 +93,7 @@ def night(rnd, drive, pg_bin, seconds=20.0, **kw):
     return fp.run_night(
         rnd,
         URL,
-        "gdrive:backups/db",
+        "gdrive:open-navigator-backups/db",
         deadline=time.time() + seconds,
         part_bytes=kw.pop("part_bytes", 1500),
         uploads=2,
@@ -115,7 +114,8 @@ def test_the_plan_takes_every_table_once_and_the_most_changed_big_ones_first():
     ]
     plan = fp.make_plan(tables, [("bronze", "a_id_seq")])
     names = [p["name"] for p in plan]
-    assert names[:2] == ["00_structure", "01_sequences"] and names[-1] == "99_indexes_and_keys"
+    assert names[:2] == ["00_structure", "01_sequences"]
+    assert names[-2:] == ["98_structure_at_the_end", "99_indexes_and_keys"]
     assert names.index("bronze__big_busy") < names.index("bronze__big_still")
     assert names.index("seeds__bundle_01") < names.index("bronze__big_busy")
     held = [t for p in plan for t in p.get("tables", [])]
@@ -128,7 +128,7 @@ def test_a_night_copies_every_piece_checks_it_and_clears_the_local_parts(tmp_pat
     for piece in fp.Round(rnd.folder).pieces():
         assert piece["status"] == "done" and piece["rows"] == {f"bronze.{piece['name']}": 1000}
         assert len(piece["parts"]) > 1
-        whole = b"".join(drive.files[f"gdrive:backups/db/{rnd.name}/{p['name']}"] for p in piece["parts"])
+        whole = b"".join(drive.files[f"gdrive:open-navigator-backups/db/{rnd.name}/{p['name']}"] for p in piece["parts"])
         assert hashlib.sha256(whole).hexdigest() == piece["sha256"] and len(whole) == piece["bytes"]
     assert not list(rnd.folder.glob("*.dump.*"))
 
@@ -136,7 +136,7 @@ def test_a_night_copies_every_piece_checks_it_and_clears_the_local_parts(tmp_pat
 def test_nothing_is_ever_deleted_on_drive(tmp_path, pg_bin, lock):
     rnd, drive = a_round(tmp_path, "one"), FakeDrive()
     night(rnd, drive, pg_bin)
-    fp.finish(rnd, "gdrive:backups/db", drive)
+    fp.finish(rnd, "gdrive:open-navigator-backups/db", drive)
     assert {c[0] for c in drive.calls} == {"lsjson", "copyto"}
     assert all("--immutable" in c for c in drive.calls if c[0] == "copyto" and ".dump." in c[2])
     assert fp.Round(rnd.folder).finished
@@ -160,9 +160,9 @@ def test_a_part_already_on_drive_is_not_sent_again(tmp_path):
     local = tmp_path / "a.dump.0000"
     local.write_bytes(b"abc")
     drive = FakeDrive()
-    drive.files["gdrive:backups/db/r/a.dump.0000"] = b"abc"
+    drive.files["gdrive:open-navigator-backups/db/r/a.dump.0000"] = b"abc"
     part = {"name": local.name, "bytes": 3, "sha256": hashlib.sha256(b"abc").hexdigest(), "uploaded": False}
-    assert fp.upload_part(local, "gdrive:backups/db/r/a.dump.0000", part, drive)
+    assert fp.upload_part(local, "gdrive:open-navigator-backups/db/r/a.dump.0000", part, drive)
     assert part["uploaded"] and not local.exists() and all(c[0] != "copyto" for c in drive.calls)
 
 
@@ -225,19 +225,19 @@ def test_the_dbt_lock_is_free_while_a_piece_uploads(tmp_path, pg_bin, lock):
 )
 def test_a_shared_folder_or_another_account_stops_the_run(permissions, owner):
     with pytest.raises(SystemExit, match="not private"):
-        fp.check_private("gdrive:backups/db", "communityone.com", FakeDrive(permissions, owner))
+        fp.check_private("gdrive:open-navigator-backups/db", "communityone.com", FakeDrive(permissions, owner))
 
 
 def test_a_private_folder_passes_and_a_missing_one_stops():
-    fp.check_private("gdrive:backups/db", "communityone.com", FakeDrive())
-    with pytest.raises(SystemExit, match="no folder other"):
-        fp.check_private("gdrive:other/db", "communityone.com", FakeDrive())
+    fp.check_private("gdrive:open-navigator-backups/db", "communityone.com", FakeDrive())
+    with pytest.raises(SystemExit, match="no folder CommunityOne"):
+        fp.check_private("gdrive:CommunityOne/db", "communityone.com", FakeDrive())
 
 
 def test_a_dropped_line_is_asked_again_and_then_given_up():
     waits = []
     with pytest.raises(RuntimeError, match="could not be reached"):
-        fp.ask_until_private("gdrive:backups/db", "x", lambda *a, **k: (1, ""), waits.append)
+        fp.ask_until_private("gdrive:open-navigator-backups/db", "x", lambda *a, **k: (1, ""), waits.append)
     assert waits == [30, 120, 300]
 
 
@@ -259,7 +259,7 @@ def test_rows_are_counted_per_table_and_a_line_of_data_that_says_copy_is_a_row()
     assert fp.count_rows(iter(text.splitlines(keepends=True))) == {"bronze.a": 2, '"b".c': 0}
 
 
-@pytest.mark.parametrize("url", ["", "postgresql://u:p@db.example.com/open_navigator"])
+@pytest.mark.parametrize("url", ["", "postgresql://db.example.com/open_navigator"])
 def test_only_the_local_warehouse_is_copied(url):
     with pytest.raises(SystemExit, match="must be the local warehouse"):
         fp.local_url({"NEON_DATABASE_URL_DEV": url})
@@ -280,7 +280,7 @@ def test_a_failure_sends_one_alert_without_the_error_text(tmp_path, monkeypatch)
         raise RuntimeError("password secret")
 
     monkeypatch.setattr(fp, "read_tables", boom)
-    assert fp.main(["--home", str(tmp_path / "h"), "--alert"]) == 1
+    assert fp.main(["--home", str(tmp_path / "h"), "--alert", "--max-hours", "24"]) == 1
     assert len(sent) == 1 and sent[0][2] is True and "secret" not in " ".join(map(str, sent[0]))
 
 
@@ -290,3 +290,139 @@ def test_the_timer_runs_in_the_quiet_hours_and_ends_before_the_nightly_jobs():
     assert "-m hosting.backup.full_pieces --until 01:50 --alert" in service
     timer = (units / "warehouse-backup.timer").read_text()
     assert "OnCalendar=*-*-* 22:00:00 America/Chicago" in timer and "Persistent=false" in timer
+
+
+def test_a_table_is_left_out_only_when_dbt_makes_it_again_whole(tmp_path):
+    models = tmp_path / "dbt_project" / "models"
+    models.mkdir(parents=True)
+    (models / "meeting.sql").write_text("{{ config(materialized='table') }} select 1")
+    (models / "short.sql").write_text("{{ config(materialized='table', alias='long_name') }} select 1")
+    (models / "weekly_edition.sql").write_text("{{ config(materialized='incremental') }} select 1")
+    (models / "event_documents.sql").write_text("{{ config(materialized = 'incremental') }} select 1")
+    (models / "off.sql").write_text("{{ config(enabled=false, materialized='table') }} select 1")
+    rebuilt = fp.rebuilt_by_dbt(models)
+    assert rebuilt == {"meeting", "long_name", "event_documents"}
+
+    def copied(schema, name, everything=False):
+        return fp.worth_copying(fp.Table(schema, name, 1, 0), rebuilt, everything)
+
+    assert not copied("gold", "meeting") and copied("gold", "meeting", everything=True)
+    assert copied("bronze", "meeting") and copied("snapshots", "meeting") and copied("a_new_schema", "meeting")
+    assert copied("gold", "civic_event") and copied("gold", "weekly_edition") and copied("gold", "off")
+
+
+def test_the_real_models_leave_out_no_table_a_loader_writes_or_that_holds_history():
+    rebuilt = fp.rebuilt_by_dbt(Path(__file__).resolve().parents[3] / "dbt_project" / "models")
+    assert not rebuilt & {"civic_event", "civic_person", "int_localview_youtube_video_channels", "weekly_edition", "weekly_edition_item", "coverage_daily"}
+    assert {"event_documents", "topic_meeting_year"} <= rebuilt
+
+
+def test_no_models_folder_copies_nothing_rather_than_guessing(tmp_path):
+    with pytest.raises(SystemExit, match="No dbt model"):
+        fp.rebuilt_by_dbt(tmp_path)
+
+
+def test_a_table_made_during_the_round_is_added_before_the_last_pieces(tmp_path):
+    rnd = a_round(tmp_path, "one")
+    rnd.state["pieces"] = fp.make_plan([fp.Table("bronze", "one", MB, 0)])
+    rnd.pieces()[1]["status"] = "done"
+    now = [fp.Table("bronze", "one", MB, 0), fp.Table("bronze", "new", MB, 0), fp.Table("bronze", "huge", 2 * GB, 0)]
+    assert fp.add_missing(rnd, now) == 2 and fp.add_missing(rnd, now) == 0
+    assert [p["name"] for p in rnd.pieces()] == [
+        "00_structure", "bronze__bundle_01", "bronze__bundle_02", "bronze__huge", "98_structure_at_the_end", "99_indexes_and_keys",
+    ]  # fmt: skip
+
+
+def test_the_last_pieces_wait_until_every_other_piece_is_copied(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "broken", "good"), FakeDrive()
+    rnd.state["pieces"] += [fp.blank(n, a) for n, a in fp.LAST.items()]
+    with pytest.raises(RuntimeError, match="broken"):
+        night(rnd, drive, pg_bin)
+    assert {p["name"] for p in rnd.pieces("pending")} == {"broken", *fp.LAST}
+
+
+def test_a_table_that_is_not_in_the_archive_fails_its_piece(tmp_path, pg_bin, lock):
+    rnd = a_round(tmp_path, "one")
+    piece = rnd.pieces()[0]
+    piece["tables"].append('"bronze"."lost"')
+    piece["args"] += ["-t", '"bronze"."lost"']
+    with pytest.raises(RuntimeError, match="could not be copied"):
+        night(rnd, FakeDrive(), pg_bin)
+    assert fp.Round(rnd.folder).pieces()[0]["status"] == "pending"
+
+
+def test_drive_refusing_every_upload_is_a_failure_not_the_end_of_the_night(tmp_path, pg_bin, lock, monkeypatch):
+    monkeypatch.setattr(fp.time, "sleep", lambda s: None)
+    drive = FakeDrive()
+    drive.drop = 10**6
+    with pytest.raises(RuntimeError, match="failed four times"):
+        night(a_round(tmp_path, "one"), drive, pg_bin, seconds=3600)
+
+
+def test_a_late_start_does_nothing_and_a_late_round_still_sends_its_alert(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(fp, "alert", lambda *a: sent.append(a))
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", URL)
+    monkeypatch.setattr(fp, "read_tables", lambda *a: pytest.fail("it started"))
+    two_hours_ago = (datetime.now(fp.CENTRAL) - timedelta(hours=2)).strftime("%H:%M")
+    assert fp.main(["--home", str(tmp_path), "--alert", "--until", two_hours_ago]) == 0
+    assert not sent
+    rnd = a_round(tmp_path, "one")
+    rnd.state["started_at"] = (datetime.now(fp.CENTRAL) - timedelta(days=6)).isoformat()
+    rnd.save()
+    assert fp.main(["--home", str(tmp_path), "--alert", "--until", two_hours_ago]) == 0
+    assert [s[0] for s in sent] == ["Warehouse backup is late"]
+
+
+def test_a_stop_from_systemd_sends_the_alert(tmp_path, monkeypatch):
+    sent = []
+    before = fp.signal.getsignal(fp.signal.SIGTERM)
+    monkeypatch.setattr(fp, "alert", lambda *a: sent.append(a))
+
+    def stopped(*_):
+        fp.os.kill(fp.os.getpid(), fp.signal.SIGTERM)
+        time.sleep(5)
+
+    monkeypatch.setattr(fp, "one_night", stopped)
+    try:
+        with pytest.raises(SystemExit):
+            fp.main(["--home", str(tmp_path), "--alert"])
+    finally:
+        fp.signal.signal(fp.signal.SIGTERM, before)
+    assert [s[0] for s in sent] == ["Warehouse backup failed"]
+
+
+def test_a_downloaded_round_is_whole_only_with_every_part_unchanged(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one"), FakeDrive()
+    night(rnd, drive, pg_bin)
+    fp.finish(rnd, "gdrive:open-navigator-backups/db", drive)
+    down = tmp_path / "down"
+    down.mkdir()
+    assert "missing" in fp.check_copy(down)[0]
+    for path, data in drive.files.items():
+        (down / path.rsplit("/", 1)[1]).write_bytes(data)
+    assert fp.check_copy(down) == []
+    first, second = sorted(down.glob("one.dump.*"))[:2]
+    first.write_bytes(b"spoiled")
+    second.rename(tmp_path / "elsewhere")
+    assert fp.check_copy(down) == [f"{first.name} differs from what was copied", f"{second.name} is missing"]
+
+
+def test_the_record_that_does_not_reach_drive_leaves_the_round_unfinished(tmp_path, pg_bin, lock):
+    rnd, drive = a_round(tmp_path, "one"), FakeDrive()
+    night(rnd, drive, pg_bin)
+    drive.spoil = True
+    with pytest.raises(RuntimeError, match="record could not be copied"):
+        fp.finish(rnd, "gdrive:open-navigator-backups/db", drive)
+    assert not rnd.finished and not fp.Round(rnd.folder).finished
+
+
+def test_the_newest_rclone_is_used_and_an_old_one_stops_the_run(monkeypatch):
+    fp.rclone_bin.cache_clear()
+    monkeypatch.setattr(fp, "rclone_version", lambda b: (1, 76) if "local" in b else (1, 60))
+    assert fp.rclone_bin().endswith("/.local/bin/rclone")
+    fp.rclone_bin.cache_clear()
+    monkeypatch.setattr(fp, "rclone_version", lambda b: (1, 60))
+    with pytest.raises(SystemExit, match="or newer is needed"):
+        fp.rclone_bin()
+    fp.rclone_bin.cache_clear()

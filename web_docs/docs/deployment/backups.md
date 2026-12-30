@@ -25,24 +25,28 @@ starts seven days after the last one finished.
 It replaces a hand-run script that stopped at piece 53 of 76 on 18 December 2026 and told nobody. **The newest full
 backup before it is from 2 December 2026** (31.6 GB on Drive).
 
-- **What it copies:** the source data, which can't be made again (`bronze`, `seeds`, `public` and the `recovery_*`
-  schemas), and the structure, indexes and keys of the whole database. `gold`, `intermediate` and `staging` are left out:
-  dbt builds them from the source data. On 30 December 2026 that was 439 tables, 85 GB in the database, in 35 pieces.
+- **What it copies:** every table except the ones dbt makes again from the others. That is all of `bronze`, `seeds`,
+  `public`, `snapshots` and any new schema, and the tables in `gold`, `intermediate` and `staging` that a loader writes or
+  that a model only adds to, which hold history. The model files decide, so a table nobody thought of is copied. Scratch
+  schemas are left out. The structure, indexes and keys are those of the whole database. On 30 December 2026 that was 651
+  tables, 93 GB in the database. `--everything` adds the tables dbt makes (about 145 GB more, so it takes a week or more).
+- **Not copied:** the `openstates` database, which can be downloaded again, and `data/cache`.
 - **Where it goes:** `open-navigator-backups/db/source_data_<date>/` on the owner's Drive. The run stops if anyone but
   the owner can open the folder.
-- **What proves a copy is good:** each file is read back and its rows counted before it is sent, and its size and SHA-256
-  are compared with Google's after it arrives. Only then is the local file removed.
+- **What proves a copy is good:** each file is read back before it is sent, its rows are counted and every table has to be
+  in it. Its size and SHA-256 are compared with Google's after it arrives. Only then is the local file removed.
 - **It deletes nothing on Drive** and never writes over a file that differs. A person removes old copies.
-- **If a night ends early,** the next one sends only what is missing. The source tables that changed most go first.
+- **If a night ends early,** the next one sends only what is missing. The source tables that changed most go first. Each
+  night also adds the tables made since the copy began.
 - **It never blocks a rebuild for long:** it holds the dbt build lock while it reads a piece, and lets go while it uploads.
-- **It tells you.** One [job alert](../development/job-alerts.md) when a run fails, when a copy finishes, and when a copy
-  is still unfinished after five nights.
+- **It tells you.** One [job alert](../development/job-alerts.md) when a run fails or is stopped, when a copy finishes, and
+  when a copy is still unfinished after five nights.
 
 ```bash
 python -m core_lib.systemd_units install warehouse-backup   # install and turn on
 python -m hosting.backup.full_pieces --status               # how far the copy is
 python -m hosting.backup.full_pieces --dry-run              # the pieces and their size; copies nothing
-systemctl --user start warehouse-backup.service             # run now, until 1:50 a.m.
+python -m hosting.backup.full_pieces --until 14:00 --alert   # a run in the day: give the time it must end, at most 4 hours away
 journalctl --user -u warehouse-backup.service -n 20         # what happened
 systemctl --user disable --now warehouse-backup.timer       # turn off
 ```
@@ -52,27 +56,35 @@ tables, rows, size and SHA-256. A copy of the record goes to Drive when the roun
 
 ### Restoring the nightly copy
 
-Into an empty Postgres of its own, never the warehouse. Each piece is one `pg_dump` archive cut into parts, so join the
-parts first. Load the structure, then the data pieces, then the indexes and keys:
+Into an empty Postgres of its own, never the warehouse. A whole copy needs about 15 GB for the download and 150 GB for the
+restored tables and indexes; on this machine that grows the Linux disk file on `C:`, so check the room there first.
+
+Prove the download is whole before restoring it. Then load the structure, the data and the indexes, and compare every
+table's rows with what was copied:
 
 ```bash
 W=$(mktemp -d); PG=/usr/lib/postgresql/16/bin; R=/usr/lib/postgresql/17/bin/pg_restore
 rclone copy gdrive-work:open-navigator-backups/db/source_data_20261230 "$W/drive"
+python -m hosting.backup.full_pieces --check "$W/drive" || echo "STOP: this copy is not whole"
+
 $PG/initdb -D "$W/data" -A trust -U check
 $PG/pg_ctl -D "$W/data" -o "-k $W -c listen_addresses=''" -l "$W/log" -w start
 DB="host=$W user=check dbname=postgres"
-cd "$W/drive"
-for piece in $(ls *.dump.* | sed 's/[.]dump[.][0-9]*$//' | sort -u); do cat "$piece".dump.* > "../$piece.dump"; done
-cd ..
-$R --no-owner --no-privileges -d "$DB" 00_structure.dump
-for f in 01_sequences.dump $(ls *__*.dump); do $R --data-only --no-owner --no-privileges -d "$DB" "$f"; done
-$R --no-owner --no-privileges -d "$DB" 99_indexes_and_keys.dump
+load() { cat "$W/drive/$1".dump.* | $R --no-owner --no-privileges "${@:2}" -d "$DB"; }
+load 98_structure_at_the_end
+for piece in 01_sequences $(ls "$W/drive" | grep '__' | sed 's/[.]dump[.][0-9]*$//' | sort -u); do load "$piece" --data-only; done
+load 99_indexes_and_keys
+
+python -m hosting.backup.full_pieces --check "$W/drive" --restored "$DB"
 ```
 
-Each restore reports one harmless error, `unrecognized configuration parameter "transaction_timeout"`, on a Postgres 16
-server.
+- Each load reports one harmless error, `unrecognized configuration parameter "transaction_timeout"`, on a Postgres 16
+  server.
+- A copy takes several nights, so a table's columns can change in between. If a table fails to load for that reason, load
+  `00_structure`, the structure of the first night, into a second empty database and load that piece there.
+- The tables dbt makes (`gold` and the like) come back empty. Build them with dbt.
 
-**Tried on 30 December 2026** with the first pieces of that night's trial, downloaded from Drive: the structure of every
+**Tried on 30 December 2026** with the first pieces of that day's trial, downloaded from Drive: the structure of every
 table, the sequences, and one bundle of 27 tables. All 2,120,532 rows came back, and every table's count matched the
 record. The indexes and keys, and a whole copy, haven't been restored yet.
 

@@ -20,7 +20,7 @@ whether it was **measured** or **estimated**. "GB" from Postgres and disk tools 
 - **Raw downloads and backups go to Google Drive**, which we already have and which has terabytes free.
 - **The two risks are the disk and the backup.** The drive holding the warehouse has 26 GB free, and the newest finished
   full backup is from 2026-12-02. Since 2026-12-30 a [nightly copy](../deployment/backups.md#the-nightly-copy-of-the-warehouse)
-  sends the source data to Google Drive, a part each night (#5464).
+  sends every table dbt can't make again to Google Drive, a part each night (#5464).
 
 ## What we hold today (measured)
 
