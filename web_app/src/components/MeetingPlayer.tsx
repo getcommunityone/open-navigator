@@ -2,17 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ReactPlayer from 'react-player/youtube'
 import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
-import {
-  VideoCameraIcon,
-  MagnifyingGlassIcon,
-  PlayIcon,
-  MapPinIcon,
-} from '@heroicons/react/24/outline'
+import { VideoCameraIcon, MagnifyingGlassIcon, PlayIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { extractKeywords, findBestMatch, isConfidentMatch, itemMoment } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 
 /**
  * Embedded meeting recording (react-player) plus a timed, clickable transcript.
@@ -21,6 +18,9 @@ import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript
  * seeks the player to that second ("jump to points in the meeting"); the cue
  * under the playhead is highlighted and auto-scrolled into view as the video
  * plays. If no transcript exists the player still embeds, sans cues.
+ *
+ * The video stays in view while the reader reads (#5678): on the left of the transcript on a computer, at the top of
+ * the screen on a phone. A page that gives a summary (`belowVideo`) gets Summary and Transcript tabs beside the video.
  *
  * Reused on the decision and legislation drilldowns — anywhere a meeting has a
  * `meeting_video_id`.
@@ -65,16 +65,24 @@ interface MeetingPlayerProps {
    */
   startAt?: number | null
   /**
-   * Shown directly under the video, above the transcript: the meeting page's summary (#3090). Pages without one
-   * leave it out.
+   * The meeting page's summary (#3090), in its own tab next to the transcript's (#5678). Pages without one leave it
+   * out, and then there are no tabs.
    */
   belowVideo?: ReactNode
+  /** The page's address: a `#summary` or `#transcript` link opens that tab, each time it is pressed (`key`). */
+  link?: { hash: string; key: string } | null
   /** What the meeting page's transcript is made of (GET /api/meeting/{id} `transcript_kind`, #3090). */
   transcriptKind?: 'speaker_turns' | 'captions'
   /** The meeting whose speaker turns to read when `transcriptKind` is 'speaker_turns'. */
   meetingId?: number | string
 }
 
+type PlayerTab = 'summary' | 'transcript'
+
+/** The tab a link on the page names, if any. */
+export function linkTab(hash: string | null | undefined): PlayerTab | null {
+  return hash === '#summary' ? 'summary' : hash === '#transcript' ? 'transcript' : null
+}
 
 const NO_TURNS: SpeakerTurn[] = []
 const NO_CUES: TranscriptCue[] = []
@@ -87,15 +95,32 @@ export default function MeetingPlayer({
   clipStart,
   startAt,
   belowVideo,
+  link,
   transcriptKind = 'captions',
   meetingId,
 }: MeetingPlayerProps) {
   const playerRef = useRef<ReactPlayer>(null)
-  const activeCueRef = useRef<HTMLButtonElement>(null)
-  const cueListRef = useRef<HTMLDivElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
   const [playedSeconds, setPlayedSeconds] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [query, setQuery] = useState('')
+  // A link to a moment is about the words said there, so it opens on the transcript.
+  const [tab, setTab] = useState<PlayerTab>(
+    () => linkTab(link?.hash) ?? (startAt != null && startAt >= 0 ? 'transcript' : 'summary'),
+  )
+  const linkHash = link?.hash
+  const linkKey = link?.key
+  useEffect(() => {
+    const want = linkTab(linkHash)
+    if (!want) return
+    setTab(want)
+    // Once the tab shows: the video at the top of the screen with the words next to it, and the keyboard in that part.
+    const frame = requestAnimationFrame(() => {
+      topRef.current?.scrollIntoView({ block: 'start' })
+      document.getElementById(want)?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [linkHash, linkKey])
   const startedAtRef = useRef(false)
   // The player is built with the cited moment, so its first play is already there.
   const [firstStart] = useState(() => (startAt != null && startAt > 0 ? Math.floor(startAt) : 0))
@@ -146,16 +171,8 @@ export default function MeetingPlayer({
 
   // A decision's page opens its recording and transcript where the item is taken up, not at 0:00 (#5569).
   const openAt = startAt != null && startAt >= 0 ? startAt : targetIsItem ? (match?.startSeconds ?? null) : null
-  useEffect(() => {
-    const list = cueListRef.current
-    const row = targetIsItem && match ? list?.querySelector<HTMLElement>(`[data-cue="${match.windowIndices[0]}"]`) : null
-    if (list && row) list.scrollTop = row.offsetTop - list.offsetTop
-  }, [match, targetIsItem])
 
-  const highlightSet = useMemo(
-    () => new Set(match?.windowIndices ?? []),
-    [match],
-  )
+  const highlightSet = useMemo(() => new Set(match?.windowIndices ?? []), [match])
 
   // Index of the cue currently under the playhead: the last cue whose start is
   // <= the current time. Recomputed only when time or cues change.
@@ -180,18 +197,20 @@ export default function MeetingPlayer({
   const visibleCues = useMemo(() => {
     if (!query.trim()) return cues.map((cue, idx) => ({ cue, idx }))
     const q = query.trim().toLowerCase()
-    return cues
-      .map((cue, idx) => ({ cue, idx }))
-      .filter(({ cue }) => cue.text.toLowerCase().includes(q))
+    return cues.map((cue, idx) => ({ cue, idx })).filter(({ cue }) => cue.text.toLowerCase().includes(q))
   }, [cues, query])
 
-  // Keep the active cue scrolled into view while playing (but not while the user
-  // is filtering, since the active cue may be hidden).
+  // The line being spoken stays in view inside the list, but not while the reader searches it (it may not be there).
+  const hasTabs = !!belowVideo
+  const reading = !hasTabs || tab === 'transcript'
+  const followCue = useFollowRow(activeIndex, reading && !query.trim())
+  const cueListRef = followCue.ref
   useEffect(() => {
-    if (!query.trim() && playing && activeCueRef.current) {
-      activeCueRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
-  }, [activeIndex, playing, query])
+    const list = cueListRef.current
+    const row =
+      targetIsItem && match ? list?.querySelector<HTMLElement>(`[data-cue="${match.windowIndices[0]}"]`) : null
+    if (list && row) list.scrollTop = row.offsetTop - list.offsetTop
+  }, [match, targetIsItem, cueListRef])
 
   // Nothing moves the player until the reader asks to play (#5626).
   const seekTo = (seconds: number) => {
@@ -200,92 +219,19 @@ export default function MeetingPlayer({
     setPlaying(true)
   }
 
-  return (
-    <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-      <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-        <VideoCameraIcon className="h-5 w-5" />
-        Meeting recording
-      </h2>
-
-      {/* Player */}
-      <div className="relative w-full overflow-hidden rounded-lg bg-black" style={{ aspectRatio: '16 / 9' }}>
-        <ReactPlayer
-          ref={playerRef}
-          url={`https://www.youtube.com/watch?v=${videoId}`}
-          width="100%"
-          height="100%"
-          controls
-          playing={playing}
-          onReady={() => {
-            // The transcript shows the moment the recording will start at.
-            if (openAt != null && !startedAtRef.current) setPlayedSeconds(openAt)
-          }}
-          onPlay={() => {
-            setPlaying(true)
-            // The first play starts at the cited moment, or on a decision's page at its item, found once the transcript is in.
-            if (openAt == null || startedAtRef.current) return
-            startedAtRef.current = true
-            const jump = firstPlayJump(openAt, playerRef.current?.getCurrentTime())
-            if (jump != null) jumpAndPlay(playerRef.current, jump)
-          }}
-          onPause={() => setPlaying(false)}
-          progressInterval={500}
-          onProgress={({ playedSeconds }) => setPlayedSeconds(playedSeconds)}
-          config={{ playerVars: { modestbranding: 1, rel: 0, ...(firstStart > 0 ? { start: firstStart } : {}) } }}
-        />
-      </div>
-
-      {caption && <p className="mt-3 text-sm text-gray-600">{caption}</p>}
-
-      {startAt != null && startAt >= 0 && (
-        <button
-          onClick={() => seekTo(startAt)}
-          className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 ring-1 ring-inset ring-teal-200 transition-colors hover:bg-teal-100"
-        >
-          <PlayIcon className="h-4 w-4" />
-          Starting at the cited moment
-          <span className="font-mono text-xs tabular-nums text-teal-600">{formatTimestamp(startAt)}</span>
-        </button>
-      )}
-
-      {/* Auto-located moment for this specific decision/bill */}
-      {match && (
-        <button
-          onClick={() => {
-            setQuery('')
-            seekTo(match.startSeconds)
-          }}
-          className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200 transition-colors hover:bg-amber-100"
-        >
-          <MapPinIcon className="h-4 w-4" />
-          Jump to where this was discussed
-          <span className="font-mono text-xs tabular-nums text-amber-800">
-            {formatTimestamp(match.startSeconds)}
-          </span>
-        </button>
-      )}
-
-      {belowVideo}
-
-      {/* Transcript (#3399: the page's #transcript anchor, which the home map's popup opens) */}
-      <div id="transcript" className="scroll-mt-4" />
-      {!isLoading && (showTurns || cues.length > 0) && (
-        <p className="mt-4 text-xs text-gray-500" data-testid="machine-transcript-note">
-          Machine transcript made from the video's audio or captions. It can mishear names and places, so check the
-          video before quoting it.
-        </p>
-      )}
+  const transcript = (
+    <>
       {isLoading ? (
         <div className="mt-4 text-sm text-gray-500">Loading transcript…</div>
       ) : showTurns ? (
-        <SpeakerTurnTranscript turns={turns} playedSeconds={playedSeconds} playing={playing} onSeek={seekTo} />
+        <SpeakerTurnTranscript turns={turns} playedSeconds={playedSeconds} follow={reading} onSeek={seekTo} />
       ) : cues.length > 0 ? (
         <div className="mt-5">
           <div className="flex items-center justify-between gap-3 mb-2">
             <h3 className="text-sm font-semibold text-gray-900">
               Transcript
               <span className="ml-2 font-normal text-gray-500">
-                {cues.length.toLocaleString()} cues · click to jump
+                {cues.length.toLocaleString()} lines · press one to play it
               </span>
             </h3>
           </div>
@@ -301,7 +247,11 @@ export default function MeetingPlayer({
             />
           </div>
 
-          <div ref={cueListRef} className="max-h-96 overflow-y-auto rounded-md border border-gray-100 divide-y divide-gray-50">
+          <div
+            {...followCue}
+            data-testid="cue-list"
+            className={`${TRANSCRIPT_LIST_HEIGHT} overflow-y-auto rounded-md border border-gray-100 divide-y divide-gray-50`}
+          >
             {visibleCues.length === 0 ? (
               <div className="p-4 text-sm text-gray-500">No cues match “{query}”.</div>
             ) : (
@@ -312,14 +262,10 @@ export default function MeetingPlayer({
                   <button
                     key={idx}
                     data-cue={idx}
-                    ref={isActive ? activeCueRef : undefined}
+                    data-active={isActive || undefined}
                     onClick={() => seekTo(cue.start)}
                     className={`group flex min-h-[44px] w-full items-start gap-3 px-3 py-2 text-left transition-colors ${
-                      isActive
-                        ? 'bg-blue-50'
-                        : isMatch
-                          ? 'bg-amber-50/60 hover:bg-amber-50'
-                          : 'hover:bg-gray-50'
+                      isActive ? 'bg-blue-50' : isMatch ? 'bg-amber-50/60 hover:bg-amber-50' : 'hover:bg-gray-50'
                     } ${isMatch ? 'border-l-2 border-amber-400' : 'border-l-2 border-transparent'}`}
                   >
                     <span
@@ -332,11 +278,7 @@ export default function MeetingPlayer({
                       <PlayIcon className="h-3 w-3" />
                       {formatTimestamp(cue.start)}
                     </span>
-                    <span
-                      className={`text-sm leading-relaxed ${
-                        isActive ? 'text-gray-900' : 'text-gray-700'
-                      }`}
-                    >
+                    <span className={`text-sm leading-relaxed ${isActive ? 'text-gray-900' : 'text-gray-700'}`}>
                       {cue.text}
                     </span>
                   </button>
@@ -356,8 +298,118 @@ export default function MeetingPlayer({
           Open on YouTube →
         </a>
       )}
+      {!isLoading && (showTurns || cues.length > 0) && (
+        <p className="mt-2 text-xs text-gray-500" data-testid="machine-transcript-note">
+          Machine transcript made from the video's audio or captions. It can mishear names and places, so check the
+          video before quoting it.
+        </p>
+      )}
       {/* #4284: the transcript is the recording's, whichever page shows it. */}
-      {!isLoading && cues.length > 0 && <ReportMistake about={{ recordType: 'transcript', recordId: `video:${videoId}` }} />}
+      {!isLoading && cues.length > 0 && (
+        <ReportMistake about={{ recordType: 'transcript', recordId: `video:${videoId}` }} />
+      )}
+    </>
+  )
+
+  return (
+    <div className="mb-6 rounded-lg bg-white p-4 shadow-sm sm:p-6">
+      <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+        <VideoCameraIcon className="h-5 w-5" />
+        Watch the meeting
+      </h2>
+
+      {/* #3399: the page's #transcript anchor, which the home map's popup opens. It sits above the video, so the reader
+          lands on the video with the words next to it (#5678). */}
+      <div ref={topRef} id="transcript" className="scroll-mt-[calc(var(--site-header-h,0px)+8px)] focus:outline-none" />
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        {/* On a computer the whole left side stays in view; on a phone (`contents`) only the video does. */}
+        <div className="max-lg:contents lg:sticky lg:top-[calc(var(--site-header-h,0px)+16px)]">
+          {/* Player */}
+          <div className="z-20 max-lg:sticky max-lg:top-[var(--site-header-h,0px)] max-lg:-mx-4 max-lg:bg-white max-lg:pb-2 sm:max-lg:mx-0">
+            <div className="relative w-full overflow-hidden bg-black sm:rounded-lg" style={{ aspectRatio: '16 / 9' }}>
+              <ReactPlayer
+                ref={playerRef}
+                url={`https://www.youtube.com/watch?v=${videoId}`}
+                width="100%"
+                height="100%"
+                controls
+                playing={playing}
+                onReady={() => {
+                  // The transcript shows the moment the recording will start at.
+                  if (openAt != null && !startedAtRef.current) setPlayedSeconds(openAt)
+                }}
+                onPlay={() => {
+                  setPlaying(true)
+                  // The first play starts at the cited moment, or on a decision's page at its item, found once the transcript is in.
+                  if (openAt == null || startedAtRef.current) return
+                  startedAtRef.current = true
+                  const jump = firstPlayJump(openAt, playerRef.current?.getCurrentTime())
+                  if (jump != null) jumpAndPlay(playerRef.current, jump)
+                }}
+                onPause={() => setPlaying(false)}
+                progressInterval={500}
+                onProgress={({ playedSeconds }) => setPlayedSeconds(playedSeconds)}
+                config={{ playerVars: { modestbranding: 1, rel: 0, ...(firstStart > 0 ? { start: firstStart } : {}) } }}
+              />
+            </div>
+          </div>
+
+          {/* The page's title says it already, and a phone needs the room for the words. */}
+          {caption && <p className="mt-3 text-sm text-gray-600 max-lg:hidden">{caption}</p>}
+
+          {startAt != null && startAt >= 0 && (
+            <button
+              onClick={() => seekTo(startAt)}
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 ring-1 ring-inset ring-teal-200 transition-colors hover:bg-teal-100"
+            >
+              <PlayIcon className="h-4 w-4" />
+              Starting at the cited moment
+              <span className="font-mono text-xs tabular-nums text-teal-600">{formatTimestamp(startAt)}</span>
+            </button>
+          )}
+
+          {/* Auto-located moment for this specific decision/bill */}
+          {match && (
+            <button
+              onClick={() => {
+                setQuery('')
+                seekTo(match.startSeconds)
+              }}
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200 transition-colors hover:bg-amber-100"
+            >
+              <MapPinIcon className="h-4 w-4" />
+              Jump to where this was discussed
+              <span className="font-mono text-xs tabular-nums text-amber-800">
+                {formatTimestamp(match.startSeconds)}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 min-w-0 lg:mt-0">
+          {hasTabs ? (
+            <Tabs value={tab} onValueChange={(v) => setTab(v as PlayerTab)}>
+              <TabsList aria-label="Read along with the video">
+                <TabsTrigger value="summary" className="min-h-[44px] focus-visible:ring-inset">
+                  Summary
+                </TabsTrigger>
+                <TabsTrigger value="transcript" className="min-h-[44px] focus-visible:ring-inset">
+                  Transcript
+                </TabsTrigger>
+              </TabsList>
+              {/* Both stay on the page, so a search on the page and a link to either part still find them. */}
+              <TabsContent value="summary" forceMount className="data-[state=inactive]:hidden">
+                {belowVideo}
+              </TabsContent>
+              <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
+                {transcript}
+              </TabsContent>
+            </Tabs>
+          ) : (
+            transcript
+          )}
+        </div>
+      </div>
     </div>
   )
 }

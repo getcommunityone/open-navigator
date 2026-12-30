@@ -1,5 +1,5 @@
 import { useScrollToHash } from '../hooks/useScrollToHash'
-import { useParams, useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { expandStateName } from '../utils/formatters'
@@ -142,6 +142,7 @@ function MutedDocChip({ label, title }: { label: string; title?: string }) {
 
 function MeetingDetailBody() {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const highlightItem = searchParams.get('item') // financial_item_id to spotlight
   const startAt = parseTimestamp(searchParams.get('t')) // a citation's moment in the recording (#240)
@@ -272,13 +273,14 @@ function MeetingDetailBody() {
 
         {/* Recording + transcript */}
         {data.video_id && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Watch the meeting</h2>
+          // Wider than the page's text on a big screen, so the video and the words beside it both have room (#5678).
+          <div className="xl:-mx-24">
             <MeetingPlayer
               videoId={data.video_id}
               caption={title}
               targetText={playerTargetText}
               startAt={startAt}
+              link={location}
               belowVideo={
                 <>
                   <MeetingSummarySection summary={data.summary} headline={headline} report={reportAbout} />
