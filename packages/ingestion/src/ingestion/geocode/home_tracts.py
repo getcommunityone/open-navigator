@@ -1,10 +1,9 @@
 """Store each private home's census block group and tract, and nothing else about where it is (#5560).
 
-Reads the homes from ``staging.stg_places__home_address``, asks the Census batch geocoder (free) for a point, and keeps only the block group that contains it and its tract (the
-first 11 digits). Neither the address nor the point is written or logged. No match means neither. It only adds rows;
-the addresses themselves are blanked by dbt (``macros/mask_home_places.sql``).
-
-Run it before the first masking of existing rows: a stored row's address is gone once masked.
+Reads the homes from ``staging.stg_places__home_address`` and, for rows already blanked, from the copy dbt kept in
+``bronze.place_home_address``. Asks the Census batch geocoder (free) for a point, and keeps only the block group that
+contains it and its tract (the first 11 digits). Neither the address nor the point is written or logged. No match means
+neither. It only adds rows; the addresses themselves are blanked by dbt (``macros/mask_home_places.sql``).
 
     python -m ingestion.geocode.home_tracts
 """
@@ -20,7 +19,12 @@ import psycopg2
 from loguru import logger
 from psycopg2.extras import execute_values
 
-from ingestion.geocode.census_batch import MAX_BATCH, CensusAddress, CensusBatchGeocoder, CensusGeocodeResult
+from ingestion.geocode.census_batch import (
+    MAX_BATCH,
+    CensusAddress,
+    CensusBatchGeocoder,
+    CensusGeocodeResult,
+)
 
 CREATE_SQL = """
 CREATE SCHEMA IF NOT EXISTS bronze;
@@ -32,10 +36,18 @@ CREATE TABLE IF NOT EXISTS bronze.place_home_tract (
 ALTER TABLE bronze.place_home_tract ADD COLUMN IF NOT EXISTS block_group_geoid text
 """
 
+HOMES_VIEW = "staging.stg_places__home_address"
+COPY_TABLE = "bronze.place_home_address"
+VIEW_HOMES_SQL = f"SELECT event_place_id, address, city, state_code FROM {HOMES_VIEW} WHERE is_home"
+# A row blanked before its lookup is in the copy only. The copy is made by dbt, so it may not exist yet.
+COPY_HOMES_SQL = f"""
+SELECT event_place_id, coalesce(nullif(btrim(street_address), ''), normalized_address, raw_text), city, state_code
+FROM {COPY_TABLE}
+"""
 NEW_HOMES_SQL = """
-SELECT DISTINCT ON (h.event_place_id) h.event_place_id, h.address, coalesce(h.city, ''), coalesce(h.state_code, '')
-FROM staging.stg_places__home_address h
-WHERE h.is_home AND NOT EXISTS (
+SELECT DISTINCT ON (h.event_place_id) h.event_place_id, coalesce(h.address, ''), coalesce(h.city, ''), coalesce(h.state_code, '')
+FROM ({homes}) AS h(event_place_id, address, city, state_code)
+WHERE NOT EXISTS (
     SELECT 1 FROM bronze.place_home_tract t WHERE t.event_place_id = h.event_place_id
       AND (t.tract_geoid IS NULL OR t.block_group_geoid IS NOT NULL))
 ORDER BY h.event_place_id
@@ -68,7 +80,14 @@ def run(database_url: str, geocode: Geocode | None = None, block_groups: Callabl
     try:
         with conn, conn.cursor() as cur:
             cur.execute(CREATE_SQL)
-            cur.execute(NEW_HOMES_SQL)
+            cur.execute("SELECT to_regclass(%s) IS NOT NULL, to_regclass(%s) IS NOT NULL", [HOMES_VIEW, COPY_TABLE])
+            has_view, has_copy = cur.fetchone()
+            if not has_view:  # the nightly job goes on without it
+                logger.warning("{} is not built yet, so only homes already blanked are looked up", HOMES_VIEW)
+            sources = [q for q, there in ((VIEW_HOMES_SQL, has_view), (COPY_HOMES_SQL, has_copy)) if there]
+            if not sources:
+                return counts
+            cur.execute(NEW_HOMES_SQL.format(homes=" UNION ALL ".join(sources)))
             homes: dict[tuple[str, str, str], list[str]] = {}
             for event_place_id, street, city, state in cur.fetchall():
                 homes.setdefault((street.strip(), city.strip(), state.strip()), []).append(event_place_id)

@@ -118,6 +118,8 @@ select
     ht.tract_geoid,
     ht.block_group_geoid
 from ep
-left join {{ source('bronze', 'place_home_tract') }} ht on ht.event_place_id = ep.event_place_id
+left join {{ source('bronze', 'place_home_tract') }} ht
+    on ht.event_place_id = ep.event_place_id
+   and ep.place_id ~ '^home_[0-9a-f]{12}$'
 left join place_like pl on pl.event_place_id = ep.event_place_id
 left join cache c on c.geocode_key = ep.geocode_key
