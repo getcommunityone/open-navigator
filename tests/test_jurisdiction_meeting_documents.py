@@ -101,6 +101,7 @@ def test_normalize_jurisdiction_type():
         ("2:30 p.m. Public Projects Committee", "projects", "suiteone", "Public Projects Committee"),
         ("Event, Human Rights Commission on 2026-05-07 6:45 PM", None, "granicus", "Human Rights Commission"),
         ("Meeting Body, City Council", "council", "granicus", "City Council"),
+        ("Meeting Type, City Council", "council", "granicus", "City Council"),
         ("Download Agenda PDF", None, "own_website", None),
         ("10-24-2016_exphtml", None, "swagit", None),
         ("Agenda 2018-09-24 — City Council Meeting — City Council", "council", "scraped_meetings", "Council"),

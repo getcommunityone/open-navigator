@@ -10,6 +10,7 @@ import { withSpan } from '../../instrumentation'
 import { documentButtons, documentTarget, firstAndRest, type DocumentButton } from '../../utils/officialDocuments'
 import { townPath } from '../../utils/townPaths'
 import { DocumentViewerProvider, useDocumentViewer } from '../DocumentViewerContext'
+import PanelSkeleton from '../loading/PanelSkeleton'
 
 export interface OfficialDocumentsProps {
   /** A YouTube id, or 'openpublica:<meeting id>'. */
@@ -118,9 +119,8 @@ export function OfficialDocumentsView({
       </h2>
       {!data && !failed && (
         // About the height of the two buttons to come, so the page doesn't jump.
-        <div role="status" aria-label="Loading the agenda and minutes" className="mt-2 flex flex-col gap-2 sm:flex-row" data-testid="official-documents-loading">
-          <span className="block h-11 animate-pulse rounded-2xl bg-stone-100 sm:w-52" />
-          <span className="block h-11 animate-pulse rounded-2xl bg-stone-100 sm:w-52" />
+        <div className="mt-2" data-testid="official-documents-loading">
+          <PanelSkeleton what="the agenda and minutes" minHeight={62} lines={2} />
         </div>
       )}
       {!data && failed && (

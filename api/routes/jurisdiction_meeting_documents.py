@@ -108,7 +108,7 @@ def _normalize_jurisdiction_type(raw: Optional[str]) -> Optional[str]:
 
 # Words the platforms put around the name: "Event, Human Rights Commission on 2026-05-07 6:45 PM", "5:00 p.m. City Council".
 _AROUND_THE_NAME = re.compile(
-    r"^\s*(?:(?:meeting\s+)?(?:name|body|event|meeting|date)\s*,\s*)+"
+    r"^\s*(?:(?:meeting\s+)?(?:name|body|type|event|meeting|date)\s*,\s*)+"
     r"|^\s*\d{1,2}:\d{2}\s*[ap]\.?m\.?\s+"
     r"|\s*open video only in windows media player.*$"
     r"|\s+on\s+\d{4}-\d{2}-\d{2}\b.*$",

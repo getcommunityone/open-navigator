@@ -151,3 +151,13 @@ def test_a_place_can_send_only_its_newest_meetings(monkeypatch):
     assert [m["doc_date"] for m in body["meetings"]] == ["2026-12-09", "2026-12-08"]
     assert (body["meeting_count"], body["document_count"]) == (3, 3)
     assert len(client.get("/api/jurisdiction/x_1/meeting-documents").json()["meetings"]) == 3
+
+
+def test_a_file_whose_name_is_unsafe_is_not_on_the_towns_list(monkeypatch):
+    def row(day, title, board="Council"):
+        return {"doc_date": date(2026, 12, day), "body_name": board, "document_type": "agenda", "document_url": f"https://x.gov/{day}.pdf",
+                "source": "legistar", "event_meeting_id": None, "meeting_title": title}
+
+    client = _client(monkeypatch, _Conn([row(9, "Porn"), row(8, "City Council"), row(7, None, "porn")]), jurisdiction_meeting_documents)
+    body = client.get("/api/jurisdiction/x_1/meeting-documents").json()
+    assert [m["body_name"] for m in body["meetings"]] == ["City Council"] and body["document_count"] == 1

@@ -60,14 +60,25 @@ with recording as materialized (
         b.body_type,
         coalesce(s.meeting_key, b.video_id)       as meeting_key,
         concat_ws(' ', b.body_name, r.title)      as recording_name,
-        -- filed under the council, but the title is another board's: "Planning Board Meeting", "Human Services Commission"
-        b.body_type in ('council', 'county_commission')
-            and coalesce(r.title, '') ~* '\m(planning|zoning|appeals|adjustments?|human services?|parks|recreation|library|historic\w*|preservation|railroad|housing|health|redevelopment|utilit\w+|ethics|airport|transit|conservation)\M[^,;:]{0,30}\m(board|commission|committee|authority|agency)\M'
-            and coalesce(r.title, '') !~* '\m(council|alder\w*|commissioners|select ?(board|men)|trustees|supervisors|(city|town|county|village) (board|commission)|court|legislature|mayor|joint)\M'
-                                                  as is_other_board
+        -- filed under the council, but the title is another board's: "Planning Board Meeting", "Boston School Committee",
+        -- "Police Pension Board". The word before "board" says which: "City Commission" and "Miramar Commission" are the
+        -- council itself, and so is any title that names the council. A recording with no title keeps its board.
+        coalesce(b.body_type in ('council', 'county_commission')
+            and r.title ~* '\m(board|commission|committee|authority|agency)\M'
+            and r.title !~* '\m(council|alder\w*|commissioners|select ?(board|men)|trustees|supervisors|(city|town|county|village) (board|commission)|court|legislature|mayor|joint)\M'
+            and (
+                r.title ~* '\m(planning|zoning|appeals|adjustments?|human services?|parks|recreation|library|historic\w*|preservation|railroad|housing|health|redevelopment|utilit\w+|ethics|airport|transit|conservation|school)\M[^,;:]{0,30}\m(board|commission|committee|authority|agency)\M'
+                or exists (
+                    select 1
+                    from regexp_matches(r.title, '([a-z.'']+)\s+(?:board|commission|authority|agency)\M', 'gi') as w(word)
+                    where lower(w.word[1]) !~ '^(the|a|of|and|city|town|township|county|parish|village|borough|municipal|metro|metropolitan|regular|special|called|emergency|full|entire|governing|executive|monthly|weekly|first|second|third|fourth|fifth|morning|afternoon|evening|night|live|virtual|hybrid|draft|(jan|febr)uary|march|april|may|june|july|august|(septem|octo|novem|decem)ber|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|(mon|tues|wednes|thurs|fri|satur|sun)day)$'
+                      and position(regexp_replace(lower(w.word[1]), 's$', '') in lower(coalesce(p.name, ''))) = 0
+                )
+            ), false)                             as is_other_board
     from {{ ref('meeting_body_type') }} as b
     left join {{ ref('int_recorded_meeting') }} as r on r.video_id = b.video_id
     left join {{ ref('meeting_source_map') }} as s on s.source_id = b.video_id
+    left join {{ ref('jurisdictions') }} as p on p.jurisdiction_id = b.jurisdiction_id
     left join lateral (
         select {{ date_in_title('r.title') }} as title_date
         where r.title ~ '20[0-9]{2}|[0-9][./-][0-9]{1,2}[./-][0-9]'  -- no date is written without one of these
@@ -178,7 +189,13 @@ matched as materialized (
         coalesce(d.sitting = rn.sitting, false)                     as is_same_sitting,
         -- the file is the council's own meeting and the recording its briefing, or the other way round
         coalesce((d.sitting = 'work') <> (rn.sitting = 'work'), false) as is_other_sitting,
-        coalesce(rn.sitting = 'work' and d.sitting <> 'work', false) as is_briefing_only,
+        -- not even when it is the only file: the council's agenda on its briefing, or a work session's on the evening
+        -- meeting, unless the file is of both ("Workshop and Regular Meeting")
+        coalesce(
+            (d.sitting = 'work') <> (rn.sitting = 'work')
+            and not (d.sitting = 'work' and d.full_name ~* '\mregular\M'),
+            false
+        )                                                           as is_wrong_sitting,
         coalesce(
             r.body_type = d.body_type
             and not r.is_other_board
@@ -269,7 +286,7 @@ judged as (
                 and s.name_score = s.best_score
                 and count(*) filter (where s.is_same_board and s.name_score = s.best_score)
                     over (partition by s.video_id, s.document_type) = 1
-                and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1 and not s.is_briefing_only)) then 'same_board'
+                and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1 and not s.is_wrong_sitting)) then 'same_board'
             else 'same_place_and_day'
         end as match_basis
     from scored as s
@@ -290,7 +307,7 @@ select
     -- "Event, Board of Commissioners on 2025-12-02 9:00 AM Open Video Only in Windows Media Player" reads "Board of Commissioners"
     nullif(btrim(regexp_replace(
         regexp_replace(
-            regexp_replace(j.document_title, '^\s*(name|event|meeting)\s*,\s*', '', 'i'),
+            regexp_replace(j.document_title, '^\s*(meeting\s+)?(name|body|type|event|meeting)\s*,\s*', '', 'i'),
             '\s*open video only in windows media player.*$', '', 'i'),
         '\s+on \d{4}-\d{2}-\d{2}(\s+\d{1,2}:\d{2}\s*[ap]m)?', '', 'i')), '')::text as document_title,
     j.body_type::text                               as body_type,
