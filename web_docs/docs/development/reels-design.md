@@ -45,7 +45,7 @@ topics is said most.
 - **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
-`topic-nightly` reads the new recordings and rebuilds the clips each morning.
+`topic-nightly` reads the new recordings (since `2025-01-01`, `topic_minute_since`, [#5702](https://github.com/getcommunityone/open-navigator/issues/5702), in batches of up to 3,000 newest recordings at a time) and rebuilds the clips each morning.
 
 ## Where the clips come from
 

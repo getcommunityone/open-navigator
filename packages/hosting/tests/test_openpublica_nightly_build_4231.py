@@ -24,6 +24,7 @@ def test_nightly_models_are_named_without_plus():
         "int_openpublica_comment__vote_candidate",
         "openpublica_meeting_comment",
         "openpublica_youtube_mirror",
+        "int_openpublica_meeting__platform_date",
         "int_meeting_copy__overlap",
         "meeting_source_map",
     )
