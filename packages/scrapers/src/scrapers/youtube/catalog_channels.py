@@ -205,11 +205,12 @@ def registry_channel_rows(
 
 
 def catalog_only_channel_rows(cur, states_filter: Sequence[str] | None = None) -> list[dict[str, Any]]:
-    """Places and the cataloged channels no video is stored for, which the other two sources can't see.
+    """Places and their cataloged channels that the other two sources can't see.
 
-    Discover catalogs a channel when it finds it, but a channel with no recent upload that day stores no video. Only
-    channels tied to exactly one place count, and a name that was only guessed (``pattern_match``) doesn't. A channel
-    with stored videos is left to ``stored_channel_rows``, so its place never changes here.
+    Discover catalogs a channel when it finds it, but a channel with no recent upload that day stores no video, and
+    ``stored_channel_rows`` leaves out special districts, which int_jurisdictions doesn't hold. Only channels tied to
+    exactly one place count, and a name that was only guessed (``pattern_match``) doesn't. A channel whose stored
+    videos name another place is left out, so its place never changes here.
     """
     if not relation_exists(cur, CATALOG):
         return []
@@ -217,9 +218,13 @@ def catalog_only_channel_rows(cur, states_filter: Sequence[str] | None = None) -
     # LEFT: special districts aren't in int_jurisdictions, so theirs is the name saved with the channel.
     known = "LEFT JOIN intermediate.int_jurisdictions j ON j.jurisdiction_id = o.jid" if has_places else ""
     name = "COALESCE(j.name, o.name, o.jid)" if has_places else "COALESCE(o.name, o.jid)"
-    kind = "COALESCE(j.jurisdiction_type::text, o.kind)" if has_places else "o.kind"
-    no_video = (
-        f"AND NOT EXISTS (SELECT 1 FROM {STORED} y WHERE y.channel_id = c.channel_id)"
+    # The catalog often leaves the type out; a special district's id says it, or it would be read as a city.
+    kind = "COALESCE(o.kind, CASE WHEN STARTS_WITH(o.jid, 'special_district_') THEN 'special_district' END)"
+    if has_places:
+        kind = f"COALESCE(j.jurisdiction_type::text, {kind})"
+    no_other_place = (
+        f"""AND NOT EXISTS (SELECT 1 FROM {STORED} y WHERE y.channel_id = c.channel_id
+                            AND y.jurisdiction_id IS DISTINCT FROM BTRIM(p.place ->> 'jurisdiction_id'))"""
         if relation_exists(cur, STORED)
         else ""
     )
@@ -244,7 +249,7 @@ def catalog_only_channel_rows(cur, states_filter: Sequence[str] | None = None) -
               AND c.flagged_as_junk IS NOT TRUE
               AND COALESCE(c.discovery_method, '') <> 'pattern_match'
               AND BTRIM(COALESCE(p.place ->> 'jurisdiction_id', '')) <> ''
-              {no_video}
+              {no_other_place}
               {not_gated}
         ),
         one_place AS (

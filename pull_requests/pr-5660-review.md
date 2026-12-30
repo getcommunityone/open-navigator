@@ -12,17 +12,19 @@ verdict: approve
 # PR 5660 review
 
 ## Summary
-The nightly pass now checks 2,876 channels that Discover had found but nothing looked at again.
+The nightly pass now checks 3,403 channels that Discover had found but nothing looked at again.
 
 ## Scope of Change
 - One new read-only query in `catalog_channels.py`, its use in `continuous.py`, and a 45-day limit on a channel's first check.
 - No table, route or screen changes.
 
 ## Checks
-- Local warehouse, read-only: 9,216 channels before, 12,092 after, 0 lost, 0 moved to another place.
+- Local warehouse, read-only: 9,216 channels before, 12,619 after, 0 lost, 0 moved to another place.
+- A second reviewer found that special districts with stored videos were still left out; they are now in, and labelled
+  as special districts rather than cities.
 - Channels flagged as junk or non-government, guessed from a name, or tied to several places stay out, each with a test.
 - Bronze is only read. Video rows are written the same way as before.
-- About 2,900 more YouTube units a night, within the 60,000 allowed.
+- About 3,400 more YouTube units a night, within the 60,000 allowed.
 
 ## Findings
 - Blocking: none.

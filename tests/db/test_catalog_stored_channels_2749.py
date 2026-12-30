@@ -136,8 +136,8 @@ def test_missing_relations_read_as_empty(cur):
     assert _channel_ids(cc.stored_channel_rows(cur, None, "northport_0155200")[0]) == ["UC_junk", "UC_nor"]
 
 
-def test_a_cataloged_channel_with_no_stored_video_is_listed_for_its_one_place(cur):
-    """#5659: Discover found these channels; no video of theirs is stored, so nothing else lists them."""
+def test_a_cataloged_channel_no_other_source_sees_is_listed_for_its_one_place(cur):
+    """#5659: Discover found these channels, and neither the registry nor the stored videos list them."""
     cur.execute(
         "CREATE TABLE bronze.bronze_events_channels (channel_id text, channel_url text, channel_title text,"
         " discovery_method text, flagged_as_junk boolean, jurisdictions jsonb)"
@@ -146,7 +146,7 @@ def test_a_cataloged_channel_with_no_stored_video_is_listed_for_its_one_place(cu
     two = arlington[:-1] + ', {"jurisdiction_id": "hoover_0135896", "state_code": "AL"}]'
     water = (
         '[{"jurisdiction_id": "special_district_01", "jurisdiction_name": "Test Water District",'
-        ' "state_code": "AL", "jurisdiction_type": "special_district"}]'
+        ' "state_code": "AL"}]'
     )
     cur.executemany(
         "INSERT INTO bronze.bronze_events_channels VALUES (%s, NULL, 'Home', %s, %s, %s)",
@@ -159,12 +159,17 @@ def test_a_cataloged_channel_with_no_stored_video_is_listed_for_its_one_place(cu
             ("UC_tus", "website_scrape", False, arlington),  # stored videos already say Tuscaloosa
             ("UC_none", "website_scrape", False, None),
             ("UC_water", "website_scrape", False, water),  # special districts aren't in int_jurisdictions
+            ("UC_fire", "website_scrape", False, water),  # ... so its stored video doesn't list it either
         ],
+    )
+    cur.execute(
+        "INSERT INTO bronze.bronze_event_youtube (video_id, channel_id, jurisdiction_id)"
+        " VALUES ('fire1', 'UC_fire', 'special_district_01')"
     )
     rows = cc.catalog_only_channel_rows(cur, ["AL"])
     assert [(r["jurisdiction_id"], r["jurisdiction_type"], _channel_ids(r)) for r in rows] == [
         ("arlington_0102956", "municipality", ["UC_arl"]),
-        ("special_district_01", "special_district", ["UC_water"]),
+        ("special_district_01", "special_district", ["UC_fire", "UC_water"]),
     ]
     assert rows[1]["jurisdiction_name"] == "Test Water District"
     assert cc.catalog_only_channel_rows(cur, ["GA"]) == []
