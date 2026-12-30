@@ -117,7 +117,7 @@ def _setup(monkeypatch):
     import psycopg2
 
     monkeypatch.setattr(psycopg2, "connect", lambda dsn: types.SimpleNamespace(close=lambda: None))
-    app.dependency_overrides[require_admin] = lambda: None
+    monkeypatch.setitem(app.dependency_overrides, require_admin, lambda: None)
     return tasks, saved
 
 
