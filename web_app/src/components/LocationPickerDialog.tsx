@@ -65,7 +65,7 @@ function MyTownsPick({ towns, onPick }: { towns: readonly MyTown[]; onPick: (loc
   }
   return (
     <section aria-label="My towns" className="mb-6" data-testid="picker-my-towns">
-      <h3 className="text-sm font-semibold text-gray-700 mb-2">My towns</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-2">Towns you follow</h3>
       <ul className="flex flex-wrap gap-2">
         {towns.map((t) => (
           <li key={t.label + (t.id ?? '')}>

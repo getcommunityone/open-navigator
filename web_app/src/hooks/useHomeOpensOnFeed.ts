@@ -2,12 +2,16 @@
 // Anyone else gets the picture card with the question and the one search box. The header and Home read the same answer, so
 // the page never has two search boxes, or none.
 import { useAuth } from '../contexts/AuthContext'
-import { useLocation as useSavedTown, type LocationData } from '../contexts/LocationContext'
+import type { LocationData } from '../contexts/LocationContext'
 import { ownTown } from '../utils/myTowns'
+import { useReaderPlace } from './useMyTowns'
 
-/** `token`: this browser holds a sign-in that is still being read, so the page is drawn for it from the start. */
-export function homeOpensOnFeed(auth: { signedIn: boolean; loading: boolean; token: boolean }, saved: Partial<LocationData> | null): boolean {
-  return (auth.signedIn || (auth.loading && auth.token)) && ownTown(saved) !== null
+/**
+ * `token`: this browser holds a sign-in that is still being read, so the page is drawn for it from the start. `asking`: the
+ * reader's follows are still being read and may name their town (#5628), so the picture card isn't drawn and taken away.
+ */
+export function homeOpensOnFeed(auth: { signedIn: boolean; loading: boolean; token: boolean }, saved: Partial<LocationData> | null, asking = false): boolean {
+  return (auth.signedIn || (auth.loading && auth.token)) && (asking || ownTown(saved) !== null)
 }
 
 function hasToken(): boolean {
@@ -20,6 +24,6 @@ function hasToken(): boolean {
 
 export function useHomeOpensOnFeed(): boolean {
   const { isAuthenticated, isLoading } = useAuth()
-  const { location } = useSavedTown()
-  return homeOpensOnFeed({ signedIn: isAuthenticated, loading: isLoading, token: isLoading && hasToken() }, location)
+  const { place, pending } = useReaderPlace()
+  return homeOpensOnFeed({ signedIn: isAuthenticated, loading: isLoading, token: isLoading && hasToken() }, place, pending)
 }

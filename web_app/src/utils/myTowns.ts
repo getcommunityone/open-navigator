@@ -67,12 +67,30 @@ export function myTowns(active: LocationData | null, account: LocationData | nul
     // The account's town is known by name; a follow or the active town brings its id.
     else if (!twin.id && t.id) Object.assign(twin, { id: t.id, active: sameTown(t, now) })
   }
-  add(ownTown(account), !account?.city)
+  // Owner, 2026-12-29: one selected town at a time, so the account's counts only when none is picked.
+  if (!now) add(ownTown(account), !account?.city)
   for (const t of follows.flatMap(followedTown).reverse()) add(t, counties.has(t.id!))
   add(now, !active?.city)
   // Two followed towns can share a name: when the active town is known by name only, it is the first of them.
   const on = list.findIndex((t) => t.active)
   return list.map((t, i) => ({ ...t, active: i === on }))
+}
+
+/**
+ * The one place the site opens as the reader's own (owner, 2026-12-29, #5628): the town selected in this browser, else the
+ * account's, else the only town they follow. A whole state saved as a place isn't a town, so it hides neither. Following
+ * two or more towns picks none of them: the reader does. With no town at all it is the saved place as it is.
+ */
+export function readerPlace(active: LocationData | null, account: LocationData | null, follows: readonly FollowItem[]): LocationData | null {
+  if (ownTown(active)) return active
+  if (ownTown(account)) return account
+  const counties = follows.filter((f) => f.place_type === 'county').flatMap(followedTown)
+  const cities = follows.filter((f) => f.place_type !== 'county').flatMap(followedTown)
+  // A town and its county are one town's: the town is the closer of the two.
+  const [only, ...more] = cities.length ? cities : counties
+  if (!only || more.length) return active
+  const place = { state: only.stateCode, jurisdiction_id: only.id }
+  return cities.length ? { ...place, county: '', city: only.name } : { ...place, county: only.name, city: '', granularity: 'county' }
 }
 
 /** What the menu calls the page: one town, or two and more. */
