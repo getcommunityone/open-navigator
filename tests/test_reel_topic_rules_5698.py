@@ -8,8 +8,6 @@ from pathlib import Path
 from api.content_safety import UNSAFE_SPEECH_PG_PATTERN
 
 MACROS = Path(__file__).resolve().parents[1] / "dbt_project" / "macros" / "reel_topic_rules.sql"
-
-
 MODELS = Path(__file__).resolve().parents[1] / "dbt_project" / "models" / "intermediate"
 BUSIEST_MINUTE = MODELS / "int_topic_busiest_minute.sql"
 TOPIC_CLIP = MODELS / "int_reel_topic_clip.sql"
