@@ -2837,11 +2837,10 @@ sources:
 
       - name: place_home_tract
         description: "Census block group and tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
-      - name: place_home_address
+      - name: place_home_id
         description: >
-          The address, point and old place id of each event_place row that was blanked as a private home (#5560), with the
-          random home_id that took the place id's place. One row per (event_place_id, extracted_at). Written by the
-          event_place post-hook before it blanks; never served.
+          The random home_id of each private home (#5560). One row per (place_scope, place_id): the city and state, and the
+          place id read from the meeting. Made by the event_place_home build, which only adds rows. Never served.
       - name: place_geocode_cache
         description: |
           Geocode cache for AI-extracted places (filled asynchronously by the
@@ -5824,10 +5823,11 @@ models:
         description: "Always null."
 
   - name: stg_places__home_address
-    description: "Extracted places with a numbered street address, from bronze and from stored event_place rows; is_home marks private homes (#5560)."
+    description: "event_place rows with a numbered street address; is_home marks private homes (#5560). Holds addresses: never served."
     columns:
       - name: event_place_id
         data_tests:
+          - unique
           - not_null
       - name: is_home
         data_tests:

@@ -5,13 +5,10 @@
     full_refresh=false,
     on_schema_change='ignore',
     tags=['marts', 'event-extraction', 'ai'],
-    post_hook=["{{ trim_to_best_model() }}", "{{ mask_home_places() }}", "{{ mask_home_decision_refs() }}"]
+    post_hook=["{{ trim_to_best_model() }}"]
   )
 }}
 -- depends_on: {{ ref('analysis_model_rank') }}
--- depends_on: {{ ref('stg_places__home_address') }}
--- #5560: the post-hooks copy private home addresses to bronze.place_home_address and blank them, old rows and new. A row
--- with no copy is never blanked: the build fails and rolls back instead.
 -- #2699: the post_hook keeps one model per meeting, the best-ranked (seed analysis_model_rank).
 
 /*

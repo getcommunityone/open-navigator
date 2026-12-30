@@ -1,0 +1,121 @@
+{{
+    config(
+        materialized='table',
+        tags=['marts', 'event-extraction', 'geocode']
+    )
+}}
+
+/*
+    gold.event_decision_home (#5560): what an event_decision row is served with when it names a private home.
+
+    GRAIN: one row per event_decision_id (its latest extraction). PK event_decision_id. FK block_group_geoid ->
+    census_block_group. event_decision itself keeps every id as it was read; the public view shows these instead
+    (macros/served_home_area.sql). Every value here is safe to show: a home is its random home_id, never its address.
+
+    primary_place_id, place_refs    a home is its home_id. A place with a digit in its id and no answer in event_place_home
+                                    is left out: it may be a home nobody has checked.
+    subject_id                      the home's home_id when the subject is written as the home's address.
+    legislation_refs, financial_item_refs   without the ids that hold a home's address.
+    primary_latitude, primary_longitude     the point inside the area of the home that is the main place.
+    block_group_geoid, area_name    set only when every address the headline and statement give is a home, and all of those
+                                    homes are in one known block group. The API then says "a home in Block Group 2, Census
+                                    Tract 125.02" where an address was taken out (core_lib.privacy.home_area). public
+                                    serves only these rows and columns.
+*/
+
+{%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
+{#- An id written like an address ("rezoning_12_n_oak_st"), and one that holds the address of the place in the row "n". #}
+{%- set like_an_address = "'(^|_)[0-9]{1,6}[a-z]?_([a-z0-9]+_){1,4}" ~ suffix ~ "(_|$)'" %}
+{%- set holds_this_address = "('(^|[^0-9])' || n.house_number || '[a-z]?(_[a-z0-9]+)?_' || n.street_word || '(_|$)')" %}
+{%- set as_array = "case when jsonb_typeof({0}) = 'array' then {0} else '[]'::jsonb end" %}
+
+with decisions as (
+    select distinct on (event_decision_id)
+        event_decision_id, extracted_at, analysis_id, state_code, nullif(btrim(primary_place_id), '') as primary_place_id,
+        place_refs, subject_id, legislation_refs, financial_item_refs, concat_ws(' ', headline, decision_statement) as said
+    from {{ ref('event_decision') }}
+    order by event_decision_id, extracted_at desc
+),
+
+-- ord 0 is the main place
+refs as (
+    select d.event_decision_id, d.analysis_id, d.said, r.place_id, r.ord
+    from decisions as d
+    cross join lateral (
+        select x.place_id, x.ord
+        from jsonb_array_elements_text({{ as_array.format('d.place_refs') }}) with ordinality as x(place_id, ord)
+        union all
+        select d.primary_place_id, 0
+    ) as r
+    where r.place_id is not null
+),
+
+judged as (
+    select
+        r.event_decision_id, r.ord, h.is_home, h.home_id, h.house_number, h.street_word, h.block_group_geoid, h.area_name,
+        h.latitude, h.longitude,
+        case when h.is_home then h.home_id
+             when h.event_place_id is not null or r.place_id !~ '\d' then r.place_id end as shown_id,
+        h.house_number is not null and r.said ~ ('(^|[^0-9])' || h.house_number || '([^0-9]|$)') as is_said
+    from refs as r
+    left join {{ ref('event_place_home') }} as h on h.analysis_id = r.analysis_id and h.place_id = r.place_id
+),
+
+named as materialized (
+    select distinct event_decision_id, is_home, home_id, house_number, street_word
+    from judged
+    where house_number is not null and street_word is not null
+),
+
+shown as (
+    select
+        event_decision_id,
+        max(shown_id) filter (where ord = 0)                                              as primary_place_id,
+        bool_or(ord = 0 and (is_home or shown_id is null))                                as primary_is_hidden,
+        max(latitude) filter (where ord = 0 and is_home)                                  as primary_latitude,
+        max(longitude) filter (where ord = 0 and is_home)                                 as primary_longitude,
+        jsonb_agg(shown_id order by ord) filter (where ord > 0 and shown_id is not null)  as place_refs,
+        case when bool_and(is_home and block_group_geoid is not null) filter (where is_said)
+              and count(distinct block_group_geoid) filter (where is_said) = 1
+             then max(block_group_geoid) filter (where is_said) end                       as block_group_geoid,
+        max(area_name) filter (where is_said)                                             as area_name
+    from judged
+    group by event_decision_id
+)
+
+select
+    d.event_decision_id::text                                                             as event_decision_id,
+    d.extracted_at::timestamp                                                             as extracted_at,
+    d.state_code::text                                                                    as state_code,
+    s.primary_place_id::text                                                              as primary_place_id,
+    coalesce(s.primary_is_hidden, false)::boolean                                         as primary_is_hidden,
+    case when jsonb_typeof(d.place_refs) = 'array' then coalesce(s.place_refs, '[]'::jsonb) end as place_refs,
+    case
+        when d.subject_id !~ '\d' then d.subject_id
+        when exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and n.is_home
+                     and d.subject_id ~ {{ holds_this_address }})
+            then (select min(n.home_id) from named as n where n.event_decision_id = d.event_decision_id and n.is_home
+                  and d.subject_id ~ {{ holds_this_address }})
+        when d.subject_id !~ {{ like_an_address }}
+          or exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and not n.is_home
+                     and d.subject_id ~ {{ holds_this_address }})
+            then d.subject_id
+    end::text                                                                             as subject_id,
+{%- for column in ['legislation_refs', 'financial_item_refs'] %}
+    case when jsonb_typeof(d.{{ column }}) = 'array' then (
+        select coalesce(jsonb_agg(e.ref order by e.ord), '[]'::jsonb)
+        from jsonb_array_elements(d.{{ column }}) with ordinality as e(ref, ord)
+        where e.ref::text !~ '\d'
+           or not exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and n.is_home
+                          and btrim(e.ref::text, '"') ~ {{ holds_this_address }})
+          and (btrim(e.ref::text, '"') !~ {{ like_an_address }}
+               or exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and not n.is_home
+                          and btrim(e.ref::text, '"') ~ {{ holds_this_address }}))
+    ) end                                                                                 as {{ column }},
+{%- endfor %}
+    s.primary_latitude::double precision                                                  as primary_latitude,
+    s.primary_longitude::double precision                                                 as primary_longitude,
+    s.block_group_geoid::text                                                             as block_group_geoid,
+    case when s.block_group_geoid is not null then s.area_name end::text                  as area_name
+from decisions as d
+left join shown as s on s.event_decision_id = d.event_decision_id

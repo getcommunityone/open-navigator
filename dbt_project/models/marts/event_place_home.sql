@@ -1,0 +1,81 @@
+{#- The block group shapes can be absent on a fresh warehouse, as in census_block_group.sql. #}
+{%- set has_shapes = adapter.get_relation(database=target.database, schema='bronze', identifier='bronze_census_block_group') if execute else true -%}
+{{
+    config(
+        materialized='table',
+        tags=['marts', 'event-extraction', 'geocode'],
+        indexes=[{'columns': ['analysis_id', 'place_id']}],
+        pre_hook=[
+            "create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)",
+            "create table if not exists bronze.place_home_id (place_scope text not null, place_id text not null, home_id text not null unique, made_at timestamptz not null default now(), primary key (place_scope, place_id))",
+            "insert into bronze.place_home_id (place_scope, place_id, home_id) select h.place_scope, h.place_id, 'place_home_' || translate(left(replace(gen_random_uuid()::text, '-', ''), 16), '0123456789', 'ghijklmnop') from (select distinct place_scope, place_id from {{ ref('stg_places__home_address') }} where is_home) as h on conflict do nothing"
+        ]
+    )
+}}
+
+/*
+    gold.event_place_home (#5560): is this extracted place a private home, and which area do we show instead?
+
+    GRAIN: one row per event_place row. PK event_place_id. FK block_group_geoid -> census_block_group. PRIVATE: place_id is
+    the address as a slug. Never add it to publish_public_serving.
+
+    Nothing in event_place, event_decision or bronze is changed for a home. The public views join this table and show a home
+    as its home_id, its area_name and a point inside that area (macros/served_home_area.sql).
+
+    home_id is random and made once, in bronze.place_home_id, which is only ever added to. Nobody can find it by hashing
+    known addresses, and it has no digits. One address in one city has one id in every meeting.
+
+    The area is the Census block group: the one ingestion.geocode.home_tracts found for the address, else the one that holds
+    the point we had. A single census block is never used, because it can be one house. latitude and longitude are the
+    block group's own point (census_block_group), which is inside it.
+*/
+
+with places as (
+    select distinct on (event_place_id) event_place_id, extracted_at, analysis_id, place_id
+    from {{ ref('event_place') }}
+    order by event_place_id, extracted_at desc
+),
+
+numbered as materialized (
+    select h.event_place_id, h.is_home, h.house_number, h.street_word, i.home_id, t.block_group_geoid
+    from {{ ref('stg_places__home_address') }} as h
+    left join bronze.place_home_id as i on h.is_home and i.place_scope = h.place_scope and i.place_id = h.place_id
+    left join {{ source('bronze', 'place_home_tract') }} as t on h.is_home and t.event_place_id = h.event_place_id
+),
+
+-- no match for the address, but a point we already had: the block group that holds it
+from_point as (
+{%- if has_shapes %}
+    select g.event_place_id, b.geoid
+    from {{ ref('event_place_geocoded') }} as g
+    cross join lateral (
+        select s.geoid
+        from {{ source('bronze', 'bronze_census_block_group') }} as s
+        where st_contains(s.geom, st_setsrid(st_makepoint(g.longitude, g.latitude), 4326))
+        order by s.vintage desc, s.geoid
+        limit 1
+    ) as b
+    where g.event_place_id in (select n.event_place_id from numbered as n where n.is_home and n.block_group_geoid is null)
+      and g.latitude is not null and g.longitude is not null
+{%- else %}
+    select null::text as event_place_id, null::text as geoid where false
+{%- endif %}
+)
+
+select
+    p.event_place_id::text                      as event_place_id,
+    p.extracted_at::timestamp                   as extracted_at,
+    p.analysis_id::integer                      as analysis_id,
+    p.place_id::text                            as place_id,
+    coalesce(n.is_home, false)::boolean         as is_home,
+    n.home_id::text                             as home_id,
+    n.house_number::text                        as house_number,
+    n.street_word::text                         as street_word,
+    c.geoid::text                               as block_group_geoid,
+    ({{ block_group_name('c.geoid') }})::text   as area_name,
+    c.latitude::double precision                as latitude,
+    c.longitude::double precision               as longitude
+from places as p
+left join numbered as n on n.event_place_id = p.event_place_id
+left join from_point as f on f.event_place_id = p.event_place_id
+left join {{ ref('census_block_group') }} as c on n.is_home and c.geoid = coalesce(n.block_group_geoid, f.geoid)

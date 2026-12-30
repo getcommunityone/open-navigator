@@ -1,7 +1,6 @@
 {{
     config(
         materialized='view',
-        pre_hook=["create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)", "alter table bronze.place_home_tract add column if not exists block_group_geoid text"],
         tags=['marts', 'event-extraction', 'ai', 'geocode']
     )
 }}
@@ -30,6 +29,19 @@ NULL when still ungeocoded).
 with ep as (
     select
         *,
+        -- Place-like types that may surface Nominatim/Census cache coordinates (#497).
+        -- Non-place extraction noise (year, currency, person, …) kept in the cache is
+        -- not joined onto the map. Keep in sync with
+        -- ingestion.geocode.backfill_places.NOMINATIM_PLACE_TYPES (+ street_address).
+        coalesce(place_type in (
+            'street_address',
+            'facility', 'corridor', 'neighborhood', 'subdivision', 'intersection',
+            'city', 'campus', 'park', 'bridge', 'street', 'region', 'state',
+            'county', 'municipality', 'country', 'jurisdiction', 'parcel',
+            'school', 'infrastructure', 'incorporated_municipality',
+            'natural_feature', 'natural_resource', 'development',
+            'body_of_water', 'river', 'continent', 'government_agency'
+        ), false) as is_place_like,
         lower(regexp_replace(
             trim(coalesce(normalized_address, geocode_query, raw_text)),
             '\s+', ' ', 'g'
@@ -45,24 +57,6 @@ cache as (
         geocode_source as cache_geocode_source
     from {{ source('bronze', 'place_geocode_cache') }}
     where geocode_status = 'ok'
-),
-
--- Place-like types that may surface Nominatim/Census cache coordinates (#497).
--- Non-place extraction noise (year, currency, person, …) kept in the cache is
--- not joined onto the map. Keep in sync with
--- ingestion.geocode.backfill_places.NOMINATIM_PLACE_TYPES (+ street_address).
-place_like as (
-    select *
-    from ep
-    where place_type = 'street_address'
-       or place_type in (
-            'facility', 'corridor', 'neighborhood', 'subdivision', 'intersection',
-            'city', 'campus', 'park', 'bridge', 'street', 'region', 'state',
-            'county', 'municipality', 'country', 'jurisdiction', 'parcel',
-            'school', 'infrastructure', 'incorporated_municipality',
-            'natural_feature', 'natural_resource', 'development',
-            'body_of_water', 'river', 'continent', 'government_agency'
-       )
 )
 
 select
@@ -90,17 +84,17 @@ select
     -- existing coordinates win; cache only fills gaps for place-like types
     coalesce(
         ep.latitude,
-        case when pl.event_place_id is not null then c.cache_latitude end
+        case when ep.is_place_like then c.cache_latitude end
     ) as latitude,
     coalesce(
         ep.longitude,
-        case when pl.event_place_id is not null then c.cache_longitude end
+        case when ep.is_place_like then c.cache_longitude end
     ) as longitude,
 
     -- provenance of the surfaced coordinate
     case
         when ep.latitude is not null and ep.longitude is not null then 'extract'
-        when pl.event_place_id is not null
+        when ep.is_place_like
              and c.cache_latitude is not null and c.cache_longitude is not null
             then coalesce(c.cache_geocode_source, 'geocode_cache')
         else null
@@ -112,14 +106,6 @@ select
     ep.mention_count,
 
     ep.source_ai_model,
-    ep.extracted_at,
-
-    -- private homes keep only this (#5560)
-    ht.tract_geoid,
-    ht.block_group_geoid
+    ep.extracted_at
 from ep
-left join {{ source('bronze', 'place_home_tract') }} ht
-    on ht.event_place_id = ep.event_place_id
-   and ep.place_id ~ '^home_[0-9a-f]{12}$'
-left join place_like pl on pl.event_place_id = ep.event_place_id
 left join cache c on c.geocode_key = ep.geocode_key

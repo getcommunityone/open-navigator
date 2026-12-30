@@ -16,12 +16,7 @@
 with
 
 source as (
-    -- private homes are left out: no address or point of theirs goes further (#5560)
-    select p.* from {{ ref('bronze_places_from_ai') }} as p
-    where not exists (
-        select 1 from {{ ref('stg_places__home_address') }} as h
-        where h.is_home and h.event_place_id = md5(p.source_event_id_place_id)
-    )
+    select * from {{ ref('bronze_places_from_ai') }}
 ),
 
 parsed as (

@@ -5,11 +5,10 @@
     full_refresh=false,
     on_schema_change='fail',
     tags=['marts', 'event-extraction', 'ai'],
-    post_hook=["{{ trim_to_best_model() }}", "{{ mask_home_decision_refs() }}"]
+    post_hook=["{{ trim_to_best_model() }}"]
   )
 }}
 -- depends_on: {{ ref('analysis_model_rank') }}
--- #5560: a private home's place slug is its address; the post-hook swaps it for the random id event_place uses.
 -- #2699: the post_hook keeps one model per meeting, the best-ranked (seed analysis_model_rank).
 
 /*

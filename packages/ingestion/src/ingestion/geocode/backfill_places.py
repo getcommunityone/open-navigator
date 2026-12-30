@@ -597,7 +597,8 @@ async def run_nominatim(
             )
             consecutive_errors = 0
         except Exception as exc:  # transport/network error — do NOT cache
-            logger.warning("Nominatim error for {!r}: {}", target.query_text, exc)
+            # The text and the error's URL can hold a home address (#5560): log the place in the list instead.
+            logger.warning("Nominatim error for target {} of {}: {}", processed + 1, len(targets), type(exc).__name__)
             geo = None
             transient = True
             consecutive_errors += 1
@@ -631,9 +632,10 @@ async def run_nominatim(
                     block_geoid = block_lookup(float(geo["latitude"]), float(geo["longitude"]))
                 except (OSError, ValueError) as exc:
                     logger.warning(
-                        "Census block lookup failed for {!r}; keeping lat/lon without block: {}",
-                        target.query_text,
-                        exc,
+                        "Census block lookup failed for target {} of {}; keeping lat/lon without block: {}",
+                        processed + 1,
+                        len(targets),
+                        type(exc).__name__,
                     )
             pending.append(
                 {
@@ -728,7 +730,7 @@ async def backfill_blocks(
             block_geoid = block_lookup(float(row["latitude"]), float(row["longitude"]))
             consecutive_errors = 0
         except (OSError, ValueError) as exc:
-            logger.warning("Census block lookup error for {!r}: {}", row["geocode_key"], exc)
+            logger.warning("Census block lookup error for row {} of {}: {}", processed + 1, len(rows), type(exc).__name__)
             consecutive_errors += 1
             if consecutive_errors >= max_consecutive_errors:
                 logger.error(
