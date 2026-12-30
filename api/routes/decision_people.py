@@ -12,8 +12,10 @@ show, by the privacy rules (AGENTS.md, "Privacy and data ethics"):
   reliable: the official record's title, else the slug's own title word. A title heard only as a form of address
   ("chief_sky_unknown") stays in the name ("Chief Sky") with no role.
 - **Everyone else** is "First L." with no role, and only when a first and last name are on record (one word, or an
-  honorific and a surname such as "mrs_gonzalez", may be a surname and is left out). Anyone the slug calls a student, minor or child is never shown, and no one but officials
-  is shown for a school-board decision.
+  honorific and a surname such as "mrs_gonzalez", may be a surname and is left out). Some slugs are written last name
+  first: ``core_lib.privacy.name_order`` tells which word is the first name, and a name whose order it can't tell is left
+  out (#5610). Anyone the slug calls a student, minor or child is never shown, and no one but officials is shown for a
+  school-board decision.
 - A slug with no recoverable name, or with no role and no way to tell the place from the name, is left out. Nothing is
   guessed.
 """
@@ -22,8 +24,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Iterable, Literal, Optional
 
+from core_lib.privacy.name_order import first_and_last, leanings
 from pydantic import BaseModel
 
 Kind = Literal["official", "resident"]
@@ -79,9 +83,10 @@ MINOR_TOKENS = frozenset({"student", "students", "minor", "child", "children", "
 #: Form-of-address words that can lead a slug. Honorifics say nothing about office; titles do (but not reliably a role).
 HONORIFICS = frozenset({"mr", "mrs", "ms", "miss", "dr", "rev", "reverend", "sir"})
 LEAD_TITLES = frozenset(
-    {"mayor", "councilmember", "councilman", "councilwoman", "councilor", "commissioner", "chief", "alderman", "alderwoman",
-     "chair", "chairman", "chairwoman", "trustee", "supervisor", "sheriff", "judge", "selectman", "selectwoman", "officer",
-     "superintendent", "director"}
+    {"mayor", "councilmember", "councilman", "councilwoman", "councilor", "councillor", "councilperson", "commissioner", "chief",
+     "alder", "alderman", "alderwoman", "alderperson", "assemblyman", "assemblywoman", "assemblymember", "senator",
+     "chair", "chairman", "chairwoman", "trustee", "supervisor", "sheriff", "judge", "selectman", "selectwoman", "selectperson",
+     "officer", "superintendent", "director"}
 )
 
 # Role phrases as token tuples -> (label, official). Longest phrases are tried first, so "city attorney" (an official)
@@ -100,6 +105,8 @@ _ROLE_PHRASES: dict[tuple[str, ...], tuple[Optional[str], bool]] = {
     ("councilwoman",): ("Councilwoman", True),
     ("councilor",): ("Councilor", True),
     ("councillor",): ("Councillor", True),
+    ("councilperson",): ("Councilperson", True),
+    ("alder",): ("Alder", True),
     ("alderman",): ("Alderman", True),
     ("alderwoman",): ("Alderwoman", True),
     ("alderperson",): ("Alderperson", True),
@@ -108,9 +115,18 @@ _ROLE_PHRASES: dict[tuple[str, ...], tuple[Optional[str], bool]] = {
     ("supervisor",): ("Supervisor", True),
     ("selectman",): ("Selectman", True),
     ("selectwoman",): ("Selectwoman", True),
+    ("selectperson",): ("Selectperson", True),
+    ("selectmen",): ("Select Board Member", True),
+    ("select", "member"): ("Select Board Member", True),
+    ("selectboard", "member"): ("Select Board Member", True),
+    ("selectboard",): ("Select Board Member", True),
     ("select", "board", "member"): ("Select Board Member", True),
     ("select", "board"): ("Select Board Member", True),
     ("trustee",): ("Trustee", True),
+    ("assemblyman",): ("Assemblyman", True),
+    ("assemblywoman",): ("Assemblywoman", True),
+    ("assemblymember",): ("Assemblymember", True),
+    ("senator",): ("Senator", True),
     ("vice", "chair"): ("Vice Chair", True),
     ("chair",): ("Chair", True),
     ("chairman",): ("Chair", True),
@@ -159,6 +175,8 @@ _ROLE_PHRASES: dict[tuple[str, ...], tuple[Optional[str], bool]] = {
     ("role",): (None, False),
 }
 _PHRASES = sorted(_ROLE_PHRASES, key=len, reverse=True)
+#: Words that say somebody speaks for themselves. An id that gives one before any title isn't an official's.
+PRIVATE_ROLES = frozenset({"applicant", "citizen", "homeowner", "landowner", "neighbor", "neighbour", "owner", "petitioner", "resident"})
 
 #: Words that mark a place rather than a name, when a slug has no role word.
 _PLACE_WORDS = frozenset({"city", "county", "town", "village", "borough", "township", "of", "council", "common", "board",
@@ -181,6 +199,26 @@ def _letters(s: str) -> list[str]:
     return re.findall(r"[a-z]+", (s or "").lower())
 
 
+def _role_from(toks: list[str], start: int = 0) -> Optional[tuple[int, tuple[str, ...]]]:
+    """Where the first role in a slug's words stands, and its words. "john_alder_resident" is John Alder, a resident."""
+    for i in range(start, len(toks)):
+        for ph in _PHRASES:
+            if tuple(toks[i : i + len(ph)]) != ph:
+                continue
+            if i == start + 1 and len(ph) == 1 and _ROLE_PHRASES[ph][1] and _is_a_last_name(toks, i):
+                break
+            return i, ph
+    return None
+
+
+def _is_a_last_name(toks: list[str], i: int) -> bool:
+    """Whether a title right after one name word is that person's last name: a private role follows it, or the title is
+    "alder" and the word before it is a first name ("mary_alder", not "evers_alder")."""
+    if i + 1 < len(toks) and toks[i + 1] in PRIVATE_ROLES:
+        return True
+    return toks[i] == "alder" and leanings().get(toks[i - 1], 0) > 0
+
+
 def parse_slug(slug: str, jurisdiction_name: Optional[str] = None) -> Optional[ParsedSlug]:
     """Split a speaker slug into name, role and whether the role is an office. None when nothing usable is in it."""
     toks = [t for t in (slug or "").lower().split("_") if t]
@@ -194,14 +232,7 @@ def parse_slug(slug: str, jurisdiction_name: Optional[str] = None) -> Optional[P
     lead = None
     if toks[0] in HONORIFICS or toks[0] in LEAD_TITLES:
         lead, start = toks[0], 1
-    role_at, role = None, None
-    for i in range(start, len(toks)):
-        for ph in _PHRASES:
-            if tuple(toks[i : i + len(ph)]) == ph:
-                role_at, role = i, ph
-                break
-        if role_at is not None:
-            break
+    role_at, role = _role_from(toks, start) or (None, None)
     if role_at is not None:
         name = toks[start:role_at]
     else:
@@ -302,12 +333,13 @@ def person_for(
     if school_board or p.lead in HONORIFICS:
         # No one but officials at a school board; an honorific and a surname is not a first name.
         return None
-    toks = [t for t in p.name_tokens if t not in ("sr", "jr")]
-    if len(toks) < 2:
-        return None  # one word may be a surname: without a first and last name there is no "First L." to show
+    order = first_and_last(p.name_tokens)
+    if order is None:
+        return None  # one word may be a surname, and so may the first of two when nothing says which is which
+    first, last = order
     # The slug holds a private resident's full name: the evidence says only that one was recorded (AGENTS.md, Privacy).
     return {
-        "name": f"{_title([toks[0]])} {toks[-1][0].upper()}.", "role": None, "kind": "resident",
+        "name": f"{_title([first])} {last[0].upper()}.", "role": None, "kind": "resident",
         **_held_by("ai_held_by_resident", "held_by names a first and last name (resident, name shortened)"),
     }
 
@@ -411,6 +443,7 @@ def _jsonb(raw: Any) -> Any:
         return None
 
 
+@lru_cache(maxsize=4096)
 def redact_speaker_slug(slug: str) -> Optional[str]:
     """Redact a raw ``speaker_id`` slug for wire emission (#4744).
 
@@ -418,7 +451,8 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
     - Minors/students and honorific+surname without an official title return None.
     - Private residents and unknown-role speakers keep only first name + last
       initial (``rodry_r_resident``, ``kyle_d``), or the non-name role word
-      (``resident``) when only one name token precedes the role.
+      (``resident``) when only one name token precedes the role, or when the
+      words don't say which of them is the first name (#5610).
     """
     toks = [t for t in (slug or "").strip().lower().split("_") if t]
     while toks and toks[-1].isdigit():
@@ -427,25 +461,15 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
         return None
     if toks[0] in LEAD_TITLES:
         return slug
-    for i in range(len(toks)):
-        for ph in _PHRASES:
-            if tuple(toks[i : i + len(ph)]) == ph:
-                if _ROLE_PHRASES[ph][1]:
-                    return slug
-                break
+    role = found = _role_from(toks)
+    while found and found[1][0] not in PRIVATE_ROLES:
+        if _ROLE_PHRASES[found[1]][1]:
+            return slug
+        found = _role_from(toks, found[0] + len(found[1]))
     if toks[0] in HONORIFICS:
         return None
 
-    role_at: Optional[int] = None
-    role_ph: Optional[tuple[str, ...]] = None
-    for i in range(len(toks)):
-        for ph in _PHRASES:
-            if tuple(toks[i : i + len(ph)]) == ph:
-                role_at, role_ph = i, ph
-                break
-        if role_at is not None:
-            break
-
+    role_at, role_ph = role or (None, None)
     suffixes = {"sr", "jr", "ii", "iii", "iv"}
     role_noise = {"unknown", "unidentified", "person", "role"}
     raw_name = toks[:role_at] if role_at is not None else toks
@@ -453,22 +477,23 @@ def redact_speaker_slug(slug: str) -> Optional[str]:
     role_tail = "_".join(role_ph) if role_ph and role_ph[0] not in role_noise else ""
 
     if role_at is not None:
-        if len(name_toks) >= 2:
-            base = f"{name_toks[0]}_{name_toks[-1][0]}"
+        order = first_and_last(name_toks)
+        if order:
+            base = f"{order[0]}_{order[1][0]}"
             return f"{base}_{role_tail}" if role_tail else base
         return role_tail or None
 
-    if len(name_toks) >= 2:
-        return f"{name_toks[0]}_{name_toks[1][0]}"
-    return None
+    # No role word: the place's name may follow, so only the first two words are read as the person's.
+    order = first_and_last(name_toks[:2])
+    return f"{order[0]}_{order[1][0]}" if order else None
 
 
-def redact_speaker_slugs(slugs: Iterable[str]) -> list[str]:
-    """Redact a list of raw speaker slugs for API JSON responses (#4744)."""
+def redact_speaker_slugs(slugs: Iterable[str], *, school_board: bool = False) -> list[str]:
+    """Redact a list of raw speaker slugs for API JSON responses (#4744). At a school board only officials are left (#5610)."""
     out: list[str] = []
     for s in slugs:
         redacted = redact_speaker_slug(s)
-        if redacted:
+        if redacted and (redacted == s or not school_board):
             out.append(redacted)
     return out
 

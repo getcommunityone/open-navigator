@@ -7,11 +7,13 @@ when a topic is asked, and ``public.meeting_place_tract`` when a Census block (1
 tract (11 digits) is asked. All are dbt models: nothing is derived here. Private-home rows are always excluded from
 playable clips (``NOT mpt.is_private_home``), and GEOIDs are never logged or attached to trace spans. Listings that
 hold unsafe words are left out of the items and the total (``api.content_safety``), and headlines pass through name
-redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``).
+redaction (#1468). ``q`` is matched after that, on the words we serve (#5589, ``api/reel_search.py``). ``summary`` is the
+decision's sentence as its own page serves it (#5590).
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
@@ -40,7 +42,9 @@ _COLUMNS = """c.event_decision_id, c.event_meeting_id, c.video_id, c.window_star
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no,
     (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) AS decision_statement"""
+     ORDER BY e.extracted_at DESC LIMIT 1) AS decision_statement,
+    (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
+     ORDER BY e.extracted_at DESC LIMIT 1) AS primary_theme"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.event_decision_id"
@@ -161,6 +165,11 @@ class ReelClip(WithDecisionSentence):
     #: Null when the record has no count; never 0 in its place.
     vote_yes: int | None = None
     vote_no: int | None = None
+    #: The decision's own theme, as ``theme`` filters by it; null when the reading gave none.
+    theme: str | None = None
+    #: The AI's sentence on what was decided, word for word as ``GET /api/decision/{id}`` serves it; null when it has unsafe
+    #: words. ``add_summary`` sets it.
+    summary: str | None = None
     #: With ``q``: the headline or the decision's sentence that has the words, ``<mark>`` around them. Null without ``q``, and
     #: when only the place, the body or the state has them.
     matched_text: str | None = None
@@ -203,7 +212,15 @@ def _clip(r) -> ReelClip:
         outcome=r["outcome"],
         vote_yes=r["vote_yes"],
         vote_no=r["vote_no"],
+        theme=r["primary_theme"],
     )
+
+
+def add_summary(clips: Sequence[ReelClip]) -> None:
+    """Give each clip its sentence to serve (#5590), just before ``redact_response``, which cleans it. A sentence with unsafe
+    words is left empty, and its clip still plays. Only for the clips of one answer: a search reads every clip."""
+    for c in clips:
+        c.summary = None if is_unsafe(c.decision_statement) else c.decision_statement
 
 
 @router.get("", response_model=ReelList)
@@ -321,6 +338,7 @@ async def list_reels(
             matched_scope = None
         span.set_attribute("reels.total", total)
         span.set_attribute("reels.matched_scope", matched_scope or "")
+        add_summary(items)
         return await redact_response(
             ReelList(
                 items=items,
