@@ -25,7 +25,7 @@ import os
 import re
 import time
 from datetime import date
-from typing import Any, Dict, List, Literal, Mapping, Optional
+from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
 import asyncpg
@@ -36,7 +36,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api import topic_readings as readings
-from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
+from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.content_safety import is_unsafe, safe_sql
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.privacy_redaction import (
@@ -540,10 +540,15 @@ _SAID_CTE_TMPL = f"""{_SAID_SCOPED_CTE},
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
         ORDER BY s.topic_transcript_link_id, s.meeting_passage_speaker_id
     ),
-    -- The scope's meetings that aren't school-board meetings, filtered once (#4526). Joined to meeting_comment directly,
-    -- the planner expected one comment row and re-ran both regexes over every link once per comment: 5 M checks, 30 s.
+    -- The scope's meetings that have a comment on the topic, then those of them that aren't school-board meetings, each
+    -- found once (#4526, #5615). Joined to meeting_comment directly, the planner expected one comment row and re-ran both
+    -- regexes over every link once per comment: 5 M checks, 30 s. Run on the whole scope, they cost 0.3 s for no reader.
+    com_met AS MATERIALIZED (
+        SELECT sc.video_id, sc.jurisdiction_name, sc.event_title FROM scoped sc
+        WHERE sc.video_id IN (SELECT c.video_id FROM meeting_comment c WHERE $1 = ANY(c.topic_ids))
+    ),
     com_scope AS MATERIALIZED (
-        SELECT sc.video_id FROM scoped sc
+        SELECT sc.video_id FROM com_met sc
         WHERE coalesce(sc.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
           AND coalesce(sc.event_title, '') !~* '{_SCHOOL_TITLE_RE}'
     ),
@@ -562,7 +567,7 @@ _SAID_CTE_TMPL = f"""{_SAID_SCOPED_CTE},
           AND coalesce(c.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
         GROUP BY c.video_id
     ),
-    said AS (
+    said AS MATERIALIZED (
         SELECT sc.*, lean.public_stance, lean.public_position, act.vote,
                spk.speaker_kind, spk.speaker_display_name, spk.speaker_role,
                spk.meeting_passage_speaker_id, spk.meeting_speaker_intro_id,
@@ -619,40 +624,57 @@ def _said_action_cte(data_centers: bool) -> str:
 
 # $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the ones not read
 # yet, then the ones read that only mention the topic (in passing); a named person first within each group; newest first after that. Anything else keeps the newest-first order.
-_SAID_ITEMS_TAIL = f"""
-    SELECT said.*, {HEADLINE_COLS}
-    FROM said
-    {headline_join("said.video_id")}
-    ORDER BY CASE WHEN $6::text = 'people' THEN said.said_rank ELSE 0 END,
+_SAID_ORDER = """CASE WHEN $6::text = 'people' THEN said.said_rank ELSE 0 END,
              CASE WHEN $6::text = 'people' AND said.has_person THEN 0 ELSE 1 END,
              CASE WHEN $6::text = 'people' AND said.start_seconds IS NOT NULL THEN 0 ELSE 1 END,
-             said.event_date DESC NULLS LAST, said.n_keyword_hits DESC, said.video_id
-    LIMIT $4 OFFSET $5
-"""
+             said.event_date DESC NULLS LAST, said.n_keyword_hits DESC, said.video_id"""
 
-_SAID_COUNTS_TAIL = """
-    SELECT count(*)::int AS total,
-           count(*) FILTER (WHERE public_stance = 'against')::int AS against,
-           count(*) FILTER (WHERE public_stance = 'for')::int AS for_,
-           count(*) FILTER (WHERE public_stance = 'split')::int AS split,
-           count(*) FILTER (WHERE public_stance = 'silent')::int AS silent,
-           count(*) FILTER (WHERE public_stance IS NULL)::int AS unread,
-           count(*) FILTER (WHERE vote = 'advanced')::int AS vote_advanced,
-           count(*) FILTER (WHERE vote = 'blocked')::int AS vote_blocked,
-           count(*) FILTER (WHERE vote = 'tabled_or_deferred')::int AS vote_tabled,
-           count(*) FILTER (WHERE has_person)::int AS with_person,
-           count(*) FILTER (WHERE said_rank = 0)::int AS public_position_meetings,
-           count(*) FILTER (WHERE said_rank = 3)::int AS in_passing
-    FROM said
-"""
+# The scope's counts, one row. Read with the first page only, from the same rows as the page: the two were separate
+# queries, and each read every meeting on the topic again (#5615).
+_SAID_TALLY_CTE = """,
+    tally AS (
+        SELECT count(*)::int AS tally_total,
+               count(*) FILTER (WHERE public_stance = 'against')::int AS tally_against,
+               count(*) FILTER (WHERE public_stance = 'for')::int AS tally_for_,
+               count(*) FILTER (WHERE public_stance = 'split')::int AS tally_split,
+               count(*) FILTER (WHERE public_stance = 'silent')::int AS tally_silent,
+               count(*) FILTER (WHERE public_stance IS NULL)::int AS tally_unread,
+               count(*) FILTER (WHERE vote = 'advanced')::int AS tally_vote_advanced,
+               count(*) FILTER (WHERE vote = 'blocked')::int AS tally_vote_blocked,
+               count(*) FILTER (WHERE vote = 'tabled_or_deferred')::int AS tally_vote_tabled,
+               count(*) FILTER (WHERE has_person)::int AS tally_with_person,
+               count(*) FILTER (WHERE said_rank = 0)::int AS tally_public_position_meetings,
+               count(*) FILTER (WHERE said_rank = 3)::int AS tally_in_passing
+        FROM said
+    )"""
 
+
+_TALLY_NAMES = tuple(re.findall(r"AS tally_(\w+)", _SAID_TALLY_CTE))
+
+
+def _said_page_tail(tally: bool) -> str:
+    """The page's rows. The headline is looked up for them alone, never for every meeting on the topic (#5615)."""
+    return f"""{_SAID_TALLY_CTE if tally else ""},
+    page AS (
+        SELECT said.*, row_number() OVER (ORDER BY {_SAID_ORDER}) AS page_order
+        FROM said
+        ORDER BY page_order
+        LIMIT $4 OFFSET $5
+    )
+    SELECT page.*{", tally.*" if tally else ""}, {HEADLINE_COLS}
+    FROM page
+    {"CROSS JOIN tally" if tally else ""}
+    {headline_join("page.video_id")}
+    ORDER BY page.page_order
+"""
 
 
 def said_sql(
     side: Optional[TopicSide] = None, proposition: Optional[str] = None, legacy: bool = False, data_centers: bool = False
 ) -> tuple[str, str]:
-    """(items SQL, counts SQL) for the "What was said" list. ``side`` None = the v1 topic_meeting_lean reading; a side
-    reads the v4 readings of ONE ``proposition`` (a slug already checked against the topic) for that side."""
+    """(first page SQL, later page SQL) for the "What was said" list; ``split_tally`` takes the first page's rows apart.
+    ``side`` None = the v1 topic_meeting_lean reading; a side reads the v4 readings of ONE ``proposition`` (a slug already
+    checked against the topic) for that side."""
     if side is not None and proposition is None:
         raise ValueError("a v4 reading needs the proposition")
     return _said_sql_cached(side, proposition, legacy, data_centers)
@@ -667,10 +689,16 @@ def _said_sql_cached(
     if legacy:
         # a serving copy published before #3002 has no speaker_key / same_name_number: count by name as before
         cte = cte.replace("c.speaker_key", "c.speaker_display_name").replace(_SPEAKER_LABEL_SQL, "c.speaker_display_name")
-    return cte + _SAID_ITEMS_TAIL, cte + _SAID_COUNTS_TAIL
+    return cte + _said_page_tail(True), cte + _said_page_tail(False)
 
 
-_SAID_ITEMS_SQL, _SAID_COUNTS_SQL = said_sql(None)
+def split_tally(rows: Sequence[Any]) -> tuple[dict[str, int], List[dict[str, Any]]]:
+    """(the scope's counts, the page's rows) from a first page. No rows means no meetings in scope: every count is 0."""
+    counts = {name: int(rows[0][f"tally_{name}"]) if rows else 0 for name in _TALLY_NAMES}
+    return counts, [{k: v for k, v in dict(r).items() if not k.startswith("tally_")} for r in rows]
+
+
+_SAID_FIRST_PAGE_SQL, _SAID_ITEMS_SQL = said_sql(None)
 
 SAID_SORTS = ("newest", "people")
 
@@ -953,24 +981,20 @@ async def list_topic_meetings(
                         choice = None if topic_id == VIRAL_TOPIC_ID else await readings.resolve_proposition(
                             conn, topic_id, proposition, state_code=state_code, city_like=city_like
                         )
-                        async def read_said(legacy: bool) -> tuple[Any, List[Any]]:
-                            items_sql, counts_sql = said_sql(
+                        async def read_said(legacy: bool) -> tuple[dict[str, int], List[dict[str, Any]]]:
+                            first_sql, later_sql = said_sql(
                                 side if choice else None, choice.slug if choice else None, legacy,
                                 topic_id == DATA_CENTERS_TOPIC_ID,
                             )
                             # The counts (and the total) are the scope's: read with the first page; later pages count.
-                            counts_row = (
-                                await fetchrow_tier_aware(
-                                    conn, counts_sql, topic_id, state_code, city_like, what="topic meetings"
-                                )
-                                if offset == 0
-                                else {"total": await conn.fetchval(_SAID_TOTAL_SQL, topic_id, state_code, city_like)}
-                            )
                             rows = await fetch_tier_aware(
-                                conn, items_sql, topic_id, state_code, city_like, limit, offset, order,
-                                what="topic meetings",
+                                conn, later_sql if offset else first_sql, topic_id, state_code, city_like, limit, offset,
+                                order, what="topic meetings",
                             )
-                            return counts_row, rows
+                            if offset:
+                                total = await conn.fetchval(_SAID_TOTAL_SQL, topic_id, state_code, city_like)
+                                return {"total": int(total or 0)}, [dict(r) for r in rows]
+                            return split_tally(rows)
 
                         try:
                             counts_row, said_rows = await read_said(False)
@@ -978,13 +1002,12 @@ async def list_topic_meetings(
                             logger.warning("topic meetings: serving copy lacks speaker_key ({}); counting by name", e)
                             counts_row, said_rows = await read_said(True)
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
-                    said_dicts = [dict(r) for r in said_rows]
                     hidden = await hidden_passage_speaker_ids(
-                        conn, [key for row in said_dicts for key in passage_speaker_keys(row)]
+                        conn, [key for row in said_rows for key in passage_speaker_keys(row)]
                     )
                     items = [
                         said_meeting({**blank_hidden_speaker(row, hidden), "meeting_url": urls.get(row["video_id"])})
-                        for row in said_dicts
+                        for row in said_rows
                     ]
                     with_recordings(items, await openpublica_recordings(conn, [i.video_id for i in items]))
                     counts = said_counts(counts_row) if offset == 0 else None
@@ -992,7 +1015,7 @@ async def list_topic_meetings(
                     span.set_attribute("topics.meetings_with_position", sum(1 for i in items if i.position))
                     return await redact_response(TopicMeetingList(
                         topic_id=topic_id,
-                        total=int((counts_row or {}).get("total") or 0),
+                        total=counts_row["total"],
                         items=items,
                         position_counts=counts,
                         read_total=read_total(counts),

@@ -176,16 +176,16 @@ async def _public_everywhere(conn: Any, topic: int, state: str | None, slug: str
     rows = await conn.fetch(readings.v4_counts_by("state_code", TopicSide.public), topic, state, slug)
     out["map"] = {s: sum(r[f"{s}_meetings"] for r in rows) for s in readings.STANCES}
 
-    _, counts_sql = topics.said_sql(TopicSide.public, slug, False, topic == DC)
-    said = dict(await conn.fetchrow(counts_sql, topic, state, None))
+    first_sql, _ = topics.said_sql(TopicSide.public, slug, False, topic == DC)
+    said, _ = topics.split_tally(await conn.fetch(first_sql, topic, state, None, 1, 0, "newest"))
     out["what was said"] = {"against": said["against"], "for": said["for_"], "split": said["split"], "silent": said["silent"]}
     return out
 
 
 async def _said(conn: Any, topic: int, state: str | None, slug: str) -> tuple[dict[str, int], list[dict[str, Any]]]:
-    items_sql, counts_sql = topics.said_sql(TopicSide.public, slug, False, topic == DC)
-    counts = dict(await conn.fetchrow(counts_sql, topic, state, None))
-    items = [dict(r) for r in await conn.fetch(items_sql, topic, state, None, 60, 0, "people")]
+    first_sql, later_sql = topics.said_sql(TopicSide.public, slug, False, topic == DC)
+    counts, items = topics.split_tally(await conn.fetch(first_sql, topic, state, None, 60, 0, "people"))
+    assert [dict(r) for r in await conn.fetch(later_sql, topic, state, None, 60, 0, "people")] == items
     assert await conn.fetchval(topics._SAID_TOTAL_SQL, topic, state, None) == counts["total"] == len(items)
     return counts, items
 

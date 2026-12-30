@@ -215,8 +215,8 @@ def test_silent_counts_from_label_counts():
 
 
 def test_said_sql_routes_v1_and_v4():
-    v1_items, _ = topics.said_sql(None)
-    v4_items, v4_counts = topics.said_sql(TopicSide.council, P1)
+    v1_first, v1_items = topics.said_sql(None)
+    v4_first, v4_items = topics.said_sql(TopicSide.council, P1)
 
     def lean(sql: str) -> str:
         """The part of the query the public's side comes from (what the body did reads both sources, #5615)."""
@@ -224,13 +224,13 @@ def test_said_sql_routes_v1_and_v4():
 
     assert "topic_meeting_lean" in lean(v1_items) and "proposition_meeting_reading" not in lean(v1_items)
     assert "proposition_meeting_reading" in lean(v4_items) and "topic_meeting_lean" not in lean(v4_items)
-    assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_counts
+    assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_first
     # #2625: v4_read takes only the recordings of the meetings in scope, before its GROUP BY, for every side.
     for side in (TopicSide.public, TopicSide.council, TopicSide.all):
         items_sql, _ = topics.said_sql(side, P1)
         v4_read_sql = items_sql.split("v4_read AS (", 1)[1].split("GROUP BY", 1)[0]
         assert "r.video_id IN (SELECT w.video_id FROM scoped w" in v4_read_sql
-    assert topics._SAID_ITEMS_SQL == v1_items
+    assert (topics._SAID_FIRST_PAGE_SQL, topics._SAID_ITEMS_SQL) == (v1_first, v1_items)
 
 
 def test_places_v4_sql_overlays_v4_counts_not_the_lean_mart():

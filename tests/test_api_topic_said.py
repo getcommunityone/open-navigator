@@ -49,6 +49,8 @@ class _Conn:
         self.calls.append((sql, params))
         if "event_meeting e WHERE e.video_id" in sql:
             return [{"video_id": "v2", "event_meeting_id": 42}]
+        if "tally AS (" in sql:  # the first page carries the scope's counts on every row (#5615)
+            return [{**r, **{f"tally_{k}": v for k, v in (self.counts or {}).items()}} for r in self.rows]
         return self.rows
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -362,8 +364,7 @@ def test_people_are_counted_by_speaker_key_not_display_name():
 def test_legacy_said_sql_counts_by_name_for_an_older_serving_copy():
     from api.routes.topics import said_sql
 
-    items, counts = said_sql(None, None, legacy=True)
-    for q in (items, counts):
+    for q in said_sql(None, None, legacy=True):
         assert "speaker_key" not in q and "same_name_number" not in q
         assert "count(DISTINCT c.speaker_display_name)" in q
 
@@ -376,9 +377,36 @@ def test_commenters_join_a_school_filtered_scope_built_once():
 
     for legacy in (False, True):
         for q in said_sql(None, None, legacy):
-            com = q[q.index("    com AS ("):q.index("    said AS (")]
+            com = q[q.index("    com AS ("):q.index("    said AS MATERIALIZED (")]
             assert "com_scope AS MATERIALIZED" in q
             assert "JOIN com_scope sc ON sc.video_id = c.video_id" in com
             assert "sc.jurisdiction_name" not in com and "sc.event_title" not in com
             scope = q[q.index("com_scope AS MATERIALIZED"):q.index("    com AS (")]
             assert "sc.jurisdiction_name" in scope and "sc.event_title" in scope
+            # #5615: and only for the meetings that have a comment on the topic.
+            assert "FROM com_met sc" in scope
+
+
+def test_the_first_page_and_its_counts_come_from_one_read(get):
+    """#5615: two queries each read every meeting on the topic, so the first page took twice as long as it had to."""
+    conn = _Conn([_row()], COUNTS)
+    body = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8}).json()
+    reads = [s for s, _ in conn.calls if "scoped AS (" in s]
+    assert len(reads) == 1 and "tally AS (" in reads[0]
+    assert body["total"] == 3 and body["position_counts"]["silent"] == 2
+
+    conn = _Conn([_row()], COUNTS)
+    body = get(conn, "/api/topics/100002/meetings", {"state": "ga", "limit": 8, "offset": 8}).json()
+    assert body["total"] == 3 and body["position_counts"] is None  # a later page has the total only
+    assert not any("tally AS (" in s for s, _ in conn.calls)
+
+
+def test_the_headline_is_looked_up_for_the_page_only():
+    for q in topics.said_sql(None):
+        page, last = q.rsplit("LIMIT $4 OFFSET $5", 1)
+        assert "meeting_headline" in last and "meeting_headline" not in page
+
+
+def test_a_scope_with_no_meetings_counts_zero():
+    counts, items = topics.split_tally([])
+    assert items == [] and set(counts) == set(COUNTS) and not any(counts.values())
