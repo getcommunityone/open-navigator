@@ -266,6 +266,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         : { share: stateShare, rank: measure === 'came_up' ? rankIn(stateShare, nationShares) : null, among: nationShares.filter(Boolean).length, noun: 'states' }
   // The figures below are the open area's, so they are the ones the list under the map repeats.
   const cameUp = county ? (countyShares ? (countyShares.get(county)?.topic ?? 0) : null) : facts.data?.meetings
+  const recorded = county ? (countyShares?.get(county)?.recorded ?? 0) : 0
   const pointedRead = pointed ? readArea(pointed.id) : undefined
 
   const quoteCard = (id: string, name: string, inlineVideo: 'click' | 'autoplay') => {
@@ -391,7 +392,9 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         county
           ? cameUp == null
             ? countyName!
-            : `${countyName}: came up in ${cameUp.toLocaleString('en-US')} of ${(countyShares?.get(county)?.recorded ?? 0).toLocaleString('en-US')} recorded meetings`
+            : recorded
+              ? `${countyName}: came up in ${cameUp.toLocaleString('en-US')} of ${recorded.toLocaleString('en-US')} recorded ${recorded === 1 ? 'meeting' : 'meetings'}`
+              : `${countyName}: we hold no recorded meetings here`
           : mapState
             ? `${countyStatus(place, areas, measure)}. Pick one to open it.`
             : 'Pick any state to open it.'

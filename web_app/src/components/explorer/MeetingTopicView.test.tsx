@@ -323,6 +323,13 @@ describe('opening a county (#5597)', () => {
     expect(plain(html)).toContain('Too little on record to compare Came up in 1 of 40 recorded meetings')
   })
 
+  it('never says "0 of 0" for a county with no meeting on record', () => {
+    const elsewhere = { ...PLACES, recorded_places: PLACES.recorded_places.slice(2) }
+    const html = renderLoaded({ url: `${base}?map_state=AL&county=01073`, mapState: 'AL', county: '01073', readings: NO_READS, states: STATES, places: elsewhere })
+    expect(plain(html)).toContain('Jefferson County: we hold no recorded meetings here')
+    expect(plain(html)).not.toContain('0 of 0')
+  })
+
   it('is one press on the map, and pressing outside goes one step back', () => {
     renderLoaded({ url: `${base}?map_state=AL`, mapState: 'AL', readings: NO_READS, states: STATES, places: PLACES })
     capturedStageProps!.onPickCounty({ geoid: '01101' })
