@@ -1,6 +1,7 @@
 // API client for the policy-topic taxonomy (browse of topics + their keyword
 // clusters). Backs the Browse Topics page.
 import api from '../lib/api'
+import type { components } from '../lib/api.types'
 import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export interface TopicSummary {
@@ -813,6 +814,26 @@ export interface TopicPlaceMeetings {
   /** How many of `total` are minutes and agendas. Missing means we don't know, so no meeting count is shown. */
   document_total?: number
   items: TopicPlaceMeeting[]
+}
+
+/** One page of `GET /api/topics/{topic}/counted-meetings` (#1292), newest first. */
+export type CountedMeetings = components['schemas']['CountedMeetingList']
+export type CountedMeeting = NonNullable<CountedMeetings['items']>[number]
+
+/**
+ * The meetings behind a topic's count (#5597): `total` is the map's own number for the nation, for a state, or, with
+ * `jurisdictionIds`, for the governments of one county.
+ */
+export async function fetchCountedMeetings(
+  topic: string,
+  scope: { state?: string | null; jurisdictionIds?: readonly string[] | null },
+  page: { limit: number; offset: number },
+): Promise<CountedMeetings> {
+  const params: Record<string, string | number> = { ...page }
+  if (scope.state) params.state = scope.state
+  if (scope.jurisdictionIds) params.jurisdiction_ids = scope.jurisdictionIds.join(',')
+  const res = await api.get<CountedMeetings>(`/topics/${encodeURIComponent(topic)}/counted-meetings`, { params })
+  return res.data
 }
 
 /** `GET /api/topics/{topic}/meetings-by-place` (#1894, #4636): a topic's meetings (and optionally minutes/agendas) in the governments of one county. `topic` is `data-centers` or a topic id. */

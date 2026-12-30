@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveMapLegacyRedirect } from './dataExplorerPaths'
+import { DATA_EXPLORER_ENTRY, mapsEntryHref, resolveMapLegacyRedirect } from './dataExplorerPaths'
 
 describe('resolveMapLegacyRedirect (#1942)', () => {
   it('redirects /data-explorer/map-legacy/us/:vintage/:metric to /data-explorer/map/us/:vintage/:metric', () => {
@@ -33,5 +33,17 @@ describe('resolveMapLegacyRedirect (#1942)', () => {
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy')).toBe('/data-explorer/map')
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/')).toBe('/data-explorer/map')
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy', '?foo=1')).toBe('/data-explorer/map?foo=1')
+  })
+})
+
+describe('where Maps opens (#5597)', () => {
+  it('is the saved place’s state, or the whole country', () => {
+    expect(mapsEntryHref({ state: 'AL' })).toBe(`${DATA_EXPLORER_ENTRY}?state=AL`)
+    expect(mapsEntryHref({ state: ' va ' })).toBe(`${DATA_EXPLORER_ENTRY}?state=VA`)
+    expect(mapsEntryHref(null)).toBe(DATA_EXPLORER_ENTRY)
+    expect(mapsEntryHref({})).toBe(DATA_EXPLORER_ENTRY)
+    // Not a state we can draw: the country, never a broken address.
+    expect(mapsEntryHref({ state: 'ZZ' })).toBe(DATA_EXPLORER_ENTRY)
+    expect(mapsEntryHref({ state: 'Alabama' })).toBe(DATA_EXPLORER_ENTRY)
   })
 })

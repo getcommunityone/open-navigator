@@ -13,6 +13,16 @@ describe('a place change resets the map drill (#2337)', () => {
     expect(searchAfterPick('/stories/guns', sp('state=TX&map_state=GA&screen=overview'), { state: 'AL' }).toString()).toBe('screen=overview&state=AL')
   })
 
+  // #5597: this map reads its state from `map_state` alone. With it dropped and `state` written, the header named the new town
+  // over a map of the whole country.
+  it('a header pick on the Local issues map opens that town’s state on it', () => {
+    const map = '/data-explorer/map/us/2024/median_household_income'
+    expect(searchAfterPick(map, sp('meeting=data-centers&map_state=GA&county=13121'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('meeting=data-centers&map_state=AL')
+    expect(searchAfterPick(map, sp('cameras=1'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('cameras=1&map_state=AL')
+    // The community map keeps `state`.
+    expect(searchAfterPick(map, sp('state=GA'), { state: 'AL', city: '' }).toString()).toBe('state=AL')
+  })
+
   it('National, on home and on a story, drops map_state', () => {
     expect(searchForNational('/', sp('map_state=GA'), true)?.has('map_state')).toBe(false)
     expect(searchForNational('/stories/guns', sp('state=AL&map_state=GA'), true)?.toString()).toBe('')

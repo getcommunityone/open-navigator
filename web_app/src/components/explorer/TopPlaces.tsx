@@ -59,8 +59,8 @@ function PlaceRow({ place, side, topicId }: { place: RankingPlace; side: 'for' |
 }
 
 /** The sidebar's top places by the side their public speakers took (#5286), from the same rankings as "Where towns stand".
- *  The national rankings are read once and narrowed here, so the list follows the state pointed at without a wait. */
-export default function TopPlaces({ topic, stateCode }: { topic: MeetingTopic; stateCode: string | null }) {
+ *  The national rankings are read once and narrowed here, to the open state or to the governments of the open county. */
+export default function TopPlaces({ topic, stateCode, county = null }: { topic: MeetingTopic; stateCode: string | null; county?: { name: string; ids: ReadonlySet<string> } | null }) {
   const q = useQuery({
     queryKey: ['rankings', topic.slug, '', ''],
     queryFn: () => fetchRankings(topic.slug),
@@ -76,10 +76,10 @@ export default function TopPlaces({ topic, stateCode }: { topic: MeetingTopic; s
       </p>
     )
   }
-  const places = stateCode ? data.places.filter((p) => p.state_code === stateCode) : data.places
+  const places = county ? data.places.filter((p) => county.ids.has(String(p.jurisdiction_id))) : stateCode ? data.places.filter((p) => p.state_code === stateCode) : data.places
   const top = topPlaces(places)
   const ranked = places.some((p) => p.is_ranked)
-  const where = stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : 'the United States'
+  const where = county?.name ?? (stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : 'the United States')
   const title = ranked
     ? `Top places in ${where} by what public speakers said`
     : `No place in ${where} has enough speakers on ${topic.label.toLowerCase()} to rank yet`

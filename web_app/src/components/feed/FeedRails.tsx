@@ -11,7 +11,7 @@ import { myTownsLabel, type MyTown } from '../../utils/myTowns'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { townPath } from '../../utils/townPaths'
-import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { mapsEntryHref } from '../../utils/dataExplorerPaths'
 import FollowTargetButton from '../FollowTargetButton'
 import MoneyGameModal from '../MoneyGameModal'
 import { townHref } from '../place/MyTownsRow'
@@ -86,7 +86,7 @@ export function Shortcuts({ townId }: { townId?: string }) {
         <li><Link to={SAY_PATH} className={shortcut}>{line(<MessageSquareQuote size={18} />, 'What people say')}</Link></li>
         <li><Link to="/reels" className={shortcut}>{line(<Clapperboard size={18} />, 'Reels')}</Link></li>
         <li><button type="button" className={shortcut} onClick={() => setTaxes(true)}>{line(<Landmark size={18} />, PLAIN_NAMES.taxes)}</button></li>
-        <li><Link to={DATA_EXPLORER_ENTRY} className={shortcut}>{line(<MapIcon size={18} />, 'Maps')}</Link></li>
+        <li><Link to={mapsEntryHref(location)} className={shortcut}>{line(<MapIcon size={18} />, 'Maps')}</Link></li>
         <li><Link to={townId ? townPath(townId, 'government') : '/people'} className={shortcut}>{line(<Users size={18} />, 'Officials and their votes')}</Link></li>
         <li><Link to={SAVED_PATH} className={shortcut}>{line(<Bookmark size={18} />, 'Saved decisions')}</Link></li>
       </ul>

@@ -634,18 +634,22 @@ export function shareBasis(subject: string, o: { place?: string | null; topic?: 
   return `Other places are shaded by the share of all the meetings we recorded there, every year we have, that mentioned ${subject}${own}: darker means a larger share, and a place stays plain with fewer than ${SHARE_MIN_RECORDED} recorded meetings or ${SHARE_MIN_TOPIC} on ${subject}, too few to compare.`
 }
 
+/** Every government with recorded meetings, under the county it lies in: `topic` is its meetings on the topic, `meetings` all it recorded. */
+export function recordedByCounty(
+  rec: readonly TopicRecordedPlace[] | null | undefined,
+  countyIds: ReadonlySet<string>,
+  project: (lon: number, lat: number) => [number, number] | null,
+  countyAt: (x: number, y: number) => string | null,
+): Map<string, (TopicRecordedPlace & { topic: number })[]> | null {
+  return rec == null ? null : rollUpCounties(rec.map((r) => ({ ...r, topic: r.meetings, meetings: r.recorded_meetings })), countyIds, project, countyAt).byCounty
+}
+
 /**
  * #3202: each county's share from the API's `recorded_places` (every government with recorded meetings, with its meetings on
  * the topic), placed on counties exactly as the places are (`rollUpCounties`), so numerator and denominator are the same
  * governments. Null when the denominator isn't served.
  */
-export function recordedCountyShares(
-  rec: readonly TopicRecordedPlace[] | null | undefined,
-  countyIds: ReadonlySet<string>,
-  project: (lon: number, lat: number) => [number, number] | null,
-  countyAt: (x: number, y: number) => string | null,
-): Map<string, AreaShare> | null {
-  if (rec == null) return null
-  const { byCounty } = rollUpCounties(rec.map((r) => ({ ...r, topic: r.meetings, meetings: r.recorded_meetings })), countyIds, project, countyAt)
-  return new Map([...byCounty].map(([id, rs]) => [id, areaShare(rs.reduce((a, r) => a + r.topic, 0), rs.reduce((a, r) => a + r.meetings, 0))] as const))
+export function recordedCountyShares(...args: Parameters<typeof recordedByCounty>): Map<string, AreaShare> | null {
+  const byCounty = recordedByCounty(...args)
+  return byCounty && new Map([...byCounty].map(([id, rs]) => [id, areaShare(rs.reduce((a, r) => a + r.topic, 0), rs.reduce((a, r) => a + r.meetings, 0))] as const))
 }
