@@ -99,12 +99,11 @@ describe('/reels', () => {
     const html = draw()
     expect(html).toContain('aria-label="Follow Testville"')
     expect(html).toContain('Following Testville turns on its weekly email')
-    expect(html).toContain('right to follow Testville (turns on its weekly email)')
   })
-  it('has no follow button, and a shorter hint, for a clip with no town id', () => {
+  it('has no follow button, and no weekly email line, for a clip with no town id', () => {
     const html = draw({ jurisdiction_id: null })
     expect(html).not.toContain('Follow Testville')
-    expect(html).toContain('Swipe left to skip · up for next')
+    expect(html).not.toContain('turns on its weekly email')
   })
   it('asks a reader with no town and no follows to choose a town on the My town tab, with a button', async () => {
     const words = 'Choose your town, or follow one, to fill this tab.'

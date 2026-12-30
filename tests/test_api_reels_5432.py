@@ -82,6 +82,16 @@ def _get(monkeypatch, conn: _Conn, **params: Any) -> httpx.Response:
     return asyncio.run(go())
 
 
+def test_a_list_with_topic_clips_opens_on_the_decisions_5761(monkeypatch) -> None:
+    """Every page asks for both kinds: decisions come first, and a reader's own choice keeps its newest-first order."""
+    conn = _Conn([_row()], total=9)
+    _get(monkeypatch, conn, kinds="decision,topic")
+    assert "ORDER BY (c.kind <> 'decision'), c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in conn.calls[1][0]
+    conn = _Conn([_row()], total=9)
+    _get(monkeypatch, conn, kinds="decision,topic", place="testville_0100000")
+    assert "<> 'decision')" not in conn.calls[1][0].split("ORDER BY")[1]
+
+
 def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> None:
     conn = _Conn([_row()], total=9)
     body = _get(monkeypatch, conn).json()
