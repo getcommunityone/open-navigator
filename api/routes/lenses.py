@@ -211,6 +211,17 @@ def speaker_ids_subquery(alias: str) -> str:
     )
 
 
+def body_name_subquery(alias: str) -> str:
+    """The body whose meeting took the decision ("Dover School Committee"), for the row ``alias``. The place alone ("Dover") doesn't
+    say that it is a school board, where no resident is named (#5610)."""
+    return (
+        f"(SELECT m.body_name FROM event_decision ed "
+        f"JOIN event_meeting m ON m.c1_event_id = ed.c1_event_id "
+        f"WHERE ed.event_decision_id = {alias}.event_decision_id "
+        f"AND m.body_name IS NOT NULL LIMIT 1) AS body_name"
+    )
+
+
 def _parse_json(value: Any) -> Any:
     """asyncpg returns JSONB as text without a codec; tolerate already-parsed."""
     if value is None or not isinstance(value, str):
@@ -363,9 +374,10 @@ def _speaker_slugs(row: Any) -> List[str]:
     raw = _parse_json(row.get("speaker_ids"))
     if not isinstance(raw, list):
         return []
-    from api.routes.decision_people import redact_speaker_slugs
+    from api.routes.decision_people import is_school_board, redact_speaker_slugs
 
-    return redact_speaker_slugs(s for s in raw if isinstance(s, str))
+    school = is_school_board(row.get("jurisdiction_name"), row.get("body_name"), row.get("title"))
+    return redact_speaker_slugs((s for s in raw if isinstance(s, str)), school_board=school)
 
 
 def _build_card(row: Any, label: str, stats: List[LensStat]) -> LensCard:

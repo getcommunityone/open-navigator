@@ -45,10 +45,12 @@ clips in order, so the feed can show one clip from each meeting before a second 
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
 Each item has `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
-`vote_yes`, `vote_no`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and `meeting_date`. The
-answer also gives `total` and repeats every filter, so a label on the page can match it. With `q`, an item also has
-`matched_text`: the headline or the decision's sentence with `<mark>` around the words, or null when only the place, the
-body or the state has them.
+`vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
+`meeting_date`. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
+words `/decisions/:id` shows, after the name and address filter; it is null when the sentence has unsafe words, and the clip
+stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). The answer also gives `total` and repeats
+every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's
+sentence with `<mark>` around the words, or null when only the place, the body or the state has them.
 
 With no filter, the order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
 is newest meeting first. A meeting's clips come in the order they happened.
@@ -76,7 +78,8 @@ The video is the government's public recording, shown as the record shows it.
 Reels shows one clip as one full card ([#5520](https://github.com/getcommunityone/open-navigator/issues/5520), after the
 ChatGPT prototype; owner, 28 December 2026: "still far off from prototypes"). On a phone the card has the whole screen
 above the bottom bar: this page's header, with the search box and the town button, is hidden below 768 px. On a wider
-screen the header stays and the card is at most 465 px wide.
+screen the header stays and the card is at most 465 px wide. From 1,024 px [the whole meeting](#the-whole-meeting) is beside
+it, on a dark page.
 
 From the top of the card:
 
@@ -85,22 +88,27 @@ From the top of the card:
    the two buttons go on a second line so neither is cut.
 2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
    own player takes its place at its own shape (16:9), and nothing covers it.
-3. **The words:** place and date, the clip's number ("3 of 2,325"), the headline, which opens the decision, then the body
-   and "AI summary". A value the record lacks is left out.
-4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map).
-5. **Three buttons:** **Prev**, **Details** and **Next**. Prev is off on the first clip.
+3. **The words:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
+   list, and no tag for the 16 clips without a topic); then place and date, the clip's number ("3 of 2,325"), the headline,
+   which opens the decision, then the body and "AI summary". A value the record lacks is left out.
+4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map). From
+   1,024 px there is no Timeline button: the panel beside the card is the timeline.
+5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
+   clip. Pause is a command to YouTube's own player, and the button follows what the player says it is doing.
 
-On a short phone the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
-swipe hint.
+On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
+swipe hint. The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
+While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**, **Pause**, **Details**, **Next** and
+the line that says what **Follow** turns on are not cut off.
 
 The number is the clip's place in the list, out of `total` from `GET /api/reels`, the same number as **Watch Reels (N)**
 on Home. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
 has no total, so it shows no number.
 
-**Details** opens a sheet over the card, so the reader keeps their place: the headline with a line saying an AI wrote the
-summary, the body with the outcome and vote, the clip's length and start, the full meeting from that moment, the
-decision with its sources, more from the town, **Share** and **Not for me** (skip). Escape, Close or a tap outside closes
-it.
+**Details** opens a sheet over the card, so the reader keeps their place: the headline, a line saying an AI wrote the
+summary, the decision's sentence, the body with the outcome and vote, the clip's length and start, the full meeting from
+that moment, the decision with its sources, more from the town, **Share**, **Not for me** (skip), and **From this meeting**:
+the meeting's other moments, each a button that plays it. Escape, Close or a tap outside closes it.
 
 | Gesture | Button | Effect |
 |---|---|---|
@@ -115,6 +123,25 @@ it.
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
 button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
 
+### The whole meeting
+
+From 1,024 px wide the card is on the left and one panel is on the right
+([#5590](https://github.com/getcommunityone/open-navigator/issues/5590), 29 December 2026, after the Claude prototype).
+
+- **The heading** gives the place, the body, the date and the number of moments we have as clips.
+- **A line of numbered marks** has one at each moment's time (`MeetingTrack`). Marks that would cover each other are moved
+  apart, and a thin line joins each to its own time.
+- **The line ends with the last clip, and says so.** We don't have the length of most recordings, so it is not the
+  meeting's length. With one clip, or a start past 12 hours (11 meetings, a fault in the recording's times), there is no
+  line.
+- **Only the list scrolls.** The heading and the line stay in view, so a mark doesn't move from under the pointer.
+- **The list** has the same numbers, with each moment's headline, time and topic. The clip on screen is marked in both, and
+  its row has the decision's sentence, marked **AI summary**.
+- **Pressing a mark or a row** plays that moment right after the clip on screen, so **Prev** goes back to it.
+- **One clip:** "This is the only clip we have from this meeting." Every panel links to the full meeting and the town.
+
+The search and the end of a list are about no one meeting, so there the page is one column.
+
 ### One choice at a time
 
 A topic, a place, a state, a meeting or searched words can become the list
@@ -123,7 +150,7 @@ a reload or a shared link gives the same clips and the same label.
 
 | Choice | Address | Where it is made |
 |---|---|---|
-| Topic | `/reels?theme=Zoning+and+Land+Use` | Topic map, All towns, Topics |
+| Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All towns, Topics |
 | Place | `/reels?place=<jurisdiction id>` | Topic map, All towns, Map: in the list of places |
 | State | `/reels?state=AL` | Topic map, All towns, Map: press a state, or choose it in the **State** menu |
 | Meeting | `/reels?meeting=<event_meeting_id>` | Topic map, One meeting |
@@ -171,8 +198,11 @@ browser's Back closes it. The video stops while it is open.
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
 
 A moment pressed in any tab plays in Reels, right after the clip the reader was on, so **Prev** goes back to it. Another
-meeting of the same town is one choice away in the list at the top. On a phone, **Jump to a moment** has a button for each
-clip's time. From 1,024 px the timeline stays in view on the left and the other three tabs open beside it.
+meeting of the same town is one choice away in the list at the top. On a phone, **Jump to a moment** has the line of marks
+from [the whole meeting](#the-whole-meeting) over a button for each clip's time, with the same numbers. On a screen 740 px
+high or less the line is at the end of the tab, so the tab keeps its room. From 1,024 px the timeline stays in view on the
+left and the other three tabs open beside it, so the Map tab doesn't list the moments again: a place there has only its
+moments' times (#5590).
 
 What it doesn't claim:
 
@@ -214,7 +244,8 @@ With no town and no follow it has a **Choose your town** button. These names rep
 addresses are the same, so old links work.
 
 Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelStage`, `ReelStill`, `ReelDetails`,
-`ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, and `map/` for the Topic map),
+`ReelFilterBar`, `ReelSearch`, `ReelsEnd`, `PlayAll`, `useReels`, `MeetingPanel`, `MeetingTrack`, `FromThisMeeting`,
+`useMeetingMap`, `useClipPlayer`, and `map/` for the Topic map), `web_app/src/utils/meetingTrack.ts`,
 `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`, `myReelSources`, `playOrder`),
 `web_app/src/utils/reelChoice.ts` (`readChoice`, `choiceLabel`, `placeIn`, `reelKey`), `web_app/src/utils/reelMap.ts`,
 `api/routes/reels.py`, `api/reel_search.py`, `api/routes/reel_map.py`, `api/reel_map_rules.py`,
@@ -240,6 +271,8 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
   word most clips have ("the") waits for that, 0.7 to 1.6 seconds; the same words again took 0.1 to 0.8 seconds over 2,325
   clips, and 0.5 to 1.9 seconds when the machine was busiest (local, 29 December 2026). Many more clips will need an index over the filtered words.
 - **A small state is hard to tap on a phone's map.** The State menu beside it makes the same choice.
+- **Not in the panel:** who spoke when. The prototype has a row for each kind of speaker and a curve of when people said a
+  word. The page's clips don't carry either (#5590).
 - **Not on the card yet:** a topic with its own Follow button (#5469), and the words being said
   (the player's own captions show when YouTube has them).
 - The account menu isn't on Reels on a phone. It is one tap away, on Home.

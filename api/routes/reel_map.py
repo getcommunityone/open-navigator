@@ -5,7 +5,6 @@
 Both read the clips ``GET /api/reels`` serves (``public.decision_clip``), with the same safety filter, so the counts match.
 What is added per clip:
 
-- ``theme``: the reading's own theme of the decision (``event_decision.primary_theme``).
 - ``place``: a road, or the address of a business or public building, that passed the place checks
   (``public.decision_place_label``, #508) and ``may_show`` in ``api/reel_map_rules.py``: never a property that could be a
   home. No coordinates, no pin. ``meeting.latitude`` and ``longitude`` are the town's own point, and the page says so when
@@ -32,7 +31,7 @@ from pydantic import BaseModel, Field
 from api.content_safety import is_unsafe
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 from api.reel_map_rules import in_town, may_show, officials_on_record
-from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip
+from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip, add_summary
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/reels", tags=["reels"])
@@ -43,12 +42,12 @@ ROSTER_LIMIT = 24
 TOWN_MEETINGS_LIMIT = 300
 
 _MEETING_SQL = f"""
-    SELECT {_COLUMNS}, d.primary_theme, d.competing_views::text AS competing_views,
+    SELECT {_COLUMNS}, d.competing_views::text AS competing_views,
            s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
            j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
     FROM decision_clip c
     LEFT JOIN LATERAL (
-        SELECT e.primary_theme, e.competing_views FROM event_decision e
+        SELECT e.competing_views FROM event_decision e
         WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
     ) d ON true
     LEFT JOIN decision_speakers s ON s.event_decision_id = c.event_decision_id
@@ -104,7 +103,6 @@ class MapOfficial(BaseModel):
 
 
 class Moment(ReelClip):
-    theme: str | None = None
     place: MomentPlace | None = None
     officials: list[MapOfficial] = Field(default_factory=list)
 
@@ -310,7 +308,6 @@ async def reels_meeting(
                     **_clip(r).model_dump(),
                     # model_dump leaves out what is never served; the filter still needs it.
                     decision_statement=r["decision_statement"],
-                    theme=r["primary_theme"],
                     place=_place(r),
                     officials=[
                         MapOfficial(name=name, role=role)
@@ -335,4 +332,5 @@ async def reels_meeting(
                 if not is_unsafe(r["body_name"])
             ],
         )
+        add_summary(answer.moments)
         return await redact_response(answer, SNIPPET_FIELDS | {"outcome"})
