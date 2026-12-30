@@ -153,6 +153,19 @@ summary, the decision's sentence, the body with the outcome and vote, the clip's
 the full meeting from that moment, the decision with its sources, more from the town, **Share**, **Not for me** (skip), and **From this meeting**:
 the meeting's other moments, each a button that plays it. Escape, Close or a tap outside closes it.
 
+**Captions that light up each word** ([#5749](https://github.com/getcommunityone/open-navigator/issues/5749), 30 December
+2026). While a clip plays, the words being said are large under the video, up to four at a time, with the one being said in
+yellow (`ClipCaptions.tsx`).
+
+- They are under the player, never on it: YouTube doesn't allow anything over its player.
+- Our transcripts time each caption (about 2 seconds, 6 words), not each word. A caption's words share its time by their
+  length, so the lit word can be a little early or late.
+- They follow the player's own clock, so they stop on pause and jump when the reader moves through the video.
+- They leave out what "Said in this clip" leaves out: words that may name a resident, give an address or be about a child.
+- While ours are up, YouTube's small captions are asked to go. The button beside the words turns ours off, brings
+  YouTube's back, and is remembered in the reader's browser (`reel-captions-off`).
+- A clip with no timed captions shows no box, and keeps YouTube's own.
+
 **Said in this clip**, in Details, is the caption lines that start between the clip's start and end, marked "Machine-made
 captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026).
 

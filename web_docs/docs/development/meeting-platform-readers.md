@@ -28,7 +28,7 @@ python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-bo
 ```
 
 **What `--known-sources` reads.** Three lists, each portal once: the portals the website survey found, the ones registered
-in `discover.REGISTERED_PORTALS`, and every Legistar, Granicus and CivicClerk portal we already hold meetings from
+in `discover.REGISTERED_PORTALS`, and every Legistar, Granicus, CivicClerk and PrimeGov portal we already hold meetings from
 (#5160). The third list matters when a government's own site refuses the survey or doesn't link its portal: until December
 23, 2026, nine such portals (Milwaukee, Pittsburgh, Mesa, Cleveland and Newark among them) had not been read since
 November 17.
@@ -46,13 +46,16 @@ YouTube search and are marked checked.
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
 | `scrapers.platforms.municode` | a Municode Meetings portal (`<place>-<st>.municodemeetings.com`): every page of its meeting table, with the agenda, packet and minutes files (#4433) |
-| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov (in `scrapers.platforms.primegov`), Cablecast. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
 | `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
 | `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
 | `scrapers.platforms.google_drive` | a government's public Google Drive folder (#4573): dated agenda and minutes files via Drive API v3 with an API key (no sign-in); awaiting the 20-folder live quota measurement |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
+
+A CivicClerk meeting's video link is its YouTube video, else the outside link the government gave, else the file
+CivicClerk hosts (`mediaSourcePathMp4`, then `mediaStreamPath`), when the event says it has media (#5753).
 
 ## Many portals at once, one request per host (#3562)
 
@@ -92,7 +95,7 @@ drop it. The readers now look for the date in the page fields they already have,
 | Granicus `ViewPublisher.php` | the date cell, any cell, the whole row (a `<th>` included), then a date in a linked file name (never the `*.php?clip_id=` viewer links) |
 | Granicus RSS | `pubDate` (an ISO timestamp now parses too), then the item title |
 | Municode Meetings (`meetings_from_municode`) | the row's `date-display-single` `content` timestamp, then its `MM/DD/YYYY` text |
-| IQM2, CivicWeb, NovusAGENDA, PrimeGov, Cablecast (`meetings_from_listing`) and eScribe | the link's text, `title` or `aria-label`, then a date in its URL, then the nearest enclosing row that names exactly one date |
+| IQM2, CivicWeb, NovusAGENDA, Cablecast (`meetings_from_listing`) and eScribe | the link's text, `title` or `aria-label`, then a date in its URL, then the nearest enclosing row that names exactly one date |
 
 The forms read include `12/02/2025 - 06:00 PM`, `Council 12-02-2025`, `2025-12-02T18:00:00`,
 `Sept. 9, 2025`, `October 7th, 2025`, `02 Dec 2025` and `Minutes_07152025.pdf`. A year before
@@ -332,6 +335,67 @@ python -m scrapers.discovery.municode_sweep --apply --include-other-vendors   # 
 Granicus, CivicClerk or another meeting vendor on record. Such a place can still keep a board, or its newer meetings,
 on Municode Meetings (owner, 2026-12-17), so `--include-other-vendors` checks them too, after the rest. On
 2026-12-17 that added 3,261 places and 9,703 guesses, about an hour and a half.
+
+## PrimeGov (#5748)
+
+`scrapers.platforms.primegov` reads a government's portal, `<tenant>.primegov.com`, from the public JSON list the portal
+page itself uses. There is no sign-in.
+
+```bash
+# every known portal, written to bronze_platform_meeting
+python -m scrapers.platforms.run --known-sources --platform primegov --since 2026-01-01 --apply
+# one portal, dry run
+python -m scrapers.platforms.run --primegov-tenant sanantonio --since 2026-01-01
+```
+
+**Requests.** `robots.txt`, `/api/v2/PublicPortal/ListUpcomingMeetings`, then
+`/api/v2/PublicPortal/ListArchivedMeetings?year=<yyyy>` for each year from `--since` to this year.
+
+**Document addresses** are the ones the portal's own script builds (`getHref` in
+`/Scripts/Custom/Public/_Upcoming.js`). A file address redirects to a signed, short-lived link, so we store the portal
+address, never the signed one.
+
+| Document | Address |
+|---|---|
+| Has its own `link` | that link |
+| File (`compileOutputType` 1 PDF, 2 Word) | `/Public/CompiledDocument?meetingTemplateId=<templateId>&compileOutputType=<type>` |
+| HTML page (`compileOutputType` 3) | `/Portal/Meeting?meetingTemplateId=<templateId>` |
+| No template | the same, with `compiledMeetingDocumentFileId=<document id>` |
+
+**What is kept.**
+
+- A document is an agenda or minutes only when its name says so. "Packet", "Final Actions" and a cancellation notice are
+  neither. The PDF is preferred, else the HTML page; Word is left out. English comes before other languages, the whole
+  agenda before a supplement, and other minutes before "Action Minutes".
+- A video link is kept when the portal shows its video button. A Swagit `/events/<id>` address is a live-stream page,
+  not a recording: it is kept in `raw.livePageUrl` and the meeting has no video.
+- A meeting is marked cancelled (`raw.isCanceled`) when its title or a document name says so ("Cancelation" too).
+- `body_name` stays empty: the list names a committee only by number.
+
+**Rules.**
+
+- PrimeGov's `robots.txt` is `Disallow: /` for every agent and names no search engine, so the search-engine exception
+  above does not cover it. The owner allowed this read on 2026-12-30 (`AGENTS.md`, "PrimeGov meetings"): the public
+  lists (`/api/v2/PublicPortal/List...`) and the agendas and minutes they link, as `open-navigator`, and nothing else on
+  the portal. A Crawl-delay is still honoured.
+- At least 2 seconds between requests, and PrimeGov portals are read one at a time, because they are one vendor's
+  service.
+- A 403, a 429, a bot check or a login page stops that portal (a 403 over the VPN first gets the client's one home-line
+  retry, as for every vendor).
+- `support.primegov.com` is the vendor's help site, which some government pages link. It is recorded `not_configured`
+  and never requested.
+
+**Checked 2026-12-30** (dry runs, meetings since 2026-01-01, 3 requests each):
+
+| Portal | Meetings | With agenda | With minutes | With video | Seconds |
+|---|---|---|---|---|---|
+| San Antonio | 804 | 789 | 97 | 326 | 8 |
+| Long Beach | 516 | 423 | 355 | 377 | 10 |
+| Palo Alto | 245 | 193 | 167 | 177 | 10 |
+
+An agenda address opened a PDF on San Antonio, Long Beach, Palo Alto, Cambridge and Brookhaven. The 2026 lists of San
+Jose, Oakland, Miami-Dade and Santa Fe were empty. A full run over the 101 portals on record would take about 12 minutes
+(estimated from the three above).
 
 ## PowerDMS (#538)
 
