@@ -700,6 +700,24 @@ describe('sections', () => {
     expect(at('/jurisdiction/testville_0100001/meetings')).toContain('Meetings in Testville')
   })
 
+  it('puts the agendas and minutes above the long meeting list, at #documents (#5714)', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['openpublica-meetings', 'testville_0100001', 0, ''], { items: [], pagination: { total: 1, limit: 10, offset: 0 }, attribution: '' })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/jurisdiction/testville_0100001/meetings']}>
+          <Routes>
+            <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
+              <Route path="meetings" element={<TownMeetings />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('id="documents"')
+    expect(html.indexOf('data-testid="town-documents"')).toBeLessThan(html.indexOf('Past meetings in Testville'))
+  })
+
   it('shows no local laws section without any', () => {
     expect(draw(<LocalLaws items={[]} total={0} placeName="Testville" />)).toBe('')
   })

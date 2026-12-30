@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from api.routes.jurisdiction_meeting_documents import (
     _group_meeting_documents,
     _normalize_jurisdiction_type,
+    board_name,
 )
 
 
@@ -88,3 +91,38 @@ def test_normalize_jurisdiction_type():
     with pytest.raises(HTTPException) as exc:
         _normalize_jurisdiction_type("planet")
     assert exc.value.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("title", "code", "source", "name"),
+    [
+        ("Zoning Board of Adjustments Meeting", "zoning_board", "civicclerk", "Zoning Board of Adjustments Meeting"),
+        ("Special Called Meeting of Urban Redevelopment Agency", "council", "civicclerk", "Special Called Meeting of Urban Redevelopment Agency"),
+        ("2:30 p.m. Public Projects Committee", "projects", "suiteone", "Public Projects Committee"),
+        ("Event, Human Rights Commission on 2026-05-07 6:45 PM", None, "granicus", "Human Rights Commission"),
+        ("Meeting Body, City Council", "council", "granicus", "City Council"),
+        ("Meeting Type, City Council", "council", "granicus", "City Council"),
+        ("Download Agenda PDF", None, "own_website", None),
+        ("10-24-2016_exphtml", None, "swagit", None),
+        ("Agenda 2018-09-24 — City Council Meeting — City Council", "council", "scraped_meetings", "Council"),
+        (None, "community_development", "suiteone", "Community development"),
+        (None, None, "civicplus_agenda_center", None),
+    ],
+)
+def test_board_name_is_the_towns_own_never_our_code_5714(title, code, source, name):
+    assert board_name({"meeting_title": title, "body_name": code, "source": source}) == name
+
+
+def test_one_meeting_listed_with_and_without_the_word_meeting_is_one_group_5714():
+    def row(title, code, kind, url):
+        return {**_row(date(2026, 12, 15), code, kind, url, "civicclerk", None), "meeting_title": title}
+
+    groups = _group_meeting_documents([
+        row("City Council", "council", "agenda", "https://a.gov/1"),
+        row("Urban Redevelopment Agency", "council", "agenda", "https://a.gov/2"),
+        row("City Council Meeting", "council", "minutes", "https://a.gov/3"),
+    ])
+    assert [(g.body_name, [d.document_url for d in g.documents]) for g in groups] == [
+        ("City Council", ["https://a.gov/1", "https://a.gov/3"]),
+        ("Urban Redevelopment Agency", ["https://a.gov/2"]),
+    ]

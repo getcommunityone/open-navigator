@@ -4650,6 +4650,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meeting-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting Official Documents
+         * @description The official agenda and minutes of one recorded meeting, and the place's other files from that day.
+         */
+        get: operations["get_meeting_official_documents_api_meeting_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting-quotes": {
         parameters: {
             query?: never;
@@ -16451,7 +16471,7 @@ export interface components {
         };
         /**
          * MeetingDocumentGroup
-         * @description All scraped documents for a single meeting (doc_date + body_name).
+         * @description All scraped documents for a single meeting (doc_date + the board's name, see ``board_name``).
          */
         MeetingDocumentGroup: {
             /** Body Name */
@@ -16578,6 +16598,18 @@ export interface components {
             roster: components["schemas"]["MapOfficial"][];
             /** Town Meetings */
             town_meetings: components["schemas"]["TownMeeting"][];
+        };
+        /**
+         * MeetingOfficialDocuments
+         * @description The files of one recorded meeting, and the other files of its place that day.
+         */
+        MeetingOfficialDocuments: {
+            /** Documents */
+            documents: components["schemas"]["OfficialDocument"][];
+            /** Same Day */
+            same_day: components["schemas"]["OfficialDocument"][];
+            /** Video Id */
+            video_id: string;
         };
         /**
          * MeetingOpenPublicaCopy
@@ -17706,6 +17738,29 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /**
+         * OfficialDocument
+         * @description One agenda, agenda packet or set of minutes, published by the government.
+         */
+        OfficialDocument: {
+            /** Document Title */
+            document_title?: string | null;
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "agenda" | "minutes" | "packet";
+            /** Document Url */
+            document_url: string;
+            /** Match Basis */
+            match_basis: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Opens Here */
+            opens_here: boolean;
+            /** Source Label */
+            source_label?: string | null;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {
@@ -33802,6 +33857,8 @@ export interface operations {
         parameters: {
             query?: {
                 jurisdiction_type?: string | null;
+                /** @description Only the newest meetings, this many. Without it, all of them. The counts stay those of the whole place. */
+                limit?: number | null;
             };
             header?: never;
             path: {
@@ -34753,6 +34810,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meeting_official_documents_api_meeting_documents_get: {
+        parameters: {
+            query: {
+                /** @description The recording: a YouTube id, or 'openpublica:<meeting id>'. */
+                video_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingOfficialDocuments"];
+                };
             };
             /** @description Validation Error */
             422: {

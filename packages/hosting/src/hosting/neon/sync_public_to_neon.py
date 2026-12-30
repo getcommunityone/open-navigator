@@ -513,6 +513,7 @@ LAKEBASE_SERVING = frozenset(
         # platforms (agenda / minutes / video links): about 39k rows (11 MB) and 335k rows (160 MB) on 2026-12-18
         "place_transcribed_meeting",
         "place_platform_meeting",
+        "meeting_official_document",  # each recording's own agenda and minutes (#5714): about 58k rows
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
