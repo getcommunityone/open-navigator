@@ -140,6 +140,42 @@ Two people named one after the other, as in captions and lists with one name a l
 is next"). "Sen" is a title only when a name follows it ("Sen. Jane Doe"); otherwise it is a surname ("Maria Sen"). A name split
 over two captions is removed from both.
 
+Some surnames are common words or end a place's name (#5574). One function (`_word_surname`) decides for all of them, in this
+order:
+
+1. **A clear sign of a person: shortened, whatever the word is.** The name comes right after "my name is", "I'm", "Mr.", "Mrs.",
+   "Ms.", "Applicant", "Resident" or "Petitioner", or right before "(resident of Ward 2)", ", a resident," or "Jr."
+2. **A clear sign of a place, a day, a law or an institution: kept.** A word before it says so ("at Curtis Hall", "Residents of
+   Maggie Lane", "the Town of Hope Mills", "Proclaiming India Day", "under Taylor Law"), a word after it does ("Lincoln Hall roof",
+   "Franklin Street campus", "Martin Hall Basketball"), or it is one ("Supreme Court", "First Baptist Church", "Chase Bank"). It
+   stays when it "said" or "asked" something too: "Grace Church requested a permit".
+3. **A weaker sign of a person: shortened.** What a person does comes right after the name ("spoke", "asked", "requested"), or an
+   address we remove, or "who". Or "moved by", "on behalf of" or "in memory of" comes before it, or a zoning board's case number, or
+   the name has a middle initial or a common second first name ("Susan J. Lane", "Susan Ann Lane").
+4. **No sign: what our own text shows.** We looked at what a first name before each word turned out to be in our headlines, agenda
+   items and meeting summaries:
+   - **Mostly people, shortened:** Banks, Bridges, Fields, Good, Hall, Little, Long, Mills, Powers, Rivers, Short, Waters and Weeks.
+     "Motion by Susan Hall" becomes "Motion by Susan H."
+   - **Mixed:** Day, Law, Laws and Parks. Shortened when nothing capitalized runs into the name and the first name is only a first
+     name ("Comments from Susan Parks"). "Greater Augusta Day", "Rose Day" and "Houston Parks" stay.
+   - **Mostly places, kept:** Bank, Bridge, Church, Court, Fair, Field, Justice, Lake, Lane, Mill, Park, Place, Plant, Point, Post,
+     Power, River, Store, Street, Towers and Way. A resident listed with no sign at all ("Speakers: Ann Doe, Mary Lane") stays in
+     full: here we can't tell her from a street.
+
+A few pairs that are real towns, halls, laws or a company ("Perry Hall", "Hope Mills", "Taylor Law", "JD Powers";
+`_PLACES_LIKE_PEOPLE`) are kept when there is no sign, and the names of a few people everyone knows ("Rosa Parks"; `_KNOWN_NAMES`) are always kept. A town whose name
+reads as a person's is shortened when it does what a person does ("Moses Lake asked"), unless the words before it say it is a town.
+
+In a school board's text such a name is masked with no sign either, for both groups, because it may be a student's. A sign of a
+place still keeps it ("Repairs at Emily Park"), and so does a word from the second list after a full name ("Floyd Lamb Park").
+
+A person listed in bold as a resident, a neighbor or a homeowner is shortened whatever the first name is: "**Zork Quenby**
+(resident)", "**Zork Quenby (Ward 2 resident)**", "**Zork Q. Quenby**, a District 2 resident". An official listed by title
+("**Councilmember Quenby** (resident)") stays.
+
+Only a zoning board's case number ("ZBA 12-26") is a sign of a person. In our text the words after other case numbers are nearly
+always a place or a subject, so "Case 24-10 Highland Park" stays, and "Case 12-26 Susan Quenby" is shortened as it would be anywhere.
+
 An alley is an address when a street number and its name come before it ("41 19th Alley", "near 41 Example Alley"). An ordinance
 vacating an alley keeps its words. The dbt macro below doesn't mask alleys; the API does, when it serves the text.
 
