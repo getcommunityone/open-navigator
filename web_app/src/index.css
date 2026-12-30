@@ -1026,3 +1026,12 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
 main:has([data-testid='page-close-row']) ~ [data-site-footer] {
   padding-bottom: 72px;
 }
+
+/* #5638: while a map's camera moves, its pins and names keep their size on screen, so a number comes apart into its pins. */
+[data-flying-marks] [data-mark] {
+  transform: scale(var(--cam, 1));
+}
+/* The colour of open ground on the street tiles, not Leaflet's grey, while they load. */
+[data-street-drill] .leaflet-container {
+  background: #f2efe9;
+}
