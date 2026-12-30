@@ -11,7 +11,7 @@ import { useMeetingVideo } from './MeetingVideoContext'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
-import { TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
+import { SUMMARY_HEIGHT, TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 
 /**
  * Embedded meeting recording (react-player) plus a timed, clickable transcript.
@@ -22,7 +22,9 @@ import { TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
  * plays. If no transcript exists the player still embeds, sans cues.
  *
  * The video stays in view while the reader reads (#5678): on the left of the transcript on a computer, at the top of
- * the screen on a phone. A page that gives a summary (`belowVideo`) gets Summary and Transcript tabs beside the video.
+ * the screen on a phone. A page that gives a `summary` gets Summary and Transcript tabs beside the video. On a computer a
+ * long summary scrolls in its own panel, as the transcript does, and `underVideo` fills the space under the video, so
+ * neither side is left empty (#5713).
  *
  * Reused on the decision and legislation drilldowns — anywhere a meeting has a
  * `meeting_video_id`.
@@ -70,7 +72,9 @@ interface MeetingPlayerProps {
    * The meeting page's summary (#3090), in its own tab next to the transcript's (#5678). Pages without one leave it
    * out, and then there are no tabs.
    */
-  belowVideo?: ReactNode
+  summary?: ReactNode
+  /** Page content under the video on a computer, and after the words on a phone (#5713). */
+  underVideo?: ReactNode
   /** The page's address: a `#summary` or `#transcript` link opens that tab, each time it is pressed (`key`). */
   link?: { hash: string; key: string } | null
   /** What the meeting page's transcript is made of (GET /api/meeting/{id} `transcript_kind`, #3090). */
@@ -96,7 +100,8 @@ export default function MeetingPlayer({
   targetIsItem = false,
   clipStart,
   startAt,
-  belowVideo,
+  summary,
+  underVideo,
   link,
   transcriptKind = 'captions',
   meetingId,
@@ -204,7 +209,7 @@ export default function MeetingPlayer({
   }, [cues, query])
 
   // The line being spoken stays in view inside the list, but not while the reader searches it (it may not be there).
-  const hasTabs = !!belowVideo
+  const hasTabs = !!summary
   const reading = !hasTabs || tab === 'transcript'
   const followCue = useFollowRow(activeIndex, reading && !query.trim())
   const cueListRef = followCue.ref
@@ -235,6 +240,9 @@ export default function MeetingPlayer({
     })
     return () => setPagePlayer(null)
   }, [setPagePlayer])
+
+  // With no words to show beside the video, that side would be the empty one, so the page's own content goes there.
+  const noWords = !hasTabs && !isLoading && cues.length === 0
 
   const transcript = (
     <>
@@ -338,7 +346,7 @@ export default function MeetingPlayer({
       {/* #3399: the page's #transcript anchor, which the home map's popup opens. It sits above the video, so the reader
           lands on the video with the words next to it (#5678). */}
       <div ref={topRef} id="transcript" className="scroll-mt-[calc(var(--site-header-h,0px)+8px)] focus:outline-none" />
-      <div className="lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
         {/* On a computer the whole left side stays in view; on a phone (`contents`) only the video does. */}
         <div className="max-lg:contents lg:sticky lg:top-[calc(var(--site-header-h,0px)+16px)]">
           {/* Player */}
@@ -401,6 +409,8 @@ export default function MeetingPlayer({
               </span>
             </button>
           )}
+
+          {!noWords && underVideo && <div className="mt-5 min-w-0 empty:hidden max-lg:order-last">{underVideo}</div>}
         </div>
 
         <div className="mt-4 min-w-0 lg:mt-0">
@@ -416,7 +426,14 @@ export default function MeetingPlayer({
               </TabsList>
               {/* Both stay on the page, so a search on the page and a link to either part still find them. */}
               <TabsContent value="summary" forceMount className="data-[state=inactive]:hidden">
-                {belowVideo}
+                <div
+                  role="region"
+                  aria-label="Summary of the meeting"
+                  tabIndex={0}
+                  className={`${SUMMARY_HEIGHT} rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700`}
+                >
+                  {summary}
+                </div>
               </TabsContent>
               <TabsContent value="transcript" forceMount className="data-[state=inactive]:hidden">
                 {transcript}
@@ -425,6 +442,7 @@ export default function MeetingPlayer({
           ) : (
             transcript
           )}
+          {noWords && underVideo && <div className="mt-5 min-w-0 empty:hidden">{underVideo}</div>}
         </div>
       </div>
     </div>
