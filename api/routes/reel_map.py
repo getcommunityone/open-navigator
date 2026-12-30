@@ -10,11 +10,12 @@ What is added per clip:
   home. No coordinates, no pin. ``meeting.latitude`` and ``longitude`` are the town's own point, and the page says so when
   it draws it.
 - ``officials``: the offices the record names on the decision (mayor, council member, city manager), never a resident.
-  ``name`` is set only when the office and the name both match one official on the town's roster: the reading takes
-  names from captions and mishears them.
+  ``name`` is the roster's spelling when the office and the name both match one official on the town's roster. Otherwise it is
+  the surname as heard, with ``heard`` true, or null when nothing solid was heard. One person has one name and office on
+  every clip of the meeting (``api/reel_officials.py``, #5623).
 
-When no clip of a meeting has a confirmed name, ``roster`` lists the town's current officials, and the page says that is
-what they are.
+When no clip of a meeting has a name the roster confirms, ``roster`` lists the town's current officials, and the page says
+that is what they are.
 """
 
 from __future__ import annotations
@@ -30,7 +31,8 @@ from pydantic import BaseModel, Field
 
 from api.content_safety import is_unsafe
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
-from api.reel_map_rules import in_town, may_show, officials_on_record
+from api.reel_map_rules import in_town, may_show
+from api.reel_officials import officials_in_meeting
 from api.routes.reels import _COLUMNS, _SAFE, THEME_JOIN, ReelClip, _clip, add_summary
 from api.routes.search_postgres import get_db_pool
 
@@ -97,9 +99,11 @@ class MomentPlace(BaseModel):
 
 
 class MapOfficial(BaseModel):
-    #: The person, as the town's roster spells it; null when only the office is certain.
+    #: The person: as the town's roster spells it, or the surname as heard (``heard``). Null when only the office is certain.
     name: str | None = None
     role: str
+    #: True when the name is as heard in the meeting, not confirmed by the town's roster: its spelling may be wrong (#5623).
+    heard: bool = False
 
 
 class Moment(ReelClip):
@@ -266,15 +270,6 @@ async def reels_meeting(
                     if head["jurisdiction_id"]
                     else []
                 )
-                named = {
-                    r["event_decision_id"]: officials_on_record(
-                        _json(r["competing_views"]),
-                        _json(r["speaker_ids"]),
-                        town,
-                        roster,
-                    )
-                    for r in rows
-                }
                 meetings = (
                     await conn.fetch(_TOWN_MEETINGS_SQL, town, state_code)
                     if town and state_code
@@ -286,7 +281,9 @@ async def reels_meeting(
             raise _unavailable(span, exc, "meeting") from exc
 
         span.set_attribute("reels.moments", len(rows))
-        if any(name for people in named.values() for name, _ in people):
+        records = [(_json(r["competing_views"]), _json(r["speaker_ids"])) for r in rows]  # fmt: skip
+        named = officials_in_meeting(records, town, roster)
+        if any(o.name and not o.heard for people in named for o in people):
             roster = []
         # A person on the roster twice (two titles) is listed once, with the first.
         by_name = {r["full_name"]: r["title"] for r in reversed(roster)}
@@ -310,11 +307,11 @@ async def reels_meeting(
                     decision_statement=r["decision_statement"],
                     place=_place(r),
                     officials=[
-                        MapOfficial(name=name, role=role)
-                        for name, role in named[r["event_decision_id"]]
+                        MapOfficial(name=o.name, role=o.role, heard=o.heard)
+                        for o in people
                     ],
                 )
-                for r in rows
+                for r, people in zip(rows, named, strict=True)
             ],
             roster=[
                 MapOfficial(name=r["full_name"], role=by_name[r["full_name"]])

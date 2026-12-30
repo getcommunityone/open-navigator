@@ -6,6 +6,9 @@ import { CONTACT_EMAIL, contactMailto } from '../utils/contact'
 import GetInvolved from '../components/GetInvolved'
 import SponsorsSection from '../components/SponsorsSection'
 import CoverageLine from '../components/stance/CoverageLine'
+import { PAYPAL_DONATE_URL } from '../components/actions/DollarAsk'
+import { DONATE_PAYPAL_LINE } from '../components/GetInvolved'
+import { useGiveHref } from '../hooks/useGiveHref'
 
 // #1605: the public page Google asks for, naming who owns and operates communityone.com. Every fact here is one
 // the site already publishes (the Organization JSON-LD in index.html, utils/contact.ts, routes.json sameAs);
@@ -29,6 +32,7 @@ function socialLabel(url: string): string {
 }
 
 export default function About() {
+  const giveHref = useGiveHref()
   // The footer's Our mission link lands on its section (#impact); a client-side navigation doesn't scroll to an anchor by itself.
   const { hash } = useLocation()
   useEffect(() => {
@@ -157,6 +161,20 @@ export default function About() {
       <GetInvolved />
 
       <SponsorsSection />
+
+      {/* Owner, 2026-12-29: Donate is at the bottom of this page, not in the header (#5628). */}
+      <section className="mt-8 text-center" aria-label="Donate">
+        <a
+          href={giveHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="about-donate-link"
+          className="inline-flex min-h-[44px] items-center rounded-xl bg-[#354F52] px-8 text-base font-bold text-white hover:shadow-lg"
+        >
+          Donate ↗
+        </a>
+        {giveHref === PAYPAL_DONATE_URL && <p className="mt-2 text-sm text-gray-600">{DONATE_PAYPAL_LINE}</p>}
+      </section>
 
       <section className="mt-8 text-sm text-slate-600" aria-label="Policies">
         <a href={docsUrl('/legal/privacy-policy')} className="underline underline-offset-2">

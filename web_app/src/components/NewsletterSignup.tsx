@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { confirmedPlaces, fetchNewsletterStatus, subscribeByEmail } from '../api/newsletter'
 import { fetchPlace } from '../api/places'
 import { useAuth } from '../contexts/AuthContext'
+import { useReaderFollows } from './feed/useReaderFollows'
 import { track } from '../lib/analytics'
 import { useActionShown } from '../lib/actionReach'
 import { useEmailPrefs } from '../lib/emailPrefs'
@@ -137,12 +138,21 @@ function SignedIn({ jurisdictionId, placeName, quiet, buttonLabel, brief, asked 
   const current = useFollowNotify('place', jurisdictionId, { enabled: true })
   const { prefs } = useEmailPrefs()
   const subscribe = useSubscribeWeekly(jurisdictionId, placeName)
+  const follows = useReaderFollows().follows.some((f) => f.target_type === 'place' && f.target_id === jurisdictionId)
   if (current.on) {
     if (brief) return <BriefSubscribed placeName={placeName} settings allOff={prefs?.all_off === true} />
     return (
       <SubscribedView placeName={placeName} allOff={prefs?.all_off === true}>
         <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
       </SubscribedView>
+    )
+  }
+  if (follows) {
+    return (
+      <div role="status" data-testid="newsletter-followed">
+        <p className="mb-2 text-gray-800">You follow {placeName}. Its weekly email is off.</p>
+        <WeeklyEmailSwitch targetId={jurisdictionId} name={placeName} />
+      </div>
     )
   }
   if (!asking) return <SubscribeButton placeName={placeName} quiet={quiet} label={buttonLabel} onClick={() => setAsking(true)} />

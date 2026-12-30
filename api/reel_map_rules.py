@@ -1,10 +1,10 @@
 """What the Topic map of Reels may show of a decision's people and place (#5525). Pure, so it is tested without a mock.
 
-**People.** The names in a decision's record come from an AI reading of captions, which mishears them: one county's clips
-hold several different "mayors", the same wrong name on many decisions. So a clip shows the *office* that took part, which
-survives a misheard name, and a person's name only when the office and the name both match one current official on the
-town's roster. The roster's spelling is shown, never the reading's. Someone recorded without an office is a resident as
-far as we know and is never listed, whoever's surname they share (AGENTS.md, "Privacy and data ethics").
+**People.** Only someone recorded with a public office is shown. Someone recorded without one is a resident as far as we know
+and is never listed, whoever's surname they share; nor is a child, a candidate, a former official, or the chair of a private
+group (AGENTS.md, "Privacy and data ethics"). The names come from an AI reading of captions, which mishears them. A name that
+matches one current official of that office on the town's roster is shown as the roster spells it. For the rest,
+``api/reel_officials.py`` decides over the whole meeting what may be shown as heard (#5623).
 
 **Places.** A road or a crossing can be shown. An address with a house number could be somebody's home, so it is shown only
 when the headline is about a business or public building on that site, the site's own privacy filter would keep it, and the
@@ -17,12 +17,17 @@ import difflib
 import math
 import re
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, NamedTuple
 
 from core_lib.privacy.names import ADDRESS_MASK
 
 from api.privacy_redaction import redact_text
 from api.routes.decision_people import MINOR_TOKENS, parse_slug
+
+
+def word_set(words: str) -> frozenset[str]:
+    return frozenset(words.split())
+
 
 # (words in a speaker slug) -> (the office as shown, the roster titles it can match). Longest first. Elected members and
 # the heads who speak for a government: "staff", "police", "officer" and "director" are used for anyone who works there.
@@ -62,7 +67,17 @@ _OFFICES: tuple[tuple[tuple[str, ...], str, str | None], ...] = (
     (("sheriff",), "Sheriff", None),
 )  # fmt: skip
 #: These before or after an office make it somebody else's: "assistant city manager", "former mayor", "mayoral candidate".
-_NOT_THE_OFFICE = frozenset({"former", "ex", "candidate", "assistant", "aide", "spouse", "wife", "husband", "resident", "applicant"})  # fmt: skip
+_NOT_THE_OFFICE = word_set(
+    "former ex past retired emeritus elect candidate candidates assistant aide spouse wife husband son daughter mother father parent "
+    "resident residents citizen neighbor owner applicant"
+)  # fmt: skip
+#: A chair of one of these leads a private group, not a public body: "chair_friends_of_the_library". Naming that person
+#: would tie a resident to a faith or a cause.
+_PRIVATE_GROUP = word_set(
+    "alliance association campaign chamber church citizens climate club coalition congregation corporation democratic foundation friends "
+    "grace group hoa homeowners inc justice league llc ministry mosque neighborhood nonprofit pac parish party protect "
+    "republican rotary sanctuary save society synagogue temple union uu"
+)  # fmt: skip
 _ROSTER_FAMILIES: tuple[tuple[str, str], ...] = (
     (r"^mayor$", "mayor"),
     (r"^((vice|deputy) mayor|mayor pro tem)", "deputy mayor"),
@@ -75,15 +90,30 @@ _ROSTER_FAMILIES: tuple[tuple[str, str], ...] = (
 _SAME_NAME = 0.85
 
 
-def office_of(slug: str) -> tuple[str, str | None] | None:
-    """(the office as shown, the roster titles it can match) for one recorded speaker, or None when none is recorded."""
+class Office(NamedTuple):
+    #: The office as shown.
+    label: str
+    #: The roster titles it can match.
+    family: str | None
+    #: Where its words are in the slug.
+    start: int
+    end: int
+
+
+def find_office(slug: str) -> Office | None:
+    """The office recorded for one speaker, or None: a resident, a child, or somebody else's office."""
     words = [w for w in str(slug).lower().split("_") if w]
     if any(w in MINOR_TOKENS or w in _NOT_THE_OFFICE for w in words):
         return None
     for i in range(len(words)):
         for phrase, label, family in _OFFICES:
-            if tuple(words[i : i + len(phrase)]) == phrase:
-                return label, family
+            end = i + len(phrase)
+            if tuple(words[i:end]) != phrase:
+                continue
+            # A deputy city manager isn't the city manager. "Deputy mayor" is an office of its own, found first.
+            someone_else = i and words[i - 1] == "deputy"
+            private = label in ("Chair", "Vice chair") and _PRIVATE_GROUP & set(words)
+            return None if someone_else or private else Office(label, family, i, end)
     return None
 
 
@@ -92,7 +122,7 @@ def _plain(name: str) -> list[str]:
     return [w for w in words if w not in ("jr", "sr", "ii", "iii", "iv")]
 
 
-def _on_roster(
+def on_roster(
     slug: str, family: str | None, town: str | None, roster: Iterable[Mapping[str, Any]]
 ) -> str | None:
     """The one official of this office whose name this is, as the roster spells it. None when none or several fit."""
@@ -121,30 +151,13 @@ def _on_roster(
     return found.pop() if len(found) == 1 else None
 
 
-def _speakers(views: Any, speaker_ids: Any) -> list[str]:
+def speakers_of(views: Any, speaker_ids: Any) -> list[str]:
     """Every speaker slug a decision's record holds: who held each view, then who else spoke."""
     views = views if isinstance(views, dict) else {}
     counters = views.get("counter_views")
     sides = [views.get("dominant_view"), *(counters if isinstance(counters, list) else [])]  # fmt: skip
     held = [s.get("held_by") for s in sides if isinstance(s, dict)]
     return [str(x) for part in (*held, speaker_ids) if isinstance(part, list) for x in part]  # fmt: skip
-
-
-def officials_on_record(
-    views: Any,
-    speaker_ids: Any,
-    town: str | None,
-    roster: Iterable[Mapping[str, Any]],
-) -> list[tuple[str | None, str]]:
-    """(name, office) of each official one decision's record names, each once. ``name`` is None unless the roster has it."""
-    roster = list(roster)
-    out: dict[tuple[str | None, str], None] = {}
-    for slug in _speakers(views, speaker_ids):
-        office = office_of(slug)
-        if office:
-            label, family = office
-            out[(_on_roster(slug, family, town, roster), label)] = None
-    return sorted(out, key=lambda p: p[0] is None)
 
 
 def in_town(row: Mapping[str, Any]) -> bool:

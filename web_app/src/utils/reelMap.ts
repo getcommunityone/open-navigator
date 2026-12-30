@@ -51,19 +51,21 @@ export function byPlace(all: readonly Moment[]): PlacedMoments {
 }
 
 export interface OfficialMoments {
-  /** The person when the town's list confirms the name, else null: the office alone. */
+  /** As the town's list spells it, or the surname as heard; null for an office with no name we can rely on. */
   name: string | null
   role: string
+  /** The name is as heard in the meeting: its spelling may be wrong. */
+  heard: boolean
   moments: Moment[]
 }
 
-/** The officials the clips' records name: people we can confirm first, then the offices, the one with most clips first. */
+/** The officials the clips' records name: people first, then the offices with no name, the one with most clips first. */
 export function byOfficial(all: readonly Moment[]): OfficialMoments[] {
   const people = new Map<string, OfficialMoments>()
   for (const m of all) {
-    for (const { name = null, role } of m.officials ?? []) {
+    for (const { name = null, role, heard } of m.officials ?? []) {
       const key = `${name ?? ''}|${role}`
-      const person = people.get(key) ?? { name, role, moments: [] }
+      const person = people.get(key) ?? { name, role, heard: Boolean(name && heard), moments: [] }
       person.moments.push(m)
       people.set(key, person)
     }

@@ -6,6 +6,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+// The Reels strip and tile read the reader's town: none here (ReelsStrip.test covers one).
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 // The cards read the reader's follows for their Follow button (#5479); this reader is signed out unless a test says so.
 const SIGNED_OUT = { signedIn: false, follows: [] as { target_type: string; target_id: string }[], pending: false, failed: false }
@@ -41,10 +44,10 @@ afterEach(() => {
   reader.value = null
 })
 
-interface Drawn { from?: FeedSource[]; notice?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; key?: string; limit?: number }
+interface Drawn { from?: FeedSource[]; notice?: string | null; ownTown?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; key?: string; limit?: number }
 
 /** The feed with these lists already loaded: `lists` pairs a list's key (after `feed`, before its length) with its cards. */
-function draw(query: string, { from = [town], notice = null, lists = [[PLACE_KEY, [post]]], afterFirst, key = 'k', limit = 6 }: Drawn = {}) {
+function draw(query: string, { from = [town], notice = null, ownTown = from.some((s) => s.kind === 'place') ? 'Testville' : null, lists = [[PLACE_KEY, [post]]], afterFirst, key = 'k', limit = 6 }: Drawn = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   for (const [k, posts] of lists) qc.setQueryData(['feed', ...k, limit], posts)
   qc.setQueryData(['decision-topics', 'national'], TOPICS)
@@ -53,7 +56,7 @@ function draw(query: string, { from = [town], notice = null, lists = [[PLACE_KEY
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
-        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0 }} notice={notice} afterFirst={afterFirst} />
+        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown }} notice={notice} afterFirst={afterFirst} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -69,7 +72,6 @@ describe('the reader’s own towns (#5532, #5566)', () => {
     expect(html).toContain('data-testid="feed-scope">Recent decisions · Testville, AL</h2>')
     expect(html).toContain('Test decision')
     expect(html).toContain('Watch at 1:30')
-    expect(chosen(nav(html, 'feed-tabs'))).toEqual(['My town'])
     // Every meeting, decided or not, is the town's own list.
     expect(hrefOf(html, 'All meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
@@ -132,7 +134,31 @@ describe('the reader’s own towns (#5532, #5566)', () => {
   it('with nothing on record at all, says so and offers the whole country', () => {
     const { html } = draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]] })
     expect(html).toContain('No decisions on record for Testville, AL yet.')
-    expect(hrefOf(html, 'See the whole U.S.')).toBe('/?scope=national')
+    expect(hrefOf(html, 'See decisions from everywhere')).toBe('/?scope=national')
+  })
+
+  it('has no tabs and never says National: everyone’s decisions are one link at the end of the list (#5637)', () => {
+    for (const from of [[town], [town, other], [town, topicSource]]) {
+      const { html } = draw('', { from, lists: [[PLACE_KEY, [post]], [['place', other.jurisdictionId, { decided: true }], []]] })
+      expect(nav(html, 'feed-tabs')).toBe('')
+      // The Reels strip reads the reader's town itself, and has none here: its own test covers one.
+      expect(html.replace('Clips from public meetings · National', '')).not.toContain('National')
+      expect(html).not.toContain('data-testid="feed-back"')
+      expect(hrefOf(html, 'Decisions from everywhere')).toBe('/?scope=national')
+      expect(html.indexOf('data-testid="feed-everywhere"')).toBeGreaterThan(html.lastIndexOf('Test decision'))
+    }
+  })
+
+  it('on everyone’s decisions, reads Everywhere and has the way back to their town (#5637)', () => {
+    const { html } = draw('scope=national', { lists: [[NATIONAL_KEY, [post]]] })
+    expect(html).toContain('Recent decisions · Everywhere</h2>')
+    expect(nav(html, 'feed-tabs')).toBe('')
+    expect(html).toMatch(/<a [^>]*data-testid="feed-back"[^>]*href="\/"[^>]*>.*?Back to Testville<\/a>/)
+    expect(html).not.toContain('data-testid="feed-everywhere"')
+    // On another place's decisions too, with no National offered beside them.
+    const place = draw('state=AL&city=Exampleton', { lists: [[['all', { stateCode: 'AL', city: 'Exampleton' }, 'recent', { decided: true }], [post]]] }).html
+    expect(place).toContain('Back to Testville')
+    expect(place).not.toContain('Show all of the U.S.')
   })
 
   it('goes by the menu’s count of towns and the words Reels uses, so a followed school district is no second town', async () => {
@@ -159,7 +185,11 @@ describe('National, and a place in the address', () => {
     expect(chosen(nav(html, 'feed-tabs'))).toEqual(['National'])
     expect(html).toContain('Recent decisions · National</h2>')
     expect(html).toContain('Each place’s newest first, so one busy town doesn’t fill the list.')
-    expect(hrefOf(nav(draw('').html, 'feed-tabs'), 'National')).toBe('/?scope=national')
+    // A reader who follows topics and has no town keeps both tabs.
+    const topics = draw('', { from: [topicSource], lists: [[['topic', 7, null], [post]]] }).html
+    expect(chosen(nav(topics, 'feed-tabs'))).toEqual(['My town'])
+    expect(hrefOf(nav(topics, 'feed-tabs'), 'National')).toBe('/?scope=national')
+    expect(topics).not.toContain('data-testid="feed-everywhere"')
   })
 
   it('with no town yet, the first tab is a button that opens the town picker, never a link to an empty list', () => {
@@ -168,12 +198,16 @@ describe('National, and a place in the address', () => {
 
   it('says why, over the list, when a reader with a town is shown the whole country', () => {
     const notice = 'We have no recorded meetings for Nowhere, AL yet.'
-    expect(draw('', { from: [], notice, lists: [[NATIONAL_KEY, [post]]] }).html).toMatch(/<p role="status"[^>]*data-testid="feed-notice">We have no recorded meetings for Nowhere, AL yet\.<\/p>/)
+    const instead = draw('', { from: [], notice, ownTown: 'Nowhere', lists: [[NATIONAL_KEY, [post]]] }).html
+    // Its way back would open the same list, and a reader with a town has no tabs.
+    expect(instead).not.toContain('Back to Nowhere')
+    expect(nav(instead, 'feed-tabs')).toBe('')
+    expect(instead).toMatch(/<p role="status"[^>]*data-testid="feed-notice">We have no recorded meetings for Nowhere, AL yet\.<\/p>/)
     expect(national()).not.toContain('data-testid="feed-notice"')
   })
 
-  it('marks neither tab for a place the address names, and offers the way back to the whole country', () => {
-    const { html } = draw('state=AL&city=Exampleton', { lists: [[['all', { stateCode: 'AL', city: 'Exampleton' }, 'recent', { decided: true }], [post]]] })
+  it('for a reader with no town, marks neither tab for a place the address names, and offers the way back to the whole country', () => {
+    const { html } = draw('state=AL&city=Exampleton', { from: [], lists: [[['all', { stateCode: 'AL', city: 'Exampleton' }, 'recent', { decided: true }], [post]]] })
     expect(chosen(nav(html, 'feed-tabs'))).toEqual([])
     expect(html).toContain('Recent decisions · Exampleton, AL')
     expect(hrefOf(html, 'Show all of the U.S.')).toBe('/?scope=national')

@@ -11,7 +11,9 @@ import finderSource from '../../components/place/FindTown.tsx?raw'
 import lookSource from '../../utils/findYourTown.ts?raw'
 import footerSource from '../../components/footerLinks.ts?raw'
 
-vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: vi.fn() }) }))
+const reader = vi.hoisted(() => ({ signedIn: false, location: null as object | null }))
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: reader.signedIn, isLoading: false }) }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: reader.location, setLocation: vi.fn() }), savedNow: () => null }))
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 
 import { LOCATION_USE, LOOKING_KEEPS_NOTHING } from '../../components/place/FindTown'
@@ -123,5 +125,27 @@ describe('yourTownDestination (#4619)', () => {
     expect(yourTownDestination('atlanta_1304000', undefined, 'schools')).toBe('/jurisdiction/atlanta_1304000/schools')
     expect(yourTownDestination('atlanta_1304000', undefined, 'old-tab')).toBe('/jurisdiction/atlanta_1304000')
     expect(yourTownDestination('atlanta_1304000', undefined, null)).toBe('/jurisdiction/atlanta_1304000')
+  })
+})
+
+// Owner, 2026-12-29 (#5628): "I am following only Tuscaloosa, it should show up under My Town".
+describe('My Town for a reader who follows a town and has selected none', () => {
+  const follow = (target_id: string, label: string) => ({ target_type: 'place', target_id, label, url: null, created_at: null, notify: true, place_type: 'city' })
+  const key = ['follows', 'list', 'all']
+  const look = (location: object | null, follows?: object[]) => {
+    Object.assign(reader, { signedIn: true, location })
+    const html = draw('/your-town', follows && [key, follows])
+    Object.assign(reader, { signedIn: false, location: null })
+    return html
+  }
+  const state = { state: 'AL', city: '', county: '', granularity: 'state' }
+  it('opens the only town they follow, with a whole state saved or nothing', () => {
+    for (const saved of [state, null]) expect(look(saved, [follow('testville_0100001', 'Testville')])).not.toContain('find-town')
+  })
+  it('asks when they follow two, with both to pick from; and waits while their follows are read', () => {
+    const two = look(state, [follow('testville_0100001', 'Testville'), follow('otherton_1300002', 'Otherton')])
+    expect(two).toContain('data-testid="find-town"')
+    expect(two).toMatch(/data-testid="my-towns"[\s\S]*href="\/jurisdiction\/otherton_1300002"[\s\S]*href="\/jurisdiction\/testville_0100001"/)
+    expect(look(state)).not.toContain('find-town')
   })
 })

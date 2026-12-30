@@ -40,12 +40,12 @@ export default function ExplorerMapLayout({ map, state, onState, status, aside, 
 }
 
 /** The right column's first card, worded like the census map's. */
-export function RegionDetails({ name, level, showing, help, children }: { name: string | null; level: 'nation' | 'state'; showing: string; help?: ReactNode; children?: ReactNode }) {
+export function RegionDetails({ name, level, showing, help, hint, children }: { name: string | null; level: 'nation' | 'state'; showing: string; help?: ReactNode; /** What to do while nothing is pointed at, when a map's areas aren't what the reader presses. */ hint?: string; children?: ReactNode }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="text-[15px] font-semibold leading-snug text-slate-900">
-          {name ?? (level === 'nation' ? 'Point at a state to see its figure. Pick it to open it.' : 'Point at a county to see its figure.')}
+          {name ?? hint ?? (level === 'nation' ? 'Point at a state to see its figure. Pick it to open it.' : 'Point at a county to see its figure.')}
         </div>
         {help}
       </div>

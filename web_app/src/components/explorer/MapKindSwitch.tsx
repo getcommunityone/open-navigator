@@ -1,16 +1,18 @@
 import { MEETING_PARAM, meetingTopic } from '../../utils/meetingTopics'
+import { placesMapOf } from './placesMaps'
 
-/** The two kinds of map the map page draws: what local governments talked about, and Census measures (#5508). */
+/** The two kinds of map the map page draws: local issues (what came up in meetings, and where the places are) and Census
+ *  measures (#5508). "Local issues", not "Local government": a data center is a local issue, not a government (#5631). */
 export type MapKind = 'government' | 'community'
 
 const KINDS: { kind: MapKind; label: string }[] = [
-  { kind: 'government', label: 'Local government' },
+  { kind: 'government', label: 'Local issues' },
   { kind: 'community', label: 'Community data' },
 ]
 
-/** Which kind of map a URL asks for. A meeting topic or the camera locations is local government. */
+/** Which kind of map a URL asks for. A meeting topic or a map of places is a local issue. */
 export function mapKindOf(params: URLSearchParams): MapKind {
-  return meetingTopic(params.get(MEETING_PARAM)) || params.get('cameras') === '1' ? 'government' : 'community'
+  return meetingTopic(params.get(MEETING_PARAM)) || placesMapOf(params) ? 'government' : 'community'
 }
 
 interface Props {

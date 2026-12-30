@@ -764,6 +764,10 @@ app.include_router(public_safety_station_points_routes.router, prefix="/api")
 from api.routes import entertainment_locations as entertainment_locations_routes
 
 app.include_router(entertainment_locations_routes.router, prefix="/api")
+# One state's mapped places by county, beside the Maps pins (#5638).
+from api.routes import places_map_counties as places_map_counties_routes
+
+app.include_router(places_map_counties_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
