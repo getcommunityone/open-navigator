@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -78,7 +79,8 @@ def test_a_school_boards_portal_is_not_the_county():
 
 
 def run_sweep(
-    tmp_path: Path, handler, places: list[Place], dry_run: bool = True, vendor: str = "civicclerk", resolver=None
+    tmp_path: Path, handler, places: list[Place], dry_run: bool = True, vendor: str = "civicclerk", resolver=None,
+    order: list[str] | None = None, recordings: list[tuple[str, int]] = (), **options
 ) -> dict:
     class Cur:
         def __init__(self) -> None:
@@ -88,6 +90,8 @@ def run_sweep(
             if "FROM public.jurisdictions" in sql:
                 self.rows = [(p.jurisdiction_id, p.name, p.state_code, p.jurisdiction_type, p.geoid, p.population, p.website_url)
                              for p in places]
+            elif "meeting_source_map" in sql:
+                self.rows = list(recordings)
             else:
                 self.rows = []
 
@@ -109,12 +113,14 @@ def run_sweep(
 
         def commit(self) -> None:
             self.written.append("commit")
+            if order is not None:
+                order.append("commit")
 
         def rollback(self) -> None:
             return None
 
     args = argparse.Namespace(vendor=vendor, states=None, include_other_vendors=False, out_dir=str(tmp_path),
-                              recheck=False, limit=0, gap=0.0, dry_run=dry_run)
+                              recheck=False, limit=0, gap=0.0, dry_run=dry_run, **options)
 
     conn = Conn()
 
@@ -129,8 +135,33 @@ def run_sweep(
 
 def test_the_read_of_the_list_ends_before_the_first_request(tmp_path: Path):
     """A read left open for the hours a sweep takes blocks every rebuild of the tables it read."""
-    summary = run_sweep(tmp_path, lambda request: resp(404, {}), [Place("n", "Nowhere", "AL", "town")])
-    assert summary["by_result"].get("found") is None and summary["written"] == ["commit"]
+    order: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        order.append("request")
+        return resp(404, {})
+
+    run_sweep(tmp_path, handler, [Place("n", "Nowhere", "AL", "town")], order=order)
+    assert order[0] == "commit" and order.count("commit") == 1 and "request" in order
+
+
+def test_the_two_narrowing_options_reach_the_search(tmp_path: Path):
+    places = [Place(j, n, "AL", "city", population=10) for j, n in (("a", "Alpha"), ("b", "Beta"), ("c", "Gamma"))]
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/robots.txt":
+            asked.append(request.url.host.split(".")[0])
+        return resp(404, {})
+
+    run_sweep(tmp_path, handler, places, needs_agendas=True, recordings=[("b", 9), ("c", 2)])
+    assert asked == ["betaal", "gammaal"]
+    log = tmp_path / "civicclerk" / "checked.jsonl"
+    log.write_text("".join(json.dumps({"jurisdiction_id": j, "result": r}) + "\n" for j, r in
+                           (("a", "none"), ("b", "rejected"), ("c", "none"))))
+    asked.clear()
+    run_sweep(tmp_path, handler, places, recheck_rejected=True)
+    assert asked == ["betaal"]
 
 
 def test_sweep_finds_one_and_misses_the_other(tmp_path: Path):
@@ -667,12 +698,63 @@ def test_one_towns_refusal_stops_only_that_town_on_its_own_site(tmp_path: Path):
     assert summary["by_result"] == {"blocked": 1, "none": 2}
     # The refusal is remembered, so the next run leaves that town alone.
     log = (tmp_path / "civicplus_agenda_center" / "checked.jsonl").read_text()
-    assert [json.loads(line)["jurisdiction_id"] for line in log.splitlines()] == ["p1", "p2", "p3"]
+    assert {json.loads(line)["jurisdiction_id"] for line in log.splitlines()} == {"p1", "p2", "p3"}
 
 
 def test_refusals_everywhere_stop_the_search(tmp_path: Path):
     summary = run_sweep(tmp_path, lambda request: httpx.Response(403), [_town(n) for n in range(30)], vendor="civicplus_agenda_center")
     assert summary["by_result"] == {"blocked": vs.MAX_ERRORS_IN_A_ROW}
+
+
+def test_refusals_between_answers_stop_the_search_and_settle_nobody_refused(tmp_path: Path):
+    """Every other site refusing us is a refusal everywhere too, and those towns are asked again another day."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(429 if int(re.search(r"\d+", request.url.host)[0]) % 2 else 404)
+
+    summary = run_sweep(tmp_path, handler, [_town(n) for n in range(40)], dry_run=False, vendor="civicplus_agenda_center")
+    assert summary["by_result"] == {"blocked": 10, "none": 10}
+    rows = [json.loads(line) for line in (tmp_path / "civicplus_agenda_center" / "checked.jsonl").read_text().splitlines()]
+    assert {row["result"] for row in rows} == {"none"}
+
+
+def test_one_passing_failure_of_our_resolver_does_not_send_every_name_elsewhere(monkeypatch):
+    ours, public = [], []
+
+    class Loop:
+        async def getaddrinfo(self, host, *a, **k):
+            ours.append(host)
+            raise vs.socket.gaierror(vs.socket.EAI_AGAIN, "try again")
+
+    async def over_https(host):
+        public.append(host)
+        return False
+
+    monkeypatch.setattr(vs, "_gave_up", vs.Counter())
+    monkeypatch.setattr(vs, "resolve_over_https", over_https)
+    monkeypatch.setattr(vs.asyncio, "get_running_loop", lambda: Loop())
+    for n in range(5):
+        coro = vs.resolve(f"town{n}.primegov.com")
+        with pytest.raises(StopIteration) as done:
+            coro.send(None)
+        assert done.value.value is False
+    # Each name that failed here was asked there; after three failures our own resolver is left alone.
+    assert len(ours) == vs.GAVE_UP_TIMES and len(public) == 5
+
+
+def test_the_public_resolver_is_told_who_we_are():
+    seen = []
+
+    async def go():
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.headers["user-agent"])
+            return httpx.Response(200, json={"Status": 3})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await vs.resolve_over_https("nowhere.primegov.com", client)
+
+    asyncio.run(go())
+    assert "open-navigator" in seen[0].lower()
 
 
 @pytest.mark.parametrize(("body", "said"), [
@@ -703,6 +785,41 @@ def test_primegovs_page_names_nobody_so_the_address_is_judged():
     judged = lambda place, tenant: vs.judge_page(
         place, vs.VENDORS["primegov"], Guess(tenant, "exact"), "Search - PrimeGov Portal", index)[0]
     assert (judged(SEATTLE, "seattle"), judged(ERIE, "eriepa"), judged(ERIE, "erie")) == ("found", "found", "rejected")
+
+
+@pytest.mark.parametrize("page", [
+    "County of Seattle - Board of Supervisors", "Seattle Unified School District", "City of Tacoma", "Tacoma County - Agendas",
+])
+def test_a_primegov_page_that_names_someone_else_is_not_the_places(page):
+    index = name_index([SEATTLE, ERIE, ERIE_CO])
+    assert vs.judge_page(SEATTLE, vs.PRIMEGOV, Guess("seattle", "exact"), page, index)[0] == "rejected"
+
+
+def test_a_silent_page_that_fits_a_city_and_its_county_goes_to_a_person():
+    city = Place("c", "San Diego", "CA", "city", population=1_400_000)
+    county = Place("k", "San Diego County", "CA", "county", population=3_300_000)
+    index = name_index([city, county])
+    judged = lambda place, tenant: vs.judge_page(place, vs.PRIMEGOV, Guess(tenant, "exact"), "Search - PrimeGov Portal", index)[0]
+    assert (judged(city, "sandiego"), judged(county, "sandiego")) == ("ambiguous", "ambiguous")
+    assert judged(county, "sandiegocounty") == "found"
+    dade = Place("d", "Miami-Dade County", "FL", "county", population=2_700_000)
+    index = name_index([dade])
+    assert judged(dade, "miamidade") == "found"  # no city has that name
+
+
+def test_a_large_places_name_on_another_states_page_is_not_its_own():
+    cambridge = Place("m", "Cambridge", "MA", "city", population=118_000)
+    index = name_index([cambridge])
+    judged = lambda page: vs.judge_page(cambridge, vs.VENDORS["escribe"], Guess("pub-cambridge", "exact"), page, index)[0]
+    assert judged("City of Cambridge, Ontario - Council") == "rejected"
+    assert judged("City of Cambridge, OH - Council") == "rejected"
+    assert judged("City of Cambridge - Council") == "found"
+
+
+def test_a_name_and_state_that_spell_another_place_prove_nothing():
+    victor = Place("v", "Victor", "IA", "city", population=900)
+    index = name_index([victor, Place("t", "Victoria", "TX", "city", population=65_000)])
+    assert vs.judge_page(victor, vs.PRIMEGOV, Guess("victoria", "exact"), "Search - PrimeGov Portal", index)[0] == "rejected"
 
 
 def test_only_the_portals_turned_down_are_asked_again(tmp_path: Path):

@@ -78,7 +78,7 @@ import os
 import re
 import socket
 import time
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -121,6 +121,7 @@ TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
 TIMEOUT_S = 20.0
 MAX_ERRORS_IN_A_ROW = 10
+REFUSALS_OF_LAST = 20
 DNS_OVER_HTTPS = "https://cloudflare-dns.com/dns-query"
 DNS_GAP_S = 0.05  # between DNS lookups; they go to our resolver, not the vendor
 _SUFFIX = re.compile(r"\s+(city|town|village|borough|township)$", re.IGNORECASE)
@@ -623,6 +624,25 @@ def best_known(place: Place, index: dict[tuple[str, bool, str], list[Place]]) ->
     return (place.population or 0) >= max(50_000, 10 * max(others, default=0))
 
 
+#: Words by which a page names some government or school: with any of them, a page isn't silent about whose it is.
+_NAMES_SOMEBODY = re.compile(
+    r"\b(city|county|town|township|village|borough|parish|municipality|board|commission) of\b"
+    r"|\b[\w'.-]+ (county|parish|township|borough)\b|\bschools?\b|\bdistrict\b|\bauthority\b",
+    re.IGNORECASE,
+)
+_PROVINCES = ("Ontario", "Quebec", "Alberta", "British Columbia", "Manitoba", "Saskatchewan", "Nova Scotia", "New Brunswick",
+              "Newfoundland")
+
+
+def names_another_state(text: str, gov: Government) -> bool:
+    """Whether the page names a state or province and none of them is this government's."""
+    if names_state(text, gov):
+        return False
+    codes = "|".join(code for code in STATE_NAMES if code != gov.state_code.upper())
+    names = "|".join(re.escape(n) for n in (*STATE_NAMES.values(), *_PROVINCES) if n)
+    return bool(re.search(rf"\b({names})\b", text) or re.search(rf",\s*({codes})\b", text))
+
+
 def judge_page(
     place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
 ) -> tuple[str, str]:
@@ -631,9 +651,21 @@ def judge_page(
     # "Gloucester County Public Schools" names the schools, not the county.
     text = _SCHOOL_NAME.sub(" ", text)
     named = names_government(text, gov) or names_government(text, _government(place, _SUFFIX.sub("", core_name(place))))
-    with_state = guess.host == f"{base_name(place)}{'county' if place.is_county else ''}{place.state_code.lower()}"
-    if not named and not (vendor.page_is_silent and (with_state or best_known(place, index))):
-        return "rejected", "the page doesn't name the government"
+    base = base_name(place)
+    # "victor" + "ia" is also Victoria: then the address says nothing about the state.
+    with_state = (guess.host == f"{base}{'county' if place.is_county else ''}{place.state_code.lower()}"
+                  and not any(other == guess.host for _, _, other in index))
+    if not named:
+        silent = vendor.page_is_silent and not _NAMES_SOMEBODY.search(text)
+        if not (silent and (with_state or best_known(place, index))):
+            return "rejected", "the page doesn't name the government"
+        # "sandiego" could be the city's or the county's, and the page won't say.
+        twins = [r for r in index.get((place.state_code, not place.is_county, base), [])
+                 if place.is_county or (r.population or 0) >= 50_000]
+        if guess.host.removesuffix(place.state_code.lower()) == base and twins:
+            return "ambiguous", "the page names nobody, and the address fits a city and a county"
+    if names_another_state(text, gov):
+        return "rejected", "the page names another state"
     host = vendor.host(guess.host)
     if not vendor_host_agrees_with_state(host, gov):
         return "rejected", "the address carries another state"
@@ -655,20 +687,22 @@ async def resolve(host: str) -> bool | None:
     domain (``.lan``), and a missing name then took 10 to 23 seconds instead of 0.01 (2026-12-18).
     """
     domain = ".".join(host.rstrip(".").split(".")[-2:])
-    if domain in _gave_up:
+    if _gave_up[domain] >= GAVE_UP_TIMES:
         return await resolve_over_https(host)
     try:
         await asyncio.get_running_loop().getaddrinfo(host.rstrip(".") + ".", 443, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         if exc.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
             return False
-        _gave_up.add(domain)
+        _gave_up[domain] += 1
         return await resolve_over_https(host)
     return True
 
 
-#: Vendor domains our own resolver has given up on: their names go straight to the public one, not 10 seconds later.
-_gave_up: set[str] = set()
+#: How often our own resolver has given up on a vendor's domain. After a few times its names go straight to the public
+#: one, not 10 seconds later; one passing failure doesn't do that.
+_gave_up: Counter[str] = Counter()
+GAVE_UP_TIMES = 3
 
 
 async def resolve_over_https(host: str, client: httpx.AsyncClient | None = None) -> bool | None:
@@ -678,7 +712,7 @@ async def resolve_over_https(host: str, client: httpx.AsyncClient | None = None)
     client = client or httpx.AsyncClient(timeout=10.0)
     try:
         resp = await client.get(DNS_OVER_HTTPS, params={"name": host.rstrip("."), "type": "A"},
-                                headers={"accept": "application/dns-json"})
+                                headers={"accept": "application/dns-json", "User-Agent": USER_AGENT})
         body = resp.json() if resp.status_code == 200 else {}
     except (httpx.HTTPError, ValueError):
         return None
@@ -938,6 +972,9 @@ async def sweep(
             logger.info("{}: honouring Crawl-delay of {}s (overriding --gap {}s)", vendor.name, crawl_delay, args.gap)
         session = Session(client, Pacer(gap), Pacer(DNS_GAP_S), resolver)
         errors_in_a_row = 0
+        refusals: deque[bool] = deque(maxlen=REFUSALS_OF_LAST)
+        # A site that refused us is settled only if the search doesn't end because every site refuses.
+        refused_here: list[str] = []
         with log_path.open("a") as log:
             for i, place in enumerate(todo, 1):
                 outcome = await check_place(place, vendor, session, index)
@@ -952,23 +989,28 @@ async def sweep(
                 if outcome.result == "blocked" and vendor.trust_own_site:
                     # Each place is asked on its own site, so a refusal is that site's alone. Settled: not asked again.
                     logger.info("{} ({}): its site refused us ({}); left alone", place.name, place.state_code, outcome.detail)
-                    if not args.dry_run:
-                        log.write(json.dumps(outcome.as_json()) + "\n")
-                        log.flush()
+                    refused_here.append(json.dumps(outcome.as_json()) + "\n")
                 elif outcome.result == "blocked":
                     logger.warning("{} answered with a block ({}); stopping the sweep", vendor.name, outcome.detail)
                     break
                 if outcome.result == "error":
                     logger.warning("{} ({}): no answer from {} ({})", place.name, place.state_code, outcome.tenant,
                                    outcome.detail)
-                # Ten refusals in a row are no longer one site's: something is refusing us everywhere.
-                errors_in_a_row = errors_in_a_row + 1 if outcome.result in ("error", "blocked") else 0
+                # Ten refusals in the last twenty sites are no longer one site's: something is refusing us everywhere.
+                refusals.append(outcome.result == "blocked")
+                if sum(refusals) >= MAX_ERRORS_IN_A_ROW:
+                    logger.warning("{} of the last {} sites refused us; stopping", sum(refusals), len(refusals))
+                    refused_here.clear()
+                    break
+                errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
                 if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
                     logger.warning("{} places in a row got no answer (last: {}); stopping", errors_in_a_row, outcome.detail)
                     break
                 if i % 100 == 0:
                     rate = i / max(time.monotonic() - started, 1) * 3600
                     logger.info("[{:,}/{:,}] {} — {:,.0f} places an hour", i, len(todo), dict(tally), rate)
+            if not args.dry_run:
+                log.writelines(refused_here)
     finally:
         if own:
             await client.aclose()
