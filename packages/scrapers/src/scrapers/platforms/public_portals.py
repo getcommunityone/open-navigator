@@ -244,6 +244,7 @@ def meetings_from_civicclerk(
         video_url = f"https://www.youtube.com/watch?v={youtube}" if youtube else (external or None)
         if video_url and not video_url.startswith("http"):
             video_url = None
+        video_url = video_url or _civicclerk_hosted_video(event)
         agenda_url, minutes_url = _civicclerk_event_files(event, tenant)
         loc = event.get("eventLocation") or {}
         location = ", ".join(
@@ -280,6 +281,17 @@ def meetings_from_civicclerk(
             )
         )
     return meetings
+
+
+def _civicclerk_hosted_video(event: dict[str, Any]) -> Optional[str]:
+    """The recording CivicClerk itself hosts for a meeting it says has media (#5753); only an https address counts."""
+    if not event.get("hasMedia"):
+        return None
+    for key in ("mediaSourcePathMp4", "mediaStreamPath", "mediaSourcePath"):
+        url = str(event.get(key) or "").strip()
+        if url.startswith("https://"):
+            return url
+    return None
 
 
 def _civicclerk_date(value: Any) -> Optional[date]:

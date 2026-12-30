@@ -54,6 +54,9 @@ YouTube search and are marked checked.
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
 
+A CivicClerk meeting's video link is its YouTube video, else the outside link the government gave, else the file
+CivicClerk hosts (`mediaSourcePathMp4`, then `mediaStreamPath`), when the event says it has media (#5753).
+
 ## Many portals at once, one request per host (#3562)
 
 `--concurrency N` (default 16) reads up to N portals at the same time, each on a different host.
