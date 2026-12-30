@@ -125,7 +125,7 @@ describe('with fewer than two people named', () => {
     expect(words(html)).toContain('not how anyone voted')
   })
   it('labels the town’s list as today’s, and says so when the record names no one', () => {
-    const roster = [{ name: 'Dee Test', role: 'Council member' }]
+    const roster = [{ name: 'Dee Test', role: 'Council member', heard: false }]
     const alone = words(tab([m('a', 10)], roster))
     expect(alone).toContain('Testville’s officials today')
     expect(alone).toContain('They may not have been at this meeting.')
