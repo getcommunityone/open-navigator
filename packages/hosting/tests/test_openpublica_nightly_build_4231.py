@@ -16,6 +16,7 @@ def test_nightly_models_are_named_without_plus():
         "stg_openpublica__meetings",
         "openpublica_jurisdiction_crosswalk",
         "int_openpublica_meeting__spoken_date",
+        "int_openpublica_meeting__title_date",
         "meeting_openpublica",
         "int_openpublica_summary__bullet",
         "openpublica_meeting_vote",

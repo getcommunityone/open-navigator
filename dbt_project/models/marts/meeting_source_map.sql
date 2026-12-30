@@ -54,9 +54,11 @@
     hold both, almost always 1 to 5 days late).
 
     meeting_date is the meeting's date, the same on every copy: the YouTube or platform copy's date when one is
-    matched (never Open Publica's), the date in the YouTube title when that falls up to 7 days before the catalog date
-    (the catalog date is often the upload day); else the Granicus clip's date when Open Publica's recording is a clip we
-    hold; else the copy's own date. source_meeting_date is the copy's own date as recorded.
+    matched, or the date in the YouTube title when that falls up to 45 days before the catalog date (the catalog
+    date is often the upload day, and some channels post weeks later). With no date in the title, Open Publica's date is
+    taken when it is the earlier one, up to 45 days: a recording is posted after its meeting, never before (#5709). With no copy matched, it is the Granicus clip's date when
+    Open Publica's recording is a clip we hold; else the copy's own date. source_meeting_date is the copy's own date as
+    recorded.
 
     No LLM, rebuilt on every dbt run. Consumers count meeting_key, not source_id, and keep one row per key
     (recorded_meeting_year, topic_meeting_year).
@@ -67,6 +69,7 @@
 {%- set strong_score = 0.20 -%}
 {%- set strong_shared = 60 -%}
 {%- set date_days = 1 -%}
+{%- set posted_late_days = 45 -%}
 
 with recorded as (
     select
@@ -166,21 +169,35 @@ matched as (
     select * from transcript_overlap
 ),
 
-recording_date as (
-    select
-        r.source_id,
-        case
-            when r.title_date between r.meeting_date - 7 and r.meeting_date then r.title_date
-            else r.meeting_date
-        end as meeting_date
-    from recording as r
-),
-
 -- #3272: YouTube videos that belong to another YouTube video's meeting. main_id never has a row of its own there.
 youtube_copy as (
     select y.video_id, y.main_id, y.match_rule, y.match_score
     from {{ ref('int_meeting_copy__youtube') }} as y
     join recording as r on r.source_id = y.main_id
+),
+
+-- #5709: the earliest day Open Publica gives a meeting whose copy is this recording.
+op_first_date as (
+    select coalesce(y.main_id, m.rec_id) as source_id, min(o.op_meeting_date) as op_date
+    from matched as m
+    join op as o on o.source_id = m.op_id
+    left join youtube_copy as y on y.video_id = m.rec_id
+    group by 1
+),
+
+recording_date as (
+    select
+        r.source_id,
+        case
+            when r.title_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date then r.title_date
+            -- No date in the title: a YouTube video's date is then its upload day, and a meeting is never after that.
+            when r.title_date is null and r.source_id !~ '^[a-z_]+:'
+                 and f.op_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date
+                then f.op_date
+            else r.meeting_date
+        end as meeting_date
+    from recording as r
+    left join op_first_date as f on f.source_id = r.source_id
 ),
 
 op_clip_date as (

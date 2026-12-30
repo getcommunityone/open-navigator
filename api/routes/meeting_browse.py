@@ -649,7 +649,7 @@ def _recent_union_sql(
             + [
                 "o.jurisdiction_id IS NOT NULL",
                 "NOT o.in_our_archive",
-                "o.meeting_date <= current_date",
+                "o.held_on <= current_date",
                 "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r2 "
                 "WHERE r2.video_id = o.video_id))",
             ]
@@ -684,7 +684,7 @@ def _recent_union_sql(
             o.city,
             o.state_code,
             o.state_name AS state,
-            o.meeting_date,
+            o.held_on AS meeting_date,
             0 AS decision_count,
             0 AS question_count,
             o.video_id,
@@ -697,7 +697,11 @@ def _recent_union_sql(
             o.jurisdiction_id,
             {_PF_NULLS}
             {bt_select}
-        FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
+        FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city,
+                     -- #5709: the meeting's day on every copy, else Open Publica's corrected date.
+                     COALESCE(k.meeting_date, m.meeting_date) AS held_on
+              FROM meeting_openpublica m
+              LEFT JOIN meeting_source_map k ON k.source_id = 'openpublica:' || m.meeting_id) o
         {o_bt_join}
         WHERE {o_where}
     """

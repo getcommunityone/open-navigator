@@ -224,7 +224,10 @@ def test_recent_list_openpublica_leg_is_opt_in() -> None:
     _, plain, _ = mb._recent_union_sql("AL", None, None)
     assert "meeting_openpublica" not in plain
     _, with_op, params = mb._recent_union_sql("AL", "Townsville", None, include_openpublica=True)
-    assert "FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o" in with_op
+    # #5709: the day every copy of the meeting shares, for the card and for "never a future date".
+    assert "COALESCE(k.meeting_date, m.meeting_date) AS held_on" in with_op
+    assert "k.source_id = 'openpublica:' || m.meeting_id" in with_op
+    assert "o.held_on AS meeting_date" in with_op and "o.held_on <= current_date" in with_op and "o.meeting_date" not in with_op
     assert "NOT o.in_our_archive" in with_op and "o.jurisdiction_id IS NOT NULL" in with_op
     assert params == ["AL", "%Townsville%"]
 
