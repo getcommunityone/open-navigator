@@ -241,12 +241,16 @@ the site reads it, and its Census area is shown instead.
   - A house number is needed: "10th Avenue", "Highway 31", "200 North" and "100 block of" have none.
   - A road or junction (corridor, intersection, street, bridge) counts only when its text also holds a numbered address.
   - A facility with a name of its own, and a public body's building, is a public place.
-  - Words in a street name ("Center Street") and the place's own city name ("Asbury Park") don't count.
+  - Words in a street name ("Center Street") and the place's own city name ("Asbury Park") don't count. Neither does a street
+    said without its "Street" ("12 Example Park"), unless the reading gives the place a type of its own, such as a park.
+  - A short-term rental is a home.
 - **`gold.event_place_home`** (one row per place, private) says whether a place is a home, and gives its area and the
   point inside that area. **`gold.event_decision_home`** (one row per decision) says what a decision that names a home is
   served with.
 - **The public views** (`dbt_project/macros/served_home_area.sql`) join those two. A place with a number in it that has no
   answer yet isn't served at all, so an address nobody has checked is never shown.
+- **A decision's other ids** (its subject, laws and money items) are left out when they spell a home's address, in any of the
+  ways the reading writes one.
 - **The id of a home** is random, made once and kept in `bronze.place_home_id`. Nobody can find it by trying known
   addresses.
 - **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract and block group
@@ -267,6 +271,13 @@ back.
 
 - `public.event_decision` still holds the text as it was read. The API hides addresses when it answers, so a program that
   reads the database directly sees them.
-- The rule is a guess from words. In a sample of 40 places called "not a home", 5 were the addresses of people who spoke.
+- The API's address filter misses some, as it did before this change. On 2026-12-30 we asked for all 2,313 decisions that give
+  a home's house number: about 100 sentences and 32 headlines still held a home's address. Most say the place is a business,
+  or give the street without a word like "Street".
+- The home rule is a guess from words. In a sample of 40 exact pins, 38 were businesses or public places and 2 were
+  short-term rentals, which now count as homes. In a sample of 40 numbered places with no pin, about 8 looked like homes;
+  most were streets said without their "Street", which now count as homes too.
+- When one meeting gives an address twice, once as a public place ("the old school"), that reading is shown with its address:
+  9 places.
 - Homes from the #5463 read have a tract and a block group. Homes it read before 2026-12-29 have only the tract, because
   their address was dropped.

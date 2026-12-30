@@ -615,6 +615,41 @@ def test_a_numbered_address_nobody_has_checked_is_not_served(db):
     ) == [("the_square",)]
 
 
+def test_an_answer_counts_only_for_the_text_it_was_made_for(db):
+    """A meeting read again between two builds keeps its ids, so last night's "a public place" must not cover the new text."""
+    build(db)
+    slug, key = next(
+        (slug, f"d{i}") for i, slug in enumerate(PLACES) if slug not in HOMES
+    )
+    served = "SELECT count(*) FROM public.event_place_geocoded WHERE place_id = %s"
+    subject = (
+        "SELECT subject_id FROM public.event_decision WHERE event_decision_id = %s"
+    )
+    assert rows(db, served, slug) == [(1,)]
+    assert rows(db, subject, key) == [(f"rezoning_{slug}",)]
+    db.execute(
+        "UPDATE gold.event_place SET extracted_at = extracted_at + interval '1 day'"
+    )
+    db.execute(
+        "UPDATE gold.event_decision SET extracted_at = extracted_at + interval '1 day'"
+    )
+    assert rows(db, served, slug) == [(0,)]
+    assert rows(db, subject, key) == [(None,)]
+    build(db)
+    assert rows(db, served, slug) == [(1,)]
+
+
+def test_the_id_of_a_decisions_place_is_not_a_hash_of_a_homes_address(db):
+    """md5(decision | address) can be checked against a list of known addresses, so a home's is made from its random id."""
+    build(db)
+    guess = (
+        "SELECT count(*) FROM {}.event_decision_place AS p, unnest(%s::text[]) AS slug "
+        "WHERE p.event_decision_place_id = md5(p.event_decision_id || '|' || slug)"
+    )
+    assert rows(db, guess.format("gold"), list(HOMES))[0][0] > 0
+    assert rows(db, guess.format("public"), list(HOMES)) == [(0,)]
+
+
 @pytest.mark.parametrize("mode", ["view", "materialize"])
 def test_before_the_tables_exist_every_numbered_address_is_hidden(db, mode):
     dbt = dbt_sql.DbtSql(db)
