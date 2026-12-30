@@ -20,7 +20,7 @@ export const STAGE_LABEL: Record<string, string> = {
   discover: 'Discover',
   videos: 'Videos',
   transcripts: 'Transcripts',
-  transcripts_diarized: 'Speaker-labelled transcripts (Gemini)',
+  transcripts_diarized: 'Speaker-labelled transcripts',
   analyses_light: 'Analysis light',
   reports_light: 'Reports light',
   analyses_full: 'Analysis full',

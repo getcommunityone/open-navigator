@@ -22390,6 +22390,38 @@ export interface components {
              */
             status: "pending" | "approved" | "rejected";
         };
+        /** SpeakerSource */
+        SpeakerSource: {
+            /**
+             * Added 24H
+             * @default 0
+             */
+            added_24h: number;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Last At
+             * @default
+             */
+            last_at: string;
+            /**
+             * Schedule
+             * @default
+             */
+            schedule: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** SpeakersResponse */
         SpeakersResponse: {
             /**
@@ -22514,6 +22546,8 @@ export interface components {
         };
         /** StageBreakdownEntry */
         StageBreakdownEntry: {
+            /** Added 24H */
+            added_24h?: number | null;
             /**
              * Done
              * @default 0
@@ -22631,6 +22665,8 @@ export interface components {
             site_checked_24h: number;
             /** Site Eta Hours */
             site_eta_hours?: number | null;
+            /** Sources */
+            sources?: components["schemas"]["SpeakerSource"][];
             /** Stage */
             stage: string;
             /**

@@ -40,7 +40,7 @@ PIPELINE_STAGES: tuple[tuple[str, str, str | None], ...] = (
     ("discover", "1 · Discover", "discover-watch.service"),
     ("videos", "2 · Videos", None),
     ("transcripts", "3 · Transcripts", "openpublica-nightly.service"),
-    ("transcripts_diarized", "4 · Speakers (Gemini)", "gemini-free-daily.service"),
+    ("transcripts_diarized", "4 · Speakers", "gemini-free-daily.service"),
     ("analyses_light", "5 · Analysis light", None),
 )
 _SHORT_STAGE_LABELS: dict[str, str] = {
@@ -57,7 +57,7 @@ MIN_24H: dict[str, tuple[str, str, int]] = {
     "discover": ("places searched", "pace_search_24h", 1500),
     "videos": ("new videos", "added_24h", 100),
     "transcripts": ("new transcripts", "added_24h", 500),
-    "transcripts_diarized": ("meetings with speakers labelled", "added_24h", 50),
+    "transcripts_diarized": ("meetings with speakers labelled by Gemini", "added_24h", 50),
 }
 _URGENT_STAMP = "ntfy_brief/too_low_urgent_on.txt"
 URGENT_FROM_HOUR = 7  # Central; the brief can run every hour, and nobody should be woken for this
@@ -198,6 +198,21 @@ def _stage_delta(stage_key: str, row: dict) -> int | None:
         return None
 
 
+def _watched(stage_key: str, row: dict, field: str) -> int | None:
+    """The part of a stage's daily count that its nightly job makes, so another source can't hide that it stopped (#5706).
+
+    Speakers: Gemini's own line. Transcripts: all but archive.org's, which come in by the thousand while that fetch runs.
+    """
+    made = row.get(field)
+    if stage_key == "transcripts_diarized" and row.get("sources"):
+        made = next((s.get("added_24h") for s in row["sources"] if s.get("key") == "gemini"), None)
+    if stage_key == "transcripts" and made is not None:
+        made = int(made) - sum(
+            int(b.get("added_24h") or 0) for b in row.get("breakdown") or [] if b.get("entity") == "internet_archive"
+        )
+    return None if made is None else int(made)
+
+
 def _pipeline_line(
     pipeline: dict | None,
     *,
@@ -245,11 +260,11 @@ def too_low(pipeline: dict | None) -> list[str]:
     low: list[str] = []
     for key, (words, field, least) in MIN_24H.items():
         row = stages.get(key) or {}
-        made = row.get(field)
+        made = _watched(key, row, field)
         if made is None or (key == "discover" and not row.get("not_searched")):
             continue
-        if int(made) < least:
-            low.append(f"{int(made):,} {words} in 24 hours, expected {least:,} or more")
+        if made < least:
+            low.append(f"{made:,} {words} in 24 hours, expected {least:,} or more")
     return low
 
 

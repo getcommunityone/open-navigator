@@ -1,4 +1,4 @@
-import type { BatchJobsTotals, PipelineStage, StageReportRow } from '../../api/batchJobs'
+import type { BatchJobsTotals, PipelineStage, SpeakerSource, StageReportRow } from '../../api/batchJobs'
 import { formatCompactNumber } from '../../utils/formatCompact'
 
 export type TriggerKind = 'continuous' | 'scheduled' | 'manual' | 'opt-in'
@@ -49,12 +49,13 @@ export const STAGE_REPORTING: Record<string, StageReportingMeta> = {
     priorStageLabel: 'Videos',
   },
   transcripts_diarized: {
-    triggerLabel: 'gemini-free-daily (2:30 AM CT) · small batch',
+    triggerLabel: 'gemini-free-daily (2:30 AM) · openpublica (3:00 AM)',
     triggerDetail:
-      'Runs nightly on a small daily batch via gemini-free-daily.timer (2:30 AM CT). Paid batches only run on explicit owner approval.',
+      'Gemini labels a small batch every night (gemini-free-daily.timer, 2:30 AM CT). Open Publica’s speaker labels come with its transcripts (openpublica-nightly.timer, 3:00 AM CT), and our rules then add names. Paid batches only run on explicit owner approval.',
     triggerKind: 'opt-in',
     expectedEveryHours: 26,
-    expectedNote: 'Small sample of transcripts only — not expected to reach 100% of all transcripts.',
+    expectedNote:
+      'Meetings we know the speakers of, each counted once even when two sources labelled it. Not expected to reach every transcript.',
     priorStageLabel: 'Transcripts',
   },
   analyses_light: {
@@ -103,7 +104,7 @@ export const DAILY_TRIGGER_SUMMARY = [
   { name: 'discover-watch', cadence: 'Continuous daemon', feeds: '1 · Discover' },
   { name: 'youtube-new-videos', cadence: '2:15 AM CT (22h pass)', feeds: '2 · Videos & 3 · Transcripts' },
   { name: 'gemini-free-daily', cadence: '2:30 AM CT', feeds: '4 · Speaker-labelled' },
-  { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos & 3 · Transcripts' },
+  { name: 'openpublica-nightly', cadence: '3:00 AM CT', feeds: '2 · Videos, 3 · Transcripts & 4 · Speaker-labelled' },
   { name: 'news-nightly', cadence: '4:00 AM CT', feeds: 'Local news on town pages' },
   { name: 'topic-nightly', cadence: '5:30 AM CT', feeds: 'Topics & weekly editions (dbt)' },
   { name: 'coverage-report', cadence: '7:30 AM CT', feeds: 'Daily email snapshot' },
@@ -121,6 +122,24 @@ export type Stage24hSummary = {
   statusKind: Stage24hStatusKind
   /** Optional tooltip explaining the 24h check. */
   detail: string
+}
+
+/**
+ * When a speaker source last added a meeting and whether it runs by itself (#5706). A source that ran once says so and
+ * is never late. A nightly source is late only when Gemini, which always has meetings waiting, adds none for a day:
+ * Open Publica adds nothing on nights when it has no new meetings.
+ */
+export function speakerSourceNote(source: SpeakerSource, nowMs: number = Date.now()): { text: string; late: boolean } {
+  const at = source.last_at ? Date.parse(source.last_at) : NaN
+  if (source.schedule === 'one_run') {
+    if (!Number.isFinite(at)) return { text: 'One run, not scheduled', late: false }
+    const day = new Date(at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    return { text: `One run, ${day}. Not scheduled`, late: false }
+  }
+  if (!Number.isFinite(at)) return { text: 'Every night', late: false }
+  const hours = Math.max(0, (nowMs - at) / 3_600_000)
+  const ago = hours < 1 ? 'in the last hour' : hours < 48 ? `${Math.round(hours)}h ago` : `${Math.round(hours / 24)}d ago`
+  return { text: `Every night, last added ${ago}`, late: source.key === 'gemini' && hours > 26 }
 }
 
 /** Computes real % change relative to the prior 24h count (baseline = done - added). */
@@ -148,8 +167,11 @@ export function stage24hSummary(params: {
   lastAtIso?: string
   nowMs?: number
 }): Stage24hSummary {
-  const { stage, row, totals, done, total, running, lastAtIso, nowMs = Date.now() } = params
+  const { stage, row, totals, done, total, running, nowMs = Date.now() } = params
   const meta = STAGE_REPORTING[stage]
+  // The speaker step runs late when Gemini does; another source's newer label mustn't hide that (#5706).
+  const gemini = stage === 'transcripts_diarized' && !running ? row?.sources?.find((s) => s.key === 'gemini') : undefined
+  const lastAtIso = gemini?.last_at || params.lastAtIso
   const lastMs = lastAtIso ? Date.parse(lastAtIso) : NaN
   const ageHours = Number.isFinite(lastMs) ? Math.max(0, (nowMs - lastMs) / 3_600_000) : null
 
@@ -314,7 +336,7 @@ export function stageBacklogNote(params: {
   }
 
   if (stage === 'transcripts_diarized') {
-    return 'Daily sample only (not expected to cover every transcript)'
+    return 'Each meeting counted once, from every source'
   }
 
   if (stage === 'analyses_light') {
