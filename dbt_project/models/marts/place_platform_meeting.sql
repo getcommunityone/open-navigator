@@ -20,13 +20,15 @@ DEDUPLICATION (precision first: a distinct meeting is never dropped for a guess)
      platform_meeting_body_key: letters and digits only, case folded, without dates, times or a Granicus field prefix)
      are one meeting, for example a Granicus event and its clip, or a Granicus and a Legistar listing. The row with the most records wins
      (video, then minutes, then agenda), then the lowest platform_meeting_id. A row with neither a body name nor a
-     title (CivicPlus Agenda Center lists files by category) is its own meeting.
+     title is its own meeting. CivicPlus Agenda Center lists files, so its key is the file's own id, never the board's
+     name (platform_meeting_file_key, #5716): only the copies of one file on a site's two addresses merge.
   2. Against the meetings the list already holds for the place (transcribed: place_transcribed_meeting; analyzed:
      event_meeting by its meeting_body_type place): a platform meeting is the same meeting when it has the same place
      and date and either (a) both body types are known and equal, or (b) a body type is unknown and the place has
      exactly one listed meeting and exactly one platform meeting that day. Those rows are dropped here.
   3. Against Open Publica (meeting_openpublica, shown by the API only with include_openpublica): the same rule, but
      the row is kept and openpublica_meeting_id names the Open Publica meeting; the API drops it when that leg is on.
+  A CivicPlus row matches in 2 and 3 only by (b): its body type is served and filtered on, never matched (#5716).
 
 body_type is classified from body_name, else title, with the meeting_body_type_pattern seed, exactly as
 meeting_body_type does ('governing_board' resolved by the government's type). Null when no pattern names a body.
@@ -68,7 +70,7 @@ platform as (
     where p.meeting_date >= date '2025-01-01'
       and p.meeting_date <= current_date
       and not coalesce(s.is_canceled, false)
-      and coalesce(p.title, '') !~* '\m(cancell?ed)\M'
+      and coalesce(p.title, '') !~* '{{ canceled_meeting_title_regex() }}'
 ),
 
 with_records as (
@@ -125,18 +127,27 @@ typed as (
             when w.jurisdiction_type ilike '%school%' then 'school_board'
             else 'council'
         end as body_type,
-        -- Same place, date and body name = one meeting (step 1); a row with no name is its own key.
-        coalesce(
-            nullif({{ platform_meeting_body_key('coalesce(w.body_name, w.title)') }}, ''),
-            'id:' || w.platform_meeting_id
-        ) as body_key
+        -- Same place, date and body name = one meeting (step 1); a row with no name is its own key. A CivicPlus row is
+        -- one file, so its key is the file's id (#5716).
+        case
+            when w.platform = 'civicplus_agenda_center'
+                then {{ platform_meeting_file_key('w.agenda_url', 'w.minutes_url', 'w.platform_meeting_id') }}
+            else coalesce(
+                nullif({{ platform_meeting_body_key('coalesce(w.body_name, w.title)') }}, ''),
+                'id:' || w.platform_meeting_id
+            )
+        end as body_key
     from with_records as w
     left join best_type as b
         on b.platform_meeting_id = w.platform_meeting_id
 ),
 
 one_per_meeting as (
-    select distinct on (jurisdiction_id, meeting_date, body_key) *
+    select distinct on (jurisdiction_id, meeting_date, body_key)
+        *,
+        -- The body type steps 2 and 3 may match on. A CivicPlus board's type is shared by its other files that day, and
+        -- by other boards' files, so it matches none of them: only the one-to-one day rule does (#5716).
+        case when platform <> 'civicplus_agenda_center' then body_type end as match_type
     from typed
     order by
         jurisdiction_id, meeting_date, body_key,
@@ -187,8 +198,8 @@ same_as_listed as (
     inner join platform_day as pd
         on pd.jurisdiction_id = p.jurisdiction_id
        and pd.meeting_date = p.meeting_date
-    where l.body_type = p.body_type
-       or ((l.body_type is null or p.body_type is null) and ld.n = 1 and pd.n = 1)
+    where l.body_type = p.match_type
+       or ((l.body_type is null or p.match_type is null) and ld.n = 1 and pd.n = 1)
 ),
 
 -- Open Publica meetings the API lists with include_openpublica (step 3), with their body type.
@@ -232,9 +243,9 @@ same_as_openpublica as (
     inner join platform_day as pd
         on pd.jurisdiction_id = p.jurisdiction_id
        and pd.meeting_date = p.meeting_date
-    where o.body_type = p.body_type
-       or ((o.body_type is null or p.body_type is null) and od.n = 1 and pd.n = 1)
-    order by p.platform_meeting_id, (o.body_type = p.body_type) desc nulls last, o.meeting_id
+    where o.body_type = p.match_type
+       or ((o.body_type is null or p.match_type is null) and od.n = 1 and pd.n = 1)
+    order by p.platform_meeting_id, (o.body_type = p.match_type) desc nulls last, o.meeting_id
 )
 
 select
