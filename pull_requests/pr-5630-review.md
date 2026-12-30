@@ -3,85 +3,60 @@ pr: 5630
 branch: fix/5628-owner-screen-fixes
 title: "fix(web_app): four tabs in the header, one follow card, and My Town opens the town you follow (#5628)"
 author: jcbowyer
-reviewed_at: 2026-12-30
-reviewer: github-actions
+reviewed_at: 2026-12-29
+reviewer: claude
 head_sha: 6622cada2b6332cf47a1ec595a788761f74d2dd8
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): four tabs in the header, one follow card, and My Town opens the town you follow (#5628)
+# PR Review: four tabs in the header, one follow card, and My Town opens the town you follow (#5628)
 
 ## Summary
 
-Automated review (#648) for PR #5630 on `fix/5628-owner-screen-fixes`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Puts the header back to the prototypes' (Home, Reels, My Town, Maps, search, account), joins the two follow cards, gives the
+town page its news and a "Laws and bills" block, and makes one rule decide which town is the reader's own.
 
 ## Scope of Change
 
-- `web_app/src/api/legislation.ts`
-- `web_app/src/components/DateBadge.tsx`
-- `web_app/src/components/LocationPickerDialog.tsx`
-- `web_app/src/components/MissionStrip.tsx`
-- `web_app/src/components/NewsletterSignup.tsx`
-- `web_app/src/components/PhoneNav.css`
-- `web_app/src/components/SiteFooter.test.tsx`
-- `web_app/src/components/SiteFooter.tsx`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/feed/FeedRails.test.tsx`
-- `web_app/src/components/feed/FeedRails.tsx`
-- `web_app/src/components/feed/HomeFeed.tsx`
-- `web_app/src/components/place/DiscussionBreakdown.tsx`
-- `web_app/src/components/place/LawsAndBills.test.tsx`
-- `web_app/src/components/place/LawsAndBills.tsx`
-- `web_app/src/components/place/myTowns.test.tsx`
-- `web_app/src/hooks/useHomeOpensOnFeed.test.ts`
-- `web_app/src/hooks/useHomeOpensOnFeed.ts`
-- `web_app/src/hooks/useMyTowns.ts`
-- `web_app/src/pages/About.tsx`
-- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/Settings.saved.test.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/pages/town/TownFrontPage.tsx`
-- `web_app/src/pages/town/TownLayout.tsx`
-- `web_app/src/pages/town/TownSections.tsx`
-- `web_app/src/pages/town/YourTown.test.tsx`
-- `web_app/src/pages/town/YourTown.tsx`
-- `web_app/src/pages/town/town.test.tsx`
-- `web_app/src/utils/myTowns.test.ts`
-- `web_app/src/utils/myTowns.ts`
-- `web_app/src/utils/townPaths.ts`
-- `web_docs/docs/development/nonprofit-law-and-neutrality.md`
-- `web_docs/docs/development/top-navigation-decision.md`
+- **Header and footer:** four tabs in one row from 1080 px; Change town, Saved decisions and Mission move to the account
+  menu; Donate moves to the bottom of About; the footer keeps every link in quieter rows.
+- **One town at a time:** `readerPlace` picks the town selected in this browser, else the account's, else the only town
+  followed. My Town, Home, Reels, the header and the town page's own check all read it.
+- **Town page:** News tab only when we hold a story, news first, and `LawsAndBills` from the existing legislation API.
+- **Docs:** `top-navigation-decision.md`, `nonprofit-law-and-neutrality.md`.
+
+No API, dbt or data change.
 
 ## CI Status
 
-See the PR checks on `6622cada2b63`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Every required check passed on `6622cada2`.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- `HomeV9` holds back the picture card while a signed-in reader's follows load. If that request is slow, they wait on a
+  skeleton. It is the lesser evil next to a card that is drawn and then taken away.
+- A bill with no page of its own is plain words with no source link yet.
 
-## Verdict
+## Neutrality and privacy
 
-**approve**
+- Laws and bills show the title, number, status and date only: no side, no score, and no wording for or against.
+- Donate opens the form where we may ask and PayPal everywhere else, by the existing `useGiveHref` rule.
+- The place comes from the reader's own follows and browser; nothing new is stored, logged or put in the address.
+
+## Verification
+
+- `npx tsc --noEmit`: clean.
+- The web tests for the changed files: 556 passed and 9 failed on the first run. The 9 held the old layout's expectations and
+  were updated; the follow-up run left one header padding value, fixed and covered by CI's full run, which is green.
+- Opened locally at 1440, 1100, 820 and 390 px: no page error and no failed API call. My Town was checked as a signed-in reader
+  whose saved place is a whole state and who follows one town: it opens that town.
