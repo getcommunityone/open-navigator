@@ -217,20 +217,19 @@ def _whole_name(name: Name, short: bool = False) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w-])(?:{'|'.join(ways)})(?!\w)")
 
 
-def _after_a_title(text: str, start: int) -> bool:
-    """Whether a public title stands right before ``start`` ("Commissioner ", "council member ")."""
+def _title_before(text: str, start: int) -> str | None:
+    """The title right before ``start``: "commissioner", or "council member"; None when there isn't one."""
     m = _LAST_TWO_WORDS.search(text[max(0, start - 60) : start])
     if not m:
-        return False
+        return None
     two, one = (m.group(1) or "").lower(), m.group(2).lower()
-    return one in _TITLES or one.removesuffix("s") in _TITLES or (one in ("member", "members") and two in _MEMBER_OF)
+    if one in ("member", "members") and two in _MEMBER_OF:
+        return f"{two} member"
+    return next((t for t in (one, one.removesuffix("s")) if t in _TITLES), None)
 
 
-def _is_an_officials(text: str, start: int, end: int) -> bool:
-    """Whether the words around a name in a text make it an official's."""
-    return _after_a_title(text, start) or bool(
-        _TAKES_A_SEAT.match(text, end) or _PUT_IN_A_SEAT.search(text[max(0, start - 20) : start])
-    )
+def _takes_a_seat(text: str, start: int, end: int) -> bool:
+    return bool(_TAKES_A_SEAT.match(text, end) or _PUT_IN_A_SEAT.search(text[max(0, start - 20) : start]))
 
 
 def _is_public(slug: str, name: Name, officials: frozenset[Any]) -> bool:
@@ -429,8 +428,10 @@ def _read(person: _Person, texts: list[_Text], refs: list[str]) -> None:
     both = [t for t in texts if first in t.plain and last in t.plain]
     whole = _whole_name(person.name) if both else None
     found = [(t.text, *m.span()) for t in both for m in whole.finditer(t.text)] if whole else []
-    # "Council Member Karen Whitfield": an official after all, whatever the id says.
-    person.official = any(_is_an_officials(*at) for at in found)
+    titles = {title for text, start, _ in found if (title := _title_before(text, start))}
+    # "Council Member Karen Whitfield": an official after all, whatever the id says. "President" can be a club's.
+    person.official = bool(titles - _MAYBE_PUBLIC) or any(_takes_a_seat(*at) for at in found)
+    person.maybe |= bool(titles)
     person.thing = _names_a_thing(person.name, refs) or (
         last in ENTITY_WORDS and any(_AT_A_PLACE.search(x[:i]) for x, i, _ in found)
     )

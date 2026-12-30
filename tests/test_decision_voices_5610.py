@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import json
+import threading
 
 import pytest
 
@@ -222,7 +224,9 @@ def test_a_title_in_any_text_or_the_places_list_or_another_id_makes_an_official(
     assert details(only(record(story(KAREN, text), held_by=[f"karen_whitfield_mayor_{PLACE}"]))) == [text]
 
 
-@pytest.mark.parametrize("headline", ["Karen Whitfield Appointed to the Library Board", "Council votes to reappoint Karen Whitfield"])
+@pytest.mark.parametrize(
+    "headline", ["Karen Whitfield Appointed to the Library Board", "Council votes to reappoint Karen Whitfield"]
+)
 def test_somebody_who_takes_a_public_seat_keeps_the_name(headline):
     out = only(record(story(f"karen_whitfield_{PLACE}", "Karen Whitfield thanked the council."), headline=headline))
     assert (out["headline"], details(out)) == (headline, ["Karen Whitfield thanked the council."])
@@ -260,6 +264,16 @@ def test_the_bodys_name_in_an_id_doesnt_make_a_sensitive_story_public():
     assert (out["human_element"]["personal_stories"][0]["person_id"], details(out)) == (None, ["[name] has asthma."])
     member = served(record(story("karen_whitfield_board_member_yakima", "Karen Whitfield has asthma.")), place="Yakima")
     assert member["human_element"]["personal_stories"][0]["person_id"] is not None
+
+
+def test_a_clubs_president_keeps_the_name_but_not_beside_an_illness():
+    text = "President Karen Whitfield thanked the council."
+    assert details(only(record(story(f"karen_whitfield_{PLACE}", text)))) == [text]
+    ill = only(record(story(f"karen_whitfield_{PLACE}", "President Karen Whitfield spoke after her surgery.")))
+    assert (ill["human_element"]["personal_stories"][0]["person_id"], details(ill)) == (
+        None,
+        ["President [name] spoke after her surgery."],
+    )
 
 
 def test_a_light_moment_about_an_illness_is_read_the_same_way():
@@ -338,3 +352,23 @@ def test_it_works_on_the_endpoints_own_model():
     sent = out.model_dump_json()
     assert "hitfield" not in sent and "karen_w_resident" in sent
     assert out.decision_statement == "[name] asked."
+
+
+def test_it_runs_after_the_sites_filter_in_the_filters_own_thread(monkeypatch):
+    seen = []
+
+    async def ready():
+        return None
+
+    def last(detail):
+        seen.append((detail.decision_statement, threading.current_thread() is threading.main_thread()))
+        return hide_residents(detail, place="Tuscaloosa", school_board=False)
+
+    monkeypatch.setattr(pr, "ensure_officials", ready)
+    detail = DecisionDetail(
+        event_decision_id="d1", **record(story(KAREN, "She asked."), statement="Resident Karen Whitfield asked.")
+    )
+    out = asyncio.run(pr.redact_response(detail, pr.SNIPPET_FIELDS, deep_fields=pr.DECISION_JSON_FIELDS, then=last))
+    assert seen == [("Resident Karen W. asked.", False)]
+    assert out.decision_statement == "Resident Karen W. asked."
+    assert out.human_element["personal_stories"][0]["person_id"] == "karen_w_resident"
