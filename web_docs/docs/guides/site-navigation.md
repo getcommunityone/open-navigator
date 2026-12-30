@@ -346,7 +346,7 @@ Each clip fills one card ([#5520](https://github.com/getcommunityone/open-naviga
 
 - On a phone the card has the whole screen above the bottom bar, with no search box and no town button on this page.
 - The card shows the outcome and vote, the place and date, the headline and the public body. A list with a known size
-  also says which clip this is ("3 of 2,325"). **Play** starts the recording at the moment the decision was discussed.
+  also says which clip this is ("3 of 2,242"). **Play** starts the recording at the moment the decision was discussed.
 - **Prev** and **Next** change the clip. **Details** has the full meeting, the decision and its sources, more from the
   town, Share and **Not for me**.
 - **Map**, **Officials**, **Topics** and **Timeline** open the Topic map

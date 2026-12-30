@@ -54,7 +54,7 @@ ranking, and nothing is called rising.
 | --- | --- |
 | `GET /api/meetings` | `lead_decision.topic_label` and `lead_decision.start_seconds` (from `decision_clip`). Filters `topic`, `decided` and `split` (a No vote on record). `sort=places` gives each place's newest first. |
 | `GET /api/meetings/topics` | The topics with a decision on record, for the country, a state, a city or one `jurisdiction_id`. |
-| `GET /api/meetings/upcoming` | Meetings to come from `public.upcoming_meeting`: place, title, date, time when we have it, agenda link. Days the offices are closed, news releases and bid openings are left out, and a meeting two calendars list shows once. For one town the total is the town page's own, which counts every entry. |
+| `GET /api/meetings/next` | (At `/api/meetings/upcoming` until [#5596](./meetings-page.md).) Meetings to come from `public.upcoming_meeting`: place, title, date, time when we have it, agenda link. Days the offices are closed, news releases and bid openings are left out, and a meeting two calendars list shows once. For one town the total is the town page's own, which counts every entry. |
 
 All three pass through `redact_response`.
 

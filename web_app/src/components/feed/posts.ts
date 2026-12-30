@@ -65,6 +65,12 @@ const BADGE_MAX = 32
 /** What the record says when it holds no result ("Not reached in transcript", "Not stated"): a gap of ours, not a result. */
 const NO_RESULT = /\btranscript\b|\bnot (?:stated|specified|recorded|given|clear|available)\b|\bun(?:known|clear|specified)\b|^(?:n\/a|none)$/i
 
+/** The record's result in its own words when it is too long for a badge; null when the record holds none. */
+export function outcomeInFull(outcome?: string | null): string | null {
+  const whole = outcomeLabel(outcome)
+  return whole && !NO_RESULT.test(whole) ? capital(whole) : null
+}
+
 /**
  * The result as the badge says it: the record's own words, without what follows in brackets or after a semicolon. A result
  * too long for a badge is left to the sentence, never cut into different words.

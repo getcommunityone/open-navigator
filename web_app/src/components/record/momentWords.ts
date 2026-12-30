@@ -26,6 +26,11 @@ export function mayQuote(quote: string, about: string): boolean {
   return !HOLD_BACK.some((re) => re.test(quote)) && !HOLD_BACK.slice(0, 3).some((re) => re.test(about))
 }
 
+/** Whether a caption line may name a private person, say where they live or be about a child. The filter's own "(address removed)" does not. */
+export function mayIdentify(line: string): boolean {
+  return HOLD_BACK.slice(1).some((re) => re.test(line))
+}
+
 /**
  * What each caption adds, without sound marks. Some recordings have rolling captions: a line is sent again a hundredth of a
  * second later with the next one added, so read as they come the words seem to be said three times. There, a caption gives

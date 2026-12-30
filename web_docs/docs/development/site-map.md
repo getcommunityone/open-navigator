@@ -434,6 +434,11 @@ On every page, and the front door.
   - ✅ What people bring up, and the companies they name: data centers only
   - ✅ Which side speakers took, meeting by meeting
   - ✅ Quotes, both sides, each at its moment in the recording
+- ✅ **Meetings** `/meetings` *(added)*: one state or all of them, from the footer (#5596, [Meetings page](meetings-page.md))
+  - ✅ State picker, starting on the saved town's state
+  - ✅ Coming up: the next five meetings, then more
+  - ✅ Past meetings with a decision, newest first, with one folded filter: topic, who met, when, split vote
+  - ✅ A link to Search for every recorded meeting
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*: Data stories stands for every topic; there is no separate Topics link (#4588)
   - ✅ How it works

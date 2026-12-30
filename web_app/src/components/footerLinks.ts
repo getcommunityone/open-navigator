@@ -8,6 +8,7 @@ import { PLAIN_NAMES } from '../utils/plainNames'
 export const EXPLORE_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   { label: 'Data stories', href: '/stories' },
   { label: 'What people are talking about', href: '/what-people-say' },
+  { label: 'Meetings', href: '/meetings' },
   { label: PLAIN_NAMES.allPlaces, href: '/jurisdictions' },
   { label: 'Decisions map', href: '/decisions-map' },
   { label: PLAIN_NAMES.issues, href: '/policy-questions' },

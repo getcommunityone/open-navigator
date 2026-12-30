@@ -739,9 +739,11 @@ from api.routes import local_events as local_events_routes  # the Events tab and
 from api.routes import place_schools as place_schools_routes  # a town's schools and older recordings (#4221)
 from api.routes import place_public_safety as place_public_safety_routes  # a town's stations (#4225)
 from api.routes import place_decisions as place_decisions_routes  # decided items on a place page (#3354)
+from api.routes import official_votes as official_votes_routes  # how a place's officials voted (#5632)
 from api.routes import internet_archive_meetings as internet_archive_meetings_routes  # archive.org meetings (#4889)
 from api.routes import town_upcoming_meetings as town_upcoming_meetings_routes  # a town's next meetings (#4400)
 from api.routes import next_meetings as next_meetings_routes  # the next meetings beside Home's feed (#5566)
+from api.routes import upcoming_meetings as upcoming_meetings_routes  # every meeting still to come, by state (#5596)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -843,9 +845,11 @@ app.include_router(local_events_routes.router, prefix="/api")  # #4223
 app.include_router(place_schools_routes.router, prefix="/api")  # #4221
 app.include_router(place_public_safety_routes.router, prefix="/api")  # #4225
 app.include_router(place_decisions_routes.router, prefix="/api")  # #3354
+app.include_router(official_votes_routes.router, prefix="/api")  # #5632
 app.include_router(internet_archive_meetings_routes.router, prefix="/api")  # #4889
 app.include_router(town_upcoming_meetings_routes.router, prefix="/api")  # #4400
 app.include_router(next_meetings_routes.router, prefix="/api")  # #5566
+app.include_router(upcoming_meetings_routes.router, prefix="/api")  # #5596
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
