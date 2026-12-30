@@ -63,8 +63,19 @@ def _build_cmd(pdf_path: Path, flavour: str) -> list[str]:
     ]
 
 
+_MAX_XML_REPORT_BYTES = 10 * 1024 * 1024
+
+
 def _parse_xml_report(text: str) -> Dict[str, Any]:
-    root = ET.fromstring(text)
+    raw = text.encode("utf-8")
+    if len(raw) > _MAX_XML_REPORT_BYTES:
+        raise ValueError(
+            f"veraPDF XML report ({len(raw)} bytes) exceeds max allowed ({_MAX_XML_REPORT_BYTES} bytes)"
+        )
+    upper = raw.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+        raise ValueError("XML DTD and entity declarations are not permitted")
+    root = ET.fromstring(raw)
     job = root.find(".//job")
     if job is None:
         return {}
@@ -127,7 +138,7 @@ def parse_verapdf_output(stdout: str) -> Dict[str, Any]:
             parsed = _parse_xml_report(text)
             vr = parsed.get("validationReport")
             return vr if isinstance(vr, dict) else parsed
-        except ET.ParseError:
+        except (ET.ParseError, ValueError):
             return {}
     return {}
 
