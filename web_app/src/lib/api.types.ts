@@ -34827,7 +34827,7 @@ export interface operations {
     get_meeting_official_documents_api_meeting_documents_get: {
         parameters: {
             query: {
-                /** @description The recording: a YouTube id, or 'openpublica:<meeting id>'. */
+                /** @description The recording: a YouTube id, 'openpublica:<meeting id>' or 'ia:<archive.org id>'. */
                 video_id: string;
             };
             header?: never;
