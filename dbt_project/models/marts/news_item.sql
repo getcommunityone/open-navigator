@@ -22,6 +22,7 @@ rolled as (
         array_agg(distinct source order by source)                                 as sources,
         min(first_seen_at)                                                         as first_seen_at,
         max(last_seen_at)                                                          as last_seen_at,
+        min(news_item_id) filter (where pick = 1)                                  as news_item_id,
         coalesce(array_agg(distinct t order by t) filter (where t is not null), array[]::text[]) as topic_query_ids
     from ranked
     left join lateral unnest(ranked.topic_query_ids) as u(t) on true
@@ -46,6 +47,6 @@ select
     rolled.topic_query_ids::text[]        as topic_query_ids,
     rolled.first_seen_at::timestamptz     as first_seen_at,
     rolled.last_seen_at::timestamptz      as last_seen_at
-from ranked as r
-join rolled on rolled.url = r.url
-where r.pick = 1
+from rolled
+-- By id, not by url to the picked rows: that join compared every link with every other one, for minutes.
+join {{ ref('stg_news_item') }} as r on r.news_item_id = rolled.news_item_id
