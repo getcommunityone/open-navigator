@@ -31,7 +31,9 @@ from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
 from api.record_place import record_place
 from api.routes.search_postgres import get_db_pool
-from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, redact_response
+from api.decision_voices import hide_residents
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, officials_for, redact_response
+from api.routes.decision_people import is_school_board
 
 router = APIRouter(prefix="/decision", tags=["decision"])
 
@@ -629,7 +631,17 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                 "⚖️ Decision detail {} -> {} ({} docs, {} records)",
                 event_decision_id, data.get("outcome"), len(documents), len(meeting_record_rows),
             )
-            return await redact_response(DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS)
+            place = data.get("jurisdiction_name")
+            school = is_school_board(
+                place, data.get("meeting_name"), data.get("headline"), jurisdiction_type=data.get("jurisdiction_type")
+            )
+            # Last, the speaker ids and what the filter left of a resident they name (#5610).
+            return await redact_response(
+                DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS,
+                then=lambda detail: hide_residents(
+                    detail, place=place, school_board=school, officials=officials_for(data["state_code"], place)
+                ),
+            )
 
         except HTTPException:
             raise

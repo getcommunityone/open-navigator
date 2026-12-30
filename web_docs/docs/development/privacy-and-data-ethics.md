@@ -105,6 +105,34 @@ real towns stay ("Holly Springs", "Beverly Hills"; `_NOT_A_PERSON`), and not eve
 An applicant named right after a zoning board's case number ("ZBA 12-26, Jane Smith: variance") is shortened whatever the
 first name is, and to an initial when only the surname is given. A company whose name says so ("Smith Homes LLC") stays (#5570).
 
+**Which word is the first name (#5610, 29 December 2026).** A decision's record names its speakers by an id written from their
+name, usually first name first but not always. "First L." made from the first word of "whitfield_karen" would show the whole last
+name. `core_lib.privacy.name_order` tells the order from the two words: a stored list says how much more often each word is a first
+name than a last name (single words carried by at least 4 people, no person in it; rebuilt with
+`python -m core_lib.privacy.name_order --write`). A name is turned round only when its second word is known as a first name. When
+the words don't settle it, no name is shown. We checked it on names the list had not seen: 9,622 two-word names of current
+officials, one in five, with the list rebuilt from the other four. Written first name first, 94.0% stayed as they are, 5.7% were
+left out and 0.2% were turned round by mistake. Written last name first, 79.7% were turned round, 18.4% were left out and 1.9%
+would still show the last name.
+
+**The people inside a decision's record (#5610).** `api/decision_voices.py` reads a decision last, after the site's name filter:
+
+- **Ids.** A resident's id keeps the first name and an initial, or only the role when the order can't be told. An official's id
+  stays: the titles are one list, `_ROLE_PHRASES` and `LEAD_TITLES` in `api/routes/decision_people.py`, and
+  `web_app/src/lib/speakers.ts` has the same ones. At a school board no resident's id is served, on the page, on the cards or in
+  search. An id written from what the item is about ("lien_karen_whitfield") loses the name too.
+- **Text.** It stays as the site's filter left it. If the full name of a resident the ids name is still there, first and last name
+  next to each other in either order, it reads "[name]". A single word is never touched: it can be the town's name, a business's
+  or somebody else's. The name also stays when it belongs to an official, a council or board member, staff, somebody the text
+  says was appointed or elected, or an organization or place in the decision.
+- **Cards.** Search results, maps and lists don't carry the ids the text rule needs. They show what the site's filter leaves.
+
+**A sensitive detail never stands beside a name (#5610).** A resident's story in that record about health, disability, age, faith,
+race or ethnicity, immigration, orientation, being a victim, a criminal record or money troubles (`core_lib.privacy.sensitive`)
+loses its id, and the name in it reads "[name]", in its headline too. So does the same person's name in another text of the
+decision that touches such a subject. What was said stays. A child loses the name and the id in the whole decision, whether the id
+says "student" or the text gives an age under 18 or a school grade.
+
 When the filter keeps a phrase that starts with such a word, it looks again at the words inside it, so "Grant Maria Doe Permit"
 still loses the surname. An official on the roster as "Edward" or "William" is also kept as "Ed" or "Bill".
 
