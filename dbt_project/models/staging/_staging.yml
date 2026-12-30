@@ -2836,7 +2836,12 @@ sources:
             description: "When analysis was performed"
 
       - name: place_home_tract
-        description: "Census tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
+        description: "Census block group and tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
+      - name: place_home_address
+        description: >
+          The address, point and old place id of each event_place row that was blanked as a private home (#5560), with the
+          random home_id that took the place id's place. One row per (event_place_id, extracted_at). Written by the
+          event_place post-hook before it blanks; never served.
       - name: place_geocode_cache
         description: |
           Geocode cache for AI-extracted places (filled asynchronously by the
