@@ -1,15 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { CONTACT_EMAIL } from '../utils/contact'
-import { PAYPAL_DONATE_URL } from './actions/DollarAsk'
+import { PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './actions/DollarAsk'
 import GetInvolved, { DEMOCRACYLAB_PROJECT_URL, DONATE_PAYPAL_LINE, GET_INVOLVED, GetInvolvedView, VOLUNTEER_DOCS_URL } from './GetInvolved'
 
 // #2069: three real ways to help; no placeholder links.
-it('shows Get involved with an idea email, the DemocracyLab project and a donation email', () => {
+it('shows Get involved with an idea email, the DemocracyLab project and two ways to donate', () => {
   const html = renderToStaticMarkup(<GetInvolvedView canAsk />)
   expect(html).toContain('Get involved')
   expect(html).toContain(`mailto:${CONTACT_EMAIL}?subject=Idea`)
-  expect(html).toContain(`mailto:${CONTACT_EMAIL}?subject=Donation`)
+  expect(html).toContain(`href="${ZEFFY_FORM_URL}"`)
+  expect(html).toContain(`href="${PAYPAL_DONATE_URL}"`)
+  expect(html).not.toContain('subject=Donation')
   expect(html).toContain(`href="${DEMOCRACYLAB_PROJECT_URL}"`)
   expect(DEMOCRACYLAB_PROJECT_URL).toBe('https://www.democracylab.org/projects/1951')
 })
@@ -25,23 +27,15 @@ it('has no placeholder links', () => {
   }
 })
 
-// #4339: we ask for gifts only where we may. A reader with no saved town, or one in another state, isn't asked.
-it('leaves Donate out when the reader has no saved town in a state where we may ask', () => {
-  const html = renderToStaticMarkup(<GetInvolved />)
-  expect(html).not.toContain('Donate</h3>')
-  expect(html).not.toContain('subject=Donation')
-  expect(html).toContain('Volunteer on DemocracyLab')
-})
-
-// #5572: the same plain Donate link as the header's.
-it('has the PayPal Giving Fund link where there is no Donate card, and only there', () => {
-  const without = renderToStaticMarkup(<GetInvolvedView canAsk={false} />)
-  expect(without).toContain(DONATE_PAYPAL_LINE)
-  expect(without).toContain(`href="${PAYPAL_DONATE_URL}"`)
-  expect(without).not.toContain('Donate</h3>')
-  const withCard = renderToStaticMarkup(<GetInvolvedView canAsk />)
-  expect(withCard).toContain('Donate</h3>')
-  expect(withCard).not.toContain(DONATE_PAYPAL_LINE)
+// #4339, #5572, #5625: our own form shows only where we may ask. PayPal is offered everywhere, a reader with no town included.
+it('offers PayPal alone where we may not ask, and never an email to give', () => {
+  for (const html of [renderToStaticMarkup(<GetInvolved />), renderToStaticMarkup(<GetInvolvedView canAsk={false} />)]) {
+    expect(html).toContain('Donate</h3>')
+    expect(html).toContain(DONATE_PAYPAL_LINE)
+    expect(html).toContain(`href="${PAYPAL_DONATE_URL}"`)
+    expect(html).not.toContain(ZEFFY_FORM_URL)
+    expect(html).not.toContain('subject=Donation')
+  }
 })
 
 it('links how volunteering works next to the DemocracyLab link', () => {

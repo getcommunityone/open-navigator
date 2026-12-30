@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ReactPlayer from 'react-player/youtube'
+import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import {
   VideoCameraIcon,
@@ -96,6 +97,8 @@ export default function MeetingPlayer({
   const [playing, setPlaying] = useState(false)
   const [query, setQuery] = useState('')
   const startedAtRef = useRef(false)
+  // The player is built with the cited moment, so its first play is already there.
+  const [firstStart] = useState(() => (startAt != null && startAt > 0 ? Math.floor(startAt) : 0))
 
   const wantTurns = transcriptKind === 'speaker_turns' && meetingId != null && meetingId !== ''
   const { data: turnsData, isLoading: turnsLoading } = useQuery<SpeakerTurn[]>({
@@ -190,8 +193,10 @@ export default function MeetingPlayer({
     }
   }, [activeIndex, playing, query])
 
+  // Nothing moves the player until the reader asks to play (#5626).
   const seekTo = (seconds: number) => {
-    playerRef.current?.seekTo(seconds, 'seconds')
+    startedAtRef.current = true
+    jumpAndPlay(playerRef.current, seconds)
     setPlaying(true)
   }
 
@@ -212,18 +217,21 @@ export default function MeetingPlayer({
           controls
           playing={playing}
           onReady={() => {
-            // A deep link starts the recording at the cited moment, once; a decision's page, at its item.
-            if (openAt != null && !startedAtRef.current) {
-              startedAtRef.current = true
-              playerRef.current?.seekTo(openAt, 'seconds')
-              setPlayedSeconds(openAt)
-            }
+            // The transcript shows the moment the recording will start at.
+            if (openAt != null && !startedAtRef.current) setPlayedSeconds(openAt)
           }}
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            setPlaying(true)
+            // The first play starts at the cited moment, or on a decision's page at its item, found once the transcript is in.
+            if (openAt == null || startedAtRef.current) return
+            startedAtRef.current = true
+            const jump = firstPlayJump(openAt, playerRef.current?.getCurrentTime())
+            if (jump != null) jumpAndPlay(playerRef.current, jump)
+          }}
           onPause={() => setPlaying(false)}
           progressInterval={500}
           onProgress={({ playedSeconds }) => setPlayedSeconds(playedSeconds)}
-          config={{ playerVars: { modestbranding: 1, rel: 0 } }}
+          config={{ playerVars: { modestbranding: 1, rel: 0, ...(firstStart > 0 ? { start: firstStart } : {}) } }}
         />
       </div>
 
