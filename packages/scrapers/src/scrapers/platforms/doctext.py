@@ -51,6 +51,7 @@ import httpx
 from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
+from scrapers.platforms.http import vendor_interval
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
@@ -249,7 +250,7 @@ class PoliteFetcher:
         host = host_of(url)
         if host in self.stopped_hosts:
             return None
-        wait = self._last.get(host, float("-inf")) + self.min_interval - self._clock()
+        wait = self._last.get(host, float("-inf")) + max(self.min_interval, vendor_interval(host)) - self._clock()
         if wait > 0:
             self._sleep(wait)
         self._last[host] = self._clock()
