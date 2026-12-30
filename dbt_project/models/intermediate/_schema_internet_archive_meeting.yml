@@ -28,6 +28,38 @@ models:
         data_tests:
           - not_null
 
+  - name: int_internet_archive__meeting_place
+    description: >
+      The government an archive.org meeting belongs to, read from its channel, its title and its tags (#5699). One row per
+      identifier that gets one; no row means we can't tell. Read by the nightly caption fetch, and by the site from #5700.
+    columns:
+      - name: identifier
+        description: Archive.org item identifier (primary key).
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('int_internet_archive_meeting')
+                field: identifier
+      - name: jurisdiction_id
+        description: The government (foreign key to jurisdictions).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: match_method
+        description: >
+          title (the title names the government), source_channel (the uploader's recordings we hold are all that government's),
+          own_channel (tagged Government Access TV and one town) or station_town (a station's one town, and a plain title).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['title', 'source_channel', 'own_channel', 'station_town']
+
 seeds:
   - name: internet_archive_uploader_jurisdiction
     description: Reviewed mapping from archive.org Community Media uploader creator names to jurisdiction_id (#4885).

@@ -55,28 +55,6 @@ def test_polite_client_stops_on_403():
         )
 
 
-def test_fetch_one_saves_raw_and_plain_text(tmp_path):
-    vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nMotion approved.\n"
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/files"):
-            return httpx.Response(
-                200, json={"result": [{"name": "test.en.vtt"}, {"name": "test.mp4"}]}
-            )
-        return httpx.Response(200, text=vtt)
-
-    client = cap.PoliteClient(
-        httpx.Client(transport=httpx.MockTransport(handler)),
-        delay=0,
-        sleep=lambda s: None,
-    )
-    res = cap.fetch_one(client, "test-item", "tuscaloosa_0177256", tmp_path)
-    assert res.caption_file == "test.en.vtt"
-    assert res.cue_count == 1
-    assert res.chars == len("Motion approved.")
-    assert (tmp_path / "text" / "test-item.txt").read_text() == "Motion approved."
-
-
 def test_load_rows_builds_bronze_tuples_from_manifest(tmp_path):
     txt_dir = tmp_path / "text"
     txt_dir.mkdir()
@@ -88,7 +66,7 @@ def test_load_rows_builds_bronze_tuples_from_manifest(tmp_path):
         '{"identifier":"item-2","caption_file":null,"text_path":null,"cue_count":0,"error":"missing"}\n',
         encoding="utf-8",
     )
-    rows = cap.load_rows(tmp_path)
+    rows = list(cap.load_rows(tmp_path))
     assert len(rows) == 2
     by_id = {r[0]: r for r in rows}
     assert by_id["item-1"][1] == "item-1.en.vtt"

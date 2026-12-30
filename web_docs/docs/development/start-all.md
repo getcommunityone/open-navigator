@@ -65,6 +65,7 @@ installed copies differ from the repo (#4897).
 
 | Timer | When | What it does | Docs |
 |---|---|---|---|
+| `archive-meetings-nightly` | 12:30 a.m. Central | Lists new town meetings on archive.org, gives each its town, and loads their transcripts (#5699) | `internet-archive-community-media.md` |
 | `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
 | `news-nightly` | 4:00 a.m. Central | Reads local news from the papers' feeds and the Internet Archive's nightly read, then rebuilds the town pages' news (#5673) | `web_docs/docs/data-sources/local-news-nightly.md` |
 | `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
