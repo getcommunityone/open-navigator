@@ -156,6 +156,8 @@ unit_tests:
           union all select 'openpublica:op-other', 'yoEV6F91sfU', 60, 4293, 3595, 0.0167
           union all select 'openpublica:op-weak', 'cmteVid0521', 63, 668, 2900, 0.0943
           union all select 'openpublica:op-late', 'councilVid12', 336, 547, 3100, 0.6143
+      - input: ref('int_openpublica_meeting__platform_date')
+        rows: []
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |
@@ -206,6 +208,8 @@ unit_tests:
         format: sql
         rows: |
           select null::text as op_id, null::text as rec_id, null::int as shared_runs, null::int as op_runs, null::int as rec_runs, null::numeric as score where false
+      - input: ref('int_openpublica_meeting__platform_date')
+        rows: []
       - input: ref('int_meeting_copy__youtube')
         format: sql
         rows: |

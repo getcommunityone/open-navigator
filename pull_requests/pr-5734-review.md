@@ -25,6 +25,9 @@ A meeting that only Open Publica dates, one day late, takes the day the governme
 
 The first run failed one repository rule: exclude rows with plain `NOT EXISTS` checks, not `IN (a, b)`. Fixed; the result is the same.
 
+The local rebuild then found a gap CI could not: the two dbt unit tests of `meeting_source_map` did not name the new table,
+so dbt skipped the model. Fixed, and `tests/test_dbt_unit_test_inputs_5707.py` now checks this for every model.
+
 ## Findings
 
 - 🔴 Blocking: none.
@@ -39,4 +42,4 @@ No text about people is added or served. Open Publica's own date stays in `openp
 
 - `pytest tests/test_dbt_statistics_and_time_limit_3697.py tests/db/test_openpublica_dates_5709.py tests/db/test_platform_meeting_key_5716.py`: 47 passed.
 - Dry run on the local warehouse, 30 December 2026: 235 meetings in 39 places, read by hand.
-- The local rebuild was still waiting its turn when this was written.
+- The local rebuild built the new table; the models after it are being rebuilt with the fix.
