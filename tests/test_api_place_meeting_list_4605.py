@@ -18,6 +18,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from api.content_safety import safe_sql
 from api.routes import meeting_browse
 
 PATH = "/api/meetings"
@@ -140,6 +141,13 @@ def test_a_place_list_reads_both_new_legs_with_the_place_and_the_date_cut(get) -
         assert "event_documents" not in sql and "recorded_meeting_year" not in sql
     assert conn.calls[0][1] == (PLACE,)
     assert conn.calls[1][1] == (PLACE, 24, 0)
+
+
+def test_an_unsafe_platform_title_is_neither_listed_nor_counted(get) -> None:
+    conn = _Conn(rows=[], total=0)
+    get(conn, {"jurisdiction_id": PLACE, "sort": "recent"})
+    safe = safe_sql("p.meeting_title", "p.body_name")  # what it matches: tests/db/test_platform_meeting_key_5716.py
+    assert all(safe in sql for sql in _sqls(conn))
 
 
 def test_transcribed_leg_never_repeats_a_video_another_leg_lists(get) -> None:

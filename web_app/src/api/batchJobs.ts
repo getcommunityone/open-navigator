@@ -81,7 +81,7 @@ export type PipelineStage =
   | 'discover'
   | 'videos'
   | 'transcripts'
-  // Transcripts with speaker turns from the Gemini audio pass (#3493). Count only, no step.
+  // Meetings we know the speakers of, from any source (#3493, #5706). Count only, no step.
   | 'transcripts_diarized'
   | 'analyses_light'
   | 'reports_light'
@@ -105,6 +105,19 @@ export type StageBreakdownEntry = {
   done: number
   total: number
   failed: number
+}
+
+/** One place the speaker labels come from (#5706). Counts only, never a name. */
+export type SpeakerSource = {
+  key: string
+  label: string
+  done: number
+  /** The meetings this source could cover. */
+  total: number
+  added_24h?: number
+  last_at?: string
+  /** `nightly`, or `one_run` for a source that ran once and isn't scheduled. */
+  schedule?: string
 }
 
 /** One (scope, stage) row. ``scope`` is a 2-letter state code or ``ALL`` (rollup). */
@@ -139,8 +152,10 @@ export type StageReportRow = {
   eta_note?: string
   last_at: string
   /** Optional split (#3005): discover by entity (counties, municipalities, openpublica places); transcripts by
-   * source (youtube, localview, openpublica); analyses_light by reading (jev, lite). */
+   * source (youtube, localview, openpublica, internet_archive); analyses_light by reading (jev, lite). */
   breakdown?: StageBreakdownEntry[]
+  /** Speaker step only (#5706): one line per place its labels come from. */
+  sources?: SpeakerSource[]
 }
 
 export type StageTiming = {

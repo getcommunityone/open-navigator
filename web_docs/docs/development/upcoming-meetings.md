@@ -25,7 +25,8 @@ shown only with evidence that it is about the topic.
 | `livestream` | A government's scheduled YouTube livestream, filtered as `topic_upcoming` filters it (no length yet, a meeting word in the title, not a ceremony or webinar) | The livestream |
 
 - **One meeting from two sources counts once.** Rows with the same place, date and body name (lowercased, without a
-  trailing date or "meeting") are one meeting. The platform row wins over an agenda, and an agenda over a livestream; the
+  trailing date or "meeting") are one meeting. CivicPlus Agenda Center lists files, so its rows are keyed by the file's
+  own id instead (#5716): two files of one board on one day stay two, and nothing else merges with them by name. The platform row wins over an agenda, and an agenda over a livestream; the
   kept row takes the agenda link from any row of the group. An agenda a platform meeting already links is that meeting,
   whatever each calls the body. A meeting with no body or title is never merged with another.
 - **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
@@ -34,8 +35,12 @@ shown only with evidence that it is about the topic.
   "Add to calendar" makes an all-day entry. Nothing is guessed.
 - **Cancelled meetings are excluded (#5293).** CivicClerk carries `isCanceled` into `raw` when the platform marks an
   event cancelled via flag, status, title, or notice (`CANCELLED`/`CANCELED`). `upcoming_meeting` and
-  `place_platform_meeting` exclude rows marked `is_canceled` or carrying `cancelled`/`canceled` in their title. Past
+  `place_platform_meeting` exclude rows marked `is_canceled` or whose title says the meeting is off
+  (`canceled_meeting_title_regex`, #5716): "canceled" or "cancelled", or "cancellation" written as a notice
+  ("Cancellation - City Council", "Notice of Cancellation"). A meeting about a cancellation ("Requests for Cancellation
+  of Taxes", "subject to cancellation") stays. Past
   platform events with no agenda, minutes, or video remain excluded from `place_platform_meeting` (never shown as held).
+- **Unsafe text is never listed** or put in a calendar entry (`api/content_safety.py`).
 - **An empty list means we hold none**, not that none are planned.
 
 ## How it stays current

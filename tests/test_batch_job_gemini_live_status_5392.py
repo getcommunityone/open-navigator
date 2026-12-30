@@ -1,4 +1,4 @@
-"""#5392: live Gemini running status and rolling-24h speaker-labelled transcript count."""
+"""#5392: live Gemini running status. The 24-hour speaker count is in test_batch_job_stage_report_cohort.py (#5706)."""
 
 from __future__ import annotations
 
@@ -13,52 +13,6 @@ import api.batch_jobs.batch_job_db as bdb
 import api.routes.batch_jobs as bj
 
 needs_proc = pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="needs /proc")
-
-
-def _fake_conn(results_by_marker: dict[str, object]):
-    cursor = mock.MagicMock()
-    last_sql = {"text": ""}
-
-    def execute(sql: str) -> None:
-        last_sql["text"] = sql
-        if "bronze_meeting_pass2_turn" in sql and results_by_marker.get("raise_pass2"):
-            raise RuntimeError("missing table")
-
-    def fetchone():
-        sql = last_sql["text"]
-        for marker, val in results_by_marker.items():
-            if marker != "raise_pass2" and marker in sql:
-                return (val,)
-        return (0,)
-
-    cursor.execute.side_effect = execute
-    cursor.fetchone.side_effect = fetchone
-    ctx = mock.MagicMock()
-    ctx.__enter__.return_value = cursor
-    ctx.__exit__.return_value = False
-    conn = mock.MagicMock()
-    conn.cursor.return_value = ctx
-    return conn
-
-
-def test_stage_added_24h_all_includes_transcripts_diarized() -> None:
-    conn = _fake_conn(
-        {
-            "bronze_event_youtube_transcript": 10,
-            "bronze_openpublica_transcript": 4,
-            "bronze_event_youtube": 100,
-            "bronze_meeting_pass2_turn": 114,
-        }
-    )
-    got = bdb._stage_added_24h_all(conn)
-    assert got["transcripts_diarized"] == 114
-
-
-def test_stage_added_24h_all_handles_missing_pass2_table() -> None:
-    conn = _fake_conn({"raise_pass2": True, "bronze_event_youtube": 5})
-    got = bdb._stage_added_24h_all(conn)
-    assert "transcripts_diarized" not in got
-    conn.rollback.assert_called()
 
 
 def _hold(path: Path) -> subprocess.Popen:

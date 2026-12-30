@@ -11,7 +11,8 @@ Tables (created if missing):
 
 Every write is an ``INSERT ... ON CONFLICT DO UPDATE``: re-running a portal updates
 its rows in place and never duplicates them. A meeting row is never deleted because a
-later run didn't list it (Legistar drops cancelled meetings from listings).
+later run didn't list it (Legistar drops cancelled meetings from listings). A held
+``body_name`` or ``title`` is never replaced by an empty one (#5716).
 """
 
 from __future__ import annotations
@@ -105,6 +106,8 @@ MEETING_COLS = (
     "detail_url", "agenda_text", "minutes_text", "votes_json", "has_captions", "transcription_status",
     "source_modified_at", "raw", "fetched_at",
 )
+# Text a later read may fill or change, but never clear (#5716).
+MEETING_FILL = ("body_name", "title")
 CAPTION_COLS = (
     "platform", "meeting_uid", "caption_source", "caption_url", "caption_format", "language", "raw_text",
     "segments", "cue_count", "fetched_at",
@@ -187,9 +190,18 @@ def portal_row(
     )
 
 
-def _upsert_sql(table: str, cols: Sequence[str], key: Sequence[str], keep: Iterable[str] = ()) -> str:
-    keep = set(keep)
-    updates = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c not in key and c not in keep)
+def _upsert_sql(
+    table: str, cols: Sequence[str], key: Sequence[str], keep: Iterable[str] = (), fill: Iterable[str] = ()
+) -> str:
+    """Upsert on ``key``. ``keep`` columns of a held row are never changed; ``fill`` (text) columns change only when
+    the new value isn't empty."""
+    keep, fill = set(keep), set(fill)
+    held = table.rsplit(".", 1)[-1]
+    updates = ", ".join(
+        f"{c} = COALESCE(NULLIF(EXCLUDED.{c}, ''), {held}.{c})" if c in fill else f"{c} = EXCLUDED.{c}"
+        for c in cols
+        if c not in key and c not in keep
+    )
     return f"INSERT INTO {table} ({', '.join(cols)}) VALUES %s ON CONFLICT ({', '.join(key)}) DO UPDATE SET {updates}"
 
 
@@ -217,8 +229,24 @@ class PlatformStore:
             )
             return {uid: ts for uid, ts in cur.fetchall()}
 
-    def write_portal(self, result: PortalResult) -> int:
-        """Upsert one portal read: its meetings, their captions and the portal status, in one transaction."""
+    def board_counts(self, platform: str, portals: Sequence[str]) -> tuple[int, int]:
+        """``(files, files with a board)`` held for these portals; a file is one agenda or minutes link."""
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT count(agenda_url) + count(minutes_url), "
+                f"count(agenda_url) FILTER (WHERE body_name IS NOT NULL) "
+                f"+ count(minutes_url) FILTER (WHERE body_name IS NOT NULL) "
+                f"FROM {MEETING_TABLE} WHERE platform = %s AND portal = ANY(%s)",
+                (platform, list(portals)),
+            )
+            files, named = cur.fetchone()
+        return int(files or 0), int(named or 0)
+
+    def write_portal(self, result: PortalResult, *, keep: Sequence[str] = (), fill: Sequence[str] = ()) -> int:
+        """Upsert one portal read: its meetings, their captions and the portal status, in one transaction.
+
+        ``keep`` and ``fill`` add to :func:`_upsert_sql`'s rules for meeting rows already held.
+        """
         import psycopg2.extras
 
         now = datetime.now(timezone.utc)
@@ -229,7 +257,10 @@ class PlatformStore:
                 if meetings:
                     psycopg2.extras.execute_values(
                         cur,
-                        _upsert_sql(MEETING_TABLE, MEETING_COLS, ("platform", "meeting_uid")),
+                        _upsert_sql(
+                            MEETING_TABLE, MEETING_COLS, ("platform", "meeting_uid"),
+                            keep=keep, fill=(*MEETING_FILL, *fill),
+                        ),
                         [meeting_row(m, now) for m in meetings],
                         page_size=200,
                     )

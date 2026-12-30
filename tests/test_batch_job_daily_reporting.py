@@ -78,7 +78,6 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
             "bronze_openpublica_transcript": 35,
             "bronze_event_youtube_transcript": RuntimeError("missing table"),
             "HAVING BOOL_AND(loaded_at IS NOT NULL)": 1566,
-            "bronze_meeting_pass2_turn": 117,
         }
     )
     out = db._stage_added_24h_all(conn)
@@ -86,9 +85,8 @@ def test_stage_added_24h_all_sums_and_degrades_on_error() -> None:
         "videos": 120,
         "transcripts": 35,
         "discover_found": 1566,
-        "transcripts_diarized": 117,
     }
-    assert conn.rollbacks == 1
+    assert conn.rollbacks == 2  # the YouTube count, and archive.org's, which leaves out videos YouTube gave us
     assert not any("_scraped" in sql for sql in conn.seen_sql)
     discover_sql = next(sql for sql in conn.seen_sql if "HAVING BOOL_AND(loaded_at IS NOT NULL)" in sql)
     assert "NULLIF(BTRIM(jurisdiction_id), '') IS NOT NULL" in discover_sql

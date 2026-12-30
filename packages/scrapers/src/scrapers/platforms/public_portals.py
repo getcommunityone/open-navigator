@@ -5,7 +5,8 @@ Each reader uses only the public list that vendor serves, identified as
 ``open-navigator``. A 403 or 429 stops that portal.
 
 - CivicClerk: ``{tenant}.api.civicclerk.com/v1/Events``
-- CivicPlus Agenda Center: ``/AgendaCenter/ViewFile/Agenda/_MMDDYYYY-<id>``
+- CivicPlus Agenda Center: ``/AgendaCenter/ViewFile/Agenda/_MMDDYYYY-<id>``; the board and title come from the list
+  and the link's words (#5716)
 - eScribe: ``/Meeting.aspx?Id=`` and ``/VideoStream.aspx``
 - Swagit: ``/videos/<id>`` on the view pages linked from the portal
 - Municode Meetings (``<place>-<st>.municodemeetings.com``): every page of the portal's meeting table,
@@ -22,6 +23,7 @@ import hashlib
 import json
 import re
 from datetime import date, datetime
+from html.parser import HTMLParser
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -60,6 +62,13 @@ _AGENDA_FILE = re.compile(
     r"/AgendaCenter/ViewFile/(Agenda|Minutes)/_(\d{8})-(\d+)",
     re.I,
 )
+# A file link's accessible name: "January 22, 2026, Agricultural Commission Agenda. View Agenda" (#5716).
+_AGENDA_LABEL = re.compile(
+    r"^\s*[A-Za-z]+\.? \d{1,2}, \d{4},\s*(.*?)\.\s*(?:View [A-Za-z ]+|Minutes|Media)\s*$", re.DOTALL
+)
+# A CivicPlus portal row's ``detail`` ends with this once its board names have been read; ``--missing-board`` resumes
+# by skipping those portals (#5716).
+BOARD_NOTE = "with a board"
 _SWAGIT_VIDEO = re.compile(r"/videos/(\d+)(?:/(agenda|download))?/?$", re.I)
 _SWAGIT_VIEW = re.compile(r"/views/\d+/", re.I)
 _ESCRIBE_MEETING = re.compile(r"Meeting\.aspx", re.I)
@@ -282,6 +291,91 @@ def _civicclerk_date(value: Any) -> Optional[date]:
         return parse_date(value)
 
 
+def _words(parts: list[str]) -> str | None:
+    return " ".join("".join(parts).split()) or None
+
+
+class _AgendaCenterNames(HTMLParser):
+    """The board and title each Agenda Center file is listed under (#5716).
+
+    A board is one ``div.listing`` with its name in an ``h2``; each file in it is a ``tr.catAgendaRow``. The title is
+    the words of the row's agenda link (not the ``Agenda`` button in the download menu), or else the link's accessible
+    name without the date and ``View Agenda``. Anything the page doesn't say stays ``None``.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.files: dict[str, dict[str, str | None]] = {}  # file id -> board, words, label
+        self._divs: list[dict[str, str | None] | None] = []  # one per open div; a dict for a board's list
+        self._heading: list[str] | None = None
+        self._in_row = False
+        self._menu = 0  # open <li>: the download menu
+        self._link: tuple[str, bool, str] | None = None  # file id, is the row's agenda link, accessible name
+        self._link_words: list[str] = []
+
+    def _board_list(self) -> dict[str, str | None] | None:
+        return next((d for d in reversed(self._divs) if d is not None), None)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "div":
+            classes = (dict(attrs).get("class") or "").split()
+            self._divs.append({"board": None} if "listing" in classes else None)
+        elif tag == "h2":
+            listing = self._board_list()
+            if listing is not None and listing["board"] is None:
+                self._heading = []
+        elif tag == "tr":
+            self._in_row = "catAgendaRow" in (dict(attrs).get("class") or "").split()
+            self._menu = 0
+        elif tag == "li":
+            self._menu += 1
+        elif tag == "a" and self._in_row:
+            found = dict(attrs)
+            match = _AGENDA_FILE.search(found.get("href") or "")
+            if match:
+                main = match.group(1).lower() == "agenda" and not self._menu
+                self._link = (match.group(3), main, found.get("aria-label") or "")
+                self._link_words = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "div" and self._divs:
+            self._divs.pop()
+        elif tag == "h2" and self._heading is not None:
+            listing = self._board_list()
+            if listing is not None:
+                listing["board"] = _words(self._heading)
+            self._heading = None
+        elif tag == "tr":
+            self._in_row = False
+        elif tag == "li" and self._menu:
+            self._menu -= 1
+        elif tag == "a" and self._link is not None:
+            file_id, main, accessible_name = self._link
+            entry = self.files.setdefault(file_id, {"board": None, "words": None, "label": None})
+            listing = self._board_list()
+            entry["board"] = entry["board"] or (listing or {}).get("board")
+            if main:
+                entry["words"] = entry["words"] or _words(self._link_words)
+            label = _AGENDA_LABEL.match(accessible_name)
+            if label:
+                entry["label"] = entry["label"] or _words([label.group(1)])
+            self._link = None
+
+    def handle_data(self, data: str) -> None:
+        if self._heading is not None:
+            self._heading.append(data)
+        if self._link is not None:
+            self._link_words.append(data)
+
+
+def agenda_center_names(html: str) -> dict[str, tuple[str | None, str | None]]:
+    """``file id -> (body_name, title)`` for the files an Agenda Center page lists in its rows."""
+    reader = _AgendaCenterNames()
+    reader.feed(html)
+    reader.close()
+    return {file_id: (f["board"], f["words"] or f["label"]) for file_id, f in reader.files.items()}
+
+
 def meetings_from_agenda_center(
     html: str,
     base: str,
@@ -290,7 +384,10 @@ def meetings_from_agenda_center(
     jurisdiction_id: Optional[str] = None,
     state_code: Optional[str] = None,
 ) -> list[PlatformMeeting]:
-    """Agenda and minutes files CivicPlus lists as ``ViewFile`` links. The date is in the file name."""
+    """Agenda and minutes files CivicPlus lists as ``ViewFile`` links. The date is in the file name.
+
+    ``body_name`` and ``title`` come from the list the file is in (:func:`agenda_center_names`, #5716).
+    """
     host = _host(base)
     by_id: dict[str, PlatformMeeting] = {}
     for href in re.findall(r"""href=["']([^"']+)["']""", html, re.I):
@@ -322,6 +419,13 @@ def meetings_from_agenda_center(
         else:
             meeting.agenda_url = url
             meeting.detail_url = url
+    try:
+        names = agenda_center_names(html)
+    except Exception as exc:  # noqa: BLE001 - names are extra: a page the parser can't take keeps its files
+        logger.warning("{}: could not read the board names ({!r})", host, exc)
+        names = {}
+    for file_id, meeting in by_id.items():
+        meeting.body_name, meeting.title = names.get(file_id, (None, None))
     return list(by_id.values())
 
 
@@ -601,6 +705,11 @@ async def read_portal(
         return result
     result.status = "ok" if result.meetings else "empty"
     result.detail = f"{len(result.meetings)} meetings"
+    if platform == "civicplus_agenda_center":
+        named = sum(1 for m in result.meetings if m.body_name)
+        # Files but no board may mean the names weren't read: without the note, --missing-board reads the page again.
+        if named or not _AGENDA_FILE.search(html):
+            result.detail += f", {named} {BOARD_NOTE}"
     return result
 
 
