@@ -1,67 +1,63 @@
 ---
 pr: 5711
+issue: 5699
 branch: feat/5699-archive-org-transcripts
 title: "feat(ingestion): archive.org's free meeting transcripts, with their town, every night (#5699)"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: 8fe9991a0e0803c23428fc1c86e70bc40cdb345b
-verdict: approve
+reviewer: claude
+head_sha: f0278edd2c02b2c93bf389e2bc02bae423449bdc
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(ingestion): archive.org's free meeting transcripts, with their town, every night (#5699)
+# PR Review: archive.org's meeting transcripts, with their town, every night (#5699)
 
 ## Summary
 
-Automated review (#648) for PR #5711 on `feat/5699-archive-org-transcripts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Reads archive.org's own caption files for council, board, commission, committee and hearing meetings since January 2025, says which
+government each belongs to, and does the same for new meetings every night at 2:00 a.m. Central. No model and no YouTube request.
+Nothing is served yet (#5700).
 
 ## Scope of Change
 
-- `dbt_project/models/intermediate/_schema_internet_archive_meeting.yml`
-- `dbt_project/models/intermediate/int_internet_archive__meeting_place.sql`
-- `dbt_project/models/staging/_sources_internet_archive.yml`
-- `packages/core-lib/src/core_lib/notify/daily_brief.py`
-- `packages/hosting/src/hosting/archive_meetings_nightly.py`
-- `packages/hosting/systemd/archive-meetings-nightly.service`
-- `packages/hosting/systemd/archive-meetings-nightly.timer`
-- `packages/hosting/tests/test_archive_meetings_nightly_5699.py`
-- `packages/ingestion/src/ingestion/internet_archive/captions.py`
-- `packages/ingestion/src/ingestion/internet_archive/catalog.py`
-- `packages/ingestion/tests/test_internet_archive_captions_5012.py`
-- `packages/ingestion/tests/test_internet_archive_captions_5699.py`
-- `web_app/src/components/batch/stageReporting.test.ts`
-- `web_app/src/components/batch/stageReporting.ts`
-- `web_docs/docs/development/internet-archive-community-media.md`
-- `web_docs/docs/development/start-all.md`
+`ingestion.internet_archive.captions` and `catalog`, `hosting.archive_meetings_nightly` with its service and timer, two intermediate dbt
+tables, one line on the batch jobs page and in the daily brief, and the docs pages.
 
 ## CI Status
 
-See the PR checks on `8fe9991a0e08`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Read from the pull request's checks before the merge.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None open. Fixed during the review:
 
-### 🔵 Nit (Minor)
+- One damaged caption file stopped the whole load. It is skipped and counted now, with a test.
+- A meeting archive.org had no answer for was never asked again.
+- Two downloads could run at once. The second one now asks for nothing (a lock on the captions folder).
+- The town match ran out of temporary space on the local warehouse. State and town are matched together now, and it takes under 3 minutes.
 
-None from automated heuristics.
+### 🔵 Nits
 
-## Verdict
+- The first full download (started by hand before the lock existed) doesn't hold the lock, so the timer is installed only after it ends or
+  with the lock held for it.
+- About 1 in 13 of the meetings we also hold from YouTube have another town in our own record. In nearly all of the 40 largest groups our
+  record is the wrong one: #5722.
 
-**approve**
+## Neutrality and privacy
+
+School and youth meetings and candidate events are left out by title. The transcripts go to bronze whole; nothing serves them until #5700
+puts the privacy and content safety filters on them. The requests name `open-navigator`, go one at a time, and stop on a 403, a second
+429 or a disk with less than 20 GB free. archive.org's API terms allow this use.
+
+## Verification
+
+- `pytest`: the two caption files and the nightly file. `vitest`: `stageReporting.test.ts`.
+- The two tables built with `dbt build` on the local warehouse; counts by rule match the read-only trial (48,953, 37,686, 28,736 and 6,686).
+- The channel rule tried on 7,908 recordings with a known town: 99.2% right. 81% of 2,656 transcripts say the town's name.
+- The single-pass reader gives the same text on 90 real files as the old one, three times faster.
