@@ -155,8 +155,7 @@ YouTube or platform copy, on evidence:
    and last 8,000 characters (about the first and last 10 minutes), split into 6-word runs (one in four kept, chosen by
    its hash so both copies keep the same ones), and runs found in more than 3 of the candidate transcripts (the pledge,
    "all in favor say aye") are dropped. The score is the shared runs over the smaller transcript's runs. Candidates are
-   the same government with the YouTube date up to 45 days before Open Publica's earliest date or after its latest
-   (dbt var `meeting_copy_days_before`, #5709; it was 7 days before to 2 days after).
+   the same government with the YouTube date from 7 days before Open Publica's earliest date to 2 days after its latest.
    Only each Open Publica meeting's best-scoring candidate can match, and only when the evidence agrees:
    - **strong overlap on its own:** a score of at least 0.20 with at least 60 shared runs; or
    - **some overlap and a date that agrees:** a score of at least 0.05 with at least 15 shared runs, and the YouTube
@@ -169,12 +168,13 @@ same day, the same place often meets twice (a council and its committee, a commi
 date only narrows the search.
 
 **Which date wins.** A matched meeting's date is the YouTube or platform copy's date, with the date written in the
-YouTube title preferred when it falls up to 7 days before the catalog date. When the YouTube title has no date, the
-catalog date is the upload day, so an earlier Open Publica date (up to 45 days) is taken instead (#5709): a recording is
-posted after its meeting, never before. An unmatched Open Publica
-meeting whose recording is a Granicus clip we hold takes the clip's date. `stg_openpublica__meetings.title_meeting_date`
-keeps the date in Open Publica's title beside their raw date (bronze keeps the raw value unchanged); it is evidence, not
-a correction by itself, because they write most titles from the same date.
+YouTube title preferred when it falls up to 45 days before the catalog date (#5709; it was 7, and some channels post
+weeks later). When the YouTube title has no date, the catalog date is the upload day, so an earlier Open Publica date
+(up to 45 days) is taken instead (#5709): a recording is posted after its meeting, never before. An unmatched Open
+Publica meeting whose recording is a Granicus clip we hold takes the clip's date.
+`stg_openpublica__meetings.title_meeting_date` keeps the date in Open Publica's title beside their raw date (bronze
+keeps the raw value unchanged); it is evidence, not a correction by itself, because they write most titles from the
+same date.
 
 **Measured on 2026-12-11** (local warehouse, read-only SQL):
 

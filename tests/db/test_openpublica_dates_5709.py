@@ -172,21 +172,39 @@ def _map(cur) -> dict[str, tuple[str, str, date]]:
     return {r[0]: r[1:] for r in cur.fetchall()}
 
 
-@pytest.mark.parametrize("days", [20, 45, -20])
-def test_a_copy_weeks_off_is_found_by_its_words(cur, days):
+@pytest.mark.parametrize("days", [5, -2])
+def test_a_copy_found_by_its_words_takes_the_earlier_day(cur, days):
     _op(cur, video=None)
     _recorded(cur, "openpublica:m1", OP, _speech(1))
     _recorded(cur, OTHER, OP - timedelta(days=days), _speech(1))
     row = _map(cur)["openpublica:m1"]
-    # The earlier day: a recording is posted after its meeting, never before.
+    # A recording is posted after its meeting, never before.
     assert row == (OTHER, "transcript_overlap", min(OP, OP - timedelta(days=days)))
+
+
+@pytest.mark.parametrize(("days", "served"), [(8, 8), (22, 22), (45, 45), (46, 0)])
+def test_a_video_posted_weeks_late_takes_the_date_in_its_title(cur, days, served):
+    posted = date(2026, 12, 20)
+    held = posted - timedelta(days=days)
+    _recorded(cur, OTHER, posted, _speech(1), title=f"City Council {held:%B} {held.day}, {held.year}")
+    assert _map(cur)[OTHER] == (OTHER, "own", posted - timedelta(days=served))
+
+
+@pytest.mark.parametrize(("days", "served"), [(30, 30), (60, 0)])
+def test_the_same_video_posted_weeks_late_takes_open_publicas_day(cur, days, served):
+    _op(cur, video=OTHER)
+    _recorded(cur, "openpublica:m1", OP, _speech(1))
+    _recorded(cur, OTHER, OP + timedelta(days=days), _speech(1))
+    got = _map(cur)
+    assert got["openpublica:m1"] == (OTHER, "same_recording", OP + timedelta(days=days - served))
+    assert got[OTHER][2] == got["openpublica:m1"][2]
 
 
 def test_a_date_in_the_copys_title_beats_open_publicas(cur):
     _op(cur, video=None)
     _recorded(cur, "openpublica:m1", OP, _speech(1))
-    _recorded(cur, OTHER, date(2026, 11, 9), _speech(1), title="City Council 11/9/2026")
-    assert _map(cur)["openpublica:m1"] == (OTHER, "transcript_overlap", date(2026, 11, 9))
+    _recorded(cur, OTHER, date(2026, 11, 5), _speech(1), title="City Council 11/4/2026")
+    assert _map(cur)["openpublica:m1"] == (OTHER, "transcript_overlap", date(2026, 11, 4))
 
 
 def test_another_weeks_meeting_is_not_a_copy(cur):
@@ -194,14 +212,7 @@ def test_another_weeks_meeting_is_not_a_copy(cur):
     opening = _speech(9, 60)
     _op(cur, video=None)
     _recorded(cur, "openpublica:m1", OP, f"{opening} {_speech(1)}")
-    _recorded(cur, OTHER, OP - timedelta(days=14), f"{opening} {_speech(2)}")
+    _recorded(cur, OTHER, OP - timedelta(days=7), f"{opening} {_speech(2)}")
     got = _map(cur)
     assert got["openpublica:m1"] == ("openpublica:m1", "own", OP)
     assert got[OTHER][0] == OTHER
-
-
-def test_past_45_days_nothing_is_compared(cur):
-    _op(cur, video=None)
-    _recorded(cur, "openpublica:m1", OP, _speech(1))
-    _recorded(cur, OTHER, OP - timedelta(days=60), _speech(1))
-    assert _map(cur)["openpublica:m1"][1] == "own"

@@ -38,9 +38,8 @@
          into 6-word runs; one run in four is kept, chosen by its hash, so both sides keep the same ones. Runs found in
          more than 3 of the candidate transcripts (the pledge, "all in favor say aye", a place's usual opening) are
          dropped. The score is the shared runs over the smaller transcript's runs. Candidates are the same government
-         (jurisdiction_id) with the YouTube date up to 45 days before the earliest Open Publica date or after the latest
-         (#5709: their date can be weeks late, and ours can be the day an old recording was uploaded); the window only
-         narrows the search. Only each Open Publica meeting's best-scoring candidate can match,
+         (jurisdiction_id) with the YouTube date from 7 days before the earliest Open Publica date to 2 days after the
+         latest; the window only narrows the search. Only each Open Publica meeting's best-scoring candidate can match,
          and only when the evidence agrees:
            - strong overlap alone: a score of at least 0.20 with at least 60 shared runs; or
            - some overlap (a score of at least 0.05 with at least 15 shared runs) and a date that agrees: the YouTube
@@ -55,9 +54,9 @@
     hold both, almost always 1 to 5 days late).
 
     meeting_date is the meeting's date, the same on every copy: the YouTube or platform copy's date when one is
-    matched, the date in the YouTube title when that falls up to 7 days before the catalog date (the catalog date is often
-    the upload day). With no date in the title, Open Publica's date is taken when it is the earlier one, up to 45 days: a
-    recording is posted after its meeting, never before (#5709). With no copy matched, it is the Granicus clip's date when
+    matched, or the date in the YouTube title when that falls up to 45 days before the catalog date (the catalog
+    date is often the upload day, and some channels post weeks later). With no date in the title, Open Publica's date is
+    taken when it is the earlier one, up to 45 days: a recording is posted after its meeting, never before (#5709). With no copy matched, it is the Granicus clip's date when
     Open Publica's recording is a clip we hold; else the copy's own date. source_meeting_date is the copy's own date as
     recorded.
 
@@ -70,6 +69,7 @@
 {%- set strong_score = 0.20 -%}
 {%- set strong_shared = 60 -%}
 {%- set date_days = 1 -%}
+{%- set posted_late_days = 45 -%}
 
 with recorded as (
     select
@@ -189,10 +189,10 @@ recording_date as (
     select
         r.source_id,
         case
-            when r.title_date between r.meeting_date - 7 and r.meeting_date then r.title_date
+            when r.title_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date then r.title_date
             -- No date in the title: a YouTube video's date is then its upload day, and a meeting is never after that.
             when r.title_date is null and r.source_id !~ '^[a-z_]+:'
-                 and f.op_date between r.meeting_date - {{ var('meeting_copy_days_before', 45) }} and r.meeting_date
+                 and f.op_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date
                 then f.op_date
             else r.meeting_date
         end as meeting_date

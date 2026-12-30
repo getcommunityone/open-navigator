@@ -17,12 +17,10 @@
     GRAIN: one row per candidate pair (op_id, rec_id) with at least one shared rare run.
       op_id  = 'openpublica:<meeting_id>' in int_recorded_meeting (it has a usable transcript);
       rec_id = a YouTube video id or '<platform>:<uid>' in int_recorded_meeting.
-    CANDIDATES: the same government (jurisdiction_id), with the YouTube copy's date up to 45 days (dbt var
-    meeting_copy_days_before) before the earliest of Open Publica's dates (its transcript date, its corrected date, its
-    raw date) or after the latest. Open Publica's raw date is often the posting day, mostly 1 to 5 days after the meeting
-    (#3218) and at times weeks after it, and our YouTube dates can be the upload day too, weeks later than theirs
-    (#5709). The date only narrows the search: it never makes a match, and meeting_source_map takes a pair whose dates
-    don't agree only on a strong overlap.
+    CANDIDATES: the same government (jurisdiction_id), with the YouTube copy's date from 7 days before the earliest of
+    Open Publica's dates (its transcript date, its corrected date, its raw date) to 2 days after the latest. Open
+    Publica's raw date is often the posting day, 1 to 5 days after the meeting (#3218), and our YouTube dates can be the
+    upload day too. The date only narrows the search: it never makes a match.
 
     SCORE: each transcript is cut to its first and last {{ head_tail_chars }} characters (about the first and last 10
     minutes of speech), lower-cased into words, and split into 6-word runs; one run in {{ sample_one_in }} is kept, chosen
@@ -36,7 +34,6 @@
     No LLM. A table rebuilt on every run, after int_recorded_meeting and event_documents.
 */
 
-{%- set days = var('meeting_copy_days_before', 45) -%}
 {%- set head_tail_chars = 8000 -%}
 {%- set max_doc_frequency = 3 -%}
 {%- set sample_one_in = 4 -%}
@@ -62,7 +59,7 @@ op as (
 op_day as (
     select o.source_id, o.jurisdiction_id, d::date as meeting_date
     from op as o
-    cross join lateral generate_series(o.lo - {{ days }}, o.hi + {{ days }}, interval '1 day') as d
+    cross join lateral generate_series(o.lo - 7, o.hi + 2, interval '1 day') as d
     where o.hi - o.lo <= 60
 ),
 

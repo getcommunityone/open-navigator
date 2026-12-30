@@ -73,8 +73,9 @@ models:
       - name: meeting_date
         description: >
           The meeting's date, the same on every copy of one meeting: the YouTube or platform copy's date when one is
-          matched (never Open Publica's), with the date in the YouTube title preferred when it falls up to 7 days
-          before the catalog date (often the upload day); else the Granicus clip's date when Open Publica's recording
+          matched, with the date in the YouTube title preferred when it falls up to 45 days before the catalog date
+          (often the upload day). With no date in that title, Open Publica's date when it is up to 45 days earlier
+          (#5709). With no copy matched, the Granicus clip's date when Open Publica's recording
           is a clip we hold; else the copy's own date.
         data_type: date
       - name: source_meeting_date
