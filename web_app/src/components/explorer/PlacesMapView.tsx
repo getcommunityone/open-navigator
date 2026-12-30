@@ -9,11 +9,9 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { stateMapTopologyQuery } from '../home/StoryStatesMap'
 import InlineSkeleton from '../loading/InlineSkeleton'
 import LoadError from '../loading/LoadError'
-import { PointCredit } from '../stance/PointLayer'
-import SiteCreditLine from '../stance/SiteCreditLine'
-import { SHELTER_PRIVACY_NOTE } from '../stance/mapLayer'
-import { siteCredit, type MapSite } from '../stance/siteMarkers'
+import type { MapSite } from '../stance/siteMarkers'
 import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
+import PlacesCredit from './PlacesCredit'
 import PlacesPinsMap from './PlacesPinsMap'
 import RankedPlaces from './RankedPlaces'
 import SiteList from './SiteList'
@@ -30,33 +28,6 @@ const byName = (a: { site: MapSite }, b: { site: MapSite }) => a.site.name.local
 /** The atlas names a county "Jefferson"; Louisiana's parishes and Virginia's cities have no "County" to add. */
 const NO_COUNTY_WORD: readonly string[] = ['LA', 'AK', 'VA', 'CT', 'DC']
 const countyName = (f: Feat, state: string) => (NO_COUNTY_WORD.includes(state) || / (County|City)$/.test(f.name) ? f.name : `${f.name} County`)
-
-/** A credit longer than this many letters is folded under a line of its own. */
-const LONG_CREDIT = 240
-
-/** Who the places come from, beside the map: each source and its licence. */
-function PlacesCredit({ m, sites }: { m: PlacesMap; sites: readonly MapSite[] }) {
-  const layer = pointLayerFor(m.layer)
-  const listed = layer || m.layer === 'jobs' ? null : siteCredit(sites)
-  return (
-    <div className="text-[11px] leading-snug text-slate-600 [&_a]:underline">
-      {m.layer === 'shelters' ? <p className="mb-1">{SHELTER_PRIVACY_NOTE}</p> : null}
-      {layer ? (
-        <PointCredit layer={layer} />
-      ) : m.layer === 'jobs' ? (
-        <SiteCreditLine sites={sites} />
-      ) : listed && listed.length > LONG_CREDIT ? (
-        // Shelters come from dozens of cities' open data: all named, one press away.
-        <details>
-          <summary className="min-h-11 cursor-pointer py-3 text-[13px] font-semibold text-teal-800">Where these come from</summary>
-          {listed}
-        </details>
-      ) : (
-        <p>{listed}</p>
-      )}
-    </div>
-  )
-}
 
 /** One state's places by county, beside the map: the same rows the state's pins are counted from (#5638). */
 function CountyList({ m, state, counties, current, onPick }: { m: PlacesMap; state: string; counties: readonly Feat[]; current: string | null; onPick: (geoid: string) => void }) {
