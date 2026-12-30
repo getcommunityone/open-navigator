@@ -3,53 +3,46 @@ pr: 5627
 branch: fix/5626-black-video
 title: "fix(web_app): a meeting opened at a cited moment shows its picture and plays (#5626)"
 author: jcbowyer
-reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: 6f23337ba1920ff66e3a6088f23b44ee98989bb0
-verdict: approve
+reviewed_at: 2026-12-29
+reviewer: claude
+head_sha: the commit this file is in
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): a meeting opened at a cited moment shows its picture and plays (#5626)
+# PR Review: a meeting opened at a cited moment shows its picture and plays (#5626)
 
 ## Summary
 
-Automated review (#648) for PR #5627 on `fix/5626-black-video`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The page moved an unstarted YouTube player to the cited second. react-player paused it straight after, before its first frame, and it stayed black. The player is now built with the start time and is moved only once it plays.
 
 ## Scope of Change
 
-- `web_app/src/components/MeetingPlayer.start.test.tsx`
-- `web_app/src/components/MeetingPlayer.tsx`
-- `web_app/src/components/MeetingVideoContext.tsx`
-- `web_app/src/lib/youtubeEmbed.ts`
+`MeetingPlayer.tsx`, `MeetingVideoContext.tsx`, two small helpers in `lib/youtubeEmbed.ts` and a new test file. No route, field or data change.
 
 ## CI Status
 
-See the PR checks on `6f23337ba192`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+The first push failed Frontend Build: the new test asked for `jsdom`, which isn't installed. It is rewritten without a browser. See the PR checks for this commit.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- A decision's page builds the player before its item is found, so its first play may show 0:00 for a moment before it moves.
 
-## Verdict
+## Neutrality and privacy
 
-**approve**
+No words, names or data change.
+
+## Verification
+
+- `/meetings/82178?t=33` on the local site: black before, and the picture with a play button after.
+- 5 new tests pass, with the player's 4 and `youtubeEmbed`'s 10.
+- Not checked: playback itself. The test browser can't play YouTube video.

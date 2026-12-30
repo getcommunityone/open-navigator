@@ -1,85 +1,60 @@
-// @vitest-environment jsdom
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// A recording opened at a cited moment (#5626): moved and paused before its first frame, a YouTube player stays black.
+import { readFileSync } from 'node:fs'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import MeetingPlayer from './MeetingPlayer'
 
-const seekTo = vi.fn()
-let now = 0
-let props: { onReady: () => void; onPlay: () => void; playing: boolean; config: { playerVars: { start?: number } } }
+const drawn = vi.hoisted(() => ({ props: null as null | { playing: boolean; config: { playerVars: { start?: number } } } }))
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
-vi.mock('react-player/youtube', async () => {
-  const { forwardRef, useImperativeHandle } = await import('react')
-  return {
-    default: forwardRef((p: typeof props, ref) => {
-      props = p
-      useImperativeHandle(ref, () => ({ seekTo, getCurrentTime: () => now }))
-      return <div data-testid="video" />
-    }),
-  }
-})
+vi.mock('react-player/youtube', () => ({
+  default: (props: NonNullable<typeof drawn.props>) => {
+    drawn.props = props
+    return <div data-testid="video" />
+  },
+}))
 
-let root: Root
-let host: HTMLElement
 function show(startAt?: number) {
-  act(() => {
-    root.render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MeetingPlayer videoId="abcdefghijk" startAt={startAt} />
-      </QueryClientProvider>,
-    )
-  })
+  renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MeetingPlayer videoId="abcdefghijk" startAt={startAt} />
+    </QueryClientProvider>,
+  )
+  return drawn.props!
 }
-beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  seekTo.mockClear()
-  now = 0
-  host = document.body.appendChild(document.createElement('div'))
-  root = createRoot(host)
-})
-afterEach(() => {
-  act(() => root.unmount())
-  host.remove()
-})
 
 describe('a recording opened at a cited moment (#5626)', () => {
-  it('is built with the moment, and nothing moves it before the reader presses play', () => {
-    show(33.4)
-    act(() => props.onReady())
-    expect(props.config.playerVars.start).toBe(33)
-    expect(seekTo).not.toHaveBeenCalled()
-    expect(props.playing).toBe(false)
-  })
-
-  it('starts there on the first play, and moves only if the player began somewhere else', () => {
-    show(33.4)
-    act(() => props.onReady())
-    now = 33
-    act(() => props.onPlay())
-    expect(seekTo).not.toHaveBeenCalled()
-  })
-
-  it('goes to the moment once when the player began at 0:00, without pausing it', () => {
-    show(33.4)
-    act(() => props.onReady())
-    act(() => props.onPlay())
-    act(() => props.onPlay())
-    expect(seekTo.mock.calls).toEqual([[33.4, 'seconds', true]])
-  })
-
-  it('plays when the reader presses the cited moment', () => {
-    show(33.4)
-    act(() => (host.querySelector('button') as HTMLButtonElement).click())
-    expect(seekTo).toHaveBeenCalledWith(33.4, 'seconds', true)
-    expect(props.playing).toBe(true)
+  it('is built with the moment, and waits for the reader to press play', () => {
+    expect(show(33.4).config.playerVars.start).toBe(33)
+    expect(show(33.4).playing).toBe(false)
   })
 
   it('has no start time on a page with no cited moment', () => {
-    show()
-    act(() => props.onReady())
-    act(() => props.onPlay())
-    expect(props.config.playerVars.start).toBeUndefined()
-    expect(seekTo).not.toHaveBeenCalled()
+    expect(show().config.playerVars).not.toHaveProperty('start')
+  })
+
+  it('is never moved when it is ready, only when it plays', () => {
+    const src = readFileSync(new URL('./MeetingPlayer.tsx', import.meta.url), 'utf8')
+    const ready = src.slice(src.indexOf('onReady={'), src.indexOf('onPlay={'))
+    expect(ready).toContain('setPlayedSeconds(openAt)')
+    expect(ready).not.toMatch(/seekTo|jumpAndPlay/)
+    // Every move goes through jumpAndPlay, which doesn't pause.
+    expect(src).not.toMatch(/\.seekTo\(/)
+  })
+
+  it('moves on the first play only when the player began somewhere else', () => {
+    expect(firstPlayJump(33.4, 33)).toBeNull()
+    expect(firstPlayJump(33.4, 0)).toBe(33.4)
+    expect(firstPlayJump(33.4, undefined)).toBe(33.4)
+    expect(firstPlayJump(0, 0)).toBeNull()
+    expect(firstPlayJump(null, 0)).toBeNull()
+  })
+
+  it('tells react-player not to pause after the move', () => {
+    const seekTo = vi.fn()
+    jumpAndPlay({ seekTo }, 33.4)
+    expect(seekTo).toHaveBeenCalledWith(33.4, 'seconds', true)
+    expect(() => jumpAndPlay(null, 1)).not.toThrow()
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ReactPlayer from 'react-player/youtube'
-import { jumpAndPlay } from '../lib/youtubeEmbed'
+import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import {
   VideoCameraIcon,
@@ -225,7 +225,8 @@ export default function MeetingPlayer({
             // The first play starts at the cited moment, or on a decision's page at its item, found once the transcript is in.
             if (openAt == null || startedAtRef.current) return
             startedAtRef.current = true
-            if (Math.abs((playerRef.current?.getCurrentTime() ?? 0) - openAt) > 2) jumpAndPlay(playerRef.current, openAt)
+            const jump = firstPlayJump(openAt, playerRef.current?.getCurrentTime())
+            if (jump != null) jumpAndPlay(playerRef.current, jump)
           }}
           onPause={() => setPlaying(false)}
           progressInterval={500}
