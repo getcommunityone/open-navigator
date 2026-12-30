@@ -20,9 +20,9 @@ Filters are all query-time (no new dbt models):
                  that decision, so its label is always the topic asked for.
 - decided     -> meetings with a decision the card can lead with (#5566), and no others
 - split       -> the same, where a No vote on it is on record; the card leads with that decision
-- has_decisions -> /meetings' past meetings (#5596): read, with at least one decision counted, and one of
-                 them fit to lead the card (as `decided`), so every card has a headline. With
-                 theme, that decision is on the theme, and the card leads with it.
+- has_decisions -> /meetings' past meetings (#5596): the meetings `decided` keeps, so its total is Home's. With
+                 theme, that decision is on the theme, and the card leads with it. Each card's
+                 decision_count is the number the meeting's own page lists (`_add_held_counts`).
 - split_vote  -> `split` by the name /meetings gives it
 - since       -> meetings held on that day or later; a meeting with no date is left out
 - body_type   -> the governing body that held the meeting (#2822): joins the served
@@ -305,7 +305,6 @@ def _build_filters(
     themes: Optional[List[str]] = None,
     decided: bool = False,
     split: bool = False,
-    counted: bool = False,
     since: Optional[date] = None,
 ) -> tuple[str, List[Any]]:
     """
@@ -394,10 +393,6 @@ def _build_filters(
             params.append(themes)
             idx += 1
         clauses.append(f"EXISTS (SELECT 1 FROM event_decision x WHERE {one})")
-
-    if counted:
-        # #5596: the card says how many decisions there are, so a meeting counted at none is not one with decisions.
-        clauses.append("mb.decision_count > 0")
 
     if since:
         clauses.append(f"{_MEETING_DATE_SORT} >= ${idx}::date")
@@ -786,6 +781,27 @@ async def _add_lead_decisions(conn: Any, cards: list[MeetingCard], themes: list[
             **{k: row[k] for k in (
                 "event_decision_id", "decision_headline", "decision_statement", "outcome", "primary_theme", "yes", "no")},
         )
+
+
+# The decisions the meeting's own page lists (api/routes/meetings.py). meeting_browse.decision_count is worked out earlier,
+# so it can be lower, or 0 for a meeting read since.
+_HELD_SQL = """
+    SELECT em.event_meeting_id, count(*)::int AS held
+    FROM event_meeting em
+    JOIN event_decision x ON x.c1_event_id = em.c1_event_id
+    WHERE em.event_meeting_id = ANY($1::int[])
+    GROUP BY em.event_meeting_id
+"""
+
+
+async def _add_held_counts(conn: Any, cards: list[MeetingCard]) -> None:
+    """Give each card the number of decisions its own page shows (#5596)."""
+    by_id = {c.meeting_id: c for c in cards if c.meeting_id is not None}
+    if not by_id:
+        return
+    for row in await conn.fetch(_HELD_SQL, list(by_id)):
+        card = by_id[row["event_meeting_id"]]
+        card.decision_count, card.has_decisions = row["held"], row["held"] > 0
 
 
 _MOMENTS_SQL = """
@@ -1270,8 +1286,7 @@ async def list_meetings(
                         # The decision itself says its theme. meeting_topic_link is built later than the decisions are
                         # read, so the newest meetings aren't in it yet, and they are the first the reader looks for.
                         topic_id, None if led_by_theme else theme, question_id,
-                        state_code, city, q, body_type, place_id, themes, decided, split,
-                        has_decisions, since,
+                        state_code, city, q, body_type, place_id, themes, decided, split, since,
                     )
                     rows = None
                     # A place's own list first tries its two extra legs (#4605); a
@@ -1336,6 +1351,13 @@ async def list_meetings(
         except Exception as e:  # noqa: BLE001 — an extra must never fail the list
             span.record_exception(e)
             logger.warning("Lead decisions not added to the meetings list: {!r}", e)
+        if has_decisions:
+            try:
+                async with pool.acquire() as conn:
+                    await _add_held_counts(conn, items)
+            except Exception as e:  # noqa: BLE001 — an extra must never fail the list
+                span.record_exception(e)
+                logger.warning("Decision counts not checked on the meetings list: {!r}", e)
         try:
             async with pool.acquire() as conn:
                 await _add_moments(conn, items)

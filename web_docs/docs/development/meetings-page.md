@@ -36,7 +36,8 @@ The lists are by state. When the address also names a town (`&city=`), a line sa
 - On one day, each place shows its first meeting before any place shows its second, so one busy city doesn't fill the list.
 - We hold no page for a coming meeting, so its title is plain words. **View the agenda** or **View the meeting notice** opens
   the government's own page. A time shows only when the notice gives one.
-- A canceled meeting stays, marked **Canceled**.
+- A canceled meeting stays, marked **Canceled**. The rule is `CANCELED` in `town_upcoming_meetings.py`, which the town's page and
+  Home's sample read too: "Canceled" in any spelling, or "Notice of Cancellation".
 
 Home's short sample of coming meetings (#5566) had this address first. It is now at `GET /api/meetings/next`, with the
 same answer.
@@ -47,7 +48,7 @@ same answer.
 
 | Filter | What it keeps |
 | --- | --- |
-| `has_decisions` | Meetings we have read, with at least one decision counted and one that can lead the card. A recording nobody has read is left out |
+| `has_decisions` | Meetings with at least one decision that can lead the card: the same meetings, and the same total, as `decided` on Home. A recording nobody has read is left out |
 | `split_vote` | Meetings with a decision that has at least one No vote. The card leads with that decision |
 | `since` | Meetings held on that day or later |
 
@@ -55,6 +56,8 @@ same answer.
   theme comes from the decision's own wording (`api/decision_themes.py`, the same rules as `llm.policy_questions`, and a test
   compares them). `meeting_topic_link` is built later than the decisions are read, so it misses the newest meetings.
 - **The number in the heading** is the number of meetings the filters leave.
+- **The number of decisions on a card** is the number the meeting's own page lists. `meeting_browse.decision_count` is worked out
+  earlier and can be lower, so with `has_decisions` the API counts `event_decision` itself.
 - **The vote is said as it is recorded.** Both sides: "4–3 vote". One side only: "5 No votes on record". None: "No vote count
   on record".
 - Every result has the same color. The word says what happened.

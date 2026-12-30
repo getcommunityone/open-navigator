@@ -27,8 +27,9 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(tags=["meetings"])
 tracer = trace.get_tracer(__name__)
 
-# "Canceled" or "Cancelled" in the title. A hearing about a cancellation fee is not canceled.
-_CANCELED = re.compile(r"\bcancel+ed\b", re.IGNORECASE)
+# "Canceled", "CANCELED_Board Meeting" or "Notice of Cancellation" in the title. A hearing about a cancellation fee is not
+# canceled. Every list of coming meetings reads this one rule.
+CANCELED = re.compile(r"(?<![a-z])cancel+ed(?![a-z])|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
 
 
 class UpcomingMeeting(BaseModel):
@@ -168,7 +169,7 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
                 source_url=r["source_url"] or None,
                 agenda_url=r["agenda_url"] or None,
                 tentative=bool(r["tentative"]),
-                canceled=bool(_CANCELED.search(title)),
+                canceled=bool(CANCELED.search(title)),
             )
         )
     return out

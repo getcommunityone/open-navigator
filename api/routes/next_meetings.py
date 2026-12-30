@@ -30,7 +30,7 @@ from api.content_safety import is_unsafe
 from api.place_scope import clean_place_id, place_by_id
 from api.privacy_redaction import redact_response
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.routes.town_upcoming_meetings import fetch_upcoming
+from api.routes.town_upcoming_meetings import CANCELED, fetch_upcoming
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 tracer = trace.get_tracer(__name__)
@@ -78,8 +78,6 @@ WITH_AGENDA_SQL = """
     LIMIT $2
 """
 
-# "Canceled", "CANCELLED", "Notice of Cancellation". A hearing about a cancellation fee is not canceled.
-_CANCELED = re.compile(r"\bcancel+ed\b|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
 # Not a public meeting of its own: a social event some members may attend, the opening of sealed bids, a day the offices
 # are closed, a news item on the same calendar, or an entry the calendar's own staff made to try it out.
 NOT_A_MEETING = re.compile(
@@ -120,7 +118,7 @@ def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
         if is_unsafe(r["title"], r["body_name"]):
             continue
         said = f"{r['title'] or ''} {r['body_name'] or ''}"
-        canceled = bool(_CANCELED.search(said))
+        canceled = bool(CANCELED.search(said))
         title = plain_title(r["title"], r["body_name"])
         home = place or r
         day = r["item_date"]

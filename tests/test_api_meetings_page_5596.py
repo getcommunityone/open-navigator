@@ -61,10 +61,35 @@ def test_has_decisions_leaves_out_recordings_nobody_has_read(get) -> None:  # no
     r = get(conn, {"has_decisions": "true", "state": "AL"})
     assert r.status_code == 200 and r.json()["pagination"]["total"] == 1
     for sql, params in _listed(conn):
-        assert "recent_transcribed_meeting" not in sql and "mb.decision_count > 0" in sql
+        # The count worked out earlier can be 0 for a meeting with decisions, so it keeps none out.
+        assert "recent_transcribed_meeting" not in sql and "mb.decision_count >" not in sql
         # One of them can head the card, by the rule Home's `decided` reads.
         assert "EXISTS (SELECT 1 FROM event_decision x" in sql and mb._CAN_LEAD in sql
         assert params[0] == "AL"
+
+
+class _HeldConn(_HomeConn):
+    async def fetch(self, sql: str, *params: Any) -> Any:
+        return [{"event_meeting_id": params[0][0], "held": 41}] if sql == mb._HELD_SQL else await super().fetch(sql, *params)
+
+
+def test_a_card_counts_the_decisions_its_own_page_lists(get) -> None:  # noqa: F811
+    from api.routes import meetings
+
+    card = get(_HeldConn(), {"has_decisions": "true"}).json()["items"][0]
+    assert card["decision_count"] == 41 and card["has_decisions"] is True
+    # The page lists every row of event_decision with the meeting's c1_event_id, and so does the count.
+    assert "FROM event_decision\n    WHERE c1_event_id = $1\n    ORDER BY" in meetings._MEETING_DECISIONS_SQL
+    assert "JOIN event_decision x ON x.c1_event_id = em.c1_event_id\n    WHERE em.event_meeting_id" in mb._HELD_SQL
+    # Other callers get what they got.
+    assert get(_HeldConn(), {"decided": "true"}).json()["items"][0]["decision_count"] != 41
+
+
+def test_the_total_is_the_one_home_gives(get) -> None:  # noqa: F811
+    here, home = _HomeConn(), _HomeConn()
+    get(here, {"has_decisions": "true", "state": "AL"})
+    get(home, {"decided": "true", "state": "AL"})
+    assert _listed(here)[0] == _listed(home)[0]
 
 
 def test_without_the_new_filters_unread_recordings_are_still_listed(get) -> None:  # noqa: F811
@@ -133,7 +158,7 @@ def test_every_filter_together_narrows_the_list_and_its_total(get) -> None:  # n
     for sql in (count, page):
         # One decision that is on the theme and has the No vote, not one of each.
         assert sql.count("EXISTS (SELECT 1 FROM event_decision x") == 1
-        assert "bt0.body_type = $2" in sql and ">= $4::date" in sql and "mb.decision_count > 0" in sql
+        assert "bt0.body_type = $2" in sql and ">= $4::date" in sql
 
 
 def test_a_state_that_is_none_lists_nothing(get) -> None:  # noqa: F811
@@ -163,7 +188,8 @@ def _entry(n: int, town_no: int = 1, title: str | None = "City Council Meeting",
 def _sqlite(sql: str) -> str:
     """Postgres's spelling as SQLite writes it. The query itself is the one the route runs."""
     sql = re.sub(r"\$(\d)(?:::\w+)?", r"?\1", sql).replace("::int", "").replace("'infinity'::date", "'9999-12-31'")
-    return sql.replace("!~*", "NOT REGEXP")
+    # SQLite's own current_date is UTC's day, so an evening run in the US would drop today's meetings.
+    return sql.replace("!~*", "NOT REGEXP").replace("current_date", "date('now', 'localtime')")
 
 
 class _Sql:
