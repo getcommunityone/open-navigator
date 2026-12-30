@@ -116,6 +116,11 @@ def unit_status(root: Path, unit_dir: Path) -> list[UnitFile]:
     return out
 
 
+def outdated_units(root: Path, unit_dir: Path) -> list[str]:
+    """Names of the installed units that no longer match the repository's. One never installed isn't listed."""
+    return [u.name for u in unit_status(root, unit_dir) if u.state == DIFFERS]
+
+
 def select_units(
     units: Sequence[UnitFile], wanted: Iterable[str] = ()
 ) -> list[UnitFile]:
