@@ -132,8 +132,12 @@ class OpenPublicaTranscript(BaseModel):
 
 # --- helpers ------------------------------------------------------------------------------------------------------
 
-_COLS = """
-    m.meeting_id, m.title, m.meeting_date, m.body_name, m.jurisdiction_id, m.jurisdiction_name,
+# The meeting's day (#5709): meeting_source_map's, the same on every copy of the meeting, else Open Publica's corrected
+# date. Every query here names the map k, so the page, the list and the by-video copy show one day.
+_DAY = "COALESCE(k.meeting_date, m.meeting_date)"
+_FROM = "meeting_openpublica m LEFT JOIN meeting_source_map k ON k.source_id = 'openpublica:' || m.meeting_id"
+_COLS = f"""
+    m.meeting_id, m.title, {_DAY} AS meeting_date, m.body_name, m.jurisdiction_id, m.jurisdiction_name,
     m.jurisdiction_type, m.state_code, m.state_name, m.summary, m.topics, m.video_id, m.source_url,
     m.openpublica_url, m.in_our_archive, m.our_event_meeting_id
 """
@@ -299,7 +303,7 @@ async def _get_row(meeting_id: str, cols: str) -> Any:
         raise HTTPException(status_code=404, detail="Meeting not found")
     pool = await get_db_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(f"SELECT {cols} FROM meeting_openpublica m WHERE m.meeting_id = $1", meeting_id)
+        row = await conn.fetchrow(f"SELECT {cols} FROM {_FROM} WHERE m.meeting_id = $1", meeting_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Meeting not found")
     return row
@@ -319,7 +323,7 @@ async def list_openpublica_meetings(
     offset: int = Query(0, ge=0),
 ) -> OpenPublicaMeetingList:
     """Open Publica meetings attached to our jurisdictions, newest first. Empty when none are loaded."""
-    clauses = ["m.jurisdiction_id IS NOT NULL", "(m.meeting_date IS NULL OR m.meeting_date <= current_date)"]
+    clauses = ["m.jurisdiction_id IS NOT NULL", f"({_DAY} IS NULL OR {_DAY} <= current_date)"]
     params: list[Any] = []
 
     def add(sql: str, value: Any) -> None:
@@ -351,10 +355,10 @@ async def list_openpublica_meetings(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                total = int(await conn.fetchval(f"SELECT COUNT(*) FROM meeting_openpublica m WHERE {where}", *params) or 0)
+                total = int(await conn.fetchval(f"SELECT COUNT(*) FROM {_FROM} WHERE {where}", *params) or 0)
                 rows = await conn.fetch(
-                    f"""SELECT {_COLS} FROM meeting_openpublica m WHERE {where}
-                        ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id DESC
+                    f"""SELECT {_COLS} FROM {_FROM} WHERE {where}
+                        ORDER BY {_DAY} DESC NULLS LAST, m.meeting_id DESC
                         LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}""",
                     *params, limit, offset,
                 )
@@ -405,13 +409,13 @@ async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublic
                             LIMIT 1""",
                         video_id,
                     )
-                except Exception as map_err:  # noqa: BLE001 - map not published: their named source video only
+                except Exception as map_err:  # noqa: BLE001 - try their named source video instead
                     if map_err.__class__.__name__ != "UndefinedTableError":
                         logger.warning("meeting_source_map lookup failed for {}: {}", video_id, map_err)
                 if row is None:
                     row = await conn.fetchrow(
-                        f"""SELECT {_DETAIL_COLS} FROM meeting_openpublica m WHERE m.video_id = $1
-                            ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id LIMIT 1""",
+                        f"""SELECT {_DETAIL_COLS} FROM {_FROM} WHERE m.video_id = $1
+                            ORDER BY {_DAY} DESC NULLS LAST, m.meeting_id LIMIT 1""",
                         video_id,
                     )
         except Exception as e:  # noqa: BLE001

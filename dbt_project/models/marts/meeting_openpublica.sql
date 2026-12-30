@@ -12,13 +12,16 @@
     transcript and summary are shown for those meetings too (owner, 2026-12-06): they add to our own analysis.
 
     meeting_date is Open Publica's date corrected on evidence (#2271). Their date is often the day the video was
-    posted, a day or so after the meeting. No source wins by default; each date carries meeting_date_confidence:
-      high   two sources agree on the day (the date said at call to order, our archive, Open Publica), or the date
+    posted, a day or so after the meeting. Where their recording is a YouTube video with one clear date in its title, that
+    date wins, however far off theirs is (#5709, int_openpublica_meeting__title_date), unless the date said at call to
+    order is Open Publica's: then two sources agree against the title. Otherwise no source wins by default. Each date
+    carries meeting_date_confidence:
+      high   the recording's own title gives it, or two sources agree on the day (the date said at call to order, our archive, Open Publica), or the date
              said at call to order is confirmed by the weekday said with it ("Monday, November 2nd");
       medium the said date falls on that body's usual meeting weekday, or our archive's date stands alone;
       low    one source only, or a disagreement nothing settles.
-    The date moves off Open Publica's only at high or medium, and only 1-3 days earlier (a recording is posted after
-    the meeting, never before). openpublica_meeting_date keeps theirs; meeting_date_source says which date won.
+    The date moves off Open Publica's only at high or medium and, without a title, only 1-3 days earlier (a recording is
+    posted after the meeting, never before). openpublica_meeting_date keeps theirs; meeting_date_source says which date won.
 
     PK : meeting_id
     FK : jurisdiction_id -> jurisdictions (null when the government has no match)
@@ -68,6 +71,7 @@ dated as (
         m.meeting_id,
         m.meeting_date as op_date,
         s.spoken_meeting_date as spoken_date,
+        w.title_date,
         coalesce(s.weekday_confirms, false) as weekday_confirms,
         (u.isodow = extract(isodow from s.spoken_meeting_date)) as spoken_on_usual_day,
         o.our_meeting_date as our_date,
@@ -75,6 +79,7 @@ dated as (
         m.meeting_date - o.our_meeting_date as our_lag
     from m
     left join spoken s on s.meeting_id = m.meeting_id
+    left join {{ ref('int_openpublica_meeting__title_date') }} w on w.meeting_id = m.meeting_id
     left join ours o on o.video_id = m.video_id
     left join usual_day u on u.government_id = m.government_id and u.body_name is not distinct from m.body_name
 ),
@@ -85,7 +90,9 @@ decided as (
         op_date,
         spoken_date,
         case
-            when spoken_date = op_date or our_date = op_date
+            when title_date is not null and title_date <> op_date and spoken_date is distinct from op_date
+                then array[title_date::text, 'recording_title', 'high']
+            when title_date = op_date or spoken_date = op_date or our_date = op_date
                 then array[op_date::text, 'openpublica', 'high']
             when spoken_lag between 1 and 3 and (weekday_confirms or spoken_date = our_date)
                 then array[spoken_date::text, 'spoken', 'high']

@@ -17,6 +17,22 @@ models:
       - name: spoken_weekday
         description: "The weekday said right before the date (lower case), when one was said."
 
+  - name: int_openpublica_meeting__title_date
+    description: >
+      One row per Open Publica meeting whose recording is a YouTube video with one clear date in its title, written by the
+      government (#5709). meeting_openpublica takes it over Open Publica's own date. Not a row: a title Open Publica
+      wrote, two dates, a date after today, or a date that differs from Open Publica's only by the year.
+    columns:
+      - name: meeting_id
+        description: "Primary key. Open Publica meeting id."
+        tests: [unique, not_null]
+      - name: video_id
+        description: "The YouTube video whose title was read."
+        tests: [not_null]
+      - name: title_date
+        description: "The date in the title."
+        tests: [not_null]
+
   - name: int_event_meeting__spoken_date
     description: >
       One row per video_id of ours whose transcript states a date in a meeting context within its first 2,500
