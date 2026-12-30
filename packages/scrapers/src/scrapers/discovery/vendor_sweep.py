@@ -58,7 +58,8 @@ the meeting-source survey keeps it when it surveys the place again. Every place 
 ``data/cache/vendor_sweep/<vendor>/checked.jsonl``, and a re-run skips it (``--recheck`` to try again).
 
 Order is best first (AGENTS.md, Big jobs): places with no meeting vendor, counties and cities by population, then
-towns. Time ``--limit 50 --dry-run`` before a full run.
+towns. ``--needs-agendas`` cuts the list to places we hold recordings for but no agenda or minutes, most recordings
+first. Time ``--limit 50 --dry-run`` before a full run.
 
 Usage::
 
@@ -77,7 +78,7 @@ import os
 import re
 import socket
 import time
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -120,6 +121,8 @@ TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
 TIMEOUT_S = 20.0
 MAX_ERRORS_IN_A_ROW = 10
+REFUSALS_OF_LAST = 20
+DNS_OVER_HTTPS = "https://cloudflare-dns.com/dns-query"
 DNS_GAP_S = 0.05  # between DNS lookups; they go to our resolver, not the vendor
 _SUFFIX = re.compile(r"\s+(city|town|village|borough|township)$", re.IGNORECASE)
 # A tenant can be the place's school board (``hanovercova`` is Hanover County Public Schools): its events say so.
@@ -151,6 +154,9 @@ class Vendor:
     robots_per_host: bool = False
     # The page must name the government and its state (the address alone doesn't say which place it is).
     page_names_place: bool = False
+    # The vendor's portal page names no government at all (San Antonio's says "Search - PrimeGov Portal"), so the address
+    # is judged instead: the place's name with its state, or a name only one large place has.
+    page_is_silent: bool = False
     # The host came from the government's own website_url record (not a guessed tenant name).
     trust_own_site: bool = False
     # Honour robots.txt Disallow rules. False only where the owner approved sweeping (2026-12-19, #4448);
@@ -464,7 +470,7 @@ PRIMEGOV = Vendor(
     read=primegov_read,
     dns_first=True,
     robots_per_host=True,
-    page_names_place=True,
+    page_names_place=True, page_is_silent=True,
     respect_robots_disallow=False,  # owner, 2026-12-19, #4448
 )
 
@@ -604,6 +610,39 @@ _SCHOOL_NAME = re.compile(
 )
 
 
+def best_known(place: Place, index: dict[tuple[str, bool, str], list[Place]]) -> bool:
+    """Whether a bare name can only mean this place: it has at least 50,000 people and ten times those of every other
+    government of the same kind and name in the country. Seattle and Detroit are; Erie, Pennsylvania (Colorado has one)
+    isn't."""
+    others = [
+        r.population or 0
+        for (_, is_county, base), rivals in index.items()
+        if is_county == place.is_county and base == base_name(place)
+        for r in rivals
+        if r.jurisdiction_id != place.jurisdiction_id
+    ]
+    return (place.population or 0) >= max(50_000, 10 * max(others, default=0))
+
+
+#: Words by which a page names some government or school: with any of them, a page isn't silent about whose it is.
+_NAMES_SOMEBODY = re.compile(
+    r"\b(city|county|town|township|village|borough|parish|municipality|board|commission) of\b"
+    r"|\b[\w'.-]+ (county|parish|township|borough)\b|\bschools?\b|\bdistrict\b|\bauthority\b",
+    re.IGNORECASE,
+)
+_PROVINCES = ("Ontario", "Quebec", "Alberta", "British Columbia", "Manitoba", "Saskatchewan", "Nova Scotia", "New Brunswick",
+              "Newfoundland")
+
+
+def names_another_state(text: str, gov: Government) -> bool:
+    """Whether the page names a state or province and none of them is this government's."""
+    if names_state(text, gov):
+        return False
+    codes = "|".join(code for code in STATE_NAMES if code != gov.state_code.upper())
+    names = "|".join(re.escape(n) for n in (*STATE_NAMES.values(), *_PROVINCES) if n)
+    return bool(re.search(rf"\b({names})\b", text) or re.search(rf",\s*({codes})\b", text))
+
+
 def judge_page(
     place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
 ) -> tuple[str, str]:
@@ -612,17 +651,32 @@ def judge_page(
     # "Gloucester County Public Schools" names the schools, not the county.
     text = _SCHOOL_NAME.sub(" ", text)
     named = names_government(text, gov) or names_government(text, _government(place, _SUFFIX.sub("", core_name(place))))
+    base = base_name(place)
+    # "victor" + "ia" is also Victoria: then the address says nothing about the state.
+    with_state = (guess.host == f"{base}{'county' if place.is_county else ''}{place.state_code.lower()}"
+                  and not any(other == guess.host for _, _, other in index))
     if not named:
-        return "rejected", "the page doesn't name the government"
+        silent = vendor.page_is_silent and not _NAMES_SOMEBODY.search(text)
+        if not (silent and (with_state or best_known(place, index))):
+            return "rejected", "the page doesn't name the government"
+        # "sandiego" could be the city's or the county's, and the page won't say.
+        twins = [r for r in index.get((place.state_code, not place.is_county, base), [])
+                 if place.is_county or (r.population or 0) >= 50_000]
+        if guess.host.removesuffix(place.state_code.lower()) == base and twins:
+            return "ambiguous", "the page names nobody, and the address fits a city and a county"
+    if names_another_state(text, gov):
+        return "rejected", "the page names another state"
     host = vendor.host(guess.host)
     if not vendor_host_agrees_with_state(host, gov):
         return "rejected", "the address carries another state"
-    if not (names_state(text, gov) or guess.host.endswith(place.state_code.lower())):
+    if not (names_state(text, gov) or guess.host.endswith(place.state_code.lower()) or best_known(place, index)):
         return "rejected", f"the page doesn't name {place.state_code}"
     rivals = index.get((place.state_code, place.is_county, base_name(place)), [])
     others = {r.jurisdiction_id for r in rivals} - {place.jurisdiction_id}
     if others and not _owner(place, rivals):
         return "ambiguous", f"{len(others)} other government(s) in {place.state_code} share this name"
+    if not named:
+        return "found", "the address is the place's own name, and this vendor's page names nobody"
     return "found", "the page names the government and its state"
 
 
@@ -632,13 +686,42 @@ async def resolve(host: str) -> bool | None:
     The name is looked up fully qualified (a trailing dot): otherwise the resolver also tries it under the local search
     domain (``.lan``), and a missing name then took 10 to 23 seconds instead of 0.01 (2026-12-18).
     """
+    domain = ".".join(host.rstrip(".").split(".")[-2:])
+    if _gave_up[domain] >= GAVE_UP_TIMES:
+        return await resolve_over_https(host)
     try:
         await asyncio.get_running_loop().getaddrinfo(host.rstrip(".") + ".", 443, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
         if exc.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
             return False
-        return None
+        _gave_up[domain] += 1
+        return await resolve_over_https(host)
     return True
+
+
+#: How often our own resolver has given up on a vendor's domain. After a few times its names go straight to the public
+#: one, not 10 seconds later; one passing failure doesn't do that.
+_gave_up: Counter[str] = Counter()
+GAVE_UP_TIMES = 3
+
+
+async def resolve_over_https(host: str, client: httpx.AsyncClient | None = None) -> bool | None:
+    """Ask a public DNS service when this machine's own resolver gives up. It did for every missing PrimeGov name, after
+    10 seconds each (2026-12-30), while the public answer is a plain "no such name"."""
+    own = client is None
+    client = client or httpx.AsyncClient(timeout=10.0)
+    try:
+        resp = await client.get(DNS_OVER_HTTPS, params={"name": host.rstrip("."), "type": "A"},
+                                headers={"accept": "application/dns-json", "User-Agent": USER_AGENT})
+        body = resp.json() if resp.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError):
+        return None
+    finally:
+        if own:
+            await client.aclose()
+    if body.get("Status") == 3:  # NXDOMAIN
+        return False
+    return bool(body.get("Answer")) if body.get("Status") == 0 else None
 
 
 @dataclass
@@ -738,10 +821,11 @@ async def check_place(
 
 def select_places(
     every: Sequence[Place], platforms: dict[str, set[str]], vendor: Vendor,
-    states: Sequence[str] = (), include_other_vendors: bool = False,
+    states: Sequence[str] = (), include_other_vendors: bool = False, recordings: dict[str, int] | None = None,
 ) -> list[Place]:
     """The places to check, best first. A place already on this vendor is never checked; a place on another vendor
-    only with ``include_other_vendors``, and last."""
+    only with ``include_other_vendors``, and last. With ``recordings`` (place -> recorded meetings), only those places
+    are checked, the most recordings first."""
     wanted = {s.upper() for s in states}
     others = set(OTHER_VENDORS) - {vendor.platform}
     todo = [
@@ -750,13 +834,28 @@ def select_places(
         and (not wanted or p.state_code in wanted)
         and (include_other_vendors or not platforms.get(p.jurisdiction_id, set()) & others)
     ]
+    if recordings is not None:
+        todo = [p for p in todo if recordings.get(p.jurisdiction_id)]
+        todo.sort(key=lambda p: (-recordings[p.jurisdiction_id], p.state_code, p.name))
+        return todo
     todo.sort(key=lambda p: (bool(platforms.get(p.jurisdiction_id, set()) & others),
                              p.jurisdiction_type == "town", -(p.population or 0), p.state_code, p.name))
     return todo
 
 
+def recordings_without_agendas(cur: Any) -> dict[str, int]:
+    """Places we hold recordings for this year but no agenda or minutes at all, with their number of recordings."""
+    cur.execute(
+        "SELECT m.jurisdiction_id, count(*) FROM public.meeting_source_map m "
+        "WHERE m.is_recorded AND m.meeting_date BETWEEN date_trunc('year', current_date)::date AND current_date "
+        "AND m.jurisdiction_id NOT IN (SELECT d.jurisdiction_id FROM public.event_meeting_document d "
+        "WHERE d.document_type IN ('agenda', 'minutes') AND d.jurisdiction_id IS NOT NULL) GROUP BY 1"
+    )
+    return {jid: n for jid, n in cur.fetchall()}
+
+
 def load_places(cur: Any, vendor: Vendor, states: Sequence[str] = (), include_other_vendors: bool = False,
-                ) -> tuple[list[Place], list[Place]]:
+                needs_agendas: bool = False) -> tuple[list[Place], list[Place]]:
     cur.execute(
         "SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, name, state_code, jurisdiction_type, geoid, population, "
         "website_url FROM public.jurisdictions WHERE jurisdiction_type IN ('city', 'town', 'county') AND is_government "
@@ -768,7 +867,8 @@ def load_places(cur: Any, vendor: Vendor, states: Sequence[str] = (), include_ot
     platforms: dict[str, set[str]] = defaultdict(set)
     for jid, platform in cur.fetchall():
         platforms[jid].add(platform)
-    return every, select_places(every, platforms, vendor, states, include_other_vendors)
+    recordings = recordings_without_agendas(cur) if needs_agendas else None
+    return every, select_places(every, platforms, vendor, states, include_other_vendors, recordings)
 
 
 def write_found(conn: Any, vendor: Vendor, place: Place, tenant: str) -> None:
@@ -815,17 +915,34 @@ async def robots_allow(client: httpx.AsyncClient, vendor: Vendor) -> bool:
     return allowed
 
 
+def rejected_ids(path: Path) -> set[str]:
+    """Places whose last answer was a portal we turned down: worth asking again when the rule for judging one changes."""
+    last: dict[str, str] = {}
+    for line in path.read_text().splitlines() if path.exists() else []:
+        try:
+            row = json.loads(line)
+            last[row["jurisdiction_id"]] = row["result"]
+        except (ValueError, KeyError):
+            continue
+    return {jid for jid, result in last.items() if result == "rejected"}
+
+
 async def sweep(
     args: argparse.Namespace, conn: Any, client: httpx.AsyncClient | None = None, resolver: Callable[[str], Any] = resolve,
 ) -> dict[str, Any]:
     vendor = VENDORS[args.vendor]
     with conn.cursor() as cur:
-        every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors)
+        every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors,
+                                  getattr(args, "needs_agendas", False))
+    # End the read here: left open for the hours a sweep takes, it blocks every rebuild of the tables it read.
+    conn.commit()
     index = name_index(every)
     out_dir = Path(args.out_dir) / vendor.name
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "checked.jsonl"
     done = set() if args.recheck else checked_ids(log_path)
+    if getattr(args, "recheck_rejected", False):
+        done -= rejected_ids(log_path)
     todo = [p for p in todo if p.jurisdiction_id not in done]
     if args.limit:
         todo = todo[: args.limit]
@@ -855,6 +972,9 @@ async def sweep(
             logger.info("{}: honouring Crawl-delay of {}s (overriding --gap {}s)", vendor.name, crawl_delay, args.gap)
         session = Session(client, Pacer(gap), Pacer(DNS_GAP_S), resolver)
         errors_in_a_row = 0
+        refusals: deque[bool] = deque(maxlen=REFUSALS_OF_LAST)
+        # A site that refused us is settled only if the search doesn't end because every site refuses.
+        refused_here: list[str] = []
         with log_path.open("a") as log:
             for i, place in enumerate(todo, 1):
                 outcome = await check_place(place, vendor, session, index)
@@ -866,12 +986,22 @@ async def sweep(
                     found.append({**outcome.as_json(), "name": place.name, "state_code": place.state_code})
                 if outcome.result == "found" and not args.dry_run and outcome.tenant:
                     write_found(conn, vendor, place, outcome.tenant)
-                if outcome.result == "blocked":
+                if outcome.result == "blocked" and vendor.trust_own_site:
+                    # Each place is asked on its own site, so a refusal is that site's alone. Settled: not asked again.
+                    logger.info("{} ({}): its site refused us ({}); left alone", place.name, place.state_code, outcome.detail)
+                    refused_here.append(json.dumps(outcome.as_json()) + "\n")
+                elif outcome.result == "blocked":
                     logger.warning("{} answered with a block ({}); stopping the sweep", vendor.name, outcome.detail)
                     break
                 if outcome.result == "error":
                     logger.warning("{} ({}): no answer from {} ({})", place.name, place.state_code, outcome.tenant,
                                    outcome.detail)
+                # Ten refusals in the last twenty sites are no longer one site's: something is refusing us everywhere.
+                refusals.append(outcome.result == "blocked")
+                if sum(refusals) >= MAX_ERRORS_IN_A_ROW:
+                    logger.warning("{} of the last {} sites refused us; stopping", sum(refusals), len(refusals))
+                    refused_here.clear()
+                    break
                 errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
                 if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
                     logger.warning("{} places in a row got no answer (last: {}); stopping", errors_in_a_row, outcome.detail)
@@ -879,6 +1009,8 @@ async def sweep(
                 if i % 100 == 0:
                     rate = i / max(time.monotonic() - started, 1) * 3600
                     logger.info("[{:,}/{:,}] {} — {:,.0f} places an hour", i, len(todo), dict(tally), rate)
+            if not args.dry_run:
+                log.writelines(refused_here)
     finally:
         if own:
             await client.aclose()
@@ -906,8 +1038,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=0, help="check at most this many places")
     p.add_argument("--gap", type=float, default=DEFAULT_GAP_S, help="seconds between requests to the vendor")
     p.add_argument("--recheck", action="store_true", help="check places already in checked.jsonl again")
+    p.add_argument("--recheck-rejected", action="store_true", help="also check the places whose portal was turned down")
     p.add_argument("--include-other-vendors", action="store_true",
                    help="also check places that already have another meeting vendor, last")
+    p.add_argument("--needs-agendas", action="store_true",
+                   help="only places we hold recordings for this year but no agenda or minutes, most recordings first")
     p.add_argument("--dry-run", action="store_true", help="write nothing: no warehouse rows, no checked list")
     p.add_argument("--out-dir", default=str(cache_dir()))
     p.add_argument("--dsn", help="warehouse DSN (default: the local warehouse, never Neon)")
