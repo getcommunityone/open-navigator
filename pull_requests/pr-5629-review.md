@@ -3,52 +3,44 @@ pr: 5629
 branch: fix/5625-about-donate-card
 title: "fix(web_app): the About page's Donate card opens our form or PayPal, not an email (#5625)"
 author: jcbowyer
-reviewed_at: 2026-12-30
-reviewer: github-actions
-head_sha: c022840f10dd5f5adda6e5e105d368a1a392fdd0
+reviewed_at: 2026-12-29
+reviewer: claude
+head_sha: c022840f1
 verdict: approve
 ---
 
-# PR Review: fix(web_app): the About page's Donate card opens our form or PayPal, not an email (#5625)
+# PR Review: the About page's Donate card opens our form or PayPal (#5625)
 
 ## Summary
 
-Automated review (#648) for PR #5629 on `fix/5625-about-donate-card`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The card said to email us to give. It now opens our own form or PayPal in the seven states on `ASK_STATES`, and PayPal alone everywhere else.
 
 ## Scope of Change
 
-- `web_app/src/components/GetInvolved.test.tsx`
-- `web_app/src/components/GetInvolved.tsx`
-- `web_docs/docs/development/donations.md`
+`GetInvolved.tsx`, its test, and one paragraph of `donations.md`.
 
 ## CI Status
 
-See the PR checks on `c022840f10dd`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+See the PR checks for this commit.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+None.
 
-## Verdict
+## Neutrality and privacy
 
-**approve**
+Outside `ASK_STATES`, and with no town known, the card says who takes the gift and doesn't ask for one, as the owner decided in #5572. The gifts are for CommunityOne only. Nothing about the reader is sent: the saved town only chooses which card is drawn.
+
+## Verification
+
+The `GetInvolved` and `About` tests pass, and they check both cards and that no card says to email us to give. Type check clean.
