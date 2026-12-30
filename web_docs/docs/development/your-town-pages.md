@@ -148,7 +148,7 @@ decided, by topic (`DecisionTopics.tsx`).
 ### On a phone
 
 Below the topics, each section starts folded with its name showing (`PhoneFold`), and is always open on a wider screen. The
-past weekly issues are left out, because "View previous editions" opens the same list. Tuscaloosa's page went from 8,962 to 7,743
+past weekly issues are left out, because "View previous editions" opens the same list. Tuscaloosa's page went from 8,962 to 7,483
 pixels at 390 wide.
 
 ### The example before a town is chosen
