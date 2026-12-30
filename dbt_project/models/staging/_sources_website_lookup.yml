@@ -20,3 +20,18 @@ sources:
           - name: review_verdict
           - name: reviewed_by
           - name: reviewed_at
+      - name: bronze_saved_page_task
+        description: >
+          The save-a-page queue (#2767, #5754): pages and government websites that turned our reader away, for a person
+          to open and save, one row per URL. Made by the page's first use. PK task_id. correct_url is the
+          government's right website, named by its old page or given by a person.
+        columns:
+          - name: task_id
+          - name: url
+          - name: state_code
+          - name: kind
+          - name: status
+          - name: submitted_at
+          - name: jurisdiction_id
+          - name: correct_url
+          - name: other_url

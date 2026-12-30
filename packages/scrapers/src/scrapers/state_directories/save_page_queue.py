@@ -10,6 +10,9 @@ queue, so the person always knows what is next and what was done:
 - :func:`league_tasks_from_cache` adds a ``league`` task per league directory page that refused us: the league homepage
   when ``data/cache/leagueofcities/<ST>/cities.json`` records ``homepage_http_<status>``, and every page its
   ``pages_index.json`` marks ``fetch_failed``.
+- :meth:`TaskStore.add_government_sites` adds a ``government_site`` task per city, town or county whose own website
+  refused the site survey and that has no meetings with us, largest first (#5754). It runs each time the page asks for
+  the next task, so a newly blocked site queues itself.
 - :func:`submit` files a pasted page through :func:`import_saved.import_html`, which refuses a page that is itself a
   bot check (a ``league`` task goes to ``leagueofcities/<ST>/saved_pages/`` instead), and counts the links on it. :func:`skip` and :func:`reopen` move a task between ``todo`` and ``skipped``.
   ``done`` is final.
@@ -30,19 +33,23 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urljoin, urlsplit
 
+from bs4 import BeautifulSoup
 from loguru import logger
 
+from scrapers.discovery.meeting_source_fingerprints import MeetingSource, detect_meeting_sources
 from scrapers.state_directories.crawl import CACHE_DIR, ROOT, is_bot_check, load_index, url_key
 from scrapers.state_directories.import_saved import import_html
 from scrapers.state_directories.parse import extract_links
 
-TaskKind = Literal["state_directory", "league"]
+TaskKind = Literal["state_directory", "league", "government_site"]
 TaskStatus = Literal["todo", "done", "skipped"]
 
 #: Latest cache statuses that mean the crawler couldn't read the page and a person may save it.
@@ -51,6 +58,10 @@ NEEDS_SAVE = ("error", "robots", "blocked")
 #: ``<ST>/pages_index.json`` per state. A saved league page goes to ``<ST>/saved_pages/`` beside them (#2767).
 LEAGUE_CACHE_DIR = ROOT / "data" / "cache" / "leagueofcities"
 LEAGUE_SAVED_DIR = "saved_pages"
+#: A government's own website, saved by a person: ``<ST>/<url key>.html`` and ``<ST>/index.jsonl`` (#5754).
+GOVERNMENT_CACHE_DIR = ROOT / "data" / "cache" / "government_sites"
+#: ``found_on`` of a meeting source read from a saved page. The site survey keeps every row that ends in ``_sweep``.
+FOUND_ON = "saved_page_sweep"
 #: The longest page a person may paste (a directory page is rarely over 2 MB).
 MAX_PASTE_CHARS = 5_000_000
 
@@ -74,6 +85,13 @@ class SavedPageTask:
     saved_path: str | None = None
     links_found: int | None = None
     submitted_at: datetime | None = None
+    jurisdiction_id: str | None = None
+    #: The government's right address, when the page or a person says it moved (#5754).
+    correct_url: str | None = None
+    #: Another address we hold for the same place, offered to the person; never used by itself.
+    other_url: str | None = None
+    #: What the save found (video channels, agenda portals). Goes to the survey's table, not this one.
+    sources: tuple[MeetingSource, ...] = field(default=(), compare=False)
 
 
 def _reason(rec: dict) -> str:
@@ -199,12 +217,98 @@ def import_league_html(
     return dest
 
 
+#: Words that name a government's official website, in a link or the text around it.
+_OFFICIAL_SITE = re.compile(r"\bofficial\b.{0,60}\b(web\s?site|site|home\s?page)\b|\b(we|website|site) (have|has) moved\b", re.I)
+#: Never a government's own website.
+_NOT_A_GOVERNMENT_SITE = (
+    "facebook.com", "twitter.com", "x.com", "instagram.com", "youtube.com", "youtu.be", "linkedin.com", "nextdoor.com",
+    "tiktok.com", "google.com", "apple.com", "wikipedia.org", "godaddy.com", "sedo.com", "dan.com", "afternic.com",
+    "hugedomains.com", "namecheap.com",
+)
+
+
+def _host(url: str) -> str:
+    try:
+        return (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        return ""
+
+
+def website_address(raw: str) -> str:
+    """A person's typed address as a clean ``http(s)`` URL. Raises ``ValueError`` for anything that isn't a website."""
+    url = (raw or "").strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    host = _host(url)
+    if not url.lower().startswith(("http://", "https://")) or "." not in host or re.search(r"\s|@", url):
+        raise ValueError("that isn't a website address")
+    if any(host == d or host.endswith("." + d) for d in _NOT_A_GOVERNMENT_SITE):
+        raise ValueError(f"{host} isn't a government's own website")
+    return url
+
+
+def official_site_pointer(html: str, page_url: str) -> str | None:
+    """The other address a page names as the official website, or None (#5754).
+
+    Only a small page counts (an old address left up to point the way), and only when it names exactly one other host.
+    A full site whose footer mentions a partner's "official website" is not a pointer.
+    """
+    soup = BeautifulSoup(html or "", "html.parser")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    links = soup.find_all("a", href=True)
+    if len(links) > 15:
+        return None
+    here = _host(page_url)
+    found: dict[str, str] = {}
+    for a in links:
+        words = " ".join(a.get_text(" ").split())
+        if not _OFFICIAL_SITE.search(words):
+            parent = a.parent.get_text(" ") if a.parent is not None and a.parent.name in ("p", "h1", "h2", "h3", "li") else ""
+            if len(parent) > 200 or not _OFFICIAL_SITE.search(" ".join(parent.split())):
+                continue
+        try:
+            url = website_address(urljoin(page_url, str(a["href"])))
+        except ValueError:
+            continue
+        if _host(url) != here:
+            found.setdefault(_host(url), url)
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
+def import_government_html(state: str, url: str, html: str, *, site_dir: Path, saved_at: datetime) -> Path:
+    """File a government's saved page as ``<ST>/<url key>.html`` with a line in ``<ST>/index.jsonl``."""
+    if is_bot_check(html):
+        raise BotCheckPage(f"{url} is a bot-check page, not the website")
+    folder = site_dir / state.strip().upper()
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"{url_key(url)}.html"
+    dest.write_text(html, encoding="utf-8")
+    record = {"url": url, "status": 200, "fetched_at": saved_at.isoformat(), "file": dest.name, "source": "saved_by_owner"}
+    with (folder / "index.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
+    return dest
+
+
+def set_address(task: SavedPageTask, raw_url: str, *, now: datetime | None = None) -> SavedPageTask:
+    """The person says the government's website is at ``raw_url``. Marks the task done."""
+    if task.kind != "government_site":
+        raise TaskStateError("only a government's website can be given another address")
+    if task.status == "done":
+        raise TaskStateError(f"{task.url} is already done")
+    url = website_address(raw_url)
+    if _host(url) == _host(task.url):
+        raise ValueError("that is the address we already have")
+    return replace(task, status="done", correct_url=url, submitted_at=now or datetime.now(UTC))
+
+
 def submit(
     task: SavedPageTask,
     html: str,
     *,
     cache_dir: Path = CACHE_DIR,
     league_dir: Path = LEAGUE_CACHE_DIR,
+    site_dir: Path = GOVERNMENT_CACHE_DIR,
     now: datetime | None = None,
 ) -> SavedPageTask:
     """File the pasted page as the cached copy of the task's URL and mark the task done.
@@ -220,15 +324,22 @@ def submit(
     if len(page) > MAX_PASTE_CHARS:
         raise ValueError(f"the pasted page is over {MAX_PASTE_CHARS:,} characters")
     if is_bot_check(page):
-        raise BotCheckPage("this is the bot-check page, not the directory: open the page and wait until it loads")
+        raise BotCheckPage("this is the bot-check page, not the page itself: open it and wait until it loads")
     when = now or datetime.now(UTC)
-    if task.kind == "league":
+    extra: dict = {}
+    if task.kind == "government_site":
+        dest = import_government_html(task.state_code, task.url, page, site_dir=site_dir, saved_at=when)
+        extra = {
+            "correct_url": official_site_pointer(page, task.url),
+            "sources": tuple(detect_meeting_sources(page, task.url)),
+        }
+    elif task.kind == "league":
         dest = import_league_html(task.state_code, task.url, page, league_dir=league_dir, saved_at=when)
     else:
         dest = import_html(task.state_code, task.url, page, cache_dir=cache_dir, saved_at=when)
     links = extract_links(page, task.url)
     logger.info("{}: saved {} ({} links)", task.state_code, task.url, len(links))
-    return replace(task, status="done", saved_path=str(dest), links_found=len(links), submitted_at=when)
+    return replace(task, status="done", saved_path=str(dest), links_found=len(links), submitted_at=when, **extra)
 
 
 def skip(task: SavedPageTask) -> SavedPageTask:
@@ -253,21 +364,76 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_saved_page_task (
     task_id bigserial PRIMARY KEY,
     url text NOT NULL UNIQUE,
     state_code text,
-    kind text NOT NULL CHECK (kind IN ('state_directory', 'league')),
+    kind text NOT NULL CHECK (kind IN ('state_directory', 'league', 'government_site')),
     reason text,
     status text NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'done', 'skipped')),
     saved_path text,
     links_found int,
     created_at timestamptz NOT NULL DEFAULT now(),
-    submitted_at timestamptz
+    submitted_at timestamptz,
+    jurisdiction_id text,
+    correct_url text,
+    other_url text
 );
+ALTER TABLE bronze.bronze_saved_page_task
+    ADD COLUMN IF NOT EXISTS jurisdiction_id text,
+    ADD COLUMN IF NOT EXISTS correct_url text,
+    ADD COLUMN IF NOT EXISTS other_url text;
 """
 
-_COLUMNS = "task_id, url, state_code, kind, reason, status, saved_path, links_found, submitted_at"
+#: One task per city, town or county whose own website refused the survey and that has no meetings with us, largest
+#: first (task_id is the order they are shown in). The other address is offered to the person, never used by itself.
+GOVERNMENT_TASKS_SQL = """
+WITH blocked AS MATERIALIZED (
+    SELECT DISTINCT ON (s.url) s.jurisdiction_id, s.url
+    FROM bronze.bronze_jurisdiction_meeting_source s
+    WHERE s.website_status = 'blocked' AND s.platform = 'none' AND s.url ~* '^https?://'
+      AND NOT EXISTS (
+          SELECT 1 FROM bronze.bronze_saved_page_task t WHERE t.url = s.url OR t.jurisdiction_id = s.jurisdiction_id
+      )
+    ORDER BY s.url, s.jurisdiction_id
+),
+new_place AS MATERIALIZED (
+    SELECT b.url, j.jurisdiction_id, j.name, j.state_code, j.population,
+           regexp_replace(lower(b.url), '^https?://(www\\.)?([^/:?#]+).*$', '\\2') AS host
+    FROM blocked b
+    JOIN public.jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
+    WHERE j.jurisdiction_type IN ('city', 'town', 'county')
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_platform_meeting m WHERE m.jurisdiction_id = b.jurisdiction_id)
+      AND NOT EXISTS (SELECT 1 FROM public.place_transcribed_meeting m WHERE m.jurisdiction_id = b.jurisdiction_id)
+),
+other AS (
+    SELECT n.jurisdiction_id, min(w.website_url) AS url
+    FROM new_place n
+    JOIN intermediate.int_jurisdiction_websites w ON w.jurisdiction_id = n.jurisdiction_id
+    WHERE regexp_replace(lower(w.website_url), '^https?://(www\\.)?([^/:?#]+).*$', '\\2') <> n.host
+    GROUP BY n.jurisdiction_id
+)
+INSERT INTO bronze.bronze_saved_page_task (url, state_code, kind, reason, jurisdiction_id, other_url)
+SELECT n.url, n.state_code, 'government_site', n.name || ': its website turned our reader away', n.jurisdiction_id, o.url
+FROM new_place n
+LEFT JOIN other o ON o.jurisdiction_id = n.jurisdiction_id
+ORDER BY n.population DESC NULLS LAST, n.url
+ON CONFLICT (url) DO NOTHING
+"""
+
+#: What a saved page links to, where the site survey keeps a place's meeting sources. The nightly portal reader
+#: (``scrapers.platforms.run --known-sources``) reads that table.
+SOURCE_SQL = """
+INSERT INTO bronze.bronze_jurisdiction_meeting_source
+    (jurisdiction_id, state_code, platform, url, media, found_on, website_status, surveyed_at)
+VALUES (%s, %s, %s, %s, %s, %s, 'saved', %s)
+ON CONFLICT (jurisdiction_id, platform, url) DO NOTHING
+"""
+
+_COLUMNS = (
+    "task_id, url, state_code, kind, reason, status, saved_path, links_found, submitted_at, "
+    "jurisdiction_id, correct_url, other_url"
+)
 
 
 def _row(r: tuple) -> SavedPageTask:
-    task_id, url, state_code, kind, reason, status, saved_path, links_found, submitted_at = r
+    task_id, url, state_code, kind, reason, status, saved_path, links_found, submitted_at, jid, correct, other = r
     return SavedPageTask(
         url=url,
         state_code=state_code,
@@ -278,6 +444,9 @@ def _row(r: tuple) -> SavedPageTask:
         saved_path=saved_path,
         links_found=links_found,
         submitted_at=submitted_at,
+        jurisdiction_id=jid,
+        correct_url=correct,
+        other_url=other,
     )
 
 
@@ -303,6 +472,14 @@ class TaskStore:
                     (t.url, t.state_code, t.kind, t.reason),
                 )
                 added += cur.rowcount
+        self.conn.commit()
+        return added
+
+    def add_government_sites(self) -> int:
+        """Queue the blocked government websites that aren't queued yet (#5754). Returns rows added."""
+        with self.conn.cursor() as cur:
+            cur.execute(GOVERNMENT_TASKS_SQL)
+            added = cur.rowcount
         self.conn.commit()
         return added
 
@@ -341,9 +518,15 @@ class TaskStore:
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE bronze.bronze_saved_page_task SET status = %s, saved_path = %s, links_found = %s, "
-                "submitted_at = %s WHERE task_id = %s",
-                (task.status, task.saved_path, task.links_found, task.submitted_at, task.task_id),
+                "submitted_at = %s, correct_url = %s WHERE task_id = %s",
+                (task.status, task.saved_path, task.links_found, task.submitted_at, task.correct_url, task.task_id),
             )
+            if task.jurisdiction_id:
+                for s in task.sources:
+                    cur.execute(
+                        SOURCE_SQL,
+                        (task.jurisdiction_id, task.state_code, s.platform, s.url, s.media, FOUND_ON, task.submitted_at),
+                    )
         self.conn.commit()
 
     def progress(self) -> dict[str, int]:
@@ -365,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     ap.add_argument("--league-dir", type=Path, default=LEAGUE_CACHE_DIR, help="league-of-cities cache (#2767)")
     ap.add_argument(
-        "--kind", choices=("all", "state_directory", "league"), default="all", help="which tasks to build"
+        "--kind", choices=("all", "government_site", "state_directory", "league"), default="all", help="which tasks to build"
     )
     args = ap.parse_args(argv)
     conn = psycopg2.connect(args.dsn or os.environ["OPEN_NAVIGATOR_DATABASE_URL"])
@@ -374,6 +557,8 @@ def main(argv: list[str] | None = None) -> int:
         store.ensure()
         if args.command == "build":
             tasks = []
+            if args.kind in ("all", "government_site"):
+                logger.success("{} blocked government websites queued", store.add_government_sites())
             if args.kind in ("all", "state_directory"):
                 tasks += tasks_from_cache(args.cache_dir, args.state)
             if args.kind in ("all", "league"):

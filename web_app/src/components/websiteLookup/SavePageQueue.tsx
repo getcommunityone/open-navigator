@@ -3,6 +3,9 @@
  * connections), saved one at a time by a person. Open the page in your own browser, wait until it loads, copy its
  * HTML (view-source, select all, copy) or its text, paste it here and Submit. Nothing here fetches the page: getting
  * past a bot check by automated means is never allowed (AGENTS.md), so a pasted bot-check page is refused.
+ *
+ * #5754: a government's own website that turned our reader away is a task too. For those a person can also give the
+ * right address, when the one we hold is old.
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,12 +14,13 @@ import {
   fetchPreviousSavePage,
   fetchSavePageTask,
   reopenSavePage,
+  setSavePageAddress,
   skipSavePage,
   submitSavePage,
   type SavePageView,
 } from '../../api/websiteLookup'
 import PanelSkeleton from '../loading/PanelSkeleton'
-import { apiErrorText, matchedLabel, placesFor, progressLabel, safePageUrl, yieldLabel, type SavedPlaces } from '../../utils/savePageQueue'
+import { apiErrorText, matchedLabel, pastedPage, placesFor, progressLabel, safePageUrl, yieldLabel, type SavedPlaces } from '../../utils/savePageQueue'
 
 const KEY = ['admin', 'website-lookup', 'save-page'] as const
 
@@ -32,6 +36,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   const qc = useQueryClient()
   const [cursor, setCursor] = useState<Cursor>({ mode: 'next', after: 0 })
   const [paste, setPaste] = useState('')
+  const [address, setAddress] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   // #2767: the places the last save's links name. Kept here because the refetch after a save (a plain GET) has none.
   const [saved, setSaved] = useState<SavedPlaces | null>(null)
@@ -51,6 +56,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
     setSaved(null)
     setCursor(c)
     setPaste('')
+    setAddress('')
     setMessage(null)
   }
 
@@ -60,6 +66,15 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
       setPaste('')
       setMessage(null)
       setSaved(v.task ? { taskId: v.task.task_id, places: v.matched_places ?? null } : null)
+      show(v)
+    },
+    onError: (err) => setMessage(apiErrorText(err)),
+  })
+  const moveTo = useMutation({
+    mutationFn: ({ id, url }: { id: number; url: string }) => setSavePageAddress(id, url),
+    onSuccess: (v) => {
+      setAddress('')
+      setMessage(null)
       show(v)
     },
     onError: (err) => setMessage(apiErrorText(err)),
@@ -79,8 +94,9 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   })
 
   const btn = 'rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50'
-  const busy = submit.isPending || skip.isPending || reopen.isPending
+  const busy = submit.isPending || moveTo.isPending || skip.isPending || reopen.isPending
   const link = safePageUrl(task?.url)
+  const other = safePageUrl(task?.other_url)
   const yielded = task ? yieldLabel(task) : null
   // #2767: only the answer to a save carries the places; a later look at the task shows the link count alone.
   const matches = placesFor(task, saved, view.data?.matched_places)
@@ -95,9 +111,8 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
         </button>
       </div>
       <p className="text-xs text-slate-600">
-        Directory pages our crawler can't read. Open each one in your own browser, wait until the list shows, then copy
-        the page (view-source, select all, copy) or its text and paste it below. A bot-check page is refused: we never
-        get past one by automated means.
+        Websites that turn our reader away. Open the link and wait for the page. Then press Ctrl+A and Ctrl+C there, come
+        back and press Ctrl+V in the box. We read the rest from what you paste.
       </p>
       {progress && <p className="text-[11px] text-slate-600">{progressLabel(progress)}</p>}
       {view.isError && <p className="text-xs text-rose-700" role="alert">{apiErrorText(view.error)}</p>}
@@ -175,13 +190,19 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
               }}
             >
               <label className="block text-xs font-medium text-slate-700" htmlFor="save-page-paste">
-                The page's HTML or text
+                Paste the page here
               </label>
               <textarea
                 id="save-page-paste"
                 className="h-40 w-full rounded border border-slate-300 p-2 font-mono text-[11px]"
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
+                onPaste={(e) => {
+                  const page = pastedPage(e.clipboardData.getData('text/html'), e.clipboardData.getData('text/plain'))
+                  if (!page) return
+                  e.preventDefault()
+                  setPaste(page)
+                }}
               />
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={btn} disabled={busy}>
@@ -198,6 +219,44 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
                   </button>
                 )}
               </div>
+            </form>
+          )}
+          {task.kind === 'government_site' && task.status !== 'done' && (
+            <form
+              className="space-y-2 border-t border-slate-200 pt-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (address.trim()) moveTo.mutate({ id: task.task_id, url: address })
+              }}
+            >
+              <label className="block text-xs font-medium text-slate-700" htmlFor="save-page-address">
+                Not the official website? Put the right address here instead.
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="save-page-address"
+                  className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1.5 text-xs"
+                  inputMode="url"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+                <button type="submit" className={btn} disabled={busy || !address.trim()}>
+                  Use this address
+                </button>
+              </div>
+              {other && (
+                <p className="text-xs text-slate-600">
+                  We also have{' '}
+                  <a href={other} target="_blank" rel="noopener noreferrer" className="break-all text-teal-800 underline">
+                    {task.other_url} ↗
+                  </a>
+                  . If that is the official one,{' '}
+                  <button type="button" className="text-teal-800 underline" disabled={busy} onClick={() => setAddress(task.other_url ?? '')}>
+                    put it in the box
+                  </button>
+                  .
+                </p>
+              )}
             </form>
           )}
           {message && <p className="text-xs text-rose-700" role="alert">{message}</p>}
