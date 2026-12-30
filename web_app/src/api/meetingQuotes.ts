@@ -5,9 +5,12 @@ import type { components } from '../lib/api.types'
 export type HomeQuote = components['schemas']['HomeQuote']
 export type HomeQuotes = components['schemas']['HomeQuotesResponse']
 
-/** For each of the newest topics with both sides on record: one quote for and one against. No speaker is named. */
-export async function fetchHomeQuotes(): Promise<HomeQuotes> {
-  const { data } = await api.get<HomeQuotes>('/meeting-quotes/home')
+/**
+ * For each of the newest topics with both sides on record: one quote for and one against. No speaker is named. With `state`,
+ * that state's own when it has any, else the whole country's: the answer's `state_code` says which.
+ */
+export async function fetchHomeQuotes(state?: string | null): Promise<HomeQuotes> {
+  const { data } = await api.get<HomeQuotes>('/meeting-quotes/home', state ? { params: { state } } : undefined)
   return data
 }
 

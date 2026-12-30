@@ -2,23 +2,27 @@
 // with every member's own vote. Everyone is shown the same way, in the record's order: no total, score or rank for anyone.
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { fetchOfficialVotes, type OfficialVoteItem, type OfficialVotesResponse } from '../../api/officialVotes'
+import { useScrollToHash } from '../../hooks/useScrollToHash'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { VOTE_COLORS } from '../home/compareLayers'
 import HowCalculated from '../stance/HowCalculated'
 import PanelSkeleton from '../loading/PanelSkeleton'
 
+/** The votes the tab opens on, and the ones its short card on Home and the town's front page takes its few from. */
 const FIRST = 4
 const MORE = 20
 const TOPICS_SHOWN = 6
 
 /** Yes and No in the vote palette, never the for/against colours: a vote on one item isn't a side on the topic. */
-const SIDES = [
+// eslint-disable-next-line react-refresh/only-export-components
+export const SIDES = [
   { vote: 'yes', label: 'Yes', color: VOTE_COLORS.mixed },
   { vote: 'no', label: 'No', color: VOTE_COLORS.split },
 ] as const
-const OTHERS = [
+// eslint-disable-next-line react-refresh/only-export-components
+export const OTHERS = [
   { vote: 'abstain', label: 'Abstained' },
   { vote: 'recused', label: 'Recused' },
   { vote: 'absent', label: 'Absent' },
@@ -31,7 +35,8 @@ export const HOW_VOTES_ARE_READ =
   'Topics are matched by the words of the item. ' +
   'We hold these records for some places and dates, so other votes may be missing.'
 
-const day = (iso: string) => {
+// eslint-disable-next-line react-refresh/only-export-components
+export const day = (iso: string) => {
   const d = new Date(`${iso}T00:00:00`)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
@@ -156,7 +161,7 @@ export function OfficialVotesView({
     `min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-medium ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:border-gray-500'}`
   return (
     <section className="mt-8" aria-labelledby="official-votes" data-testid="official-votes">
-      <h2 id="official-votes" className="text-2xl font-bold text-gray-900">
+      <h2 id="official-votes" className="scroll-mt-[calc(var(--site-header-h,104px)+16px)] text-2xl font-bold text-gray-900">
         How your officials voted <HowCalculated caption={{ basis: HOW_VOTES_ARE_READ }} />
       </h2>
       {topics.length === 0 ? (
@@ -199,17 +204,22 @@ export function OfficialVotesView({
   )
 }
 
+/** One request for the tab and the short card, so both say the same number of votes (#5633). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const officialVotesQuery = (jurisdictionId: string, topic: string | null = null, limit: number = FIRST) => ({
+  queryKey: ['official-votes', jurisdictionId, topic, limit] as const,
+  queryFn: () => fetchOfficialVotes(jurisdictionId, topic, limit),
+  staleTime: 10 * 60_000,
+  retry: 1,
+})
+
 export default function OfficialVotes({ jurisdictionId, placeName }: { jurisdictionId: string; placeName: string }) {
   const [topic, setTopic] = useState<string | null>(null)
   const [limit, setLimit] = useState(FIRST)
   const [allTopics, setAllTopics] = useState(false)
-  const q = useQuery({
-    queryKey: ['official-votes', jurisdictionId, topic, limit],
-    queryFn: () => fetchOfficialVotes(jurisdictionId, topic, limit),
-    placeholderData: keepPreviousData,
-    staleTime: 10 * 60_000,
-    retry: 1,
-  })
+  const q = useQuery({ ...officialVotesQuery(jurisdictionId, topic, limit), placeholderData: keepPreviousData })
+  // The short card's link opens the tab at this list, once it is drawn (#5633).
+  useScrollToHash(useLocation().hash === '#official-votes' && !q.isPending)
   if (q.isPending) return <div className="mt-8"><PanelSkeleton what="how officials voted" minHeight={320} /></div>
   if (q.isError) return <p className="mt-8 text-gray-700">We can’t show how officials voted right now. Please try again later.</p>
   return (

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import HomeQuotes, { commentMetricsQuery, HomeQuotesView, QUOTES_NOTE, QUOTES_SCOPE, quotePairs, quotePlace, quotesQuery } from './HomeQuotes'
+import HomeQuotes, { commentMetricsQuery, HomeQuotesView, QUOTES_NOTE, quotePairs, quotePlace, quotesQuery, quotesScope } from './HomeQuotes'
 import { fetchHomeQuotes, type HomeQuote } from '../../api/meetingQuotes'
 import type { DataCenterCommentMetrics } from '../../api/dataCenters'
 
@@ -67,8 +67,8 @@ describe('what people say at meetings (#5492, #5532)', () => {
 
   it('is drawn at every width, and says who speaks and what it covers', () => {
     expect(html).toContain('What people say at meetings')
-    expect(html).toContain(QUOTES_SCOPE)
-    expect(QUOTES_SCOPE).toBe('Public speakers, in their own words · National')
+    expect(html).toContain('Public speakers, in their own words · National')
+    expect(quotesScope('AL')).toBe('Public speakers, in their own words · Alabama')
     // No class hides the row at a width: it is one layout for every screen.
     expect(classOf(html, 'home-quotes')).not.toBe('')
     expect(classOf(html, 'home-quotes')).not.toMatch(/hidden/)
@@ -149,7 +149,7 @@ describe('the banner (#5567)', () => {
 
   it('names the topic and prints the comment counts the topic page has, from the same answer', () => {
     const client = new QueryClient()
-    client.setQueryData(quotesQuery.queryKey, { items: pair('Water', 1), reason: null })
+    client.setQueryData(quotesQuery(null).queryKey, { items: pair('Water', 1), reason: null })
     client.setQueryData(commentMetricsQuery(null).queryKey, {
       year: '2026', comments: 1234, meetings: 56, governments: 7, concerns: [{ key: 'a', label: 'Test noise', count: 9, share: null }],
     } as unknown as DataCenterCommentMetrics)
@@ -193,14 +193,42 @@ describe('the request', () => {
     )
   const filled = (items: HomeQuote[]) => {
     const client = new QueryClient()
-    client.setQueryData(quotesQuery.queryKey, { items, reason: items.length ? null : 'no quotes yet' })
+    client.setQueryData(quotesQuery(null).queryKey, { items, reason: items.length ? null : 'no quotes yet' })
     return client
   }
 
   it('is the quotes client, under a key of its own', () => {
     // The URL itself is checked in src/api/meetingQuotes.test.ts, where the HTTP client is the mock.
-    expect(quotesQuery.queryFn).toBe(fetchHomeQuotes)
-    expect(quotesQuery.queryKey).toEqual(['meeting-quotes', 'home'])
+    void quotesQuery(null).queryFn()
+    expect(fetchHomeQuotes).toHaveBeenLastCalledWith(null)
+    void quotesQuery('AL').queryFn()
+    expect(fetchHomeQuotes).toHaveBeenLastCalledWith('AL')
+    expect(quotesQuery(null).queryKey).toEqual(['meeting-quotes', 'home', 'national'])
+    expect(quotesQuery('AL').queryKey).toEqual(['meeting-quotes', 'home', 'AL'])
+  })
+
+  // #5633: the reader's own state first. The label, the count and the page it opens all follow the answer, not the ask.
+  const asked = (served: string | null) => {
+    const client = new QueryClient()
+    client.setQueryData(quotesQuery('AL').queryKey, { items: pair('Water', 1), reason: null, state_code: served })
+    client.setQueryData(commentMetricsQuery('AL').queryKey, { year: '2026', comments: 12, meetings: 3, concerns: [] } as unknown as DataCenterCommentMetrics)
+    client.setQueryData(commentMetricsQuery(null).queryKey, { year: '2026', comments: 999, meetings: 88, concerns: [] } as unknown as DataCenterCommentMetrics)
+    return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><HomeQuotes state="AL" /></MemoryRouter></QueryClientProvider>)
+  }
+
+  it('is labelled with the reader’s state when the quotes are that state’s', () => {
+    const html = asked('AL')
+    expect(html).toContain('· Alabama')
+    expect(html).toContain('12 speakers at 3 meetings')
+    expect(html).toContain('state=AL')
+    expect(html).not.toContain('National')
+  })
+
+  it('is labelled National when the state had none and the whole country’s came instead', () => {
+    const html = asked(null)
+    expect(html).toContain('· National')
+    expect(html).toContain('999 speakers at 88 meetings')
+    expect(html).not.toContain('state=AL')
   })
 
   it('draws the answer’s quotes in the order it gave', () => {

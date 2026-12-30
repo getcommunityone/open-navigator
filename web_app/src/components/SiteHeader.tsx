@@ -13,7 +13,7 @@ import { useHotTopics } from '../hooks/useHotTopics'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
-import { DATA_EXPLORER_ENTRY, mapsEntryHref } from '../utils/dataExplorerPaths'
+import { mapsEntryHref } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
@@ -485,7 +485,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           color: TEAL_DARK,
           background: onDataExplorer ? TEAL_TINT : 'none',
         }}
-        onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}
+        onClick={() => { done(); navigate(mapsEntryHref(savedLocation)) }}
       >
         {PLAIN_NAMES.explore}
       </button>

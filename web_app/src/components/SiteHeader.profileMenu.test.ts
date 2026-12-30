@@ -12,13 +12,13 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
     expect(src).toContain('<HeaderSearch ')
   })
 
-  it('renders Data explorer under a separated section with active highlight and DATA_EXPLORER_ENTRY', () => {
+  it('renders Data explorer under a separated section with active highlight, opening the map the header’s Maps does', () => {
     const secMatch = src.match(/const dataExplorerSection =[\s\S]*?\n {2}\)/)
     expect(secMatch).not.toBeNull()
     const body = secMatch![0]
     expect(body).toContain('style={menuSectionLabel}')
     expect(body).toContain("aria-current={onDataExplorer ? 'page' : undefined}")
-    expect(body).toContain('navigate(DATA_EXPLORER_ENTRY)')
+    expect(body).toContain('navigate(mapsEntryHref(savedLocation))')
     expect(body).toContain('PLAIN_NAMES.explore')
     expect(body).not.toContain('Explore Now')
     // #5567: the place in the address goes with the reader (CLAUDE.md, filters carry over).

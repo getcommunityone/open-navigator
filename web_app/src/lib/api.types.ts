@@ -4680,7 +4680,8 @@ export interface paths {
          * Home Quotes
          * @description Quotes for Home's "What people say at meetings" row: for each of the newest topics with both sides on record,
          *     the newest served quote from a public speaker for and the newest from one against, on the same question. The
-         *     speaker is not named. An empty list, with ``reason``, when there are none.
+         *     speaker is not named. With ``state``, that state's own; a state with no topic that has both sides gets the whole
+         *     country's, and ``state_code`` says which it was (#5633). An empty list, with ``reason``, when there are none.
          */
         get: operations["home_quotes_api_meeting_quotes_home_get"];
         put?: never;
@@ -14494,6 +14495,11 @@ export interface components {
             items: components["schemas"]["HomeQuote"][];
             /** Reason */
             reason?: string | null;
+            /**
+             * State Code
+             * @description The state every quote is from; null when they are from across the country, also when the state asked for has no topic with both sides on record.
+             */
+            state_code?: string | null;
         };
         /** InstanceOut */
         InstanceOut: {
@@ -34600,7 +34606,10 @@ export interface operations {
     };
     home_quotes_api_meeting_quotes_home_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 2-letter state code: this state's own quotes, when it has any. */
+                state?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -34614,6 +34623,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeQuotesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

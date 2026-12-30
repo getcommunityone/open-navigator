@@ -20,6 +20,12 @@ split votes first, with each member under Yes or No.
 Every official is shown the same way, in the record's order. There is no total, score, grade or rank for anyone, and the
 block carries the neutral line. Yes and No use the vote colours, never the colours for sides on a topic.
 
+## The short card
+
+Home and a town's front page show the first two votes of the same list, with a link to the rest (#5633,
+`web_app/src/components/place/VotesCard.tsx`). The card and the tab use one request, so they always give the same number of
+votes. A town whose votes we don't hold has no card.
+
 ## Where the votes come from
 
 | Source | What the record gives | Table |

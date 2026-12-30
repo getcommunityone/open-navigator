@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { mapsEntryHref } from '../../utils/dataExplorerPaths'
 import HomeTiles, { HomeTilesView, weeklySample, weeklyTile } from './HomeTiles'
 
 // The Reels tile reads the reader's town: none here (ReelsStrip.test covers one).
@@ -28,17 +28,17 @@ describe('the tiles', () => {
     const links = [...html.matchAll(/<a [^>]*data-testid="home-tile-[^>]*>/g)].map((m) => [/data-testid="([^"]+)"/.exec(m[0])![1], /href="([^"]+)"/.exec(m[0])![1]])
     expect(links).toEqual([
       ['home-tile-reels', '/reels'],
-      ['home-tile-maps', DATA_EXPLORER_ENTRY],
+      ['home-tile-maps', mapsEntryHref(null)],
       ['home-tile-weekly', '/this-week/otherton_0100002/2026-12-07'],
     ])
-    expect(DATA_EXPLORER_ENTRY).toBe('/data-explorer/map/us/2024/median_household_income')
+    expect(mapsEntryHref(null)).toBe('/data-explorer/map/us/2024/median_household_income?meeting=data-centers')
     expect(html).not.toMatch(/<a [^>]*data-testid="home-tile-[^>]*target=/)
   })
 
   it('open the map on the reader’s own state once a town is saved, and on the whole country before (#5597)', () => {
     const maps = (html: string) => /<a [^>]*data-testid="home-tile-maps"[^>]*>/.exec(html)![0]
-    expect(maps(draw({ saved: { state: 'AL' } }))).toContain(`href="${DATA_EXPLORER_ENTRY}?state=AL"`)
-    expect(maps(draw({ saved: null }))).toContain(`href="${DATA_EXPLORER_ENTRY}"`)
+    expect(maps(draw({ saved: { state: 'AL' } }))).toContain(`href="${mapsEntryHref({ state: 'AL' }).replace('&', '&amp;')}"`)
+    expect(maps(draw({ saved: null }))).toContain(`href="${mapsEntryHref(null)}"`)
   })
 
   it('show the count the API gave, and none while it loads', () => {

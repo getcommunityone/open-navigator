@@ -1,3 +1,5 @@
+import { MAP_STATE_PARAM } from './mapDrill'
+import { MEETING_PARAM, MEETING_TOPICS } from './meetingTopics'
 import { STATE_FIPS_TO_CODE } from './stateFips'
 
 /** Base path for the choropleth map under Data explorer (ACS 5-year static bundle). */
@@ -48,8 +50,12 @@ export function resolveMapLegacyRedirect(pathname: string, search = ''): string 
 /** Where a plain "explore the map" link opens: household income by county, nationwide. */
 export const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 
-/** Where "Maps" opens for this reader (#5597): the same map, on their saved place's state. With none saved, the whole country. */
+/**
+ * Where "Maps" opens for this reader: local issues first (#5633), what people said at local meetings about the first topic of
+ * the list, on their saved place's state (#5597). With none saved, the whole country. The census map is one press away.
+ */
 export function mapsEntryHref(savedPlace: { state?: string | null } | null | undefined): string {
   const code = (savedPlace?.state ?? '').trim().toUpperCase()
-  return Object.values(STATE_FIPS_TO_CODE).includes(code) ? `${DATA_EXPLORER_ENTRY}?state=${code}` : DATA_EXPLORER_ENTRY
+  const local = `${DATA_EXPLORER_ENTRY}?${MEETING_PARAM}=${MEETING_TOPICS[0]!.slug}`
+  return Object.values(STATE_FIPS_TO_CODE).includes(code) ? `${local}&${MAP_STATE_PARAM}=${code}` : local
 }

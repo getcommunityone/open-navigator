@@ -44,10 +44,10 @@ afterEach(() => {
   reader.value = null
 })
 
-interface Drawn { from?: FeedSource[]; notice?: string | null; ownTown?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; key?: string; limit?: number }
+interface Drawn { from?: FeedSource[]; notice?: string | null; ownTown?: string | null; lists?: [readonly unknown[], FeedPost[]][]; afterFirst?: React.ReactNode; afterSecond?: React.ReactNode; key?: string; limit?: number }
 
 /** The feed with these lists already loaded: `lists` pairs a list's key (after `feed`, before its length) with its cards. */
-function draw(query: string, { from = [town], notice = null, ownTown = from.some((s) => s.kind === 'place') ? 'Testville' : null, lists = [[PLACE_KEY, [post]]], afterFirst, key = 'k', limit = 6 }: Drawn = {}) {
+function draw(query: string, { from = [town], notice = null, ownTown = from.some((s) => s.kind === 'place') ? 'Testville' : null, lists = [[PLACE_KEY, [post]]], afterFirst, afterSecond, key = 'k', limit = 6 }: Drawn = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   for (const [k, posts] of lists) qc.setQueryData(['feed', ...k, limit], posts)
   qc.setQueryData(['decision-topics', 'national'], TOPICS)
@@ -56,7 +56,7 @@ function draw(query: string, { from = [town], notice = null, ownTown = from.some
   const html = renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[{ pathname: '/', key }]}>
-        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown }} notice={notice} afterFirst={afterFirst} />
+        <Feed scope={feedScope(params, from)} params={params} sources={from} own={{ label: 'My town', list: from.length > 0, town: ownTown }} notice={notice} between={{ afterFirst, afterSecond }} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -270,6 +270,16 @@ describe('what is between the cards', () => {
     const order = [at(html, 1), html.indexOf('WEEKLY AND NEXT'), html.indexOf('data-testid="feed-reels"'), at(html, 2)]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(order).not.toContain(-1)
+  })
+
+  it('is, on a phone, how officials voted after the second decision, or after the only one (#5633)', () => {
+    for (const n of [4, 1]) {
+      const html = draw('', { lists: [[PLACE_KEY, posts(n)]], afterFirst: <p>WEEKLY AND NEXT</p>, afterSecond: <p>THE VOTES</p> }).html
+      const order = [at(html, Math.min(n, 2)), html.indexOf('THE VOTES'), html.indexOf('What people are talking about')]
+      expect([...order].sort((a, b) => a - b), String(n)).toEqual(order)
+      expect(order).not.toContain(-1)
+    }
+    expect(draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]], afterFirst: <p>WEEKLY AND NEXT</p>, afterSecond: <p>THE VOTES</p> }).html).toContain('THE VOTES')
   })
 
   it('keeps the weekly email and the next meeting on a phone when the list is empty', () => {

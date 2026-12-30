@@ -18,7 +18,7 @@ import { SAVED_PATH } from '../../lib/savedDecisions'
 import type { MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
 import type { ReaderFollows } from './useReaderFollows'
-import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
+import { mapsEntryHref } from '../../utils/dataExplorerPaths'
 import { FollowCard, FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
 
 const nobody: ReaderFollows = { signedIn: false, follows: [], pending: false, failed: false }
@@ -83,7 +83,7 @@ describe('the shortcuts beside the feed (#5566)', () => {
       ['Reels', '/reels'],
       // A button: it opens the calculator over the page.
       ['Where your taxes go', null],
-      ['Maps', DATA_EXPLORER_ENTRY],
+      ['Maps', mapsEntryHref(null)],
       ['Officials and their votes', '/jurisdiction/testville_0100001/government'],
       ['Saved decisions', SAVED_PATH],
     ])
@@ -91,7 +91,7 @@ describe('the shortcuts beside the feed (#5566)', () => {
 
   it('opens the map on the state of the saved town (#5597)', () => {
     saved.location = { state: 'AL', city: 'Testville' }
-    expect(links(draw(<Shortcuts townId="testville_0100001" />))).toContainEqual(['Maps', `${DATA_EXPLORER_ENTRY}?state=AL`])
+    expect(links(draw(<Shortcuts townId="testville_0100001" />))).toContainEqual(['Maps', mapsEntryHref({ state: 'AL' })])
     saved.location = null
   })
 

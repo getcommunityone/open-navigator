@@ -216,7 +216,16 @@ function useTopics(scope: FeedScope): { here: DecisionTopic[]; all: DecisionTopi
 const STRIP_AFTER = 3
 const TALKING_AFTER = 2
 
-function Cards({ posts, afterFirst }: { posts: FeedPost[]; afterFirst: ReactNode }) {
+/** What stands between the decisions, whichever list is on screen. */
+export interface Between {
+  /** On a phone: the cards that stand beside the feed on a computer and matter most, under the first decision and the second. */
+  afterFirst?: ReactNode
+  afterSecond?: ReactNode
+  /** The state the count of speakers is held to (`homeState`); null for the whole country. */
+  state?: string | null
+}
+
+function Cards({ posts, between: { afterFirst, afterSecond, state } }: { posts: FeedPost[]; between: Between }) {
   // The reader's follows are the page's own list (one cached request), so a card's Follow asks the server nothing.
   const { follows } = useReaderFollows()
   const followed = useMemo(() => new Set(follows.filter((f) => f.target_type === 'place').map((f) => f.target_id)), [follows])
@@ -230,7 +239,8 @@ function Cards({ posts, afterFirst }: { posts: FeedPost[]; afterFirst: ReactNode
           </li>
           {i === 0 && afterFirst && <li className="flex flex-col gap-4">{afterFirst}</li>}
           {i === last(afterFirst ? 1 : STRIP_AFTER) && <li className="empty:hidden" data-testid="feed-reels"><ReelsStrip /></li>}
-          {i === last(TALKING_AFTER) && <li><HomeTalking /></li>}
+          {i === last(TALKING_AFTER) && afterSecond && <li className="empty:hidden">{afterSecond}</li>}
+          {i === last(TALKING_AFTER) && <li><HomeTalking inFeed state={state} /></li>}
         </Fragment>
       ))}
     </ul>
@@ -253,13 +263,13 @@ interface Ask {
 }
 
 /** Several requests as one list, newest first (one alone keeps its own order), with "Show more". */
-function List({ asks, what, empty, lead = null, afterFirst }: {
+function List({ asks, what, empty, lead = null, between }: {
   asks: readonly Ask[]
   what: string
   /** What stands here when nothing is on record. */
   empty: ReactNode
   lead?: ReactNode
-  afterFirst: ReactNode
+  between: Between
 }) {
   const [limit, setLimit] = useEntryState<number>(FEED_SHOWN, PAGE)
   const results = useQueries({
@@ -283,9 +293,9 @@ function List({ asks, what, empty, lead = null, afterFirst }: {
       {posts.length > 0 ? (
         <>
           {lead}
-          <Cards posts={posts} afterFirst={afterFirst} />
+          <Cards posts={posts} between={between} />
         </>
-      ) : failed.length === 0 ? empty : afterFirst && <div className="flex flex-col gap-4">{afterFirst}</div>}
+      ) : failed.length === 0 ? empty : between.afterFirst && <div className="flex flex-col gap-4">{between.afterFirst}{between.afterSecond}</div>}
       {coming && <p role="status" className="m-0 mt-4 text-center text-sm text-stone-600">Adding meetings on the topics you follow…</p>}
       {posts.length > 0 && more && (
         <button
@@ -364,7 +374,7 @@ export function feedAsks(scope: FeedScope, view: Exclude<FeedView, 'foryou'>, to
   return { asks: [placeAsk(scope.place, name, sort, pick)], newest: plain && scope.place ? [placeAsk(scope.place, name, 'recent', {})] : null }
 }
 
-function LensFeed({ scope, afterFirst }: { scope: FeedScope; afterFirst: ReactNode }) {
+function LensFeed({ scope, between }: { scope: FeedScope; between: Between }) {
   const place = scope.mode === 'all' ? scope.place : null
   const highlights = useMeetingHighlights({ national: !place, stateCode: place?.stateCode, city: place?.city ?? undefined })
   const lens = highlights.lensById.flags
@@ -382,7 +392,7 @@ function LensFeed({ scope, afterFirst }: { scope: FeedScope; afterFirst: ReactNo
       ) : (
         <>
           <p className="my-2 text-sm text-stone-600" data-testid="window-note">{lensRuleLine('flags', note)}</p>
-          <Cards posts={cards.map(lensPost)} afterFirst={afterFirst} />
+          <Cards posts={cards.map(lensPost)} between={between} />
         </>
       )}
     </>
@@ -394,8 +404,9 @@ const missing = (view: Exclude<FeedView, 'foryou'>, topicLabel: string | null) =
   topicLabel ? `decisions on ${topicLabel.charAt(0).toLowerCase()}${topicLabel.slice(1)}` : view === 'split' ? 'split votes' : view === 'decided' ? 'decisions' : 'recorded meetings'
 
 const NO_TOWN: OwnTab = { label: 'My town', list: false }
+const NOTHING: Between = {}
 
-export default function Feed({ scope, params, sources = [], own = NO_TOWN, notice = null, afterFirst = null }: {
+export default function Feed({ scope, params, sources = [], own = NO_TOWN, notice = null, between = NOTHING }: {
   scope: FeedScope
   params: URLSearchParams
   /** Everything the reader's own tab lists, whichever of their towns is chosen now. */
@@ -403,8 +414,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   own?: OwnTab
   /** Why a reader with a town sees the whole country (`nationalInstead`). */
   notice?: string | null
-  /** On a phone: the cards that stand beside the feed on a computer and matter most, under the first decision. */
-  afterFirst?: ReactNode
+  between?: Between
 }) {
   const at = feedTab(scope)
   const { signedIn } = useReaderFollows()
@@ -419,7 +429,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   const oneTown = scope.mode === 'following' && placeSources(scope.sources).length === 1 ? placeSources(scope.sources)[0]! : null
   const { asks, newest } = feedAsks(scope, view, topic, sources)
   const listKey = `${label}|${topic ?? view}`
-  const under = afterFirst && <div className="mt-4 flex flex-col gap-4">{afterFirst}</div>
+  const under = between.afterFirst && <div className="mt-4 flex flex-col gap-4">{between.afterFirst}{between.afterSecond}</div>
   const nothing = (
     <>
       <Note>
@@ -452,19 +462,19 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
         </span>
       </div>
       {!topic && view === 'flags' ? (
-        <LensFeed scope={scope} afterFirst={afterFirst} />
+        <LensFeed scope={scope} between={between} />
       ) : (
         <List
           key={listKey}
           asks={asks}
           what="the meetings"
-          afterFirst={afterFirst}
+          between={between}
           lead={asks[0]?.key[2] === 'places' ? <Lead>Each place’s newest first, so one busy town doesn’t fill the list.</Lead> : null}
           empty={newest ? (
             <List
               asks={newest}
               what="the meetings"
-              afterFirst={afterFirst}
+              between={between}
               lead={<Lead>We have no decisions on record for {label} yet. These are its newest recorded meetings.</Lead>}
               empty={nothing}
             />

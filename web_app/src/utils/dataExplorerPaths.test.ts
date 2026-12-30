@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mapKindOf } from '../components/explorer/MapKindSwitch'
 import { DATA_EXPLORER_ENTRY, mapsEntryHref, resolveMapLegacyRedirect } from './dataExplorerPaths'
 
 describe('resolveMapLegacyRedirect (#1942)', () => {
@@ -36,14 +37,17 @@ describe('resolveMapLegacyRedirect (#1942)', () => {
   })
 })
 
-describe('where Maps opens (#5597)', () => {
-  it('is the saved place’s state, or the whole country', () => {
-    expect(mapsEntryHref({ state: 'AL' })).toBe(`${DATA_EXPLORER_ENTRY}?state=AL`)
-    expect(mapsEntryHref({ state: ' va ' })).toBe(`${DATA_EXPLORER_ENTRY}?state=VA`)
-    expect(mapsEntryHref(null)).toBe(DATA_EXPLORER_ENTRY)
-    expect(mapsEntryHref({})).toBe(DATA_EXPLORER_ENTRY)
+describe('where Maps opens (#5597, #5633)', () => {
+  const LOCAL = `${DATA_EXPLORER_ENTRY}?meeting=data-centers`
+  it('is local issues, on the saved place’s state or the whole country', () => {
+    expect(mapsEntryHref({ state: 'AL' })).toBe(`${LOCAL}&map_state=AL`)
+    expect(mapsEntryHref({ state: ' va ' })).toBe(`${LOCAL}&map_state=VA`)
+    expect(mapsEntryHref(null)).toBe(LOCAL)
+    expect(mapsEntryHref({})).toBe(LOCAL)
     // Not a state we can draw: the country, never a broken address.
-    expect(mapsEntryHref({ state: 'ZZ' })).toBe(DATA_EXPLORER_ENTRY)
-    expect(mapsEntryHref({ state: 'Alabama' })).toBe(DATA_EXPLORER_ENTRY)
+    expect(mapsEntryHref({ state: 'ZZ' })).toBe(LOCAL)
+    expect(mapsEntryHref({ state: 'Alabama' })).toBe(LOCAL)
+    // The page reads it as the local issues map, not the community data one.
+    expect(mapKindOf(new URLSearchParams(LOCAL.split('?')[1]))).toBe('government')
   })
 })
