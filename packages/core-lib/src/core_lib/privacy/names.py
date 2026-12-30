@@ -495,6 +495,27 @@ _ADDR_NO_STREET_WORD = re.compile(
     r"(?:\s+(?!(?:Approved|Denied|Deferred|Tabled|Granted|Continued|Rejected|Upheld|Ordered|Extended|Postponed|Withdrawn|Passe[ds]"
     r"|Fail(?:s|ed)|Despite|After|Amid|Over|With|Until|Pending|Demolition|Variance|Property|Request|Requires|Due|Following)\b)[A-Z][a-z'’\-]{2,})?)"
 )
+# #5684: the same after a person's name ("Jane Doe of 12 Example Hollow", "from 12 The Example"). The name says whose it is, so
+# no word about a home is needed. "12 Example South", "13550 South 1300 West" and "12 East 104th" are streets too.
+_ADDR_PERSON_NO_STREET_WORD = re.compile(
+    r"((?<=[a-z'’.,]\s)(?:of|from|at)\s+)"
+    r"(\d{1,5}[A-JL-Z]?\s+((?:[Tt]he\s+|(?:St|Mt|Ft)\.\s+)?[A-Z][A-Za-z'’\-]+(?:\s+(?:[A-Z][A-Za-z'’\-]+|\d{1,3}(?:st|nd|rd|th)|(?<=North\s)\d{2,5}"
+    r"|(?<=South\s)\d{2,5}|(?<=East\s)\d{2,5}|(?<=West\s)\d{2,5})\b){0,2}))"
+)
+# What makes "12 Example ..." after a name a company, a group or a clock time instead ("Jane Doe of 12 Example LLC", "from 9 AM").
+_NOT_AN_ADDRESS = re.compile(
+    r"\b(?:llc|inc|corp|co|ltd|lp|llp|group|partners|associates|hospitality|solutions|enterprises|holdings|ventures|capital|"
+    r"coalition|foundation|initiative|committee|project|program|plan|am|pm)\b",
+    re.IGNORECASE,
+)
+# Two capitalised words that open a clause, before "of" or "from" and a home's address.
+_NAME_OF_A_HOME = re.compile(
+    r"(?:^|(?<=[.;:!?\n]\s)|(?<=\n)|(?<=[-*•]\s)|(?<=,\s)|(?<=\band\s)|(?<=\bby\s))"
+    r"([A-Z][a-z'’\-]{2,})\s+([A-Z][A-Za-z'’\-]{2,}),?\s+(?:of|from)\s+"
+)
+# A street's own name, which every other house on it shares: not "SW", "South Main Street" (the rules for a street word, which
+# keep a business's address, decide that one) or "St".
+_STREET_BY_NAME = re.compile(rf"(?!.*\b(?:{STREET_SUFFIX[3:-1]}|alley)\b)(?=.*(?!(?:north|south|east|west)\b)\b[a-z'’\-]{{4,}})", re.IGNORECASE)
 _COUNTED = re.compile(
     r"\b(?:acres?|affordable|apartments?|beds?|bedrooms?|blighted|block|condos?|days?|dogs?|feet|guests?|homes?|hours?|houses?|"
     r"highway|hwy|interstate|route|lots?|minutes?|months?|more|new|additional|nuisances?|vacant|abandoned|dilapidated|dangerous|"
@@ -658,6 +679,22 @@ def _person_with_place_surname(plain: str, run: str, run_start: int, given: froz
             return False
         return first in given
     return False
+
+
+_SHORT_NAME_END = re.compile(r"\b[A-Z][a-z'’\-]+\s+[A-Z]\.,?\s*$")
+
+
+def _known_person_before(plain: str, pos: int, given: frozenset[str]) -> bool:
+    """True when a person's name ends just before ``pos``: a first name we know, or a name already shortened ("Jane D.")."""
+    if _SHORT_NAME_END.search(plain[max(0, pos - 60):pos]):
+        return True
+    hit = _cap_run_before_span(plain, pos)
+    if not hit:
+        return False
+    run, run_start = hit
+    if _is_place_name(run) and not _person_with_place_surname(plain, run, run_start, given):
+        return False
+    return any(w.strip("'’-").lower() in given for w in run.split()[:-1])
 
 
 def _named_place_before(plain: str, pos: int, given: frozenset[str] = frozenset()) -> bool:
@@ -895,7 +932,29 @@ class NameRedactor:
                     continue
                 if not _overlaps(edits, start, m.end(2)):
                     edits.append((start, m.end(2), ADDRESS_MASK))
+        self._person_place_edits(plain, edits)
         return edits
+
+    def _person_place_edits(self, plain: str, edits: list[tuple[int, int, str]]) -> None:
+        """Add the addresses said without a street word right after a person's name (#5684), and then every other number
+        on the same named street, whoever it follows."""
+        streets: set[str] = set()
+        for m in _ADDR_PERSON_NO_STREET_WORD.finditer(plain):
+            after = re.match(r"(?:\s+[A-Za-z\-]+)?", plain[m.end(2):]).group(0)
+            if _NOT_AN_ADDRESS.search(m.group(2) + after) or _COUNTED.search(m.group(2) + after):
+                continue
+            if re.match(r"(?:19|20)\d\d\s", m.group(2)) and is_ordinary(m.group(3).split()[0].lower()):
+                continue  # "Jane D. of 2026 Presentation"
+            if _BUSINESS_WORDS.search(m.group(2) + after) or not _known_person_before(plain, m.start(1), self.given):
+                continue
+            if _STREET_BY_NAME.match(m.group(3)):
+                streets.add(m.group(3))
+            if not _overlaps(edits, m.start(2), m.end(2)):
+                edits.append((m.start(2), m.end(2), ADDRESS_MASK))
+        for street in streets:
+            for m in re.finditer(rf"\b\d{{1,5}}[A-Z]?\s+{re.escape(street)}\b", plain, re.IGNORECASE):
+                if not _overlaps(edits, m.start(), m.end()):
+                    edits.append((m.start(), m.end(), ADDRESS_MASK))
 
     def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
         edits = self._address_edits(plain)
@@ -980,6 +1039,17 @@ class NameRedactor:
                 continue
             a = self._listed_name(toks, a, b)
             if a is None:
+                continue
+            self._shorten(plain, toks, (a, b), officials, edits, taken, school=school, person=True)
+
+        # 4b. "Zorblat Doe of 12 Example Street": the words before "of" and a home are a person's, known first name or not (#5684).
+        for m in _NAME_OF_A_HOME.finditer(plain):
+            if m.end() not in toks.homes:
+                continue
+            a, b = tok_at(m.start(1)), tok_at(m.start(2))
+            if a is None or b is None or any(k in taken for k in range(a, b + 1)) or self._listed_name(toks, a, b) != a:
+                continue
+            if is_ordinary(toks[b].low):  # "Final Approval of", "Zoning Appeal of"
                 continue
             self._shorten(plain, toks, (a, b), officials, edits, taken, school=school, person=True)
 
