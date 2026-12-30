@@ -113,6 +113,18 @@ describe('MeetingByVideo redirect (#3090)', () => {
     expect(html).not.toContain('meeting-page')
   })
 
+  it('shows the recording’s agenda and minutes at the top, above the source (#5714)', () => {
+    const html = render('/meetings/video/abcdefghijk', (qc) => {
+      qc.setQueryData(['meeting-by-video', 'abcdefghijk'], null)
+      qc.setQueryData(['openpublica-by-video', 'abcdefghijk'], null)
+      qc.setQueryData(['official-documents', 'abcdefghijk'], { video_id: 'abcdefghijk', documents: [], same_day: [] })
+    })
+    const at = (part: string) => html.indexOf(part)
+    expect(html).toContain('We don’t have an agenda or minutes for this meeting.')
+    expect(at('data-testid="official-documents"')).toBeGreaterThan(at('data-testid="record-top"'))
+    expect(at('data-testid="official-documents"')).toBeLessThan(at('data-testid="meeting-video"'))
+  })
+
   it('draws no recording page while it is redirecting', () => {
     const html = render('/meetings/video/lyDaKVSvZD8?t=12', (qc) => {
       qc.setQueryData(['meeting-by-video', 'lyDaKVSvZD8'], { video_id: 'lyDaKVSvZD8', event_meeting_id: 3765 })

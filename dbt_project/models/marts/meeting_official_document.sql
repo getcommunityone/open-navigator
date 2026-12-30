@@ -1,0 +1,263 @@
+{#- enable_nestloop is off because Postgres expects one file a day here and then compares every pair in a loop. -#}
+{{
+    config(
+        materialized='table',
+        pre_hook=["set local enable_nestloop = off"],
+        indexes=[
+            {'columns': ['video_id']},
+            {'columns': ['document_url']}
+        ],
+        tags=['marts', 'meeting', 'documents']
+    )
+}}
+
+/*
+    public.meeting_official_document: the government's own agendas and minutes for a recorded meeting (#5714), so a
+    meeting page can show them beside its video. GET /api/meeting-documents?video_id=... reads it.
+
+    GRAIN: one row per (video_id, document_url). PK: meeting_official_document_id, the md5 of the two.
+    video_id is the key of meeting_body_type: a YouTube id, or 'openpublica:<meeting_id>'.
+
+    WHICH FILE IS WHICH MEETING'S (precision first: a file is called this meeting's only when the record says so).
+    A file and a recording must be of the same place and the same date. Then match_basis says why:
+      * same_board            the file's name and the recording's name are the same board (same body type, and for boards that
+                              share a type also a word of the name and the same kind: "Zoning Board of Appeals" is not
+                              "Planning and Zoning"), in the same sitting (a work session's agenda is not the evening
+                              meeting's). A file the source itself ties to the recording (the same Granicus clip, or an
+                              analyzed meeting that links it) goes first. When a board has two files of one type that
+                              day, the one whose name is nearer the recording's is taken; on a tie, neither;
+      * same_place_and_day    everything else of that place and day. is_this_meeting is false: the page lists these apart,
+                              as other files from that day.
+    A file with no board in its name (CivicPlus files read before #5716) is never this meeting's: taken as the day's only
+    meeting, 29 of 32 checked were right (2026-12-30), under the 95 in 100 asked of this table. same_board: 38 of 40.
+
+    ONE COPY: a place that lists a meeting on two platforms (Granicus and Legistar) shows its file once.
+
+    LEFT OUT: files whose name says the meeting was cancelled, and Swagit's agenda links, which no longer open at the
+    source (6 of 7 tried on 2026-12-30 were 404).
+
+    SOURCE: meeting_body_type, int_recorded_meeting, meeting_source_map, event_meeting_document,
+            event_meeting, jurisdictions, meeting_body_type_pattern.
+*/
+
+with recording as materialized (
+    select
+        b.video_id,
+        b.jurisdiction_id,
+        b.state_code,
+        b.state,
+        b.meeting_date,
+        b.body_type,
+        coalesce(s.meeting_key, b.video_id)       as meeting_key,
+        concat_ws(' ', b.body_name, r.title)      as recording_name
+    from {{ ref('meeting_body_type') }} as b
+    left join {{ ref('int_recorded_meeting') }} as r on r.video_id = b.video_id
+    left join {{ ref('meeting_source_map') }} as s on s.source_id = b.video_id
+    where b.jurisdiction_id is not null
+      and b.meeting_date is not null
+),
+
+recording_day as materialized (
+    select distinct jurisdiction_id, meeting_date
+    from recording
+),
+
+document as materialized (
+    select distinct on (d.jurisdiction_id, d.doc_date, d.document_url)
+        d.jurisdiction_id,
+        d.doc_date,
+        d.document_url,
+        d.document_type,
+        nullif(btrim(d.meeting_title), '') as document_title,
+        -- a file on the government's own site often says more in its file name than its link did
+        nullif(btrim(concat_ws(' ', d.meeting_title,
+            case when d.source = 'own_website' then regexp_replace(substring(d.document_url from '[^/]+$'), '%20|[-_+.]', ' ', 'g') end)), '')
+                                           as full_name,
+        d.source,
+        e.video_id                         as linked_video_id
+    from {{ ref('event_meeting_document') }} as d
+    inner join recording_day as y on y.jurisdiction_id = d.jurisdiction_id and y.meeting_date = d.doc_date
+    left join {{ ref('event_meeting') }} as e on e.event_meeting_id = d.event_meeting_id
+    where d.document_type in ('agenda', 'minutes')
+      and d.document_url ~* '^https?://'
+      and d.source <> 'swagit'
+      and coalesce(d.meeting_title, '') !~* '\mcancell?(ed|ation)\M'
+    order by d.jurisdiction_id, d.doc_date, d.document_url, (e.video_id is not null) desc, (d.meeting_title is not null) desc
+),
+
+-- each name is read once, however many files carry it
+document_name as materialized (
+    select
+        n.full_name,
+        (
+            select p.body_type
+            from {{ ref('meeting_body_type_pattern') }} as p
+            where n.full_name ~* p.pattern and p.body_type <> 'none'
+            order by p.priority::int
+            limit 1
+        )                                                        as raw_type,
+        {{ meeting_name_words('n.full_name') }}             as words,
+        {{ meeting_name_kinds('n.full_name') }}             as kinds,
+        {{ meeting_name_sitting('n.full_name') }}           as sitting,
+        {{ meeting_name_all_words('n.full_name') }}              as all_words
+    from (select distinct full_name from document where full_name is not null) as n
+),
+
+recording_name as materialized (
+    select
+        n.recording_name,
+        {{ meeting_name_words('n.recording_name') }}             as words,
+        {{ meeting_name_kinds('n.recording_name') }}             as kinds,
+        {{ meeting_name_sitting('n.recording_name') }}           as sitting,
+        {{ meeting_name_all_words('n.recording_name') }}         as all_words
+    from (
+        select distinct r.recording_name
+        from recording as r
+        inner join (select distinct jurisdiction_id, doc_date from document) as y
+            on y.jurisdiction_id = r.jurisdiction_id and y.doc_date = r.meeting_date
+    ) as n
+),
+
+typed as materialized (
+    select
+        d.*,
+        case
+            when n.raw_type <> 'governing_board' then n.raw_type
+            when n.raw_type is null then null
+            when j.jurisdiction_type ilike '%county%' then 'county_commission'
+            when j.jurisdiction_type ilike '%school%' then 'school_board'
+            else 'council'
+        end                                as body_type,
+        coalesce(n.words, '{}'::text[])    as words,
+        coalesce(n.kinds, '')              as kinds,
+        n.sitting,
+        coalesce(n.all_words, '{}'::text[]) as all_words,
+        coalesce(nullif({{ platform_meeting_body_key('d.document_title') }}, ''), 'url:' || d.document_url) as body_key,
+        {{ meeting_name_words('j.name') }} as place_words
+    from document as d
+    left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = d.jurisdiction_id
+    left join document_name as n on n.full_name = d.full_name
+),
+
+matched as materialized (
+    select
+        r.video_id, r.meeting_key, r.jurisdiction_id, r.state_code, r.state, r.meeting_date,
+        d.document_url, d.document_type, d.document_title, d.source, d.body_type, d.body_key,
+        coalesce(
+            d.linked_video_id = r.video_id
+            -- 'granicus:<host>:clip<n>' is the recording whose own agenda page is https://<host>/AgendaViewer.php?...clip_id=<n>
+            or (
+                r.video_id like 'granicus:%'
+                and split_part(d.document_url, '/', 3) = split_part(r.video_id, ':', 2)
+                and substring(d.document_url from 'clip_id=(\d+)') = substring(r.video_id from 'clip(\d+)$')
+            ),
+            false
+        )                                                           as is_linked,
+        coalesce(d.sitting = rn.sitting, false)                     as is_same_sitting,
+        coalesce(
+            r.body_type = d.body_type
+            and d.kinds = coalesce(rn.kinds, '')
+            and (
+                r.body_type in ('council', 'county_commission', 'school_board', 'board_of_health', 'housing_authority')
+                or exists (
+                    select 1 from unnest(d.words) as w(word)
+                    where w.word = any(rn.words) and not w.word = any(d.place_words)
+                )
+            ),
+            false
+        )                                                           as is_same_board,
+        -- how near the two names are: a shared word counts for the file, a word only the file has counts against it
+        (
+            select count(*) filter (where w.word = any(rn.all_words)) * 2
+                   - count(*) filter (where not w.word = any(rn.all_words))
+            from unnest(d.all_words) as w(word)
+        ) + case when d.sitting = rn.sitting then 3 else 0 end      as name_score
+    from recording as r
+    inner join typed as d on d.jurisdiction_id = r.jurisdiction_id and d.doc_date = r.meeting_date
+    left join recording_name as rn on rn.recording_name = r.recording_name
+),
+
+-- one copy of a file: of the platforms that list the same name that day, the one tied to the recording, else the first here
+ranked as (
+    select
+        m.*,
+        first_value(m.source) over (
+            partition by m.video_id, m.document_type, m.body_key
+            order by
+                m.is_linked desc,
+                array_position(array['legistar', 'civicclerk', 'granicus', 'suiteone'], m.source) nulls last,
+                m.source
+        )                                                                                         as kept_source,
+        -- Granicus lists a finished meeting by its event and by its clip: the clip's page is the one that stays
+        bool_or(m.source = 'granicus' and m.document_url ~ 'clip_id=') over (
+            partition by m.video_id, m.document_type, m.body_key
+        )                                                                                         as has_clip
+    from matched as m
+),
+
+pair as materialized (
+    select *
+    from ranked
+    where source = kept_source
+      and not (source = 'granicus' and has_clip and document_url !~ 'clip_id=')
+),
+
+board_day as (
+    select jurisdiction_id, meeting_date, body_type, count(distinct meeting_key) as n_recordings
+    from pair
+    where is_same_board
+    group by 1, 2, 3
+),
+
+scored as (
+    select
+        p.*,
+        b.n_recordings                                                                            as n_board_recordings,
+        bool_or(p.is_linked) over w                                                               as has_linked,
+        count(*) filter (where p.is_same_board) over w                                            as n_board_files,
+        max(p.name_score) filter (where p.is_same_board) over w                                   as best_score
+    from pair as p
+    left join board_day as b
+        on b.jurisdiction_id = p.jurisdiction_id and b.meeting_date = p.meeting_date and b.body_type = p.body_type
+    window w as (partition by p.video_id, p.document_type)
+),
+
+judged as (
+    select
+        s.*,
+        case
+            when s.is_linked then 'same_board'
+            when s.has_linked then 'same_place_and_day'
+            when s.is_same_board
+                and s.name_score = s.best_score
+                and count(*) filter (where s.is_same_board and s.name_score = s.best_score)
+                    over (partition by s.video_id, s.document_type) = 1
+                and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1)) then 'same_board'
+            else 'same_place_and_day'
+        end as match_basis
+    from scored as s
+)
+
+select
+    md5(j.video_id || '|' || j.document_url)::text  as meeting_official_document_id,
+    j.video_id::text                                as video_id,
+    j.jurisdiction_id::text                         as jurisdiction_id,
+    j.state_code::text                              as state_code,
+    j.state::text                                   as state,
+    j.meeting_date::date                            as meeting_date,
+    (case
+        when j.document_type = 'agenda' and concat_ws(' ', j.document_title, j.document_url) ~* 'packet' then 'packet'
+        else j.document_type
+    end)::text                                      as document_type,
+    j.document_url::text                            as document_url,
+    -- "Event, Board of Commissioners on 2025-12-02 9:00 AM Open Video Only in Windows Media Player" reads "Board of Commissioners"
+    nullif(btrim(regexp_replace(
+        regexp_replace(
+            regexp_replace(j.document_title, '^\s*(name|event|meeting)\s*,\s*', '', 'i'),
+            '\s*open video only in windows media player.*$', '', 'i'),
+        '\s+on \d{4}-\d{2}-\d{2}(\s+\d{1,2}:\d{2}\s*[ap]m)?', '', 'i')), '')::text as document_title,
+    j.body_type::text                               as body_type,
+    j.match_basis::text                             as match_basis,
+    (j.match_basis <> 'same_place_and_day')::boolean as is_this_meeting,
+    j.source::text                                  as source
+from judged as j

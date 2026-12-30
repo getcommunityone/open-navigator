@@ -19,7 +19,7 @@ in Python rather than using jsonb_agg, since the pool has no JSONB codec.
 from datetime import date
 from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
@@ -147,6 +147,9 @@ def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocument
 async def get_jurisdiction_meeting_documents(
     jurisdiction_id: str,
     jurisdiction_type: Optional[str] = None,
+    limit: Optional[int] = Query(
+        None, ge=1, le=500, description="Only the newest meetings, this many. Without it, all of them. The counts stay those of the whole place."
+    ),
 ) -> JurisdictionMeetingDocuments:
     """Scraped agenda/minutes for a jurisdiction's meetings, grouped by meeting.
 
@@ -179,5 +182,5 @@ async def get_jurisdiction_meeting_documents(
             jurisdiction_id=jurisdiction_id,
             meeting_count=len(meetings),
             document_count=len(rows),
-            meetings=meetings,
+            meetings=meetings if limit is None else meetings[:limit],
         )
