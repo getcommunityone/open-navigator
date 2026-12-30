@@ -18,6 +18,7 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { countyStatus } from '../../utils/countyStatus'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { MEASURES, cameUpShare, parseMeasure, pct, readShare, type MeasureId, type Share } from '../../utils/meetingMeasures'
+import { meetingMapTitle } from '../../utils/meetingMapTitle'
 import type { MeetingTopic } from '../../utils/meetingTopics'
 import LoadError from '../loading/LoadError'
 import InlineSkeleton from '../loading/InlineSkeleton'
@@ -30,6 +31,7 @@ import ExplorerMapLayout, { RegionDetails } from './ExplorerMapLayout'
 const fetchTopo = async (url: string) => (await fetch(url)).json()
 const stale = 10 * 60_000
 const noop = () => {}
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const NO_EXTENT = { min: 0, max: 1 }
 const CODE_TO_FIPS = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
 
@@ -135,17 +137,22 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
     .sort((a, b) => b.value - a.value)[0]
 
   const tied = top ? values.filter((v) => v === top.value).length : 0
-  const title = zeroSides
-    ? `${meta.label}: no public speaker took that side in the meetings read`
-    : !top
-      ? `${meta.label}: ${topic.label.toLowerCase()} in ${place}`
-      : tied > 1
-        ? `${meta.label}: ${tied} ${mapState ? 'counties' : 'states'} tie for highest at ${pct(top.value)} of ${meta.of}`
-        : `${meta.label}: highest in ${names[top.id]}, ${pct(top.value)} of ${meta.of}`
   // A question narrows only the public comment figures; "came up" and votes cover the whole topic.
   const asked = measure === 'for' || measure === 'against' || measure === 'both' || measure === 'none' ? data?.question_label : null
+  const title = meetingMapTitle({
+    topic,
+    question: asked,
+    measure,
+    top: top ? { name: names[top.id] ?? 'one place', value: top.value } : null,
+    tied,
+    among: mapState ? 'counties' : 'states',
+    place: mapState ? place : 'the United States',
+    nobody: zeroSides,
+  })
   const shadeMeta = zeroSides ? MEASURES.came_up : meta
-  const help = `Each area is coloured by ${shadeMeta.label.toLowerCase()} as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
+  const help = `Each area is coloured by ${shadeMeta.what}, as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
+  // The share behind the shades, in words, under a title that says only the takeaway (#5631).
+  const caption = `${asked ? `${topic.label}. ` : ''}${capital(shadeMeta.what)}, as a share of ${shadeMeta.of}, by ${mapState ? 'county' : 'state'}, all time.${zeroSides ? ' No place has the side picked, so the shades show this instead.' : ''}`
   const legend = (
     <ChoroplethLegend
       min={range.min}
@@ -197,7 +204,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         <InlineSkeleton width="30ch" />
       </p>
     ) : (
-      <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={`${topic.label}${asked ? `: ${asked}?` : ''} · ${meta.label}${zeroSides ? ', shaded by came up' : ''}, by ${mapState ? 'county' : 'state'}, all time`} legend={legend}>
+      <ChartFrame titleAs="h2" titleClassName="!font-sans !text-[17px]" legendClassName="!mt-2" title={title} caption={caption} legend={legend}>
         <CensusDrilldownStage
           view={mapState ? 'state' : 'nation'}
           statesTopo={statesTopo.data ?? null}
@@ -240,7 +247,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           <RegionDetails
             name={hover?.name ?? null}
             level={level}
-            showing={`${meta.label.toLowerCase()}, as a share of ${meta.of}`}
+            showing={`${meta.what}, as a share of ${meta.of}`}
             help={
               <InfoHelpTrigger
                 topic={meta.label}

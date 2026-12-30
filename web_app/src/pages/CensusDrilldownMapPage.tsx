@@ -45,7 +45,8 @@ import KpiSparkline from '../components/KpiSparkline'
 import SmallScreenTopics from '../components/explorer/SmallScreenTopics'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
-import { CameraMapView } from '../components/explorer/CameraLocations'
+import PlacesMapView from '../components/explorer/PlacesMapView'
+import { OLD_CAMERAS_PARAM, PLACES_PARAM, placesMapOf, type PlacesLayer } from '../components/explorer/placesMaps'
 import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
 import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
 import MapStatusBar from '../components/explorer/MapStatusBar'
@@ -432,7 +433,7 @@ export default function CensusDrilldownMapPage() {
     (slug: string) => {
       // #5286: picking a census measure leaves the meeting map.
       const next = new URLSearchParams(searchParams)
-      if (next.has(MEETING_PARAM) || next.has('cameras')) for (const k of [MEETING_PARAM, 'cameras', 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+      if (next.has(MEETING_PARAM) || placesMapOf(next)) for (const k of [MEETING_PARAM, PLACES_PARAM, OLD_CAMERAS_PARAM, 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
       navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
     },
     [navigate, displayVintage, searchParams],
@@ -443,20 +444,24 @@ export default function CensusDrilldownMapPage() {
       const next = new URLSearchParams(searchParams)
       // The drilled state carries over to the next topic; a question belongs to one topic.
       if (next.get(MEETING_PARAM) !== topic) next.delete('proposition')
-      next.delete('cameras')
+      for (const k of [PLACES_PARAM, OLD_CAMERAS_PARAM]) next.delete(k)
       next.set(MEETING_PARAM, topic)
       if (question) next.set('proposition', question)
       setSearchParams(next)
     },
     [searchParams, setSearchParams],
   )
-  const cameras = searchParams.get('cameras') === '1'
-  const onPickCameras = useCallback(() => {
-    const next = new URLSearchParams(searchParams)
-    for (const k of [MEETING_PARAM, 'proposition', 'show']) next.delete(k)
-    next.set('cameras', '1')
-    setSearchParams(next)
-  }, [searchParams, setSearchParams])
+  // #5631: the places a topic is about, as pins. The open state carries over from the topic's meeting map.
+  const places = placesMapOf(searchParams)
+  const onPickPlaces = useCallback(
+    (layer: PlacesLayer) => {
+      const next = new URLSearchParams(searchParams)
+      for (const k of [MEETING_PARAM, OLD_CAMERAS_PARAM, 'proposition', 'show']) next.delete(k)
+      next.set(PLACES_PARAM, layer)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams],
+  )
   // #5508: one switch names the two kinds of map. It uses the same two moves as the topic list and the measure list.
   const onPickKind = useCallback(
     (kind: MapKind) => {
@@ -471,8 +476,8 @@ export default function CensusDrilldownMapPage() {
       topic={meeting?.slug ?? null}
       question={searchParams.get('proposition')}
       onPick={onPickMeeting}
-      cameras={cameras}
-      onPickCameras={onPickCameras}
+      places={meeting ? null : places?.layer ?? null}
+      onPickPlaces={onPickPlaces}
     />
   )
   const onVintageChange = useCallback(
@@ -1412,7 +1417,7 @@ export default function CensusDrilldownMapPage() {
     </>
   )
 
-  if (meeting || cameras) {
+  if (meeting || places) {
     return (
       <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
         {kindSwitch}
@@ -1422,9 +1427,9 @@ export default function CensusDrilldownMapPage() {
             {meetingGroup()}
           </nav>
           <div className="flex min-w-0 flex-col gap-2">
-            {/* Below xl the list is hidden, so the topics, their questions and the cameras open from here (#5300). */}
+            {/* Below xl the list is hidden, so the topics, their places and their questions open from here (#5300). */}
             <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+            {meeting ? <MeetingTopicView topic={meeting} /> : <PlacesMapView places={places!} />}
           </div>
         </div>
       </div>
@@ -1437,7 +1442,7 @@ export default function CensusDrilldownMapPage() {
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">The figures for this map could not be loaded.</p>
-          <p className="mt-1">Local government maps still work. Try this page again later.</p>
+          <p className="mt-1">The local issues maps still work. Try this page again later.</p>
         </div>
       )}
       {phone ? (

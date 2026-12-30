@@ -15,14 +15,15 @@ import {
 import { fetchQuestionReadings } from '../../api/questionReadings'
 import { measureClass } from '../CensusMetricBrowserPanel'
 import { MEETING_TOPICS, type MeetingTopic } from '../../utils/meetingTopics'
+import { placesMapFor, type PlacesLayer } from './placesMaps'
 
 interface Props {
   topic: string | null
   question: string | null
   onPick: (topic: string, question: string | null) => void
-  /** The camera map is showing; it is listed under the license plate reader topic. */
-  cameras: boolean
-  onPickCameras: () => void
+  /** The map of places on screen (`places=`), listed under its own topic; null on a meeting map. */
+  places: PlacesLayer | null
+  onPickPlaces: (layer: PlacesLayer) => void
 }
 
 const ICONS: Record<string, typeof HomeIcon> = {
@@ -36,11 +37,12 @@ const ICONS: Record<string, typeof HomeIcon> = {
   'entertainment': MusicalNoteIcon,
 }
 
-function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: Props & { t: MeetingTopic }) {
+function TopicCategory({ t, topic, question, onPick, places, onPickPlaces }: Props & { t: MeetingTopic }) {
   const active = t.slug === topic
-  const hasCameras = t.slug === 'license-plate-readers'
+  const pins = placesMapFor(t.slug)
+  const pinsOn = pins != null && pins.layer === places
   const [toggled, setToggled] = useState<boolean | null>(null)
-  const open = toggled ?? (active || (hasCameras && cameras))
+  const open = toggled ?? (active || pinsOn)
   const q = useQuery({
     queryKey: ['meeting-topic-questions', t.slug],
     queryFn: () => fetchQuestionReadings(t.slug, { window: 'all' }),
@@ -66,12 +68,16 @@ function TopicCategory({ t, topic, question, onPick, cameras, onPickCameras }: P
       {open ? (
         <div className="pb-2">
         <ul>
-          {hasCameras ? (
-            <li>
-              <button type="button" aria-current={cameras ? 'true' : undefined} onClick={onPickCameras} className={measureClass(cameras)}>
-                Camera locations
-              </button>
-            </li>
+          {/* Where the places are, which nobody has to say in a meeting (#5631). */}
+          {pins ? (
+            <>
+              <li className="px-3 pb-0.5 pt-2 text-[13px] font-semibold text-slate-600">Places on the map</li>
+              <li>
+                <button type="button" aria-current={pinsOn ? 'true' : undefined} onClick={() => onPickPlaces(pins.layer)} className={measureClass(pinsOn)}>
+                  {pins.label}
+                </button>
+              </li>
+            </>
           ) : null}
           {q.isLoading ? (
             <li className="px-3 py-1.5 text-[13px] text-slate-600">Loading questions…</li>
