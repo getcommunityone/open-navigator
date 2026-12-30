@@ -6,6 +6,7 @@ The address, the point and the match are made-up test stand-ins.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -134,3 +135,9 @@ def test_the_address_reaches_no_log_trace_or_cache(ask, caplog, answer) -> None:
 )
 def test_the_label_reads_as_an_address_not_in_capitals(matched, label) -> None:
     assert geocode.address_label(matched) == label
+
+
+def test_the_api_does_not_trace_the_requests_it_makes() -> None:
+    """The Census URL holds the address, so tracing outgoing requests would write it down."""
+    source = (Path(__file__).resolve().parents[1] / "api" / "telemetry.py").read_text()
+    assert "HTTPXClientInstrumentor" not in source and "instrumentation.httpx" not in source
