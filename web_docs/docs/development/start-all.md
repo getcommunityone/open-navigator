@@ -66,6 +66,7 @@ installed copies differ from the repo (#4897).
 | Timer | When | What it does | Docs |
 |---|---|---|---|
 | `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
+| `news-nightly` | 4:00 a.m. Central | Reads local news from the papers' feeds and the Internet Archive's nightly read, then rebuilds the town pages' news (#5673) | `web_docs/docs/data-sources/local-news-nightly.md` |
 | `topic-nightly` | 5:30 a.m. Central | Tags the night's transcripts with topics and appends the finished week's edition (#4582) | `nightly-rebuild-guard.md`, "Topics are tagged each morning" |
 | `side-vote-score-nightly` | 12:00 a.m. Pacific | Scores newly captioned 2026 meetings so the free Gemini list keeps refilling (#4931) | `batch-jobs-stage-counts.md`, "The timer" |
 | `gemini-free-daily` | 12:30 a.m. Pacific | Gemini audio pass on the free keys' daily quota, then loads the new turns (#3973) | `batch-jobs-stage-counts.md`, "The timer" |
