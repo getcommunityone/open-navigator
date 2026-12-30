@@ -24,9 +24,10 @@
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}
-{#- An id written like an address ("rezoning_12_n_oak_st"), and one that holds the address of the place in the row "n". #}
+{#- An id written like an address ("rezoning_12_n_oak_st"), and one that holds this place's own address. #}
 {%- set like_an_address = "'(^|_)[0-9]{1,6}[a-z]?_([a-z0-9]+_){1,4}" ~ suffix ~ "(_|$)'" %}
-{%- set holds_this_address = "('(^|[^0-9])' || n.house_number || '[a-z]?(_[a-z0-9]+)?_' || n.street_word || '(_|$)')" %}
+{%- set own_address = "'(^|[^0-9])' || house_number || '[a-z]?(_[a-z0-9]+)?_' || street_word || '(_|$)'" %}
+{%- set any_home = "coalesce(s.home_like, 'no home')" %}
 {%- set as_array = "case when jsonb_typeof({0}) = 'array' then {0} else '[]'::jsonb end" %}
 
 with decisions as (
@@ -61,12 +62,6 @@ judged as (
     left join {{ ref('event_place_home') }} as h on h.analysis_id = r.analysis_id and h.place_id = r.place_id
 ),
 
-named as materialized (
-    select distinct event_decision_id, is_home, home_id, house_number, street_word
-    from judged
-    where house_number is not null and street_word is not null
-),
-
 shown as (
     select
         event_decision_id,
@@ -78,7 +73,11 @@ shown as (
         case when bool_and(is_home and block_group_geoid is not null) filter (where is_said)
               and count(distinct block_group_geoid) filter (where is_said) = 1
              then max(block_group_geoid) filter (where is_said) end                       as block_group_geoid,
-        max(area_name) filter (where is_said)                                             as area_name
+        max(area_name) filter (where is_said)                                             as area_name,
+        -- the addresses its places have, to find them in the decision's other ids
+        coalesce(jsonb_agg(jsonb_build_object('id', home_id, 'like', {{ own_address }})) filter (where is_home), '[]') as homes,
+        string_agg({{ own_address }}, '|') filter (where is_home)                                                      as home_like,
+        string_agg({{ own_address }}, '|') filter (where not is_home)                                                  as public_like
     from judged
     group by event_decision_id
 )
@@ -92,25 +91,17 @@ select
     case when jsonb_typeof(d.place_refs) = 'array' then coalesce(s.place_refs, '[]'::jsonb) end as place_refs,
     case
         when d.subject_id !~ '\d' then d.subject_id
-        when exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and n.is_home
-                     and d.subject_id ~ {{ holds_this_address }})
-            then (select min(n.home_id) from named as n where n.event_decision_id = d.event_decision_id and n.is_home
-                  and d.subject_id ~ {{ holds_this_address }})
-        when d.subject_id !~ {{ like_an_address }}
-          or exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and not n.is_home
-                     and d.subject_id ~ {{ holds_this_address }})
-            then d.subject_id
+        when d.subject_id ~ {{ any_home }} then (
+            select min(h ->> 'id') from jsonb_array_elements(s.homes) as h where d.subject_id ~ (h ->> 'like')
+        )
+        when d.subject_id !~ {{ like_an_address }} or d.subject_id ~ coalesce(s.public_like, 'no public place') then d.subject_id
     end::text                                                                             as subject_id,
 {%- for column in ['legislation_refs', 'financial_item_refs'] %}
     case when jsonb_typeof(d.{{ column }}) = 'array' then (
         select coalesce(jsonb_agg(e.ref order by e.ord), '[]'::jsonb)
-        from jsonb_array_elements(d.{{ column }}) with ordinality as e(ref, ord)
-        where e.ref::text !~ '\d'
-           or not exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and n.is_home
-                          and btrim(e.ref::text, '"') ~ {{ holds_this_address }})
-          and (btrim(e.ref::text, '"') !~ {{ like_an_address }}
-               or exists (select 1 from named as n where n.event_decision_id = d.event_decision_id and not n.is_home
-                          and btrim(e.ref::text, '"') ~ {{ holds_this_address }}))
+        from (select x.ref, x.ord, btrim(x.ref::text, '"') as id
+              from jsonb_array_elements(d.{{ column }}) with ordinality as x(ref, ord)) as e
+        where e.id !~ {{ any_home }} and (e.id !~ {{ like_an_address }} or e.id ~ coalesce(s.public_like, 'no public place'))
     ) end                                                                                 as {{ column }},
 {%- endfor %}
     s.primary_latitude::double precision                                                  as primary_latitude,

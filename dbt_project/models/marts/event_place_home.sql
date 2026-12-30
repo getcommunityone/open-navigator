@@ -4,7 +4,7 @@
     config(
         materialized='table',
         tags=['marts', 'event-extraction', 'geocode'],
-        indexes=[{'columns': ['analysis_id', 'place_id']}],
+        indexes=[{'columns': ['place_id', 'analysis_id']}],
         pre_hook=[
             "create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)",
             "create table if not exists bronze.place_home_id (place_scope text not null, place_id text not null, home_id text not null unique, made_at timestamptz not null default now(), primary key (place_scope, place_id))",
