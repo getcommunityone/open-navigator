@@ -28,10 +28,17 @@ BIN = next(
     ),
     None,
 )
-MACROS = ("home_area_name", "served_home_area", "publish_public_serving")
+MACROS = (
+    "home_area_name",
+    "served_home_area",
+    "publish_public_serving",
+    "reading_place",
+    "state_code_to_name",
+)
 STUBS = """
 {% macro grant_public_reader_relation(name) %}{% endmacro %}
 {% macro meeting_document_served_content_sql() %}content{% endmacro %}
+{% macro is_publishable_governance_analysis(reading) %}true{% endmacro %}
 """
 
 
@@ -83,7 +90,9 @@ class DbtSql:
     def exists(self, relation: str) -> bool:
         return self.query(f"select to_regclass('{relation}')").rows[0][0] is not None
 
-    def render(self, source: str, config: dict[str, Any] | None = None) -> str:
+    def render(
+        self, source: str, config: dict[str, Any] | None = None, this: str = ""
+    ) -> str:
         macros = STUBS + "".join(
             (DBT / "macros" / f"{m}.sql").read_text() for m in MACROS
         )
@@ -96,7 +105,7 @@ class DbtSql:
             jinja2.Environment(extensions=["jinja2.ext.do"])
             .from_string(macros + source)
             .render(
-                ref=self.ref, source=lambda schema, name: f"{schema}.{name}", execute=True, run_query=self.query,
+                ref=self.ref, source=lambda schema, name: f"{schema}.{name}", this=this, is_incremental=lambda: False, execute=True, run_query=self.query,
                 adapter=adapter, target=SimpleNamespace(database="x"), log=lambda *_, **__: "",
                 var=lambda name, default=None: self.variables.get(name, default),
                 config=lambda **k: (config.update(k) if config is not None else None) or "", **{"return": lambda x: x},

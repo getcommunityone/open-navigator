@@ -3,7 +3,8 @@
     materialized='incremental',
     unique_key='source_event_id_place_id',
     schema='bronze',
-    tags=['bronze', 'incremental', 'ai-extraction']
+    tags=['bronze', 'incremental', 'ai-extraction'],
+    post_hook="{{ fill_blank_bronze_places() }}"
   )
 }}
 
@@ -17,7 +18,9 @@ Places are geocodable locations mentioned in a meeting. They carry a raw mention
 a normalized address / geocode query, lat/long (often pending), and reference
 arrays linking them back to decisions and agenda items.
 
-Incremental: Only processes new events since last run.
+The readings don't all use the same names for a place's words and kind: macros/reading_place.sql reads each of them (#5675).
+
+Incremental: Only processes new events since last run. The post_hook fills the places stored blank before a name was known.
 */
 
 WITH source_events AS (
@@ -52,10 +55,10 @@ places_extracted AS (
         source_event_id,
         source_ai_model,
         place_data->>'place_id' as place_id,
-        place_data->>'raw_text' as raw_text,
+        {{ reading_place_words('place_data') }} as raw_text,
         place_data->>'normalized_address' as normalized_address,
-        place_data->>'place_type' as place_type,
-        place_data->>'street_address' as street_address,
+        {{ reading_place_type('place_data') }} as place_type,
+        {{ reading_place_street('place_data') }} as street_address,
         place_data->>'city' as city,
         place_data->>'state' as state_code,
         place_data->>'geocode_query' as geocode_query,
