@@ -123,7 +123,7 @@ def test_new_items_are_asked_for_by_the_day_they_were_added():
     assert "publicdate" not in catalog.build_query("community_media", date(2025, 1, 1))
 
 
-def test_the_units_start_the_module_before_the_nightly_builds():
+def test_the_units_start_the_module_between_the_backup_and_the_builds():
     systemd = Path(nightly.__file__).parents[2] / "systemd"
     service = (systemd / "archive-meetings-nightly.service").read_text()
     assert (
@@ -131,7 +131,7 @@ def test_the_units_start_the_module_before_the_nightly_builds():
         and "KillSignal=SIGINT" in service
     )
     assert (
-        "OnCalendar=*-*-* 00:30:00 America/Chicago"
+        "OnCalendar=*-*-* 02:00:00 America/Chicago"
         in (systemd / "archive-meetings-nightly.timer").read_text()
     )
 
