@@ -126,5 +126,5 @@ def test_search_looks_up_the_main_copy_of_an_archive_recording() -> None:
 
 def test_the_unsafe_words_are_the_sites_own() -> None:
     macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/unsafe_listing_pattern.sql").read_text(encoding="utf-8")
-    body = re.search(r"unsafe_listing_pattern\(\) -%\}\n(.*)\n\{%- endmacro", macro, re.S)
+    body = re.search(r"unsafe_listing_pattern\(\) -%\}\n(.*)\n\{%- endmacro", macro, re.DOTALL)
     assert body and body[1] == content_safety.UNSAFE_PG_PATTERN

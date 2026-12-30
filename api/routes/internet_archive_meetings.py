@@ -16,16 +16,15 @@ from datetime import date
 from typing import Annotated, Any
 
 import asyncpg
+from core_lib.privacy import default_redactor, is_school_board
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel
 
 from api.privacy_redaction import ensure_officials, officials_for
 from api.routes.search_postgres import get_db_pool
-from core_lib.privacy import default_redactor, is_school_board
 
 router = APIRouter(tags=["internet-archive-meetings"])
-
 
 # The recording's words are in event_documents, under its own id or as the YouTube video it is a copy of (#5700).
 _NO_WORDS_HELD = (
