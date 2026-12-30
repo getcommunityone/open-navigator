@@ -6,8 +6,8 @@ the file bytes client-side. Government document hosts (Legistar, Granicus, Suite
 rarely send CORS headers, so a direct browser fetch fails. This endpoint proxies the
 bytes through the API so, to the browser, the document is same-origin.
 
-SSRF guard: only URLs that already exist in public.event_meeting_document.document_url
-are proxied — the client cannot make the server fetch an arbitrary URL.
+SSRF guard: only URLs that already exist in public.event_meeting_document.document_url or
+public.meeting_official_document.document_url are proxied — the client cannot make the server fetch an arbitrary URL.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import re
 import socket
 from urllib.parse import urljoin, urlparse
 
+import asyncpg
 import httpx
 from core_lib.http import USER_AGENT
 from fastapi import APIRouter, HTTPException, Query
@@ -59,6 +60,15 @@ _S3_UNDERSCORE_BUCKET = re.compile(r"([a-z0-9.-]*_[a-z0-9._-]*)\.s3\.amazonaws\.
 _URL_KNOWN_SQL = """
     SELECT document_url
     FROM event_meeting_document
+    WHERE document_url = $1
+    LIMIT 1
+"""
+
+# Files found through a recording's own description (#5714) are in this table only. Asked second, so the files we already
+# serve keep opening on a database that doesn't have the table yet.
+_URL_KNOWN_FOR_MEETING_SQL = """
+    SELECT document_url
+    FROM meeting_official_document
     WHERE document_url = $1
     LIMIT 1
 """
@@ -190,6 +200,11 @@ async def proxy_document(
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         known = await conn.fetchval(_URL_KNOWN_SQL, url)
+        if not known:
+            try:
+                known = await conn.fetchval(_URL_KNOWN_FOR_MEETING_SQL, url)
+            except asyncpg.exceptions.UndefinedTableError:
+                known = None
     if not known:
         # Not a document we serve — refuse rather than fetch an arbitrary URL.
         raise HTTPException(status_code=404, detail="Unknown document")

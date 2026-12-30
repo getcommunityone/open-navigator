@@ -695,6 +695,11 @@ outputPorts:
   contractId: open-navigator-public-place_platform_meeting
   type: table
   description: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting).'
+- name: meeting_official_document
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_official_document
+  type: table
+  description: One row per recording and official file (agenda, agenda packet or minutes) of the same place and date.
 - name: mdm_organization_data_center
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_data_center

@@ -77,6 +77,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_not_a_meeting_recording",
     "stg_jev__meeting_body",  # a view meeting_body_type reads; it was missing here once, and that stops everything after it
     "meeting_body_type",
+    "meeting_official_document",  # the agenda and minutes each meeting page shows (#5714)
     "int_recording_last_caption",  # the decision clips follow the same lists: a clip that has to leave leaves the same night
     "decision_clip",
     "decision_clip_topic",

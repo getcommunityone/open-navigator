@@ -2,6 +2,7 @@ import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useLocation, useParams, useSearchParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
+import type { OfficialDocument, OfficialDocumentsResponse } from '../api/meetingDocuments'
 import { expandStateName } from '../utils/formatters'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { BillsMentioned } from '../components/bills/MeetingBillLinks'
@@ -19,7 +20,8 @@ import RecordTrail from '../components/record/RecordTrail'
 import { mainTopic, meetingName } from '../components/record/recordText'
 import { meetingEntryId } from '../lib/savedDecisions'
 import { townPath } from '../utils/townPaths'
-import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
+import { DocumentViewerProvider } from '../components/DocumentViewerContext'
+import OfficialDocuments, { OfficialDocumentsView } from '../components/record/OfficialDocuments'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
 import DiscussionBreakdown from '../components/meeting/DiscussionBreakdown'
@@ -33,8 +35,6 @@ import MeetingSummarySection, {
 import {
   ArrowLeftIcon,
   BanknotesIcon,
-  DocumentTextIcon,
-  DocumentIcon,
 } from '@heroicons/react/24/outline'
 
 interface MeetingDecision {
@@ -100,44 +100,22 @@ function money(value?: number | null): string {
   return `${sign}$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
 }
 
-function pickDoc(docs: MeetingDocument[], type: string): MeetingDocument | undefined {
-  return docs.find((d) => d.document_type === type)
-}
-
-function DocLinkChip({ label, url }: { label: string; type: string; url: string }) {
-  const viewer = useDocumentViewer()
-  if (viewer) {
-    return (
-      <button
-        type="button"
-        onClick={() => viewer.openDocument({ url, label })}
-        className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
-      >
-        <DocumentTextIcon className="h-4 w-4" />
-        {label}
-      </button>
-    )
-  }
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex min-h-[44px] items-center gap-1.5 font-medium text-[#1d6b5f] hover:text-[#155448] sm:min-h-0"
-    >
-      <DocumentTextIcon className="h-4 w-4" />
-      {label}
-    </a>
-  )
-}
-
-function MutedDocChip({ label, title }: { label: string; title?: string }) {
-  return (
-    <span className="flex cursor-default items-center gap-1.5 text-[#576664]" title={title}>
-      <DocumentIcon className="h-4 w-4 opacity-60" />
-      {label}
-    </span>
-  )
+/** The agenda and minutes filed with a meeting that has no recording, in the shape the section reads. */
+function filedDocuments(data: MeetingDetailData): OfficialDocumentsResponse {
+  const documents = (data.documents ?? []).flatMap((doc): OfficialDocument[] => {
+    const kind = doc.document_type
+    if (!doc.document_url || (kind !== 'agenda' && kind !== 'minutes' && kind !== 'packet')) return []
+    return [{
+      document_type: kind,
+      document_url: doc.document_url,
+      document_title: null,
+      meeting_date: doc.doc_date ?? data.meeting_date ?? null,
+      match_basis: 'filed_with_meeting',
+      source_label: null,
+      opens_here: true,
+    }]
+  })
+  return { video_id: '', documents, same_day: [] }
 }
 
 function MeetingDetailBody() {
@@ -196,9 +174,6 @@ function MeetingDetailBody() {
   // The AI headline (#1846) fills the Summary section under the video only when there is no summary (#3090).
   const headline = pickHeadline(data.decisions.length > 0, data)
   const reportAbout = { recordId: String(data.event_meeting_id), stateCode: data.state_code, place: data.jurisdiction_name }
-  const docs = data.documents ?? []
-  const agenda = pickDoc(docs, 'agenda')
-  const minutes = pickDoc(docs, 'minutes')
   const highlightFinancial = highlightItem
     ? data.financial_items.find((fi) => fi.financial_item_id === highlightItem)
     : undefined
@@ -233,24 +208,12 @@ function MeetingDetailBody() {
           save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
           path={pagePath}
         >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            {data.has_agenda && agenda ? (
-              <DocLinkChip label="Agenda" type="agenda" url={agenda.document_url} />
-            ) : (
-              <MutedDocChip
-                label="No agenda"
-                title="We don’t have an agenda for this meeting yet."
-              />
-            )}
-            {data.has_minutes && minutes ? (
-              <DocLinkChip label="Minutes" type="minutes" url={minutes.document_url} />
-            ) : (
-              <MutedDocChip
-                label="Minutes not yet published"
-                title="We don’t have the minutes for this meeting yet."
-              />
-            )}
-          </div>
+          {data.video_id ? (
+            <OfficialDocuments videoId={data.video_id} townName={townName} townId={data.jurisdiction_id} />
+          ) : (
+            // No recording: the only files we can tie to the meeting are the ones filed with it.
+            <OfficialDocumentsView data={filedDocuments(data)} failed={false} onRetry={() => {}} townName={townName} townId={data.jurisdiction_id} />
+          )}
           <RecordSource of={title} />
         </RecordTop>
 
