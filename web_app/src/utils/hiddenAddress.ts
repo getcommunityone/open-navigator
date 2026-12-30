@@ -12,7 +12,7 @@
  * "Paving in north Springfield" matches too. When in doubt a text counts as one about a home: at worst a quote is held back.
  */
 const PART = '(?:central|north(?:east|west)?|south(?:east|west)?|east|west) [A-Z]'
-const WHOLE_TOWN = "the [A-Z][\\w.'’-]*(?:[ -](?:[A-Z][\\w.'’-]*|of|the|and|de|la|du))* area\\b"
+const WHOLE_TOWN = "the [A-Z][\\w.'’-]*(?:[ -](?:[A-Z][\\w.'’-]*|of|the|and|de|la|du))* area\\b|the [A-Z][\\w.'’ -]{0,40} area near [A-Z]"
 export const HIDDEN_ADDRESS = new RegExp(
   `\\(address removed\\)|\\b[Aa]ddress(?:es)? \\(?not shown\\)|\\bin (?:the Census block bounded by |Census tract \\d|${PART}|${WHOLE_TOWN})`,
 )
