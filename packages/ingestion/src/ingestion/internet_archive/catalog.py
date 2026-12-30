@@ -20,7 +20,18 @@ The scrape API lists ``format`` names and ``item_size`` but not per-file names o
 second), so they are filled later only for the items chosen for transcription, best first. ``formats`` records whether
 an item holds an MP3 or captions (SubRip / WebVTT) so that step can choose what to fetch.
 
+``description`` is the uploader's text, stored as the source gave it (#5717). It often links the meeting's agenda or
+minutes (``ingestion.internet_archive.meeting_links`` picks those out). A later read with no description never replaces
+a held one. ``--fill-descriptions`` gives the items we already hold their descriptions without re-reading the whole
+collection: it searches for items whose description mentions an agenda or minutes and updates only those rows. It adds
+no rows.
+
+The scrape API can answer one query with an earlier query's result (seen on 30 December 2026 for small pages with the
+same ``fields`` and ``count``), so ``--fill-descriptions`` checks that each page holds what it asked for and stops
+before writing anything from a page that doesn't.
+
 Run: ``python -m ingestion.internet_archive.catalog --collection community_media --since 2025-01-01 --limit 0 --apply``
+Fill: add ``--fill-descriptions`` to the same command.
 """
 
 from __future__ import annotations
@@ -42,7 +53,13 @@ from core_lib.http import USER_AGENT
 from loguru import logger
 
 SCRAPE_URL = "https://archive.org/services/search/v1/scrape"
-FIELDS = "identifier,title,date,creator,subject,collection,item_size,files_count,format"
+FIELDS = "identifier,title,date,creator,subject,collection,item_size,files_count,format,description"
+# What --fill-descriptions asks for, and the words it searches the description for.
+DESCRIPTION_FIELDS = "identifier,description"
+DESCRIPTION_WORDS = ("agenda", "minutes")
+DESCRIPTION_CLAUSE = f"description:({' OR '.join(DESCRIPTION_WORDS)})"
+# A page of search results must mention a searched word at least this often, else it answers some other query.
+MIN_MENTION_SHARE = 0.9
 MAX_COUNT = 10_000
 MIN_COUNT = 100  # the scrape API refuses a smaller page
 TABLE = "bronze.bronze_internet_archive_item"
@@ -83,6 +100,14 @@ class ArchiveUnavailable(RuntimeError):
         self.cursor = cursor
 
 
+class ArchiveWrongAnswer(RuntimeError):
+    """A page doesn't hold what the query asked for, so nothing from it is written."""
+
+    def __init__(self, message: str, cursor: str | None = None) -> None:
+        super().__init__(message)
+        self.cursor = cursor
+
+
 @dataclass(frozen=True)
 class ItemRow:
     identifier: str
@@ -98,6 +123,7 @@ class ItemRow:
     item_bytes: int | None
     files_count: int | None
     fetched_at: datetime
+    description: str | None = None
 
 
 @dataclass(frozen=True)
@@ -127,7 +153,10 @@ COLUMNS = (
     "item_bytes",
     "files_count",
     "fetched_at",
+    "description",
 )
+# A read that finds no value here keeps the one we hold.
+KEEP_WHEN_NULL = frozenset({"description"})
 
 DDL = f"""
 CREATE SCHEMA IF NOT EXISTS bronze;
@@ -146,14 +175,31 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     files_count integer,
     fetched_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS description text;
 CREATE INDEX IF NOT EXISTS bronze_internet_archive_item_youtube_video_id_idx
     ON {TABLE} (youtube_video_id) WHERE youtube_video_id IS NOT NULL;
 """
 
+
+
+def _on_conflict_value(column: str) -> str:
+    if column in KEEP_WHEN_NULL:
+        return f"COALESCE(EXCLUDED.{column}, {TABLE.split('.')[1]}.{column})"
+    return f"EXCLUDED.{column}"
+
+
 UPSERT_SQL = (
     f"INSERT INTO {TABLE} ({', '.join(COLUMNS)}) VALUES %s "
     "ON CONFLICT (identifier) DO UPDATE SET "
-    + ", ".join(f"{c} = EXCLUDED.{c}" for c in COLUMNS if c != "identifier")
+    + ", ".join(f"{c} = {_on_conflict_value(c)}" for c in COLUMNS if c != "identifier")
+)
+
+# Only rows we already hold, and only their description.
+FILL_DESCRIPTIONS_SQL = (
+    f"UPDATE {TABLE} AS held SET description = found.description "
+    "FROM (VALUES %s) AS found (identifier, description) "
+    "WHERE held.identifier = found.identifier AND held.description IS DISTINCT FROM found.description "
+    "RETURNING held.identifier"
 )
 
 
@@ -242,6 +288,17 @@ def _to_date(v: Any) -> date | None:
         return None
 
 
+def _description(v: Any) -> str | None:
+    """The description as uploaded (several values are joined by line breaks); None when there is none."""
+    text = "\n".join(_as_list(v)).replace("\x00", "").strip()
+    return text or None
+
+
+def mentions_agenda_or_minutes(text: str | None) -> bool:
+    lowered = (text or "").lower()
+    return any(word in lowered for word in DESCRIPTION_WORDS)
+
+
 def parse_item(
     raw: dict[str, Any], fetched_at: datetime | None = None
 ) -> ItemRow | None:
@@ -269,6 +326,7 @@ def parse_item(
         item_bytes=_to_int(raw.get("item_size")),
         files_count=_to_int(raw.get("files_count")),
         fetched_at=fetched_at or datetime.now(UTC),
+        description=_description(raw.get("description")),
     )
 
 
@@ -332,6 +390,7 @@ def iter_pages(
     cursor: str | None = None,
     sleep: Callable[[float], None] | None = None,
     retry_delays: Sequence[float] = RETRY_DELAYS,
+    fields: str = FIELDS,
 ) -> Iterator[Page]:
     """Yield the pages of ``query`` from ``cursor`` on. One request at a time, paused between requests."""
     sleep = sleep or time.sleep
@@ -340,7 +399,7 @@ def iter_pages(
         if not first:
             sleep(min_interval)
         first = False
-        params: dict[str, Any] = {"q": query, "fields": FIELDS, "count": count}
+        params: dict[str, Any] = {"q": query, "fields": fields, "count": count}
         if cursor:
             params["cursor"] = cursor
         data = fetch_page(client, params, cursor, retry_delays, sleep)
@@ -357,13 +416,21 @@ def iter_pages(
 
 
 def default_resume_file(
-    collection: str, since: date | None, mediatype: str | None
+    collection: str,
+    since: date | None,
+    mediatype: str | None,
+    fill_descriptions: bool = False,
 ) -> Path:
     from core_lib.paths import repo_root
 
     tag = "_".join(
         x
-        for x in (collection, mediatype or "any", since.isoformat() if since else "all")
+        for x in (
+            collection,
+            mediatype or "any",
+            since.isoformat() if since else "all",
+            "descriptions" if fill_descriptions else "",
+        )
         if x
     )
     return (
@@ -426,6 +493,37 @@ def upsert(conn: Any, rows: list[ItemRow]) -> int:
     return len(rows)
 
 
+def fill_descriptions(conn: Any, rows: list[ItemRow]) -> int:
+    """Give held rows their descriptions; returns how many rows changed. Never adds a row, never writes a null."""
+    values = [(r.identifier, r.description) for r in rows if r.description]
+    if not values:
+        return 0
+    from psycopg2.extras import execute_values
+
+    with conn.cursor() as cur:
+        changed = execute_values(
+            cur, FILL_DESCRIPTIONS_SQL, values, page_size=2000, fetch=True
+        )
+    conn.commit()
+    return len(changed)
+
+
+def check_answers_description_search(
+    rows: list[ItemRow], cursor: str | None = None
+) -> None:
+    """Raise when a page of the description search doesn't mention what we searched for."""
+    if not rows:
+        return
+    hits = sum(mentions_agenda_or_minutes(r.description) for r in rows)
+    if hits < MIN_MENTION_SHARE * len(rows):
+        raise ArchiveWrongAnswer(
+            f"only {hits:,} of {len(rows):,} descriptions on this page mention "
+            f"{' or '.join(DESCRIPTION_WORDS)}: archive.org answered a different query; "
+            "try again later or with another --count",
+            cursor,
+        )
+
+
 # --- CLI -----------------------------------------------------------------------------------------------------------
 
 
@@ -434,11 +532,14 @@ def run(
 ) -> int:
     since = date.fromisoformat(args.since) if args.since else None
     mediatype = args.mediatype or None
+    fill = args.fill_descriptions
     query = build_query(args.collection, since, mediatype)
+    if fill:
+        query = f"{query} AND {DESCRIPTION_CLAUSE}"
     resume_path = (
         Path(args.resume_file)
         if args.resume_file
-        else default_resume_file(args.collection, since, mediatype)
+        else default_resume_file(args.collection, since, mediatype, fill)
     )
     cursor = args.cursor
     written = 0
@@ -480,6 +581,7 @@ def run(
             headers={"User-Agent": USER_AGENT}, timeout=120.0, follow_redirects=True
         )
     seen = 0
+    with_description = 0
     started = time.monotonic()
     last_cursor = cursor
     try:
@@ -490,15 +592,19 @@ def run(
             args.min_interval,
             cursor,
             retry_delays=args.retry_delays,
+            fields=DESCRIPTION_FIELDS if fill else FIELDS,
         ):
             last_cursor = page.cursor
             rows = [r for r in (parse_item(i) for i in page.items) if r]
+            if fill:
+                check_answers_description_search(rows, page.cursor)
             truncated = bool(args.limit) and seen + len(rows) > args.limit
             if truncated:
                 rows = rows[: args.limit - seen]
             seen += len(rows)
+            with_description += sum(r.description is not None for r in rows)
             if conn is not None and rows:
-                written += upsert(conn, rows)
+                written += (fill_descriptions if fill else upsert)(conn, rows)
             # A cut page resumes from its own start (upserts are idempotent); a whole page from the next one.
             resume_cursor = page.cursor if truncated else page.next_cursor
             if args.apply:
@@ -514,20 +620,30 @@ def run(
             )
             if args.limit and seen >= args.limit:
                 break
-    except (ArchiveBlocked, ArchiveUnavailable) as exc:
+    except (ArchiveBlocked, ArchiveUnavailable, ArchiveWrongAnswer) as exc:
         logger.error(
             "{}; resume with --cursor {} (also saved in {})",
             exc,
             exc.cursor or last_cursor,
             resume_path,
         )
+        if isinstance(exc, ArchiveWrongAnswer):
+            return 5
         return 3 if isinstance(exc, ArchiveBlocked) else 4
     finally:
         if own_client:
             client.close()
         if own_conn and conn is not None:
             conn.close()
-    if args.apply:
+    if args.apply and fill:
+        logger.success(
+            "Filled the description of {:,} held row(s) of {} in {:.0f}s ({:,} item(s) found)",
+            written,
+            TABLE,
+            time.monotonic() - started,
+            seen,
+        )
+    elif args.apply:
         logger.success(
             "Upserted {:,} item(s) into {} in {:.0f}s",
             written,
@@ -536,7 +652,10 @@ def run(
         )
     else:
         logger.success(
-            "Dry run: read {:,} item(s); nothing written (use --apply)", seen
+            "Dry run: read {:,} item(s), {:,} with a description, in {:.0f}s; nothing written (use --apply)",
+            seen,
+            with_description,
+            time.monotonic() - started,
         )
     return 0
 
@@ -581,6 +700,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--fresh",
         action="store_true",
         help="Ignore the resume file and start from the top.",
+    )
+    p.add_argument(
+        "--fill-descriptions",
+        action="store_true",
+        help="Only search items whose description mentions an agenda or minutes, and fill the description "
+        "of those we already hold. Adds no rows.",
     )
     p.add_argument(
         "--apply", action="store_true", help=f"Upsert into {TABLE} (default: dry run)."

@@ -144,6 +144,7 @@ def test_ddl_matches_contract():
         "fetched_at timestamptz",
     ):
         assert col in ddl, col
+    assert f"ALTER TABLE {c.TABLE} ADD COLUMN IF NOT EXISTS description text;" in ddl
     assert c.TABLE == "bronze.bronze_internet_archive_item"
 
 
@@ -153,8 +154,12 @@ def test_upsert_sql_shape():
     assert "ON CONFLICT (identifier) DO UPDATE SET" in sql
     assert "identifier = EXCLUDED.identifier" not in sql
     assert all(
-        f"{col} = EXCLUDED.{col}" in sql for col in c.COLUMNS if col != "identifier"
+        f"{col} = EXCLUDED.{col}" in sql
+        for col in c.COLUMNS
+        if col not in {"identifier", "description"}
     )
+    # a later read with no description keeps the one we hold (#5717)
+    assert "description = COALESCE(EXCLUDED.description, bronze_internet_archive_item.description)" in sql
 
 
 class _FakeCursor:
@@ -530,3 +535,95 @@ def test_main_rejects_bad_flags(monkeypatch):
     assert c.main(["--count", "50"]) == 2
     assert c.main(["--limit", "-1"]) == 2
     assert c.main(["--apply"]) == 2
+
+
+# --- descriptions (#5717) ---------------------------------------------------------------------------------------------
+
+
+def test_the_catalog_asks_for_and_keeps_the_description():
+    assert "description" in c.FIELDS.split(",")
+    assert c.parse_item({"identifier": "a", "description": " Agenda: x "}).description == "Agenda: x"
+    assert c.parse_item({"identifier": "a", "description": ["One", "Two\x00"]}).description == "One\nTwo"
+    for raw in ({}, {"description": ""}, {"description": []}, {"description": "  "}):
+        assert c.parse_item({"identifier": "a", **raw}).description is None
+
+
+def _search_handler(pages):
+    """Serve pages of (identifier, description) pairs; record what was asked."""
+    asked = []
+
+    def handler(req):
+        asked.append(dict(req.url.params))
+        cur = req.url.params.get("cursor")
+        i = 0 if cur is None else int(cur[1:])
+        body = {"items": [{"identifier": x, "description": d} for x, d in pages[i]]}
+        if i + 1 < len(pages):
+            body["cursor"] = f"p{i + 1}"
+        return httpx.Response(200, json=body)
+
+    return handler, asked
+
+
+@pytest.fixture
+def fake_fill(monkeypatch):
+    filled = []
+    monkeypatch.setattr(
+        c,
+        "fill_descriptions",
+        lambda conn, rows: filled.extend(r.identifier for r in rows) or len(rows),
+    )
+    return filled
+
+
+def test_fill_searches_descriptions_and_never_adds_rows(tmp_path, no_sleep, fake_upsert, fake_fill):
+    handler, asked = _search_handler([[("a", "Agenda: x")], [("b", "Minutes: y")]])
+    args = _args(tmp_path, "--limit", "0", "--since", "2025-01-01", "--fill-descriptions", "--apply")
+    conn = _FakeConn()
+    assert c.run(args, client=_client(handler), conn=conn) == 0
+    assert fake_fill == ["a", "b"] and fake_upsert == []
+    assert asked[0]["q"] == (
+        "collection:community_media AND mediatype:movies AND date:[2025-01-01 TO 9999-12-31]"
+        " AND description:(agenda OR minutes)"
+    )
+    assert asked[0]["fields"] == "identifier,description"
+    assert any("ADD COLUMN IF NOT EXISTS description" in sql for _, sql in conn.log)
+
+
+def test_fill_dry_run_writes_nothing(tmp_path, no_sleep, fake_upsert, fake_fill):
+    handler, _ = _search_handler([[("a", "Agenda: x")]])
+    args = _args(tmp_path, "--limit", "0", "--fill-descriptions")
+    assert c.run(args, client=_client(handler)) == 0
+    assert fake_fill == [] and fake_upsert == [] and not (tmp_path / "resume.json").exists()
+
+
+def test_fill_stops_when_the_answer_is_for_another_query(tmp_path, no_sleep, fake_fill):
+    handler, _ = _search_handler([[("a", "Agenda: x")], [("b", "A parade"), ("c", None)]])
+    args = _args(tmp_path, "--limit", "0", "--fill-descriptions", "--apply")
+    assert c.run(args, client=_client(handler), conn=_FakeConn()) == 5
+    assert fake_fill == ["a"]  # nothing from the wrong page
+    assert json.loads((tmp_path / "resume.json").read_text())["cursor"] == "p1"
+
+
+def test_fill_keeps_its_own_resume_file():
+    plain = c.default_resume_file("community_media", date(2025, 1, 1), "movies")
+    fill = c.default_resume_file("community_media", date(2025, 1, 1), "movies", True)
+    assert fill != plain and fill.name.endswith("_descriptions.json")
+
+
+def test_fill_updates_held_rows_only_and_skips_empty_descriptions(monkeypatch):
+    calls = []
+
+    def fake_execute_values(cur, sql, values, page_size, fetch):
+        calls.append((sql, values, fetch))
+        return [("a",)]
+
+    import psycopg2.extras
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", fake_execute_values)
+    conn = _FakeConn()
+    rows = [c.parse_item({"identifier": "a", "description": "Agenda"}), c.parse_item({"identifier": "b"})]
+    assert c.fill_descriptions(conn, rows) == 1
+    sql, values, fetch = calls[0]
+    assert sql.startswith(f"UPDATE {c.TABLE} ") and "INSERT" not in sql and fetch is True
+    assert values == [("a", "Agenda")] and conn.commits == 1
+    assert c.fill_descriptions(conn, [rows[1]]) == 0 and len(calls) == 1

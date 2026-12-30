@@ -94,6 +94,7 @@ From archive.org's scrape API (identified as `open-navigator`, one request at a 
 | ...of those, no YouTube id (archive.org only, each with an MP3) | about 227,000 |
 
 The full pull took 60 pages of 10,000 items at about 14 seconds a page.
+The local table holds fewer than that: see [the 30 December counts](#agendas-and-minutes-measured-30-december-2026).
 
 Earlier the same day, a sample of the newest "city council" items held 261 YouTube ids: 65 (25%) were in
 `public.meeting_video_jurisdiction` and 23 (9%) had a transcript with us. The sample is the newest uploads, so part of
@@ -112,6 +113,139 @@ Discover looks for a YouTube channel for each place that has none. Matching the 
 channels that carry YouTube ids to Discover's queue by `creator` (unique match only) found **127 of the 85,798 places**
 in the queue (119 cities, 8 townships; no counties, school districts or special districts). So archive.org does not
 shorten Discover's website reads by much. Its value is the meetings themselves and their audio.
+
+## Agendas and minutes, measured 30 December 2026 {#agendas-and-minutes-measured-30-december-2026}
+
+Issue: [#5717](https://github.com/getcommunityone/open-navigator/issues/5717). Agendas and minutes can be found through
+archive.org in three places: the descriptions of Community Media videos, the Wayback Machine's copies of government
+websites, and documents uploaded to archive.org. Nothing was written to the database for these counts.
+
+### Descriptions
+
+The catalog now asks for each item's `description` and stores it in
+`bronze.bronze_internet_archive_item.description`. A later read with no description keeps the held one. To give the
+items we already hold their descriptions, without reading the whole collection again:
+
+```bash
+python -m ingestion.internet_archive.catalog --fill-descriptions --since 2025-01-01 --limit 0 --apply
+```
+
+Without `--apply` it writes nothing. It searches for `description:(agenda OR minutes)`, updates only rows we hold and
+adds none. The command has not been run with `--apply` yet.
+
+| Measure | Count |
+|---|---|
+| Items dated 2025 or later whose description mentions an agenda or minutes | 82,881 |
+| ...already in our table | 71,795 |
+| ...with `http` in the description | 31,634 |
+| ...with at least one link that opens one meeting | 10,400 |
+| ...with at least one link we can call an agenda, minutes or packet | 10,152 |
+| ...of those, agenda / packet / minutes | 9,347 / 827 / 42 |
+| Different addresses | 11,301 |
+| Addresses that appear on more than one item | 904 |
+
+**The pace,** timed with nothing written: the fill command read all 82,881 items in 9 pages of 10,000, in 1,407 seconds
+(23 minutes), with one request timing out and succeeding on the retry. A first read of the same search took 852 seconds
+(14 minutes).
+
+The link counts are read without knowing which government posted each video, so a CivicPlus link on a `.org` or `.com`
+site isn't counted: 754 links in 743 items. Passing the government's website counts one only when the website we hold
+is on the link's own domain.
+
+**Few are matched to a place so far.** Of the 10,152 items with such a link, **198** are in
+`public.meeting_internet_archive`, the government meetings we have matched to a place. They cover 27 places and 162
+place and date pairs. We already hold a document for 34 of those pairs, so 128 could gain one. The matches were built
+from the incomplete catalog below. Nine more matched items have only a CivicPlus `.org` link (Coralville and Laramie,
+where the website we hold is `.gov`).
+
+**The search API can answer the wrong question.** On 30 December, the scrape API
+(`/services/search/v1/scrape`) gave small pages (100 and 137 items) the answer to an earlier query that had the same
+`fields` and `count`, even for a search word that matches nothing. Pages of 1,009 items and more answered their own
+query in every try. So `--fill-descriptions` stops (exit 5) on a page where fewer than 9 in 10 descriptions mention
+agenda or minutes. The ordinary catalog read has no such check.
+
+**The catalog is not complete.** The table holds 470,003 items. The log of the 20 December run ends at 470,000 items on
+a dropped connection, and archive.org now lists 611,547 for the same query (10,000 read and 601,547 left). A full read
+adds the missing items and gives every item its description:
+
+```bash
+python -m ingestion.internet_archive.catalog --since 2025-01-01 --limit 0 --fresh --apply
+```
+
+One page of that read took 91 seconds (10,000 items, 7,879 with a description), so 62 pages would take about 95
+minutes. That is one page, not the whole run. `--fresh` matters: without it the read carries on from a saved position
+130,000 items in, and the items before it get no description.
+
+### Which links count
+
+`ingestion.internet_archive.meeting_links` reads a description and returns only links that open one meeting's agenda,
+minutes or packet:
+
+- on the meeting platforms CivicClerk, Legistar, Granicus, IQM2, BoardDocs, PrimeGov, CivicWeb, eScribe, NovusAGENDA,
+  Municode Meetings, Swagit, BoardBook and eBoard, on a government host (`.gov`, `.mil`, a state's `.us`) or on the
+  government's own website. A CivicPlus `AgendaCenter/ViewFile` address on any other host is left out, because anyone
+  can write one;
+- never on a shortener, a file-sharing site or a social network;
+- never a front page, a list, a calendar or a video player, and never a link the words call the next or an earlier
+  meeting's;
+- never a file whose name says it is a form, a schedule, the latest one or a year's worth, and never a file whose only
+  number is a year.
+
+The type comes from the address, else from the words beside the link: before it, or a label after it on the same line.
+A folder such as `/agendas/` types a file only when the file is named by nothing but its date or number. When nothing
+says, the type is empty: 252 of the links are like that. An address that appears for meetings on different dates is a standing link, and whoever matches
+links to meetings has to drop it.
+
+`legistar1.com`, which Legistar also uses for files, is not on the list of platforms yet.
+
+### Wayback Machine
+
+`python -m ingestion.internet_archive.government_documents` asks, for each government website, which addresses
+captured from 2025 on say agenda or minutes. It runs in GitHub Actions (`ia-government-documents.yml`) because this
+machine can't reach web.archive.org. One request at a time, at least 2.5 seconds apart. A 403, a second 429 or three
+refused connections in a row stop the run and keep what it read.
+
+A website recorded as a folder (`in.gov/towns/argos/`) is asked about that folder only, never the whole domain. That
+can miss files elsewhere on a government's own domain; put the bare host in the list when the domain is theirs. A
+shared domain with no folder (`in.gov`, `mass.gov`, `townweb.com`) is left out and logged, as is a site that takes in
+another place's.
+
+1,366 places have a 2026 recording, no agenda or minutes with us and a website on record. A sample of 40 of them, each
+with a website no other place shares, is in
+`packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv`. **The sample has not been run
+yet**, so we don't know how many have documents or how long a full run would take. A capture from 2025 on can be an
+older document, so the summary counts addresses that name 2025 or later separately.
+
+### Documents uploaded to archive.org
+
+723 documents (`mediatype:texts`) have agenda or minutes in the title and a date of 2025 or later. We sorted them by
+hand-written rules on the creator and title. The creator is typed by whoever uploaded the item, so it names a
+government but does not show that the government uploaded it.
+
+| Kind | Documents |
+|---|---|
+| One meeting of a town, city, county or school district | 451 |
+| Many years of one government's minutes in one file | 3 |
+| A government's, but the title doesn't say which state | 1 |
+| US public bodies we don't list (transit, utility, library, state, university) | 82 |
+| About a government, but not an agenda or minutes | 1 |
+| Not a US government meeting document | 185 |
+
+The 451 cover 14 places and 331 place and date pairs:
+
+| Place | Documents | Dates | Dates we hold a document for |
+|---|---|---|---|
+| Arlington, Massachusetts | 313 | 203 | 0 |
+| Freestone County, Texas | 70 | 69 | 0 |
+| San Angelo, Texas | 23 | 15 | 13 |
+| Southaven, Mississippi | 16 | 16 | 0 |
+| Arnold, Missouri | 14 | 14 | 0 |
+| Nine others (1 to 4 documents each) | 15 | 14 | 1 |
+
+So 317 of the 331 pairs have no agenda or minutes with us. For 7 of them, all in Arlington, we hold a transcript of a
+meeting on that date. The match is by place and date only, not by board. The three files of many years (Appomattox,
+Virginia; Benton High School District 103, Illinois; Nottoway County, Virginia) are for places where we hold no
+documents. Nothing was loaded.
 
 ## Before any MP3 download or transcription
 
