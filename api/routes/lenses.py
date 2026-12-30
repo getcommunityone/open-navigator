@@ -33,7 +33,7 @@ from pydantic import BaseModel
 from api.meeting_type import meeting_type_label
 from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
+from api.privacy_redaction import DECISION_CARD_FIELDS, WithDecisionSentence, redact_response
 
 
 # #4442: threshold flags are served only when backed by a government's own sourced limit in
@@ -54,10 +54,6 @@ class LensStat(BaseModel):
     value: str
     label: str
     tone: Optional[str] = None  # plain | green | amber | red | blue | purple
-
-
-#: The text of a card that is cleaned of private names and addresses before it is served.
-CARD_TEXT_FIELDS = SNIPPET_FIELDS | {"event_description", "outcome"}
 
 
 class LensCard(WithDecisionSentence):
@@ -1023,4 +1019,4 @@ async def get_lenses(
             activity=activity,
             window=window,
             location_label=location_label,
-        ), CARD_TEXT_FIELDS)
+        ), DECISION_CARD_FIELDS)

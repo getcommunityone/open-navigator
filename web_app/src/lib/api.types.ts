@@ -9137,6 +9137,11 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /**
+             * Unsettled Mayors
+             * @description Names our records give as the current mayor when they give more than one and no date says who holds the office now (#5595). They are left out of ``members`` and ``member_count``.
+             */
+            unsettled_mayors?: string[];
         };
         /** BodyMeeting */
         BodyMeeting: {
@@ -26868,6 +26873,11 @@ export interface components {
             name_source?: string | null;
             /** Recent Speakers */
             recent_speakers: components["schemas"]["RecentSpeaker"][];
+            /**
+             * Unsettled Mayors
+             * @description Names our records give as the current mayor when they give more than one and no date says who holds the office now (#5595). They are left out of ``members`` and ``member_count``.
+             */
+            unsettled_mayors?: string[];
         };
         /** Body */
         api__routes__governing_body__Body: {
@@ -34023,7 +34033,7 @@ export interface operations {
                 county?: string | null;
                 /** @description Force a specific level: city|county|state|school_district. Omit for the city→county→state cascade. */
                 level?: string | null;
-                /** @description One government, by its exact id; city, county and level are then ignored, and a government with no row of its own is a 404, never another place's figures (#5595). */
+                /** @description One government, by its exact id; state, city, county and level are then ignored, and a government with no row of its own is a 404, never another place's figures (#5595). */
                 jurisdiction_id?: string | null;
                 /** @description Fiscal year to serve (4 digits, e.g. 2024). Omit for the latest year on file. Each cascade step looks only at this year; with no row for it anywhere the response is a 404, never another year. */
                 year?: string | null;

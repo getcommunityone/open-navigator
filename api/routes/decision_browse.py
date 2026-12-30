@@ -51,7 +51,7 @@ from api.routes.lenses import (
 )
 from api.routes.search import resolve_topic_tsquery, require_cause_tsquery
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import DECISION_CARD_FIELDS, SNIPPET_FIELDS, redact_response
 
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 
@@ -235,8 +235,6 @@ def _build_filters(
     return from_sql, where_sql, params, snippet_sql
 
 
-# The result is the record's own sentence at times, so it is cleaned of names and addresses like the headline (#5595).
-_CARD_TEXT_FIELDS = SNIPPET_FIELDS | {"outcome"}
 _THEMES_SQL = "SELECT DISTINCT primary_theme FROM item_interestingness WHERE primary_theme IS NOT NULL"
 
 
@@ -416,4 +414,4 @@ async def list_decisions(
             pagination=DecisionListPagination(
                 total=total, limit=limit, offset=offset
             ),
-        ), _CARD_TEXT_FIELDS)
+        ), DECISION_CARD_FIELDS)

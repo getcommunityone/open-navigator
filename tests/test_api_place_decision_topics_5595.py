@@ -200,12 +200,12 @@ def test_a_topic_says_what_each_decision_was_about(get, monkeypatch):
 
 
 def test_a_lens_card_cleans_its_result_like_its_headline():
-    from api.privacy_redaction import redact_response
+    from api.privacy_redaction import DECISION_CARD_FIELDS, redact_response
     from api.routes import lenses
 
     card = lenses.LensCard(headline="Test item", stats=[], jurisdiction="Testville", outcome="Demolition of 123 Example Street ordered")
     answer = lenses.LensesResponse(lenses=[lenses.Lens(id="a", label="A", placeholder=False, cards=[card])], activity=[], window="all")
-    served = asyncio.run(redact_response(answer, lenses.CARD_TEXT_FIELDS)).lenses[0].cards[0].outcome
+    served = asyncio.run(redact_response(answer, DECISION_CARD_FIELDS)).lenses[0].cards[0].outcome
     assert "123 Example" not in served and "ordered" in served
 
 
