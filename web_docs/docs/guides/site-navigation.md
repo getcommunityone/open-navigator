@@ -354,12 +354,12 @@ beside the account button at the top, opens the list ([#5500](https://github.com
 **Maps**, at the top of every page and in the bar at the bottom of a phone, opens the map itself
 ([#5505](https://github.com/getcommunityone/open-navigator/issues/5505)).
 
-- A switch over the map names its two kinds: **Local government** (what came up in public meetings, and the camera
-  locations) and **Community data** (Census measures such as income and rent). The button for the kind on screen is
+- A switch over the map names its two kinds: **Local issues** (what came up in public meetings, and where the
+  places are: data centers, cameras, shelters) and **Community data** (Census measures such as income and rent). The button for the kind on screen is
   filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
-- On a computer, the list beside the map holds what the chosen kind can show: the meeting topics and camera locations
-  under **Local government**, the Census measures under **Community data**. **Hide** puts the list away. On a phone or
-  tablet, the topics open from "Meeting topics and camera locations", and the measures from the **Metric** picker.
+- On a computer, the list beside the map holds what the chosen kind can show: each topic's places and questions
+  under **Local issues**, the Census measures under **Community data**. **Hide** puts the list away. On a phone or
+  tablet, the topics open from "Choose a topic", and the measures from the **Metric** picker.
 - **State**, **County** and **Year** are pickers in plain sight, on a phone too
   ([#5538](https://github.com/getcommunityone/open-navigator/issues/5538)). **More map options** has the rest: the
   figure, its change from last year or how it compares with the U.S.; a filled map or bubbles; and how the colors are

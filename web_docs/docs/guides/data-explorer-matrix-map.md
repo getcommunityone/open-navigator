@@ -473,11 +473,34 @@ where the topic came up. The address keeps the choice (`?meeting=<topic>&proposi
 
 A figure that is not on record shows a dash, and a place with too little on record is left pale.
 
-## Camera locations
+The title says the takeaway in plain words, the topic first: "Data centers come up most in District of Columbia meetings:
+8.4%". What the percentage is a share of is in the line under it. With too little on record to compare, the title says so and
+names no place (`meetingMapTitle`, #5631).
 
-**Camera locations**, in the **Flock and license plate readers** category (`?cameras=1`), colours each state, or each
-county of a state, by the number of license plate reader cameras mapped there by DeFlock volunteers on OpenStreetMap
-(ODbL). These are counts of mapped cameras, not meetings, and the real number is likely higher.
+## Places on the map
+
+Each topic lists two groups. **Places on the map** comes first: where the things themselves are, which nobody has to have said
+in a meeting. **Said in meetings** follows, with the topic's questions (#5631).
+
+| Topic | Places | Address |
+| --- | --- | --- |
+| Data centers | Data center sites: operating, being built or planned | `?places=sites` |
+| Flock and license plate readers | Cameras mapped by volunteers | `?places=cameras` (the old `?cameras=1` still opens it) |
+| Access to health care | Health centers and hospitals | `?places=health` |
+| Homelessness and shelters | Shelters. Domestic violence shelters are left out | `?places=shelters` |
+| Jobs and workforce | American Job Centers | `?places=jobs` |
+| Traffic safety | Crashes where someone died | `?places=crashes` |
+| Entertainment | Parks, music venues, arenas and stadiums | `?places=venues` |
+
+We hold no list of places for short-term rentals, so that topic has questions only.
+
+- **Always pins, never shades.** The country has one numbered circle for each state. An open state (`&map_state=VA`) has its
+  places as pins, with a number where several are close together. Pressing a number or a pin opens the streets there.
+- **One count.** The title, the circles, the list of states and the pins read the same answer. Places in a territory, or
+  listed without a state, are in the total, and a line under the map says how many aren't drawn.
+- **No "most".** The title gives the total and never says which state leads: a list of mapped places also ranks how well each
+  state has been mapped. The list beside the map gives every state's number.
+- Each map names its source and licence.
 
 ## Top places in the sidebar
 
@@ -488,6 +511,6 @@ the rankings score, which pulls a place with few speakers toward the national ra
 
 Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
 topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
-health care". Below 1280px the same cards open from "Meeting topics and camera locations", which shows once
-"Local government" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
+health care". Below 1280px the same cards open from "Choose a topic", which shows once
+"Local issues" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
 `topic_meeting_year`, the same count the maps use (#5299).

@@ -195,6 +195,10 @@ lone link, "Census measures". All three prototypes put a two-way switch at the t
 - **Below 1280 px** the "Census measures" link is gone, and the list of topics shows under "Local government" only,
   where its topics belong. Every topic, every question and the camera locations still open from it. On a computer the
   list beside the map is unchanged and still holds both kinds.
+- **"Local issues" since 29 December 2026 (#5631).** The owner: "data centers are affected by local government but they are in
+  no way local government". The first button now says "Local issues", the closed list on a phone says "Choose a topic", and
+  `places=<kind>` (a map of real places, `cameras=1` included) counts as local issues too. What this section calls "Local
+  government" is that button.
 - **What it costs.** The buttons are 44 px tall below 1280 px (phones and tablets) and 36 px from 1280 px, where
   the list sits beside the map. On a 390 px phone the map starts 360 px down on a Census map (354 before) and 353 px
   down on a topic map (331 before).
