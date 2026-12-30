@@ -32,7 +32,23 @@ vi.mock('../lib/analytics', () => ({ track: vi.fn() }))
 vi.mock('../components/FollowTargetButton', () => ({ SIGN_IN_PROVIDERS: [], SignInToFollow: () => null }))
 vi.mock('../components/feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login: () => {} }) }))
-vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+const saved = vi.hoisted(() => ({ location: null as unknown }))
+vi.mock('../contexts/LocationContext', () => ({ useLocation: () => saved }))
+// The search panel is drawn as itself and what the page gave it is kept, as the stage is.
+const panel = vi.hoisted(() => ({ everywhere: false, onPlay: null as ((choice: null) => void) | null }))
+vi.mock('../components/reels/ReelSearch', async (load) => {
+  const real = await load<typeof import('../components/reels/ReelSearch')>()
+  const Real = real.default
+  return {
+    ...real,
+    default: (props: Parameters<typeof Real>[0]) => {
+      Object.assign(panel, { everywhere: props.everywhere, onPlay: props.onPlay })
+      return <Real {...props} />
+    },
+  }
+})
+const went = vi.hoisted(() => vi.fn())
+vi.mock('react-router-dom', async (load) => ({ ...(await load<typeof import('react-router-dom')>()), useNavigate: () => went }))
 vi.mock('../hooks/useOfferedProviders', () => ({ useOfferedProviders: () => [] }))
 vi.mock('../components/SiteHeader', () => ({ default: () => null }))
 vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
@@ -77,6 +93,7 @@ const settle = () => new Promise((done) => setTimeout(done, 20))
 beforeEach(() => {
   Object.assign(reader, { signedIn: true, follows: [] })
   Object.assign(stage, { tree: null })
+  saved.location = null
   vi.mocked(fetchReels).mockReset()
   clearNotice()
   vi.mocked(api.post).mockReset().mockImplementation(async (_, body) => ({ data: { ...(body as object), following: true, follower_count: 1, created: true, weekly_email: true } }) as never)
@@ -129,6 +146,29 @@ describe('Follow on a clip', () => {
     stage.onAction!('follow')
     await settle()
     expect(api.post).not.toHaveBeenCalled()
+  })
+})
+
+describe('everyone’s clips from the search, for a reader with a town (#5637)', () => {
+  it('opens their list at its own address, in the search’s step of the history', async () => {
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+    vi.mocked(fetchReels).mockResolvedValue({ items: [clip('d1')], total: 1, limit: 12, offset: 0 })
+    const qc = new QueryClient()
+    // The page gives the keyboard back to itself after a choice; there is no page here to focus.
+    vi.stubGlobal('document', { getElementById: () => null })
+    renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', state: { search: true } }]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(panel.everywhere).toBe(true)
+    panel.onPlay!(null)
+    expect(went).toHaveBeenCalledWith('/reels?tab=national', { replace: true, state: null })
+    const source = readFileSync(new URL('../components/reels/ReelSearch.tsx', import.meta.url), 'utf8')
+    expect(source).toContain('<Everywhere onPress={() => onPlay(null)} />')
+    vi.unstubAllGlobals()
   })
 })
 

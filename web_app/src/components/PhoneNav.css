@@ -81,7 +81,7 @@ body:has(.story-bottombar) .phone-nav {
   }
 }
 /* One row with the site's name (#5532): the tab's line sits on the header's edge. */
-@media (min-width: 1360px) {
+@media (min-width: 1080px) {
   .phone-nav,
   body:has(.story-bottombar) .phone-nav {
     height: 64px;
@@ -93,7 +93,7 @@ body:has(.story-bottombar) .phone-nav {
   body:has([data-reels]) {
     background: #0c0a09;
   }
-  /* The clip has the whole screen (#5520): no search box or town button above it. Home, one tap away in the bar, has both. */
+  /* The clip has the whole screen (#5520): no search box above it. Home, one tap away in the bar, has it. */
   body:has([data-reels]) .site-header .sh-top {
     padding: 0;
   }

@@ -16,7 +16,7 @@ export interface PlacePopupPin {
 export const PLACE_POPUP_OPTIONS = {
   ...MAP_POPUP_OPTIONS,
   minWidth: 180,
-  maxWidth: 260,
+  maxWidth: Math.min(260, MAP_POPUP_OPTIONS.maxWidth),
 }
 
 /** State pins open the places list filtered to that state; every other place opens its

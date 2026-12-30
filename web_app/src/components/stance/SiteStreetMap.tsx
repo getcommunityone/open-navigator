@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { useQueryClient } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -9,6 +9,8 @@ import { helpSitePopupHtml, isHelpSite } from '../../lib/helpSitePopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon, guardWhileOffMap, toBounds } from './clusterMap'
 import { boxOf, sitePopupHtml } from './clusterMapMath'
+import SpotMarks, { StreetTiles } from './SpotLayer'
+import type { StreetFocus } from './pointLayers'
 import { CLUSTER_FILL, drawableSites, type MapSite } from './siteMarkers'
 import { fetchDataCenterSiteStructure, type DataCenterSiteStructure } from '../../api/dataCenters'
 import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HEAD_Y, PIN_H, PIN_W, sitePinHtml, labelsShown, labelsToKeep, labelPriority, outlineStyle, outlinesShown, outlinesToFetch, type LabelBox } from './siteStreet'
@@ -200,6 +202,7 @@ export default function SiteStreetMap({
   onOpenSite,
   fitSites,
   centreSiteId = null,
+  focus = null,
   onOutlineCount,
   onPickSite,
   height = 'min(70vh, 560px)',
@@ -212,6 +215,8 @@ export default function SiteStreetMap({
   fitSites?: readonly MapSite[]
   /** #2563: open centred on this site at street zoom, without opening its popup (its name and outline show). */
   centreSiteId?: string | null
+  /** #5639: open on this spot (an address the reader pinned) instead of on the sites. */
+  focus?: StreetFocus | null
   onOutlineCount?: (n: number) => void
   /** #2813: a pin or building click hands the site to the page (its site card) instead of opening a popup. */
   onPickSite?: (site: MapSite) => void
@@ -243,14 +248,12 @@ export default function SiteStreetMap({
       style={{ height, width: '100%' }}
     >
       <MapContainer bounds={US_BOUNDS} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <StreetTiles />
+        <SpotMarks />
         {/* Fit first, so a linked site's zoom isn't undone by the fit. */}
         {/* #2563: a clicked cluster opens framed on its sites (up to street zoom); a single site opens on its building. Either
             way the reader can zoom back out to the state (slack). */}
-        <FitAndFloor bounds={centre ? toBounds([centre.latitude, centre.longitude, centre.latitude, centre.longitude]) : bounds} maxZoom={centre ? FOCUS_ZOOM : fitSites?.length ? 16 : 12} slack={fitSites?.length || centre ? 8 : 1} />
+        <FitAndFloor bounds={centre ? toBounds([centre.latitude, centre.longitude, centre.latitude, centre.longitude]) : bounds} maxZoom={centre ? FOCUS_ZOOM : fitSites?.length ? 16 : 12} slack={fitSites?.length || centre || focus ? 8 : 1} focus={focus} />
         <ZoomWatch onZoom={setZoom} />
         <Sites sites={drawn} focusSiteId={focusSiteId ?? (centre && isHelpSite(centre) ? centre.id : null)} onOpenSite={onOpenSite} onPickSite={onPickSite} />
         <Outlines sites={drawn} onCount={onOutlineCount} onPickSite={onPickSite} />

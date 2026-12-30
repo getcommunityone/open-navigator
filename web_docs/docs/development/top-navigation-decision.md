@@ -13,6 +13,28 @@ The whole proposed site is on the [site map](./site-map.md).
 ([#5566](https://github.com/getcommunityone/open-navigator/issues/5566)). Where a section below says something else about
 Home's parts or their order, that page stands.
 
+## Only the four tabs and the account in the header: 29 December 2026 (#5628)
+
+The owner compared the header with the mockups and asked for what they show and no more
+([#5628](https://github.com/getcommunityone/open-navigator/issues/5628)). Where this section and one below it differ, this one stands.
+
+- **The header** has the name, **Home**, **Reels**, **My Town** and **Maps**, the search box, and the account button. A signed-in
+  reader also has the alert bell. The town button, **Saved** and **Donate** are gone from it.
+- **The account menu**, signed in or out, has **Change town** with the town's name (or **Choose your town**), **Saved decisions** with
+  how many are kept, and **Mission**. The town can also be changed in the follow card on Home.
+- **Donate** is at the bottom of the About page, which **Our mission** opens, and in the footer.
+- **One town at a time** is My Town, so the tab never says My Towns. The feed and Reels still play every place a reader follows.
+- **My Town opens** the town a reader has selected, else their account's, else the only town they follow (`readerPlace` in
+  `web_app/src/utils/myTowns.ts`). A whole state saved as a place hides none of them. A reader who follows two or more towns and has
+  selected none picks one on `/your-town`. Home, Reels and the account menu use the same answer.
+- **One width**: the header, Home, a town's page and the footer are 1240 px with 24 px at the sides, so they start at one edge. The
+  header is one row from 1080 px, now that the town button is gone (it was 1360 px).
+- **The footer** is a row of the main sections with the social links at its right, a quieter row of the rest, then the small print.
+- **Home's side column has one follow card**: the town, the topics followed, then topics to follow. **Explore** is under it.
+- **A town's front page** has the news at the top of its side column and a **News** tab, when we hold a story. **Laws and bills** is
+  under the latest decisions: the town's three newest laws and the state's three newest bills.
+- **A date tile** is light, with the month on a teal strip. A canceled meeting's is grey.
+
 ## The header's right side follows the three mockups: 29 December 2026 (#5564)
 
 The owner said on 29 December 2026 that the site lacked most of what the newest mockups have. The header was compared with
@@ -195,6 +217,10 @@ lone link, "Census measures". All three prototypes put a two-way switch at the t
 - **Below 1280 px** the "Census measures" link is gone, and the list of topics shows under "Local government" only,
   where its topics belong. Every topic, every question and the camera locations still open from it. On a computer the
   list beside the map is unchanged and still holds both kinds.
+- **"Local issues" since 29 December 2026 (#5631).** The owner: "data centers are affected by local government but they are in
+  no way local government". The first button now says "Local issues", the closed list on a phone says "Choose a topic", and
+  `places=<kind>` (a map of real places, `cameras=1` included) counts as local issues too. What this section calls "Local
+  government" is that button.
 - **What it costs.** The buttons are 44 px tall below 1280 px (phones and tablets) and 36 px from 1280 px, where
   the list sits beside the map. On a 390 px phone the map starts 360 px down on a Census map (354 before) and 353 px
   down on a topic map (331 before).

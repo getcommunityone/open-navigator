@@ -1,9 +1,13 @@
 // What a reel is, kept pure so it is tested: a clip of a decision as `GET /api/reels` serves it, and what a swipe means.
 // Nothing is estimated: a value the record lacks stays null.
 import type { ReelClip } from '../api/reels'
+import { plainTownName } from './myTowns'
+import { STATE_FIPS_TO_CODE } from './stateFips'
 
 export const MIN_CLIP_SECONDS = 15
 export const MAX_CLIP_SECONDS = 60
+/** A computer: the whole meeting is beside the clip, and the Topic map has its timeline in view. */
+export const REELS_WIDE = '(min-width: 1024px)'
 
 export interface Reel {
   /** The decision's id. */
@@ -16,6 +20,10 @@ export interface Reel {
   outcome: string | null
   voteYes: number | null
   voteNo: number | null
+  /** The decision's theme as the record has it, which `?theme=` filters by. */
+  theme: string | null
+  /** The AI's sentence on what was decided, as the decision's own page shows it. */
+  summary: string | null
   jurisdictionId: string | null
   stateCode: string | null
   townName: string | null
@@ -45,6 +53,8 @@ export function reelFromClip(clip: ReelClip): Reel | null {
     outcome: clip.outcome ?? null,
     voteYes: clip.vote_yes ?? null,
     voteNo: clip.vote_no ?? null,
+    theme: clip.theme ?? null,
+    summary: clip.summary ?? null,
     jurisdictionId: clip.jurisdiction_id ?? null,
     stateCode: clip.state_code ?? null,
     townName,
@@ -149,14 +159,17 @@ export function reelsTabLabel(places: number, topics: number): 'My town' | 'My t
   return places === 0 && topics > 0 ? 'My topics' : 'My town'
 }
 
-/** What fills that tab: the reader's own towns first (the active one, then the account's), then every place and topic they follow, each once. */
-export function myReelSources<T extends { target_type: string; target_id: string }>(
+/**
+ * What fills that tab: the reader's own towns first (the active one, then the account's), then every place and topic they
+ * follow, each once. A followed state is left out: clips are filed under towns, so asking for it by id finds none (#5637).
+ */
+export function myReelSources<T extends { target_type: string; target_id: string; place_type?: string | null }>(
   ownTownIds: readonly string[],
   follows: readonly T[],
 ): { target_type: 'place' | 'topic'; target_id: string }[] {
   const all = [
     ...ownTownIds.map((id) => ({ target_type: 'place', target_id: id })),
-    ...follows.filter((f) => f.target_type === 'place' || f.target_type === 'topic'),
+    ...follows.filter((f) => (f.target_type === 'place' && f.place_type !== 'state') || f.target_type === 'topic'),
   ]
   const seen = new Set<string>()
   return all.flatMap(({ target_type, target_id }) => {
@@ -165,6 +178,61 @@ export function myReelSources<T extends { target_type: string; target_id: string
     seen.add(key)
     return [{ target_type: target_type as 'place' | 'topic', target_id }]
   })
+}
+
+/** A place the reader's own clips come from. `name`: "Mobile, AL", null when its record gives none. */
+export interface ReelPlace {
+  id: string
+  name: string | null
+  town: boolean
+}
+
+const TOWN_PLACE_TYPES = ['city', 'town', 'county']
+
+/** The places in the reader's own list (selected town first, then followed places), with what the labels call them (#5637). */
+export function reelPlaces(
+  ownTowns: readonly { id: string; label: string }[],
+  follows: readonly { target_type: string; target_id: string; label?: string | null; place_type?: string | null }[],
+): ReelPlace[] {
+  return myReelSources(ownTowns.map((t) => t.id), follows)
+    .filter((s) => s.target_type === 'place')
+    .map(({ target_id: id }) => {
+      const own = ownTowns.find((t) => t.id === id)
+      if (own) return { id, name: own.label, town: true }
+      const followed = follows.find((f) => f.target_type === 'place' && f.target_id === id)
+      const state = STATE_FIPS_TO_CODE[/(\d{2})\d{3,8}$/.exec(id)?.[1] ?? '']
+      const label = followed?.label ? plainTownName(followed.label) : null
+      return { id, name: label && [label, state].filter(Boolean).join(', '), town: TOWN_PLACE_TYPES.includes(followed?.place_type ?? '') }
+    })
+}
+
+/** "Tuscaloosa, AL", or "your 3 towns"; "places" when one of them isn't a town, such as a school district. */
+export function placesName(places: readonly ReelPlace[]): string {
+  if (places.length === 1) return places[0]!.name ?? 'a place you follow'
+  return `your ${places.length} ${places.every((p) => p.town) ? 'towns' : 'places'}`
+}
+
+/**
+ * Said over everyone's clips when the reader's own list, opened by default, has none (#5637). A reader with a town has no
+ * National tab, so to them these are "from everywhere".
+ */
+export function ownEmptyNote(places: readonly ReelPlace[], topics: number, hasTown: boolean): string {
+  const from = topics === 0 ? `from ${placesName(places)}` : places.length === 0 ? 'on your topics' : 'from your towns and topics'
+  return `No clips ${from} yet. ${hasTown ? 'These are from everywhere.' : 'Showing National.'}`
+}
+
+/**
+ * The words in the tabs' place for a reader with a town, on their own list: the town's name, or "My towns" with two or more,
+ * with the followed places that aren't towns and the followed topics said too, since their clips play there. `town` names it
+ * until the list's own places are known.
+ */
+export function ownScopeWords(places: readonly ReelPlace[], topics: number, town: string): string {
+  if (places.length === 0 && topics > 0) return 'My topics'
+  const towns = places.filter((p) => p.town)
+  const others = places.length > towns.length
+  if (towns.length > 1) return others && topics > 0 ? 'My towns, places and topics' : others ? 'My towns and places' : topics > 0 ? 'My towns and topics' : 'My towns'
+  const more = [others && 'places', topics > 0 && 'topics'].filter(Boolean).join(' and ')
+  return `${towns[0]?.name ?? town}${more ? ` and your ${more}` : ''}`
 }
 
 /** Why there is no clip to show, once loading is over. A failed load is said before "you skipped every clip". */

@@ -22,19 +22,32 @@ keeps working.
 
 NOTE: for production scale, self-host Nominatim or use a paid geocoder — a
 single shared 1 req/s budget is a courtesy limit, not a throughput guarantee.
+
+``POST /geocode/address`` (#5639) is separate: a street address typed in the search box on Maps, the one place we ask for
+one (owner, 2026-12-29). It arrives in the request body, goes once to the U.S. Census Bureau's geocoder and is not kept: it
+is never cached, logged, traced or put in an address of ours, and an error names only the kind of failure.
 """
+
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
+import re
 import time
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from loguru import logger
+from pydantic import BaseModel, Field, StringConstraints
+
+# httpx writes each request's whole URL at INFO, and the Census URL holds the typed address.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 router = APIRouter(prefix="/geocode", tags=["geocode"])
+
+_CENSUS_ADDRESS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
 
 _NOMINATIM_BASE = "https://nominatim.openstreetmap.org"
 
@@ -163,9 +176,7 @@ async def geocode_search(
         # input needs an explicit post-normalization check.
         raise HTTPException(status_code=422, detail="Query must contain at least 3 characters.")
 
-    normalized_countrycodes = ",".join(
-        code.strip().lower() for code in countrycodes.split(",")
-    )
+    normalized_countrycodes = ",".join(code.strip().lower() for code in countrycodes.split(","))
     return await _throttled_get(
         "/search",
         {
@@ -193,3 +204,83 @@ async def geocode_reverse(
             "addressdetails": "1",
         },
     )
+
+
+class AddressQuery(BaseModel):
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)] = Field(
+        description="A one-line U.S. street address. Looked up once and not kept."
+    )
+
+
+class AddressMatch(BaseModel):
+    found: bool
+    label: str | None = Field(None, description="The address as the Census Bureau matched it.")
+    latitude: float | None = None
+    longitude: float | None = None
+    state_code: str | None = None
+    county_geoid: str | None = Field(None, description="The county's five-digit Census GEOID, for its outline.")
+    zip: str | None = None
+
+
+_STAYS_UPPER = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "US", "CR", "FM", "PO"}
+
+
+def address_label(matched: str) -> str:
+    """The Census writes "12 MAIN ST NW, TESTVILLE, AL, 99999"; a reader sees "12 Main St NW, Testville, AL 99999"."""
+    parts = [p.strip() for p in matched.split(",") if p.strip()]
+    if len(parts) < 3:
+        return matched
+    *front, state, zip_code = parts
+    words = [
+        " ".join(
+            w
+            if w in _STAYS_UPPER
+            else re.sub(r"[A-Z]+", lambda m: m[0].capitalize(), w, count=1)
+            if w[0].isalpha()
+            else w.lower()
+            for w in p.upper().split()
+        )
+        for p in front
+    ]
+    return f"{', '.join(words)}, {state.upper()} {zip_code}"
+
+
+async def census_address(address: str) -> dict[str, Any] | None:
+    """The Census Bureau's first match for an address, or None. One request, identified, with a timeout."""
+    params = {
+        "address": address,
+        "benchmark": "Public_AR_Current",
+        "vintage": "Current_Current",
+        "layers": "Counties",
+        "format": "json",
+    }
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": _USER_AGENT}) as client:
+        resp = await client.get(_CENSUS_ADDRESS_URL, params=params)
+        resp.raise_for_status()
+        matches = ((resp.json() or {}).get("result") or {}).get("addressMatches") or []
+    return matches[0] if matches else None
+
+
+@router.post("/address", response_model=AddressMatch)
+async def geocode_address(body: AddressQuery, response: Response) -> AddressMatch:
+    """Where a street address is, for the pin on Maps. The address is looked up once and not kept."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        match = await census_address(body.address)
+        if match is None:
+            return AddressMatch(found=False)
+        at, parts = match["coordinates"], match.get("addressComponents") or {}
+        county = next((g for g in (match.get("geographies") or {}).get("Counties") or [] if g.get("GEOID")), {})
+        return AddressMatch(
+            found=True,
+            label=address_label(str(match["matchedAddress"])),
+            latitude=float(at["y"]),
+            longitude=float(at["x"]),
+            state_code=parts.get("state") or None,
+            county_geoid=county.get("GEOID"),
+            zip=parts.get("zip") or None,
+        )
+    except (httpx.HTTPError, ValueError, KeyError, AttributeError, TypeError) as exc:
+        # A web error's text holds the request's URL, and so the address: log and send only its type.
+        logger.warning("address lookup: the Census geocoder failed ({})", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="The address lookup is unavailable right now.") from None

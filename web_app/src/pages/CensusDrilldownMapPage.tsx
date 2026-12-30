@@ -1,13 +1,12 @@
 // @ts-nocheck — Census utility functions and react-router types are loose.
 import ChartFrame from '../components/chart/ChartFrame'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchStaticJson, servedDataFileStatus } from '../utils/fetchStaticJson'
 import { feature as topoFeature } from 'topojson-client'
 import { geoCentroid, geoContains } from 'd3-geo'
 import {
-  ArrowLeftIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
   XMarkIcon,
@@ -45,7 +44,8 @@ import KpiSparkline from '../components/KpiSparkline'
 import SmallScreenTopics from '../components/explorer/SmallScreenTopics'
 import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
-import { CameraMapView } from '../components/explorer/CameraLocations'
+import PlacesMapView from '../components/explorer/PlacesMapView'
+import { OLD_CAMERAS_PARAM, PLACES_PARAM, placesMapFor, placesMapOf, type PlacesLayer } from '../components/explorer/placesMaps'
 import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
 import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
 import MapStatusBar from '../components/explorer/MapStatusBar'
@@ -58,8 +58,9 @@ import CensusDrilldownStage, {
   type DrilldownView,
   type StageTapPreview,
 } from '../components/CensusDrilldownStage'
+import { useMapDrill } from '../hooks/useMapDrill'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import CensusDrilldownLocalView from '../components/CensusDrilldownLocalView'
+import type { Spot } from '../components/stance/spot'
 import PinnedPlaceCard from '../components/PinnedPlaceCard'
 import PinnedMeetingsButton, { normalizeMeetingsGeoid } from '../components/PinnedMeetingsButton'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -78,7 +79,7 @@ import {
 
 const STATES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json'
 const COUNTIES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json'
-// Unprojected (lng/lat) counties — for the Leaflet local-view county outline overlay.
+// Unprojected (lng/lat) counties, to tell which towns and ZIP codes are in one.
 const COUNTIES_LL_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'
 
 function fips2(raw) {
@@ -86,6 +87,13 @@ function fips2(raw) {
   const s = String(raw).replace(/\D/g, '')
   return s.length <= 2 ? s.padStart(2, '0') : s.slice(-2).padStart(2, '0')
 }
+
+// The street map loads only when a reader pins an address or a town (#2563, #5639).
+const PinnedStreets = lazy(() => import('../components/explorer/PinnedStreets'))
+const PinnedView = lazy(() => import('../components/explorer/PinnedView'))
+const STREETS_LOADING = <p role="status" className="p-4 text-sm text-slate-800">Loading the streets…</p>
+/** `pin=1`: an address or a town is pinned on a topic's map. Where it is stays in the page's memory. */
+const PIN_PARAM = 'pin'
 
 /** Puerto Rico has figures and a rank, but the national map has no shape for it, so it can't be opened. */
 const PUERTO_RICO = '72'
@@ -152,19 +160,9 @@ export default function CensusDrilldownMapPage() {
   const [view, setView] = useState<DrilldownView | 'local'>(initialDrill.view)
   const [selectedStateFips, setSelectedStateFips] = useState<string | null>(initialDrill.stateFips)
   const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(initialDrill.countyGeoid)
-  const [localPin, setLocalPin] = useState<{
-    lat: number
-    lng: number
-    label: string
-    zoom: number
-    basemap: 'streets' | 'satellite'
-  } | null>(null)
-  const [searchedPlace, setSearchedPlace] = useState<{
-    lat: number
-    lng: number
-    label: string
-    zoom: number
-  } | null>(null)
+  // An address the reader searched for (#5639) stays in this page's memory: never in the web address, storage or analytics.
+  const [localPin, setLocalPin] = useState<(Spot & { satellite: boolean }) | null>(null)
+  const [searchedPlace, setSearchedPlace] = useState<Spot | null>(null)
   const [pinnedCounty, setPinnedCounty] = useState<{
     geoid: string
     name: string
@@ -340,12 +338,10 @@ export default function CensusDrilldownMapPage() {
       if (!r.ok) throw new Error('zcta topo')
       return r.json()
     },
-    // Also loaded for 'local' (Leaflet) view, where the ZCTA tile (raw lng/lat)
-    // backs the optional ZIP-outline overlay — and for the 'place' view when
-    // the user opts into the ZIP-outline overlay there.
+    // Also for the 'place' view when the user opts into the ZIP-outline overlay there.
     enabled:
       !!selectedStateFips &&
-      (view === 'zip' || view === 'local' || (view === 'place' && showZipOutlineInPlace)),
+      (view === 'zip' || (view === 'place' && showZipOutlineInPlace)),
     staleTime: 1000 * 60 * 60,
     retry: false,
   })
@@ -363,7 +359,7 @@ export default function CensusDrilldownMapPage() {
       return r.json()
     },
     enabled:
-      ((view === 'local' || view === 'place' || view === 'zip') && !!selectedCountyGeoid),
+      ((view === 'place' || view === 'zip') && !!selectedCountyGeoid),
     staleTime: 1000 * 60 * 60,
     retry: false,
   })
@@ -432,7 +428,7 @@ export default function CensusDrilldownMapPage() {
     (slug: string) => {
       // #5286: picking a census measure leaves the meeting map.
       const next = new URLSearchParams(searchParams)
-      if (next.has(MEETING_PARAM) || next.has('cameras')) for (const k of [MEETING_PARAM, 'cameras', 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
+      if (next.has(MEETING_PARAM) || placesMapOf(next)) for (const k of [MEETING_PARAM, PLACES_PARAM, OLD_CAMERAS_PARAM, PIN_PARAM, 'proposition', 'map_state', 'map_county', 'show']) next.delete(k)
       navigate(`/data-explorer/map/us/${displayVintage}/${slug}?${next.toString()}`)
     },
     [navigate, displayVintage, searchParams],
@@ -443,20 +439,24 @@ export default function CensusDrilldownMapPage() {
       const next = new URLSearchParams(searchParams)
       // The drilled state carries over to the next topic; a question belongs to one topic.
       if (next.get(MEETING_PARAM) !== topic) next.delete('proposition')
-      next.delete('cameras')
+      for (const k of [PLACES_PARAM, OLD_CAMERAS_PARAM]) next.delete(k)
       next.set(MEETING_PARAM, topic)
       if (question) next.set('proposition', question)
       setSearchParams(next)
     },
     [searchParams, setSearchParams],
   )
-  const cameras = searchParams.get('cameras') === '1'
-  const onPickCameras = useCallback(() => {
-    const next = new URLSearchParams(searchParams)
-    for (const k of [MEETING_PARAM, 'proposition', 'show']) next.delete(k)
-    next.set('cameras', '1')
-    setSearchParams(next)
-  }, [searchParams, setSearchParams])
+  // #5631: the places a topic is about, as pins. The open state carries over from the topic's meeting map.
+  const places = placesMapOf(searchParams)
+  const onPickPlaces = useCallback(
+    (layer: PlacesLayer) => {
+      const next = new URLSearchParams(searchParams)
+      for (const k of [MEETING_PARAM, OLD_CAMERAS_PARAM, 'proposition', 'show']) next.delete(k)
+      next.set(PLACES_PARAM, layer)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams],
+  )
   // #5508: one switch names the two kinds of map. It uses the same two moves as the topic list and the measure list.
   const onPickKind = useCallback(
     (kind: MapKind) => {
@@ -471,8 +471,8 @@ export default function CensusDrilldownMapPage() {
       topic={meeting?.slug ?? null}
       question={searchParams.get('proposition')}
       onPick={onPickMeeting}
-      cameras={cameras}
-      onPickCameras={onPickCameras}
+      places={meeting ? null : places?.layer ?? null}
+      onPickPlaces={onPickPlaces}
     />
   )
   const onVintageChange = useCallback(
@@ -715,22 +715,11 @@ export default function CensusDrilldownMapPage() {
           return Number.isFinite(c[0]) && geoContains(localCountyFeature as never, c)
         })
       }
-      if (localPin) {
-        const R = 0.4 // degrees ~25-30mi; bounds the overlay around the pin
-        return feats.filter((f) => {
-          const c = geoCentroid(f as never)
-          return (
-            Number.isFinite(c[0]) &&
-            Math.abs(c[0] - localPin.lng) <= R &&
-            Math.abs(c[1] - localPin.lat) <= R
-          )
-        })
-      }
       return null
     } catch {
       return null
     }
-  }, [zctaTopo, localCountyFeature, localPin])
+  }, [zctaTopo, localCountyFeature])
 
   /**
    * ZCTA5 ids whose centroid is inside the currently drilled county. Used to
@@ -889,10 +878,13 @@ export default function CensusDrilldownMapPage() {
     // CTA label says "street view" — match it: open with the streets basemap selected.
     setLocalPin({
       lat: pinnedCounty.lngLat.lat,
-      lng: pinnedCounty.lngLat.lng,
+      lon: pinnedCounty.lngLat.lng,
       label: pinnedCounty.name,
       zoom: 13,
-      basemap: 'streets',
+      kind: 'place',
+      stateCode: FIPS2_TO_USPS[pinnedCounty.geoid.slice(0, 2)] ?? null,
+      countyGeoid: pinnedCounty.geoid,
+      satellite: false,
     })
     setSelectedCountyGeoid(pinnedCounty.geoid)
     setView('local')
@@ -945,13 +937,15 @@ export default function CensusDrilldownMapPage() {
   const onPickSearch = useCallback(
     (r: MapPlaceResult) => {
       const fips = r.stateCode ? USPS_TO_FIPS2[r.stateCode] ?? null : null
-      const zoom = { state: 6, county: 10, place: 13 }[r.granularity]
-      setSearchedPlace({
-        lat: r.lat,
-        lng: r.lon,
-        label: r.shortLabel || r.displayName,
-        zoom,
-      })
+      if (r.granularity === 'state' && fips) {
+        setLocalPin(null)
+        setSearchedPlace(null)
+        onPickState(fips)
+        return
+      }
+      const zoom = { state: 6, county: 10, place: 13, address: 17 }[r.granularity]
+      const spot: Spot = { lat: r.lat, lon: r.lon, zoom, label: r.shortLabel || r.displayName, kind: r.granularity === 'address' ? 'address' : 'place', stateCode: r.stateCode, countyGeoid: r.countyGeoid ?? null }
+      setSearchedPlace(spot)
       setPinnedPlace(null)
       if (fips) {
         setSelectedStateFips(fips)
@@ -959,11 +953,34 @@ export default function CensusDrilldownMapPage() {
       }
       // A search drops the user straight into LOCAL view with the streets
       // basemap so road context is legible; user can toggle to Satellite.
-      setLocalPin({ lat: r.lat, lng: r.lon, label: r.shortLabel || r.displayName, zoom, basemap: 'streets' })
+      setLocalPin({ ...spot, satellite: false })
       setView('local')
     },
-    [],
+    [onPickState],
   )
+
+  // #5639: the same search on a topic's map. The pin is a step of its own, so the browser's Back takes it off; the web address
+  // says only that there is one (`pin=1`), never where, and opens the plain map for anyone it is sent to.
+  const mapDrill = useMapDrill()
+  const topicPin = localPin && searchParams.get(PIN_PARAM) === '1' ? localPin : null
+  const onPickTopicSearch = (r: MapPlaceResult) => {
+    if (r.granularity === 'state') {
+      setLocalPin(null)
+      if (r.stateCode) mapDrill.open(r.stateCode)
+      return
+    }
+    setLocalPin({ lat: r.lat, lon: r.lon, zoom: { county: 10, place: 13, address: 17 }[r.granularity], label: r.shortLabel || r.displayName, kind: r.granularity === 'address' ? 'address' : 'place', stateCode: r.stateCode, countyGeoid: r.countyGeoid ?? null, satellite: false })
+    const next = new URLSearchParams(searchParams)
+    next.set(PIN_PARAM, '1')
+    setSearchParams(next, { preventScrollReset: true, replace: topicPin != null })
+  }
+  const closeTopicPin = () => {
+    setLocalPin(null)
+    if (!searchParams.has(PIN_PARAM)) return
+    const next = new URLSearchParams(searchParams)
+    next.delete(PIN_PARAM)
+    setSearchParams(next, { preventScrollReset: true, replace: true })
+  }
 
   // When dropping into local view from a county click, use the county centroid.
   const enterLocalAtCountyCentroid = useCallback(() => {
@@ -1412,7 +1429,7 @@ export default function CensusDrilldownMapPage() {
     </>
   )
 
-  if (meeting || cameras) {
+  if (meeting || places) {
     return (
       <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
         {kindSwitch}
@@ -1422,9 +1439,16 @@ export default function CensusDrilldownMapPage() {
             {meetingGroup()}
           </nav>
           <div className="flex min-w-0 flex-col gap-2">
-            {/* Below xl the list is hidden, so the topics, their questions and the cameras open from here (#5300). */}
+            {/* Below xl the list is hidden, so the topics, their places and their questions open from here (#5300). */}
             <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            {meeting ? <MeetingTopicView topic={meeting} /> : <CameraMapView />}
+            <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />
+            {topicPin ? (
+              <Suspense fallback={STREETS_LOADING}>
+                <PinnedView spot={topicPin} places={places ?? placesMapFor(meeting!.slug)} onBack={closeTopicPin} />
+              </Suspense>
+            ) : null}
+            {/* Kept as the reader left it, so taking the pin off goes back to the same map. */}
+            <div hidden={topicPin != null}>{meeting ? <MeetingTopicView topic={meeting} /> : <PlacesMapView places={places!} />}</div>
           </div>
         </div>
       </div>
@@ -1437,7 +1461,7 @@ export default function CensusDrilldownMapPage() {
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">The figures for this map could not be loaded.</p>
-          <p className="mt-1">Local government maps still work. Try this page again later.</p>
+          <p className="mt-1">The local issues maps still work. Try this page again later.</p>
         </div>
       )}
       {phone ? (
@@ -1446,7 +1470,7 @@ export default function CensusDrilldownMapPage() {
             {phoneBreadcrumb}
             <button
               type="button"
-              aria-label="Search a city, county or ZIP code"
+              aria-label="Search an address, city, county or ZIP code"
               aria-expanded={searchOpen}
               onClick={() => setSearchOpen((v) => !v)}
               className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
@@ -1523,32 +1547,20 @@ export default function CensusDrilldownMapPage() {
               </div>
             ) : null}
             {view === 'local' && localPin ? (
-              <div className="relative h-[560px] w-full">
-                <CensusDrilldownLocalView
-                  key={`local-${localPin.basemap}`}
-                  center={{ lat: localPin.lat, lng: localPin.lng }}
-                  zoom={localPin.zoom}
-                  label={localPin.label}
-                  initialBasemap={localPin.basemap}
-                  countyOutline={localCountyFeature}
-                  zctaOutlines={localZctaFeatures}
-                  topLeftSlot={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLocalPin(null)
-                        setSelectedCountyGeoid(null)
-                        setPinnedCounty(null)
-                        setView(selectedStateFips ? 'state' : 'nation')
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white min-h-11 px-3 text-[14px] font-semibold text-slate-700 shadow-md hover:bg-slate-50"
-                    >
-                      <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
-                      Back to map
-                    </button>
-                  }
+              <Suspense fallback={STREETS_LOADING}>
+                <PinnedStreets
+                  key={String(localPin.satellite)}
+                  spot={localPin}
+                  places={null}
+                  satelliteFirst={localPin.satellite}
+                  onBack={() => {
+                    setLocalPin(null)
+                    setSelectedCountyGeoid(null)
+                    setPinnedCounty(null)
+                    setView(selectedStateFips ? 'state' : 'nation')
+                  }}
                 />
-              </div>
+              </Suspense>
             ) : (
               <ChartFrame
                 titleAs="h2"
@@ -1590,7 +1602,7 @@ export default function CensusDrilldownMapPage() {
                   onPickZcta={onPickZcta}
                   onPickPlace={onPickPlace}
                   onResetToNation={goNation}
-                  pinnedLngLat={searchedPlace ? { lng: searchedPlace.lng, lat: searchedPlace.lat } : null}
+                  pinnedLngLat={searchedPlace ? { lng: searchedPlace.lon, lat: searchedPlace.lat } : null}
                   pinnedCountyGeoid={pinnedCounty?.geoid ?? null}
                   pinnedZcta={pinnedZcta?.zcta ?? null}
                   pinnedPlaceGeoid={pinnedPlace?.geoid ?? null}
@@ -1648,6 +1660,7 @@ export default function CensusDrilldownMapPage() {
             {view === 'local' && localPin ? (
               <PinnedPlaceCard
                 label={localPin.label}
+                kind={localPin.kind}
                 onBack={() => {
                   setLocalPin(null)
                   setSearchedPlace(null)
@@ -2158,14 +2171,14 @@ export default function CensusDrilldownMapPage() {
             {searchedPlace && !(sheetMode && !sheetOpen) ? (
               <div className="rounded-lg border border-rose-200 bg-white p-3 shadow-sm">
                 <div className="text-[13px] font-semibold text-rose-700">
-                  Pinned place
+                  {searchedPlace.kind === 'address' ? 'Pinned address' : 'Pinned place'}
                 </div>
                 <div className="mt-0.5 text-sm font-semibold text-slate-900">{searchedPlace.label}</div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() =>
-                      setLocalPin({ lat: searchedPlace.lat, lng: searchedPlace.lng, label: searchedPlace.label, zoom: searchedPlace.zoom, basemap: 'satellite' })
+                      setLocalPin({ ...searchedPlace, satellite: true })
                       || setView('local')
                     }
                     className="rounded-md bg-teal-700 min-h-11 px-3 text-[14px] font-semibold text-white hover:bg-teal-800"

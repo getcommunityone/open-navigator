@@ -12,14 +12,15 @@ export const MIN_READ = 5
 
 export type MeasureId = 'came_up' | 'for' | 'against' | 'both' | 'none' | 'passed' | 'failed'
 
-export const MEASURES: Record<MeasureId, { label: string; of: string; needs: string }> = {
-  came_up: { label: 'Came up', of: 'recorded meetings', needs: `${MIN_RECORDED} recorded meetings and ${MIN_TOPIC} on the topic` },
-  for: { label: 'Spoke for', of: 'meetings read', needs: `${MIN_READ} meetings read` },
-  against: { label: 'Spoke against', of: 'meetings read', needs: `${MIN_READ} meetings read` },
-  both: { label: 'Spoke both ways', of: 'meetings read', needs: `${MIN_READ} meetings read` },
-  none: { label: 'No side taken', of: 'meetings read', needs: `${MIN_READ} meetings read` },
-  passed: { label: 'Votes passed', of: 'votes', needs: `${MIN_READ} votes` },
-  failed: { label: 'Votes failed', of: 'votes', needs: `${MIN_READ} votes` },
+/** `what` finishes "Showing …" and heads a caption: what the shades measure, in a reader's words. */
+export const MEASURES: Record<MeasureId, { label: string; what: string; of: string; needs: string }> = {
+  came_up: { label: 'Came up', what: 'how often the topic came up', of: 'recorded meetings', needs: `${MIN_RECORDED} recorded meetings and ${MIN_TOPIC} on the topic` },
+  for: { label: 'Spoke for', what: 'how often the public spoke for', of: 'meetings read', needs: `${MIN_READ} meetings read` },
+  against: { label: 'Spoke against', what: 'how often the public spoke against', of: 'meetings read', needs: `${MIN_READ} meetings read` },
+  both: { label: 'Spoke both ways', what: 'how often the public spoke both ways', of: 'meetings read', needs: `${MIN_READ} meetings read` },
+  none: { label: 'No side taken', what: 'how often the public took no side', of: 'meetings read', needs: `${MIN_READ} meetings read` },
+  passed: { label: 'Votes passed', what: 'how often votes passed', of: 'votes', needs: `${MIN_READ} votes` },
+  failed: { label: 'Votes failed', what: 'how often votes failed', of: 'votes', needs: `${MIN_READ} votes` },
 }
 
 export const parseMeasure = (v: string | null): MeasureId => (v && v in MEASURES ? (v as MeasureId) : 'came_up')

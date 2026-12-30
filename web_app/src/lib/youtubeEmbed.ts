@@ -72,3 +72,16 @@ export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds:
 export function youtubeClipEmbedUrl(videoId: string, start: number, end: number): string {
   return `${youtubeEmbedUrl(videoId, start)}&end=${Math.ceil(end)}`
 }
+
+/**
+ * Move a react-player to `seconds` without its usual pause straight after (#5626). A YouTube player that is moved and
+ * paused before its first frame stays black and won't play. The third argument is react-player's own; its types leave it out.
+ */
+export function jumpAndPlay(player: object | null, seconds: number): void {
+  ;(player as { seekTo(amount: number, type: 'seconds', keepPlaying: boolean): void } | null)?.seekTo(seconds, 'seconds', true)
+}
+
+/** Where a recording's first play has to move to: null when no moment is cited, or the player already began within 2 seconds of it. */
+export function firstPlayJump(openAt: number | null, now: number | null | undefined): number | null {
+  return openAt != null && Math.abs((now ?? 0) - openAt) > 2 ? openAt : null
+}

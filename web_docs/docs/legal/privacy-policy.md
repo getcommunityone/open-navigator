@@ -6,7 +6,7 @@ sidebar_label: Privacy Policy
 # Privacy Policy
 
 **Effective Date:** April 28, 2026
-**Last Updated:** December 28, 2026
+**Last Updated:** December 30, 2026
 
 :::info[Your Privacy Matters]
 CommunityOne Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
@@ -47,8 +47,13 @@ When you use certain features of the Service, we may collect:
 - Your US mobile number, when you agreed to get texts, and which wording you agreed to
 - The days we texted you, which alert it was and whether it went out (this record doesn't hold your number)
 
-**Your ZIP code or location (only when you look something up with it):**
-- We never ask for your street address to look something up
+**Your ZIP code, location or an address (only when you look something up with it):**
+- The search box on Maps is the one place you can look up a street address. It is your choice: a city, county or ZIP code
+  works too. We send the address once to the U.S. Census Bureau, which tells us where to put the pin. We don't save it to your
+  account, our database or our logs, and it is not in the page's web address, so a link you share doesn't hold it. The pin
+  is gone when you close the page
+- The pictures in our street maps come from OpenStreetMap, and the satellite pictures from Esri. Like any site that sends you a
+  picture, they can see your internet address and which part of the map you looked at, but not your name or account
 - We use your ZIP code or location to find your city, town or county, or what is near you. We don't save it to your account, our
   database or our logs. The town it finds stays in your browser; it is kept with your account only as described under
   "Optional Account Information"
@@ -487,7 +492,7 @@ For questions about this Privacy Policy or privacy practices:
 ## 17. Effective Date & Version
 
 - **Effective Date:** April 28, 2026
-- **Last Updated:** December 28, 2026
+- **Last Updated:** December 30, 2026
 - **Version:** 1.2
 
 ---
