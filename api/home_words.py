@@ -1,4 +1,4 @@
-"""Says a hidden address in words in every JSON answer (#5560): "a home in Census tract 125.02".
+"""Says a hidden address in words in every JSON answer (#5560): "a home in northeast Springfield near Main St".
 
 The routes answer as before: ``api.privacy_redaction`` takes each home address out and leaves "(address removed)", and the
 code that looks for that mark still finds it. This middleware is the last step before an answer leaves the API or is

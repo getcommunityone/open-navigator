@@ -38,7 +38,7 @@ interface DecisionPin {
   event_date: string | null
   normalized_address: string | null
   is_primary: boolean | null
-  /** It may be a private home: the point is one inside its Census tract, named in `area_name` (#5560). */
+  /** It may be a private home: the point is one inside its Census area, named in `area_name` (#5560). */
   location_is_approximate?: boolean
   area_name?: string | null
 }
@@ -281,7 +281,7 @@ export default function DecisionsMapPage() {
             {spots.some((s) => isApproximate(s.pins)) && (
               <span className="flex items-center gap-2">
                 <i className="h-3 w-3 rounded-full border border-dashed border-slate-700" />
-                An address that may be a private home: shown at a point inside its Census tract
+                An address that may be a private home: shown at a point inside its Census area
               </span>
             )}
             {[...presentThemes, ...(geocoded.some((p) => !p.primary_theme) ? [null] : [])].map((theme) => (

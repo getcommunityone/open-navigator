@@ -29,7 +29,7 @@ SINCE = "2026-12-29"  # the day the job was first installed; earlier transcripts
 NOMINATIM_A_NIGHT = 500  # one request a second: about nine minutes
 BLOCK_BACKFILL_A_NIGHT = 500  # drains already-cached coordinates missing 2020 Census block_geoid (#5607)
 # The homes (#5560) come after home_tracts, so a home looked up tonight has its area tonight.
-HOME_MODELS = ("stg_places__home_address", "event_place_home", "event_decision_home")
+HOME_MODELS = ("stg_places__home_address", "int_census__home_area", "event_place_home", "event_decision_home")
 MODELS = ("meeting_place_tract", "meeting_entity_mention", *HOME_MODELS)
 
 NEW_SQL = f"""
@@ -76,6 +76,7 @@ def geocode_commands() -> list[list[str]]:
         [*mentions, "--source", "nominatim", "--limit", str(NOMINATIM_A_NIGHT)],
         [*base, "--backfill-blocks", "--limit", str(BLOCK_BACKFILL_A_NIGHT)],
         [sys.executable, "-m", "ingestion.geocode.home_tracts"],  # older extractions' homes (#5560)
+        [sys.executable, "-m", "ingestion.census.block_streets"],  # the streets around them, for a county not loaded yet (#5636)
     ]
 
 

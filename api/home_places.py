@@ -1,6 +1,6 @@
 """What the routes that serve places share about private homes (#5560).
 
-The public views show a home by its Census tract: ``location_is_approximate`` is true, the point is one inside that tract,
+The public views show a home by its Census area: ``location_is_approximate`` is true, the point is one inside that area,
 the same for every home there, ``area_name`` names it, and every address column is empty. A database published before those
 columns existed has neither, and nothing in it says which address is a home. Until its views are published again,
 ``without_area`` is the same query over only the places with no number in their text, the rule the public views have for a

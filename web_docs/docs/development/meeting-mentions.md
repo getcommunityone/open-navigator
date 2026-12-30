@@ -221,21 +221,24 @@ the site reads it, and its Census area is shown instead.
 
 | Where | A private home shows |
 | --- | --- |
-| Headlines, sentences, alerts and emails | "an address in Census tract 125.02" |
-| The same, when the record itself calls it a home, house or residence | "a home in Census tract 125.02" |
+| Headlines, sentences, alerts and emails, when 10 or more homes are in its block | "an address in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)" |
+| The same, for any other home | "an address in northeast Springfield near Main St and I-20 (ZIP 35404)" |
+| The same, when the record itself calls it a home, house or residence | "a home in …" |
 | The same, when there isn't one known area | "a home (address not shown)" or "an address (not shown)" |
 | Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |
-| Pins | a point inside the tract, marked as approximate |
+| Pins | a point inside that block or tract, marked as approximate |
 
 - The area and a private person's name never stand together, because the two would say where that person lives. Wherever an
   answer gives the area (in words, as a place's label or as a pin), "Pat E." becomes "a person" in every text of that
   decision, and "[name]" in a quote. When a name can't be taken out cleanly, the area is left out instead. Officials keep
   their names.
 - The area is also left out when the text gives several addresses.
-- **Why the tract:** the owner's rule ([#5636](https://github.com/getcommunityone/open-navigator/issues/5636)) names a block by
-  its bounding streets only when the block has 10 or more homes and we know those streets. We hold no street names yet, so
-  every home shows its tract, an area of about 4,000 people. A home's block group is never shown.
-- All the homes in a tract share one pin. The decisions map draws them as one dot that lists every decision.
+- **Block or tract** (owner's rule, 2026-12-29, [#5636](https://github.com/getcommunityone/open-navigator/issues/5636)): a home is
+  shown by its block, named by the streets around it, when the block has 10 or more homes and we can name those streets.
+  Any other home is shown by its tract, an area of about 4,000 people, named by its part of town and up to two main roads.
+  A home's block group, and the code of its block, are never shown. The tract's code is served as `tract_geoid`.
+- A decision about homes in two blocks of one tract is said by the tract.
+- All the homes shown by one area share one pin. The decisions map draws them as one dot that lists every decision.
 - Near home lists a home's decision when that point is within the mile. It says "Approximate location" and
   gives no distance.
 
@@ -262,16 +265,28 @@ the site reads it, and its Census area is shown instead.
   ways the reading writes one.
 - **The id of a home** is random, made once and kept in `bronze.place_home_id`. Nobody can find it by trying known
   addresses.
-- **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract and block group
-  (`bronze.place_home_tract`). Without an answer, the tract that holds the point we had is used. A match outside the
-  place's own recorded state is a wrong match, and that home has no area and no pin. The pin is a
-  point on the surface of the tract's block groups joined together, so it is always inside the tract. The block group stays in
-  the private tables, for #5636.
+- **The area:** `python -m ingestion.geocode.home_tracts` asks the Census geocoder and keeps the tract, block group and 2020
+  block (`bronze.place_home_tract`). A block counts only inside that tract. Without an answer, the tract that holds the point we had is used. A match outside the
+  place's own recorded state is a wrong match, and that home has no area and no pin. The pin is the
+  Census Bureau's own point inside the block, or a point on the surface of the tract's block groups joined together, so it is
+  always inside the area.
+- **The names** come from public Census files. `python -m ingestion.census.block_streets` reads the 2020 TIGER/Line edges and
+  faces of each county with a home (about 20 MB and a few seconds a county, not kept) and the 2020 count of housing units, and
+  stores three small tables: `bronze_census_block_outline_2020`, `bronze_census_block_street_2020` and
+  `bronze_census_tract_road_2020`. A county is read once. The dbt model `int_census__home_area` writes the names:
+  - A street bounds a block when it has the block on one side and another block on the other. At least two named streets must
+    make up at least half of the outline, and up to four are named. A street on less than 5% of it is left out. Creeks, rail
+    lines and unnamed roads are never named.
+  - A tract's town is the city or community where at least half of its people live, else such a township, else the county. Its
+    part of town is "central" within about a third of the town's radius, else a compass direction. A tract that holds nearly
+    the whole town is "the Springfield area". Main roads are the Census Bureau's primary and secondary roads.
+  - Connecticut's homes keep the tract's number ("Census tract 125.02"), because its county codes changed after 2020. So does
+    a tract whose files aren't loaded yet.
 - **The words** come last. The API takes the address out as before, and `core_lib.privacy.home_area` then writes the
   sentence (`api/home_words.py`; the search-engine pages, weekly email and topic alerts call it too). It never sees the
   address.
-- **The area's name** is written in one place, the dbt macro `home_area_name`. `web_app/src/utils/hiddenAddress.ts`
-  recognizes it, so change both together.
+- **The area's name** is written in one place, `int_census__home_area`, to stand after "in". `web_app/src/utils/hiddenAddress.ts`
+  recognizes it, to hold back quotes and lead stories about a home, so change both together.
 - The nightly meeting-places job builds the home tables after its lookup. Each build points the public views at the new table
   before the old one goes (`republish_home_views`), so decision pages keep working during the run.
 - A database whose public views are older than this change has no way to say which address is a home. Until its views are

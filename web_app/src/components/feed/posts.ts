@@ -91,7 +91,7 @@ export function voteText(yes?: number | null, no?: number | null): string | null
 
 /**
  * How a hidden address reads when we can't say where it is. A sentence keeps it; a headline reads whole without it. An address
- * with an area ("a home in Census tract 125.02") stays, because it says something.
+ * with an area ("a home in northeast Springfield near Main St") stays, because it says something.
  */
 const NO_ADDRESS = '(?:a home |homes )?\\((?:address removed|address(?:es)? not shown)\\)|(?:an address|addresses) \\(not shown\\)'
 const REMOVED = new RegExp(`\\s*\\b(?:at|on|for|of|near|from)\\s+(?:${NO_ADDRESS})|${NO_ADDRESS}`, 'gi')

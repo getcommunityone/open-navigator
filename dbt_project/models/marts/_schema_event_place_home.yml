@@ -6,7 +6,7 @@ version: 2
 models:
   - name: event_place_home
     description: >
-      One row per event_place row: is it a private home, its random id and its Census tract. PRIVATE: place_id is the
+      One row per event_place row: is it a private home, its random id and its Census area. PRIVATE: place_id is the
       address as a slug, so publish_public_serving never lists this table. The public views join it.
     config:
       materialized: table
@@ -69,23 +69,31 @@ models:
         description: "11-digit Census tract of a home, only when it is in the place's recorded state; else empty."
         data_type: text
       - name: block_group_geoid
-        description: "12-digit Census block group of a home inside that tract, when known. Private: kept for #5636, never served."
+        description: "12-digit Census block group of a home inside that tract, when known. Private, never served."
         data_type: text
       - name: area_name
-        description: "The tract in words, as in 'Census tract 125.02'."
+        description: >
+          The home's area in words, written to stand after "in": its block by the streets around it when 10 or more homes are
+          in it, else its tract by part of town and main roads (int_census__home_area, #5636).
         data_type: text
       - name: latitude
-        description: "Latitude of a point inside the tract, the same for every home in it. Never the home's own."
+        description: "Latitude of a point inside that area, the same for every home shown by it. Never the home's own."
         data_type: double precision
       - name: longitude
-        description: "Longitude of a point inside the tract, the same for every home in it. Never the home's own."
+        description: "Longitude of a point inside that area, the same for every home shown by it. Never the home's own."
         data_type: double precision
+      - name: block_geoid
+        description: "15-digit 2020 Census block of a home, only when it is in that tract. Private, never served."
+        data_type: text
+      - name: tract_area_name
+        description: "The tract in words, whatever area the home is shown by: for a decision about homes in two of its blocks."
+        data_type: text
 
   - name: event_decision_home
     description: >
       One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its
       headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'
-      (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in Census tract 125.02" or "an address in Census tract 125.02" where an address was taken out.
+      (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in <area_name>" or "an address in <area_name>" where an address was taken out.
     config:
       materialized: table
       on_schema_change: fail
@@ -150,7 +158,7 @@ models:
         description: "11-digit Census tract, only when every address the headline and statement give is a home in it."
         data_type: text
       - name: area_name
-        description: "That tract in words, as in 'Census tract 125.02'."
+        description: "The area in words: their block when they are all shown by one block, else that tract (#5636)."
         data_type: text
       - name: names_only_homes
         description: "True when the headline and statement give at least one address and every one may be a home. False when none is on record."
