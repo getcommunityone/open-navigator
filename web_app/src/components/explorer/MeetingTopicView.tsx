@@ -203,7 +203,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const shadeMeta = zeroSides ? MEASURES.came_up : meta
   const help = `Each area is coloured by ${shadeMeta.what}, as a share of its ${shadeMeta.of}, from meeting records and recordings. An area needs ${shadeMeta.needs}. Our recordings don't cover every government.`
   // The share behind the shades, in words, under a title that says only the takeaway (#5631).
-  const caption = `${asked ? `${topic.label}. ` : ''}${capital(shadeMeta.what)}, as a share of ${shadeMeta.of}, by ${mapState ? 'county' : 'state'}, all time.${zeroSides ? ' No place has the side picked, so the shades show this instead.' : ''}`
+  const caption = `${asked ? `${topic.label}. ` : ''}${capital(shadeMeta.what)}, as a share of ${shadeMeta.of}, by ${mapState ? `county in ${inWords(place)}` : 'state'}, all time.${zeroSides ? ' No place has the side picked, so the shades show this instead.' : ''}`
   const legend = (
     <>
       <ChoroplethLegend

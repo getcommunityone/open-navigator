@@ -8,7 +8,7 @@ import HomeTiles, { HomeTilesView, weeklySample, weeklyTile } from './HomeTiles'
 
 // The Reels tile reads the reader's town: none here (ReelsStrip.test covers one).
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
-vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null, useSavedLocation: () => null }))
 vi.mock('../feed/useReaderFollows', () => ({ useReaderFollows: () => ({ signedIn: false, follows: [], pending: false, failed: false }) }))
 
 const town = { stateCode: 'AL', name: 'Testville', id: 'testville_0100001' }

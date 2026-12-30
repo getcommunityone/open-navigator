@@ -45,8 +45,8 @@ export function meetingCountyTitle(t: Pick<MapTitleInput, 'topic' | 'question' |
     return `${t.topic.label} ${t.topic.singular ? 'comes' : 'come'} up in ${pct(t.share)} of recorded meetings in ${t.place}`
   }
   if (t.share == null) return `${lead(t)} ${t.question ? 'Too' : 'too'} little on record in ${t.place} to compare`
-  const of = t.measure === 'passed' || t.measure === 'failed' ? 'votes' : 'the meetings we’ve read'
-  return `${lead(t)} ${t.question ? capital(HAPPENED[t.measure]) : HAPPENED[t.measure]} in ${pct(t.share)} of ${of} in ${t.place}`
+  if (t.measure === 'passed' || t.measure === 'failed') return `${lead(t)} ${pct(t.share)} of votes ${t.measure} in ${t.place}`
+  return `${lead(t)} ${t.question ? capital(HAPPENED[t.measure]) : HAPPENED[t.measure]} in ${pct(t.share)} of the meetings we’ve read in ${t.place}`
 }
 
 /**

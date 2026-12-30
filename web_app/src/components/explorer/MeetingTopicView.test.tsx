@@ -280,17 +280,17 @@ const listHeading = (html: string) => /Meetings that mentioned data centers in (
 
 describe('the map, its panel and the list under it speak for the same area (#5597)', () => {
   it.each([
-    ['the nation', { mapState: null, county: null, facts: { meetings: 9358 }, counted: { ids: '', total: 9358 } }, 'the United States', '9,358', 'United States'],
-    ['a state', { mapState: 'AL', county: null, facts: { meetings: 91 }, counted: { ids: '', total: 91 } }, 'Alabama', '91', 'Alabama'],
-    ['a county', { mapState: 'AL', county: '01073', facts: { meetings: 91 }, counted: { ids: 'testville_1,testville_2', total: 12 } }, 'Jefferson County, Alabama', '12', 'Jefferson County, Alabama'],
-  ] as const)('%s: one name and one number', (_, o, area, number, panel) => {
+    ['the nation', { mapState: null, county: null, facts: { meetings: 9358 }, counted: { ids: '', total: 9358 } }, 'the United States', '9,358', 'United States', 'come up most in Georgia meetings: 30%'],
+    ['a state', { mapState: 'AL', county: null, facts: { meetings: 91 }, counted: { ids: '', total: 91 } }, 'Alabama', '91', 'Alabama', 'by county in Alabama, all time.'],
+    ['a county', { mapState: 'AL', county: '01073', facts: { meetings: 91 }, counted: { ids: 'testville_1,testville_2', total: 12 } }, 'Jefferson County, Alabama', '12', 'Jefferson County, Alabama', 'Data centers come up in 20% of recorded meetings in Jefferson County, Alabama'],
+  ] as const)('%s: one name and one number', (_, o, area, number, panel, said) => {
     const html = renderLoaded({ url: base, readings: NO_READS, states: STATES, places: PLACES, ...o })
     const [, listed, count] = listHeading(html)
     expect(listed).toBe(area)
     expect(count).toBe(number)
     expect(mentionedIt(html)).toBe(number)
     expect(html).toMatch(new RegExp(`data-testid="area-panel"><div[^>]*><h2[^>]*>${panel}</h2>`))
-    expect(plain(html)).toContain(`Data centers in ${area}: came up`)
+    expect(plain(html)).toContain(said)
   })
 
   it('prints no number over the list when it is not the panel’s', () => {
@@ -319,7 +319,7 @@ describe('opening a county (#5597)', () => {
 
   it('says when there is too little on record to compare', () => {
     const html = renderLoaded({ url: `${base}?map_state=AL&county=01101`, mapState: 'AL', county: '01101', readings: NO_READS, states: STATES, places: PLACES })
-    expect(plain(html)).toContain('Data centers in Montgomery County, Alabama: too little on record to compare')
+    expect(plain(html)).toContain('Data centers: too few recorded meetings in Montgomery County, Alabama to compare')
     expect(plain(html)).toContain('Too little on record to compare Came up in 1 of 40 recorded meetings')
   })
 
