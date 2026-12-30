@@ -125,7 +125,10 @@ schema:
     name: subject_id
     logicalType: string
     physicalType: text
-    description: The AI analysis's subject identifier for the decision (event_decision.subject_id); unique only within one meeting's analysis.
+    description: 'The AI analysis''s subject identifier for the decision (event_decision.subject_id); unique only within one meeting''s analysis. Always null in public: publish_public_serving redacts this column.'
+    customProperties:
+    - property: redactedInPublic
+      value: true
   - id: subject_key
     name: subject_key
     logicalType: string
@@ -322,12 +325,18 @@ schema:
     name: primary_latitude
     logicalType: number
     physicalType: double precision
-    description: Primary geocoded point latitude (exposed for downstream/per-request proximity only).
+    description: 'Primary geocoded point latitude (exposed for downstream/per-request proximity only). Always null in public: publish_public_serving redacts this column.'
+    customProperties:
+    - property: redactedInPublic
+      value: true
   - id: primary_longitude
     name: primary_longitude
     logicalType: number
     physicalType: double precision
-    description: Primary geocoded point longitude (exposed for downstream/per-request proximity only).
+    description: 'Primary geocoded point longitude (exposed for downstream/per-request proximity only). Always null in public: publish_public_serving redacts this column.'
+    customProperties:
+    - property: redactedInPublic
+      value: true
   - id: time_decay
     name: time_decay
     logicalType: number

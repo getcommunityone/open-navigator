@@ -19,6 +19,186 @@ schema:
   name: event_place_geocoded
   physicalName: public.event_place_geocoded
   logicalType: object
-  description: public.event_place_geocoded — public.event_place with cached lat/lon coalesced from bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache source | NULL). One row per event_place row. Read this instead of event_place when you want best-available coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs.
+  description: public.event_place_geocoded — public.event_place with cached lat/lon coalesced from bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache source | NULL). One row per event_place row. Read this instead of event_place when you want best-available coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs. The public view shows a private home by its Census block group, never its address, and leaves out a numbered address nobody has checked (#5560).
   dataGranularityDescription: One row per event_place row.
-  properties: []
+  properties:
+  - id: event_place_id
+    name: event_place_id
+    logicalType: string
+    physicalType: text
+    description: PK — inherited from event_place (md5 surrogate of extraction_key).
+    required: true
+    unique: true
+    primaryKey: true
+    primaryKeyPosition: 1
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: extraction_key
+    name: extraction_key
+    logicalType: string
+    physicalType: text
+    description: Stable dedup key source_event_id || '_' || place_id, inherited from event_place.
+  - id: analysis_id
+    name: analysis_id
+    logicalType: integer
+    physicalType: integer
+    description: FK -> event_meeting.event_meeting_id (via event_place).
+    relationships:
+    - type: foreignKey
+      to: event_meeting.odcs.yaml#/schema/event_meeting/properties/event_meeting_id
+      customProperties:
+      - property: dbtTestSeverity
+        value: warn
+  - id: legacy_event_id
+    name: legacy_event_id
+    logicalType: integer
+    physicalType: integer
+    description: Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id).
+  - id: c1_event_id
+    name: c1_event_id
+    logicalType: string
+    physicalType: varchar(50)
+    description: Canonical OCD event id (civic_event.id, a string) of the analyzed meeting. Null when the analysis has no matching civic_event row.
+  - id: state_code
+    name: state_code
+    logicalType: string
+    physicalType: varchar(2)
+    description: Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row.
+  - id: state
+    name: state
+    logicalType: string
+    physicalType: text
+    description: Full state name derived from state_code (state_code_to_name macro).
+  - id: jurisdiction_name
+    name: jurisdiction_name
+    logicalType: string
+    physicalType: varchar(200)
+    description: Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name.
+  - id: jurisdiction_type
+    name: jurisdiction_type
+    logicalType: string
+    physicalType: varchar(50)
+    description: Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type.
+  - id: city
+    name: city
+    logicalType: string
+    physicalType: varchar(100)
+    description: City of the meeting, from civic_event.city.
+  - id: place_id
+    name: place_id
+    logicalType: string
+    physicalType: text
+    description: Stable place slug (event_place.place_id).
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: raw_text
+    name: raw_text
+    logicalType: string
+    physicalType: text
+    description: The words the transcript used for the place, as the AI quoted them.
+  - id: normalized_address
+    name: normalized_address
+    logicalType: string
+    physicalType: text
+    description: One-line, geocoder-friendly address the AI built for the place.
+  - id: place_type
+    name: place_type
+    logicalType: string
+    physicalType: text
+    description: Kind of place as the AI labelled it; the prompt asks for street_address, intersection, subdivision, facility, bridge, campus, neighborhood, corridor, jurisdiction_wide or other, but other values occur.
+  - id: street_address
+    name: street_address
+    logicalType: string
+    physicalType: text
+    description: Street address part of the place when the AI could parse one. Null otherwise.
+  - id: place_city
+    name: place_city
+    logicalType: string
+    physicalType: text
+    description: City of the place itself as the AI parsed it (places[].city), which can differ from the meeting's city.
+  - id: place_state_code
+    name: place_state_code
+    logicalType: string
+    physicalType: text
+    description: State of the place itself as the AI parsed it (places[].state); asked for as a 2-letter code but not checked.
+  - id: geocode_query
+    name: geocode_query
+    logicalType: string
+    physicalType: text
+    description: Text to send to a geocoder for this place; usually the same as normalized_address.
+  - id: latitude
+    name: latitude
+    logicalType: number
+    physicalType: float8
+    description: 'Best-available latitude: event_place.latitude, else cached ''ok'' lat.'
+  - id: longitude
+    name: longitude
+    logicalType: number
+    physicalType: float8
+    description: 'Best-available longitude: event_place.longitude, else cached ''ok'' lon.'
+  - id: geocode_source
+    name: geocode_source
+    logicalType: string
+    physicalType: text
+    description: 'Provenance of the surfaced coordinate: ''extract'' | cache source | NULL.'
+  - id: geocode_status
+    name: geocode_status
+    logicalType: string
+    physicalType: text
+    description: 'Geocode status as the AI wrote it in event_place (pending, ok, not_found or skipped). Not updated when the cache supplies coordinates: use geocode_source to see where latitude/longitude came from.'
+  - id: linked_decision_ids
+    name: linked_decision_ids
+    logicalType: object
+    physicalType: jsonb
+    description: JSON array of decision ids (D001, ...) in the same analysis that refer to this place.
+  - id: linked_item_ids
+    name: linked_item_ids
+    logicalType: object
+    physicalType: jsonb
+    description: JSON array of uncontested item ids (U001, ...) in the same analysis that refer to this place.
+  - id: mention_count
+    name: mention_count
+    logicalType: integer
+    physicalType: integer
+    description: Approximate number of times the place was discussed, as the AI counted it.
+  - id: source_ai_model
+    name: source_ai_model
+    logicalType: string
+    physicalType: varchar(100)
+    description: Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model).
+  - id: extracted_at
+    name: extracted_at
+    logicalType: timestamp
+    physicalType: timestamp
+    description: Partition key inherited from event_place.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: location_is_approximate
+    name: location_is_approximate
+    logicalType: boolean
+    physicalType: boolean
+    description: 'True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census block group.'
+  - id: block_group_geoid
+    name: block_group_geoid
+    logicalType: string
+    physicalType: text
+    description: The home's 12-digit Census block group; empty for any other place.
+  - id: area_name
+    name: area_name
+    logicalType: string
+    physicalType: text
+    description: The block group in words, as in 'Census block group 2, tract 125.02'; empty for any other place.

@@ -28,7 +28,9 @@ MAX_USD = 1.0
 SINCE = "2026-12-29"  # the day the job was first installed; earlier transcripts belong to the approved backlog run
 NOMINATIM_A_NIGHT = 500  # one request a second: about nine minutes
 BLOCK_BACKFILL_A_NIGHT = 500  # drains already-cached coordinates missing 2020 Census block_geoid (#5607)
-MODELS = ("meeting_place_tract", "meeting_entity_mention")
+# The homes (#5560) come after home_tracts, so a home looked up tonight has its area tonight.
+HOME_MODELS = ("stg_places__home_address", "event_place_home", "event_decision_home")
+MODELS = ("meeting_place_tract", "meeting_entity_mention", *HOME_MODELS)
 
 NEW_SQL = f"""
 SELECT d.video_id FROM {run.TRANSCRIPTS} d

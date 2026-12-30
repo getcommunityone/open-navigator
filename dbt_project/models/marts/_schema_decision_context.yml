@@ -15,8 +15,16 @@ models:
       named road from the decision's own primary place that agrees with the decision's own
       government (state, city/county) — see the model header for the exact rule. A decision
       with no row shows no place; vague or contradicting places (speech-to-text county names
-      such as "Dicab County") are never labelled.
+      such as "Dicab County") are never labelled. The public view labels a private home by its Census block group
+      ("A home in Census block group 2, tract 125.02"), never its address (#5560).
     config:
+      meta:
+        # what the public view changes (macros/served_home_area.sql)
+        public:
+          added:
+            - name: location_is_approximate
+              data_type: boolean
+              description: "True for a private home: the label names its Census block group, and the point is one inside it."
       materialized: table
       on_schema_change: fail
       contract:

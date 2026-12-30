@@ -10,6 +10,7 @@ import json
 import dbt_sql
 import psycopg2
 import pytest
+import yaml
 from ingestion.geocode import home_tracts
 from ingestion.geocode.census_batch import CensusGeocodeResult
 
@@ -585,6 +586,23 @@ def test_before_the_tables_exist_every_numbered_address_is_hidden(db, mode):
         "SELECT count(*), count(primary_place_id), count(subject_id) FROM public.event_decision",
     ) == [(5, 0, 0)]
     assert rows(db, "SELECT count(*) FROM public.decision_place_label") == [(0,)]
+
+
+@pytest.mark.parametrize("mode", ["view", "materialize"])
+def test_the_contracts_list_the_columns_each_public_relation_has(db, mode):
+    build(db, mode)
+    for table in TABLES:
+        contract = yaml.safe_load(
+            (dbt_sql.DBT / "contracts" / f"{table}.odcs.yaml").read_text()
+        )
+        found = rows(
+            db,
+            "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=%s ORDER BY ordinal_position",
+            table,
+        )
+        assert [c["name"] for c in contract["schema"][0]["properties"]] == [
+            r[0] for r in found
+        ], table
 
 
 # ---- the area ----

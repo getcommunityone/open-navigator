@@ -69,7 +69,8 @@ def _nominatim_geocode(
     except Exception as exc:
         if raise_on_error:
             raise
-        logger.warning("Nominatim failed for {!r}: {}", query, exc)
+        # The query and the error's URL can hold a home address (#5560).
+        logger.warning("Nominatim lookup failed: {}", type(exc).__name__)
         return None
     if not data:
         return None

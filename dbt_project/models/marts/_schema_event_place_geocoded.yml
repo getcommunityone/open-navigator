@@ -12,7 +12,8 @@ models:
   description: "public.event_place_geocoded \u2014 public.event_place with cached lat/lon coalesced from\
     \ bronze.place_geocode_cache (status='ok') and a geocode_source provenance column ('extract' | cache\
     \ source | NULL). One row per event_place row. Read this instead of event_place when you want best-available\
-    \ coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs.\n"
+    \ coordinates; coverage tracks the cache and is low until the nationwide geocode backfill runs. The public view shows a private\
+    \ home by its Census block group, never its address, and leaves out a numbered address nobody has checked (#5560).\n"
   config:
     tags:
     - marts
@@ -22,6 +23,19 @@ models:
     contract:
       enforced: true
     on_schema_change: fail
+    meta:
+      # what the public view changes (macros/served_home_area.sql, #5560)
+      public:
+        added:
+        - name: location_is_approximate
+          data_type: boolean
+          description: "True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census block group."
+        - name: block_group_geoid
+          data_type: text
+          description: "The home's 12-digit Census block group; empty for any other place."
+        - name: area_name
+          data_type: text
+          description: "The block group in words, as in 'Census block group 2, tract 125.02'; empty for any other place."
   columns:
   - name: event_place_id
     data_type: text

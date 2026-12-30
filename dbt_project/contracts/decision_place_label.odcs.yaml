@@ -19,7 +19,7 @@ schema:
   name: decision_place_label
   physicalName: public.decision_place_label
   logicalType: object
-  description: 'One row per AI-extracted decision that gets a place label: a street-level address or named road from the decision''s own primary place that agrees with the decision''s own government (state, city/county) — see the model header for the exact rule. A decision with no row shows no place; vague or contradicting places (speech-to-text county names such as "Dicab County") are never labelled.'
+  description: 'One row per AI-extracted decision that gets a place label: a street-level address or named road from the decision''s own primary place that agrees with the decision''s own government (state, city/county) — see the model header for the exact rule. A decision with no row shows no place; vague or contradicting places (speech-to-text county names such as "Dicab County") are never labelled. The public view labels a private home by its Census block group ("A home in Census block group 2, tract 125.02"), never its address (#5560).'
   dataGranularityDescription: 'One row per AI-extracted decision that gets a place label: a street-level address or named road from the decision''s own primary place that agrees with the decision''s own government (state, city/county) — see the model header for the exact rule.'
   properties:
   - id: event_decision_id
@@ -119,3 +119,8 @@ schema:
     logicalType: number
     physicalType: double precision
     description: Geocoded longitude of the place. Null when unknown, or when the point is outside the decision's own government (#5528).
+  - id: location_is_approximate
+    name: location_is_approximate
+    logicalType: boolean
+    physicalType: boolean
+    description: 'True for a private home: the label names its Census block group, and the point is one inside it.'
