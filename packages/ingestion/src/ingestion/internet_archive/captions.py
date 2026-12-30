@@ -22,6 +22,7 @@ import json
 import re
 import shutil
 import time
+import zlib
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -320,9 +321,7 @@ class FetchSummary:
     asked: int = 0
     with_text: int = 0
     stopped: str | None = None  # why the run ended before the list did
-    busy: bool = (
-        False  # another run was fetching into the folder, so this one asked for nothing
-    )
+    busy: bool = False  # another run was fetching, so this one asked for nothing
 
 
 @contextmanager
@@ -552,13 +551,25 @@ def load_row(folder: Path, ident: str, rec: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def load_rows(folder: Path, skip: Iterable[str] = ()) -> Iterator[tuple[Any, ...]]:
-    """Bronze rows of the folder's manifest, without the meetings in ``skip``."""
+    """Bronze rows of the folder's manifest, without the meetings in ``skip``.
+
+    A meeting with no answer yet and one whose saved file is damaged get no row, so they can be asked for again.
+    """
     if not (folder / "manifest.jsonl").exists():
         raise FileNotFoundError(f"missing {folder / 'manifest.jsonl'}")
     held = set(skip)
     for ident, rec in read_manifest(folder).items():
-        if ident not in held:
-            yield load_row(folder, ident, rec)
+        if ident in held:
+            continue
+        try:
+            row = load_row(folder, ident, rec)
+        except (OSError, EOFError, UnicodeDecodeError, zlib.error) as exc:
+            logger.warning(
+                "{}: the saved file can't be read ({})", ident, type(exc).__name__
+            )
+            continue
+        if row[5] != "missing":
+            yield row
 
 
 def load_folder(folder: Path, *, dry_run: bool = False, conn: Any = None) -> int:
@@ -579,7 +590,7 @@ def load_folder(folder: Path, *, dry_run: bool = False, conn: Any = None) -> int
     with conn.cursor() as cur:
         cur.execute(DDL)
         cur.execute(
-            f"SELECT identifier FROM {TRANSCRIPT_TABLE} WHERE segments IS NOT NULL OR status <> 'ok'"
+            f"SELECT identifier FROM {TRANSCRIPT_TABLE} WHERE segments IS NOT NULL OR status = 'error'"
         )
         held = [row[0] for row in cur.fetchall()]
     conn.commit()

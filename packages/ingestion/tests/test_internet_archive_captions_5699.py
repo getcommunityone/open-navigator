@@ -226,6 +226,21 @@ def test_a_line_with_text_is_not_replaced_by_a_later_empty_one(tmp_path):
     assert row[5] == "ok"
 
 
+def test_a_damaged_file_or_no_answer_yet_gets_no_row_and_the_rest_still_load(tmp_path):
+    whole = gzip.compress(VTT.encode())
+    for name, data in {"a-1": whole[: len(whole) // 2], "a-3": whole}.items():
+        path = tmp_path / "raw_gz" / f"{name}.vtt.gz"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(data)
+    lines = [
+        {"identifier": "a-1", "chars": 9, "saved_path": "raw_gz/a-1.vtt.gz"},
+        {"identifier": "a-2", "chars": 0, "error": None},
+        {"identifier": "a-3", "chars": 9, "saved_path": "raw_gz/a-3.vtt.gz"},
+    ]
+    (tmp_path / "manifest.jsonl").write_text("\n".join(map(json.dumps, lines)))
+    assert [(row[0], row[5]) for row in cap.load_rows(tmp_path)] == [("a-3", "ok")]
+
+
 def test_a_transcript_we_hold_is_never_blanked():
     assert "WHERE EXCLUDED.status = 'ok' OR" in cap.UPSERT_TRANSCRIPT
     assert "COALESCE(EXCLUDED.segments" in cap.UPSERT_TRANSCRIPT
