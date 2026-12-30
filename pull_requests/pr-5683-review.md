@@ -1,31 +1,32 @@
 ---
 pr: 5683
 branch: fix/5679-player-docks-on-scroll
-title: "fix(web_app): a playing recording moves out of the way when the reader scrolls"
+title: "fix(web_app): Watch plays the page's own video, and a popup moves aside when you scroll"
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: f9c8f7b626064d4c0e7ccf4937ab3f645e5871ab
+head_sha: 80a887f7ccb48824a633c638bc2b6507593e37e4
 verdict: approve
 ---
 
 # PR 5683 review
 
 ## Summary
-An open recording moves to the bottom-left corner once the page scrolls, and keeps playing.
+Watch plays the video already on the page instead of a second copy over it. Where a page has no video to use, the popup moves to the bottom-left corner once the reader scrolls.
 
 ## Scope of Change
-- `MeetingVideoContext.tsx`, a small `lib/recordingPopup.ts`, one test file and one doc page. Decision and meeting pages use it. No route, table or API changes.
+- `MeetingVideoContext.tsx`, `MeetingPlayer.tsx` (hands itself over to the context), a small `lib/recordingPopup.ts`, one test file and one doc page. Meeting, decision and Open Publica pages use them. No route, table or API changes.
 
 ## Checks
-- Before and after at 1400 by 800 and 390 by 844, in `pull_requests/assets/5683/`. The player element is the same one after the move, so it doesn't restart.
-- The scroll listener is there only while a large video is open, and is passive.
-- The small size is 384 by 216, over YouTube's 200 by 200 minimum.
-- The Back button stays clear on a computer.
+- Built on #5682, which keeps the page's video in view. Checked in a browser at 1400 by 800 and 390 by 844: after Watch there is one video, it is playing, no popup is drawn, and it is still in view 300 pixels further down.
+- The popup alone was checked before that at both sizes: it shrinks on scroll, enlarges, and shrinks again, with the same player element throughout.
+- The popup closes before the page's player starts, so two copies never play at once.
+- The page's player takes itself back when it leaves the page, so a closed "Watch & verify" falls back to the popup.
 
 ## Findings
 - Blocking: none.
-- Nit: on a phone the small player covers the bottom 260 pixels until it is closed.
+- Fixed: the first pictures showed residents' street addresses from the page's summary. They are cropped now. The page itself is #5559.
+- Nit: Watch pressed again after pausing starts from the item's moment, not from where the reader paused, as the popup did.
 
 ## CI Status
 Read on the PR's Checks tab; merged only with every required check green.
