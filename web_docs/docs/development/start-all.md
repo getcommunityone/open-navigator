@@ -66,6 +66,7 @@ installed copies differ from the repo (#4897).
 | Timer | When | What it does | Docs |
 |---|---|---|---|
 | `warehouse-backup` | 10:00 p.m. to 1:50 a.m. Central | Copies every warehouse table dbt can't make again whole to the private Google Drive folder, a part each night until the copy is whole; it only reads the database (#5464) | `web_docs/docs/deployment/backups.md` |
+| `platform-nightly` | 12:30 a.m. Central | Reads new agendas, minutes and upcoming meetings from the meeting platforms that are due, then rebuilds the meeting lists (#5725) | `meeting-platform-readers.md`, "The nightly read" |
 | `archive-meetings-nightly` | 2:00 a.m. Central | Lists new town meetings on archive.org, gives each its town, and loads their transcripts (#5699) | `internet-archive-community-media.md` |
 | `openpublica-nightly` | 3:00 a.m. Central | Pulls new Open Publica meetings and transcripts into bronze, then rebuilds their serving models (`openpublica-nightly-dbt`, #4231) | `web_docs/docs/data-sources/openpublica.md` |
 | `news-nightly` | 4:00 a.m. Central | Reads local news from the papers' feeds and the Internet Archive's nightly read, then rebuilds the town pages' news (#5673) | `web_docs/docs/data-sources/local-news-nightly.md` |
@@ -77,6 +78,9 @@ installed copies differ from the repo (#4897).
 | `ntfy-daily-brief` | 7:05 a.m. Central | Sends a low-priority ntfy morning update with a local frontend screenshot (#4904) | `job-alerts.md` |
 | `runtime-backup` | 12:20 p.m. Central | Copies the live app's own tables (accounts, readers' answers) to a private folder and keeps 30 days; it only reads the live database (#1775) | `web_docs/docs/deployment/backups.md` |
 | `job-watch` | every 15 minutes | Sends a phone alert when a long job ends or stalls | `job-alerts.md` |
+
+To install only the meeting platform timer: `python -m core_lib.systemd_units install platform-nightly`. To turn it
+off: `systemctl --user disable --now platform-nightly.timer`.
 
 Check every timer against the repo, and install what is missing or changed:
 

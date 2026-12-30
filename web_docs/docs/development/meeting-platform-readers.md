@@ -25,6 +25,8 @@ python -m scrapers.platforms.run --legistar-client dakota --jurisdiction-id dako
 python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
 # board names for CivicPlus agendas and minutes we already hold (#5716)
 python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-board --apply
+# the portals due tonight, as the nightly job reads them (#5725)
+python -m scrapers.platforms.run --due --max-minutes 90 --apply
 ```
 
 **What `--known-sources` reads.** Three lists, each portal once: the portals the website survey found, the ones registered
@@ -151,6 +153,67 @@ left, about 1 hour 40 minutes at the same speed, or about twice that at the defa
 Of 4,312 files in the built place list, 222 are not listed by the new SQL: 182 have cancelled titles; 39 were listed
 twice (`www` and not) on a day with one recorded meeting, and merged they now count as that meeting; 1 the old SQL drops
 too.
+
+## The nightly read (#5725)
+
+Agendas, minutes and upcoming meetings used to arrive only when a person started the reader. `platform-nightly.timer`
+now runs `python -m hosting.platform_nightly` at 12:30 a.m. Central, on the local warehouse only.
+
+**Which portals.** `--due` takes its list from the warehouse (`scrapers.platforms.discover.due_targets`): what each
+portal answered last time (`bronze_platform_portal`) and the dates of its meetings (`bronze_platform_meeting`).
+
+| Group, in reading order | Which portals | Read again after |
+|---|---|---|
+| Meeting this week | answered last time, with a meeting today or in the next 7 days | 20 hours |
+| Active | answered last time, with a meeting in the last 14 days | 20 hours |
+| Quiet | any other portal that answered | 7 days |
+| Error | gave an error | 30 days |
+| Refused | answered 403, 429 or a bot check | 30 days |
+
+Within a group, the portal read longest ago comes first. A portal that `robots.txt` disallows is never read. While a
+site refuses, it is not asked again for 30 days, under its `www` name too. BoardBook, eBoard and PowerDMS serve every
+government from one host, so one refusal there waits 30 days for all of them. Legistar and Vimeo also share a host, but
+a refusal there may be about one client, so only that portal waits.
+
+Not on the list: a government's own website, Cablecast, PrimeGov, NovusAGENDA and ParentSquare. They have no reader for
+this, or another command reads them.
+
+**How a night stops.**
+
+- No new portal is started after `--max-minutes` (90 for the job). Those already started finish.
+- A platform that refused 5 portals in a row, or 10 in all, gets no new ones that night. The others go on.
+- A refused host is not asked for anything more that night.
+- At most 4 CivicPlus portals are read at once. One vendor runs them, and it answered 429 to 16 at once (2026-12-20).
+- If our own network fails, the night writes down no errors, so no portal is left for 30 days because of us. After 25
+  failures in a row, from portals that answered last time, the read stops.
+
+**Nothing held is lost.** A `--due` read looks 45 days back and at everything ahead (`--since` changes that). A link,
+date, title, board, video, agenda or minutes text or vote already held is never emptied because a page no longer shows
+it, and a meeting's transcription state never goes backwards. A CivicPlus portal keeps its "board names read" note. The
+counts of new meetings and new links come from the warehouse, before and after each write. No run empties a held title
+or board name; the other protections are for `--due` only.
+
+**What the job does.** It reads, then rebuilds `platform_meeting`, `place_platform_meeting` and `upcoming_meeting`
+through the [guarded rebuild](nightly-rebuild-guard.md) (waiting up to an hour for another build), and clears the local
+API's cache. A failed night, or one whose build was skipped, sends a job alert, and the
+[morning brief](job-alerts.md) says how the night went. Each night adds one line to
+`data/cache/platform_nightly/runs.jsonl`.
+
+**Not rebuilt: `event_meeting_document`,** the list of agenda and minutes files. It is tagged `protected_after_drop`
+(#1825), so only the owner can release it for a nightly build. Until then, a newly read agenda or minutes file shows in
+the meeting lists but not where only that list is read.
+
+**How many portals (counted 2026-12-30, read-only).** 4,251 were due, most of them last read on 2026-12-20: 678 with a
+meeting this week, 1,112 active and 2,461 quiet. After the first week, a night has about 1,790 daily ones and about 350
+quiet ones. The quiet ones are read last, so the night's minutes must cover both, or some quiet portals are never read.
+`portals_left` in each night's line shows this.
+
+**Timed sample: PENDING.**
+
+```bash
+# 60 portals taken evenly from the whole list, so the sample has a night's own mix
+python -m scrapers.platforms.run --due --sample 60 --apply --summary-file data/cache/platform_nightly/sample.json
+```
 
 ## Bronze
 

@@ -167,6 +167,12 @@ and how many headlines it added, and passes on a problem at the Internet Archive
 hours, the brief starts with "Local news: no good run in over 26 hours.", and the first such brief from 7 a.m. Central is
 sent as urgent. Before the job's first run the line says no run is recorded, and nothing is urgent.
 
+**Meeting sites (#5725).** The "Meeting sites:" line says when
+[`platform-nightly`](meeting-platform-readers.md#the-nightly-read-5725) last ran, how many sites it read and how many new
+agendas, minutes and meetings came in, and how many sites are still due. A failed or skipped night says so. With no good
+run for more than 26 hours, the brief starts with "Meeting sites: no good run in over 26 hours.", handled as for local
+news.
+
 **Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
 from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum
 (`MIN_24H` in `daily_brief.py`) and starts with "Too low:" when a stage is under it. The first such brief from 7 a.m.
