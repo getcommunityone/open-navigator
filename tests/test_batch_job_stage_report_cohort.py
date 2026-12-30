@@ -182,6 +182,8 @@ class _SourcesCursor(_RecordingCursor):
             return [("AL", 100, 20, ts), ("??", 5, 0, ts)]
         if "-- held_openpublica" in sql:
             return [("AL", 30, ts)]
+        if "-- held_internet_archive" in sql:
+            return [("AL", 6, ts), ("??", 4, ts)]
         if "-- analysis_readings" in sql:
             return [("AL", 80, 45, datetime(2026, 12, 9, 23, 0))]
         if "-- openpublica_places" in sql:
@@ -209,14 +211,16 @@ def test_transcripts_count_every_source_once():
     with _mock_conn(cur) as conn:
         report = pipeline_stage_report(conn, cohort=None)
     tx = _all_row(report, "transcripts")
-    # LocalView 100 + 5 state-less, YouTube captions 20, Open Publica 30
-    assert {b["entity"]: b["done"] for b in tx["breakdown"]} == {"youtube": 20, "localview": 105, "openpublica": 30}
-    assert tx["done"] == 155
+    # LocalView 100 + 5 state-less, YouTube captions 20, Open Publica 30, archive.org 6 + 4 with no town yet (#5706)
+    assert {b["entity"]: b["done"] for b in tx["breakdown"]} == {
+        "youtube": 20, "localview": 105, "openpublica": 30, "internet_archive": 10,
+    }
+    assert tx["done"] == 165
     assert tx["total"] >= tx["done"]  # plus attempted YouTube videos still without a transcript
     # 22:00 Chicago wall time is served as 04:00 UTC the next day (#3343).
     assert tx["last_at"] == "2026-12-10T04:00:00+00:00"
     al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts")
-    assert al["done"] == 150
+    assert al["done"] == 156
 
 
 def test_analysis_light_counts_jev_readings_and_lite_stamps():
@@ -294,15 +298,20 @@ def test_videos_row_falls_back_to_caption_stamps_without_the_count():
     assert "breakdown" not in vids and vids["total"] >= vids["done"]
 
 
-# --- #3493: speaker-labelled transcripts (the Gemini audio pass) ------------------------------------------------------
+# --- #3493, #5706: speaker-labelled transcripts, from every source ----------------------------------------------------
 
 
 class _DiarizedCursor(_SourcesCursor):
     def fetchall(self) -> list:
         sql, _ = self.calls[-1]
+        if "-- tables_present" in sql:
+            return [("bronze.bronze_meeting_pass2_turn",), ("bronze.bronze_openpublica_transcript",)]
         if "-- transcripts_diarized" in sql:
-            ts = datetime(2026, 12, 13, 15, 0)
-            return [("AL", 40, ts), ("??", 2, ts)]
+            ts, new = datetime(2026, 12, 13, 15, 0), datetime(2026, 12, 14, 3, 0)
+            return [
+                ("AL", None, 40, 60, 5, new), ("AL", "gemini", 25, 25, 5, ts), ("AL", "openpublica_labels", 21, 41, 0, new),
+                ("??", None, 2, 2, 1, ts), ("??", "gemini", 2, 2, 1, ts),
+            ]
         return super().fetchall()
 
 
@@ -318,6 +327,21 @@ def test_speaker_labelled_step_follows_transcripts():
     assert d["total"] == _all_row(report, "transcripts")["done"]  # out of the transcripts held
     al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts_diarized")
     assert al["done"] == 40
+
+
+def test_speaker_labelled_step_lists_its_sources():
+    """Owner, 2026-12-30 (#5706): show the VidNavigator and Open Publica speaker steps on the page."""
+    cur = _DiarizedCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    d = _all_row(report, "transcripts_diarized")
+    # 27 + 21 is more than the 42 meetings: some have both, and the step counts a meeting once
+    assert [(s["key"], s["done"], s["total"], s["added_24h"]) for s in d["sources"]] == [
+        ("gemini", 27, 125, 6), ("openpublica_labels", 21, 41, 0),
+    ]
+    assert d["added_24h"] == 6 and d["last_at"] == max(s["last_at"] for s in d["sources"])
+    al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts_diarized")
+    assert [s["done"] for s in al["sources"]] == [25, 21]
 
 
 def test_speaker_labelled_step_honours_the_filter(monkeypatch: pytest.MonkeyPatch):

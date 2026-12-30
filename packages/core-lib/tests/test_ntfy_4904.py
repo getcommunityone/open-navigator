@@ -358,6 +358,24 @@ def test_too_low_needs_a_real_number_and_work_left_5666(discover, expected):
     assert daily_brief.too_low(None) == []
 
 
+def test_too_low_watches_the_nightly_job_not_another_source_5706():
+    """Open Publica's labels and archive.org's thousands of transcripts must not hide that a nightly job stopped."""
+    stages = {
+        "transcripts_diarized": {
+            "added_24h": 400,
+            "sources": [{"key": "gemini", "added_24h": 3}, {"key": "openpublica_labels", "added_24h": 397}],
+        },
+        "transcripts": {
+            "added_24h": 9100,
+            "breakdown": [{"entity": "youtube", "done": 1}, {"entity": "internet_archive", "added_24h": 9000}],
+        },
+    }
+    assert daily_brief.too_low({"stages": stages}) == [
+        "100 new transcripts in 24 hours, expected 500 or more",
+        "3 meetings with speakers labelled by Gemini in 24 hours, expected 50 or more",
+    ]
+
+
 def test_too_low_is_loud_once_a_day_and_never_at_night_5666(tmp_path):
     three_am, eight_am = datetime(2026, 12, 30, 9, tzinfo=UTC), datetime(2026, 12, 30, 14, tzinfo=UTC)
     assert not daily_brief.urgent_is_due(tmp_path, three_am)
