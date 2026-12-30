@@ -7,6 +7,7 @@ import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import MakeMyTown from '../../components/place/MakeMyTown'
 import NicknameLine from '../../components/place/PlaceNickname'
+import TownMoreTabs from '../../components/place/TownMoreTabs'
 import TownLinks from '../../components/place/TownLinks'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
@@ -77,6 +78,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   const Name = front ? 'h1' : 'p'
   const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
+  const tabs = townTabs(id, { weekly, events, news, schools, publicSafety })
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
@@ -151,7 +153,8 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
         <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
       </WeeklyStrip>
 
-      <nav aria-label={`${place.name} sections`} className="relative mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3" data-testid="town-tabs">
+      <nav aria-label={`${place.name} sections`} className="mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3 sm:justify-center">
+        <div className="relative flex min-w-0 items-center max-sm:flex-1" data-testid="town-tabs">
         {edges.left && (
           <button
             type="button"
@@ -167,7 +170,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           ref={strip}
           className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible"
         >
-          {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
+          {tabs.filter((t) => !t.more).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
@@ -194,6 +197,8 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
             <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
+        </div>
+        <TownMoreTabs tabs={tabs.filter((t) => t.more)} />
       </nav>
     </div>
   )

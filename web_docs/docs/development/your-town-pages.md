@@ -60,6 +60,11 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
+- Six tabs at most stand in the strip (#5765): Front Page, News, Meetings, Government, Events and Taxes. **More** holds Schools,
+  Public Safety, Community and Our Town Weekly. Each keeps its own address, and More names the section when it is the one open.
+- The front page has no floating Back button: the breadcrumb is its way up. The sections under it keep the button.
+- On the front page, "How your officials voted" is first in the right column, then the news, then what's coming up. On a phone
+  the votes come right after the decisions.
 - A nickname shows as "Around [nickname]" under the name, linked to its Wikidata item, whenever Wikidata has
   one ([Place nicknames](../data-sources/wikidata-place-nicknames.md), #4212, #4425). Our Town Weekly's pages sit under the same
   masthead.
