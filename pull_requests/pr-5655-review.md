@@ -1,43 +1,29 @@
 ---
 pr: 5655
+issue: 5549
 branch: fix/5549-body-name-not-tuscaloosa
 title: "fix(dbt): clear a leftover Tuscaloosa label from other cities' meetings"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: d79a89700d7c917fb5f3d2b7ba91cee7000da1b4
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(dbt): clear a leftover Tuscaloosa label from other cities' meetings
+# PR Review: clear a leftover Tuscaloosa label from other cities' meetings
 
 ## Summary
 
-Automated review (#648) for PR #5655 on `fix/5549-body-name-not-tuscaloosa`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`event_meeting.body_name` is cleared when it names Tuscaloosa and the meeting is another place's. A `post_hook` does it,
+because the table is append-only and the two wrong rows are already stored.
 
-## Scope of Change
+## Checked
 
-- `dbt_project/contracts/event_meeting.odcs.yaml`
-- `dbt_project/macros/clear_demo_body_name.sql`
-- `dbt_project/models/marts/_schema_event_extractions.yml`
-- `dbt_project/models/marts/event_meeting.sql`
-- `dbt_project/tests/assert_event_meeting_jurisdiction_not_tuscaloosa_demo.sql`
-- `tests/db/test_event_meeting_demo_body_name_5549.py`
-- `web_docs/docs/development/analysis-model-preference.md`
-
-## CI Status
-
-See the PR checks on `d79a89700d7c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The db tests failed before the fix and pass now. They run the real macro and the real dbt test.
+- Whole suite: 13,593 passed, 117 skipped. The data contract is current.
+- The hook runs after the one that copies `body_name` onto stored rows, and a test holds that order.
+- Grain, columns and types are unchanged.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -47,12 +33,10 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None in the code. After merging, `event_meeting` and `decision_clip` must be rebuilt, and the number of names cleared
+checked on the warehouse. The issue found two. The whole dbt project could not be parsed here.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A Tuscaloosa meeting with no place and no city on record loses its body's name too. The issue asks for this, and
+  `jurisdiction` has worked that way since #593.
