@@ -150,6 +150,11 @@ def test_a_resident_is_left_out_when_nothing_says_which_word_is_the_first_name()
     assert who("karen_reverend_resident_tuscaloosa") is None
 
 
+def test_an_alder_is_an_official_and_a_resident_called_alder_is_not():
+    assert who("dana_kowalski_alder_tuscaloosa") == {"name": "Dana Kowalski", "role": "Alder", "kind": "official"}
+    assert who("karen_alder_resident_tuscaloosa") == {"name": "Karen A.", "role": None, "kind": "resident"}
+
+
 def test_an_officials_name_is_not_touched_by_the_name_order_rule():
     assert who("whitfield_karen_councilor_tuscaloosa")["name"] == "Whitfield Karen"
     assert who("qwzx_vbnmq_councilor_tuscaloosa")["name"] == "Qwzx Vbnmq"

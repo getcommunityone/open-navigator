@@ -1,5 +1,7 @@
 """Server-side redaction of raw private resident speaker slugs (#4744)."""
 
+import pytest
+
 from api.routes.decision_people import redact_speaker_slug, redact_speaker_slugs
 
 
@@ -55,3 +57,21 @@ def test_a_slug_whose_name_order_is_unknown_gives_no_name():
     assert redact_speaker_slug("qwzx_vbnmq_resident_tuscaloosa") == "resident"
     assert redact_speaker_slug("qwzx_vbnmq_tuscaloosa") is None
     assert redact_speaker_slug("whitfield_karen_councilor_tuscaloosa") == "whitfield_karen_councilor_tuscaloosa"
+
+
+@pytest.mark.parametrize(
+    "slug",
+    ["dana_kowalski_alder_madison_5548000", "kowalski_alder_madison", "alder_kowalski_madison", "dana_kowalski_councilperson_x",
+     "dana_kowalski_selectmen_dover", "dana_kowalski_select_member_dover", "dana_kowalski_selectboard_member_dover",
+     "dana_kowalski_assemblywoman_reno", "dana_kowalski_senator_reno", "dana_kowalski_supervisor_x"],
+)  # fmt: skip
+def test_elected_titles_are_officials(slug):
+    assert redact_speaker_slug(slug) == slug
+
+
+def test_a_title_that_is_somebodys_last_name_is_not_an_office():
+    assert redact_speaker_slug("karen_alder_resident_tuscaloosa") == "karen_a_resident"
+    assert redact_speaker_slug("karen_alder_tuscaloosa") == "karen_a"
+    assert redact_speaker_slug("karen_judge_resident_tuscaloosa") == "karen_j_resident"
+    # A resident, whatever the place's name brings after it.
+    assert redact_speaker_slug("karen_whitfield_resident_police_jury_ward") == "karen_w_resident"
