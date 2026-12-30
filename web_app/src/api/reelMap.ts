@@ -20,7 +20,8 @@ export async function fetchMeetingMap(meetingId: number): Promise<MeetingMap | n
   }
 }
 
-export async function fetchReelsOverview(): Promise<ReelsOverview> {
-  const { data } = await api.get<ReelsOverview>('/reels/overview', { params: { kinds: REEL_KINDS.join() } })
+/** `theme` narrows the total and the towns; `since` (YYYY-MM-DD) narrows everything. */
+export async function fetchReelsOverview({ theme, since }: { theme?: string; since?: string } = {}): Promise<ReelsOverview> {
+  const { data } = await api.get<ReelsOverview>('/reels/overview', { params: { kinds: REEL_KINDS.join(), theme, since } })
   return data
 }

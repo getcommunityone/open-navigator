@@ -22,6 +22,8 @@ export interface ReelQuery {
   state?: string
   /** An event_meeting_id: that meeting's clips, in the order they happened. */
   meeting?: number
+  /** A first meeting date, YYYY-MM-DD: only meetings on or after it. */
+  since?: string
   /** Words, 2 to 80 characters: every one is in the clips that come back. */
   q?: string
   /** A 15-digit 2020 Census block GEOID. */
@@ -42,6 +44,7 @@ export async function fetchReels({
   theme,
   state,
   meeting,
+  since,
   q,
   block,
   block_group,
@@ -51,7 +54,7 @@ export async function fetchReels({
   // One meeting's list is its decisions, as its Topic map counts them, so "Play all" plays the number it says.
   const kinds = (meeting === undefined ? REEL_KINDS : ['decision']).join()
   const { data } = await api.get<ReelList>('/reels', {
-    params: { kinds, limit, offset, topic, place, theme, state, meeting, q, block, block_group, tract, fallback },
+    params: { kinds, limit, offset, topic, place, theme, state, meeting, since, q, block, block_group, tract, fallback },
   })
   return data
 }

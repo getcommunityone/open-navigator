@@ -114,11 +114,11 @@ export function byState(towns: readonly Pick<TownCount, 'state' | 'state_code' |
 }
 
 /** What the theme circles show: the one theme with the most clips, or a plain count when two or more tie. */
-export function themesTitle(counts: readonly { label: string; count: number }[], total: number): string {
+export function themesTitle(counts: readonly { label: string; count: number }[], total: number, topics = counts.length): string {
   const [first, second] = counts
   if (!first) return 'No topics on record'
   if (!second) return `${first.label}: ${moments(first.count)}`
-  if (first.count === second.count) return `${counts.length} topics in ${moments(total)}`
+  if (first.count === second.count) return `${topics} topics in ${moments(total)}`
   return `${first.label} has the most: ${first.count.toLocaleString('en-US')} of ${moments(total)}`
 }
 
@@ -133,4 +133,24 @@ export function initials(name: string): string {
   const words = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w) && !/^(jr|sr|dr|mr|mrs|ms)\.?$/i.test(w))
   const [first, last] = [words[0], words.length > 1 ? words[words.length - 1] : undefined]
   return `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase()
+}
+
+/** How far back the All meetings view of the Topic map goes. `said` is what a title adds. */
+export const WHENS = [
+  { value: 'any', label: 'Any date', said: '', days: 0 },
+  { value: 'month', label: 'Past 30 days', said: 'past 30 days', days: 30 },
+  { value: 'quarter', label: 'Past 3 months', said: 'past 3 months', days: 91 },
+  { value: 'year', label: 'Past 12 months', said: 'past 12 months', days: 365 },
+] as const
+
+export type When = (typeof WHENS)[number]['value']
+
+export const whenSaid = (when: When): string => WHENS.find((w) => w.value === when)!.said
+
+/** The first meeting date a choice keeps, as YYYY-MM-DD on the reader's calendar; undefined for any date. */
+export function sinceFor(when: When, today = new Date()): string | undefined {
+  const { days } = WHENS.find((w) => w.value === when)!
+  if (!days) return undefined
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

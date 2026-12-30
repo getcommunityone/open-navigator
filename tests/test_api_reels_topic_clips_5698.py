@@ -147,9 +147,9 @@ def test_a_town_with_no_meeting_page_is_in_the_overview(monkeypatch) -> None:
     assert body["towns"] == [{**town, "latest_date": "2026-12-01"}]
     assert (body["kinds"], body["total"], body["themes"]) == (["topic"], 2, [])
     # Recordings are counted, so a town with no meeting page isn't at 0, and only a real page is named.
-    assert "count(DISTINCT c.video_id) AS meetings" in reel_map._TOWNS_SQL
+    assert "count(DISTINCT c.video_id) AS meetings" in reel_map._towns_sql(False, False)
     # ... and only one with a decision, which is what its map draws.
-    assert "FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id" in reel_map._TOWNS_SQL
+    assert "FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id" in reel_map._towns_sql(False, False)
 
 
 @pytest.mark.parametrize(("query", "kinds"), [("", DECISIONS), ("?kinds=topic", ["topic"]), ("?kinds=decision,topic", BOTH)])
@@ -164,9 +164,24 @@ def test_the_overview_counts_with_the_lists_kinds_and_filter(monkeypatch, query,
         assert "c.kind = ANY($1::text[])" in sql and sent == (kinds,) and SAFE in sql and "FROM reel c" in sql
 
 
+def test_the_overview_narrowed_by_theme_and_date_counts_what_the_list_holds(monkeypatch) -> None:
+    """#5643: the map's topic and date menus. The total is the list's own; the menus' counts follow the date only."""
+    conn = _MapConn(total=5, topics=[])
+    assert _map(monkeypatch, conn, "overview?kinds=decision&theme=Parks&since=2026-12-01").status_code == 200
+    since = date(2026, 12, 1)
+    count_sql, _, params = reels._queries(None, None, "Parks", kinds=DECISIONS, since=since)
+    assert conn.calls[0] == (count_sql, tuple(params)) and since in params
+    (themes, themes_sent), (topics, topics_sent), (towns, towns_sent) = conn.calls[1:]
+    assert "c.meeting_date >= $2::date" in themes and themes_sent == (DECISIONS, since)
+    assert "c.meeting_date >= $2::date" in topics and topics_sent == (DECISIONS, since)
+    assert "d.primary_theme = $2::text" in towns and "c.meeting_date >= $3::date" in towns
+    assert towns_sent == (DECISIONS, "Parks", since)
+    assert _map(monkeypatch, _MapConn(), "overview?since=yesterday").status_code == 422
+
+
 def test_a_topic_is_counted_as_its_slug_lists_it() -> None:
     """Old themes share slugs with curated topics, and ``?topic=<slug>`` lists the highest id only."""
-    sql = reel_map._TOPICS_SQL
+    sql = reel_map._topics_sql(False)
     assert "ct.topic_id = (SELECT max(x.topic_id) FROM civicsearch_topic x WHERE x.query_id = ct.query_id)" in sql
     assert "ORDER BY count(*) DESC, ct.name" in sql
 
