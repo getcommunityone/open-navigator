@@ -5,7 +5,7 @@ title: "fix(web_app): Watch plays the page's own video, and a popup moves aside 
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: claude
-head_sha: 80a887f7ccb48824a633c638bc2b6507593e37e4
+head_sha: 860ab1a1cbb3da8d2cc15a2979dc883fd5e69ac6
 verdict: approve
 ---
 
