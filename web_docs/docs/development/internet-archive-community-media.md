@@ -276,9 +276,26 @@ another place's.
 
 1,366 places have a 2026 recording, no agenda or minutes with us and a website on record. A sample of 40 of them, each
 with a website no other place shares, is in
-`packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv`. **The sample has not been run
-yet**, so we don't know how many have documents or how long a full run would take. A capture from 2025 on can be an
+`packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv`. A capture from 2025 on can be an
 older document, so the summary counts addresses that name 2025 or later separately.
+
+**The sample, 30 December 2026** (GitHub Actions run 52824964007):
+
+| Measure | Places, of 40 |
+|---|---|
+| Answered | 39 (one timed out) |
+| With a page or file whose address says agenda or minutes | 23 |
+| With a PDF or Word file | 10 |
+| With a file for one meeting | 9 |
+| With an address that names 2025 or later | 10 |
+
+The 10 places have 2,050 PDF or Word files, from 1 to 498 each. Two places reached the limit of 500 addresses, so they have
+more. Many files are from earlier years: only some will match a recording. The first try, an hour before, got no answer from
+6 of 7 places (503, 504 and timeouts) and stopped itself after 5 minutes.
+
+**The sum for all 1,366 places:** 34 seconds a place is about 13 hours, one request at a time. A GitHub Actions job ends after
+6 hours, so it needs three runs, best places first. If the sample holds, about 340 places would gain files (with 40 places, the
+true share could be anywhere from about 14 to 40 in 100). Nothing beyond the sample has been run.
 
 ### Documents uploaded to archive.org
 
