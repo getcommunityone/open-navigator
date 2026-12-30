@@ -8,7 +8,7 @@ Evaluates decisions across three dimensions:
 """
 import asyncio
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import BaseAgent, AgentRole, AgentMessage, MessageType, AgentStatus
@@ -207,7 +207,7 @@ class DebateGraderAgent(BaseAgent):
                 "grade": self._score_to_grade(overall_score),
                 "summary": self._generate_summary(harms_score, solvency_score, topicality_score)
             },
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(UTC).isoformat()
         }
     
     def _grade_harms(self, text: str) -> Dict[str, Any]:
