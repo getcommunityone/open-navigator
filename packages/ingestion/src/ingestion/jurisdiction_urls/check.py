@@ -224,6 +224,26 @@ async def run_checks(
     return results
 
 
+def site_of(url: str) -> str:
+    """The host without ``www.``: ``http://www.nola.gov`` and ``https://nola.gov`` are one site."""
+    return host_of(url).removeprefix("www.")
+
+
+def several_sites(
+    cands: Iterable[Candidate], recordings: dict[str, int]
+) -> list[Candidate]:
+    """Only places with more than one website on record, those with the most recordings first (#5738).
+
+    One address per site: the same site written two ways is asked once.
+    """
+    by_place: dict[str, dict[str, Candidate]] = defaultdict(dict)
+    for c in cands:
+        by_place[c.jurisdiction_id].setdefault(site_of(c.url), c)
+    places = [j for j, sites in by_place.items() if len(sites) > 1]
+    places.sort(key=lambda j: (-recordings.get(j, 0), j))
+    return [c for j in places for c in by_place[j].values()]
+
+
 # ---------------------------------------------------------------- warehouse
 
 
@@ -316,6 +336,18 @@ def load_candidates(
     return sorted(out.values(), key=lambda c: (c.jurisdiction_id, c.url))
 
 
+def load_recordings(engine) -> dict[str, int]:
+    """This year's recordings per place."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT jurisdiction_id, count(*) FROM public.meeting_source_map WHERE is_recorded "
+                "AND meeting_date BETWEEN date_trunc('year', current_date)::date AND current_date GROUP BY 1"
+            )
+        )
+        return {j: n for j, n in rows if j}
+
+
 def ensure_table(engine) -> None:
     with engine.begin() as conn:
         conn.execute(text(DDL))
@@ -352,7 +384,21 @@ async def amain(args: argparse.Namespace) -> None:
     engine = get_sync_engine()
     if not args.dry_run:
         ensure_table(engine)
-    cands = load_candidates(engine, args.states, args.resume)
+    # With --several-sites, sites are counted before the ones already checked are dropped.
+    cands = load_candidates(
+        engine, args.states, None if args.several_sites else args.resume
+    )
+    if args.several_sites:
+        recordings = load_recordings(engine)
+        cands = several_sites(cands, recordings)
+        if args.with_recordings:
+            cands = [c for c in cands if recordings.get(c.jurisdiction_id)]
+        if args.resume is not None:
+            todo = {
+                (c.jurisdiction_id, c.url)
+                for c in load_candidates(engine, args.states, args.resume)
+            }
+            cands = [c for c in cands if (c.jurisdiction_id, c.url) in todo]
     if args.limit:
         cands = cands[: args.limit]
     logger.info(
@@ -381,6 +427,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--states", nargs="+", help="state codes, e.g. AL TX")
     p.add_argument("--limit", type=int, help="check at most N candidate URLs")
     p.add_argument("--dry-run", action="store_true", help="check but write nothing")
+    p.add_argument(
+        "--several-sites",
+        action="store_true",
+        help="only places with more than one website on record, most recordings this year first",
+    )
+    p.add_argument(
+        "--with-recordings",
+        action="store_true",
+        help="with --several-sites: only places with a recording this year",
+    )
     p.add_argument(
         "--resume",
         type=int,

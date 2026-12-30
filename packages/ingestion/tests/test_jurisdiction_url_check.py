@@ -139,3 +139,20 @@ def test_summarize():
         [mk(200, "https://a.gov/"), mk(200, "https://b.gov"), mk(None, None, "robots")]
     )
     assert s["status"] == {200: 2, "robots": 1} and s["final_url_differs"] == 1
+
+
+def test_several_sites_takes_places_with_more_than_one_site_most_recordings_first():
+    """#5738: one address per site, places with one site left out, busiest place first."""
+    cands = [
+        c.Candidate("quiet", "https://a.gov", "gsa"),
+        c.Candidate("quiet", "https://b.org", "wikidata"),
+        c.Candidate("one", "https://c.gov", "gsa"),
+        c.Candidate("one", "http://www.c.gov/", "league"),
+        c.Candidate("busy", "https://d.gov", "gsa"),
+        c.Candidate("busy", "https://e.gov", "gsa"),
+        c.Candidate("busy", "http://www.e.gov", "wikipedia"),
+    ]
+    out = c.several_sites(cands, {"busy": 9})
+    assert [(x.jurisdiction_id, x.url) for x in out] == [
+        ("busy", "https://d.gov"), ("busy", "https://e.gov"), ("quiet", "https://a.gov"), ("quiet", "https://b.org"),
+    ]
