@@ -19,8 +19,8 @@ describe('pinSpots', () => {
 
 it('says a home’s place is approximate, and says nothing about an exact one', () => {
   const at = pin('a', 30.5, -88.5)
-  expect(approximateLine({ ...at, location_is_approximate: true, area_name: 'northeast Springfield near Main St and I-20' })).toBe(
-    'Approximate location: a point inside northeast Springfield near Main St and I-20',
+  expect(approximateLine({ ...at, location_is_approximate: true, area_name: 'northeast Springfield near Main St and I-20 (ZIP 35404)' })).toBe(
+    'Approximate location: a point inside northeast Springfield near Main St and I-20 (ZIP 35404)',
   )
   expect(approximateLine({ ...at, location_is_approximate: true, area_name: null })).toBe('Approximate location: a point inside its Census area')
   expect(approximateLine({ ...at, location_is_approximate: false })).toBeNull()

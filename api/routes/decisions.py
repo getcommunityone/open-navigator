@@ -270,8 +270,8 @@ class DecisionMapPin(BaseModel):
     normalized_address: Optional[str] = None
     #: A private home: the point is one inside its Census area, never the home itself (#5560).
     location_is_approximate: bool = False
-    #: That area in words: "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave" when 10 or more homes are in
-    #: the block, else its tract, "northeast Springfield near Main St" (#5636). Null when the place isn't a home.
+    #: That area in words: "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)" when 10 or
+    #: more homes are in the block, else its tract, "northeast Springfield near Main St (ZIP 35404)" (#5636). Null when the place isn't a home.
     area_name: Optional[str] = None
     is_primary: bool = False
 

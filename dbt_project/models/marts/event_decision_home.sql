@@ -22,7 +22,7 @@
     is_called_home                  the record calls every one of them a home. The API then says "a home" where an address was
                                     taken out, and "an address" for any other decision.
     tract_geoid, area_name          set only when those homes are all in one known tract. The name is their block's when they are all shown by
-                                    one block, else the tract's (#5636): "an address in northeast Springfield near Main St and I-20".
+                                    one block, else the tract's (#5636): "an address in northeast Springfield near Main St and I-20 (ZIP 35404)".
 */
 
 {%- set suffix = '(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|highway|hwy|place|pl|circle|cir|parkway|pkwy|terrace|trail)' %}

@@ -10,8 +10,8 @@ left into a sentence. It never sees the address, so it can't bring one back. Not
     -> Demolition ordered at an address (not shown)                 nothing more is known
 
 The area's name is written once, by the dbt model ``int_census__home_area``, to stand after "in", and stored in
-``event_decision_home`` (#5636): "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave" when 10 or more homes are in
-that block, else the tract, "northeast Springfield near Main St and I-20". This module only puts that text in.
+``event_decision_home`` (#5636): "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)" when 10 or more
+homes are in that block, else the tract, "northeast Springfield near Main St and I-20 (ZIP 35404)". This module only puts that text in.
 
 The area never stands beside a private person's name, because it would say where that person lives (owner's rule, #5560). So
 where the area is shown the name goes: "Jane D. asked for a fence at (address removed)" is "A person asked for a fence at a

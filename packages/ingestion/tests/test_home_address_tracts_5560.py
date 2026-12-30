@@ -44,7 +44,7 @@ CREATE TABLE gold.item_interestingness (event_decision_id text, meeting_id int, 
   public_comment_speaker_count int, net_dollar_impact numeric, appearance_idx int, is_reversal boolean, is_revisit boolean,
   primary_latitude float8, primary_longitude float8, time_decay float8, interestingness_score float8, top_signals jsonb);
 CREATE TABLE bronze.bronze_census_block_2020 (block_geoid text primary key, state_fips text, county_fips text, place_fips text, cousub_fips text,
-  population int);
+  population int, zcta text);
 CREATE TABLE gold.jurisdictions (jurisdiction_id text, geoid text, jurisdiction_type text, name text, latitude numeric, longitude numeric,
   area_sq_miles numeric, population bigint, is_government boolean);
 CREATE TABLE gold.census_block_group (geoid text primary key, state_code text, state text, latitude float8, longitude float8);

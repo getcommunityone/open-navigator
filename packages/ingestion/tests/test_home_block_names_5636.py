@@ -42,19 +42,21 @@ BLOCK = TRACT + "1004"  # 24 homes, four streets
 SMALL = TRACT + "1005"  # 9 homes, the same streets
 CREEK = TRACT + "1006"  # 40 homes, but a creek and a rail line are most of its outline
 BLOCK_POINT = (30.41, -88.41)
-BLOCK_AREA = "the Census block bounded by 2nd St, 3rd St, Birch Ave and Cedar Ave"
-TRACT_AREA = "northeast Fernwood near Alder Blvd and I-99"
+ZIP = "36600"
+BLOCK_AREA = "the Census block bounded by 2nd St, 3rd St, Birch Ave and Cedar Ave (ZIP 36600)"
+TRACT_AREA = "northeast Fernwood near Alder Blvd and I-99 (ZIP 36600)"
 SQUARE = {"Cedar Ave": 90, "Birch Ave": 80, "3rd St": 60, "2nd St": 55, "Tiny Ct": 5}
 
 
-def add_census(cur, blocks=None, roads=None, town=("0112345", "city", "Fernwood", 30.32, -88.50, 40.0, 50_000), people=1000):
+def add_census(cur, blocks=None, roads=None, town=("0112345", "city", "Fernwood", 30.32, -88.50, 40.0, 50_000), people=1000, zips=(ZIP, ZIP, ZIP)):
     cur.execute(block_streets.CREATE_SQL)
-    for geoid, homes, streets, outline in blocks if blocks is not None else [
+    given = blocks if blocks is not None else [
         (BLOCK, 24, SQUARE, 300), (SMALL, 9, SQUARE, 300), (CREEK, 40, {"Cedar Ave": 90, "Birch Ave": 50}, 300),
-    ]:  # fmt: skip
+    ]  # fmt: skip
+    for (geoid, homes, streets, outline), zcta in zip(given, zips, strict=False):
         cur.execute(f"INSERT INTO {block_streets.BLOCKS} VALUES (%s, %s, %s, %s, %s)", [geoid, homes, outline, *BLOCK_POINT])
-        cur.execute("INSERT INTO bronze.bronze_census_block_2020 VALUES (%s, '01', '097', %s, NULL, %s)",
-                    [geoid, town[0][2:] if town and town[1] == "city" else None, people])  # fmt: skip
+        cur.execute("INSERT INTO bronze.bronze_census_block_2020 VALUES (%s, '01', '097', %s, NULL, %s, %s)",
+                    [geoid, town[0][2:] if town and town[1] == "city" else None, people, zcta])  # fmt: skip
         for name, long in streets.items():
             cur.execute(f"INSERT INTO {block_streets.STREETS} VALUES (%s, %s, 'S1400', %s)", [geoid, name, long])
     for name, long in (roads if roads is not None else {"I- 99": 900, "Alder Blvd E": 700, "Alder Blvd": 700, "Oak Hwy": 300}).items():
@@ -99,7 +101,7 @@ def test_a_block_with_ten_homes_is_named_by_its_streets_and_a_smaller_one_is_not
 )  # fmt: skip
 def test_what_names_a_block(empty, homes, streets, name):
     add_census(empty, blocks=[(BLOCK, homes, streets, 300)])
-    assert areas(empty).get(BLOCK) == name
+    assert areas(empty).get(BLOCK) == (name and f"{name} (ZIP {ZIP})")
 
 
 @pytest.mark.parametrize(
@@ -115,7 +117,20 @@ def test_what_names_a_block(empty, homes, streets, name):
 )  # fmt: skip
 def test_what_names_a_tract(empty, town, roads, name):
     add_census(empty, town=town, roads=roads)
-    assert areas(empty)[TRACT] == name
+    assert areas(empty)[TRACT] == f"{name} (ZIP {ZIP})"
+
+
+@pytest.mark.parametrize(
+    ("zips", "block", "tract"),
+    [
+        (("36601", "36602", "36602"), " (ZIP 36601)", " (ZIP 36602)"),  # the block has its own, the tract the one most of its people have
+        (("36601", "36602", None), " (ZIP 36601)", ""),  # no ZIP has more than half of the tract's people
+        ((None, None, None), "", ""),
+    ],
+)
+def test_the_zip_code_ends_the_name(empty, zips, block, tract):
+    add_census(empty, zips=zips)
+    assert areas(empty) == {BLOCK: BLOCK_AREA.replace(f" (ZIP {ZIP})", block), TRACT: TRACT_AREA.replace(f" (ZIP {ZIP})", tract)}
 
 
 # ---- what is served ----

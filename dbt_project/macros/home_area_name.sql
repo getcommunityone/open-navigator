@@ -1,15 +1,21 @@
 {#-
     How the place of a private home is said (#5560, #5636). Each name is written to stand after "in": "a home in …".
 
-        in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave      its block has 10 or more homes
-        in northeast Springfield near Main St and I-20                            any other home: part of its town, and up to two main roads
-        in Census tract 125.02                                                    we hold no street or town names for the tract
+        in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)      its block has 10 or more homes
+        in northeast Springfield near Main St and I-20 (ZIP 35404)                            any other home: part of its town, and up to two main roads
+        in Census tract 125.02                                                                we hold no street or town names for the tract
 
     int_census__home_area puts the first two together. web_app/src/utils/hiddenAddress.ts recognizes all three: change both together.
 -#}
 {% macro home_area_name(tract_geoid) -%}
 'Census tract ' || ltrim(substr({{ tract_geoid }}, 6, 4), '0')
     || case when substr({{ tract_geoid }}, 10, 2) <> '00' then '.' || substr({{ tract_geoid }}, 10, 2) else '' end
+{%- endmacro %}
+
+
+{#- " (ZIP 35401)", or nothing when the area has no one ZIP Code. -#}
+{% macro home_area_zip(zcta) -%}
+coalesce(' (ZIP ' || {{ zcta }} || ')', '')
 {%- endmacro %}
 
 

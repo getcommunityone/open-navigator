@@ -15,7 +15,7 @@ vi.mock('react-leaflet', () => ({
   Popup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
-const AREA = 'the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave'
+const AREA = 'the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)'
 const home = (id: string, theme: string) => ({
   event_decision_id: id, place_id: null, latitude: 30.5, longitude: -88.5, headline: `Variance ${id}`, primary_theme: theme,
   vote_tally: { yes: 5, no: 2 }, normalized_address: null, location_is_approximate: true, area_name: AREA,

@@ -221,8 +221,8 @@ the site reads it, and its Census area is shown instead.
 
 | Where | A private home shows |
 | --- | --- |
-| Headlines, sentences, alerts and emails, when 10 or more homes are in its block | "an address in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave" |
-| The same, for any other home | "an address in northeast Springfield near Main St and I-20" |
+| Headlines, sentences, alerts and emails, when 10 or more homes are in its block | "an address in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)" |
+| The same, for any other home | "an address in northeast Springfield near Main St and I-20 (ZIP 35404)" |
 | The same, when the record itself calls it a home, house or residence | "a home in …" |
 | The same, when there isn't one known area | "a home (address not shown)" or "an address (not shown)" |
 | Quotes and transcripts | "(address removed)", because a quote keeps the speaker's own words |

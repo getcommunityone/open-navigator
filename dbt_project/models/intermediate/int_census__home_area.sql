@@ -25,11 +25,14 @@
     or Census-listed community where at least half of its people live, else such a township or New England town, else the county.
     The part of town compares the middle of where the tract's people live with the town's own point: "central" within about a
     third of the town's radius, else the compass direction. When nearly the whole town is in the tract, it is "the Springfield area".
+
+    Both end with their ZIP Code (owner, 2026-12-30): "(ZIP 35401)". It is the Census Bureau's 2020 ZIP area, which is made of whole
+    blocks, so it narrows neither area down. A tract has the ZIP where more than half of its people live, and none when there is no such ZIP.
 */
 
 with blocks as materialized (
     select o.block_geoid, left(o.block_geoid, 11) as tract_geoid, o.housing_units, o.outline_meters, o.latitude, o.longitude,
-           b.population, b.state_fips, b.county_fips, b.place_fips, b.cousub_fips
+           b.population, b.state_fips, b.county_fips, b.place_fips, b.cousub_fips, b.zcta
     from {{ source('bronze', 'bronze_census_block_outline_2020') }} as o
     left join {{ source('bronze', 'bronze_census_block_2020') }} as b on b.block_geoid = o.block_geoid
 ),
@@ -120,12 +123,19 @@ roads as (
 
 main_roads as (
     select tract_geoid, array_agg(name order by rank) as names from roads where rank <= 2 group by tract_geoid
+),
+
+tract_zip as (
+    select z.tract_geoid, z.zcta
+    from (select tract_geoid, zcta, sum(population) as population from blocks where zcta is not null group by 1, 2) as z
+    join middles as m on m.tract_geoid = z.tract_geoid
+    where z.population > 0.5 * nullif(m.population, 0)
 )
 
 select
     b.block_geoid::text as area_geoid,
     'block'::text       as area_kind,
-    ('the Census block bounded by ' || {{ names_in_words('n.names') }})::text as area_name,
+    ('the Census block bounded by ' || {{ names_in_words('n.names') }} || {{ home_area_zip('b.zcta') }})::text as area_name,
     b.latitude::double precision  as latitude,
     b.longitude::double precision as longitude
 from named_blocks as n
@@ -139,8 +149,9 @@ select
     (case when p.holds_the_town then 'the ' || p.name || ' area'
           when p.radius_miles is null or p.miles_away < 0.35 * p.radius_miles then 'central ' || p.name
           else (array['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'])[1 + mod(round((p.bearing + 360) / 45)::int, 8)] || ' ' || p.name
-     end || coalesce(' near ' || {{ names_in_words('r.names') }}, ''))::text,
+     end || coalesce(' near ' || {{ names_in_words('r.names') }}, '') || {{ home_area_zip('z.zcta') }})::text,
     null::double precision,
     null::double precision
 from parts as p
 left join main_roads as r on r.tract_geoid = p.tract_geoid
+left join tract_zip as z on z.tract_geoid = p.tract_geoid

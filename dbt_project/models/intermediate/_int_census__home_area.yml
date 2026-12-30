@@ -5,7 +5,7 @@ models:
     description: >
       What a private home's Census area is called in place of its address (#5636). One row per area a home may be shown by: a
       2020 block with 10 or more housing units and streets we can name around it, or a tract by its part of town and main
-      roads. Public Census data only. Read by event_place_home.
+      roads, each with its ZIP Code (the Census Bureau's 2020 ZIP area). Public Census data only. Read by event_place_home.
     columns:
       - name: area_geoid
         description: "Primary key: a 15-digit block or an 11-digit tract."
@@ -19,7 +19,7 @@ models:
           - accepted_values:
               values: ['block', 'tract']
       - name: area_name
-        description: "The name, written to stand after the word 'in'."
+        description: "The name, written to stand after the word 'in'. Ends with ' (ZIP 35401)', or nothing when the area has no one ZIP Code."
         data_type: text
         tests: [not_null]
       - name: latitude

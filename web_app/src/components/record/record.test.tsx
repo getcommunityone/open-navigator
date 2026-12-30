@@ -198,7 +198,7 @@ describe('the words spoken (#5569)', () => {
   it('are held back when the decision itself is about children or an address', () => {
     expect(mayQuote('the next item is the paving contract', 'Middle school crossing')).toBe(false)
     expect(mayQuote('the next item is the paving contract', 'Rezoning at (address removed)')).toBe(false)
-    for (const area of ['Census tract 125.02', 'the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave', 'northeast Springfield near Main St and I-20', 'west Springfield', 'the Springfield area', 'the Example charter area near Main St'])
+    for (const area of ['Census tract 125.02', 'the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)', 'northeast Springfield near Main St and I-20', 'west Springfield', 'the Springfield area', 'the Springfield area (ZIP 35404)', 'the Winston-Salem area', 'the Stratford-upon-Avon area', 'the Example charter area near Main St'])
       expect(mayQuote('the next item is the paving contract', `Rezoning of a home in ${area}`), area).toBe(false)
     expect(mayQuote('the next item is the paving contract', 'Paving in the downtown area and in north side parks')).toBe(true)
     expect(mayQuote('the next item is the paving contract', 'Rezoning of an address (not shown)')).toBe(false)
