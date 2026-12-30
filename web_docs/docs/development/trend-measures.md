@@ -53,7 +53,8 @@ comment while What happened said 1,301. Now each fact has one source, and a test
   quotes all count `v4_stance_ctes` (`api/topic_readings.py`), which reads `proposition_meeting_reading`. It counts only the
   topic's own meetings (`topic_meeting`), and a meeting recorded under two video ids once.
 - **What was said** lists the topic's own meetings, so its total is the topic's total. **In passing** counts only meetings we
-  have read. `/api/topics/{topic}/meetings` gives how many that is (`read_total`).
+  have read. `/api/topics/{topic}/meetings` gives how many that is (`read_total`). The chart on that screen puts each
+  meeting in one group, so its boxes add up to the total.
 - **What was decided.** What happened, Votes, the timeline, the decisions list and the labels on What was said all count
   `topic_action` (`api/topic_actions.py`). An action the older reading found is kept when the newer reading of the same meeting
   shows the same kind of action. Where there is no newer reading, or it says a decision was made but not which, the older one
