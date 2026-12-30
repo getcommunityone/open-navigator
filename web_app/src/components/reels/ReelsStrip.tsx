@@ -1,10 +1,17 @@
-// A row of meeting clips inside Home's feed, after its third card (#5487, #5532). A clip opens /reels at that clip and "See all
-// (N)" opens /reels. The Reels tile at the top of Home reads the same request, so the two counts can't differ.
-import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+// A row of meeting clips inside Home's feed, after its third card (#5487, #5532). The clips are from the reader's own places
+// when they have any (#5637), and everyone's on Home's National tab, on a state's page and for a reader with none. To a reader
+// with a town everyone's clips read "Everywhere", never "National": they have no National tab on /reels. A clip opens /reels
+// at that clip and "See all (N)" opens the same list there. The Reels tile on Home reads the same hook, so the two counts
+// can't differ.
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
-import { fetchReels } from '../../api/reels'
-import { reelFromClip, voteTally, type Reel } from '../../utils/reels'
+import { fetchReels, type ReelList } from '../../api/reels'
+import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
+import { addressPlace, feedView } from '../../utils/feed'
+import { interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
+import { useReaderFollows } from '../feed/useReaderFollows'
+import { clipsOf, followQuery } from './useReels'
 
 /** How many clips the strip shows, and how many it asks for to choose them from. */
 export const STRIP_CLIPS = 4
@@ -18,7 +25,7 @@ export function variedClips(reels: readonly Reel[], n = STRIP_CLIPS): Reel[] {
   return [...first, ...reels.filter((r) => !first.includes(r))].slice(0, n)
 }
 
-/** The strip isn't filtered by the reader's town, and says so (scope label rule). */
+/** For a reader with no town: the strip says it isn't filtered by one (scope label rule). */
 export const STRIP_SCOPE = 'Clips from public meetings · National'
 
 /** "See all (2,325)": the number of clips the API serves, never an estimate; "See all" until it has said. */
@@ -36,14 +43,15 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
 }
 
 const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
-const clipHref = (id: string) => `/reels?reel=${encodeURIComponent(id)}`
+const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 const clipName = (r: Reel) => [r.place, `Clip: AI summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
 const frame = 'relative block aspect-[3/4] overflow-hidden rounded-xl bg-[#134e4a]'
 
-function Clip({ reel }: { reel: Reel }) {
+function Clip({ reel, list }: { reel: Reel; list: string }) {
   return (
     <li className="min-w-0">
-      <Link to={clipHref(reel.id)} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
+      {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
+      <Link to={clipHref(list, reel.id)} state={{ opened: reel }} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
         {/* YouTube's still has black bars over and under a wide picture: the scale crops them. */}
         <img src={still(reel.videoId)} alt="" className="h-full w-full scale-[1.34] object-cover" loading="lazy" decoding="async" />
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent px-2 pb-2 pt-8 text-white">
@@ -59,14 +67,21 @@ function Clip({ reel }: { reel: Reel }) {
  * The drawing. Pure, so it is tested without a request. While the clips load it keeps its room, so the cards under it don't
  * move; once loaded with no clip, or after a failed load, there is no strip.
  */
-export function ReelsStripView({ reels, total, pending = false }: { reels: Reel[]; total: number; pending?: boolean }) {
+export function ReelsStripView({ reels, total, pending = false, label = STRIP_SCOPE, allTo = '/reels' }: {
+  reels: Reel[]
+  total: number | null
+  pending?: boolean
+  label?: string
+  /** The list on /reels these clips are from. */
+  allTo?: string
+}) {
   if (!pending && reels.length === 0) return null
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4" aria-labelledby="feed-reels-h" data-testid="home-reels-strip">
       <div className="flex items-center justify-between gap-2">
         <h3 id="feed-reels-h" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-stone-900"><Clapperboard size={20} aria-hidden="true" />Reels</h3>
         <Link
-          to="/reels"
+          to={allTo}
           data-testid="home-reels-all"
           className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-bold text-teal-800 underline underline-offset-4 hover:text-teal-950"
         >
@@ -74,17 +89,18 @@ export function ReelsStripView({ reels, total, pending = false }: { reels: Reel[
           <span aria-hidden="true">&nbsp;→</span>
         </Link>
       </div>
-      <p className="m-0 text-xs font-semibold text-stone-600">{STRIP_SCOPE}</p>
+      {/* While the reader's places are being read the line is held empty, so National never shows first. */}
+      <p className="m-0 text-xs font-semibold text-stone-600">{label || '\u00a0'}</p>
       <ul className="mt-2 grid list-none grid-cols-4 gap-2 p-0 min-[640px]:gap-3">
         {pending
           ? Array.from({ length: STRIP_CLIPS }, (_, i) => <li key={i} className={frame} aria-hidden="true" />)
-          : reels.map((r) => <Clip key={r.id} reel={r} />)}
+          : reels.map((r) => <Clip key={r.id} reel={r} list={allTo} />)}
       </ul>
     </section>
   )
 }
 
-/** One request for the strip and the Reels tile: they share this key. */
+/** National's clips, for the strip and the Reels tile. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const stripQuery = {
   queryKey: ['reels', 'strip'] as const,
@@ -93,17 +109,97 @@ export const stripQuery = {
   retry: 1,
 }
 
+/** National on Home's National tab, its other national lists and a state's page; otherwise the reader's own places. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function stripIsNational(params: URLSearchParams): boolean {
+  const at = addressPlace(params)
+  if (at) return !at.city
+  return params.get('scope') === 'national' || !['foryou', 'split'].includes(feedView(params))
+}
+
+interface Answer {
+  data?: ReelList
+  isPending: boolean
+  isError?: boolean
+}
+
 /**
- * What both drawings read from the one answer: the clips, and how many the API serves. No answer once the load has ended (it
- * failed) is no clip and a total of 0, so neither is drawn.
+ * What both drawings read: the clips, how many the list holds, the words that name it and its address on /reels. A total of
+ * null is not known (no number is shown); 0 with no clip draws neither, which is what a failed load does: it is never taken
+ * as "no clips", so it doesn't bring National in.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function stripState(data: Awaited<ReturnType<typeof fetchReels>> | undefined, isPending: boolean) {
-  const reels = (data?.items ?? []).flatMap((c) => reelFromClip(c) ?? [])
-  return { reels: variedClips(reels), total: data?.total ?? 0, pending: isPending }
+export function stripState({ places, own, all, waiting = false, hasList = false, hasTown = false, noRecord = null, reading = false }: {
+  /** The places asked for, with `own` their answers in the same order. Empty: National. */
+  places: readonly ReelPlace[]
+  own: readonly Answer[]
+  all: Answer
+  /** The reader's places are still being read. */
+  waiting?: boolean
+  /** The reader has a list of their own on /reels, so everyone's list has to be named in its address. */
+  hasList?: boolean
+  /** The reader has a town. */
+  hasTown?: boolean
+  /** The reader's town when we hold no record of it, so it can't be asked for. */
+  noRecord?: string | null
+  /** Whether the reader has a town isn't known yet, so everyone's clips aren't named. */
+  reading?: boolean
+}): { reels: Reel[]; total: number | null; pending: boolean; label: string; from: string; allTo: string } {
+  if (waiting) return { reels: [], total: null, pending: true, label: '', from: '', allTo: '/reels' }
+  let empty = false
+  if (places.length > 0) {
+    const from = placesName(places)
+    const mine = { label: `Clips from ${from}`, from, allTo: '/reels' }
+    if (own.some((q) => q.isPending)) return { reels: [], total: null, pending: true, ...mine }
+    const reels = interleave(own.map((q) => clipsOf(q.data))).slice(0, STRIP_CLIPS)
+    const failed = own.some((q) => q.isError)
+    const total = failed ? null : own.reduce((n, q) => n + (q.data?.total ?? 0), 0)
+    if (reels.length > 0 || failed) return { reels, total: reels.length > 0 ? total : 0, pending: false, ...mine }
+    empty = true
+  }
+  const none = empty ? placesName(places) : noRecord
+  return {
+    reels: variedClips(clipsOf(all.data)),
+    total: all.isPending ? null : (all.data?.total ?? 0),
+    pending: all.isPending,
+    label: none
+      ? hasTown ? `No clips from ${none} yet. These are from everywhere.` : `No clips from ${none} yet · National`
+      : hasTown ? 'Clips from public meetings · Everywhere' : reading ? '' : STRIP_SCOPE,
+    from: 'public meetings',
+    allTo: hasList || empty ? '/reels?tab=national' : '/reels',
+  }
+}
+
+/** The one reading for the strip and the Reels tile, so they can't differ. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useReelStrip() {
+  const [params] = useSearchParams()
+  const reader = useReaderFollows()
+  const town = useOwnTowns()
+  const { towns } = useMyTowns()
+  const hasTown = towns.length > 0
+  const hasList = myReelSources(town.towns.map((t) => t.id), reader.follows).length > 0
+  const national = stripIsNational(params)
+  const stillReading = reader.pending || town.pending
+  const waiting = !national && stillReading
+  const places = national || waiting ? [] : reelPlaces(town.towns, reader.follows)
+  const own = useQueries({ queries: places.map((p) => followQuery({ target_type: 'place', target_id: p.id })) })
+  const empty = places.length > 0 && own.every((q) => !q.isPending && !q.isError && clipsOf(q.data).length === 0)
+  const all = useQuery({ ...stripQuery, enabled: !waiting && (places.length === 0 || empty) })
+  const unknown = !national && !waiting && hasTown && !town.failed && town.towns.length === 0 && places.length === 0
+  return stripState({
+    places,
+    own,
+    all,
+    waiting,
+    // Before the follows are read, everyone's list is named in the address: it is right with a list of their own and without one.
+    hasList: hasList || hasTown || stillReading,
+    hasTown,
+    noRecord: unknown ? (towns.length > 1 ? `your ${towns.length} towns` : towns[0]!.label) : null,
+    reading: stillReading,
+  })
 }
 
 export default function ReelsStrip() {
-  const { data, isPending } = useQuery(stripQuery)
-  return <ReelsStripView {...stripState(data, isPending)} />
+  return <ReelsStripView {...useReelStrip()} />
 }

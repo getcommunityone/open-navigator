@@ -141,7 +141,7 @@ export default function HomeV9() {
   const shape = homeShape(urlParams, { town: ownTown(location) !== null, sources: sources.length, pending: reader.signedIn && pending })
 
   // The menu's count of towns, and the words Reels uses. Until we know whether there is a list, the tab opens it all the same.
-  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending }
+  const ownTab = { label: reelsTabLabel(towns.length, sources.filter((s) => s.kind === 'topic').length), list: sources.length > 0 || own.pending || reader.pending, town: towns.length > 1 ? 'my towns' : (towns[0]?.name ?? null) }
 
   // The page's town, and the one the weekly email is for: on National, and on a state's page, still the reader's own.
   const pageTown = homeTown(urlParams, location)

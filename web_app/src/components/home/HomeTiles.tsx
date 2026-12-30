@@ -7,7 +7,7 @@ import { Clapperboard, Mail, Map as MapIcon } from 'lucide-react'
 import { fetchEditionList, fetchEditionSample, type EditionSample } from '../../api/editions'
 import type { PlacePhoto } from '../../api/placePhoto'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
-import { stripQuery, stripState } from '../reels/ReelsStrip'
+import { useReelStrip } from '../reels/ReelsStrip'
 import StoryPicture, { PictureNote } from '../StoryPicture'
 import type { HomeTown } from './HomeHero'
 
@@ -60,11 +60,14 @@ function Tile({ to, icon, name, words, picture, testId }: { to: string; icon: Re
 }
 
 /** The drawing. Pure, so it is tested without a request. A tile whose page has nothing to show is left out. */
-export function HomeTilesView({ clipVideoId, clips, weekly, photo }: {
-  /** The newest clip's recording, for the Reels tile's picture. */
+export function HomeTilesView({ clipVideoId, clips, clipsFrom = 'public meetings', clipsTo = '/reels', weekly, photo }: {
+  /** The strip's first clip's recording, for the Reels tile's picture. */
   clipVideoId: string | null
-  /** How many clips the API serves: null while it loads. */
+  /** How many clips the strip's list holds: null while it loads, or when that isn't known. */
   clips: number | null
+  /** What they are from, in the strip's words, and the same list on /reels. */
+  clipsFrom?: string
+  clipsTo?: string
   weekly: WeeklyTile | null
   /** The reader's town's own photo, credited in the picture card at the top. */
   photo: PlacePhoto | null | undefined
@@ -75,11 +78,11 @@ export function HomeTilesView({ clipVideoId, clips, weekly, photo }: {
       <ul className="grid list-none grid-flow-col gap-2 p-0 [grid-auto-columns:minmax(0,1fr)] min-[900px]:gap-4">
         {clips !== 0 && (
           <Tile
-            to="/reels"
+            to={clipsTo}
             testId="home-tile-reels"
             icon={<Clapperboard size={22} />}
             name="Reels"
-            words={clips ? `${clips.toLocaleString('en-US')} clips from public meetings` : undefined}
+            words={clips ? `${clips.toLocaleString('en-US')} ${clips === 1 ? 'clip' : 'clips'} from ${clipsFrom}` : undefined}
             picture={clipVideoId && <img src={still(clipVideoId)} alt="" loading="lazy" decoding="async" />}
           />
         )}
@@ -102,9 +105,8 @@ export function HomeTilesView({ clipVideoId, clips, weekly, photo }: {
 }
 
 export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | null; placeId: string | undefined; photo: PlacePhoto | null | undefined }) {
-  // The feed's Reels strip reads the same answer, so the two counts can't differ.
-  const answer = useQuery(stripQuery)
-  const clips = stripState(answer.data, answer.isPending)
+  // The feed's Reels strip reads the same hook, so the two counts can't differ.
+  const clips = useReelStrip()
   // The key is the town page's, so it is one request.
   const editions = useQuery({
     queryKey: ['editions', 'list', placeId],
@@ -126,6 +128,8 @@ export default function HomeTiles({ town, placeId, photo }: { town: HomeTown | n
     <HomeTilesView
       clipVideoId={clips.reels[0]?.videoId ?? null}
       clips={clips.pending ? null : clips.total}
+      clipsFrom={clips.from}
+      clipsTo={clips.allTo}
       weekly={weeklyTile(town, placeId, hasEdition, sample.data)}
       photo={placeId ? photo : null}
     />

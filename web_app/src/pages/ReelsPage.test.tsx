@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchReels, type ReelClip } from '../api/reels'
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
-import { feedQuery, followQuery, nearBlockQuery, type ReelSource } from '../components/reels/useReels'
-import { reelFromClip } from '../utils/reels'
+import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, type ReelSource } from '../components/reels/useReels'
+import { myReelSources, reelFromClip } from '../utils/reels'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
 
@@ -116,12 +116,12 @@ describe('/reels', () => {
   it('says so when the followed towns and topics have no clips', async () => {
     const html = await following([{ target_type: 'place', target_id: 'testville_1' }, { target_type: 'topic', target_id: 'test-topic' }])
     expect(html).toContain('No clips yet from your towns and topics.')
-    expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12 })
-    expect(fetchReels).toHaveBeenCalledWith({ topic: 'test-topic', limit: 12 })
+    expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12, offset: 0 })
+    expect(fetchReels).toHaveBeenCalledWith({ topic: 'test-topic', limit: 12, offset: 0 })
   })
   it('takes an unknown followed topic as no clips, and any other failure as a failure', async () => {
     vi.mocked(fetchReels).mockRejectedValue({ response: { status: 404 } })
-    await expect(followQuery({ target_type: 'topic', target_id: 'gone' }).queryFn()).resolves.toEqual([])
+    await expect(followQuery({ target_type: 'topic', target_id: 'gone' }).queryFn()).resolves.toMatchObject({ items: [], total: 0 })
     vi.mocked(fetchReels).mockRejectedValue({ response: { status: 503 } })
     await expect(followQuery({ target_type: 'topic', target_id: 'gone' }).queryFn()).rejects.toBeTruthy()
   })
@@ -182,20 +182,46 @@ describe('Details on a clip (#5520)', () => {
   })
 })
 
-describe('My town and National (#5520)', () => {
-  const tabs = (html: string) => Array.from(html.matchAll(/<a[^>]*href="(\/reels[^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => [m[1], m[2]])
-  it('names the tab for one town, two or more, or only topics; the addresses are the ones it always had', async () => {
-    expect(tabs(await following([]))).toEqual([['/reels?tab=following', 'My town'], ['/reels', 'National']])
-    expect(tabs(await following([{ target_type: 'place', target_id: 'a_0100001', label: 'A', place_type: 'city' }, { target_type: 'place', target_id: 'b_0100002', label: 'B', place_type: 'city' }]))[0]![1]).toBe('My towns')
-    // A school district followed is no second town: the menu's rule (#5524).
-    expect(tabs(await following([{ target_type: 'place', target_id: 'a_0100001', label: 'A', place_type: 'city' }, { target_type: 'place', target_id: 'a_public_schools_0100030', label: 'A School District', place_type: 'school_district' }]))[0]![1]).toBe('My town')
+/** The words in the tabs' place, which only a reader with a town has. */
+const scopeOf = (html: string) => /data-testid="reels-scope"[^>]*>([^<]*)</.exec(html)?.[1]
+const tabs = (html: string) => Array.from(html.matchAll(/<a[^>]*href="(\/reels[^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => [m[1], m[2]])
+const city = (id: string, label: string) => ({ target_type: 'place' as const, target_id: id, label, place_type: 'city' })
+
+describe('a reader with no town keeps the two tabs (#5520)', () => {
+  it('names the tab for a town to choose, or for topics; each with its own address', async () => {
+    expect(tabs(await following([]))).toEqual([['/reels?tab=following', 'My town'], ['/reels?tab=national', 'National']])
     expect(tabs(await following([{ target_type: 'topic', target_id: 'test-topic' }]))[0]![1]).toBe('My topics')
+  })
+  it('is on National by default, with no words and no way back', async () => {
+    vi.mocked(fetchReels).mockResolvedValue(list([clip]))
+    const qc = new QueryClient()
+    await qc.prefetchInfiniteQuery(feedQuery)
+    for (const url of ['/reels', '/reels?tab=national']) {
+      const html = wrap(qc, url, <ReelsPage />)
+      expect(/aria-current="true"[^>]*>([^<]*)</.exec(html)?.[1]).toBe('National')
+      expect(html).not.toContain('reels-scope')
+      expect(html).not.toContain('Back to')
+    }
+  })
+})
+
+describe('a reader with a town has its name in the tabs’ place (#5637)', () => {
+  it('names one town, and says “My towns” with two or more', async () => {
+    const one = await following([city('a_0100001', 'Atown')])
+    expect(scopeOf(one)).toBe('Atown, AL')
+    expect(tabs(one)).toEqual([])
+    expect(one).toContain('aria-label="Search reels"')
+    expect(scopeOf(await following([city('a_0100001', 'Atown'), city('b_0100002', 'Btown')]))).toBe('My towns')
+  })
+  it('says the followed topics and other places too, since their clips play there', async () => {
+    expect(scopeOf(await following([city('a_0100001', 'Atown'), { target_type: 'topic', target_id: 'test-topic' }]))).toBe('Atown, AL and your topics')
+    // A school district followed is no second town: the menu's rule (#5524).
+    expect(scopeOf(await following([city('a_0100001', 'Atown'), { target_type: 'place', target_id: 'a_public_schools_0100030', label: 'A School District', place_type: 'school_district' }]))).toBe('Atown, AL and your places')
   })
   it('counts the reader’s own town with the ones they follow, as the menu does', async () => {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_0100001' }
-    expect(tabs(await following([{ target_type: 'place', target_id: 'b_0100002', label: 'B', place_type: 'city' }]))[0]![1]).toBe('My towns')
-    expect(tabs(await following([{ target_type: 'place', target_id: 'testville_0100001', label: 'Testville', place_type: 'city' }]))[0]![1]).toBe('My town')
-    saved.location = null
+    expect(scopeOf(await following([city('b_0100002', 'B')]))).toBe('My towns')
+    expect(scopeOf(await following([city('testville_0100001', 'Testville')]))).toBe('Testville, AL')
   })
   it('plays the reader’s own town with no follow and no sign-in', async () => {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
@@ -203,8 +229,9 @@ describe('My town and National (#5520)', () => {
     const qc = new QueryClient()
     await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
     const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
-    expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12 })
+    expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12, offset: 0 })
     expect(html).toContain('Council approves a test item')
+    expect(scopeOf(html)).toBe('Testville, AL')
   })
 })
 
@@ -232,5 +259,130 @@ describe('Reels near your block (#5580)', () => {
     expect(html).toContain('No Reels on your block yet — showing your census tract.')
     expect(html).toContain('Show all')
     expect(html).not.toContain('011250101001002')
+  })
+})
+
+describe('where /reels opens (#5637)', () => {
+  const home = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+  const national: ReelClip = { ...clip, event_decision_id: 'n1', headline: 'A test item from elsewhere', jurisdiction_id: 'farville_1', jurisdiction_name: 'Farville city' }
+
+  /** The page at `url` with everyone's clips and the reader's town both answered; the town holds `items`. */
+  async function at(url: string | { pathname: string; search: string; state: unknown }, items: ReelClip[] = [clip], total = items.length) {
+    saved.location = home
+    const qc = new QueryClient()
+    vi.mocked(fetchReels).mockResolvedValue({ items, total, limit: 12, offset: 0 })
+    await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
+    vi.mocked(fetchReels).mockResolvedValue({ ...list([national]), total: 2325 })
+    await qc.prefetchInfiniteQuery(feedQuery)
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[url]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('opens on the reader’s town, with its count', async () => {
+    const html = await at('/reels', [clip], 106)
+    expect(scopeOf(html)).toBe('Testville, AL')
+    expect(html).toContain('Council approves a test item')
+    expect(html).toContain('>1 of 106<')
+    expect(html).not.toContain('Back to')
+    expect(html).not.toContain('everywhere')
+  })
+  it('keeps the old link to everyone’s list, which reads “Everywhere” and has a way back to the town', async () => {
+    const html = await at('/reels?tab=national')
+    expect(scopeOf(html)).toBe('Everywhere')
+    expect(html).toContain('A test item from elsewhere')
+    expect(tabs(html)).toEqual([['/reels', 'Back to Testville']])
+    // The address it goes back to is the town's list.
+    expect(scopeOf(await at('/reels'))).toBe('Testville, AL')
+  })
+  it('shows everyone’s clips with a note when the town has none, and its own message at its own address', async () => {
+    const html = await at('/reels', [])
+    expect(scopeOf(html)).toBe('Everywhere')
+    expect(html).toContain('No clips from Testville, AL yet. These are from everywhere.')
+    expect(html).toContain('A test item from elsewhere')
+    expect(html).not.toContain('Back to')
+    const own = await at('/reels?tab=following', [])
+    expect(scopeOf(own)).toBe('Testville, AL')
+    expect(own).toContain('No clips yet from your towns and topics.')
+    expect(own).not.toContain('from everywhere')
+  })
+  it('says “National” nowhere to a reader with a town', async () => {
+    const near = { pathname: '/reels', search: '', state: { nearBlock: { block: '011250101001002' } } }
+    const search = { pathname: '/reels', search: '', state: { search: true } }
+    for (const [url, items] of [['/reels', [clip]], ['/reels?tab=following', [clip]], ['/reels?tab=national', [clip]], ['/reels', []], ['/reels?tab=following', []], [near, [clip]], [search, [clip]]] as const) {
+      const html = await at(url, [...items])
+      expect(html).not.toMatch(/National/)
+    }
+  })
+  it('never asks a reader with a town to choose one, even for a town we hold no record of', async () => {
+    saved.location = { state: 'AL', city: 'Nowhere', county: '' }
+    const qc = new QueryClient()
+    qc.setQueryData(['place', 'by-name', 'AL', 'Nowhere'], null)
+    const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
+    expect(scopeOf(html)).toBe('Nowhere, AL')
+    expect(html).toContain('No clips from Nowhere, AL yet.')
+    expect(html).not.toContain('Choose your town')
+    expect(html).not.toContain('this tab')
+    expect(wrap(qc, '/reels', <ReelsPage />)).toContain('No clips from Nowhere, AL yet. These are from everywhere.')
+  })
+  it('offers everyone’s clips at the top of the search, with their number', async () => {
+    const html = await at({ pathname: '/reels', search: '', state: { search: true } })
+    expect(/data-testid="reels-everywhere"[^>]*>(.*?)<\/button>/.exec(html)![1]!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).toBe('Clips from everywhere 2,325 clips')
+    // The number is said once, on the entry.
+    expect(html).not.toContain('All 2,325 clips')
+  })
+  it('has no such entry for a reader with no town', async () => {
+    vi.mocked(fetchReels).mockResolvedValue({ ...list([national]), total: 2325 })
+    const qc = new QueryClient()
+    await qc.prefetchInfiniteQuery(feedQuery)
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', state: { search: true } }]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).not.toContain('reels-everywhere')
+    expect(html).toContain('All 2,325 clips')
+  })
+  it('does not take a failed load as no clips', async () => {
+    saved.location = home
+    vi.mocked(fetchReels).mockRejectedValue(new Error('down'))
+    const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    await qc.prefetchQuery({ ...followQuery({ target_type: 'place', target_id: 'testville_1' }), retry: false })
+    const html = wrap(qc, '/reels', <ReelsPage />)
+    expect(html).toContain('Clips could not be loaded right now.')
+    expect(html).not.toContain('from everywhere')
+  })
+  it('plays the clip pressed on the strip first, when the list’s first page doesn’t have it', async () => {
+    const opened = reelFromClip({ ...clip, event_decision_id: 'far', headline: 'The item pressed on Home' })!
+    const html = await at({ pathname: '/reels', search: '?tab=national&reel=far', state: { opened } })
+    expect(html).toContain('The item pressed on Home')
+    expect(html).not.toContain('A test item from elsewhere')
+  })
+  it('keeps the clips near the reader’s block ahead of their town', async () => {
+    const html = await at({ pathname: '/reels', search: '', state: { nearBlock: { block: '011250101001002' } } })
+    expect(scopeOf(html)).toBe('Near you')
+    expect(html).toContain('Back to Testville')
+    expect(fetchReels).not.toHaveBeenCalledWith(expect.objectContaining({ place: 'farville_1' }))
+  })
+})
+
+describe('the reader’s own list past one page (#5637)', () => {
+  const page = (...ids: string[]) => list(ids.map((id) => ({ ...clip, event_decision_id: id })))
+  it('takes turns page by page, so a page that arrives moves nothing already there', () => {
+    const first = joinOwnPages([[page('a1', 'a2')], [page('b1')]]).map((r) => r.id)
+    const both = joinOwnPages([[page('a1', 'a2'), page('a3')], [page('b1'), page('b2', 'a1')]]).map((r) => r.id)
+    expect(first).toEqual(['a1', 'b1', 'a2'])
+    expect(both).toEqual(['a1', 'b1', 'a2', 'a3', 'b2'])
+  })
+  it('gives no total when a followed topic is in the list, and asks for no followed state', async () => {
+    const html = await following([{ target_type: 'place', target_id: 'testville_1' }, { target_type: 'topic', target_id: 'test-topic' }], [clip])
+    expect(html).not.toContain('reel-position')
+    expect(myReelSources([], [{ target_type: 'place', target_id: 'al', place_type: 'state' }])).toEqual([])
   })
 })

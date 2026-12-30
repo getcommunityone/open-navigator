@@ -2,9 +2,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DATA_EXPLORER_ENTRY } from '../../utils/dataExplorerPaths'
 import HomeTiles, { HomeTilesView, weeklySample, weeklyTile } from './HomeTiles'
+
+// The Reels tile reads the reader's town: none here (ReelsStrip.test covers one).
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
+vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null }))
+vi.mock('../feed/useReaderFollows', () => ({ useReaderFollows: () => ({ signedIn: false, follows: [], pending: false, failed: false }) }))
 
 const town = { stateCode: 'AL', name: 'Testville', id: 'testville_0100001' }
 const sample = { jurisdiction_id: 'otherton_0100002', display_name: 'Otherton, Alabama', week_start: '2026-12-07', week_end: '2026-12-13', reason: null }

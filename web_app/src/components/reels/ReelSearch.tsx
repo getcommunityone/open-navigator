@@ -1,5 +1,6 @@
 // "Search reels" (#5589), in the card's place: the clips whose served words match, newest meeting first, and "Play all" to make
-// them the list. Before a word is typed it lists the main feed. A result opens at its own number in the list.
+// them the list. Before a word is typed it lists the main feed. A result opens at its own number in the list. A reader with a
+// town has "Clips from everywhere" at the top: their one way to that list (#5637).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -31,8 +32,19 @@ export function NoClips({ words }: { words: string }) {
   )
 }
 
-/** What was found for one choice, or with none the main feed. */
-function Results({ choice, currentId, onPlay }: { choice: ReelChoice | null; currentId: string; onPlay: (choice: ReelChoice | null, at?: number, reel?: Reel) => void }) {
+/** Opens everyone's clips. Its count is the main feed's, when the panel already has it: it asks for nothing itself. */
+function Everywhere({ onPress }: { onPress: () => void }) {
+  const total = useInfiniteQuery({ ...choiceFeed(null), enabled: false }).data?.pages[0]?.total
+  return (
+    <button type="button" onClick={onPress} data-testid="reels-everywhere" className="mb-2 flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border border-teal-300 px-4 py-2 text-left text-[15px] font-bold text-teal-200 hover:bg-[#16211f]">
+      <span>Clips from everywhere</span>
+      {total ? <span className="font-semibold text-stone-200">{clipCount(total)}</span> : null}
+    </button>
+  )
+}
+
+/** What was found for one choice, or with none the main feed. `counted`: the main feed's number is already on the panel. */
+function Results({ choice, currentId, onPlay, counted = false }: { choice: ReelChoice | null; currentId: string; onPlay: (choice: ReelChoice | null, at?: number, reel?: Reel) => void; counted?: boolean }) {
   const q = useInfiniteQuery(choiceFeed(choice))
   if (q.isPending) return <PanelSkeleton className={DARK_LOADING} what="the clips" minHeight={240} />
   if (!q.data) return <LoadError className="!text-stone-200" what="the clips" onRetry={() => void q.refetch()} />
@@ -42,10 +54,12 @@ function Results({ choice, currentId, onPlay }: { choice: ReelChoice | null; cur
   const clips = q.data.pages.flatMap((p) => p.items).filter((c) => reelFromClip(c))
   return (
     <>
-      <div className="mb-2 flex min-h-[44px] items-center justify-between gap-3">
-        <p role="status" className="text-[15px] font-semibold text-stone-200">{choice ? clipCount(total) : `All ${clipCount(total)}`}</p>
-        {choice && <PlayAll count={total} of={`clips for ${choice.value}`} onPress={() => onPlay(choice)} />}
-      </div>
+      {!(counted && !choice) && (
+        <div className="mb-2 flex min-h-[44px] items-center justify-between gap-3">
+          <p role="status" className="text-[15px] font-semibold text-stone-200">{choice ? clipCount(total) : `All ${clipCount(total)}`}</p>
+          {choice && <PlayAll count={total} of={`clips for ${choice.value}`} onPress={() => onPlay(choice)} />}
+        </div>
+      )}
       <ul aria-label="Clips found" className="m-0 flex list-none flex-col gap-2 p-0">
         {clips.map((c, i) => (
           <MomentRow key={c.event_decision_id} clip={c} currentId={currentId} onPlay={(reel) => onPlay(choice, i, reel)} search={choice?.value} note={null} showPlace still />
@@ -57,7 +71,7 @@ function Results({ choice, currentId, onPlay }: { choice: ReelChoice | null; cur
   )
 }
 
-export default function ReelSearch({ start = '', currentId, onPlay, onClose }: {
+export default function ReelSearch({ start = '', currentId, onPlay, onClose, everywhere = false }: {
   /** The words already searched, when the reader comes back to change them. */
   start?: string
   /** The clip the reader was on. */
@@ -65,6 +79,8 @@ export default function ReelSearch({ start = '', currentId, onPlay, onClose }: {
   /** A result, or "Play all" with no result. A null choice is the main feed. */
   onPlay: (choice: ReelChoice | null, at?: number, reel?: Reel) => void
   onClose: () => void
+  /** A reader with a town: the panel offers everyone's clips. */
+  everywhere?: boolean
 }) {
   const [typed, setTyped] = useState(start)
   const [asked, setAsked] = useState(start.trim())
@@ -114,7 +130,8 @@ export default function ReelSearch({ start = '', currentId, onPlay, onClose }: {
         <button type="button" onClick={onClose} className="min-h-[44px] shrink-0 rounded-lg px-3 text-[15px] font-bold hover:bg-[#292524]">Close</button>
       </form>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 pt-1" tabIndex={-1}>
-        <Results key={choice ? choiceKey(choice) : 'all'} choice={choice} currentId={currentId} onPlay={onPlay} />
+        {everywhere && <Everywhere onPress={() => onPlay(null)} />}
+        <Results key={choice ? choiceKey(choice) : 'all'} choice={choice} currentId={currentId} onPlay={onPlay} counted={everywhere} />
       </div>
     </section>
   )

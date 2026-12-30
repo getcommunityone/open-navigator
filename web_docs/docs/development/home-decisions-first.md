@@ -16,7 +16,7 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
 | --- | --- |
 | No town known | One screen (783 px before the footer at 1440 wide; the issue asked for about 900). The picture card (heading, one line, search, **Get weekly email**, **See a sample**), one card **What people are talking about**, and three quiet links: Reels, Maps and decisions across the U.S. |
 | A town known, picked or signed in | Topic buttons and decision cards. Beside them: next public meetings, the weekly email, my towns, shortcuts, topics. The quotes and the three tiles come after the feed. |
-| National, picked on purpose | The same page for the whole country, labelled National. |
+| Everyone's decisions, picked on purpose (`?scope=national`) | The same page for the whole country. A reader with no town reads **National** and has the two tabs. A reader with a town reads **Everywhere**, with **Back to** their town over the list. |
 
 - `homeShape` in `web_app/src/utils/feed.ts` chooses the shape.
 - On a phone the weekly email, the next meeting and the Reels strip come right after the first decision.
@@ -25,6 +25,10 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
 - **What people are talking about** lists up to six topics (`TALKING_TOPICS`): data centers, license plate cameras, short-term
   rentals, gun control, pickleball and water fluoridation. One shows only when it is switched on in the topic catalog, so it
   has a page and real meetings. Today that is the first three. No topic has a count beside it.
+
+**No National for a reader with a town** (owner, 29 December 2026, #5637): it was confusing beside their own town. The tabs are
+gone for them, on Home and on [Reels](./reels-design.md). One quiet link at the end of their list, **Decisions from
+everywhere**, keeps the whole country's lists in reach (`Feed.tsx`).
 
 ## The weekly email is one button
 
@@ -60,7 +64,7 @@ All three pass through `redact_response`.
   one busy town filled the whole first page.
 - **Split votes** replaces "Disputed decisions" on Home. It means one thing: at least one No vote on record. The old
   address `?feed=contested` opens it.
-- **Followed topics stay in the reader's towns.** The country's meetings on those topics are under National, **Topics you
+- **Followed topics stay in the reader's towns.** The country's meetings on those topics are in everyone's list, **Topics you
   follow**.
 - **Result badges** have one look for every result, and the word is always there. "Not stated" and the like get no badge.
 - **Watch at 7:26** shows only when we hold the moment. Otherwise the button says **Watch meeting**.
