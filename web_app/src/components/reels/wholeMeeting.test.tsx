@@ -196,6 +196,19 @@ describe('the card', () => {
     expect(steps(stage(three[0]!, { playing: true }))).toMatch(/^PrevPauseDetailsNext/)
     expect(tags(stage(three[0]!), 'reel-play-pause')[0]).toContain('md:hidden')
   })
+  it('on a short screen gives the player less room, so Prev, Pause, Details and Next are not cut off', () => {
+    const [player] = tags(stage(three[0]!, { playing: true }), 'reel-player')
+    expect(player).toMatch(/min-h-\[180px\][^"]* shrink /)
+    expect(player).not.toContain('shrink-0')
+  })
+  it('keeps the topic on a phone in its browser (664 px high), playing or not, and what Follow turns on at any height', () => {
+    const hidden = (html: string) => [...tags(html, 'reel-topic')[0]!.matchAll(/(md:)?\[@media\(max-height:(\d+)px\)\]:hidden/g)].filter((x) => !x[1]).map((x) => Number(x[2]))
+    expect(hidden(stage(three[0]!))).toEqual([540])
+    expect(hidden(stage(three[0]!, { playing: true }))).toEqual([650])
+    for (const playing of [false, true]) {
+      expect(stage(three[0]!, { playing })).toContain('<span class="block">Following Testville turns on its weekly email</span>')
+    }
+  })
   it('Play starts the clip when no player is on the card', () => {
     const play = vi.fn()
     buttons(<ReelStage reel={reel(three[0]!)} playing={false} following={false} onPlay={play} onAction={() => {}} onMap={() => {}} />).find((b) => b['data-testid'] === 'reel-play-pause')!.onClick()

@@ -75,8 +75,10 @@ export default function ReelStage({ reel, playing, following, position = null, c
   const summary = `AI summary: ${reel.headline}`
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
-  // On a short phone the buttons stay on the card and the words give way, sooner while the video takes its share of it.
+  // On a short screen the buttons stay on the card and the words give way, sooner while the video takes its share of it.
   const shortHide = playing ? '[@media(max-height:720px)]:hidden' : '[@media(max-height:620px)]:hidden'
+  // The topic goes last: most phones are under 720 px high once the browser's own bars show.
+  const topicHide = playing ? '[@media(max-height:650px)]:hidden md:[@media(max-height:720px)]:hidden' : '[@media(max-height:540px)]:hidden'
   return (
     <>
       <article
@@ -89,7 +91,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
       >
         {!playing && <ReelStill videoId={reel.videoId} />}
         {/* One row when it fits; a long outcome beside a long town name puts the buttons on a second line, so neither is cut. */}
-        <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2 pt-3" data-testid="reel-row">
+        <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2 pt-3 [@media(max-height:560px)]:flex-nowrap" data-testid="reel-row">
           {outcome && (
             <div
               role="img"
@@ -118,7 +120,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
           </div>
         </div>
         {playing ? (
-          <div className="relative my-auto aspect-video w-full shrink-0 bg-black">
+          // Where the card is too short for all of it the player gives way, down to 180 px, so no button is cut off below it.
+          <div className="relative my-auto aspect-video min-h-[180px] w-full shrink bg-black" data-testid="reel-player">
             <iframe
               key={`${reel.id}-${player.take}`}
               ref={player.frame}
@@ -142,9 +145,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
           </div>
         )}
         {/* Its own dark ground over the still, so the words read on a pale picture too. */}
-        <div className={`relative shrink-0 ${playing ? 'pt-2' : `bg-gradient-to-t from-black/90 via-black/75 via-75% to-transparent ${topic ? 'pt-4 [@media(max-height:620px)]:pt-12' : 'pt-12'}`}`} data-testid="reel-words">
+        <div className={`relative shrink-0 ${playing ? 'pt-2' : `bg-gradient-to-t from-black/90 via-black/75 via-75% to-transparent ${topic ? 'pt-4 [@media(max-height:540px)]:pt-12' : 'pt-12'}`}`} data-testid="reel-words">
           {topic && reel.theme && (
-            <div className={`flex min-h-[44px] items-center px-4 ${shortHide}`} data-testid="reel-topic">
+            <div className={`flex min-h-[44px] items-center px-4 ${topicHide}`} data-testid="reel-topic">
               {onTopic ? (
                 <button type="button" onClick={() => onTopic(reel.theme!)} aria-label={`${topic}: play this topic’s clips`} className="group flex min-h-[44px] min-w-0 items-center">
                   <span className={`${tag} group-hover:bg-[#134e4a]`}>{topic}</span>
@@ -158,7 +161,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
             <p className="min-w-0 font-semibold">{[reel.place, formatDateOnly(reel.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>
             {position && <p className="shrink-0 text-stone-200" data-testid="reel-position">{position}</p>}
           </div>
-          <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2 [@media(max-height:720px)]:text-[20px] [@media(max-height:620px)]:line-clamp-1' : 'line-clamp-4 [@media(max-height:620px)]:line-clamp-2 [@media(max-height:620px)]:text-[20px]'}`}>
+          <h2 className={`mt-1 px-4 font-display text-[26px] font-bold leading-[1.15] sm:text-[30px] ${playing ? 'line-clamp-2 md:[@media(min-height:721px)_and_(max-height:800px)]:text-[22px] [@media(max-height:720px)]:text-[20px] [@media(max-height:620px)]:line-clamp-1' : 'line-clamp-4 [@media(max-height:620px)]:line-clamp-2 [@media(max-height:620px)]:text-[20px]'}`}>
             <Link to={reel.decisionUrl} className="underline-offset-4 hover:underline">{reel.headline}</Link>
           </h2>
           <p className={`mx-4 mt-1.5 line-clamp-1 text-[15px] text-stone-200 ${shortHide}`}>{[reel.bodyName, 'AI summary'].filter(Boolean).join(' · ')}</p>
@@ -189,8 +192,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
             {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
           </p>
           <p className="hidden px-4 py-2 text-center text-xs leading-snug text-stone-200 md:block">
-            {town && <>Following {town} turns on its weekly email<br /></>}
-            Up and down arrow keys change the clip · Space plays it · M opens the Topic map
+            {town && <span className="block">Following {town} turns on its weekly email</span>}
+            <span className={playing ? '[@media(max-height:780px)]:hidden' : '[@media(max-height:660px)]:hidden'}>Up and down arrow keys change the clip · Space plays it · M opens the Topic map</span>
           </p>
         </div>
       </article>

@@ -96,8 +96,10 @@ From the top of the card:
 5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
    clip. Pause is a command to YouTube's own player, and the button follows what the player says it is doing.
 
-On a short phone the buttons keep their size and the words give way: a smaller headline on fewer lines, and no topic, body
-or swipe hint.
+On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
+swipe hint. The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
+While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**, **Pause**, **Details**, **Next** and
+the line that says what **Follow** turns on are not cut off.
 
 The number is the clip's place in the list, out of `total` from `GET /api/reels`, the same number as **Watch Reels (N)**
 on Home. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and

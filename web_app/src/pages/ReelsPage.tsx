@@ -344,8 +344,8 @@ export default function ReelsPage() {
     <div className="bg-stone-950 md:bg-[#fafaf9] md:pb-6 lg:min-h-[100dvh] lg:bg-stone-950 lg:pb-0" data-reels>
       <SiteHeader />
       <AuthErrorBanner />
-      {/* On a computer the line under the card is in view too. */}
-      <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--site-header-h,56px)-var(--phone-nav-height,0px))] min-h-[440px] max-w-[465px] focus:outline-none lg:h-[calc(100dvh-var(--site-header-h,56px)-36px)] lg:max-w-[1240px] lg:justify-center lg:gap-10 lg:px-6">
+      {/* On a computer the neutral line under the card is in view too, unless the window is so short that the card needs its room. */}
+      <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--site-header-h,56px)-var(--phone-nav-height,0px))] min-h-[440px] max-w-[465px] focus:outline-none lg:[@media(min-height:641px)]:h-[calc(100dvh-var(--site-header-h,56px)-36px)] lg:max-w-[1240px] lg:justify-center lg:gap-10 lg:px-6">
         <h1 className="sr-only">Reels</h1>
         <div className="flex min-w-0 flex-1 flex-col bg-stone-950 md:rounded-b-2xl lg:max-w-[400px] xl:max-w-[440px]">
           {searching ? (
