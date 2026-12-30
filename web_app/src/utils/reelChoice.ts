@@ -90,13 +90,13 @@ type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & 
 const inside = (target: unknown, selector: string) => Boolean((target as Element | null)?.closest?.(selector))
 
 /**
- * What a key does on Reels: the arrows change the clip, M opens or closes the Topic map (once, however long it is held),
+ * What a key does on Reels: the arrows and Page Up and Page Down change the clip, M opens or closes the Topic map (once, however long it is held),
  * Space plays. Nothing where the keyboard belongs to a field, and a button in focus keeps Space: it presses it.
  */
 export function reelKey(e: KeyPress): 'next' | 'previous' | 'map' | 'play' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || inside(e.target, 'input, textarea, select, [contenteditable="true"]')) return null
-  if (e.key === 'ArrowDown') return 'next'
-  if (e.key === 'ArrowUp') return 'previous'
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') return 'next'
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') return 'previous'
   if (e.key.toLowerCase() === 'm') return e.repeat ? null : 'map'
   return e.key === ' ' && !inside(e.target, 'button, summary, [role="button"]') ? 'play' : null
 }

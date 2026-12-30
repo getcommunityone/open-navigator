@@ -88,7 +88,7 @@ describe('the keys (#5589)', () => {
   const on = (tag: string) => ({ closest: (selector: string) => (selector.split(', ').some((s) => s === tag) ? {} : null) })
   const press = (key: string, tag = 'main', held = {}) => reelKey({ key, ctrlKey: false, metaKey: false, altKey: false, target: on(tag), ...held })
   it('M is the Topic map, Space plays, and the arrows change the clip', () => {
-    expect(['m', 'M', ' ', 'ArrowDown', 'ArrowUp', 'x'].map((k) => press(k))).toEqual(['map', 'map', 'play', 'next', 'previous', null])
+    expect(['m', 'M', ' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'x'].map((k) => press(k))).toEqual(['map', 'map', 'play', 'next', 'previous', 'next', 'previous', null])
   })
   it('does nothing while the reader types in a field', () => {
     for (const field of ['input', 'textarea', 'select', '[contenteditable="true"]']) {

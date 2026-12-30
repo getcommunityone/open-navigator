@@ -6282,7 +6282,7 @@ export interface paths {
         /**
          * List Reels
          * @description Meeting clips that can be played now: decisions, and with ``kinds`` also the minutes where a topic is said most.
-         *     Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, words or
+         *     Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, date, words or
          *     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
          *     known topic with no clips is an empty list; an unknown topic is 404.
          */
@@ -6325,7 +6325,8 @@ export interface paths {
         };
         /**
          * Reels Overview
-         * @description Every playable clip of the kinds asked, counted by theme, by topic and by town, newest town first.
+         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first. The themes and topics
+         *     follow the date, not the theme.
          */
         get: operations["reels_overview_api_reels_overview_get"];
         put?: never;
@@ -37538,6 +37539,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
                 meeting?: number | null;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
                 /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
@@ -37618,6 +37621,10 @@ export interface operations {
             query?: {
                 /** @description Which clips: a comma list of decision and topic. */
                 kinds?: string;
+                /** @description Optional theme, as this route lists it: narrows the total and the towns. */
+                theme?: string | null;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
             };
             header?: never;
             path?: never;

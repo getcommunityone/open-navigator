@@ -1,0 +1,35 @@
+// The round up and down buttons beside the card on a computer (owner, 2026-12-29): one clip at a time, as the arrow keys do.
+// The card then has no Prev and Next of its own, so the two names below are the only ones on the page.
+import type { MouseEvent } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+
+/** From this width there is room beside the card for the two buttons. */
+export const REELS_ARROWS = '(min-width: 768px)'
+
+const round = 'grid h-12 w-12 place-items-center rounded-full bg-[#44403c] text-white shadow-md hover:bg-[#57534e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-[#44403c]'
+
+export default function ReelPager({ canPrevious, canNext, onPrevious, onNext }: {
+  canPrevious: boolean
+  canNext: boolean
+  onPrevious: () => void
+  onNext: () => void
+}) {
+  // After a click the keys go back to the page, so Space plays the new clip. A press from the keyboard keeps its place.
+  const press = (run: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
+    if (e.detail > 0) e.currentTarget.blur()
+    run()
+  }
+  return (
+    // No width of its own: the card stays where it was, and the buttons stand in the space beside it.
+    <div className="relative w-0 shrink-0 lg:-mx-2" data-testid="reel-pager">
+      <div className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-4 lg:left-0 lg:-translate-x-1/2">
+        <button type="button" onClick={press(onPrevious)} disabled={!canPrevious} aria-label="Prev: the clip before" className={round}>
+          <ChevronUp size={24} strokeWidth={2.5} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={press(onNext)} disabled={!canNext} aria-label="Next clip" className={round}>
+          <ChevronDown size={24} strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -3,7 +3,8 @@
 ``GET /api/reels/meetings/{event_meeting_id}`` and ``GET /api/reels/overview``.
 
 Both read the clips ``GET /api/reels`` serves (``public.reel``), with the same ``kinds`` (decision clips unless asked
-otherwise, #5698) and the same safety filter, so the counts match. A topic clip is not a decision: it has no theme, place or
+otherwise, #5698) and the same safety filter, so the counts match. The overview also takes the feed's ``theme`` and ``since``,
+so a map narrowed to a topic or a date counts what the list holds. A topic clip is not a decision: it has no theme, place or
 official, and its recording may have no meeting page. What is added per decision clip:
 
 - ``place``: a road, or the address of a business or public building, that passed the place checks
@@ -25,7 +26,7 @@ import json
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
@@ -90,33 +91,53 @@ _ROSTER_SQL = f"""
     ORDER BY (title ~* '^mayor$') DESC, (title ~* 'president|chair') DESC, (title ~* 'mayor') DESC, full_name
     LIMIT {ROSTER_LIMIT}
 """
-_THEMES_SQL = f"""
+
+
+def _themes_sql(since: bool) -> str:
+    """Clips by theme. $1 is the kinds; with ``since``, $2 is the first meeting date."""
+    after = " AND c.meeting_date >= $2::date" if since else ""
+    return f"""
     SELECT d.primary_theme AS theme, count(*) AS moments
     FROM reel c{THEME_JOIN}
-    WHERE d.primary_theme IS NOT NULL AND c.kind = ANY($1::text[]) AND {_SAFE}
+    WHERE d.primary_theme IS NOT NULL AND c.kind = ANY($1::text[]) AND {_SAFE}{after}
     GROUP BY 1 ORDER BY 2 DESC, 1
 """
-# Only the topic a slug resolves to (the highest id, as ``_DETAIL_SQL`` picks it), so each count is that list's ``total``.
-_TOPICS_SQL = f"""
+
+
+def _topics_sql(since: bool) -> str:
+    """Clips by topic. Only the topic a slug resolves to (the highest id, as ``_DETAIL_SQL`` picks it), so each count is that
+    list's ``total``."""
+    after = " AND c.meeting_date >= $2::date" if since else ""
+    return f"""
     SELECT ct.query_id AS slug, ct.name, count(*) AS moments
     FROM reel c
     JOIN reel_topic rt ON rt.reel_id = c.reel_id
     JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id
-    WHERE c.kind = ANY($1::text[]) AND {_SAFE}
+    WHERE c.kind = ANY($1::text[]) AND {_SAFE}{after}
       AND ct.topic_id = (SELECT max(x.topic_id) FROM civicsearch_topic x WHERE x.query_id = ct.query_id)
     GROUP BY ct.query_id, ct.name
     ORDER BY count(*) DESC, ct.name
 """
-# ``latest_meeting_id`` opens the meeting's map, which draws decisions, so it is the newest meeting that has one.
-_TOWNS_SQL = f"""
+
+
+def _towns_sql(theme: bool, since: bool) -> str:
+    """Clips by town. The kinds, then the theme, then the first meeting date, are the parameters, when asked for.
+    ``latest_meeting_id`` opens the meeting's map, which draws decisions, so it is the newest meeting that has one."""
+    join, where = "", ["c.kind = ANY($1::text[])", _SAFE]
+    if theme:
+        join = THEME_JOIN
+        where.append("d.primary_theme = $2::text")
+    if since:
+        where.append(f"c.meeting_date >= ${3 if theme else 2}::date")
+    return f"""
     SELECT c.jurisdiction_name, c.state_code, min(c.state) AS state, max(c.jurisdiction_id) AS jurisdiction_id,
            count(*) AS moments, count(DISTINCT c.video_id) AS meetings, max(c.meeting_date) AS latest_date,
            (array_agg(c.event_meeting_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC)
                 FILTER (WHERE c.event_meeting_id IS NOT NULL AND c.kind = 'decision'))[1] AS latest_meeting_id,
            (array_agg(c.video_id ORDER BY c.meeting_date DESC NULLS LAST, c.event_meeting_id DESC NULLS LAST, c.video_id))[1]
                AS latest_video_id
-    FROM reel c
-    WHERE c.kind = ANY($1::text[]) AND {_SAFE}
+    FROM reel c{join}
+    WHERE {" AND ".join(where)}
     GROUP BY c.jurisdiction_name, c.state_code
     ORDER BY max(c.meeting_date) DESC NULLS LAST, count(*) DESC, c.jurisdiction_name
 """
@@ -203,7 +224,7 @@ class TopicCount(ReelTopic):
 class ReelsOverview(BaseModel):
     #: The kinds of clip counted, as ``GET /api/reels`` takes them.
     kinds: list[ReelKind]
-    #: Every clip of those kinds that can be played: the ``total`` of ``GET /api/reels``.
+    #: The clips that can be played with the kinds, theme and date asked for: the ``total`` of ``GET /api/reels`` with the same.
     total: int
     #: Decision clips only: a topic clip has no theme.
     themes: list[ThemeCount]
@@ -258,19 +279,35 @@ def _unavailable(span: Any, exc: Exception, what: str) -> HTTPException:
 
 
 @router.get("/overview", response_model=ReelsOverview)
-async def reels_overview(kinds: KindsParam = "decision") -> ReelsOverview:
-    """Every playable clip of the kinds asked, counted by theme, by topic and by town, newest town first."""
+async def reels_overview(
+    kinds: KindsParam = "decision",
+    theme: str | None = Query(
+        None, min_length=1, max_length=120, description="Optional theme, as this route lists it: narrows the total and the towns."
+    ),
+    since: date | None = Query(None, description="Optional first meeting date, YYYY-MM-DD: only meetings on or after it."),
+) -> ReelsOverview:
+    """Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first. The themes and topics
+    follow the date, not the theme."""
     asked = parse_kinds(kinds)
-    count_sql, _, count_params = _queries(None, None, kinds=asked)  # the list's own total
+    # The feed's own count, so the two can't differ.
+    count_sql, _, count_params = _queries(None, None, theme, kinds=asked, since=since)
     with tracer.start_as_current_span("reels-overview") as span:
         span.set_attribute("reels.kinds", ",".join(asked))
+        span.set_attribute("reels.theme", theme or "")
+        span.set_attribute("reels.since", since.isoformat() if since else "")
+        dated = [since] if since else []
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 total = await conn.fetchval(count_sql, *count_params)
-                themes = await conn.fetch(_THEMES_SQL, asked)
-                topics = await conn.fetch(_TOPICS_SQL, asked)
-                towns = await conn.fetch(_TOWNS_SQL, asked)
+                themes = await conn.fetch(_themes_sql(since is not None), asked, *dated)
+                topics = await conn.fetch(_topics_sql(since is not None), asked, *dated)
+                towns = await conn.fetch(
+                    _towns_sql(theme is not None, since is not None),
+                    asked,
+                    *([theme] if theme is not None else []),
+                    *dated,
+                )
         except Exception as exc:
             raise _unavailable(span, exc, "overview") from exc
         span.set_attribute("reels.towns", len(towns))

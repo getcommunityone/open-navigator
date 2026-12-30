@@ -12,9 +12,10 @@ import { moments, type StateClips } from '../../../utils/reelMap'
 import { DARK_FRAME, DARK_LOADING, STATE_NONE, STATE_PICKED, STATE_WITH_CLIPS } from './mapColors'
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function townsTitle(towns: readonly Pick<TownCount, 'state'>[]): string {
+export function townsTitle(towns: readonly Pick<TownCount, 'state'>[], about = ''): string {
   const states = new Set(towns.flatMap((t) => t.state ?? [])).size
-  return `Clips from ${towns.length} ${towns.length === 1 ? 'place' : 'places'} in ${states} ${states === 1 ? 'state' : 'states'}`
+  const clips = about ? `${about.charAt(0).toUpperCase()}${about.slice(1)}: clips` : 'Clips'
+  return `${clips} from ${towns.length} ${towns.length === 1 ? 'place' : 'places'} in ${states} ${states === 1 ? 'state' : 'states'}`
 }
 
 interface Shape {
@@ -22,8 +23,10 @@ interface Shape {
   properties?: { name?: string }
 }
 
-export default function TownsMap({ towns, states, picked, onPick }: {
+export default function TownsMap({ towns, states, picked, onPick, about = '' }: {
   towns: readonly TownCount[]
+  /** The topic and dates the towns are narrowed to, for the title. Empty for every clip. */
+  about?: string
   /** The states with clips. The others can't be pressed. */
   states: readonly StateClips[]
   /** The code of the state the list is narrowed to. */
@@ -49,11 +52,11 @@ export default function TownsMap({ towns, states, picked, onPick }: {
   const ring = shapes?.find((s) => s.name === focused)
   return (
     <ChartFrame
-      title={townsTitle(towns)}
+      title={townsTitle(towns, about)}
       titleAs="h3"
       legend={[
         { key: 'some', label: 'Has clips', color: STATE_WITH_CLIPS },
-        { key: 'none', label: 'None yet', color: STATE_NONE, outline: '#78716c' },
+        { key: 'none', label: about ? 'None' : 'None yet', color: STATE_NONE, outline: '#78716c' },
         ...(picked ? [{ key: 'on', label: 'The state listed below', color: STATE_PICKED }] : []),
       ]}
       {...DARK_FRAME}

@@ -21,10 +21,12 @@ import Notice from '../components/Notice'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import MeetingPanel from '../components/reels/MeetingPanel'
+import ReelPager, { REELS_ARROWS } from '../components/reels/ReelPager'
 import ReelFilterBar from '../components/reels/ReelFilterBar'
 import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
 import ReelStage from '../components/reels/ReelStage'
+import { ReelSlide } from '../components/reels/ReelSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
 import { useAuth } from '../contexts/AuthContext'
@@ -245,11 +247,13 @@ export default function ReelsPage() {
   const mapTab = readMapTab(params.get('map'))
   // The browser's Back closes a map opened here. One opened by its link has no step to go back to.
   const mapOpenedHere = useRef(false)
-  const [mapOnAll, setMapOnAll] = useState(false)
+  // A map opened by its link, with a topic chosen, is about that topic in every meeting.
+  const [mapOnAll, setMapOnAll] = useState(() => mapTab !== null && choice?.kind === 'theme')
   const openMap = (to: MapTab, onAll = false) => {
     if (!mapTab) {
       mapOpenedHere.current = true
-      setMapOnAll(onAll)
+      // A topic chosen carries into the map: it opens on every meeting's clips about it.
+      setMapOnAll(onAll || (to === 'map' && choice?.kind === 'theme'))
       tracer.startSpan('reels.action', { attributes: { 'reels.action': `map-${to}` } }).end()
       // The sheet covers the player, so the clip stops.
       setPlayingIn(null)
@@ -354,6 +358,9 @@ export default function ReelsPage() {
   // are about no one meeting, so there the page is the one column.
   const wide = useMediaQuery(REELS_WIDE)
   const beside = wide && !searching && (reel !== undefined || pending)
+  const arrows = useMediaQuery(REELS_ARROWS) && !searching && (reel !== undefined || ended)
+  const canPrevious = at > 0
+  const canNext = at < shown.length - 1 || hasMore || moreFailed || hasEnd
 
   let empty: React.ReactNode = null
   if (!reel && !ended) {
@@ -442,7 +449,9 @@ export default function ReelsPage() {
               )}
               <div className={prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'}>
                 {reel ? (
-                  <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={at > 0} canNext={at < shown.length - 1 || hasMore || moreFailed || hasEnd} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} />
+                  <ReelSlide id={reel.id} index={at} canPrevious={canPrevious} canNext={canNext} onAction={act}>
+                    <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={canPrevious} canNext={canNext} arrows={arrows} before={shown[at - 1]} after={shown[at + 1]} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} />
+                  </ReelSlide>
                 ) : ended ? (
                   <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
                 ) : (
@@ -452,6 +461,7 @@ export default function ReelsPage() {
             </>
           )}
         </div>
+        {arrows && <ReelPager canPrevious={canPrevious} canNext={reel !== undefined && canNext} onPrevious={() => act('previous')} onNext={() => act('next')} />}
         {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} /> : <div className="flex-1" />)}
       </main>
       {mapTab && near && !searching && (
