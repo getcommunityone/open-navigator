@@ -10,8 +10,8 @@
 }}
 
 /*
-    YouTube videos that may be one meeting (#3272): the same government, the same date and the same title once the part
-    number, "re-upload" and the language are taken out.
+    YouTube videos and archive.org recordings (#5700) that may be one meeting (#3272): the same government, the same date and
+    the same title once the part number, "re-upload" and the language are taken out.
 
     GRAIN: one row per video_id, only for videos with at least one other video in the group. PK: video_id.
     part_no is the number the title gives ("Part 2", "pt. 2", "Part II", "2 of 5"), null when it gives none. "Session 2"
@@ -32,7 +32,7 @@ with titled as (
         r.meeting_date,
         lower(r.title) as title
     from {{ ref('int_recorded_meeting') }} as r
-    where r.video_id !~ ':'
+    where {{ is_copy_candidate('r.video_id') }}
       and r.jurisdiction_id is not null
       and r.meeting_date is not null
       and r.title is not null

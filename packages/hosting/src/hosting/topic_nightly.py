@@ -60,13 +60,14 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "topic_transcript_link",  # incremental: the served quote links
     "student_event_video",
     "int_recorded_meeting",
-    # Two YouTube videos of one meeting (#3272, #3010): the candidates, the pairs not scored yet, and the matches.
+    # Two recordings of one meeting on YouTube or archive.org (#3272, #3010, #5700): the candidates, the pairs not scored yet, and the matches.
     "int_meeting_copy__youtube_group",
     "int_meeting_copy__youtube_pair",
     "int_youtube_transcript_fingerprint",  # incremental: at most youtube_fingerprint_batch transcripts a night
     "int_meeting_copy__youtube_overlap",
     "int_meeting_copy__youtube",
     "meeting_source_map",
+    "place_transcribed_meeting",  # the meetings a town's page lists, each once (#5700); it was rebuilt by hand only
     # The counts every map and share reads (#5103). They used to refresh only by hand, so the maps fell behind.
     "topic_meeting",
     "meeting_video_jurisdiction",  # the government each meeting is counted for on the question maps (#5155)

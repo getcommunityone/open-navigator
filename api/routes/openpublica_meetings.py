@@ -379,12 +379,13 @@ async def list_openpublica_meetings(
     return await redact_response(payload, OP_TEXT_FIELDS)
 
 
-_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# A YouTube video, or an archive.org recording (#5700).
+_VIDEO_ID_RE = re.compile(r"^(?:[A-Za-z0-9_-]{11}|ia:[A-Za-z0-9][A-Za-z0-9._-]{0,199})$")
 
 
 @router.get("/by-video/{video_id}", response_model=Optional[OpenPublicaMeetingDetail])
 async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublicaMeetingDetail]:
-    """Open Publica's copy of one of our recordings (a YouTube id), or null when they don't have it.
+    """Open Publica's copy of one of our recordings (a YouTube id, or 'ia:<archive.org identifier>'), or null when they don't have it.
 
     The copy is the Open Publica meeting with the same ``meeting_key`` in ``meeting_source_map`` (#3218), else the one
     whose source is this video."""

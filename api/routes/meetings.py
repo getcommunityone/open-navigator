@@ -133,7 +133,7 @@ def _coerce_segments(value: Any) -> List[TranscriptCue]:
 
 @router.get("/{video_id}/transcript", response_model=MeetingTranscript)
 async def get_meeting_transcript(
-    video_id: str = Path(..., description="YouTube video id of the meeting recording"),
+    video_id: str = Path(..., description="YouTube video id, or 'ia:<archive.org identifier>', of the meeting recording"),
 ) -> MeetingTranscript:
     """
     Return the timed transcript for a meeting recording so the client can render
@@ -419,6 +419,26 @@ _MEETING_KEY_SQL = """
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 # An Open Publica copy's id in our catalogs (#3218): 'openpublica:<meeting_id>'.
 _OPENPUBLICA_SOURCE_RE = re.compile(r"^openpublica:[A-Za-z0-9]{6,64}$")
+# An archive.org recording's id (#5700): 'ia:<identifier>'. archive.org's own rule for an identifier.
+_ARCHIVE_SOURCE_RE = re.compile(r"^ia:[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
+
+# The main copy of an archive.org recording (#5700): the meeting's other recording when it is a copy of one, or its own YouTube
+# video when that video's words are the ones we hold. A "Part 2" keeps its own page, as a YouTube one does (#3272).
+_ARCHIVE_MAIN_SQL = """
+    SELECT COALESCE(
+        (SELECT k.meeting_key FROM meeting_source_map k WHERE k.source_id = $1 AND k.match_rule <> 'same_meeting_part'),
+        (SELECT a.youtube_video_id
+         FROM meeting_internet_archive a
+         JOIN event_documents d ON d.video_id = a.youtube_video_id
+         WHERE a.identifier = substr($1::text, 4)
+         LIMIT 1)
+    )
+"""
+
+
+def _is_recording(video_id: str) -> bool:
+    """A recording with a page of its own: a YouTube video or an archive.org one."""
+    return bool(_VIDEO_ID_RE.match(video_id) or _ARCHIVE_SOURCE_RE.match(video_id))
 
 
 def _op_topics(raw: Any) -> List[MeetingOpenPublicaTopic]:
@@ -716,16 +736,16 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
 
 @router.get("/by-video/{video_id}", response_model=MeetingByVideo, response_model_exclude_unset=True)
 async def get_meeting_by_video(
-    video_id: str = Path(..., description="YouTube video id, or 'openpublica:<id>', of a meeting recording"),
+    video_id: str = Path(..., description="YouTube video id, 'ia:<archive.org identifier>' or 'openpublica:<id>', of a meeting recording"),
 ) -> MeetingByVideo:
     """The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
 
-    An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
-    so its links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
+    An Open Publica copy ('openpublica:<id>') and an archive.org one ('ia:<identifier>', #5700) resolve to their meeting's
+    main copy first (#3218, ``meeting_source_map``), so their links land on the one meeting page. With no analysed page it gives what we hold on the recording: its light AI
     headline, and its title, day and town (#5569). 404 when we hold none of these: the page asked for stays as it is.
     """
     is_op = bool(_OPENPUBLICA_SOURCE_RE.match(video_id))
-    if not is_op and not _VIDEO_ID_RE.match(video_id):
+    if not is_op and not _is_recording(video_id):
         raise HTTPException(status_code=404, detail="No meeting page for this recording")
     with tracer.start_as_current_span("meeting-by-video") as span:
         span.set_attribute("meeting.video_id", video_id)
@@ -734,15 +754,17 @@ async def get_meeting_by_video(
             async with pool.acquire() as conn:
                 key = video_id
                 try:
-                    # Open Publica ids only: a "Part 2" video shares its meeting's key but keeps its own page (#3272).
+                    # Not for a YouTube id: a "Part 2" video shares its meeting's key but keeps its own page (#3272).
                     if is_op:
                         key = (await conn.fetchval(_MEETING_KEY_SQL, video_id)) or video_id
+                    elif _ARCHIVE_SOURCE_RE.match(video_id):
+                        key = (await conn.fetchval(_ARCHIVE_MAIN_SQL, video_id)) or video_id
                 except Exception as k_err:  # noqa: BLE001 - map not published: the recording is its own meeting
                     logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
                 emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None
                 headline: dict[str, Any] = {}
                 recording: dict[str, Any] = {}
-                if emid is None and _VIDEO_ID_RE.match(key):
+                if emid is None and _is_recording(key):
                     try:
                         row = await conn.fetchrow(_HEADLINE_BY_VIDEO_SQL, key)
                         headline = headline_fields(row) if row is not None else {}
@@ -753,7 +775,7 @@ async def get_meeting_by_video(
             span.record_exception(e)
             logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
             raise HTTPException(status_code=500, detail="Failed to look up the meeting")
-    if emid is None and not headline and not recording and not (key != video_id and _VIDEO_ID_RE.match(key)):
+    if emid is None and not headline and not recording and not (key != video_id and _is_recording(key)):
         raise HTTPException(status_code=404, detail="No meeting page for this recording")
     if emid is not None:
         found = MeetingByVideo(video_id=key, event_meeting_id=int(emid))

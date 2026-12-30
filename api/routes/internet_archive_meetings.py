@@ -1,12 +1,17 @@
 """Archive.org Community Media government meetings API (#4889, #4740, #4901).
 
 Serves ``public.meeting_internet_archive`` (dbt mart): matched government-body meetings from archive.org's
-Community Media collection with source link, embed player URL, YouTube URL when present, and real
-transcripts loaded into ``bronze.internet_archive_transcript`` (e.g. via VidNavigator).
+Community Media collection with source link, embed player URL and YouTube URL when present.
+
+A recording whose words we hold is a meeting like any other (#5700): it is in the place's own list (GET /api/meetings) and has
+our own page, /meetings/video/ia:<identifier>. ``without_transcript`` leaves those out here, so a page that shows both lists
+shows no meeting twice. The transcript route reads the few loaded through VidNavigator (``bronze.internet_archive_transcript``)
+and hides private people's names and home addresses, as the meeting page does.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Annotated, Any
 
@@ -15,9 +20,27 @@ from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel
 
+from api.privacy_redaction import ensure_officials, officials_for
 from api.routes.search_postgres import get_db_pool
+from core_lib.privacy import default_redactor, is_school_board
 
 router = APIRouter(tags=["internet-archive-meetings"])
+
+
+# The recording's words are in event_documents, under its own id or as the YouTube video it is a copy of (#5700).
+_NO_WORDS_HELD = (
+    "NOT EXISTS (SELECT 1 FROM event_documents d WHERE d.video_id = 'ia:' || m.identifier) "
+    "AND NOT EXISTS (SELECT 1 FROM event_documents d WHERE d.video_id = m.youtube_video_id)"
+)
+
+_TRANSCRIPT_SQL = """
+    SELECT t.identifier, t.source, t.segment_count, t.duration_seconds, t.segments,
+           m.title, j.name AS jurisdiction_name, j.jurisdiction_type, j.state_code
+    FROM bronze.internet_archive_transcript t
+    JOIN meeting_internet_archive m ON m.identifier = t.identifier
+    JOIN jurisdictions j ON j.jurisdiction_id = m.jurisdiction_id
+    WHERE t.identifier = $1
+"""
 
 
 class ArchiveOrgMeetingItem(BaseModel):
@@ -82,6 +105,10 @@ def _row_to_item(row: dict[str, Any]) -> ArchiveOrgMeetingItem:
 async def list_internet_archive_meetings(
     jurisdiction_id: Annotated[str, Query(min_length=1, max_length=120)],
     since: Annotated[date | None, Query(description="Only meetings dated on or after YYYY-MM-DD.")] = None,
+    without_transcript: Annotated[
+        bool,
+        Query(description="Only recordings whose words we don't hold; the others are in the place's own meeting list."),
+    ] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> ArchiveOrgMeetingsResponse:
     """List matched government-body meetings from archive.org for a jurisdiction."""
@@ -91,6 +118,8 @@ async def list_internet_archive_meetings(
     if since is not None:
         params.append(since)
         clauses.append(f"m.meeting_date >= ${len(params)}")
+    if without_transcript:
+        clauses.append(_NO_WORDS_HELD)
     where = " AND ".join(clauses)
 
     try:
@@ -144,18 +173,11 @@ async def list_internet_archive_meetings(
 
 @router.get("/internet-archive-meetings/{identifier}/transcript", response_model=ArchiveOrgTranscriptResponse)
 async def get_internet_archive_transcript(identifier: str) -> ArchiveOrgTranscriptResponse:
-    """Return the loaded timestamped transcript for an archive.org meeting."""
+    """Return the loaded timestamped transcript for an archive.org meeting, private people's full names shortened."""
     pool = await get_db_pool()
     try:
         async with pool.acquire() as conn:
-            row = await conn.fetchrow(
-                """
-                SELECT identifier, source, segment_count, duration_seconds, segments
-                FROM bronze.internet_archive_transcript
-                WHERE identifier = $1
-                """,
-                identifier,
-            )
+            row = await conn.fetchrow(_TRANSCRIPT_SQL, identifier)
     except (asyncpg.UndefinedTableError, asyncpg.PostgresError) as exc:
         logger.warning("internet_archive_transcript unavailable for {}: {}", identifier, exc)
         raise HTTPException(status_code=404, detail="Transcript not available.") from exc
@@ -163,15 +185,18 @@ async def get_internet_archive_transcript(identifier: str) -> ArchiveOrgTranscri
     if not row:
         raise HTTPException(status_code=404, detail="Transcript not available.")
 
-    import json
-
-    raw_segs = row["segments"]
-    if isinstance(raw_segs, str):
-        raw_segs = json.loads(raw_segs)
+    raw = json.loads(row["segments"]) if isinstance(row["segments"], str) else row["segments"]
+    segments = [TranscriptSegment(**s) for s in (raw or [])]
+    await ensure_officials()
+    cleaned = default_redactor().redact_segments(
+        [s.text for s in segments],
+        official_names=officials_for(row["state_code"], row["jurisdiction_name"]),
+        school=is_school_board(row["jurisdiction_name"], row["jurisdiction_type"], row["title"]),
+    )
     return ArchiveOrgTranscriptResponse(
         identifier=row["identifier"],
         source=row["source"],
         segment_count=int(row["segment_count"]),
         duration_seconds=row["duration_seconds"],
-        segments=[TranscriptSegment(**s) for s in (raw_segs or [])],
+        segments=[s.model_copy(update={"text": t}) for s, t in zip(segments, cleaned)],
     )

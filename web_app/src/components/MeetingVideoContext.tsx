@@ -9,13 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import ReactPlayer from 'react-player/youtube'
+import type ReactPlayer from 'react-player/youtube'
 import { popupPlace, scrolledAway } from '../lib/recordingPopup'
 import { jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import { PlayIcon } from '@heroicons/react/24/solid'
 import { ArrowsPointingOutIcon, XMarkIcon, FilmIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
+import RecordingPlayer from './RecordingPlayer'
 import { captionWords, mayQuote } from './record/momentWords'
 import { buildCueIndex, extractKeywords, findBestMatchIndexed, isConfidentMatch, itemMoment, type Cue } from '../lib/transcriptMatch'
 
@@ -272,17 +273,14 @@ export function MeetingVideoProvider({
               </span>
             </div>
             <div className="relative w-full bg-black" style={{ aspectRatio: '16 / 9' }}>
-              <ReactPlayer
+              <RecordingPlayer
                 ref={playerRef}
-                url={`https://www.youtube.com/watch?v=${videoId}`}
-                width="100%"
-                height="100%"
-                controls
+                videoId={videoId}
+                start={firstStart}
                 playing={playing}
                 onReady={onReady}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
-                config={{ playerVars: { modestbranding: 1, rel: 0, start: firstStart } }}
               />
             </div>
             {active?.cueText && !docked && (

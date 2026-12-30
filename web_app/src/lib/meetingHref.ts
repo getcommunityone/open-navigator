@@ -1,18 +1,18 @@
 // One place that says where a meeting headline goes (#3069): always one of our own meeting pages, never off-site.
 // An analyzed meeting opens /meetings/:id; an Open Publica meeting /meetings/openpublica/:id; any other recording
-// /meetings/video/:videoId (video on top, whatever summary we hold below). A quoted second rides along as ?t=.
+// /meetings/video/:videoId (video on top, whatever summary we hold below), on YouTube or on archive.org ('ia:<identifier>',
+// #5700). A quoted second rides along as ?t=.
+import { archiveVideoId, isRecordingId } from './archiveOrg'
 import { youtubeVideoId } from './youtubeEmbed'
-
-const YT_ID = /^[A-Za-z0-9_-]{11}$/
 
 export interface MeetingRef {
   /** event_meeting id of an analyzed meeting. */
   meetingId?: number | string | null
-  /** Our video_id: a YouTube id, or 'openpublica:<id>'. */
+  /** Our video_id: a YouTube id, 'ia:<archive.org identifier>' or 'openpublica:<id>'. */
   videoId?: string | null
   /** The recording's YouTube id when videoId is not one (Open Publica meetings). */
   youtubeId?: string | null
-  /** A served URL: an in-app path is kept; a YouTube URL yields its video id; anything else is ignored. */
+  /** A served URL: an in-app path is kept; a YouTube or archive.org URL yields its recording; anything else is ignored. */
   url?: string | null
   startSeconds?: number | null
 }
@@ -27,11 +27,11 @@ export function meetingPageHref(r: MeetingRef): string | undefined {
     const id = r.videoId.slice('openpublica:'.length)
     if (id) return `/meetings/openpublica/${encodeURIComponent(id)}`
   }
-  const yt = [r.youtubeId, r.videoId].find((v): v is string => !!v && YT_ID.test(v)) ?? youtubeVideoId(r.url)
-  return yt ? withT(`/meetings/video/${encodeURIComponent(yt)}`, r.startSeconds) : undefined
+  const id = [r.youtubeId, r.videoId].find(isRecordingId) ?? youtubeVideoId(r.url) ?? archiveVideoId(r.url)
+  return id ? withT(`/meetings/video/${encodeURIComponent(id)}`, r.startSeconds) : undefined
 }
 
-/** The same, for a served URL alone: an in-app path stays, a YouTube URL becomes our video page (at its ?t= / &t=). */
+/** The same, for a served URL alone: an in-app path stays, a YouTube or archive.org URL becomes our video page (at its ?t= / ?start=). */
 export function internalMeetingUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined
   let start: number | null = null
@@ -47,7 +47,7 @@ export function internalMeetingUrl(url: string | null | undefined): string | und
 /**
  * The in-app link of a read meeting's quote or vote (#3217): an Open Publica meeting ('openpublica:<id>', read from its own
  * recording) opens /meetings/openpublica/:id, whose page shows the recording and source links; any other id opens
- * /meetings/video/:videoId, whose player is YouTube's. The quoted second rides along as ?t=. Null without an id.
+ * /meetings/video/:videoId, which plays YouTube and archive.org recordings. The quoted second rides along as ?t=. Null without an id.
  */
 export function readMeetingHref(videoId: string | null | undefined, startSeconds?: number | null): string | null {
   const id = videoId?.trim()

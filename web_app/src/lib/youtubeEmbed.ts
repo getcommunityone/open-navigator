@@ -6,6 +6,8 @@
  * is fetched from YouTube before that click.
  */
 
+import { archiveIdentifier, archivePageAt, archiveVideoId } from './archiveOrg'
+
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
 
 /** The video id of a YouTube watch / short / embed URL, or null when the URL isn't a YouTube recording. */
@@ -56,7 +58,7 @@ export function clockTime(seconds: number): string {
 /**
  * Where a quote's "watch" link goes (#2725): the YouTube recording at the quote when the meeting has one of its own
  * (`youtubeId`: an Open Publica meeting's recording; its `videoUrl` is the openpublica.com citation page), else the video
- * URL, at the quote when it is a YouTube URL and the second is known.
+ * URL, at the quote when it is a YouTube or archive.org (#5700) URL and the second is known.
  */
 export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds: number | null | undefined, youtubeId?: string | null): string | null {
   if (youtubeId && YT_ID.test(youtubeId)) {
@@ -64,6 +66,8 @@ export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds:
     return `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}${t}`
   }
   if (!videoUrl) return null
+  const archiveId = archiveIdentifier(archiveVideoId(videoUrl))
+  if (archiveId) return archivePageAt(archiveId, startSeconds)
   if (startSeconds == null || !Number.isFinite(startSeconds) || !/youtu\.?be/.test(videoUrl)) return videoUrl
   return `${videoUrl}${videoUrl.includes('?') ? '&' : '?'}t=${Math.floor(startSeconds)}s`
 }

@@ -112,6 +112,8 @@ Data flow:
        'granicus_vtt'/'granicus_srt', video_id '<platform>:<meeting_uid>'; #536)
   bronze_openpublica_transcript -> stg_openpublica__transcript (+ meeting_openpublica)
     -> event_documents (document_source 'openpublica', video_id 'openpublica:<meeting_id>'; #2284)
+  bronze_internet_archive_transcript -> stg_internet_archive__transcript (+ meeting_internet_archive)
+    -> event_documents (document_source 'internet_archive', video_id 'ia:<identifier>'; #5700)
 
 Used by: api/routes/search_postgres.py (search_documents_pg).
 */

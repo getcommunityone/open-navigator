@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import ReactPlayer from 'react-player/youtube'
+import type ReactPlayer from 'react-player/youtube'
 import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
 import { useQuery } from '@tanstack/react-query'
 import { VideoCameraIcon, MagnifyingGlassIcon, PlayIcon, MapPinIcon } from '@heroicons/react/24/outline'
@@ -7,14 +7,16 @@ import api from '../lib/api'
 import { isOnScreen } from '../lib/recordingPopup'
 import { extractKeywords, findBestMatch, isConfidentMatch, itemMoment } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
+import { archiveIdentifier, archivePageAt } from '../lib/archiveOrg'
 import { useMeetingVideo } from './MeetingVideoContext'
+import RecordingPlayer from './RecordingPlayer'
 import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { SUMMARY_HEIGHT, TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 
 /**
- * Embedded meeting recording (react-player) plus a timed, clickable transcript.
+ * Embedded meeting recording (`RecordingPlayer`: YouTube or archive.org) plus a timed, clickable transcript.
  *
  * The transcript cues come from /meeting/{videoId}/transcript. Clicking a cue
  * seeks the player to that second ("jump to points in the meeting"); the cue
@@ -243,6 +245,7 @@ export default function MeetingPlayer({
 
   // With no words to show beside the video, that side would be the empty one, so the page's own content goes there.
   const noWords = !hasTabs && !isLoading && cues.length === 0
+  const archiveId = archiveIdentifier(videoId)
 
   const transcript = (
     <>
@@ -314,13 +317,13 @@ export default function MeetingPlayer({
         </div>
       ) : (
         <a
-          href={`https://www.youtube.com/watch?v=${videoId}`}
+          href={archiveId ? archivePageAt(archiveId) : `https://www.youtube.com/watch?v=${videoId}`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 hover:underline"
         >
           <VideoCameraIcon className="h-4 w-4" />
-          Open on YouTube →
+          {archiveId ? 'Open on archive.org →' : 'Open on YouTube →'}
         </a>
       )}
       {!isLoading && (showTurns || cues.length > 0) && (
@@ -352,12 +355,10 @@ export default function MeetingPlayer({
           {/* Player */}
           <div className="z-20 max-lg:sticky max-lg:top-[var(--site-header-h,0px)] max-lg:-mx-4 max-lg:bg-white max-lg:pb-2 sm:max-lg:mx-0">
             <div ref={videoRef} className="relative w-full overflow-hidden bg-black sm:rounded-lg" style={{ aspectRatio: '16 / 9' }}>
-              <ReactPlayer
+              <RecordingPlayer
                 ref={playerRef}
-                url={`https://www.youtube.com/watch?v=${videoId}`}
-                width="100%"
-                height="100%"
-                controls
+                videoId={videoId}
+                start={firstStart}
                 playing={playing}
                 onReady={() => {
                   // The transcript shows the moment the recording will start at.
@@ -374,7 +375,6 @@ export default function MeetingPlayer({
                 onPause={() => setPlaying(false)}
                 progressInterval={500}
                 onProgress={({ playedSeconds }) => setPlayedSeconds(playedSeconds)}
-                config={{ playerVars: { modestbranding: 1, rel: 0, ...(firstStart > 0 ? { start: firstStart } : {}) } }}
               />
             </div>
           </div>

@@ -64,6 +64,12 @@ openpublica_place as (
     group by 1
 ),
 
+-- #5700: the government meeting_internet_archive gives an archive.org recording.
+archive_place as (
+    select 'ia:' || a.identifier as video_id, a.jurisdiction_id::text as jurisdiction_id
+    from {{ ref('meeting_internet_archive') }} as a
+),
+
 -- A YouTube catalog id counts only when jurisdictions knows it (old ids such as municipality_0177256 fall through).
 known_place as (
     select jurisdiction_id::text as jurisdiction_id from {{ ref('jurisdictions') }}
@@ -193,7 +199,7 @@ meetings as (
                  sc.jurisdiction_id,
                  case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
                       then yk.jurisdiction_id end,
-                 op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
+                 op.jurisdiction_id, ia.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id,
                  case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
                       then mg.jurisdiction_id end,
                  case when coalesce(d.jurisdiction_type, y.jurisdiction_type, '') in ('', 'municipality', 'city', 'town')
@@ -214,6 +220,7 @@ meetings as (
     left join youtube as y on y.video_id = d.video_id
     left join known_place as yk on yk.jurisdiction_id = y.jurisdiction_id
     left join openpublica_place as op on op.video_id = d.video_id
+    left join archive_place as ia on ia.video_id = d.video_id
     left join named_typed_place as nt
         on nt.state_code = d.state_code and nt.name = d.jurisdiction_name and nt.jurisdiction_type = d.jurisdiction_type
     left join named_place as np on np.state_code = d.state_code and np.name = d.jurisdiction_name

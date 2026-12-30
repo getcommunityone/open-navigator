@@ -9,8 +9,8 @@
 }}
 
 /*
-    A small sample of each YouTube transcript's word runs (#3010), so two transcripts can be compared without reading
-    either again.
+    A small sample of the word runs of each YouTube or archive.org transcript (#3010, #5700), so two transcripts can be
+    compared without reading either again.
 
     GRAIN: one row per video_id, only for videos of a government that has another video dated within 3 days. PK: video_id.
     runs = the transcript's 6-word runs (lower-case letters and digits), hashed, one in 16 kept. The hash itself chooses,
@@ -24,7 +24,7 @@
 with recorded as (
     select r.video_id, r.jurisdiction_id, r.meeting_date
     from {{ ref('int_recorded_meeting') }} as r
-    where r.video_id !~ ':' and r.jurisdiction_id is not null and r.meeting_date is not null
+    where {{ is_copy_candidate('r.video_id') }} and r.jurisdiction_id is not null and r.meeting_date is not null
 ),
 
 -- The days since the government's previous and next video: 3 or fewer means there is something to compare with.
