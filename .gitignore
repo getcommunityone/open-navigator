@@ -130,6 +130,8 @@ data/
 # The vendored NTEE seed is package data the loader falls back to (#321).
 !packages/ingestion/src/ingestion/ntee/seed_ntee_codes.csv
 !packages/scrapers/src/scrapers/parcels/seeds/*.csv
+# The 40 places the Wayback Machine sample asks about (#5717).
+!packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv
 # dbt seeds are source, not data dumps — must be tracked
 !dbt_project/seeds/*.csv
 *.parquet
