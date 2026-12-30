@@ -7,6 +7,7 @@
         indexes=[{'columns': ['place_id', 'analysis_id']}],
         pre_hook=[
             "create table if not exists bronze.place_home_tract (event_place_id text primary key, tract_geoid text, looked_up_at timestamptz not null default now(), block_group_geoid text)",
+            "alter table bronze.place_home_tract add column if not exists block_geoid text",
             "create table if not exists bronze.place_home_id (place_scope text not null, place_id text not null, home_id text not null unique, made_at timestamptz not null default now(), primary key (place_scope, place_id))",
             "insert into bronze.place_home_id (place_scope, place_id, home_id) select h.place_scope, h.place_id, 'place_home_' || translate(left(replace(gen_random_uuid()::text, '-', ''), 16), '0123456789', 'ghijklmnop') from (select distinct place_scope, place_id from {{ ref('stg_places__home_address') }} where is_home) as h on conflict do nothing"
         ],
@@ -29,13 +30,14 @@
     home_id is random and made once, in bronze.place_home_id, which is only ever added to. Nobody can find it by hashing
     known addresses, and it has no digits. One address in one city has one id in every meeting.
 
-    The area is the Census tract (about 4,000 people), and the pin is a point inside it, the same one for every home there.
-    Owner's rule (#5636): a home is shown by its block's bounding streets only when the block has 10 or more homes and we can
-    name those streets, else by its tract. We hold no street names yet, so today it is always the tract.
+    Owner's rule (#5636): the area is the home's Census block, named by the streets around it, only when the block has 10 or
+    more homes and we can name those streets. Else it is the tract (about 4,000 people), named by its part of town and main
+    roads. int_census__home_area holds both names. The pin is a point inside that area, the same one for every home shown by it.
+    tract_area_name is always the tract's: a decision about homes in two blocks of one tract is said by it.
 
     The tract is the one ingestion.geocode.home_tracts found for the address, else the one that holds the point we had. It
     counts only when it is in the state recorded for the place; a match in another state is a wrong match, so that home has
-    no area and no point. block_group_geoid is kept for #5636 and is never served.
+    no area and no point. A block counts only inside that tract. block_geoid and block_group_geoid are never served.
 */
 
 {#- The reading writes a state as a code or in full ("GA", "Georgia"). No recorded state means no match. #}
@@ -52,7 +54,8 @@ tracts as materialized (
 ),
 
 numbered as materialized (
-    select h.event_place_id, h.is_home, h.is_called_home, h.house_number, h.street_word, i.home_id, h.state_code, c.tract_geoid, t.block_group_geoid
+    select h.event_place_id, h.is_home, h.is_called_home, h.house_number, h.street_word, i.home_id, h.state_code, c.tract_geoid, t.block_group_geoid,
+           t.block_geoid
     from {{ ref('stg_places__home_address') }} as h
     left join bronze.place_home_id as i on h.is_home and i.place_scope = h.place_scope and i.place_id = h.place_id
     left join {{ source('bronze', 'place_home_tract') }} as t on h.is_home and t.event_place_id = h.event_place_id
@@ -79,7 +82,8 @@ from_point as (
 ),
 
 located as materialized (
-    select h.event_place_id, c.tract_geoid, case when h.tract_geoid is null then f.geoid else h.block_group_geoid end as block_group_geoid
+    select h.event_place_id, c.tract_geoid, case when h.tract_geoid is null then f.geoid else h.block_group_geoid end as block_group_geoid,
+           case when left(h.block_geoid, 11) = h.tract_geoid then h.block_geoid end as block_geoid
     from numbered as h
     left join from_point as f on f.event_place_id = h.event_place_id
     join tracts as c on c.tract_geoid = coalesce(h.tract_geoid, left(f.geoid, 11)) and {{ in_its_state }}
@@ -113,11 +117,15 @@ select
     case when n.is_home is not null then n.street_word end::text as street_word,
     l.tract_geoid::text                         as tract_geoid,
     b.geoid::text                               as block_group_geoid,
-    ({{ home_area_name('l.tract_geoid') }})::text as area_name,
-    c.latitude::double precision                as latitude,
-    c.longitude::double precision               as longitude
+    coalesce(k.area_name, a.area_name, {{ home_area_name('l.tract_geoid') }})::text as area_name,
+    case when k.area_geoid is null then c.latitude else k.latitude end::double precision   as latitude,
+    case when k.area_geoid is null then c.longitude else k.longitude end::double precision as longitude,
+    l.block_geoid::text                         as block_geoid,
+    coalesce(a.area_name, {{ home_area_name('l.tract_geoid') }})::text as tract_area_name
 from places as p
 left join numbered as n on n.event_place_id = p.event_place_id
 left join located as l on l.event_place_id = p.event_place_id
 left join {{ ref('census_block_group') }} as b on b.geoid = l.block_group_geoid
 left join tract_points as c on c.tract_geoid = l.tract_geoid
+left join {{ ref('int_census__home_area') }} as k on k.area_geoid = l.block_geoid and k.area_kind = 'block'
+left join {{ ref('int_census__home_area') }} as a on a.area_geoid = l.tract_geoid and a.area_kind = 'tract'

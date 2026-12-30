@@ -2844,7 +2844,19 @@ sources:
             description: "When analysis was performed"
 
       - name: place_home_tract
-        description: "Census block group and tract of each private home extraction (#5560); written by ingestion.geocode.home_tracts."
+        description: "Census block, block group and tract of each private home extraction (#5560, #5636); written by ingestion.geocode.home_tracts."
+      - name: bronze_census_block_outline_2020
+        description: >
+          2020 Census blocks in the tracts homes are in (ingestion.census.block_streets, #5636): housing units, metres around the
+          block and a point inside it. PK block_geoid.
+      - name: bronze_census_block_street_2020
+        description: >
+          Named streets that bound those blocks, with their length on the outline and TIGER/Line class
+          (ingestion.census.block_streets, #5636). PK (block_geoid, street_name).
+      - name: bronze_census_tract_road_2020
+        description: >
+          Primary and secondary roads in or beside those tracts, with their length (ingestion.census.block_streets, #5636).
+          PK (tract_geoid, road_name).
       - name: place_home_id
         description: >
           The random home_id of each private home (#5560). One row per (place_scope, place_id): the city and state, and the

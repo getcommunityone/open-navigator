@@ -19,7 +19,7 @@ schema:
   name: event_decision_home
   physicalName: public.event_decision_home
   logicalType: object
-  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'' (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in Census tract 125.02" or "an address in Census tract 125.02" where an address was taken out.'
+  description: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name. The public view keeps only the decisions whose text gives no address but homes'' (names_only_homes), and only their id, state, area and is_called_home; the API reads it to say "a home in <area_name>" or "an address in <area_name>" where an address was taken out.'
   dataGranularityDescription: 'One row per event_decision_id: the ids it is served with when it names a private home, and the Census tract its headline and statement may name.'
   properties:
   - id: event_decision_id
@@ -62,7 +62,7 @@ schema:
     name: area_name
     logicalType: string
     physicalType: text
-    description: That tract in words, as in 'Census tract 125.02'.
+    description: 'The area in words: their block when they are all shown by one block, else that tract (#5636).'
   - id: is_called_home
     name: is_called_home
     logicalType: boolean

@@ -50,7 +50,7 @@ describe('feed posts', () => {
     for (const hidden of ['at (address removed)', 'at an address (not shown)', 'at a home (address not shown)', 'of homes (addresses not shown)', '(address not shown)']) {
       expect(plainHeadline(`Demolition ordered ${hidden}`), hidden).toBe('Demolition ordered')
     }
-    const placed = 'Demolition ordered at a home in Census tract 125.02'
+    const placed = 'Demolition ordered at a home in northeast Springfield near Main St and I-20'
     expect(plainHeadline(placed)).toBe(placed)
   })
 

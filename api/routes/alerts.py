@@ -93,7 +93,7 @@ def create_proximity_alert_and_scan(
                 city,
                 state_code,
                 location_is_approximate,
-                -- a private home stands at a point inside its Census tract, so its distance isn't known (#5560)
+                -- a private home stands at a point inside its Census area, so its distance isn't known (#5560)
                 CASE WHEN NOT location_is_approximate THEN distance END AS distance
             FROM scored_places
             WHERE distance <= :radius
