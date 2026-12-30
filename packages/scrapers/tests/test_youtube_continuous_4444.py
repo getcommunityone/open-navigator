@@ -51,6 +51,8 @@ class _FakeAdapter:
         self.events: list[tuple[str, str]] = []
         self.new_check_records: list[dict[str, Any]] = []
         self.history_records: list[dict[str, Any]] = []
+        self.waiting_retry = 0
+        self.checks: list[list[str]] = []
 
     def list_channels(self, states=None) -> list[c.ChannelRef]:
         if not states:
@@ -125,6 +127,13 @@ class _FakeAdapter:
                 "updated_at": updated_at,
             }
         )
+
+    def check_videos(self, videos) -> list[c.VideoCandidate]:
+        self.checks.append([v.video_id for v in videos])
+        return list(videos)
+
+    def count_waiting_retry(self, states=None) -> int:
+        return self.waiting_retry
 
     def count_history_left(self, states=None) -> int:
         return len(self.list_missing_captions(states))
@@ -259,7 +268,8 @@ def test_order_of_work_and_summary_logging() -> None:
         ("caption", "h_promo"),
         ("history_page", "UC1"),
     ]
-    assert vpn_calls == len(adapter.events)
+    assert adapter.checks == [["h_promo"]]  # published lately with no length (#5677)
+    assert vpn_calls == len(adapter.events) + len(adapter.checks)
     assert stats.channels_checked == 2
     assert stats.new_videos == 2
     assert stats.new_captions_fetched == 2
@@ -268,7 +278,7 @@ def test_order_of_work_and_summary_logging() -> None:
     assert stats.history_pages_listed == 1
     assert stats.history_videos_listed == 50
     assert stats.history_channels_done == 1
-    assert stats.api_units_used == 6
+    assert stats.api_units_used == 7
     assert stats.blocks == 0
     assert not stats.paused_for_block
     assert len(adapter.history_records) == 1
@@ -483,7 +493,7 @@ def test_history_respects_pass_deadline_and_api_budget() -> None:
         sleep=lambda _s: None,
     )
     assert stats2.history_pages_listed == 1
-    assert stats2.api_units_used == 5  # 3 new checks (1 each) + 1 history page (2)
+    assert stats2.api_units_used == 6  # 3 new checks (1 each), 1 recording check (1), 1 history page (2)
 
 
 def test_dry_run_makes_no_youtube_or_write_calls() -> None:

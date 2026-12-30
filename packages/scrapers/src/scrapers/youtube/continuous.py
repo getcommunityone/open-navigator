@@ -12,6 +12,9 @@ remaining time before the next pass:
    2025, 2024 and on), and then listing older uploads with spare API quota
    (updating ``history_page_token``, ``oldest_listed_at``, and ``history_done``).
 
+A meeting not held or not finished yet isn't asked for, and a video that answered
+"no captions" waits before it is asked again (#5677).
+
 Safety rules:
 - One shared advisory file lock (default ``~/.cache/open-navigator/youtube.lock``,
   ``fcntl.flock``) so no two YouTube crawlers run concurrently.
@@ -34,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import itertools
 import json
 import os
 import re
@@ -42,10 +46,11 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -63,6 +68,40 @@ DEFAULT_CAPTION_RATE_PER_HOUR = 100.0
 # The first check of a channel with no stored video keeps this many days of uploads, as Discover's ``--days 45`` does.
 FIRST_CHECK_DAYS = 45
 LOCK_EXIT_CODE = 75  # EX_TEMPFAIL
+CENTRAL_TZ = ZoneInfo("America/Chicago")
+
+FETCH_ATTEMPTS_TABLE = "bronze.bronze_transcript_fetch_attempts"
+# A video that answered "no captions" is left alone for a while. A new upload is asked again sooner, because
+# YouTube can take days to caption a long meeting.
+RETRY_DAYS = 30
+RECENT_UPLOAD_DAYS = 14
+RECENT_RETRY_DAYS = 3
+# A recently published row with no length may be a stream not aired yet or still live, so the Data API is asked first.
+CHECK_PUBLISHED_DAYS = 60
+CHECK_BATCH_SIZE = 50  # one videos call, one unit
+# Its own cap: the daily jobs pass --history-api-budget 0, which is about listing older uploads.
+MAX_CHECK_UNITS_PER_PASS = 200
+_UNFINISHED_BROADCASTS = frozenset({"upcoming", "live"})
+SAVE_DURATION_SQL = (
+    "UPDATE bronze.bronze_event_youtube SET duration_minutes = %s "
+    "WHERE video_id = %s AND COALESCE(duration_minutes, 0) = 0"
+)
+# last_error of a request that failed, as the older backfill job stored it: no answer about captions, so no wait.
+FAILED_REQUEST_ERRORS = (
+    "ChunkedEncodingError|ConnectionError|ProxyError|SSLError|ProtocolError|Timeout|timed out|"
+    "Max retries exceeded|YouTubeRequestFailed|HTTPError|Client Error|Server Error"
+)
+# Parameters: RECENT_UPLOAD_DAYS, RECENT_RETRY_DAYS, RETRY_DAYS.
+WAITING_RETRY_SQL = f"""
+EXISTS (
+    SELECT 1 FROM {FETCH_ATTEMPTS_TABLE} a
+    WHERE a.video_id = y.video_id
+      AND COALESCE(a.last_error, '') !~ '{FAILED_REQUEST_ERRORS}'
+      AND a.last_attempt_at > CURRENT_TIMESTAMP - make_interval(days =>
+          CASE WHEN GREATEST(y.published_at, y.event_date::timestamp) > CURRENT_TIMESTAMP - make_interval(days => %s)
+               THEN %s ELSE %s END)
+)
+""".strip()
 
 CREATE_CRAWL_STATE_SCHEMA_SQL = "CREATE SCHEMA IF NOT EXISTS bronze;"
 
@@ -135,6 +174,13 @@ FROM {CRAWL_STATE_TABLE}
 _BLOCK_STATUS_CODES = frozenset({403, 429})
 _BLOCK_CLASS_NAMES = frozenset({"IPBLOCKED", "REQUESTBLOCKED", "TOOMANYREQUESTS"})
 _BLOCK_CODE_RE = re.compile(r"\b(?:403|429)\b")
+# The only caption API answers that mean there is nothing to fetch. After anything else the video is asked again.
+_NO_CAPTION_CLASS_NAMES = frozenset({"TranscriptsDisabled", "NoTranscriptFound", "VideoUnavailable"})
+# A stream or premiere that hasn't started has no captions yet, which is not the same as having none.
+_NOT_STARTED_PHRASES = ("live event will begin", "premieres in", "premiere will begin")
+# VideoUnplayable reasons that mean the video is gone for good. Any other reason is asked again.
+_PRIVATE_REASON = "This video is private"
+_CLOSED_ACCOUNT_REASON = "This video is no longer available because the YouTube account associated with this video has been"
 _BLOCK_PHRASES = (
     "too many requests",
     "ipblocked",
@@ -160,6 +206,10 @@ class BlockError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+
+
+class UpcomingStreamError(RuntimeError):
+    """Raised when the caption API says the stream or premiere hasn't started."""
 
 
 @dataclass(frozen=True)
@@ -202,6 +252,8 @@ class VideoCandidate:
     jurisdiction_type: str = "municipality"
     state_code: str = ""
     audio_file_path: str | None = None
+    upcoming: bool = False  # the Data API says it is still to come, or live now
+    duration_minutes: int | None = None
 
 
 @dataclass
@@ -241,6 +293,8 @@ class PassStats:
     history_captions_fetched: int = 0
     captions_fetched: int = 0
     captions_failed: int = 0
+    captions_upcoming: int = 0  # not held yet, so not failed
+    captions_waiting_retry: int = 0  # waiting after a recent "no captions", counted when the pass ends
     history_pages_listed: int = 0
     history_videos_listed: int = 0
     history_channels_done: int = 0
@@ -266,6 +320,8 @@ class PassStats:
             "history_captions_fetched": self.history_captions_fetched,
             "captions_fetched": self.captions_fetched,
             "captions_failed": self.captions_failed,
+            "captions_upcoming": self.captions_upcoming,
+            "captions_waiting_retry": self.captions_waiting_retry,
             "history_pages_listed": self.history_pages_listed,
             "history_videos_listed": self.history_videos_listed,
             "history_channels_done": self.history_channels_done,
@@ -327,6 +383,10 @@ class CrawlerAdapter(Protocol):
         updated_at: datetime,
     ) -> None: ...
 
+    def check_videos(self, videos: Sequence[VideoCandidate]) -> list[VideoCandidate]: ...
+
+    def count_waiting_retry(self, states: Sequence[str] | None) -> int: ...
+
     def count_history_left(self, states: Sequence[str] | None) -> int: ...
 
     def count_history_channels_left(self, states: Sequence[str] | None) -> int: ...
@@ -380,6 +440,77 @@ def history_sort_key(video: VideoCandidate) -> tuple[int, int, float, str]:
     """Best-first history key: meeting titles first, then newest year first (2026, 2025, 2024...)."""
     meeting_rank = 0 if is_meeting_title(video.title) else 1
     return (meeting_rank, -_video_year(video), -_video_timestamp(video), video.video_id)
+
+
+def is_upcoming(video: VideoCandidate, now: datetime) -> bool:
+    """True when the meeting may not have finished yet, so there are no captions to ask for."""
+    if video.upcoming:
+        return True
+    if (video.duration_minutes or 0) > 0:
+        return False  # it is recorded, whatever date its title gave it (a typo can put it a year ahead)
+    when = video.event_date or video.published_at
+    parsed = _parse_dt(when)
+    if parsed is None:
+        return False
+    if len(str(when).strip()) != 10:
+        return parsed > now
+    published = _parse_dt(video.published_at)
+    if published is not None and published.astimezone(UTC).date() == parsed.date():
+        return published > now  # the date is only the upload's UTC date, a day ahead for a US evening
+    return parsed.date() >= now.astimezone(CENTRAL_TZ).date()  # a bare date: today waits for tomorrow
+
+
+def _needs_check(video: VideoCandidate, now: datetime) -> bool:
+    published = _parse_dt(video.published_at)
+    return (
+        not video.upcoming
+        and not video.duration_minutes
+        and published is not None
+        and published > now - timedelta(days=CHECK_PUBLISHED_DAYS)
+    )
+
+
+def _check_before_asking(
+    videos: Sequence[VideoCandidate],
+    adapter: CrawlerAdapter,
+    stats: PassStats,
+    *,
+    now: datetime,
+    vpn_guard: Callable[[], None],
+) -> Iterator[VideoCandidate]:
+    """The videos to ask captions for, checking doubtful ones only as the pass reaches them.
+
+    One Data API call covers the next 50 doubtful rows. Unfinished ones are left out and counted. When the API can't
+    answer, they are asked anyway and, having no length, never recorded as having no captions.
+    """
+    checked: dict[str, VideoCandidate] = {}
+    calls = 0
+    checking = True
+    for index, video in enumerate(videos):
+        if (
+            checking
+            and calls < MAX_CHECK_UNITS_PER_PASS
+            and video.video_id not in checked
+            and _needs_check(video, now)
+        ):
+            doubtful = (v for v in itertools.islice(videos, index, None) if _needs_check(v, now))
+            batch = list(itertools.islice(doubtful, CHECK_BATCH_SIZE))
+            checked.update({v.video_id: v for v in batch})  # asked about once, answered or not
+            calls += 1
+            try:
+                vpn_guard()
+                checked.update({v.video_id: v for v in adapter.check_videos(batch)})
+                stats.api_units_used += 1
+            except VpnRequiredError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - the check saves requests; the pass goes on without it
+                checking = not is_block_error(exc)  # no quota or refused: don't ask the Data API again this pass
+                logger.warning("Could not check {} recording(s) with the Data API: {}", len(batch), exc)
+        video = checked.get(video.video_id, video)
+        if video.upcoming:
+            stats.captions_upcoming += 1
+        else:
+            yield video
 
 
 def sort_history_videos(videos: Sequence[VideoCandidate]) -> list[VideoCandidate]:
@@ -689,6 +820,10 @@ def _finalize_stats(
         stats.history_channels_left = int(adapter.count_history_channels_left(states))
     except Exception as exc:  # noqa: BLE001
         logger.warning("Could not count remaining history channels: {}", exc)
+    try:
+        stats.captions_waiting_retry = int(adapter.count_waiting_retry(states))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not count captions waiting for a retry: {}", exc)
     stats.projected_days_left = project_days_left(
         stats.history_left,
         captions_fetched=stats.captions_fetched,
@@ -697,7 +832,8 @@ def _finalize_stats(
     )
     logger.info(
         "YouTube pass done (dry_run={}): channels_checked={}, new_videos={}, captions_fetched={} "
-        "(new={}, history={}), blocks={}, history_left={}, history_channels_left={}, "
+        "(new={}, history={}), captions_upcoming={}, captions_waiting_retry={}, blocks={}, "
+        "history_left={}, history_channels_left={}, "
         "projected_days_left={}, api_units_used={}",
         stats.dry_run,
         stats.channels_checked,
@@ -705,6 +841,8 @@ def _finalize_stats(
         stats.captions_fetched,
         stats.new_captions_fetched,
         stats.history_captions_fetched,
+        stats.captions_upcoming,
+        stats.captions_waiting_retry,
         stats.blocks,
         stats.history_left,
         stats.history_channels_left,
@@ -747,6 +885,8 @@ def run_pass(
 
     if dry_run:
         missing = adapter.list_missing_captions(states)
+        now = clock()
+        stats.captions_upcoming = sum(is_upcoming(v, now) for v in missing)
         pending_history_channels = [
             c for c in channels if not (channel_states.get(c.channel_id) and channel_states[c.channel_id].history_done)
         ]
@@ -754,7 +894,7 @@ def run_pass(
             "DRY RUN: would check {} channel(s) for new videos, {} listed video(s) missing captions "
             "(best-first), and {} channel(s) with incomplete history. No YouTube calls or DB writes.",
             len(channels),
-            len(missing),
+            len(missing) - stats.captions_upcoming,
             len(pending_history_channels),
         )
         return _finalize_stats(
@@ -849,7 +989,10 @@ def run_pass(
 
     # 2. Captions for those newly listed videos, meetings first. A catch-up can list thousands, so this stops when the
     # next pass is due; what is left is an ordinary listed video with no captions, which the history step takes.
-    newly_listed = sort_history_videos(newly_listed)
+    now = clock()
+    ready = [v for v in newly_listed if not is_upcoming(v, now)]
+    stats.captions_upcoming = len(newly_listed) - len(ready)
+    newly_listed = sort_history_videos(ready)
     for idx, video in enumerate(newly_listed):
         if clock() >= next_pass_at or (stop_event is not None and stop_event.is_set()):
             break
@@ -858,6 +1001,8 @@ def run_pass(
             fetched = bool(adapter.fetch_caption(video))
         except VpnRequiredError:
             raise
+        except UpcomingStreamError:
+            fetched = None  # still a request, so the delay below applies
         except Exception as exc:
             if is_block_error(exc):
                 _pause_for_block(
@@ -879,7 +1024,9 @@ def run_pass(
             logger.info("New caption fetch failed for {}: {}", video.video_id, exc)
             continue
 
-        if fetched:
+        if fetched is None:
+            stats.captions_upcoming += 1
+        elif fetched:
             stats.new_captions_fetched += 1
             stats.captions_fetched += 1
         else:
@@ -895,12 +1042,17 @@ def run_pass(
             )
 
     # 3a. History captions until the next pass is due, best first.
+    units_before_checks = stats.api_units_used
     if clock() < next_pass_at and not (stop_event is not None and stop_event.is_set()):
         missing = adapter.list_missing_captions(states, exclude_video_ids=seen_new_ids)
-        ordered = sort_history_videos(missing)
+        now = clock()
+        ready = [v for v in missing if not is_upcoming(v, now)]
+        stats.captions_upcoming += len(missing) - len(ready)
+        ordered = sort_history_videos(ready)
+        queue = _check_before_asking(ordered, adapter, stats, now=now, vpn_guard=vpn_guard)
         if max_history_captions is not None:
-            ordered = ordered[: max(0, max_history_captions)]
-        for idx, video in enumerate(ordered):
+            queue = itertools.islice(queue, max(0, max_history_captions))
+        for video in queue:
             if clock() >= next_pass_at or (stop_event is not None and stop_event.is_set()):
                 break
             try:
@@ -908,6 +1060,8 @@ def run_pass(
                 fetched = bool(adapter.fetch_caption(video))
             except VpnRequiredError:
                 raise
+            except UpcomingStreamError:
+                fetched = None
             except Exception as exc:
                 if is_block_error(exc):
                     _pause_for_block(
@@ -929,13 +1083,15 @@ def run_pass(
                 logger.info("History caption fetch failed for {}: {}", video.video_id, exc)
                 continue
 
-            if fetched:
+            if fetched is None:
+                stats.captions_upcoming += 1
+            elif fetched:
                 stats.history_captions_fetched += 1
                 stats.captions_fetched += 1
             else:
                 stats.captions_failed += 1
 
-            if idx + 1 < len(ordered):
+            if video.video_id != ordered[-1].video_id:
                 _sleep_respecting_deadline(
                     caption_delay_seconds,
                     now_fn=clock,
@@ -945,7 +1101,7 @@ def run_pass(
                 )
 
     # 3b. List older uploads with spare API quota while time remains before the next pass.
-    spare_budget = max(0, int(history_api_budget))
+    spare_budget = max(0, int(history_api_budget) - (stats.api_units_used - units_before_checks))
     if spare_budget > 0 and clock() < next_pass_at and not (stop_event is not None and stop_event.is_set()):
         pending_channels = [
             c
@@ -1099,8 +1255,21 @@ class PostgresYouTubeAdapter:
         self.policy_cache_dir = policy_cache_dir
         self.conn = psycopg2.connect(database_url)
         ensure_crawl_state_table(self.conn)
+        self._ensure_fetch_attempts_table()
         self._loader: Any | None = None
         self._key_pool: Any | None = None
+
+    def _ensure_fetch_attempts_table(self) -> None:
+        from scrapers.youtube.schema_guard import is_base_table
+
+        if not is_base_table(self.conn, FETCH_ATTEMPTS_TABLE):
+            # Imported here: the module loads .env when imported.
+            from scrapers.youtube.backfill_transcripts import (
+                ensure_transcript_fetch_attempts_table,
+            )
+
+            ensure_transcript_fetch_attempts_table(self.conn)
+        self.conn.commit()
 
     def close(self) -> None:
         if self._loader is not None:
@@ -1186,6 +1355,7 @@ class PostgresYouTubeAdapter:
                     "title": sn.get("title"),
                     "description": (sn.get("description") or "")[:5000],
                     "published_at": sn.get("publishedAt"),
+                    "upcoming": sn.get("liveBroadcastContent") in _UNFINISHED_BROADCASTS,
                     "duration_minutes": _iso_duration_minutes(
                         (entry.get("contentDetails") or {}).get("duration")
                     ),
@@ -1216,6 +1386,8 @@ class PostgresYouTubeAdapter:
                     jurisdiction_name=channel.jurisdiction_name,
                     jurisdiction_type=channel.jurisdiction_type,
                     state_code=channel.state_code,
+                    upcoming=bool(m.get("upcoming")),
+                    duration_minutes=m.get("duration_minutes"),
                 )
             )
         state_code = (channel.state_code or "").strip().upper()
@@ -1378,9 +1550,81 @@ class PostgresYouTubeAdapter:
                 raise BlockError(str(exc)) from exc
             raise
         if not yt or not (yt.get("raw_text") or "").strip():
+            refusal = getattr(loader.last_caption_error, "reason", None)
+            if type(loader.last_caption_error).__name__ == "YouTubeRequestFailed" and _BLOCK_CODE_RE.match(str(refusal)):
+                # the loader stops on a 429 or a bot check by itself, but returns "no transcript" for a 403
+                raise BlockError(f"YouTube refused the captions request: {refusal}") from loader.last_caption_error
+            self._note_missing_caption(video, yt, loader.last_caption_error)
             return False
         upsert_bronze_transcript(self.conn, video.video_id, yt)
         return True
+
+    def _note_missing_caption(self, video: VideoCandidate, payload: Any, error: BaseException | None) -> None:
+        """Remember a real "no captions" answer. A wrong record hides a meeting for a month, so unsure means no."""
+        status = "no_captions"
+        if error is None:
+            if payload is None:
+                return
+        else:
+            kind = type(error).__name__
+            reason = str(getattr(error, "reason", None) or "")
+            if any(phrase in str(error).lower() for phrase in _NOT_STARTED_PHRASES):
+                raise UpcomingStreamError(f"{video.video_id} has not started") from error
+            if kind == "VideoUnplayable" and (
+                reason == _PRIVATE_REASON or reason.startswith(_CLOSED_ACCOUNT_REASON)
+            ):
+                status = "unavailable"
+            elif kind not in _NO_CAPTION_CLASS_NAMES:
+                return
+        # A stream still live or just over also answers "no captions": only a video with a length is finished.
+        if status == "no_captions" and (video.upcoming or not video.duration_minutes):
+            return
+        from scrapers.youtube.backfill_transcripts import record_transcript_unavailable
+
+        record_transcript_unavailable(
+            self.conn,
+            video.video_id,
+            status=status,
+            error=type(error).__name__ if error else "empty captions",
+        )
+
+    def check_videos(self, videos: Sequence[VideoCandidate]) -> list[VideoCandidate]:
+        """One ``videos`` call for up to 50 ids: flags the unfinished and saves the length of the finished.
+
+        A video the API doesn't list (private, deleted) comes back unchanged.
+        """
+        from scrapers.youtube.backfill_channel_from_api import _iso_duration_minutes
+
+        data, _ = self._api_get(
+            "videos", {"part": "snippet,contentDetails", "id": ",".join(v.video_id for v in videos)}
+        )
+        entries = {entry["id"]: entry for entry in data.get("items") or []}
+        checked: list[VideoCandidate] = []
+        finished: list[tuple[int, str]] = []
+        for video in videos:
+            entry = entries.get(video.video_id) or {}
+            if (entry.get("snippet") or {}).get("liveBroadcastContent") in _UNFINISHED_BROADCASTS:
+                video = replace(video, upcoming=True)
+            elif minutes := _iso_duration_minutes((entry.get("contentDetails") or {}).get("duration")):
+                video = replace(video, duration_minutes=minutes)
+                finished.append((minutes, video.video_id))
+            checked.append(video)
+        self._save_durations(finished)
+        return checked
+
+    def _save_durations(self, rows: list[tuple[int, str]]) -> None:
+        if not rows:
+            return
+        cur = self.conn.cursor()
+        try:
+            for row in rows:
+                cur.execute(SAVE_DURATION_SQL, row)
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        finally:
+            cur.close()
 
     def _missing_captions_where(self, states: Sequence[str] | None) -> tuple[str, list[Any]]:
         from scrapers.youtube.backfill_jurisdiction_transcripts import GATED_CHANNEL_CLAUSE
@@ -1400,6 +1644,22 @@ class PostgresYouTubeAdapter:
             params.append([s.upper() for s in states])
         return clause, params
 
+    def _retry_queue_where(
+        self,
+        states: Sequence[str] | None,
+        exclude_video_ids: set[str] | None,
+        *,
+        waiting: bool,
+    ) -> tuple[str, list[Any]]:
+        """Videos without captions that are (``waiting``) or aren't inside their retry window."""
+        where, params = self._missing_captions_where(states)
+        if exclude_video_ids:
+            where += " AND NOT (y.video_id = ANY(%s::text[]))"
+            params.append(sorted(exclude_video_ids))
+        where += f" AND {'' if waiting else 'NOT '}{WAITING_RETRY_SQL}"
+        params += [RECENT_UPLOAD_DAYS, RECENT_RETRY_DAYS, RETRY_DAYS]
+        return where, params
+
     def list_missing_captions(
         self,
         states: Sequence[str] | None,
@@ -1408,13 +1668,11 @@ class PostgresYouTubeAdapter:
     ) -> list[VideoCandidate]:
         from psycopg2.extras import RealDictCursor
 
-        where, params = self._missing_captions_where(states)
-        if exclude_video_ids:
-            where += " AND NOT (y.video_id = ANY(%s::text[]))"
-            params.append(sorted(exclude_video_ids))
+        where, params = self._retry_queue_where(states, exclude_video_ids, waiting=False)
         sql = (
             "SELECT y.video_id, y.channel_id, y.title, y.published_at, y.event_date::text AS event_date, "
-            "y.jurisdiction_id, y.jurisdiction_name, y.jurisdiction_type, y.state_code, y.audio_file_path "
+            "y.jurisdiction_id, y.jurisdiction_name, y.jurisdiction_type, y.state_code, y.audio_file_path, "
+            "y.duration_minutes "
             + where
         )
         cur = self.conn.cursor(cursor_factory=RealDictCursor)
@@ -1435,6 +1693,7 @@ class PostgresYouTubeAdapter:
                 jurisdiction_type=str(r.get("jurisdiction_type") or "municipality"),
                 state_code=str(r.get("state_code") or "").upper(),
                 audio_file_path=r.get("audio_file_path"),
+                duration_minutes=r.get("duration_minutes"),
             )
             for r in rows
         ]
@@ -1505,8 +1764,17 @@ class PostgresYouTubeAdapter:
             updated_at=updated_at,
         )
 
+    def count_waiting_retry(self, states: Sequence[str] | None) -> int:
+        return self._count(*self._retry_queue_where(states, None, waiting=True))
+
     def count_history_left(self, states: Sequence[str] | None) -> int:
-        where, params = self._missing_captions_where(states)
+        """Listed videos still without captions, upcoming and waiting-for-retry ones included.
+
+        They have none yet, so they stay in the total and in ``projected_days_left``. It is not this pass's queue.
+        """
+        return self._count(*self._missing_captions_where(states))
+
+    def _count(self, where: str, params: list[Any]) -> int:
         cur = self.conn.cursor()
         try:
             cur.execute("SELECT COUNT(*) " + where, params)
