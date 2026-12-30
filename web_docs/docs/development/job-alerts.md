@@ -161,6 +161,18 @@ Optional environment variables:
 (`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`),
 `topic-nightly`, and stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
 
+**Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
+from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum
+(`MIN_24H` in `daily_brief.py`) and starts with "Too low:" when a stage is under it. The first such brief from 7 a.m.
+Central is sent as urgent, once a day; the others stay quiet.
+
+| Stage | Least in 24 hours |
+|---|---|
+| Places searched (until none are left) | 1,500 |
+| New videos | 100 |
+| New transcripts | 500 |
+| Meetings with speakers labelled | 50 |
+
 When Pillow is installed and the local API responds, it renders a clean, mobile-readable PNG status card
 (`render_pipeline_card`, aggregate counts and status badges only — no `/admin` URLs, credentials, or personal data)
 and uploads it privately to `gdrive:open-navigator-screenshots/ntfy`; otherwise it falls back to the public `/`

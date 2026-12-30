@@ -333,3 +333,35 @@ def test_render_pipeline_card_creates_png(tmp_path):
     assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     with pil_image.open(path) as img:
         assert img.size == (760, 560)
+
+
+def test_daily_brief_names_a_stage_that_did_far_too_little_5666(tmp_path):
+    """Five caption runs ended with "success" after YouTube blocked them; the brief said "Transcripts +14"."""
+    now = datetime(2026, 12, 29, 14, 0, tzinfo=UTC)
+    msg = daily_brief.build_message(tmp_path, now=now, pipeline=_sample_pipeline(now))
+    assert msg.splitlines()[0] == "Too low: 14 new transcripts in 24 hours, expected 500 or more."
+    assert "Pipeline 24h: Discover +1,471" in msg
+    assert "You need to: ask Claude why, and to fix it" in msg
+
+
+@pytest.mark.parametrize(
+    ("discover", "expected"),
+    [
+        ({"pace_search_24h": 241, "not_searched": 58071}, ["241 places searched in 24 hours, expected 1,500 or more"]),
+        ({"pace_search_24h": 0, "not_searched": 0}, []),  # every place is searched
+        ({"pace_search_24h": 2270, "not_searched": 58071}, []),
+        ({"not_searched": 58071}, []),  # the API gave no number, so nothing is claimed
+    ],
+)
+def test_too_low_needs_a_real_number_and_work_left_5666(discover, expected):
+    assert daily_brief.too_low({"stages": {"discover": discover}}) == expected
+    assert daily_brief.too_low(None) == []
+
+
+def test_too_low_is_loud_once_a_day_and_never_at_night_5666(tmp_path):
+    three_am, eight_am = datetime(2026, 12, 30, 9, tzinfo=UTC), datetime(2026, 12, 30, 14, tzinfo=UTC)
+    assert not daily_brief.urgent_is_due(tmp_path, three_am)
+    assert daily_brief.urgent_is_due(tmp_path, eight_am)
+    daily_brief.note_urgent_sent(tmp_path, eight_am)
+    assert not daily_brief.urgent_is_due(tmp_path, eight_am + timedelta(hours=1))
+    assert daily_brief.urgent_is_due(tmp_path, eight_am + timedelta(days=1))
