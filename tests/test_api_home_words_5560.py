@@ -17,7 +17,7 @@ from api import home_words
 from api.home_words import HomeWordsMiddleware
 
 A, B, C = "a" * 32, "b" * 32, "c" * 32
-AREA = "Census tract 125.02"
+AREA = "the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave"
 HOMES = {A: Home(AREA, called_home=True), B: Home(called_home=True)}
 
 

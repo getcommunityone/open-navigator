@@ -87,7 +87,7 @@ describe('the decisions that lead the page', () => {
     expect(justDecided([meeting(6, { decision_statement: 'The board heard Mr. E. and denied the fence.' })])).toEqual([])
     expect(justDecided([meeting(7, { decision_statement: 'The permit was requested by Pat E. The board denied it.' })])).toEqual([])
     // A hidden address said in words (#5560) is still someone's home.
-    for (const where of ['a home in Census tract 125.02', 'the property in Census tract 7', 'a home (address not shown)', 'an address (not shown)', 'homes (addresses not shown)']) {
+    for (const where of ['a home in Census tract 125.02', 'the property in Census tract 7', 'a home in the Census block bounded by 6th St, 7th St, 19th Ave and 20th Ave (ZIP 35401)', 'an address in northeast Springfield near Main St and I-20', 'a home in the Lake of the Woods area near Main St', 'a home (address not shown)', 'an address (not shown)', 'homes (addresses not shown)']) {
       expect(justDecided([meeting(8, { decision_statement: `The board approved a fence at ${where}.` })])).toEqual([])
     }
     // A street or school named after someone, with a whole name, is not a private person.

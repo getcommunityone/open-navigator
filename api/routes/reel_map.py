@@ -98,7 +98,7 @@ class MomentPlace(BaseModel):
     #: Null when the address has no coordinates in the town: it is listed, not drawn.
     latitude: float | None = None
     longitude: float | None = None
-    #: A private home's point is one inside its Census tract (#5560).
+    #: A private home's point is one inside its Census area (#5560).
     location_is_approximate: bool = False
 
 

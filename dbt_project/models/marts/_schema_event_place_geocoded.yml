@@ -29,13 +29,13 @@ models:
         added:
         - name: location_is_approximate
           data_type: boolean
-          description: "True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census tract."
+          description: "True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census area (area_name)."
         - name: tract_geoid
           data_type: text
           description: "The home's 11-digit Census tract; empty for any other place."
         - name: area_name
           data_type: text
-          description: "The tract in words, as in 'Census tract 125.02'; empty for any other place."
+          description: "The home's area in words: its block by the streets around it when 10 or more homes are in it, else its tract by part of town and main roads (#5636); empty for any other place."
   columns:
   - name: event_place_id
     data_type: text

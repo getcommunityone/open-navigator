@@ -191,7 +191,7 @@ schema:
     name: location_is_approximate
     logicalType: boolean
     physicalType: boolean
-    description: 'True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census tract.'
+    description: 'True for a private home: its address is not shown, place_id is a random id, and latitude and longitude are a point inside its Census area (area_name).'
   - id: tract_geoid
     name: tract_geoid
     logicalType: string
@@ -201,4 +201,4 @@ schema:
     name: area_name
     logicalType: string
     physicalType: text
-    description: The tract in words, as in 'Census tract 125.02'; empty for any other place.
+    description: 'The home''s area in words: its block by the streets around it when 10 or more homes are in it, else its tract by part of town and main roads (#5636); empty for any other place.'

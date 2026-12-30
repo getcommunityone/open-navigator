@@ -177,17 +177,18 @@ def test_the_night_reads_only_new_meetings_and_builds_by_name():
 
     assert "d.created_at >= %s" in nightly.NEW_SQL and "NOT EXISTS" in nightly.NEW_SQL
     assert nightly.MAX_USD == 1.0
-    assert nightly.build_command()[-6:] == [
+    assert nightly.build_command()[-7:] == [
         "--select", "meeting_place_tract", "meeting_entity_mention",
-        "stg_places__home_address", "event_place_home", "event_decision_home",
+        "stg_places__home_address", "int_census__home_area", "event_place_home", "event_decision_home",
     ]  # fmt: skip
     assert "hosting.dbt_guard" in nightly.build_command()
     cmds = nightly.geocode_commands()
-    assert len(cmds) == 4
+    assert len(cmds) == 5
     assert cmds[0][-2:] == ["--source", "census"]
     assert cmds[1][-4:] == ["--source", "nominatim", "--limit", str(nightly.NOMINATIM_A_NIGHT)]
     assert cmds[2][-3:] == ["--backfill-blocks", "--limit", str(nightly.BLOCK_BACKFILL_A_NIGHT)]
     assert cmds[3][-2:] == ["-m", "ingestion.geocode.home_tracts"]  # older extractions' homes (#5560)
+    assert cmds[4][-2:] == ["-m", "ingestion.census.block_streets"]  # the streets around them, after their blocks (#5636)
 
 
 def test_a_failed_place_lookup_never_logs_the_address(monkeypatch):
