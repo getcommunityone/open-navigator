@@ -193,27 +193,24 @@ browser's Back closes it. The video stops while it is open.
 | Tab | One meeting | All towns |
 |---|---|---|
 | **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Pressing a state narrows the list to it; a state without clips can't be pressed. A place opens its newest meeting, or plays all its clips |
-| **Officials** | The offices the record names on these decisions (mayor, council member, city manager), each with its moments, and the person where our list of the town's officials has them. When no person is confirmed: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
+| **Officials** | A picture of who spoke on the same decisions, with the clips of the person or the line pressed ([below](#officials-who-spoke-on-the-same-decisions)). With fewer than two people named, a short list. When our list of the town's officials confirms no name: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
 
 A moment pressed in any tab plays in Reels, right after the clip the reader was on, so **Prev** goes back to it. Another
 meeting of the same town is one choice away in the list at the top. On a phone, **Jump to a moment** has the line of marks
 from [the whole meeting](#the-whole-meeting) over a button for each clip's time, with the same numbers. On a screen 740 px
-high or less the line is at the end of the tab, so the tab keeps its room. From 1,024 px the timeline stays in view on the
-left and the other three tabs open beside it, so the Map tab doesn't list the moments again: a place there has only its
-moments' times (#5590).
+high or less, and always in Officials, the line is at the end of the tab, so the tab keeps its room. From 1,024 px the
+timeline stays in view on the left and the other three tabs open beside it, so the Map tab doesn't list the moments again:
+a place there has only its moments' times (#5590).
 
 What it doesn't claim:
 
 - **Officials are who came up, not votes.** The record doesn't say how each person voted, and the tab says so. The names
   come from the reading of the whole decision, not only the clip's 60 seconds, so the tab says "on these decisions".
-- **An office always, a name only when our list has it.** The AI read takes names from captions, which mishear them: one
-  county's clips hold several different "mayors", some of them on many decisions. So a clip shows the office, and a
-  person only when the office and the name both match one current official on the town's list, in the list's spelling
-  (`officials_on_record` in `api/reel_map_rules.py`). A first version also took a name heard on two decisions; the
-  repeated names were often wrong, so it was dropped. Someone recorded without an office is never listed, even with an
-  official's surname, and neither is a child.
+- **A line isn't a vote or an alliance.** It says two people spoke on the same decision, and the tab says that is all.
+- **A name our list doesn't have is shown as heard, and says so.** The AI read takes names from captions, which mishear
+  them. See [the names](#the-names-in-the-picture).
 - **No address that could be a home.** A road or a crossing can be shown. An address with a house number is shown only when
   the headline is about a business or public building on that site, nothing in it points next door or to a home, the
   site's privacy filter would keep it
@@ -226,10 +223,45 @@ What it doesn't claim:
   town, five miles away. Such a road is listed without a pin.
   [#5528](https://github.com/getcommunityone/open-navigator/issues/5528) covers the same check in the data.
 
+#### Officials: who spoke on the same decisions
+
+[#5623](https://github.com/getcommunityone/open-navigator/issues/5623), after the owner's prototypes, with only what our
+record holds.
+
+- **A circle is a person.** Its number is the decisions they spoke on, and a bigger circle has more. The one who leads the
+  meeting is at the top. Nine at most, those on most decisions; the list beside the picture has everyone.
+- **A line joins two people who spoke on the same decision,** thicker for more. The prototypes draw votes. We don't: the
+  record hardly ever says how each person voted.
+- **A dashed ring** is a name as heard, and the key says so. **A solid ring** is a name on the town's list ("How we know
+  who spoke", under the picture).
+- **Pressing a person or a line** marks it, dims the rest and lists its clips: beside the picture from 1,280 px, under it on
+  a smaller screen, where a yellow bar goes to them. With a keyboard, the lines are the buttons under "On the same
+  decisions as".
+- **The title is made from the counts.** It names two people only when no other two spoke together as often.
+- **Nothing moves by itself,** and the same meeting always looks the same: the places come from the counts, not chance.
+
+#### The names in the picture
+
+`api/reel_officials.py` reads one meeting's records together, so a person has the same name and office on each decision.
+
+1. **On the town's list:** the office and the name both match one current official, and the name is spelled as the list has it.
+2. **Not on it:** the office and the surname as heard (`heard`), with "Name as heard in the meeting; spelling may be wrong".
+   Near spellings of a surname in one meeting and office are one person, in the spelling most decisions have. Two
+   people with one surname get an initial.
+3. **Nothing solid heard** (a first name alone, a place, an ordinary word): the office with no name. It can stand for
+   several people, so it is listed under "Also on record, with no name" and never drawn.
+
+Never shown: someone recorded without an office, a former official, a candidate, a child, a deputy of a department, and the
+chair of a private group. The surname of a "chair" or a "supervisor" needs a public body in the same record. #5525 left
+names as heard out because they were often wrong. #5623 shows them and says each time that the spelling may be wrong:
+the towns' lists confirm two people in all, in two towns, so without names as heard no meeting would have a picture.
+
+#### The Topic map's API
+
 | API | What it answers |
 |---|---|
 | `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `themes` with their number of clips, and `towns` with theirs and their newest meeting |
-| `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`, whose `name` is null for an office alone), the town's `roster` when no clip has a confirmed name, and the town's meetings with clips (300 at most). No clip: 404 |
+| `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`: `role`, `name`, null for an office alone, and `heard`, true for a name our list of the town's officials doesn't confirm), the town's `roster` when that list confirms no name, and the town's meetings with clips (300 at most). No clip: 404 |
 
 ### The two tabs
 
@@ -248,7 +280,8 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 `useMeetingMap`, `useClipPlayer`, and `map/` for the Topic map), `web_app/src/utils/meetingTrack.ts`,
 `web_app/src/utils/reels.ts` (`positionLabel`, `reelsTabLabel`, `myReelSources`, `playOrder`),
 `web_app/src/utils/reelChoice.ts` (`readChoice`, `choiceLabel`, `placeIn`, `reelKey`), `web_app/src/utils/reelMap.ts`,
-`api/routes/reels.py`, `api/reel_search.py`, `api/routes/reel_map.py`, `api/reel_map_rules.py`,
+`web_app/src/utils/officialWeb.ts` (the circles, the lines, the title), `api/routes/reels.py`, `api/reel_search.py`,
+`api/routes/reel_map.py`, `api/reel_map_rules.py`, `api/reel_officials.py`,
 `web_app/src/components/PhoneNav.css` (the hidden phone header).
 
 ## Known limits (local warehouse, 28 December 2026)
@@ -262,8 +295,13 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 - **Few clips have a topic:** 147 of 2,325. [#5469](https://github.com/getcommunityone/open-navigator/issues/5469).
 - **Very few meetings have a pin:** 5 of 2,325 clips, each in its own meeting, in three places (29 December 2026). 53
   clips name a road or place we may show. Every other meeting's Map tab shows the town.
-- **Few officials have a name:** 1,237 clips, in 466 of the 709 meetings, name an office. We hold a list of officials for 4
-  of the 15 places, and two people on it are named (29 December 2026). A list for a town puts its names in.
+- **Not every meeting has a picture of its officials** (29 December 2026). 1,237 clips, in 466 of the 709 meetings, name an
+  office. 317 meetings have two or more people named and get the picture, and in 300 of them at least two spoke on the same
+  decision. 100 have one person and get the short list. Tuscaloosa's 56 and Atlanta's 16 have no picture: they show the
+  town's officials today.
+- **Nearly every name is as heard.** We hold a list of officials for 4 of the 15 places, and it confirms two people. A list
+  for a town confirms its names. Two spellings too far apart to be sure of stay two people, so a meeting can show one
+  person twice.
 - **A vote count on about a quarter:** 624 clips have both a yes and a no count. The rest show the outcome alone.
 - **My town shows each town's or topic's 12 newest clips.** It doesn't load more yet.
 - **A search reads every clip.** The name and address filter takes about a millisecond a clip, so each API process keeps the

@@ -59,7 +59,7 @@ function chosen(web: Web, key: string | null) {
 }
 
 /** The clips of the one chosen, or everyone when no one is. */
-function Beside({ web, total, picked, onPick, ...row }: RowProps & { web: Web; total: number; picked: Pick; onPick: (picked: Pick) => void }) {
+export function Beside({ web, total, picked, onPick, ...row }: RowProps & { web: Web; total: number; picked: Pick; onPick: (picked: Pick) => void }) {
   const head = useRef<HTMLHeadingElement>(null)
   const first = useRef(true)
   useEffect(() => {

@@ -1,12 +1,12 @@
 """Who took part in one meeting's decisions, for the picture of officials in the Topic map of Reels (#5623). Pure.
 
-A decision's record names its speakers in slugs an AI wrote from captions ("susan_hondas_council_president_springfield").
+A decision's record names its speakers in slugs an AI wrote from captions ("ann_samples_council_president_springfield").
 ``api/reel_map_rules.py`` keeps the people recorded with an office and drops everyone else. This module decides what each
 of them is called, over the whole meeting at once:
 
 - **On the town's list:** the list's own spelling, as before.
 - **Not on it:** the surname as heard (``heard=True``), and the page says the spelling may be wrong. A meeting's near
-  spellings of one surname are one person ("Tran" and "Trans"), shown in the spelling most of its decisions have.
+  spellings of one surname are one person ("Sampel" and "Sampels"), shown in the spelling most of its decisions have.
 - **Nothing solid heard** (no name, a first name alone, a place, an ordinary word such as "pressure"): the office alone.
   Such a record can stand for several people, so the page lists it and never draws it as a person.
 
@@ -94,7 +94,7 @@ _NEEDS_A_BODY = {
 _SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv"})
 _SAME_SURNAME = 0.8
 _SAME_FIRST_NAME = 0.7
-#: From this many names, nearly all with an s at the end, the s is the captions' ("Tran's" heard as "Trans").
+#: From this many names, nearly all with an s at the end, the s is the captions' ("Sampel's" heard as "Sampels").
 _POSSESSIVE_FROM = 5
 _POSSESSIVE_SHARE = 0.85
 
@@ -318,7 +318,7 @@ def officials_in_meeting(
 
 
 def _without_possessives(parts: Mapping[str, list[str]]) -> dict[str, list[str]]:
-    """When nearly every name of a meeting ends in s, the captions wrote "Tran's" as "Trans": the s goes."""
+    """When nearly every name of a meeting ends in s, the captions wrote "Sampel's" as "Sampels": the s goes."""
     lasts = {w[-1] for w in parts.values() if w}
     ending = [w for w in lasts if w.endswith("s")]
     if len(ending) < _POSSESSIVE_FROM or len(ending) < _POSSESSIVE_SHARE * len(lasts):
