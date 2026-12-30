@@ -29,7 +29,6 @@ from pydantic import BaseModel, Field
 from core_lib.privacy import is_school_board, shorten_full_name
 from core_lib.privacy import served as shared
 from core_lib.privacy.names import ADDRESS_MASK
-from core_lib.privacy.sensitive import is_sensitive, without_names
 from core_lib.privacy.served import build_official_index, hide_same_addresses, read_officials
 
 __all__ = [
@@ -220,9 +219,7 @@ def _redact_value(
         return shorten_name(v, *ctx, _officials=_officials) or v
     if deep or key in fields:
         new = redact_text(v, *ctx, _officials=_officials)
-        new = v if new is None else new
-        # In a decision's own record, a name is never left beside a health or age detail (#5610).
-        return without_names(new) if deep and is_sensitive(new) else new
+        return v if new is None else new
     return v
 
 
@@ -295,7 +292,8 @@ def redact_payload(
     if isinstance(payload, list):
         for i, item in enumerate(payload):
             if isinstance(item, str) and _deep:
-                payload[i] = _redact_value("", item, fields, _ctx, True, name_fields, _officials=_officials)
+                new = redact_text(item, *_ctx, _officials=_officials)
+                payload[i] = item if new is None else new
             else:
                 redact_payload(
                     item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields,

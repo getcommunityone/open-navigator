@@ -32,10 +32,8 @@ from api.neutral_voice import drop_site_voice_sentences
 from api.provenance import Provenance, build_provenance
 from api.record_place import record_place
 from api.routes.search_postgres import get_db_pool
-from api.decision_voices import shorten_voices
-from api.privacy_redaction import (
-    DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, ensure_officials, officials_for, redact_response,
-)
+from api.decision_voices import hide_residents
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, WithDecisionSentence, officials_for, redact_response
 from api.routes.decision_people import is_school_board
 
 router = APIRouter(prefix="/decision", tags=["decision"])
@@ -576,15 +574,6 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
             data["clip_start_seconds"] = float(clip_rows[0]["window_start_seconds"]) if clip_rows else None
             for field in _JSON_FIELDS:
                 data[field] = _parse_json(data.get(field))
-            # Speaker ids and the stories residents told: shortened from the ids themselves, before the site's name filter (#5610).
-            await ensure_officials()
-            place = data.get("jurisdiction_name")
-            await asyncio.to_thread(
-                shorten_voices, data, place=place, officials=officials_for(data["state_code"], place),
-                school_board=is_school_board(
-                    place, data.get("meeting_name"), data.get("headline"), jurisdiction_type=data.get("jurisdiction_type")
-                ),
-            )
             # "Why it matters" / "The big picture" never state a goal or judgement in our voice (release review rc.1).
             data["smart_brevity"] = drop_site_voice_sentences(data.get("smart_brevity"))
             extracted = data.get("extracted_at")
@@ -643,7 +632,15 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                 "⚖️ Decision detail {} -> {} ({} docs, {} records)",
                 event_decision_id, data.get("outcome"), len(documents), len(meeting_record_rows),
             )
-            return await redact_response(DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS)
+            place = data.get("jurisdiction_name")
+            school = is_school_board(
+                place, data.get("meeting_name"), data.get("headline"), jurisdiction_type=data.get("jurisdiction_type")
+            )
+            detail = await redact_response(DecisionDetail(**data), SNIPPET_FIELDS, deep_fields=DECISION_JSON_FIELDS)
+            # The speaker ids, and what the site's filter left of a resident the ids name (#5610).
+            return await asyncio.to_thread(
+                hide_residents, detail, place=place, school_board=school, officials=officials_for(data["state_code"], place)
+            )
 
         except HTTPException:
             raise
