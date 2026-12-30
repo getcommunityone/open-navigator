@@ -45,7 +45,8 @@ export function PointMarks({ layer, marks, unit, onPick }: { layer: PointLayer; 
             role="button"
             tabIndex={0}
             aria-label={m.title}
-            style={{ cursor: 'pointer' }}
+            data-mark=""
+            style={{ cursor: 'pointer', transformOrigin: `${m.x}px ${m.y}px` }}
             onClick={act}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return
@@ -121,16 +122,18 @@ export function PointCredit({ layer }: { layer: PointLayer }) {
 }
 
 /** The street map over the county map after a click on a mark, with the way back (#2563). */
-export function PointStreet({ layer, stateCode, scopeLabel, focus, onBack }: { layer: PointLayer; stateCode: string; scopeLabel: string; focus: StreetFocus; onBack: () => void }) {
+export function PointStreet({ layer, stateCode, scopeLabel, focus, onBack }: { layer: PointLayer; stateCode: string; scopeLabel: string; focus: StreetFocus; /** Left out when the map around it draws its own way back. */ onBack?: () => void }) {
   const StreetMap = STREET_MAP[layer]
   return (
     <div className="absolute inset-0 z-10 bg-white" data-street-drill={layer}>
       <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
         <StreetMap stateCode={stateCode} scopeLabel={scopeLabel} focus={focus} height="100%" />
       </Suspense>
-      <button type="button" className="folio-link-btn absolute right-2 top-2 z-[1000] rounded bg-white px-2 py-0.5 text-sm shadow" data-street-back="" onClick={onBack}>
-        ← Back to {scopeLabel}
-      </button>
+      {onBack ? (
+        <button type="button" className="folio-link-btn absolute right-2 top-2 z-[1000] rounded bg-white px-2 py-0.5 text-sm shadow" data-street-back="" onClick={onBack}>
+          ← Back to {scopeLabel}
+        </button>
+      ) : null}
     </div>
   )
 }

@@ -27,7 +27,6 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
       tabIndex: 0,
       role: 'button' as const,
       'aria-label': label,
-      style: { cursor: 'pointer' },
       onClick: (e: MouseEvent) => {
         e.stopPropagation()
         act()
@@ -44,6 +43,7 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
       onBlur: () => onHover?.(null),
     }
   }
+  const pointer = onPick || onHover || onCluster ? { cursor: 'pointer' } : {}
   return (
     <g data-sites-layer="">
       <defs>
@@ -58,14 +58,14 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
           const st = MARK_STYLE[mark]
           const h = unit * 0.9 * MARK_SCALE
           return (
-            <path key={site.id} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.3} strokeLinejoin="round" filter={`url(#${shadowId})`}>
+            <path key={site.id} data-mark="" style={{ ...pointer, transformOrigin: `${x}px ${y}px` }} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.3} strokeLinejoin="round" filter={`url(#${shadowId})`}>
               <title>{siteTitle(site)}</title>
             </path>
           )
         }
         const r = clusterRadius(c.members.length, unit)
         return (
-          <g key={c.members[0]!.site.id} data-site-cluster={c.members.length} {...handlers(c.members.map((m) => m.site), clusterTitle(c), pointsBox(c.members))}>
+          <g key={c.members[0]!.site.id} data-mark="" style={{ ...pointer, transformOrigin: `${c.x}px ${c.y}px` }} data-site-cluster={c.members.length} {...handlers(c.members.map((m) => m.site), clusterTitle(c), pointsBox(c.members))}>
             <circle cx={c.x} cy={c.y} r={r} fill={CLUSTER_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
               <title>{clusterTitle(c)}</title>
             </circle>
@@ -110,7 +110,7 @@ export function StateSiteBubbles({
         </filter>
       </defs>
       {bubbles.map((b) => (
-        <g key={b.code} data-site-state={b.code} data-site-count={b.n} style={{ cursor: onPick ? 'pointer' : undefined }} onMouseEnter={onEnter ? () => onEnter(b.code) : undefined} onClick={onPick ? () => onPick(b.code) : undefined}>
+        <g key={b.code} data-mark="" data-site-state={b.code} data-site-count={b.n} style={{ cursor: onPick ? 'pointer' : undefined, transformOrigin: `${b.x}px ${b.y}px` }} onMouseEnter={onEnter ? () => onEnter(b.code) : undefined} onClick={onPick ? () => onPick(b.code) : undefined}>
           <circle cx={b.x} cy={b.y} r={b.r} fill={STATE_BUBBLE_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
             <title>{stateBubbleTitle(nameOf(b.code), b)}</title>
           </circle>

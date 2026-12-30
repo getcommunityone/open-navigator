@@ -495,7 +495,18 @@ in a meeting. **Said in meetings** follows, with the topic's questions (#5631).
 We hold no list of places for short-term rentals, so that topic has questions only.
 
 - **Always pins, never shades.** The country has one numbered circle for each state. An open state (`&map_state=VA`) has its
-  places as pins, with a number where several are close together. Pressing a number or a pin opens the streets there.
+  places as pins, with a number where several are close together.
+- **Closer one step at a time, streets last (#5638).** Pressing a number, a pin or a county slides the map closer on the plain
+  county shapes, and numbers come apart into their pins on the way. County names appear once you are inside a state. The
+  street map, with its building shapes, opens only at the last step: on one place, or on places too close together to pull
+  apart. "Back" undoes one step and "Show all of Virginia" goes back to the whole state. A reader who asked for less motion
+  gets each step without the slide. The steps are kept in the page, not in its address.
+- **The list beside the map is about what the map shows (#5638).** For the country it is the states. For an open state's data
+  centers, shelters or job centers it is the places themselves, then only those in view or in the county you opened;
+  pressing one opens it on the map. For cameras, crashes and venues it is the state's counties with their counts
+  (`GET /api/places-map/counties?layer=cameras|crashes|venues&state=VA`, counted from the same rows as the map, with the
+  places that have no county said under it). Health centers and hospitals carry no county, so they have no list.
+- **A place with an approximate location says so** under its street map.
 - **One count.** The title, the circles, the list of states and the pins read the same answer. Places in a territory, or
   listed without a state, are in the total, and a line under the map says how many aren't drawn.
 - **No "most".** The title gives the total and never says which state leads: a list of mapped places also ranks how well each
