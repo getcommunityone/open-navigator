@@ -23,18 +23,13 @@ with items as (
 state_names as (
     select lower(state_name) as name, state_code from {{ ref('jurisdictions') }} where jurisdiction_type = 'state'
     union select lower(state_code), state_code from {{ ref('jurisdictions') }} where jurisdiction_type = 'state' and state_code not in ('IN', 'OR', 'ME', 'OK', 'HI')
-),
-
-item_state as (
-    select i.identifier, min(s.state_code) as state_code
-    from items as i cross join lateral unnest(i.subjects) as t (tag)
-    join state_names as s on s.name = lower(btrim(t.tag))
-    group by i.identifier
-    having count(distinct s.state_code) = 1
 )
 
+-- The state is looked up inside each row: joined back by identifier, Postgres guesses a few dozen titles, there are 136,000, and
+-- the table never finishes.
 select i.identifier::text as identifier, i.creator::text as creator, i.channel_prefix::text as channel_prefix, i.title::text as title,
-       i.subjects::text[] as subjects, coalesce(i.is_own_channel, false)::boolean as is_own_channel, s.state_code::text as state_code,
+       i.subjects::text[] as subjects, coalesce(i.is_own_channel, false)::boolean as is_own_channel,
+       (select case when count(distinct s.state_code) = 1 then min(s.state_code) end
+        from unnest(i.subjects) as t (tag) join state_names as s on s.name = lower(btrim(t.tag)))::text as state_code,
        regexp_split_to_array(btrim(regexp_replace(i.title, '[^[:alnum:].''’&-]+', ' ', 'g')), ' ')::text[] as words
 from items as i
-left join item_state as s on s.identifier = i.identifier

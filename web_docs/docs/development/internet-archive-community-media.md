@@ -120,7 +120,7 @@ How we checked it, on 30 December 2026:
 - **The channel rule** was tried on 7,908 recordings whose town we knew and had set aside: 99.2% were right.
 - **The transcripts themselves:** in 2,656 transcripts, 81% say the town's name out loud. In the others we looked at every one that names
   another town of the state three times or more (31). One was filed wrong, and the rule that let it through was fixed.
-- **Against our own YouTube record** the two disagree on about 1 in 14. We read the 40 largest groups of disagreement: in nearly all of
+- **Against our own YouTube record** the two disagree on about 1 in 13. We read the 40 largest groups of disagreement: in nearly all of
   them our own record had the wrong place, often a town of the same name in another state (Canby, Larkspur, Lakeville, River Falls).
 
 A station that films several towns is never given to one of them by its tags. School channels, candidate events, ceremonies and state

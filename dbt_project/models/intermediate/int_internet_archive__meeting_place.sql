@@ -26,7 +26,7 @@
 {%- set body = "city|town|village|township|borough|common|select|selectboard|selectmen|selectpersons|board|planning|plan|zoning|council|commission|commissioners|conservation|finance|aldermen|trustees|metro|metropolitan|municipal|mayor|committee|development|redevelopment|design|historic|historical|housing|recreation|economic" %}
 
 with items as (
-    select identifier, creator, channel_prefix, title, subjects, is_own_channel from {{ ref('int_internet_archive__meeting_title') }}
+    select identifier, creator, channel_prefix, title, subjects, is_own_channel, state_code from {{ ref('int_internet_archive__meeting_title') }}
 ),
 
 governments as materialized (
@@ -42,12 +42,9 @@ state_names as (
 ),
 
 tags as materialized (
-    select i.identifier, lower(btrim(t)) as tag, regexp_replace(lower(btrim(t)), '^(city|town|village|township) of |,? [a-z]{2}$', '', 'g') as town
+    select i.identifier, i.state_code, lower(btrim(t)) as tag, regexp_replace(lower(btrim(t)), '^(city|town|village|township) of |,? [a-z]{2}$', '', 'g') as town
     from items as i cross join lateral unnest(i.subjects) as t
-),
-
-item_state as (
-    select identifier, state_code from {{ ref('int_internet_archive__meeting_title') }} where state_code is not null
+    where i.state_code is not null
 ),
 
 -- ---- the title: a government's name right before a body's name, or after "City of" ----
@@ -98,14 +95,12 @@ several_in_title as (
 tagged as (
     select t.identifier, g.town, false as is_county
     from tags as t
-    join item_state as s on s.identifier = t.identifier
-    join governments as g on g.state_code = s.state_code and g.town = t.town and g.kind <> 'county'
+    join governments as g on g.state_code = t.state_code and g.town = t.town and g.kind <> 'county'
     where t.tag not in (select name from state_names)
     union
     select t.identifier, g.town, true
     from tags as t
-    join item_state as s on s.identifier = t.identifier
-    join governments as g on g.state_code = s.state_code and g.kind = 'county'
+    join governments as g on g.state_code = t.state_code and g.kind = 'county'
      and g.town = regexp_replace(regexp_replace(t.tag, ' (county|parish)$', ''), '^county of ', '')
     where t.tag ~ '( (county|parish)$|^county of )'
 ),
@@ -140,7 +135,7 @@ channel_known as (
 
 -- ---- the ordinary words of these titles ----
 title_word as materialized (
-    select distinct t.identifier, t.creator, lower(rtrim(x, '.')) as word, x ~ '^[A-Z][[:alpha:]''’.-]+$' as is_name_like
+    select distinct t.identifier, t.creator, t.state_code, lower(rtrim(x, '.')) as word, x ~ '^[A-Z][[:alpha:]''’.-]+$' as is_name_like
     from title_words as t cross join lateral unnest(t.w) as x
     where x ~ '[[:alpha:]]{2}'
 ),
@@ -162,34 +157,35 @@ unknown_word as materialized (
 names_another as materialized (
     select distinct w.identifier
     from title_word as w
-    join item_state as s on s.identifier = w.identifier
-    join governments as g on g.state_code = s.state_code and g.town = w.word and g.kind <> 'county'
+    join governments as g on g.state_code = w.state_code and g.town = w.word and g.kind <> 'county'
     left join from_tags as f on f.identifier = w.identifier
     left join plain_words as p on p.word = w.word
     where w.is_name_like and length(w.word) > 3 and p.word is null and position(w.word in coalesce(f.town, '')) = 0
 ),
 
-named as (
-    select i.identifier, i.title, i.creator, s.state_code, coalesce(ft.town, fs.town) as town,
+-- Plain joins, not "not exists" inside the "or": Postgres would read those lists again for each of the 136,000 titles.
+named as materialized (
+    select i.identifier, i.title, i.creator, i.state_code, coalesce(ft.town, fs.town) as town,
            case when ft.identifier is not null then ft.is_county else fs.is_county end as is_county,
            case when ft.identifier is not null then 'title' when i.is_own_channel then 'own_channel' else 'station_town' end as basis
     from items as i
-    join item_state as s using (identifier)
-    left join from_title as ft using (identifier)
-    left join from_tags as fs using (identifier)
-    where coalesce(ft.town, fs.town) is not null
-      and not exists (select 1 from several_in_title as x where x.identifier = i.identifier)
+    left join from_title as ft on ft.identifier = i.identifier
+    left join from_tags as fs on fs.identifier = i.identifier
+    left join several_in_title as sv on sv.identifier = i.identifier
+    left join names_another as na on na.identifier = i.identifier
+    left join unknown_word as uw on uw.identifier = i.identifier
+    left join films_several as fv on fv.creator = i.creator
+    where i.state_code is not null and coalesce(ft.town, fs.town) is not null and sv.identifier is null
       and (ft.identifier is not null or (
           -- a school district's channel is not the town's
           i.creator !~* '\m(schools?|isd|usd|csd|education|college|university|dmps|lcs)\M'
-          and not exists (select 1 from names_another as x where x.identifier = i.identifier)
+          and na.identifier is null
           -- "South Burlington Development Review Board" on Burlington's station is South Burlington's
           and not exists (select 1 from unnest(array['new', 'north', 'south', 'east', 'west', 'old', 'upper', 'lower', 'lake', 'fort', 'mount', 'port']) as x (prefix)
                           where position(x.prefix || ' ' || fs.town in lower(i.title)) > 0) and
           -- a county's or the state's business is not the town's that the station is in
           (i.title !~* '\m(county|parish|state|regional|district)\M' or fs.is_county)
-          and (i.is_own_channel or not exists (select 1 from unknown_word as u where u.identifier = i.identifier))
-          and (i.is_own_channel or i.creator not in (select creator from films_several))
+          and (i.is_own_channel or (uw.identifier is null and fv.creator is null))
       ))
 ),
 
@@ -223,11 +219,10 @@ by_channel as (
     select i.identifier, c.jurisdiction_id
     from items as i
     join channel_known as c on c.creator = i.creator and c.channel_prefix is not distinct from i.channel_prefix
-    left join item_state as s on s.identifier = i.identifier
     left join by_name as n on n.identifier = i.identifier
     -- the YouTube record can be wrong too: the channel gives way when the station's tags name another state, when its own name
     -- is the tagged town's, or when it would file a town's committee under the school district
-    where coalesce(s.state_code, c.state_code) = c.state_code
+    where coalesce(i.state_code, c.state_code) = c.state_code
       and (n.jurisdiction_id is null or n.jurisdiction_id = c.jurisdiction_id
            or not ((c.is_school and i.creator !~* '\m(schools?|isd|usd|csd|education)\M') or position((select g.town from governments as g where g.jurisdiction_id = n.jurisdiction_id) in lower(i.creator)) > 0))
       and not exists (select 1 from several_in_title as x where x.identifier = i.identifier)
