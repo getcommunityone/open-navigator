@@ -10,17 +10,18 @@ The last full backup that finished was from 2026-12-02. The next one ran as an u
 ``warehouse-backup.timer`` runs it every night in the quiet hours, 10:00 p.m. to 1:50 a.m. Central, before the nightly
 jobs begin at 2:05.
 
-- **What it copies:** every table except the ones dbt makes again from the others. That is all of ``bronze``, ``seeds``,
-  ``public``, ``snapshots`` and any new schema, and the tables in ``gold``, ``intermediate`` and ``staging`` that no dbt model
-  rebuilds whole: the ones a loader writes, and the ones a model only adds to, which hold history. The model files say
-  which (``rebuilt_by_dbt``), so a table nobody thought of is copied. Scratch schemas are left out. ``--everything`` adds
-  the rebuilt tables too. The structure, indexes and keys are always those of the whole database.
+- **What it copies:** every table except the ones dbt makes again whole from the others. A table in ``gold``,
+  ``intermediate`` or ``staging`` is left out only when its model says so (``rebuilt_by_dbt``): not when a loader writes it, a
+  model adds to it or reads its own old rows, or it is tagged ``protected_after_drop`` (its inputs are gone or partial, so a
+  rebuild would lose rows). A table nobody thought of is copied. Scratch schemas are left out. ``--everything`` adds the
+  rebuilt tables too. The structure, indexes and keys are always those of the whole database.
 - **Pieces and parts.** Small tables travel in bundles, a big table is a piece of its own. Each piece is one ``pg_dump``
   archive cut into parts (``--part-mb``), so a night that runs out of time loses at most one part. The next night uploads
   the parts that are missing.
-- **Order.** Structure, then bundles, then the big tables that changed most: if a round stops early, what it has is
-  what we would miss most. A round lasts several nights, so each night adds the tables made since, and the structure is
-  copied once more at the end, with the indexes and keys.
+- **Order.** Structure, then the source tables, then the tables dbt made that can't be made again. In each, bundles and
+  then the big tables that changed most: if a round stops early, what it has is what we would miss most. A round lasts
+  several nights, so each night adds the tables made since, and the structure is copied once more at the end, with the
+  indexes and keys.
 - **Checked twice.** The archive is read back with ``pg_restore`` before a byte is uploaded: its rows are counted, and every
   table of the piece has to be in it. After
   each upload the size and SHA-256 that Google's server gives must match ours; only then is the local part removed.
@@ -58,13 +59,15 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
+import yaml
 from loguru import logger
 
 from hosting.backup.runtime_tables import newest_pg_dump, split_password
@@ -76,8 +79,8 @@ DEFAULT_HOME = Path.home() / "projects" / "open-navigator-private-backup"
 SKIPPED_SCHEMAS = ("scratch*", "perf_scratch", "overnight_preview", "dbt_test__audit")
 #: Only here can a table be left out because dbt makes it again.
 DBT_SCHEMAS = frozenset({"gold", "intermediate", "staging"})
-#: Models dbt only adds to, that it can still make again whole from ``bronze``. Every other such model holds history.
-REBUILT_INCREMENTAL = frozenset({"event_documents", "events_text_search", "int_grants__line", "grant"})
+#: A rebuild of these would lose rows: their inputs are gone or partial (``dbt_project.yml``, #1825).
+PROTECTED = "protected_after_drop"
 FIRST = ("00_structure", "01_sequences")
 #: Copied when every other piece is: the structure as it is at the end of the round, and the indexes and keys.
 LAST = {"98_structure_at_the_end": ["--section=pre-data"], "99_indexes_and_keys": ["--section=post-data"]}
@@ -85,18 +88,27 @@ CENTRAL = ZoneInfo("America/Chicago")
 ROUND_RE = re.compile(r"^source_data_(\d{8})$")
 #: A table this big is a piece of its own; smaller ones share a bundle of about this size.
 BIG_BYTES = 1024**3
-STALE_NIGHTS = 5
+#: The first whole copy takes three to five nights.
+STALE_NIGHTS = 10
 #: Reading who can open a Drive folder needs this version. Ubuntu's own rclone is older, and a systemd job finds it first.
 RCLONE_NEEDED = (1, 66)
 #: Google's folder check, and one part's upload. A hung command ends instead of holding the night.
 RCLONE_TIMEOUT_S = 5 * 60
 UPLOAD_TIMEOUT_S = 60 * 60
+#: Seconds before each try to upload a part.
+UPLOAD_WAITS = (0, 30, 120, 300)
 WINDOWS_DISK = Path("/mnt/c")
+#: Macros a model calls when its table can be the only copy of its rows.
+OWN_SOURCE = re.compile(r"bootstrap_loader_bronze|guard_no_shrink")
 JOB = "warehouse-backup"
 
 
 class OutOfTime(Exception):
     """The night's window is over. Nothing is wrong: the next run carries on."""
+
+
+class ShortPart(Exception):
+    """A part on this machine is gone or isn't what was dumped. Its piece has to be dumped again."""
 
 
 @dataclass(frozen=True)
@@ -143,14 +155,16 @@ def data_pieces(tables: Sequence[Table], taken: Sequence[str] = ()) -> list[dict
             add(free(f"{bundle[0].schema}__bundle"), bundle)
             bundle.clear()
 
-    for t in sorted((t for t in tables if t.bytes < BIG_BYTES), key=lambda t: (t.schema, t.name)):
-        if bundle and (bundle[0].schema != t.schema or sum(b.bytes for b in bundle) + t.bytes > BIG_BYTES):
-            close()
-        bundle.append(t)
-    close()
-    for t in sorted((t for t in tables if t.bytes >= BIG_BYTES), key=lambda t: (-t.changes, -t.bytes, t.name)):
-        name = f"{t.schema}__{t.name}"
-        add(name if name not in names else free(name, 2), [t])
+    for made_by_dbt in (False, True):  # the sources first
+        ours = [t for t in tables if (t.schema in DBT_SCHEMAS) == made_by_dbt]
+        for t in sorted((t for t in ours if t.bytes < BIG_BYTES), key=lambda t: (t.schema, t.name)):
+            if bundle and (bundle[0].schema != t.schema or sum(b.bytes for b in bundle) + t.bytes > BIG_BYTES):
+                close()
+            bundle.append(t)
+        close()
+        for t in sorted((t for t in ours if t.bytes >= BIG_BYTES), key=lambda t: (-t.changes, -t.bytes, t.name)):
+            name = f"{t.schema}__{t.name}"
+            add(name if name not in names else free(name, 2), [t])
     return plan
 
 
@@ -163,14 +177,28 @@ def make_plan(tables: Sequence[Table], sequences: Sequence[tuple[str, str]] = ()
 
 
 def add_missing(rnd: Round, tables: Sequence[Table]) -> int:
-    """Give the round a piece for every table it doesn't hold yet. Loaders and dbt make tables while a round goes on."""
+    """Give the round a piece for every table it doesn't hold yet. Loaders and dbt make tables while a round goes on.
+
+    Not once the last structure is copied: a table made later isn't in it, so its rows could not be put back. It goes in
+    the next round.
+    """
+    structure = next(iter(LAST))
+    if any(p["name"] == structure and p["status"] != "pending" for p in rnd.pieces()):
+        return 0
     held = {t for p in rnd.pieces() for t in p["tables"]}
     names = [p["name"] for p in rnd.pieces()]
     new = data_pieces([t for t in tables if t.pattern not in held], names)
     last = [p for p in rnd.pieces() if p["name"] in LAST]
     last += [blank(name, args) for name, args in LAST.items() if name not in names]
+    last.sort(key=lambda p: list(LAST).index(p["name"]))
     rnd.state["pieces"] = [*(p for p in rnd.pieces() if p["name"] not in LAST), *new, *last]
     return sum(len(p["tables"]) for p in new)
+
+
+def before_last(name: str, last: str) -> bool:
+    """Whether ``name`` has to be copied before the ending piece ``last``: all the data, and the structure before the indexes."""
+    order = list(LAST)
+    return name not in LAST or order.index(name) < order.index(last)
 
 
 def models_folder() -> Path:
@@ -182,21 +210,57 @@ def models_folder() -> Path:
     raise SystemExit("dbt_project/models was not found, so we can't tell which tables dbt makes again. Nothing was copied.")
 
 
+def not_to_rebuild(project: dict) -> set[str]:
+    """Models and folders that ``dbt_project.yml`` tags ``PROTECTED`` or switches off."""
+    names: set[str] = set()
+
+    def walk(node: object, name: str) -> None:
+        if not isinstance(node, dict):
+            return
+        tags = node.get("+tags", node.get("tags", []))
+        if PROTECTED in ([tags] if isinstance(tags, str) else tags) or node.get("+enabled") is False:
+            names.add(name)
+        for key, value in node.items():
+            walk(value, key)
+
+    walk(project.get("models", {}), "")
+    return names
+
+
 def rebuilt_by_dbt(models: Path) -> set[str]:
-    """The tables dbt makes again whole. A model it only adds to, or one that is switched off, is not here."""
-    names = set()
+    """The tables dbt makes again whole and without loss. When a model doesn't say so plainly, its table is copied."""
+    said: dict[str, dict] = {}
+    for path in [*models.rglob("*.yml"), *models.rglob("*.yaml")]:
+        for model in (yaml.safe_load(path.read_text()) or {}).get("models") or []:
+            said[model["name"]] = model.get("config") or {}
+    project = models.parent / "dbt_project.yml"
+    if not project.is_file():
+        raise SystemExit(f"{project} was not found, so we can't tell which tables must not be rebuilt. Nothing was copied.")
+    kept = not_to_rebuild(yaml.safe_load(project.read_text()))
+    names: set[str] = set()
+    twice: set[str] = set()
     for path in models.rglob("*.sql"):
-        text = path.read_text()
-        if re.search(r"\benabled\s*=\s*false", text, re.IGNORECASE):
+        text, config = path.read_text(), said.get(path.stem, {})
+        asked = re.search(r"\bmaterialized\s*=\s*['\"](\w+)['\"]", text)
+        whole = (asked[1] if asked else config.get("materialized")) == "table"
+        off = re.search(r"\benabled\s*=\s*false", text, re.IGNORECASE) or config.get("enabled") is False
+        protected = PROTECTED in text or PROTECTED in str(config.get("tags")) or kept & {path.stem, *path.relative_to(models).parts}
+        # its own old rows are a source: read in the query, or put back into an empty bronze table by a hook
+        reads_itself = re.search(r"\b(from|join)\s+\{\{-?\s*this\b", text, re.IGNORECASE) or OWN_SOURCE.search(f"{text} {config}")
+        if not whole or off or protected or reads_itself:
             continue
         alias = re.search(r"\balias\s*=\s*['\"](\w+)['\"]", text)
-        name = alias[1] if alias else path.stem
-        if re.search(r"\bmaterialized\s*=\s*['\"]incremental", text) and name not in REBUILT_INCREMENTAL:
-            continue
-        names.add(name)
+        name = alias[1] if alias else config.get("alias") or path.stem
+        (twice if name in names else names).add(name)
     if not names:
-        raise SystemExit(f"No dbt model was found in {models}. Nothing was copied.")
-    return names
+        raise SystemExit(f"No dbt model that makes a whole table was found in {models}. Nothing was copied.")
+    return names - twice
+
+
+def one_of_a_kind(found: Sequence[Table], rebuilt: set[str]) -> set[str]:
+    """``rebuilt`` without the names that two dbt schemas hold: one of the two may be a loader's."""
+    names = [t.name for t in found if t.schema in DBT_SCHEMAS]
+    return {n for n in rebuilt if names.count(n) < 2}
 
 
 def worth_copying(table: Table, rebuilt: set[str], everything: bool) -> bool:
@@ -218,7 +282,8 @@ def read_tables(url: str, rebuilt: set[str], everything: bool = False) -> tuple[
             f"SELECT n.nspname, c.relname, pg_table_size(c.oid), coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0) {ours}",
             ("r", skipped),
         )
-        tables = [t for t in (Table(*row) for row in cur.fetchall()) if worth_copying(t, rebuilt, everything)]
+        found = [Table(*row) for row in cur.fetchall()]
+        tables = [t for t in found if worth_copying(t, one_of_a_kind(found, rebuilt), everything)]
         cur.execute(f"SELECT n.nspname, c.relname {ours} ORDER BY 1, 2", ("S", skipped))
         return tables, [(a, b) for a, b in cur.fetchall()]
 
@@ -269,7 +334,7 @@ class Round:
         gb = sum(p.get("bytes", 0) for p in done) / 1e9
         rows = sum(sum(p.get("rows", {}).values()) for p in done)
         gone = sum(len(p.get("gone", [])) for p in total)
-        return f"{len(done)} of {len(total)} pieces, {rows:,} rows, {gb:.1f} GB" + (f", {gone} tables no longer there" if gone else "")
+        return f"{len(done)} of {len(total)} pieces, {rows:,} rows, {gb:.1f} GB" + (f", {gone} table(s) removed before their turn" if gone else "")
 
     def nights(self, now: datetime) -> int:
         return (now - datetime.fromisoformat(self.state["started_at"])).days if self.state else 0
@@ -332,17 +397,22 @@ def rclone(args: Sequence[str], timeout: float = RCLONE_TIMEOUT_S) -> tuple[int,
 Rclone = Callable[..., tuple[int, str]]
 
 
-def check_private(dest: str, owner_domain: str, run: Rclone = rclone) -> None:
-    """Stop unless every folder on the way to the rounds is owned by ``owner_domain`` and only its owner can open it."""
+def check_private(dest: str, owner_domain: str, run: Rclone = rclone, made_by_us: str = "") -> None:
+    """Stop unless every folder on the way to the rounds is owned by ``owner_domain`` and only its owner can open it.
+
+    ``made_by_us`` is the round's own folder, which isn't there before the first upload.
+    """
     remote, _, path = dest.partition(":")
     above = f"{remote}:"
-    for name in path.strip("/").split("/"):
+    for name in [*path.strip("/").split("/"), *([made_by_us] if made_by_us else [])]:
         code, out = run(
             ["lsjson", above, "--dirs-only", "-M", "--drive-metadata-owner", "read", "--drive-metadata-permissions", "read"]
         )
         if code != 0:
             raise ConnectionError("Google Drive could not be read")
         folder = next((d for d in json.loads(out or "[]") if d.get("Name") == name), None)
+        if folder is None and name == made_by_us:
+            return
         if folder is None:
             raise SystemExit(f"STOP: there is no folder {name} in {above}. Is it signed in to another account?")
         meta = folder.get("Metadata") or {}
@@ -353,15 +423,17 @@ def check_private(dest: str, owner_domain: str, run: Rclone = rclone) -> None:
         above = f"{above}{name}/"
 
 
-def ask_until_private(dest: str, owner_domain: str, run: Rclone = rclone, sleep: Callable[[float], None] = time.sleep) -> None:
+def ask_until_private(
+    dest: str, owner_domain: str, run: Rclone = rclone, sleep: Callable[[float], None] = time.sleep, made_by_us: str = ""
+) -> None:
     """``check_private``, asked again when the line drops. A folder that isn't private stops the run at once."""
-    for wait in (30, 120, 300, None):
+    for pause in (30, 120, 300, None):
         try:
-            return check_private(dest, owner_domain, run)
+            return check_private(dest, owner_domain, run, made_by_us)
         except ConnectionError:
-            if wait is None:
+            if pause is None:
                 raise RuntimeError("Google Drive could not be reached") from None
-            sleep(wait)
+            sleep(pause)
 
 
 def on_server(remote_file: str, run: Rclone = rclone) -> dict | None:
@@ -376,6 +448,14 @@ def on_server(remote_file: str, run: Rclone = rclone) -> dict | None:
     return {"Size": found.get("Size"), "sha256": (found.get("Hashes") or {}).get("sha256")} if found else None
 
 
+def is_whole(local: Path, part: dict) -> bool:
+    """The file here is the one that was written: a machine that lost power can leave it short."""
+    if not local.is_file() or local.stat().st_size != part["bytes"]:
+        return False
+    with local.open("rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest() == part["sha256"]
+
+
 def upload_part(local: Path, remote_file: str, part: dict, run: Rclone = rclone, timeout: float = UPLOAD_TIMEOUT_S) -> bool:
     """Copy one part and compare it with the server. True when it is there and the same; the local part is then removed."""
 
@@ -388,6 +468,8 @@ def upload_part(local: Path, remote_file: str, part: dict, run: Rclone = rclone,
         return True
 
     if not same():  # it may be there already: the machine can stop between an upload and its record
+        if not is_whole(local, part):
+            raise ShortPart(local.name)
         code, _ = run(["copyto", str(local), remote_file, "--immutable", "--retries", "3"], timeout=timeout)
         if code != 0 or not same():
             return False
@@ -397,6 +479,13 @@ def upload_part(local: Path, remote_file: str, part: dict, run: Rclone = rclone,
 
 
 # -- one piece ---------------------------------------------------------------------------------------------------------
+
+
+def to_disk(out: BinaryIO) -> None:
+    """Close a part once it is on the disk, not only in memory: the record is about to say it is there."""
+    out.flush()
+    os.fsync(out.fileno())
+    out.close()
 
 
 def dump_parts(
@@ -425,7 +514,7 @@ def dump_parts(
                 sha.update(take)
                 parts[-1]["bytes"] += len(take)
                 if parts[-1]["bytes"] >= part_bytes:
-                    out.close()
+                    to_disk(out)
                     parts[-1]["sha256"] = sha.hexdigest()
                     out = None
         code = proc.wait()
@@ -435,7 +524,7 @@ def dump_parts(
             proc.kill()
             proc.wait()
         if out is not None:
-            out.close()
+            to_disk(out)
             parts[-1]["sha256"] = sha.hexdigest()
     if code != 0:
         for part in parts:
@@ -498,6 +587,11 @@ def end_of_window(until: str, now: datetime) -> datetime:
     return end if end > now else end + timedelta(days=1)
 
 
+def room_for(piece: dict) -> int:
+    """Disk space for a piece's archive. Our transcripts come out at half their size in the database, everything else at less."""
+    return piece["raw"] // 2
+
+
 def enough_room(folder: Path, need: int, min_free: int, windows: Path = WINDOWS_DISK) -> bool:
     """Room for one more piece on the Linux disk, and on the Windows disk its file grows on."""
     disks = [folder, *([windows] if windows.is_dir() else [])]
@@ -530,12 +624,12 @@ def run_night(
     target = f"{dest}/{rnd.name}"
     waiting: list[tuple[dict, Future]] = []
     failed: list[str] = []
+    stopping = threading.Event()
 
     def send(part: dict) -> bool:
-        for wait in (0, 30, 120, 300):
-            if time.time() + wait >= deadline:
+        for pause in UPLOAD_WAITS:
+            if time.time() + pause >= deadline or stopping.wait(pause):
                 return False
-            time.sleep(wait)
             left = max(1.0, deadline - time.time())
             try:
                 if upload_part(rnd.folder / part["name"], f"{target}/{part['name']}", part, run, min(left, UPLOAD_TIMEOUT_S)):
@@ -556,11 +650,30 @@ def run_night(
         def queue(piece: dict) -> None:
             waiting.extend((piece, pool.submit(send, p)) for p in piece["parts"] if not p["uploaded"])
 
+        def give_up(piece: dict) -> None:
+            """A part here isn't what was dumped. Dump the piece again, unless Drive already has some of its parts."""
+            jobs = [job for p, job in waiting if p is piece]
+            waiting[:] = [item for item in waiting if item[0] is not piece]
+            wait([job for job in jobs if not job.cancel()])
+            failed.append(piece["name"])
+            if any(p["uploaded"] for p in piece["parts"]):
+                logger.error("{}: a part here is damaged and others are on Drive. A person has to look at it.", piece["name"])
+                return
+            piece.update(status="pending", parts=[], rows={}, bytes=0, sha256="")
+            rnd.save()
+            logger.error("{}: a part here is damaged. It is copied again.", piece["name"])
+
         def collect(block: bool) -> None:
             for item in list(waiting):
                 piece, job = item
+                if not any(item is x for x in waiting):
+                    continue  # its piece was given up
                 if block or job.done():
-                    job.result()  # a file that differs on Drive stops the night here
+                    try:
+                        job.result()  # a file that differs on Drive stops the night here
+                    except ShortPart:
+                        give_up(piece)
+                        continue
                     waiting.remove(item)
                     settle(piece)
 
@@ -571,13 +684,15 @@ def run_night(
                 settle(piece)
             for piece in sorted(rnd.pieces("pending"), key=lambda p: (p["name"] in LAST, p["failed"])):
                 collect(block=False)
-                if piece["name"] in LAST and any(p["name"] not in LAST for p in rnd.pieces("pending")):
+                if piece["name"] in LAST and any(before_last(p["name"], piece["name"]) for p in rnd.pieces("pending")):
                     continue  # the round isn't at its end yet
-                # Our transcripts come out at half their size in the database, everything else at less.
-                while not enough_room(rnd.folder, piece["raw"] // 2 - rnd.left_over(piece), min_free):
-                    if not waiting:
-                        raise RuntimeError("too little free disk space for the next piece")
-                    collect(block=True)
+                need = room_for(piece) - rnd.left_over(piece)
+                if not enough_room(rnd.folder, need, min_free):
+                    collect(block=True)  # an upload that ends gives its room back
+                if not enough_room(rnd.folder, need, min_free):
+                    failed.append(piece["name"])  # a smaller piece may still fit
+                    logger.error("{}: too little free disk space, {:.0f} GB needed beside the floor", piece["name"], need / 1e9)
+                    continue
                 if time.time() >= deadline:
                     raise OutOfTime
                 private()
@@ -626,6 +741,7 @@ def run_night(
         except OutOfTime:
             collect(block=True)
         except BaseException:
+            stopping.set()  # systemd allows 90 seconds from here to the alert
             for _, job in waiting:
                 job.cancel()
             raise
@@ -643,13 +759,16 @@ Restore into an EMPTY LOCAL database, never production. Steps: web_docs/docs/dep
 
 def finish(rnd: Round, dest: str, run: Rclone = rclone) -> None:
     """Put the record beside the pieces, and only then call the round finished."""
-    rnd.state["finished_at"] = datetime.now(CENTRAL).isoformat(timespec="seconds")
+    # The time is saved first, so a try after a stop sends the same record and never one that differs.
+    rnd.state.setdefault("finishing_at", datetime.now(CENTRAL).isoformat(timespec="seconds"))
+    rnd.save()
+    rnd.state["finished_at"] = rnd.state["finishing_at"]
     (rnd.folder / "README.txt").write_text(README)
     copy = rnd.folder / "state-final.json"
     copy.write_text(json.dumps(rnd.state, indent=1))
     for local, name in ((rnd.folder / "README.txt", "README.txt"), (copy, "state.json")):
         remote = f"{dest}/{rnd.name}/{name}"
-        code, _ = run(["copyto", str(local), remote])
+        code, _ = run(["copyto", str(local), remote, "--immutable"])
         there = on_server(remote, run) if code == 0 else None
         if not there or there["sha256"] != hashlib.sha256(local.read_bytes()).hexdigest():
             rnd.state.pop("finished_at")  # so the next night tries again
@@ -709,6 +828,9 @@ def prove(folder: Path, restored: str | None) -> int:
         logger.error(line)
     if wrong:
         return 1
+    for piece in json.loads((folder / "state.json").read_text())["pieces"]:
+        for table in piece.get("gone", []):
+            logger.warning("{} was removed from the warehouse before its turn, so it is not in this copy", table)
     logger.success("Every part is there and unchanged{}.", ", and every table has the rows that were copied" if restored else "")
     return 0
 
@@ -734,7 +856,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--every-days", type=int, default=7, help="days from a finished round to the next")
     ap.add_argument("--part-mb", type=int, default=128)
     ap.add_argument("--uploads", type=int, default=3, help="parts uploaded at once")
-    ap.add_argument("--min-free-gb", type=int, default=25, help="free disk space always left")
+    ap.add_argument("--min-free-gb", type=int, default=20, help="free disk space always left")
     ap.add_argument("--owner-domain", default="communityone.com")
     ap.add_argument("--alert", action="store_true", help="send a job alert on failure, on finish and when a round is late")
     ap.add_argument("--dry-run", action="store_true", help="show the plan; copy nothing")
@@ -759,6 +881,10 @@ def main(argv: list[str] | None = None) -> int:
         for piece in plan:
             logger.info("{:<55} {:>8.2f} GB in the database", piece["name"], piece["raw"] / 1e9)
         logger.info("{} pieces, {} tables, {:.0f} GB in the database", len(plan), len(tables), sum(p["raw"] for p in plan) / 1e9)
+        home = next(p for p in (args.home, *args.home.parents) if p.is_dir())
+        for piece in plan:
+            if not enough_room(home, room_for(piece), args.min_free_gb * 1024**3):
+                logger.warning("{} needs {:.0f} GB of room and {} GB left free: it can't be copied today", piece["name"], room_for(piece) / 1e9, args.min_free_gb)
         return 0
 
     # A stop from systemd becomes an exception, so the alert goes out.
@@ -821,7 +947,7 @@ def one_night(args: argparse.Namespace, now: datetime) -> int:
         part_bytes=args.part_mb * 1024**2,
         uploads=args.uploads,
         min_free=args.min_free_gb * 1024**3,
-        private=lambda: ask_until_private(args.dest, args.owner_domain),
+        private=lambda: ask_until_private(args.dest, args.owner_domain, made_by_us=rnd.name),
     )
     if whole:
         finish(rnd, args.dest.rstrip("/"))
