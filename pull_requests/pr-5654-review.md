@@ -1,41 +1,29 @@
 ---
 pr: 5654
+issue: 5618
 branch: fix/5618-remove-bot-check-scraper
 title: "fix(scrapers): remove the eBoard scraper made to pass a bot check"
 author: jcbowyer
 reviewed_at: 2026-12-30
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: c28f448e9e17d9b875e03426422e627b8182f64c
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(scrapers): remove the eBoard scraper made to pass a bot check
+# PR Review: remove the eBoard scraper made to pass a bot check
 
 ## Summary
 
-Automated review (#648) for PR #5654 on `fix/5618-remove-bot-check-scraper`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The scraper made to pass eBoard's bot check is gone, its docs page now says what we do and when we stop, and a document
+without a date no longer gets today's.
 
-## Scope of Change
+## Checked
 
-- `packages/agents/agents/advocacy.py`
-- `packages/agents/agents/parser.py`
-- `packages/agents/agents/scraper_undetected.py`
-- `packages/agents/tests/test_no_bot_check_scraper_5618.py`
-- `web_docs/docs/integrations/eboard-automated.md`
-
-## CI Status
-
-See the PR checks on `c28f448e9e17`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- 5 of the 8 new cases failed before the fix; all pass now.
+- Whole suite: 13,597 passed, 117 skipped.
+- Nothing imported or called the deleted file. The reader we use, `scrapers.platforms.eboard`, is unchanged.
+- Every reader of `meeting_date` after the parser accepts an empty one, the email draft included.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -45,12 +33,8 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None here. #5652 covers the pages and the script that still teach passing the same check with saved cookies.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `selenium` stays in the requirements files. Whether anything still needs it wasn't checked.
