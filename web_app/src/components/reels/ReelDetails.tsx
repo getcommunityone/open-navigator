@@ -9,6 +9,7 @@ import { formatDateOnly } from '../../lib/dates'
 import { townPath } from '../../utils/townPaths'
 import NeutralLineNote from '../NeutralLineNote'
 import FromThisMeeting from './FromThisMeeting'
+import SaidInClip from './SaidInClip'
 import { useSheet } from './useSheet'
 
 const row = 'flex min-h-[44px] items-center justify-between gap-3 border-t border-stone-200 py-2 text-[15px] font-semibold text-teal-900 hover:underline'
@@ -59,6 +60,7 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
           </p>
         )}
         <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start} seconds, from {formatTimestamp(reel.start)} in the recording.</p>
+        <SaidInClip reel={reel} />
         <nav aria-label="More about this clip" className="mt-4 border-b border-stone-200">
           <Link to={reel.meetingUrl} className={row}>Full meeting, from this moment <ChevronRight size={18} aria-hidden="true" /></Link>
           <Link to={reel.decisionUrl} className={row}>The decision and its sources <ChevronRight size={18} aria-hidden="true" /></Link>

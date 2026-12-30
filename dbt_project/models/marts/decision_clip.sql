@@ -22,7 +22,9 @@
     of at least 15 seconds (stg_decision_media_anchor, #559). Where several decisions share that moment, the one with
     the lowest event_decision_id is kept.
 
-    clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after its start.
+    clip_start_seconds is where the page starts playing. It is the window's start in every row today: moving a start to
+    the caption that names the item was read against 30 clips and was right in 20, short of the 27 asked for (#5591).
+    clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after clip_start_seconds.
     meeting_clip_number numbers a meeting's clips in playing order, so a feed ordered by it first shows one clip
     from each meeting.
 
@@ -37,7 +39,9 @@
       - recordings that show students at an event (student_event_video);
       - recordings that are not a meeting of a public body (int_not_a_meeting_recording);
       - a moment that may show a young person: the headline, outcome or statement of any decision starting there has a youth word
-        (decision_clip_youth_pattern). If we can't tell, the clip is left out.
+        (decision_clip_youth_pattern). If we can't tell, the clip is left out;
+      - a start we can't trust (#5591): after its last timed caption (int_recording_last_caption), or, where we
+        hold no timed captions, more than 12 hours in.
     The word patterns live in macros/decision_clip_minor_filters.sql, which the singular test reads too.
 
     Jurisdiction and state come from the exact meeting-to-jurisdiction link (event_meeting_jurisdiction), which fills
@@ -45,7 +49,7 @@
 */
 
 with anchor as (
-    select analysis_id, decision_id, window_start_seconds, window_end_seconds
+    select analysis_id, decision_id, window_start_seconds, window_end_seconds, window_start_seconds as clip_start_seconds
     from {{ ref('stg_decision_media_anchor') }}
     where window_end_seconds - window_start_seconds >= 15
 ),
@@ -58,6 +62,7 @@ clip as (
         m.video_id::text                                                 as video_id,
         a.window_start_seconds,
         a.window_end_seconds,
+        a.clip_start_seconds,
         btrim(d.headline)                                                as headline,
         nullif(btrim(d.outcome), '')                                     as outcome,
         {{ safe_nonnegative_integer("d.vote_tally ->> 'yes'") }}         as vote_yes,
@@ -110,7 +115,9 @@ held_moment as (
 allowed as (
     select c.*
     from clip as c
-    where concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
+    left join {{ ref('int_recording_last_caption') }} as lc on lc.video_id = c.video_id
+    where c.clip_start_seconds <= coalesce(lc.last_caption_seconds, 12 * 3600)
+      and concat_ws(' ', c.jurisdiction_name, c.meeting_jurisdiction_name, c.body_name)
             !~* {{ decision_clip_school_name_pattern() }}
       and concat_ws(' ', c.meeting_jurisdiction_type, c.linked_jurisdiction_type) !~* 'school'
       and not exists (select 1 from held_video as v where v.video_id = c.video_id)
@@ -134,7 +141,8 @@ select
     video_id,
     window_start_seconds,
     window_end_seconds,
-    least(window_end_seconds, window_start_seconds + 60)::numeric(12, 3) as clip_end_seconds,
+    clip_start_seconds::numeric(12, 3)                                   as clip_start_seconds,
+    least(window_end_seconds, clip_start_seconds + 60)::numeric(12, 3)   as clip_end_seconds,
     headline,
     outcome,
     vote_yes,

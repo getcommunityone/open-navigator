@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: int_recording_last_caption
+    description: >
+      Where the captions of a recording stop (#5591). One row per video_id with timed captions, for the recordings a clip
+      can come from (those with a decision's discussion window). decision_clip and its singular test read it to hold out
+      a clip that starts after the last caption. A recording whose transcript has no times has no row. Internal, never
+      published to public.
+    columns:
+      - name: video_id
+        description: "The recording (grain, primary key): a YouTube video id, as event_meeting has it."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: video_id
+      - name: last_caption_seconds
+        description: "When the last caption with words in it starts, in seconds from the start of the recording."
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+unit_tests:
+  - name: int_recording_last_caption_reads_the_latest_timed_words_5591
+    description: >
+      The latest start wins whatever the order, in either shape of a caption. A blank caption, a caption with no time, a
+      transcript with none, another kind of document, and a recording with no meeting or no discussion window give nothing.
+    model: int_recording_last_caption
+    given:
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: 'video000001'}
+          - {event_meeting_id: 2, video_id: 'video000002'}
+          - {event_meeting_id: 3, video_id: 'video000003'}
+          - {event_meeting_id: 4, video_id: 'video000004'}
+          - {event_meeting_id: 5, video_id: 'video000005'}
+      - input: ref('stg_decision_media_anchor')
+        rows:
+          - {analysis_id: 1, window_start_seconds: 10}
+          - {analysis_id: 1, window_start_seconds: 20}
+          - {analysis_id: 2, window_start_seconds: 10}
+          - {analysis_id: 3, window_start_seconds: 10}
+          - {analysis_id: 4, window_start_seconds: 10}
+          - {analysis_id: 5, window_start_seconds: null}
+      - input: ref('event_documents')
+        rows:
+          - {video_id: 'video000001', document_type: 'transcript', segments: '[{"start": 0, "text": "good evening"}, {"start": 90.5, "text": "we are adjourned"}, {"start": 40, "text": "all in favor"}, {"start": 200, "text": " "}, {"start": "end", "text": "no time"}]'}
+          - {video_id: 'video000002', document_type: 'transcript', segments: '[{"s": 3.2, "t": "good evening"}, {"s": 61.2, "t": "thank you"}]'}
+          - {video_id: 'video000003', document_type: 'transcript', segments: null}
+          - {video_id: 'video000004', document_type: 'agenda', segments: '[{"start": 5, "text": "item 1"}]'}
+          - {video_id: 'video000005', document_type: 'transcript', segments: '[{"start": 5, "text": "no window here"}]'}
+          - {video_id: 'video000009', document_type: 'transcript', segments: '[{"start": 5, "text": "no meeting here"}]'}
+    expect:
+      rows:
+        - {video_id: 'video000001', last_caption_seconds: 90.5}
+        - {video_id: 'video000002', last_caption_seconds: 61.2}
