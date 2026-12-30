@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_jurisdiction_page_link
+        description: >
+          Links found on each government's own website, by kind (code, zoning, permits, trash and so on), written by
+          scrapers.discovery.survey_meeting_sources (#3051, #5588). A government's links are replaced each time its site
+          is read. PK (jurisdiction_id, kind, url).
+        columns:
+          - name: jurisdiction_id
+          - name: jurisdiction_type
+          - name: state_code
+          - name: kind
+          - name: url
+          - name: link_text
+          - name: found_on
+          - name: surveyed_at
