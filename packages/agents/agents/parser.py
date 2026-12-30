@@ -3,7 +3,7 @@ Parser Agent for extracting and structuring data from raw meeting minutes.
 """
 import re
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import UTC, datetime
 from loguru import logger
 
 from agents.base import BaseAgent, AgentRole, AgentMessage, MessageType, AgentStatus
@@ -107,7 +107,7 @@ class ParserAgent(BaseAgent):
                 "municipality": doc["municipality"],
                 "state": doc["state"],
                 "raw_title": doc["title"],
-                "parsed_at": datetime.utcnow().isoformat(),
+                "parsed_at": datetime.now(UTC).isoformat(),
                 
                 # Extracted structured data
                 "meeting_date": self._extract_date(content, doc.get("meeting_date")),
@@ -137,7 +137,7 @@ class ParserAgent(BaseAgent):
         match = self.patterns["date"].search(content)
         if match:
             return match.group(0)
-        return fallback_date or datetime.utcnow().isoformat()
+        return fallback_date or datetime.now(UTC).isoformat()
     
     def _extract_time(self, content: str) -> Optional[str]:
         """Extract meeting time from content."""

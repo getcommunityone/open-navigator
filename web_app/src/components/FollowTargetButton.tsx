@@ -1,12 +1,12 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
-import { busyProps } from './loading/words'
 /**
  * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
  *
  * - Signed in: Follow / Following (hover or focus: Unfollow). The count beside it is the server's real number; while it
  *   loads, or if it can't be loaded, nothing is shown (never a stand-in number).
  * - Signed out: no count (so anonymous views never wake the database); the click opens a small sign-in prompt, and
- *   signing in returns to this page.
+ *   signing in returns to this page with the target followed (#5593, `lib/pendingFollow.ts`).
+ * - Every follow and unfollow shows a message with Undo (`lib/notice.ts`).
  * - A target the API doesn't serve (the count answers 404, for a signed-in reader) shows no button at all.
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
  * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
@@ -19,6 +19,7 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import type { FollowToKeep } from '../lib/pendingFollow'
 import { topicPhrase } from '../utils/rankings'
 import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
@@ -86,17 +87,27 @@ export function followClickAction(signedIn: boolean, following: boolean): 'promp
   return following ? 'unfollow' : 'follow'
 }
 
+/** What following brings, said in the prompt itself, before the reader presses a provider (#5593). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function followBrings({ type, name }: FollowToKeep, verb: string): string {
+  if (type === 'place') return verb === 'subscribe' ? ` Signing in follows ${name || 'this place'} and turns on its weekly email.` : ' Following it turns on its weekly email, sent on Mondays.'
+  return type === 'topic' ? ' Following it turns on its alerts: we tell you when an agenda in a place you follow lists it.' : ''
+}
+
 /** The sign-in prompt a signed-out click opens. Signing in comes back to this page (`returnTo`). */
 export function SignInToFollow({
   who,
   login,
   returnTo,
+  follow,
   verb = 'follow',
   providers = SIGN_IN_PROVIDERS,
 }: {
   who: string
-  login: (provider: string, returnTo?: string) => void
+  login: (provider: string, returnTo?: string, follow?: FollowToKeep) => void
   returnTo: string
+  /** What the reader pressed Follow on: pressing a provider keeps it, and they come back with it followed (#5593). */
+  follow?: FollowToKeep
   /** What signing in lets the reader do: follow (the default), save a favorite place (#2895) or see alerts (#4295). */
   verb?: 'follow' | 'save' | 'see' | 'subscribe'
   /** #4086: the sign-in methods set up on this site, from the caller's `useOfferedProviders` (a plain function stays
@@ -105,13 +116,13 @@ export function SignInToFollow({
 }) {
   return (
     <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
-      <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
+      <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}.{follow && followBrings(follow, verb)} You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
         {providers.map((p) => (
           <button
             key={p.id}
             type="button"
-            onClick={() => login(p.id, returnTo)}
+            onClick={() => login(p.id, returnTo, follow)}
             className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
           >
             Continue with {p.name}
@@ -147,6 +158,7 @@ export default function FollowTargetButton({
   const [hover, setHover] = useState(false)
   const f = useFollow(targetType, targetId, {
     signedIn: isAuthenticated,
+    name,
     stateCode,
     showCount,
     following: knownFollowing,
@@ -160,6 +172,8 @@ export default function FollowTargetButton({
       setPrompt((p) => !p)
       return
     }
+    // The answer first ("Following"); "Unfollow" waits for the next time the pointer comes to the button.
+    setHover(false)
     f.toggle()
   }
 
@@ -185,11 +199,11 @@ export default function FollowTargetButton({
         <button
           type="button"
           onClick={onClick}
-          {...busyProps(
-            f.busy,
-            `inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`,
-          )}
-          disabled={authLoading || f.busy}
+          // Never `disabled` while it saves: that drops the keyboard's place on the page, and the way to Undo with it.
+          className={`inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}${f.busy ? ' ld-busy' : ''}`}
+          aria-busy={f.busy || undefined}
+          aria-disabled={f.busy || undefined}
+          disabled={authLoading}
           aria-pressed={isAuthenticated ? following : undefined}
           aria-label={following ? `Unfollow${who}` : label ? (name && label.includes(name) ? label : `${label} · ${name || `this ${NOUN[targetType]}`}`) : `Follow${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
@@ -220,7 +234,7 @@ export default function FollowTargetButton({
           That didn&apos;t save. Please try again.
         </p>
       )}
-      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} providers={offeredProviders} />}
+      {prompt && !isAuthenticated && <SignInToFollow who={name && targetType === 'topic' ? ` ${topicPhrase(name)}` : who} login={login} returnTo={window.location.href} follow={{ type: targetType, id: targetId, name: name ?? '' }} providers={offeredProviders} />}
     </div>
   )
 }
