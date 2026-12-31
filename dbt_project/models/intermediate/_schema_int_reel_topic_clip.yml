@@ -34,7 +34,7 @@ models:
       - name: end_seconds
         description: "60 seconds later, or the last caption."
       - name: minute_text
-        description: "What is said in the clip, kept for the safety rules only. Null when the topic is said too seldom to make a clip. Never served."
+        description: "What is said in the clip, for the safety rules and the paid Jev screen (#5743), which needs the owner's yes. Kept from 2 mentions; null below that. Rows with 2 or 3 mentions made before #5743 are null until a run with --vars '{backfill_screen_minute_text: true}', and can't become clips before it. Never served."
       - name: transcript_length
         description: "The length of the transcript read. Captions fetched again keep their document id, so a new length is how the recording is read again."
 

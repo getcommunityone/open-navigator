@@ -21,14 +21,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from core_lib.paths import repo_root
 from loguru import logger
 
 from llm.typesafe.client import JevClient, JevError, noul
@@ -82,44 +83,25 @@ ON CONFLICT (video_id, topic_id, start_seconds, question_version) DO UPDATE SET
 """
 
 STOP_STATUSES = frozenset({401, 402, 403})
-# Jev includes the question text as input tokens on every call (~110 tokens for this question + framing).
-QUESTION_TOKENS = 120
+# Jev counts the question as input on every call. One short Noul question measured about 370 tokens
+# (screen_news_headlines, December 4, 2026), so 400 keeps the estimate, and the spend cap built on it, on the safe side.
+QUESTION_TOKENS = 400
 MIN_PASS_PRECISION = 0.90
+# A cutoff that keeps fewer checked minutes than this proves nothing: 9 of 10 right can be luck.
+MIN_ACCEPTED = 30
 
 Store = Any  # fetch(sql, params) -> list[dict]; save(row); ensure_table(); table_exists()
 ClientFactory = Callable[[str | None], Any]
 
 
-def extract_minute_text(
-    segments: Any,
-    start_seconds: float | Decimal | None,
-    end_seconds: float | Decimal | None,
-) -> str:
-    """Replicate ``int_topic_busiest_minute``'s ``[start_seconds - 6, end_seconds]`` cue join when ``minute_text`` is null."""
-    if not segments or start_seconds is None or end_seconds is None:
-        return ""
-    if isinstance(segments, str):
-        try:
-            segments = json.loads(segments)
-        except ValueError:
-            return ""
-    if not isinstance(segments, list):
-        return ""
-    lo = float(start_seconds) - 6.0
-    hi = float(end_seconds)
-    words: list[str] = []
-    for seg in segments:
-        if not isinstance(seg, Mapping) or seg.get("start") is None:
-            continue
-        try:
-            at = float(seg["start"])
-        except (TypeError, ValueError):
-            continue
-        if lo <= at <= hi:
-            text = " ".join(str(seg.get("text") or "").split())
-            if text:
-                words.append(text)
-    return " ".join(words)
+def _dbt_rule(name: str) -> str:
+    """The body of a no-argument dbt macro, so this screen reads the clip's own patterns and never a copy of them."""
+    macros = repo_root(__file__) / "dbt_project" / "macros"
+    for path in sorted(macros.glob("*.sql")):
+        body = re.search(rf"\{{% macro {name}\(\) -%\}}\n(.*)\n\{{%- endmacro", path.read_text(encoding="utf-8"))
+        if body:
+            return body.group(1).replace("%", "%%")  # psycopg2 reads a single % as a parameter
+    raise LookupError(f"dbt macro {name} not found in {macros}")
 
 
 def build_state(
@@ -168,8 +150,16 @@ def select_sql(
     - Best-first order by default: most mentions, then newest meeting date, then stable tie-breakers.
     - When ``sample`` is set, draws ``sample`` deterministic pseudo-random candidates (via ``md5`` + seed) for blind checking.
     - Never selects a ``(video_id, topic_id, start_seconds, question_version)`` already stored in ``bronze.bronze_reel_minute_jev``.
+    - Leaves out what ``int_reel_topic_clip`` always drops for safety or kind, by the same tables and patterns, so a
+      school's recording or a speaker's home address is never sent to Jev. Those rules are on the words said, so the
+      words of an older 2-to-3-mention row (``minute_text`` still null) are cut from its captions here, one row at a
+      time in order, until ``limit`` rows pass. Whole transcripts never leave the database.
     """
     held = ", ".join(str(i) for i in HELD_TOPIC_IDS)
+    names = "concat_ws(' ', j.name, b.jurisdiction_name, b.body_name, mo.body_name, l.event_title, mo.title)"
+    title = "coalesce(l.event_title, mo.title, '')"
+    # NOT IN, which Postgres hashes: with NOT EXISTS it guessed one minute was left and read a whole list for each of 150,000.
+    not_in = "m.video_id NOT IN (SELECT v.video_id FROM {} v WHERE v.video_id IS NOT NULL)"
     where = [
         "m.n_mentions >= 2",
         "NOT (m.n_mentions >= 5 OR (m.n_mentions >= 4 AND coalesce(cardinality(m.matched_phrases), 0) >= 3))",
@@ -180,6 +170,32 @@ def select_sql(
         "l.event_date >= %s::date",
         "b.body_type IS DISTINCT FROM 'school_board'",
         "coalesce(j.jurisdiction_type, '') !~* 'school'",
+        f"{names} !~* {_dbt_rule('decision_clip_school_name_pattern')}",
+        not_in.format("intermediate.int_school_board_recording"),
+        not_in.format("public.student_event_video"),
+        not_in.format("intermediate.int_not_a_meeting_recording"),
+        # an Open Publica recap or event, not a meeting
+        rf"""(m.video_id NOT LIKE 'openpublica:%%' OR (
+            {title} !~* '(\mrecap\M|\mhighlights?\M.*\medition|mayor''?s minutes|mayor''?s take)'
+            AND NOT ({title} ~* '{_dbt_rule("event_title_regex")}'
+                     AND {title} !~* '{_dbt_rule("event_title_meeting_word_regex")}')))""",
+    ]
+    titles_and_words = "concat_ws(' ', c.event_title, c.openpublica_title, said.minute_text)"
+    words_ok = [
+        f"{titles_and_words} !~* {_dbt_rule('decision_clip_youth_pattern')}",
+        f"{titles_and_words} !~* {_dbt_rule('reel_unsafe_speech_pattern')}",
+        # this one needs the capitals of a name, so it is the only one that minds them
+        f"said.minute_text !~ {_dbt_rule('reel_name_and_address_pattern')}",
+        *(
+            f"said.minute_text !~* {_dbt_rule(name)}"
+            for name in (
+                "reel_young_age_pattern",
+                "first_person_status_regex",
+                "reel_home_words_pattern",
+                "reel_spoken_address_pattern",
+                "reel_own_story_pattern",
+            )
+        ),
     ]
     params: list[Any] = [since]
     if table_exists:
@@ -192,51 +208,81 @@ def select_sql(
         params.append(QUESTION_VERSION)
 
     if sample is not None:
-        order = "md5(m.video_id || '|' || m.topic_id::text || '|' || %s::text)"
-        params.append(str(seed))
+        draw = "md5(m.video_id || '|' || m.topic_id::text || '|' || %s::text)"
+        params.insert(0, str(seed))  # the draw comes first in the statement
+        order = "draw"
         row_limit = sample
     else:
-        order = "m.n_mentions DESC, l.event_date DESC NULLS LAST, m.video_id, m.topic_id"
+        draw = "NULL::text"
+        order = "n_mentions DESC, event_date DESC NULLS LAST, video_id, topic_id"
         row_limit = limit
 
+    # c is put in order before any caption is read, so the LIMIT stops the reading. OFFSET 0 keeps Postgres from working
+    # the captions and the words out again for every pattern.
     sql = f"""
         SELECT
-            m.video_id,
-            m.topic_id,
-            m.start_seconds,
-            m.end_seconds,
-            m.n_mentions,
-            m.matched_phrases,
-            m.minute_text,
-            t.name AS topic_name,
-            l.event_date,
-            CASE WHEN m.minute_text IS NULL THEN coalesce(d.segments, ot.segments) END AS segments
-        FROM public.int_topic_busiest_minute m
-        INNER JOIN public.topic_transcript_link l
-            ON l.video_id = m.video_id AND l.topic_id = m.topic_id
-        INNER JOIN public.civicsearch_topic t
-            ON t.topic_id = m.topic_id
-        LEFT JOIN public.meeting_video_jurisdiction g
-            ON g.video_id = m.video_id
-        LEFT JOIN public.meeting_openpublica mo
-            ON m.video_id LIKE 'openpublica:%%'
-           AND mo.meeting_id = split_part(m.video_id, ':', 2)
-        INNER JOIN public.jurisdictions j
-            ON j.jurisdiction_id = CASE WHEN m.video_id LIKE 'openpublica:%%' THEN mo.jurisdiction_id ELSE g.jurisdiction_id END
-        INNER JOIN public.meeting_body_type b
-            ON b.video_id = m.video_id
-        LEFT JOIN public.event_documents d
-            ON m.minute_text IS NULL AND d.event_document_id = m.event_document_id
-        LEFT JOIN LATERAL (
-            SELECT s.segments
-            FROM public.stg_openpublica__transcript s
-            WHERE m.minute_text IS NULL
-              AND d.segments IS NULL
-              AND m.video_id LIKE 'openpublica:%%'
-              AND s.meeting_id = split_part(m.video_id, ':', 2)
-            LIMIT 1
-        ) ot ON true
-        WHERE {" AND ".join(where)}
+            c.video_id,
+            c.topic_id,
+            c.start_seconds,
+            c.end_seconds,
+            c.n_mentions,
+            c.matched_phrases,
+            said.minute_text,
+            c.topic_name,
+            c.event_date
+        FROM (
+            SELECT
+                m.video_id,
+                m.topic_id,
+                m.event_document_id,
+                m.start_seconds,
+                m.end_seconds,
+                m.n_mentions,
+                m.matched_phrases,
+                m.minute_text,
+                t.name AS topic_name,
+                l.event_date,
+                l.event_title,
+                mo.title AS openpublica_title,
+                {draw} AS draw
+            FROM intermediate.int_topic_busiest_minute m
+            INNER JOIN public.topic_transcript_link l
+                ON l.video_id = m.video_id AND l.topic_id = m.topic_id
+            INNER JOIN public.civicsearch_topic t
+                ON t.topic_id = m.topic_id
+            LEFT JOIN public.meeting_video_jurisdiction g
+                ON g.video_id = m.video_id
+            LEFT JOIN public.meeting_openpublica mo
+                ON m.video_id LIKE 'openpublica:%%'
+               AND mo.meeting_id = split_part(m.video_id, ':', 2)
+            INNER JOIN public.jurisdictions j
+                ON j.jurisdiction_id = CASE WHEN m.video_id LIKE 'openpublica:%%' THEN mo.jurisdiction_id ELSE g.jurisdiction_id END
+            INNER JOIN public.meeting_body_type b
+                ON b.video_id = m.video_id
+            WHERE {" AND ".join(where)}
+            ORDER BY {order}
+        ) c
+        CROSS JOIN LATERAL (
+            -- single spaces, as Jev gets it: a caption ending in a space would hide "45  Oak Trail" from the address rules
+            SELECT regexp_replace(coalesce(nullif(btrim(c.minute_text), ''), (
+                -- the cue join of int_topic_busiest_minute: [start_seconds - 6, end_seconds]
+                SELECT string_agg(e.value ->> 'text', ' ' ORDER BY e.n)
+                FROM (
+                    SELECT coalesce(
+                        (SELECT d.segments FROM public.event_documents d WHERE d.event_document_id = c.event_document_id),
+                        (SELECT s.segments FROM staging.stg_openpublica__transcript s
+                         WHERE c.video_id LIKE 'openpublica:%%' AND s.meeting_id = split_part(c.video_id, ':', 2))
+                    ) AS segments
+                    OFFSET 0
+                ) caption
+                CROSS JOIN LATERAL jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(caption.segments) = 'array' THEN caption.segments ELSE '[]'::jsonb END
+                ) WITH ORDINALITY AS e(value, n)
+                WHERE (e.value ->> 'start')::numeric BETWEEN c.start_seconds - 6 AND c.end_seconds
+            )), '\\s+', ' ', 'g') AS minute_text
+            OFFSET 0
+        ) said
+        WHERE {" AND ".join(words_ok)}
         ORDER BY {order}
         LIMIT %s
     """
@@ -301,10 +347,7 @@ def _database_url(explicit: str) -> str:
 
 
 def resolve_minute_text(row: Mapping[str, Any]) -> str:
-    text = row.get("minute_text")
-    if text and str(text).strip():
-        return " ".join(str(text).split())
-    return extract_minute_text(row.get("segments"), row.get("start_seconds"), row.get("end_seconds"))
+    return " ".join(str(row.get("minute_text") or "").split())
 
 
 def ask(client: Any, row: Mapping[str, Any], state: str) -> dict[str, Any]:
@@ -348,11 +391,12 @@ def evaluate_cutoff(
     scores: Mapping[str, float],
     *,
     min_precision: float = MIN_PASS_PRECISION,
-    min_accepted: int = 1,
+    min_accepted: int = MIN_ACCEPTED,
 ) -> dict[str, Any] | None:
     """Pick the lowest probability cutoff in ``[0.50, 0.99]`` where both blind judges reach ``>= min_precision``.
 
-    Returns ``None`` if no cutoff meets the precision bar from both judges (per #5743: nothing is added).
+    Returns ``None`` if no cutoff that keeps at least ``min_accepted`` checked minutes meets the precision bar from both
+    judges (per #5743: nothing is added).
     Keys are caller-chosen item IDs shared across ``judge_a``, ``judge_b``, and ``scores``.
     """
     shared = [k for k in scores if k in judge_a and k in judge_b]
@@ -509,32 +553,37 @@ def _run_concurrent(
     rate: Mapping[str, float],
     summary: dict[str, Any],
 ) -> None:
-    # Reserve projected spend up front so concurrent workers never breach --max-usd.
-    budgeted: list[tuple[dict[str, Any], str]] = []
-    reserved = 0.0
-    for i, (row, _, state) in enumerate(prepared):
-        projected = cost_usd(estimate_tokens(state), rate)
-        if reserved + projected > args.max_usd:
-            summary["left"] = len(prepared) - i
-            summary["stopped_by_cap"] = True
-            logger.warning("Stopping before the ${:.2f} cap: {:,} minutes left", args.max_usd, summary["left"])
-            break
-        reserved += projected
-        budgeted.append((row, state))
-
     stop_event = threading.Event()
     lock = threading.Lock()
     spent = 0.0
+    in_flight = 0.0  # estimated spend of the calls out right now
 
     def _one(row: dict[str, Any], state: str) -> None:
-        nonlocal spent
-        if stop_event.is_set():
-            with lock:
+        nonlocal spent, in_flight
+        projected = cost_usd(estimate_tokens(state), rate)
+        with lock:
+            if stop_event.is_set():
                 summary["left"] += 1
-            return
+                return
+            if spent + in_flight + projected > args.max_usd:
+                stop_event.set()
+                summary["left"] += 1
+                summary["stopped_by_cap"] = True
+                logger.warning("Stopping before the ${:.2f} cap", args.max_usd)
+                return
+            in_flight += projected
+        cost = 0.0
         try:
             with client_factory(args.model or None) as client:
                 out = ask(client, row, state)
+            tokens = out.pop("input_tokens")
+            tokens = tokens if tokens is not None else estimate_tokens(state)
+            cost = cost_usd(tokens, rate)
+            with lock:
+                summary["input_tokens"] += tokens
+            store.save(out)
+            with lock:
+                summary["screened"] += 1
         except JevError as exc:
             with lock:
                 summary["failed"] += 1
@@ -542,17 +591,16 @@ def _run_concurrent(
                 if exc.status_code in STOP_STATUSES:
                     stop_event.set()
                     logger.error("Stopping cleanly: {}", exc)
-            return
-        tokens = out.pop("input_tokens")
-        tokens = tokens if tokens is not None else estimate_tokens(state)
-        store.save(out)
-        with lock:
-            summary["input_tokens"] += tokens
-            spent += cost_usd(tokens, rate)
-            summary["screened"] += 1
+        except Exception:
+            stop_event.set()  # an answer that can't be saved is money lost: pay for no more of them
+            raise
+        finally:
+            with lock:
+                in_flight -= projected
+                spent += cost
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(_one, row, state) for row, state in budgeted]
+        futures = [pool.submit(_one, row, state) for row, _, state in prepared]
         for fut in as_completed(futures):
             fut.result()
     summary["spent_usd"] = spent

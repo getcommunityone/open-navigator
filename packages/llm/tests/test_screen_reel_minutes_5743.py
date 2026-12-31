@@ -43,7 +43,6 @@ def _row(
     matched_phrases: list[str] | None = None,
     minute_text: str | None = "council discussed the proposed data center zoning variance",
     topic_name: str = "Data centers",
-    segments: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "video_id": video_id,
@@ -54,7 +53,6 @@ def _row(
         "matched_phrases": matched_phrases if matched_phrases is not None else ["data center"],
         "minute_text": minute_text,
         "topic_name": topic_name,
-        "segments": segments,
     }
 
 
@@ -119,20 +117,7 @@ def test_question_version_is_stable_and_asks_nothing_about_public_speaking() -> 
         assert forbidden not in instructions
 
 
-def test_extract_minute_text_matches_busiest_minute_window() -> None:
-    segs = [
-        {"start": 90, "text": "too early"},
-        {"start": 94, "text": "just in"},
-        {"start": 120, "text": "data   center   hearing"},
-        {"start": 160, "text": "at the end"},
-        {"start": 161, "text": "too late"},
-    ]
-    assert srm.extract_minute_text(segs, Decimal(100), Decimal(160)) == "just in data center hearing at the end"
-    assert srm.extract_minute_text(json.dumps(segs), 100, 160) == "just in data center hearing at the end"
-    assert srm.extract_minute_text(None, 100, 160) == ""
-
-
-def test_build_state_and_resolve_minute_text_fallback() -> None:
+def test_build_state_and_resolve_minute_text() -> None:
     state = srm.build_state("Data centers", ["data center", "server farm"], "  staff presented the data center plan ")
     assert "Topic: Data centers" in state
     assert "Matched phrases: data center, server farm" in state
@@ -140,26 +125,20 @@ def test_build_state_and_resolve_minute_text_fallback() -> None:
     assert srm.build_state("", ["data center"], "text") == ""
     assert srm.build_state("Data centers", ["data center"], "   ") == ""
 
-    fallback_row = _row(
-        minute_text=None,
-        segments=[{"start": 100, "text": "reconstructed caption text"}],
-    )
-    assert srm.resolve_minute_text(fallback_row) == "reconstructed caption text"
+    assert srm.resolve_minute_text(_row(minute_text="  the data \n center  ")) == "the data center"
+    assert srm.resolve_minute_text(_row(minute_text=None)) == ""
 
 
-def test_select_sql_best_first_and_never_reasks_same_minute_and_wording() -> None:
+def test_select_sql_parameters_follow_their_places() -> None:
+    """What the statement selects is run on a real Postgres in tests/db/test_screen_reel_minutes_sql_5743.py."""
     sql, params = srm.select_sql(since="2025-01-01", limit=250, table_exists=True)
-    assert "m.n_mentions >= 2" in sql
-    assert "NOT (m.n_mentions >= 5 OR (m.n_mentions >= 4 AND coalesce(cardinality(m.matched_phrases), 0) >= 3))" in sql
-    assert "NOT EXISTS (SELECT 1 FROM bronze.bronze_reel_minute_jev s" in sql
-    assert "s.question_version = %s" in sql
-    assert "ORDER BY m.n_mentions DESC, l.event_date DESC NULLS LAST, m.video_id, m.topic_id" in sql
     assert params == ["2025-01-01", srm.QUESTION_VERSION, 250]
+    assert sql.replace("%%", "").count("%s") == 3
 
     sample_sql, sample_params = srm.select_sql(since="2025-01-01", limit=5000, sample=200, seed=7, table_exists=False)
-    assert "NOT EXISTS (SELECT 1 FROM bronze.bronze_reel_minute_jev" not in sample_sql
-    assert "ORDER BY md5(m.video_id || '|' || m.topic_id::text || '|' || %s::text)" in sample_sql
-    assert sample_params == ["2025-01-01", "7", 200]
+    assert sample_params == ["7", "2025-01-01", 200]
+    assert sample_sql.replace("%%", "").count("%s") == 3
+    assert srm.TABLE not in sample_sql
 
 
 def test_dry_run_sends_nothing_and_writes_no_bronze_rows(tmp_path: Path) -> None:
@@ -185,9 +164,9 @@ def test_run_screen_saves_contract_columns_and_respects_budget_cap() -> None:
     rows = [_row("vid00000001"), _row("vid00000002"), _row("vid00000003")]
     store = FakeStore(rows)
     client = FakeClient(p=0.91, tokens=100)
-    # Each row projects ~140 tokens (~$0.14 at RATE). Cap of $0.25 allows at most 1 call (spent $0.10 + projected $0.14 = $0.24 <= $0.25 -> 2 calls; let's use $0.20 so strictly 1 call).
+    # A row is estimated at about 430 tokens ($0.43 at RATE) and costs $0.10: after one, $0.10 + $0.43 passes $0.50.
     out = srm.run_screen(
-        _args(max_usd=0.20),
+        _args(max_usd=0.50),
         store=store,
         client_factory=lambda _m: client,
         rate=RATE,
@@ -232,17 +211,72 @@ def test_run_screen_stops_cleanly_on_402_and_supports_concurrent_workers() -> No
     assert out2["screened"] == 3 and len(store2.saved) == 3
 
 
+def test_the_question_is_counted_at_what_it_was_measured_to_cost() -> None:
+    """A short Noul question measured about 370 tokens (screen_news_headlines); a lower guess makes the cap too loose."""
+    assert srm.estimate_tokens("") >= 370
+
+
+def test_concurrent_cap_counts_real_spend_and_calls_in_flight() -> None:
+    rows = [_row(f"vid{i:08d}") for i in range(40)]
+    # Each call costs $1.00, over twice its estimate. Estimates alone would let 6 calls ($6) through a $3 cap.
+    dear = srm.run_screen(
+        _args(max_usd=3.0, workers=2),
+        store=FakeStore(rows),
+        client_factory=lambda _m: FakeClient(tokens=1000),
+        rate=RATE,
+    )
+    over = 2 * (1.0 - srm.cost_usd(srm.QUESTION_TOKENS, RATE))  # two calls in flight, each dearer than estimated
+    assert dear["stopped_by_cap"] is True and dear["spent_usd"] <= 3.0 + over
+    assert dear["screened"] + dear["left"] == 40
+
+    # Calls cheaper than their estimate leave room for more: 40 estimates are $17, the real spend is $0.40.
+    cheap = srm.run_screen(
+        _args(max_usd=2.0, workers=2),
+        store=FakeStore(rows),
+        client_factory=lambda _m: FakeClient(tokens=10),
+        rate=RATE,
+    )
+    assert cheap["screened"] == 40 and cheap["stopped_by_cap"] is False
+
+
+def test_an_answer_that_cannot_be_saved_stops_the_paid_calls_still_waiting() -> None:
+    class BrokenStore(FakeStore):
+        def save(self, row: dict[str, Any]) -> None:
+            raise RuntimeError("no room on disk")
+
+    client = FakeClient()
+    with pytest.raises(RuntimeError, match="no room on disk"):
+        srm.run_screen(
+            _args(workers=2),
+            store=BrokenStore([_row(f"vid{i:08d}") for i in range(50)]),
+            client_factory=lambda _m: client,
+            rate=RATE,
+        )
+    assert len(client.seen) <= 2  # one for each worker, not all 50
+
+
+def test_evaluate_cutoff_needs_30_accepted_minutes_by_default() -> None:
+    def judged(n: int) -> tuple[dict[str, bool], dict[str, float]]:
+        return {f"k{i}": True for i in range(n)}, {f"k{i}": 0.9 for i in range(n)}
+
+    right, scores = judged(29)
+    assert srm.evaluate_cutoff(right, right, scores) is None
+    right, scores = judged(30)
+    res = srm.evaluate_cutoff(right, right, scores)
+    assert res is not None and res["accepted"] == 30
+
+
 def test_evaluate_cutoff_requires_both_blind_judges_at_90_percent() -> None:
     # 12 items: k0..k8 (true, 0.90), k9 (false, 0.85), k10..k11 (false, 0.84).
     # At 0.84 -> 9/12 = 75% (fail); at 0.85 -> 9/10 = 90% (pass).
     scores = {f"k{i}": (0.90 if i < 9 else 0.85 if i == 9 else 0.84) for i in range(12)}
     judge_a = {f"k{i}": (i < 9) for i in range(12)}
     judge_b = {f"k{i}": (i < 9) for i in range(12)}
-    res = srm.evaluate_cutoff(judge_a, judge_b, scores, min_precision=0.90)
+    res = srm.evaluate_cutoff(judge_a, judge_b, scores, min_precision=0.90, min_accepted=1)
     assert res is not None
     assert res["cutoff"] == pytest.approx(0.85)
     assert res["precision_a"] >= 0.90 and res["precision_b"] >= 0.90
 
     # When Judge B only reaches 80% even at the top cutoff, returns None (nothing added).
     weak_b = {f"k{i}": (i < 7) for i in range(12)}
-    assert srm.evaluate_cutoff(judge_a, weak_b, scores, min_precision=0.90) is None
+    assert srm.evaluate_cutoff(judge_a, weak_b, scores, min_precision=0.90, min_accepted=1) is None
