@@ -24,6 +24,7 @@ json.loads() it here.
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, List, Literal, Optional
 
@@ -150,23 +151,29 @@ async def _openpublica_transcript_fallback(
     span: Any,
 ) -> MeetingTranscript:
     """Fall back to Open Publica's transcript route when event_documents lacks timed segments (#5801)."""
-    op_id = video_id.split(":", 1)[1].strip()
-    if not op_id:
+    op_id = video_id.split(":", 1)[1]
+    if not openpublica_meetings._MEETING_ID_RE.fullmatch(op_id):
         return MeetingTranscript(video_id=video_id, has_transcript=False)
     span.set_attribute("meeting.openpublica_fallback", True)
     try:
         op = await openpublica_meetings.get_openpublica_transcript(op_id)
-    except HTTPException:
+    except HTTPException as exc:
+        span.set_attribute("meeting.openpublica_fallback_status", exc.status_code)
+        if exc.status_code == 503:
+            logger.warning("Open Publica transcript rate-limited for {}", op_id)
         return MeetingTranscript(video_id=video_id, has_transcript=False)
-    raw_cues = [
-        TranscriptCue(start=float(s.start), text=s.text.strip())
-        for s in op.segments
-        if s.start is not None and isinstance(s.text, str) and s.text.strip()
-    ]
+    raw_cues: list[TranscriptCue] = []
+    for s in op.segments:
+        if s.start is None or not isinstance(s.text, str) or not s.text.strip():
+            continue
+        start_f = float(s.start)
+        if not math.isfinite(start_f):
+            continue
+        raw_cues.append(TranscriptCue(start=start_f, text=s.text.strip()))
     if not raw_cues:
         return MeetingTranscript(video_id=video_id, has_transcript=False)
-    state_code = (row["state_code"] if row is not None else None) or op.state_code
-    jurisdiction_name = (row["jurisdiction_name"] if row is not None else None) or op.jurisdiction_name
+    state_code = (row.get("state_code") if row is not None else None) or op.state_code
+    jurisdiction_name = (row.get("jurisdiction_name") if row is not None else None) or op.jurisdiction_name
     jurisdiction_type = row.get("jurisdiction_type") if row is not None else None
     event_title = (row.get("event_title") if row is not None else None) or op.body_name
     await ensure_officials()
@@ -184,7 +191,7 @@ async def _openpublica_transcript_fallback(
     return MeetingTranscript(
         video_id=video_id,
         has_transcript=len(segments) > 0,
-        language=row["language"] if row is not None else None,
+        language=row.get("language") if row is not None else None,
         segment_count=len(segments),
         segments=segments,
     )

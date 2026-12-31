@@ -4,7 +4,7 @@
 // under the headline it belongs to; Save and Follow are in Details (#5787). Map, Officials, Topics and Timeline open the Topic
 // map of the clip's meeting (#5525). On a computer the whole meeting is beside the card, so Timeline isn't on it; on a phone
 // Pause is beside Prev and Next while a clip plays (#5590).
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import { formatDateOnly } from '../../lib/dates'
@@ -72,7 +72,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
   const [fileState, setFileState] = useState<FilePlayerState>('running')
   const player = useClipPlayer(playing && !isFile, onPlay)
   const running = playing && (isFile ? fileState === 'running' : player.running)
-  if (!playing && fileClock.current !== null) fileClock.current = null
+  useEffect(() => {
+    if (!playing) fileClock.current = null
+  }, [playing])
   const togglePlay = () => {
     if (!playing) return onPlay()
     if (isFile) filePlayerRef.current?.toggle()

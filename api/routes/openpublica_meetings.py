@@ -48,7 +48,7 @@ ATTRIBUTION = (
     "the official record is authoritative."
 )
 _ALLOWED_HOST_RE = re.compile(r"^(openpublica\.s3[.a-z0-9-]*\.amazonaws\.com|([a-z0-9-]+\.)*openpublica\.com)$")
-_MEETING_ID_RE = re.compile(r"^[a-z0-9]{24}$")
+_MEETING_ID_RE = re.compile(r"^[a-z0-9]{24}\Z")
 _MIN_INTERVAL_S = 1.0
 _PREVIEW_CHARS = 280
 
@@ -252,7 +252,13 @@ def reduce_transcript(raw: Any) -> list[dict[str, Any]]:
 
 
 def _cache_path(meeting_id: str) -> Path:
-    return CACHE_DIR / f"{meeting_id}.json.gz"
+    if not _MEETING_ID_RE.fullmatch(meeting_id):
+        raise ValueError("Invalid Open Publica meeting id")
+    base = CACHE_DIR.resolve()
+    path = (base / f"{meeting_id}.json.gz").resolve()
+    if not path.is_relative_to(base):
+        raise ValueError("Invalid Open Publica cache path")
+    return path
 
 
 def _read_cache(meeting_id: str) -> Optional[list[dict[str, Any]]]:
@@ -299,7 +305,7 @@ async def _fetch_upstream(url: str) -> Any:
 
 
 async def _get_row(meeting_id: str, cols: str) -> Any:
-    if not _MEETING_ID_RE.match(meeting_id):
+    if not _MEETING_ID_RE.fullmatch(meeting_id):
         raise HTTPException(status_code=404, detail="Meeting not found")
     pool = await get_db_pool()
     async with pool.acquire() as conn:

@@ -134,10 +134,11 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       endedRef.current = true
       if (!video.paused) video.pause()
       if (hasEnd && video.currentTime > end) video.currentTime = end
+      syncClock(video)
       report('ended')
       onEnded?.()
     },
-    [end, hasEnd, onEnded, report],
+    [end, hasEnd, onEnded, report, syncClock],
   )
 
   const replay = useCallback(() => {
@@ -224,6 +225,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
   const handlePause = () => {
     const video = videoRef.current
     if (!video) return
+    syncClock(video)
     if (endedRef.current || video.ended || hasReachedClipEnd(video.currentTime, end, hasEnd)) return
     report('stopped')
   }
