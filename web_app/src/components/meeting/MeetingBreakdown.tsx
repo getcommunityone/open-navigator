@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useScrollEdges } from '../../hooks/useScrollEdges'
 import {
+  FIRST_TOPICS,
+  firstTopics,
   leftOutText,
   muchLeftOut,
   pctText,
@@ -117,45 +118,44 @@ function TopicNotice({ filter }: { filter: TopicFilterState }) {
   )
 }
 
-function TopicRow({ filter }: { filter: TopicFilterState }) {
-  const row = useRef<HTMLDivElement>(null)
-  useScrollEdges(row)
-  // A link can open the page on a topic further along the row: bring it into view, without moving the page.
-  const picked = filter.picked?.key
-  useEffect(() => {
-    const strip = row.current
-    const on = strip?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!strip || !on) return
-    const [a, b] = [strip.getBoundingClientRect(), on.getBoundingClientRect()]
-    if (b.left < a.left || b.right > a.right) strip.scrollLeft += b.left - a.left - (strip.clientWidth - b.width) / 2
-  }, [picked])
+function TopicTiles({ filter }: { filter: TopicFilterState }) {
+  const [all, setAll] = useState(false)
+  const { shares, picked } = filter
+  const shown = all ? shares : firstTopics(shares, picked)
   return (
-    <div ref={row} role="group" aria-label="Topics" data-testid="topic-row" className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
-      {filter.shares.map((s) => {
-        const on = filter.picked?.key === s.key
-        return (
-          <button
-            key={s.key}
-            type="button"
-            data-topic={s.key}
-            aria-pressed={on}
-            onClick={() => filter.press(s)}
-            className={`flex min-h-[44px] w-44 shrink-0 flex-col justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0f766e] ${
-              on ? 'border-[#0f766e] bg-teal-50 text-stone-900 ring-2 ring-inset ring-[#0f766e]' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
-            }`}
-          >
-            <span className="flex w-full items-start justify-between gap-2 leading-snug">
-              <span className="min-w-0 break-words">{s.label}</span>
-              <span className="shrink-0 font-semibold tabular-nums">{pctText(s.pct)}</span>
-            </span>
-            {/* Every button is as wide as the next, so the bars compare: the whole width is the whole meeting. */}
-            <span aria-hidden="true" className="block h-2 w-full rounded-sm bg-stone-200">
-              <span className="block h-2 rounded-sm" style={{ width: `${Math.min(100, s.pct)}%`, background: TOPIC_BAR }} />
-            </span>
-          </button>
-        )
-      })}
-    </div>
+    <>
+      <div role="group" aria-label="Topics" data-testid="topic-tiles" className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3 lg:grid-cols-4">
+        {shown.map((s) => {
+          const on = picked?.key === s.key
+          return (
+            <button
+              key={s.key}
+              type="button"
+              data-topic={s.key}
+              aria-pressed={on}
+              onClick={() => filter.press(s)}
+              className={`flex min-h-[44px] min-w-0 flex-col justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0f766e] ${
+                on ? 'border-[#0f766e] bg-teal-50 text-stone-900 ring-2 ring-inset ring-[#0f766e]' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
+              }`}
+            >
+              <span className="flex w-full items-start justify-between gap-2 leading-snug">
+                <span className="min-w-0 break-words">{s.label}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{pctText(s.pct)}</span>
+              </span>
+              {/* Every button is as wide as the next, so the bars compare: the whole width is the whole meeting. */}
+              <span aria-hidden="true" className="block h-2 w-full rounded-sm bg-stone-200">
+                <span className="block h-2 rounded-sm" style={{ width: `${Math.min(100, s.pct)}%`, background: TOPIC_BAR }} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {shares.length > FIRST_TOPICS && (
+        <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className="mb-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
+          {all ? 'Show fewer' : `Show all ${shares.length} topics`}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -245,7 +245,7 @@ export default function MeetingBreakdown({
           }
           rootProps={{ 'data-testid': 'topic-shares' }}
         >
-          <TopicRow filter={topics} />
+          <TopicTiles filter={topics} />
         </ChartFrame>
       )}
       <div role="status">{filter && <TopicNotice filter={filter} />}</div>

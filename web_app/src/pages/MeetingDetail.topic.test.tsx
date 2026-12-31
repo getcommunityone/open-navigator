@@ -114,8 +114,8 @@ describe('the share of the meeting, near the top of its page (#5835)', () => {
     expect(said).not.toMatch(/Speaker \d|S\d/)
   })
 
-  it('makes each topic a button in one row, with none pressed at first', () => {
-    const row = part(render(), 'data-testid="topic-row"', 'data-chart-legend')
+  it('makes each topic a button, with none pressed at first', () => {
+    const row = part(render(), 'data-testid="topic-tiles"', 'data-chart-legend')
     expect(row.match(/<button/g)).toHaveLength(3)
     expect(row.match(/min-h-\[44px\]/g)).toHaveLength(3)
     expect(row).toContain('45%')
