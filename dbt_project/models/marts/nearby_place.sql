@@ -167,30 +167,8 @@ nonprofit as (
 ),
 
 located as materialized (
-    select kind || ':' || source_id as nearby_place_id, *,
-        case when latitude is not null and longitude is not null then st_setsrid(st_makepoint(longitude, latitude), 4326) end as pt
+    select kind || ':' || source_id as nearby_place_id, *, latitude is not null and longitude is not null as has_point
     from pointed
-),
-
-in_group as materialized (
-    select distinct on (l.nearby_place_id) l.nearby_place_id, b.geoid, b.state_code
-    from located as l
-    join {{ source('bronze', 'bronze_census_block_group') }} as b on st_intersects(b.geom, l.pt)
-    order by l.nearby_place_id, b.vintage desc, b.geoid
-),
-
-in_place as materialized (
-    select distinct on (l.nearby_place_id) l.nearby_place_id, b.geoid
-    from located as l
-    join {{ ref('stg_census_boundary') }} as b on b.layer = 'place' and st_intersects(b.geom, l.pt)
-    order by l.nearby_place_id, b.geoid
-),
-
-in_town as materialized (
-    select distinct on (l.nearby_place_id) l.nearby_place_id, b.geoid
-    from located as l
-    join {{ ref('stg_census_boundary') }} as b on b.layer = 'cousub' and st_intersects(b.geom, l.pt)
-    order by l.nearby_place_id, b.geoid
 ),
 
 placed as (
@@ -199,7 +177,7 @@ placed as (
         case when l.is_exact then l.latitude end                                as latitude,
         case when l.is_exact then l.longitude end                               as longitude,
         l.is_exact, l.day,
-        case when l.is_exact then g.geoid end                                   as block_group_geoid,
+        case when l.is_exact then g.block_group_geoid end                                   as block_group_geoid,
         coalesce(l.zip, case when l.is_exact then z.zip end)                    as zip,
         coalesce(g.state_code, l.own_state_code)                                as state_code,
         coalesce(l.own_jurisdiction_id, pj.jurisdiction_id, cj.jurisdiction_id, zp.jurisdiction_id) as jurisdiction_id,
@@ -207,18 +185,16 @@ placed as (
         coalesce(l.own_county_jurisdiction_id, cj.jurisdiction_id, zc.jurisdiction_id) as county_jurisdiction_id,
         l.source_url, l.attribution
     from located as l
-    left join in_group as g on g.nearby_place_id = l.nearby_place_id
-    left join in_place as pl on pl.nearby_place_id = l.nearby_place_id
-    left join in_town as tw on tw.nearby_place_id = l.nearby_place_id
-    left join county_j as cj on cj.geoid = left(g.geoid, 5)
-    left join place_j as pj on pj.geoid = pl.geoid
-    left join town_j as tj on tj.geoid = tw.geoid
-    left join {{ ref('census_tract_zip') }} as z on z.tract_geoid = left(g.geoid, 11)
-    left join zip_place as zp on l.pt is null and zp.zip = l.zip
-    left join zip_county as zc on l.pt is null and zc.zip = l.zip
+    left join {{ ref('int_map_point_area') }} as g on g.record_id = l.nearby_place_id
+    left join county_j as cj on cj.geoid = left(g.block_group_geoid, 5)
+    left join place_j as pj on pj.geoid = g.place_geoid
+    left join town_j as tj on tj.geoid = g.town_geoid
+    left join {{ ref('census_tract_zip') }} as z on z.tract_geoid = left(g.block_group_geoid, 11)
+    left join zip_place as zp on not l.has_point and zp.zip = l.zip
+    left join zip_county as zc on not l.has_point and zc.zip = l.zip
     -- A point outside every U.S. block group (offshore, or across a border) is left out.
-    where g.geoid is not null
-       or (l.pt is null and (l.zip is not null or l.own_jurisdiction_id is not null))
+    where g.block_group_geoid is not null
+       or (not l.has_point and (l.zip is not null or l.own_jurisdiction_id is not null))
 
     union all
     select
