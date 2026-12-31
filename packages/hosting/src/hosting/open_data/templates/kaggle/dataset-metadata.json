@@ -1,0 +1,8 @@
+{
+  "id": "INSERT_OWNER_SLUG_HERE/us-local-government-actions",
+  "title": "US Local Government Actions and Portals",
+  "subtitle": "Places, officials and local decisions, with official links. No transcripts.",
+  "description": "**Which US local governments have acted on license plate readers, data centers and public health, with a link to each government's own record.**\n\n**No transcripts.** There are no meeting transcripts, captions, quotes or long text here. Each row is a short set of facts and a link.\n\n### Files\n- `us_local_jurisdictions_portals.csv`: governments, with FIPS, GEOID and OCD IDs, websites and meeting portals\n- `us_local_governing_bodies.csv`: councils, commissions and boards\n- `us_local_officials_roster.csv`: officials in their public role\n- `local_action_index_flock_alpr.csv`, `local_action_index_data_centers.csv`, `local_action_index_health.csv`: local actions by topic\n\nJoin on `jurisdiction_id`. Read `fips` and `geoid` as text: many start with a zero.\n\n### Before you count\nA missing place means we have no action on file, not that nothing happened. Don't rank places by row count: more rows usually means we read more records there.\n\nFor information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.\n\nLicense: CC BY 4.0. Credit: CommunityOne.",
+  "licenses": [{"name": "CC-BY-4.0"}],
+  "keywords": ["government", "public health", "geospatial analysis"]
+}

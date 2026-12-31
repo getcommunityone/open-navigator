@@ -13,6 +13,7 @@ dependencies = [
     "pandas>=2.1",
     "numpy>=2",  # pyarrow 26 refuses to import beside NumPy 1 but does not declare it (#1632)
     "pyarrow>=26.0.1",
+    "pydantic>=2.10,<3",  # hosting.open_data table models (#5964)
     "loguru>=0.7",
     "python-dotenv>=1.0",
     # hosting.neon — load/sync gold + bronze into Neon cloud Postgres
@@ -39,3 +40,6 @@ on-azure-transcripts = "hosting.azure.transcript_blobs:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"hosting.open_data" = ["templates/**/*", "templates/**/.*", "templates/**/.*/**/*"]

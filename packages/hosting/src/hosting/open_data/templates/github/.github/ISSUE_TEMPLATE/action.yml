@@ -1,0 +1,27 @@
+name: Add or correct an action
+description: A local decision on license plate readers, data centers or public health
+title: "Action: "
+labels: [action]
+body:
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options: [License plate readers and cameras, Data centers, Public health]
+    validations: {required: true}
+  - type: input
+    id: place
+    attributes: {label: Place and state}
+    validations: {required: true}
+  - type: input
+    id: date
+    attributes: {label: Meeting date}
+    validations: {required: true}
+  - type: input
+    id: source
+    attributes: {label: Official link, description: "The agenda, minutes, ordinance or contract on the government's own site"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What the record says happened, description: "In your own words, in a sentence. Please don't paste a transcript or quote a speaker."}
+    validations: {required: true}

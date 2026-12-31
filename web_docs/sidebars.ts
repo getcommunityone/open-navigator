@@ -150,6 +150,7 @@ function developersTechnicalItems() {
         'development/database-setup',
         'development/port-guide',
         'development/data-contracts',
+        'development/open-data-release',
         'development/development-docs-hygiene-design',
         'development/data-requests',
         'development/news-paste-refresh',
