@@ -402,12 +402,16 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 
 ## Known limits (local warehouse, 30 December 2026)
 
-- **6,504 clips from 4,268 meetings in 817 places, in every state and DC:** 2,242 decision clips and 4,262 topic clips. 4,406 of
-  them have a topic, and 67 topics have a clip. Before the topic clips it was 2,242 clips in 15 places, 143 with a topic.
-- **Topic clips only come from YouTube recordings with timed captions.** Archive.org is
-  [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
+- **24,482 clips from 18,379 recordings in 1,444 places, in all 50 states and DC (after #5702, 30 December 2026):**
+  - `('decision', 'youtube')`: **2,242** clips (`701` videos, `15` places, `7` states) — unchanged.
+  - `('topic', 'youtube')`: **8,837** clips (`7,289` videos, `921` places, `51` states/DC; `2025: 3,837`, `2026: 5,000`).
+  - `('topic', 'file')`: **13,403** Open Publica MP4 clips (`10,408` videos, `651` places, `51` states/DC; `2024: 2`, `2025: 3,810`, `2026: 9,591`; 2 rows had `topic_transcript_link.event_date >= '2025-01-01'` while `meeting_openpublica.meeting_date` corrected back into late 2024).
+  - Progression: **2,242** decisions → **6,504** (initial #5698, 2026 YouTube) / **7,468** (#5698 rebuild) → **24,482** (#5702, 2025+ YouTube and Open Publica).
+- **Open Publica `file` clips (`#5702`):** timed segments live in `stg_openpublica__transcript` (fetched via `LEFT JOIN LATERAL (... LIMIT 1)` against `bronze_openpublica_transcript_pkey`). Direct archive.org MP4s play in HTML5 `<video>` (`FileReelPlayer.tsx`) with `#t=start,end` Media Fragments, seek/clamp to the clip window, skip `i.ytimg.com` thumbnails, and link headlines to `/meetings/openpublica/:id`. When both sources hold the same meeting, YouTube wins across `in_our_archive`, `meeting_source_map`, `openpublica_youtube_mirror`, `mo.video_id`, and a `player = 'youtube'` priority tie-breaker in `int_reel_topic_clip.sql`. Date-skewed duplicates beyond those checks (~0.3%, 43 pairs with `minute_text` trigram similarity > 0.45) are tracked in #5802. Visible black-pill captions across Open Publica Reels, YouTube Reels, and meeting pages are tracked in #5801.
+- **Query performance (`#5702`):** `gold.reel` carries partial indexes matching `reel_unsafe_listing_pattern()` (kept in lockstep with `api/content_safety.py::UNSAFE_PG_PATTERN` by `tests/test_reel_topic_rules_5698.py`), `THEME_JOIN` and `_COLUMNS` guard `c.event_decision_id IS NOT NULL`, and search (`q=`) unrolls one bound `ILIKE` condition per word with a `DISTINCT ON (event_decision_id)` CTE join (skipping redaction on static topic-clip labels before the served page). Measured locally on 24,482 reels: `overview` `0.37–0.90s` (`total=24,482`), unfiltered `0.10–0.20s` (`total=24,482`, opens on a decision), `topic` `0.04–0.14s` (`total=2,376`), `place` `0.03–0.11s`, `state` `0.04–0.15s`, `q=housing` `0.95–1.35s` warm / `1.66s` cold (`total=3,305`, down from `7.8–13.3s`).
+- **Blind 120-clip quality gate (`#5702`, 30 December 2026; 60 new 2025 YouTube + 60 Open Publica):** both independent blind judges scored **119/120 (99.2%)** — **60/60 (100.0%)** on 2025 YouTube and **59/60 (98.3%)** on Open Publica (both failed `S049`, `openpublica:6a6e764eef89feec72de78a8`, Bike lanes — discusses bike rental shops/aquarium crowding). Judge A (`pro`) flagged `S063` (`openpublica:6a5e5bafed023225c82783af`, Fencing issues, San Antonio Board of Adjustment staff reading agenda item `"9310 Magnolia Grove"`), which is kept as meeting business per `reel_topic_rules.sql`.
 - **The outcome of a topic clip isn't known.** We have read no decision for it, so its card says only the topic, place and date.
-- **A few topic clips are not about their topic:** about 2 to 4 in 100, by the two judges' count.
+- **Archive.org's own `ia:` captions** (outside Open Publica) are [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
 
 The rest is about `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
 

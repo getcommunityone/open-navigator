@@ -282,8 +282,8 @@ def test_a_search_leaves_out_topic_clips_without_the_words_in_the_database(monke
     conn = _Conn([_topic_row("topic-1")], total=1)
     _get(monkeypatch, conn, q="Data, centers", kinds="decision,topic")
     ((sql, params),) = conn.calls
-    assert "c.kind <> 'topic' OR NOT EXISTS" in sql and "unnest($2::text[])" in sql and "centers" not in sql
-    assert params == (BOTH, ["data", "centers"], None, 0)
+    assert "c.kind <> 'topic' OR concat_ws(" in sql and "ILIKE $2::text" in sql and "ILIKE $3::text" in sql and "centers" not in sql
+    assert params == (BOTH, "%data%", "%centers%", None, 0)
     conn = _Conn([_row()], total=1)
     _get(monkeypatch, conn, q="data")
-    assert "unnest" not in conn.calls[0][0]
+    assert "ILIKE $2::text" not in conn.calls[0][0]

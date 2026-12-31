@@ -21,7 +21,7 @@ vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} 
 
 const clip = (id: string, headline: string) =>
   reelFromClip({
-    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 5,
+    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 5,
     end_seconds: 65, headline, jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL',
     state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02', topics: [], topic_mentions: null, matched_phrases: [],
   } as Parameters<typeof reelFromClip>[0])!

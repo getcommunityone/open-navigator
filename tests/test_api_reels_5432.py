@@ -109,7 +109,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
                 "theme": None, "summary": None, "matched_text": None, "reel_id": "d1", "kind": "decision", "topics": [],
-                "topic_mentions": None, "matched_phrases": [], "player": "youtube", "media_url": None,
+                "topic_mentions": None, "matched_phrases": [],
             }
         ],
         "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,

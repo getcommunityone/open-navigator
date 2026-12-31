@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from api.content_safety import UNSAFE_SPEECH_PG_PATTERN
+from api.content_safety import UNSAFE_PG_PATTERN, UNSAFE_SPEECH_PG_PATTERN
 
 MACROS = Path(__file__).resolve().parents[1] / "dbt_project" / "macros" / "reel_topic_rules.sql"
 MODELS = Path(__file__).resolve().parents[1] / "dbt_project" / "models" / "intermediate"
@@ -16,6 +16,11 @@ TOPIC_CLIP = MODELS / "int_reel_topic_clip.sql"
 def test_the_topic_clips_use_the_same_unsafe_words_as_the_api():
     body = re.search(r"macro reel_unsafe_speech_pattern\(\) -%\}\n'(.*)'\n", MACROS.read_text(encoding="utf-8"))
     assert body and body.group(1) == UNSAFE_SPEECH_PG_PATTERN
+
+
+def test_the_reel_partial_indexes_use_the_same_unsafe_listing_words_as_the_api():
+    body = re.search(r"macro reel_unsafe_listing_pattern\(\) -%\}\n'(.*)'\n", MACROS.read_text(encoding="utf-8"))
+    assert body and body.group(1) == UNSAFE_PG_PATTERN
 
 
 def test_topic_minute_since_defaults_to_2025_01_01():
@@ -31,4 +36,5 @@ def test_open_publica_clips_deduplicate_against_youtube_and_require_video_files(
         assert "in_our_archive" in sql
         assert r"\.(mp4|m4v|webm|mov)(\?|$)" in sql
     assert "meeting_source_map" in clip
-    assert "(o.player = 'file', o.video_id) < (a.player = 'file', a.video_id)" in clip
+    assert "openpublica_youtube_mirror" in clip
+    assert "o.player = 'youtube' and a.player <> 'youtube'" in clip

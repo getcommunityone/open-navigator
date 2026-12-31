@@ -65,7 +65,12 @@ with allowed as (
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
     where (
           m.video_id ~ '^[A-Za-z0-9_-]{11}$'
-          or (m.video_id like 'openpublica:%' and nullif(btrim(mo.video_url), '') ~* '^https?://')
+          or (
+              m.video_id like 'openpublica:%'
+              and nullif(btrim(mo.video_url), '') ~* '^https?://'
+              and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
+              and not coalesce(mo.in_our_archive, false)
+          )
       )
       and {{ reel_topic_said_enough('m.n_mentions', 'm.matched_phrases') }}
       and m.topic_id not in ({{ reel_held_topic_ids() }})

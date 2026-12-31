@@ -1,3 +1,4 @@
+{%- set safe_pred = "((coalesce(headline, '') || ' ' || coalesce(body_name, '') || ' ' || coalesce(jurisdiction_name, '') || ' ' || coalesce(outcome, '')) !~* " ~ reel_unsafe_listing_pattern() ~ ")" -%}
 {{
     config(
         materialized='table',
@@ -12,7 +13,15 @@
             "create index on {{ this }} (meeting_clip_number, meeting_date desc nulls last, reel_id)",
             "create index on {{ this }} (kind, meeting_clip_number, meeting_date desc nulls last, reel_id)",
             "create index on {{ this }} (jurisdiction_id, meeting_date desc nulls last, reel_id)",
-            "create index on {{ this }} (state_code, meeting_date desc nulls last, meeting_clip_number, reel_id)"
+            "create index on {{ this }} (state_code, meeting_date desc nulls last, meeting_clip_number, reel_id)",
+            "create index on {{ this }} (kind, meeting_clip_number, meeting_date desc nulls last, reel_id) where " ~ safe_pred,
+            "create index on {{ this }} ((kind <> 'decision'), meeting_clip_number, meeting_date desc nulls last, reel_id) where " ~ safe_pred,
+            "create index on {{ this }} (kind, meeting_date desc nulls last, jurisdiction_name, state_code) include (state, jurisdiction_id, video_id, event_meeting_id) where " ~ safe_pred,
+            "create index on {{ this }} (event_decision_id, meeting_date) where event_decision_id is not null and " ~ safe_pred,
+            "create index on {{ this }} (kind, reel_id) include (headline, jurisdiction_name, body_name, state, state_code, event_decision_id) where " ~ safe_pred,
+            "create index on {{ this }} (reel_id, kind) where " ~ safe_pred,
+            "create index on {{ this }} (meeting_date desc nulls last, meeting_clip_number, reel_id) where " ~ safe_pred,
+            "analyze {{ this }}"
         ]
     )
 }}

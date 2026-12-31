@@ -75,6 +75,8 @@ link as (
           or (
               l.video_id like 'openpublica:%'
               and nullif(btrim(mo.video_url), '') ~* '^https?://'
+              and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
+              and not coalesce(mo.in_our_archive, false)
               and not exists (
                   select 1 from {{ ref('meeting_source_map') }} as sm
                   where sm.source_id = l.video_id

@@ -57,10 +57,10 @@ _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.vide
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
      FROM reel_topic rt JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id WHERE rt.reel_id = c.reel_id) AS topics,
-    (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) AS decision_statement,
-    (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
-     ORDER BY e.extracted_at DESC LIMIT 1) AS primary_theme"""
+    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.decision_statement FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
+     ORDER BY e.extracted_at DESC LIMIT 1) END AS decision_statement,
+    CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.primary_theme FROM event_decision e WHERE e.event_decision_id = c.event_decision_id
+     ORDER BY e.extracted_at DESC LIMIT 1) END AS primary_theme"""
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id"
@@ -74,17 +74,15 @@ _MEETING_ORDER = "c.window_start_seconds, c.reel_id"
 #: An inner join: a topic clip has no decision, so a theme leaves decision clips only.
 THEME_JOIN = """ JOIN LATERAL (
         SELECT e.primary_theme FROM event_decision e
-        WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
+        WHERE c.event_decision_id IS NOT NULL AND e.event_decision_id = c.event_decision_id
+        ORDER BY e.extracted_at DESC LIMIT 1
     ) d ON true"""
 
 
 # A topic clip holds only our topic names and where it is from, none of it changed by the name filter, so the database can drop
 # those a search can't find: a word that is nowhere in them. ``search_clips`` still decides, with its own word rule.
-_TOPIC_CLIP_HAS_WORDS = """(c.kind <> 'topic' OR NOT EXISTS (
-        SELECT 1 FROM unnest(${n}::text[]) AS asked(word)
-        WHERE concat_ws(' ', c.headline, c.jurisdiction_name, c.body_name, c.state, c.state_code,
-            (SELECT string_agg(ct.name, ' ') FROM reel_topic x JOIN civicsearch_topic ct ON ct.topic_id = x.topic_id
-             WHERE x.reel_id = c.reel_id)) NOT ILIKE '%' || asked.word || '%'))"""
+# ``_queries`` unrolls one bound ``ILIKE`` condition per word so Postgres hashes ``reel_topic`` once per word instead of
+# running a correlated subquery per row.
 
 
 def _queries(
@@ -139,12 +137,57 @@ def _queries(
     filtered = bool(params) or newest
     params.append(list(kinds))
     where.append(f"c.kind = ANY(${len(params)}::text[])")
+    word_params: list[tuple[str, int]] = []
     if words and "topic" in kinds:
-        params.append(list(words))
-        where.append(_TOPIC_CLIP_HAS_WORDS.format(n=len(params)))
+        for w in words:
+            params.append(f"%{w}%")
+            p = len(params)
+            word_params.append((w, p))
+            where.append(
+                f"(c.kind <> 'topic' OR concat_ws(' ', c.headline, c.jurisdiction_name, c.body_name, c.state, c.state_code) ILIKE ${p}::text"
+                f" OR c.reel_id IN (SELECT x.reel_id FROM reel_topic x JOIN civicsearch_topic ct ON ct.topic_id = x.topic_id WHERE ct.name ILIKE ${p}::text))"
+            )
     body = f"FROM {source} WHERE {' AND '.join(where)}"
     order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _DECISIONS_FIRST_ORDER if "topic" in kinds else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
+    if words:
+        # Narrow decision rows in SQL for 2+ letter words using the already-bound params (1-letter words can match initials after redaction).
+        dec_filter = "".join(
+            f"\n  AND (c.kind = 'topic' OR concat_ws(' ', c.headline, dec.decision_statement, c.jurisdiction_name, c.body_name, c.state, c.state_code, ta.topics::text) ILIKE ${p}::text)"
+            for w, p in word_params
+            if len(w) >= 2
+        )
+        items_sql = f"""WITH cand AS MATERIALIZED (
+    SELECT c.reel_id {body}
+),
+dec AS (
+    SELECT DISTINCT ON (event_decision_id) event_decision_id, decision_statement, primary_theme
+    FROM event_decision
+    WHERE event_decision_id IN (SELECT r.event_decision_id FROM reel r JOIN cand ON cand.reel_id = r.reel_id WHERE r.event_decision_id IS NOT NULL)
+    ORDER BY event_decision_id, extracted_at DESC
+),
+topics_agg AS (
+    SELECT rt.reel_id, json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name) AS topics
+    FROM reel_topic rt
+    JOIN civicsearch_topic ct ON ct.topic_id = rt.topic_id
+    WHERE rt.reel_id IN (SELECT reel_id FROM cand)
+    GROUP BY rt.reel_id
+)
+SELECT c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
+    cj.j ->> 'player' AS player, cj.j ->> 'media_url' AS media_url,
+    c.window_start_seconds,
+    c.clip_end_seconds, cj.j ->> 'clip_start_seconds' AS clip_start_seconds,
+    c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
+    c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
+    ta.topics, dec.decision_statement, dec.primary_theme
+FROM reel c
+JOIN cand ON cand.reel_id = c.reel_id
+CROSS JOIN LATERAL (SELECT to_jsonb(c) AS j) cj
+LEFT JOIN topics_agg ta ON ta.reel_id = c.reel_id
+LEFT JOIN dec ON dec.event_decision_id = c.event_decision_id
+WHERE true{dec_filter}
+ORDER BY {order} {page}"""
+        return f"SELECT count(*) {body}", items_sql, params
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
 
@@ -271,14 +314,15 @@ def parse_kinds(kinds: str) -> list[ReelKind]:
 
 
 def _clip(r) -> ReelClip:
+    player: ReelPlayer = "file" if r.get("player") == "file" else "youtube"
     return ReelClip(
         reel_id=r["reel_id"],
         kind=r["kind"],
         event_decision_id=r["event_decision_id"],
         event_meeting_id=r["event_meeting_id"],
         video_id=r["video_id"],
-        player="file" if r.get("player") == "file" else "youtube",
-        media_url=r.get("media_url"),
+        player=player,
+        media_url=r.get("media_url") if player == "file" else None,
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
         headline=r["headline"],
