@@ -37,3 +37,40 @@ models:
       - name: loaded_at
         description: "When the newest extract was loaded."
         data_type: timestamptz
+
+  - name: stg_overture__outdoor_place
+    description: >
+      Parks, playgrounds, bike paths and lanes, bike racks and parking in each layer's newest load, without the places marked
+      private (#5847). Places just over the border are still here; the mart keeps only those inside a U.S. block group.
+    columns:
+      - name: outdoor_place_id
+        description: "'<source>:<source_id>:<kind>'."
+        data_type: text
+        data_tests: [unique, not_null]
+      - name: kind
+        description: "park, playground, dog_park, nature_reserve, bike_path, bike_lane, bike_parking, parking, bus_stop, ev_charging or sports_field."
+        data_type: text
+        data_tests: [not_null]
+      - name: parking_spaces
+        description: "The number of spaces the map records, null when it records none. Never estimated."
+        data_type: integer
+
+unit_tests:
+  - name: outdoor_place_reads_only_what_the_map_records
+    model: stg_overture__outdoor_place
+    given:
+      - input: source('bronze', 'bronze_overture_outdoor_place')
+        rows:
+          - {source: overture, source_id: a, kind: parking, layer: parking, tags: '{"capacity": "276"}', last_seen_at: '2026-12-30'}
+          - {source: overture, source_id: b, kind: parking, layer: parking, tags: '{"capacity": "20-30"}', last_seen_at: '2026-12-30'}
+          - {source: overture, source_id: c, kind: parking, layer: parking, tags: '{"capacity": "yes"}', last_seen_at: '2026-12-30'}
+          - {source: overture, source_id: d, kind: parking, layer: parking, tags: '{"access": "private"}', last_seen_at: '2026-12-30'}
+          - {source: overture, source_id: e, kind: parking, layer: parking, tags: '{"access": "No"}', last_seen_at: '2026-12-30'}
+          - {source: overture, source_id: old, kind: parking, layer: parking, tags: '{}', last_seen_at: '2026-11-30'}
+          - {source: overture, source_id: p, kind: park, layer: parks, tags: '{"capacity": "40"}', last_seen_at: '2026-11-30'}
+    expect:
+      rows:
+        - {outdoor_place_id: 'overture:a:parking', parking_spaces: 276}
+        - {outdoor_place_id: 'overture:b:parking', parking_spaces: null}
+        - {outdoor_place_id: 'overture:c:parking', parking_spaces: null}
+        - {outdoor_place_id: 'overture:p:park', parking_spaces: null}

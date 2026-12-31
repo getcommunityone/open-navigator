@@ -1,10 +1,11 @@
-// "My block" on Home (#5624): the decisions on record around the neighborhood a signed-in reader saved, newest first. The saved
+// "My block" on Home (#5624): what our maps hold around the reader (#5864), then the decisions on record around the neighborhood a signed-in reader saved, newest first. The saved
 // area is read from the reader's account (`GET /api/me/neighborhood`): it is never in the address, a log or this browser's storage.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useMyNeighborhood, type Neighborhood } from '../../lib/myNeighborhood'
 import { withinMiles, whereLabel } from '../../utils/nearHome'
+import AroundYou from '../block/AroundYou'
 import DateBadge from '../DateBadge'
 import PanelSkeleton from '../loading/PanelSkeleton'
 
@@ -20,11 +21,13 @@ const Heading = ({ children }: { children: ReactNode }) => (
 )
 
 /** The drawing, apart from its request, so it is tested without one. */
-export function BlockFeedView({ saved, failed, town }: {
+export function BlockFeedView({ saved, failed, town, around }: {
   saved: Neighborhood | undefined
   failed: boolean
   /** "Testville", or "my towns". */
   town: string
+  /** What our maps hold there (#5864), over the decisions. */
+  around?: ReactNode
 }) {
   const near = saved?.near
   const back = <Link to="/" className={link}>See decisions in {town}</Link>
@@ -54,18 +57,19 @@ export function BlockFeedView({ saved, failed, town }: {
   const unread = !near || near.unavailable?.includes('decision')
   const items = near?.items?.filter((i) => i.kind === 'decision') ?? []
   const total = near?.counts?.decision ?? items.length
-  const around = `${withinMiles(near?.radius_miles)} of the middle of your neighborhood`
+  const nearby = `${withinMiles(near?.radius_miles)} of the middle of your neighborhood`
   return (
     <>
+      {around && <div className="mb-5">{around}</div>}
       <Heading>Recent decisions · My block</Heading>
       {unread ? (
         <p role="alert" className={box}>Decisions near you could not be loaded right now. {back}</p>
       ) : items.length === 0 ? (
-        <p className={box} data-testid="block-none">We have no decisions on record {around}. {back}</p>
+        <p className={box} data-testid="block-none">We have no decisions on record {nearby}. {back}</p>
       ) : (
         <>
           <p className="m-0 mb-2 text-sm text-stone-600" data-testid="block-scope">
-            {total > items.length ? `The newest ${items.length} of ${total.toLocaleString('en-US')} decisions` : `${total} ${total === 1 ? 'decision' : 'decisions'}`} on record {around}.
+            {total > items.length ? `The newest ${items.length} of ${total.toLocaleString('en-US')} decisions` : `${total} ${total === 1 ? 'decision' : 'decisions'}`} on record {nearby}.
           </p>
           <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="block-cards">
             {items.map((i) => (
@@ -101,5 +105,9 @@ export function BlockFeedView({ saved, failed, town }: {
 export default function BlockFeed({ town }: { town: string }) {
   const { user } = useAuth()
   const { data, isError } = useMyNeighborhood(user?.id)
-  return <BlockFeedView saved={data} failed={isError} town={town} />
+  const near = data?.near?.governing
+  const around = data?.block_group_geoid && (
+    <AroundYou area={{ block_group: data.block_group_geoid, place: near?.jurisdiction_id ?? undefined }} town={near?.name} heading="What is around your block" />
+  )
+  return <BlockFeedView saved={data} failed={isError} town={town} around={around} />
 }

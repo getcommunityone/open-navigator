@@ -444,6 +444,18 @@ def test_a_topic_request_reads_no_news_site_stories(monkeypatch):
     assert all("place_local_news" not in sql for sql, _ in conn.calls)
 
 
+def test_a_topics_request_asks_for_local_stories_of_those_topics_only(monkeypatch):
+    """#5690: ``topics`` narrows the place's own local stories too."""
+    conn = _LocalConn([_row()], [_local()])
+    _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256", "topics": "zoning,public-safety"})
+    [(sql, params)] = [c for c in conn.calls if "FROM place_local_news l" in c[0]]
+    assert "t.topic_slug = ANY($7::text[])" in sql and params[6] == ["public-safety", "zoning"]
+    conn = _LocalConn([_row()], [_local()])
+    _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"})
+    [(sql, params)] = [c for c in conn.calls if "FROM place_local_news l" in c[0]]
+    assert "topic_slug = ANY" not in sql and len(params) == 6
+
+
 def test_news_site_stories_pass_the_same_name_gate(monkeypatch):
     conn = _LocalConn([], [_local(title="Mary Ann Smith joins city council race")])
     body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()

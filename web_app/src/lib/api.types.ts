@@ -5211,6 +5211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/my-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * My Block
+         * @description What our maps hold around the reader, counted at every level and listed for one.
+         */
+        post: operations["my_block_api_my_block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/near-home": {
         parameters: {
             query?: never;
@@ -17315,6 +17335,193 @@ export interface components {
             status_basis: string;
             /** Title */
             title?: string | null;
+        };
+        /** MyBlock */
+        MyBlock: {
+            /** Items */
+            items?: components["schemas"]["MyBlockItem"][];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["MyBlockLevel"][];
+            /**
+             * Newest
+             * @description The newest day a dated kind has anywhere.
+             */
+            newest?: {
+                [key: string]: string;
+            };
+            /**
+             * Oldest
+             * @description The oldest day a dated kind has anywhere.
+             */
+            oldest?: {
+                [key: string]: string;
+            };
+            /**
+             * Unavailable
+             * @description Kinds that couldn't be read. Not the same as none.
+             */
+            unavailable?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Undated
+             * @description Kinds ``since`` can't filter, because they have no date.
+             */
+            undated?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Wider Only
+             * @description Kinds asked that are counted by ZIP and town, never for a block group or a tract.
+             */
+            wider_only?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+        };
+        /** MyBlockItem */
+        MyBlockItem: {
+            /** Accessible Spaces */
+            accessible_spaces?: number | null;
+            /** Attribution */
+            attribution?: string | null;
+            /**
+             * Day
+             * @description YYYY-MM-DD. A crash's is the first of its month.
+             */
+            day?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: ("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging");
+            /**
+             * Latitude
+             * @description Null when only the ZIP or town is known, as for every nonprofit and most data centers.
+             */
+            latitude?: number | null;
+            /**
+             * Line Geojson
+             * @description A bike path's or lane's line.
+             */
+            line_geojson?: string | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Name
+             * @description Null when the source has none, as for most cameras and parking areas.
+             */
+            name?: string | null;
+            /**
+             * Organization Id
+             * @description A nonprofit's page on our site.
+             */
+            organization_id?: string | null;
+            /**
+             * Parking Spaces
+             * @description Only where the map records it. Never estimated.
+             */
+            parking_spaces?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+        };
+        /** MyBlockLevel */
+        MyBlockLevel: {
+            /**
+             * Bike Miles
+             * @description Miles of mapped bike paths and lanes, each side of a road counted once.
+             */
+            bike_miles?: number | null;
+            /**
+             * Counts
+             * @description Every kind asked and read; 0 is none. See wider_only.
+             */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Known By Town Only
+             * @description How many of counts are known by ZIP or town alone, so the narrower levels leave them out.
+             */
+            known_by_town_only?: {
+                [key: string]: number;
+            };
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block_group" | "tract" | "zip" | "place";
+            /**
+             * Parking Areas With Spaces
+             * @default 0
+             */
+            parking_areas_with_spaces: number;
+            /**
+             * Parking Spaces
+             * @description Spaces in the parking areas that record a number; null when none does.
+             */
+            parking_spaces?: number | null;
+            /**
+             * Parking Spaces By Permit
+             * @description Of parking_spaces, those the map marks as by permit.
+             * @default 0
+             */
+            parking_spaces_by_permit: number;
+            /**
+             * Parking Spaces For Customers
+             * @description Of parking_spaces, those the map marks as for customers.
+             * @default 0
+             */
+            parking_spaces_for_customers: number;
+        };
+        /**
+         * MyBlockRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        MyBlockRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "camera",
+             *       "data_center",
+             *       "food",
+             *       "shelter",
+             *       "health",
+             *       "jobs",
+             *       "crash",
+             *       "nonprofit",
+             *       "park",
+             *       "playground",
+             *       "dog_park",
+             *       "nature_reserve",
+             *       "sports_field",
+             *       "bike_path",
+             *       "bike_lane",
+             *       "bike_parking",
+             *       "parking",
+             *       "bus_stop",
+             *       "ev_charging"
+             *     ]
+             */
+            kinds: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+            /** Place */
+            place?: string | null;
+            /**
+             * Since
+             * @description Crashes are filtered by whole month. Other kinds have no date: see undated.
+             */
+            since?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
         };
         /** NationalCell */
         NationalCell: {
@@ -36092,6 +36299,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyPrograms"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_block_api_my_block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBlock"];
                 };
             };
             /** @description Validation Error */

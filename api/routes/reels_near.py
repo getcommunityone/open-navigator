@@ -27,7 +27,7 @@ NearLevel = Literal["block", "block_group", "tract", "zip", "place"]
 _TRACT_ZIP_SQL = "SELECT zip FROM census_tract_zip WHERE tract_geoid = $1"
 
 
-def _digits(n: int) -> Any:
+def digits(n: int) -> Any:
     return Field(None, pattern=rf"^[0-9]{{{n}}}$")
 
 
@@ -36,10 +36,10 @@ class ReelsNearRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    block: Annotated[str | None, _digits(15)] = None
-    block_group: Annotated[str | None, _digits(12)] = None
-    tract: Annotated[str | None, _digits(11)] = None
-    zip: Annotated[str | None, _digits(5)] = None
+    block: Annotated[str | None, digits(15)] = None
+    block_group: Annotated[str | None, digits(12)] = None
+    tract: Annotated[str | None, digits(11)] = None
+    zip: Annotated[str | None, digits(5)] = None
     #: The town's ``jurisdiction_id``.
     place: str | None = Field(None, min_length=1, max_length=120)
     #: The level to show. Left out: the narrowest one with a clip.
@@ -69,7 +69,8 @@ class ReelsNear(ReelList):
     levels: list[NearLevelCount] = Field(default_factory=list)
 
 
-async def _areas(conn: Any, body: ReelsNearRequest) -> list[tuple[NearLevel, str]]:
+async def area_codes(conn: Any, body: Any) -> list[tuple[NearLevel, str]]:
+    """(level, code) of every area the request reaches, narrowest first. ``POST /api/my-block`` uses it too."""
     block_group = body.block[:12] if body.block else body.block_group
     tract = block_group[:11] if block_group else body.tract
     zip_code = body.zip or (await conn.fetchval(_TRACT_ZIP_SQL, tract) if tract else None)
@@ -94,7 +95,7 @@ async def reels_near(body: ReelsNearRequest, response: Response) -> ReelsNear:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 queries: dict[str, tuple[str, list[Any]]] = {}
-                for name, code in await _areas(conn, body):
+                for name, code in await area_codes(conn, body):
                     where = {"place": code} if name == "place" else {"place": None, "area": (name, code)}
                     count_sql, items_sql, params = _queries(None, kinds=kinds, **where)
                     counts.append(NearLevelCount(level=name, total=int(await conn.fetchval(count_sql, *params) or 0)))
