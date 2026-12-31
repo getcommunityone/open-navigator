@@ -278,3 +278,11 @@ A quote from a speaker who is not an official or staff is served only when every
 (an allowlist rule, not a list of name patterns), checked in dbt in the `meeting_reading_side` model (macro
 `meeting_reading_name_filter`). A word it cannot prove holds the whole quote back (nothing is served). Contact details are
 removed from every served quote. Details: [Meeting reading tables](meeting-reading-tables.md).
+
+## A resident's last name used alone (#5822)
+
+A written summary often names a resident once in full and then by last name ("Jane Doe asked for a fence. Doe said ..."). The
+name filter shortens the first to "Jane D." and, for a person the text shows to be a resident, the later ones to "D.". That is
+the applicant after a zoning case number, or someone named with their home. Any other last name alone stays, because it is
+often a member's recorded vote ("passed 3-2, Doe and Roe opposed") and our roll of officials can be incomplete. A list of case
+numbers is never read as a name.
