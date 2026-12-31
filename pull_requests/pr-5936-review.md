@@ -1,80 +1,37 @@
 ---
 pr: 5936
+issue: 5889
 branch: feat/5889-agenda-items-on-next-meetings
 title: "feat(meetings): coming meetings say what is on the agenda (#5889)"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 7ffa5d743f6a9b90fe9980870d13c56ebc6b40a9
-verdict: approve
+reviewer: claude-code
+head_sha: 7c3ce7dc5e0e858d0fe7f52e2ab6395087f35ec2
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(meetings): coming meetings say what is on the agenda (#5889)
+## What I checked
 
-## Summary
+- Read the whole diff: the item rules (version 9), the `upcoming_meeting` mart and its macros, the API routes and `ComingAgenda`.
+- Rebuilt locally: 52,170 agendas read again, then `upcoming_meeting` (50,026 rows) and `place_platform_meeting`: 50 passed, 0 errors.
+- `test_agenda_items_5814.py` and `test_name_shapes_5889.py`: 169 passed. `test_platform_meeting_key_5716.py`: 13 passed. Web tests: 54 passed. GitHub's full suites pass.
+- Read by hand: 40 items of each group (37 and 36 right, bar 36) and all 31 lines the address rule added. No private person's name and no home address.
+- In a browser, as a reader who follows Mountain Brook, on a phone and a computer: the card shows the January 4 Planning Commission item.
 
-Automated review (#648) for PR #5936 on `feat/5889-agenda-items-on-next-meetings`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `api/routes/next_meetings.py`
-- `api/routes/town_upcoming_meetings.py`
-- `api/routes/upcoming_meetings.py`
-- `dbt_project/contracts/upcoming_meeting.odcs.yaml`
-- `dbt_project/macros/postgres__safe_cast.sql`
-- `dbt_project/macros/upcoming_meeting_plain_board.sql`
-- `dbt_project/models/marts/_schema_upcoming_meeting.yml`
-- `dbt_project/models/marts/upcoming_meeting.sql`
-- `packages/core-lib/src/core_lib/privacy/name_shapes.py`
-- `packages/core-lib/tests/test_name_shapes_5889.py`
-- `packages/scrapers/src/scrapers/platforms/agenda_items.py`
-- `packages/scrapers/tests/test_agenda_items_5814.py`
-- `pull_requests/assets/5889/next-meetings-card.png`
-- `tests/test_api_meeting_about_5889.py`
-- `tests/test_api_meetings_page_5596.py`
-- `tests/test_api_next_meetings_5566.py`
-- `tests/test_api_town_upcoming_meetings_4400.py`
-- `web_app/src/components/feed/NextMeetings.test.tsx`
-- `web_app/src/components/feed/NextMeetings.tsx`
-- `web_app/src/components/meetings/ComingUp.tsx`
-- `web_app/src/components/place/AgendaItems.test.tsx`
-- `web_app/src/components/place/AgendaItems.tsx`
-- `web_app/src/components/place/TownComingUp.test.tsx`
-- `web_app/src/components/place/TownComingUp.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/MeetingsPage.test.tsx`
-- `web_app/src/utils/topicUpcoming.test.ts`
-- `web_app/src/utils/topicUpcoming.ts`
-- `web_docs/docs/development/upcoming-meetings.md`
-
-## CI Status
-
-See the PR checks on `7ffa5d743f6a`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## 🟡 Should fix
 
-None from automated heuristics.
+None in this change. The items refresh each night only once #5725 is on.
 
-### 🔵 Nit (Minor)
+## Nits
 
-None from automated heuristics.
+- A name made only of ordinary words can still pass the rules. The page and the ⓘ don't claim otherwise, and every item is checked again when it is served.
+- 4,322 of the 7,658 meetings of the next 14 days have no agenda on file and no earlier one to show.
 
-## Verdict
+## Privacy and safety
 
-**approve**
+- A home address is cut off the end of an item. An item that opens with one, gives a home's lot number or names the person asking is left out.
+- Items are the government's own words, with a link to the agenda. No stance is added.
