@@ -35,9 +35,9 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
 describe('SiteHeader section links (#5385)', () => {
   const menu = src.match(/const phoneNav = \([\s\S]*?\n {2}\)\n/)
 
-  it('are Feed, Reels, My Town, Maps, How it works and Search, in that order, and nothing else', () => {
+  it('are Feed, Reels, My Town, Maps, Our mission and Search, in that order, and nothing else', () => {
     expect(menu).not.toBeNull()
-    expect([...menu![0].matchAll(/\['[a-z-]+', '?([^']+?)'?\]/g)].map((m) => m[1])).toEqual(['Home', 'Reels', 'townName', 'Maps', 'How it works', 'Search'])
+    expect([...menu![0].matchAll(/\['[a-z-]+', '?([^']+?)'?\]/g)].map((m) => m[1])).toEqual(['Home', 'Reels', 'townName', 'Maps', 'Our mission', 'Search'])
   })
 
   it('each goes where the bottom bar does, and a town can be changed here', () => {
@@ -60,7 +60,7 @@ describe('SiteHeader section links stay whole (#5512)', () => {
   it('holds the six links, and only them, in that grid', () => {
     const grid = menu![0].match(/<div className="sh-dd-navs">([\s\S]*?)\n {6}<\/div>/)
     expect(grid).not.toBeNull()
-    expect([...grid![1].matchAll(/\['[a-z-]+', '?([^']+?)'?\]/g)].map((m) => m[1])).toEqual(['Home', 'Reels', 'townName', 'Maps', 'How it works', 'Search'])
+    expect([...grid![1].matchAll(/\['[a-z-]+', '?([^']+?)'?\]/g)].map((m) => m[1])).toEqual(['Home', 'Reels', 'townName', 'Maps', 'Our mission', 'Search'])
     expect(grid![1]).toContain('className="sh-dd-nav"')
     expect(grid![1]).not.toContain('Change town')
   })

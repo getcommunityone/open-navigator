@@ -9,6 +9,7 @@ import CoverageLine from '../components/stance/CoverageLine'
 import { PAYPAL_DONATE_URL } from '../components/actions/DollarAsk'
 import { DONATE_PAYPAL_LINE } from '../components/GetInvolved'
 import { useGiveHref } from '../hooks/useGiveHref'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 
 // #1605: the public page Google asks for, naming who owns and operates communityone.com. Every fact here is one
 // the site already publishes (the Organization JSON-LD in index.html, utils/contact.ts, routes.json sameAs);
@@ -31,66 +32,85 @@ function socialLabel(url: string): string {
   return SOCIAL_LABELS[host] ?? host
 }
 
+/** Three short facts under the mission, in the prototypes' order (#5845). Each is something the site does today. */
+const FACTS = [
+  { kicker: 'Public records', title: 'Check it yourself', body: 'Decisions and quotes link back to the meeting they came from.' },
+  { kicker: 'Nonpartisan', title: 'No positions, no endorsements', body: 'We show what was said for and against, and take no side.' },
+  { kicker: 'Nonprofit', title: 'Free for residents', body: 'Read and search without an account. We are a 501(c)(3) in Tuscaloosa, Alabama.' },
+] as const
+
+const CARD = 'rounded-2xl border border-stone-200 bg-white'
+
+/** `/about`: our mission first (#5845, owner 2026-12-30), in the layout the design prototypes share, then who we are. */
 export default function About() {
   const giveHref = useGiveHref()
-  // The footer's Our mission link lands on its section (#impact); a client-side navigation doesn't scroll to an anchor by itself.
+  // Old links end in #mission or #impact; a client-side navigation doesn't scroll to an anchor by itself.
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
   }, [hash])
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 text-slate-800">
-      <h1 className="text-3xl font-bold text-slate-900">About CommunityOne</h1>
-
-      <p className="mt-6 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-base font-medium text-teal-950">
-        {OWNERSHIP_STATEMENT}
-      </p>
-
-      <section className="mt-8" aria-labelledby="mission">
-        <h2 id="mission" className="text-xl font-semibold text-slate-900">
-          Our mission
-        </h2>
-        <p className="mt-2 leading-relaxed">
-          CommunityOne reads public records, local government meetings and nonprofit filings so anyone can follow
-          what local governments decide.
+    <div className="mx-auto max-w-4xl px-4 py-10 text-slate-800">
+      <header id="impact" className="scroll-mt-32 text-center">
+        <p className="m-0 inline-block rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-teal-800">
+          501(c)(3) nonprofit · Nonpartisan
         </p>
-        <p className="mt-3 leading-relaxed">
-          CommunityOne Navigator, our open-source app, shows what local government meetings discussed and decided, and
-          the nonprofits working in each community. The code is public under the MIT license.
+        <h1 id="mission" className="mt-4 scroll-mt-32 text-4xl font-bold text-slate-900 sm:text-5xl">Our mission</h1>
+        <p className="mx-auto mt-3 max-w-2xl text-lg text-slate-700">
+          Connecting residents, leaders and funders to what local governments are doing.
         </p>
-        {/* How much we hold, from the real recording counts; nothing shows when they are unavailable. */}
-        <CoverageLine scope={{ stateName: null, city: null }} className="mt-3 text-sm text-slate-600" />
-      </section>
-
-      {/* Moved from the home page (#4138). */}
-      <section id="impact" className="mt-8 scroll-mt-32" aria-labelledby="impact-h">
-        <h2 id="impact-h" className="text-xl font-semibold text-slate-900">
-          What we aim to do
-        </h2>
-        <p className="mt-2 leading-relaxed">
-          Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But
-          public resources are scattered, gaps go unseen, and communities are left navigating alone.
-        </p>
-        <p className="mt-3 leading-relaxed">
-          CommunityOne connects residents, leaders and funders to what local governments are doing, from the public
-          record.
-        </p>
-        <p className="mt-3">
+        <p className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Link to="/" className="inline-flex min-h-[44px] items-center rounded-xl bg-teal-700 px-6 font-bold text-white no-underline hover:bg-teal-800">
+            Start exploring
+          </Link>
           <a
             href="/pdf/c1_strategic_plan.pdf"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline underline-offset-4"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-teal-700 bg-white px-6 font-bold text-teal-800 no-underline hover:bg-teal-50"
           >
-            Read our strategic plan (PDF)
+            Our strategic plan (PDF)
           </a>
         </p>
+      </header>
+
+      <section className={`${CARD} mt-8 p-6 sm:p-9`} aria-labelledby="one-map">
+        <h2 id="one-map" className="text-2xl font-bold text-slate-900">
+          One map for every community
+        </h2>
+        <p className="mt-3 text-lg leading-relaxed">
+          Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But
+          public resources are scattered, gaps go unseen, and communities are left navigating alone.
+        </p>
+        <p className="mt-3 text-lg leading-relaxed">
+          CommunityOne aims to change that. We read public records, local government meetings and nonprofit filings, so
+          anyone can follow what is decided where they live.
+        </p>
+        {/* How much we hold, from the real recording counts; nothing shows when they are unavailable. */}
+        <CoverageLine scope={{ stateName: null, city: null }} className="mt-4 text-sm text-slate-600" />
       </section>
+
+      <ul className="mt-6 grid gap-4 sm:grid-cols-3" data-testid="mission-facts">
+        {FACTS.map((f) => (
+          <li key={f.kicker} className={`${CARD} p-5`}>
+            <p className="m-0 text-xs font-bold uppercase tracking-wide text-teal-800">{f.kicker}</p>
+            <h2 className="mt-2 text-lg font-bold text-slate-900">{f.title}</h2>
+            <p className="mt-1 text-sm text-slate-700">{f.body}</p>
+          </li>
+        ))}
+      </ul>
+
+      <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-slate-600">{NEUTRAL_LINE}</p>
+
+      <GetInvolved />
+
+      <SponsorsSection />
 
       <section className="mt-8" aria-labelledby="contact">
         <h2 id="contact" className="text-xl font-semibold text-slate-900">
           Contact
         </h2>
+        <p className="mt-2">{OWNERSHIP_STATEMENT}</p>
         <dl className="mt-3 space-y-3">
           <div>
             <dt className="text-sm font-semibold text-slate-500">Organization</dt>
@@ -157,10 +177,6 @@ export default function About() {
           </div>
         </dl>
       </section>
-
-      <GetInvolved />
-
-      <SponsorsSection />
 
       {/* Owner, 2026-12-29: Donate is at the bottom of this page, not in the header (#5628). */}
       <section className="mt-8 text-center" aria-label="Donate">

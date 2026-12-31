@@ -287,8 +287,8 @@ describe('what is between the cards', () => {
     expect(draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]], afterFirst: <p>WEEKLY AND NEXT</p> }).html).toContain('WEEKLY AND NEXT')
   })
 
-  it('ends with one plain line on AI, linked to how it works', () => {
-    expect(draw('').html).toMatch(/AI helped write these summaries and can make mistakes\. <a [^>]*href="\/how-it-works\/ai"[^>]*>How it works<\/a>/)
+  it('ends with one plain line on AI, linked to the technical page (#5845)', () => {
+    expect(draw('').html).toMatch(/AI helped write these summaries and can make mistakes\. <a [^>]*href="[^"]*\/docs\/legal\/how-we-use-ai-and-records"[^>]*>Details<\/a>/)
   })
 })
 

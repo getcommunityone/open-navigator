@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
-import About from './About'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
+import About, { OWNERSHIP_STATEMENT } from './About'
 
 function render(coverage: object | null): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -18,18 +19,25 @@ function render(coverage: object | null): string {
   )
 }
 
-// The mission section's text, without markup (class names carry digits).
+// The mission itself, without markup (class names carry digits): the card under the heading.
 const mission = (html: string) =>
-  html.slice(html.indexOf('id="mission"'), html.indexOf('id="impact"')).replace(/<[^>]+>/g, ' ').replace(/^[^>]*>/, '')
+  html.slice(html.indexOf('id="one-map"'), html.indexOf('</section>', html.indexOf('id="one-map"'))).replace(/<[^>]+>/g, ' ').replace(/^[^>]*>/, '')
 
-describe('About (release review)', () => {
-  it('names the section What we aim to do, keeps the #impact anchor, and uses no loaded words', () => {
+describe('Our mission (/about)', () => {
+  it('opens with our mission, then the facts, how to help, who we are and Donate (#5845)', () => {
     const html = render(null)
-    expect(html).toContain('What we aim to do')
+    expect(html.match(/<h1/g)).toHaveLength(1)
+    const order = ['>Our mission</h1>', 'Start exploring', 'c1_strategic_plan.pdf', 'One map for every community', 'mission-facts', NEUTRAL_LINE, 'id="get-involved"', 'id="contact"', OWNERSHIP_STATEMENT, 'about-donate-link'].map((t) => html.indexOf(t))
+    expect(order.every((at) => at >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('keeps the #impact and #mission anchors for old links, uses no loaded words, and says nothing about AI', () => {
+    const html = render(null)
     expect(html).toContain('id="impact"')
-    expect(html).not.toContain('Our impact')
+    expect(html).toContain('id="mission"')
     expect(html).not.toMatch(/fight/i)
-    expect(html).not.toContain('follows the cities, counties and school districts across the')
+    expect(html).not.toMatch(/\bAI\b/)
   })
 
   it('says how many governments we hold, from the real counts', () => {

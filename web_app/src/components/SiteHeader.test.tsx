@@ -129,7 +129,7 @@ describe('the menu (#5385)', () => {
   it('is one menu of Home, Reels, My Town and Maps; the header has the search, the menu and a location button', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    const html = render('/how-it-works?state=AL&city=Tuscaloosa')
+    const html = render('/about?state=AL&city=Tuscaloosa')
     const q = '?state=AL&amp;city=Tuscaloosa'
     const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
     const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg><span>([^<]+)<\/span><\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
@@ -182,7 +182,8 @@ describe('the menu (#5385)', () => {
     const src = readFileSync(new URL('./SiteHeader.tsx', import.meta.url), 'utf8')
     expect(src).toContain("{ownTown(readerPlace) ? `Change town (${townLabel(readerPlace)})` : 'Choose your town'}")
     expect(src).toMatch(/navigate\(SAVED_PATH\) \}\}>\s*Saved decisions\{savedCount > 0 \? ` \(\$\{savedCount\}\)` : ''\}/)
-    expect(src).toContain("navigate('/about') }}>Mission</button>")
+    expect(src).toContain("['mission', 'Our mission']")
+    expect(src).not.toContain('How it works')
     expect(src).not.toContain('Donate')
   })
 
@@ -219,7 +220,7 @@ describe('the search box on home (#5484)', () => {
   it('stays in the header on every other page, a place or a search in the address or not', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
-    for (const path of ['/reels', '/your-town', '/maps', '/search?q=zoning', '/how-it-works', '/stories/data-centers', '/jurisdiction/testville_0100001']) {
+    for (const path of ['/reels', '/your-town', '/maps', '/search?q=zoning', '/about', '/stories/data-centers', '/jurisdiction/testville_0100001']) {
       const header = /<header[\s\S]*?<\/header>/.exec(render(path))![0]
       expect(header, path).toContain('class="sh-search"')
       expect(header, path).not.toContain('data-testid="header-no-search"')

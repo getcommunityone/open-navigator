@@ -99,7 +99,7 @@ describe('old links to sections that are pages now open those pages', () => {
     // Home no longer repeats Search, How it works and our mission (#5566).
     ['#search', '?state=AL&city=Testville&q=zoning', '/search?state=AL&city=Testville&q=zoning'],
     ['', '?q=zoning&map_state=GA', '/search?q=zoning&map_state=GA'],
-    ['#how-it-works', '?state=AL', '/how-it-works'],
+    ['#how-it-works', '?state=AL', '/about'],
     ['#impact', '', '/about#impact'],
   ])('%s %s -> %s', (hash, search, to) => {
     expect(movedHomeSection(hash, search)).toBe(to)

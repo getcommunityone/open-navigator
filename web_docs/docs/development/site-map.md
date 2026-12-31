@@ -533,24 +533,15 @@ data" until the Maps tab began to open it
 | **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ |
 | **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ |
 
-### How it works
+### Our mission
 
-Explain, earn trust and invite people in.
+Say why we exist, earn trust and invite people in. It took the place of How it works (#5845).
 
-- ✅ **About CommunityOne Navigator** `/how-it-works`: linked from the footer and the foot of home
-- ✅ **About CommunityOne** `/about`
+- ✅ **Our mission** `/about`: in the account menu, the footer and the strip under Home's header (#5845)
   - ✅ Sponsors *(added)*
-- ✅ **How to use Data stories** `/how-it-works/data-stories` (#4239)
-- ✅ **How to use My Town** `/how-it-works/your-town`
-- ✅ **How to search public records** `/how-it-works/search`
-- ✅ **Where our information comes from** `/how-it-works/sources`
-- ✅ **How we count and classify decisions** `/how-it-works/counting`, and behind the ⓘ beside each claim
-- ✅ **How we use AI** `/how-it-works/ai`
-- ✅ **Editorial standards** `/how-it-works/editorial-standards`
-- ✅ **Data coverage and limitations** `/how-it-works/coverage`
+- ✅ **How we use AI and public records**: a docs page beside the Terms, off the main site (#5845)
 - ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
 - ✅ **Partners** `/partners`: footer only, sitemap route, offers for researchers, local officials and legislatures plus signed-in hashed data-access API key creation (#4768); signed-in partners send feedback for moderator triage and see its status on `/profile` (#4770)
-- ✅ **Frequently asked questions** `/how-it-works/questions`
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*
 - ✅ **Our impact** *(added)*
