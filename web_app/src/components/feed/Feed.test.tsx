@@ -94,9 +94,10 @@ describe('the reader’s own towns (#5532, #5566)', () => {
   })
 
   it('says on each card why it is there', () => {
-    expect(whyTown(town, 1)).toBe('Because you follow Testville')
+    expect(whyTown(town, 2)).toBe('Because you follow Testville')
     expect(whyTown({ ...town, followed: false }, 2)).toBe('Because Testville is your town')
-    // The one town they picked: the heading already says it.
+    // The list's one town, followed or picked: the heading already says it (#5798).
+    expect(whyTown(town, 1)).toBeNull()
     expect(whyTown({ ...town, followed: false }, 1)).toBeNull()
   })
 
@@ -236,10 +237,10 @@ describe('the topic buttons (#5566)', () => {
     expect([...row.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['All', 'Split votes', 'Housing and zoning', 'Public safety', 'Taxes and spending'])
   })
 
-  it('on a computer shows five topics and puts the rest under "More topics"; the chosen one is always in sight', () => {
+  it('on a computer shows three topics, one row, and puts the rest under "More topics"; the chosen one is always in sight', () => {
     const { first, rest } = topicButtons(TOPICS, all, true)
-    expect(first).toHaveLength(7)
-    expect(rest.map((b) => b.id)).toEqual(['streets-and-transit', 'jobs', 'followed', 'latest', 'flags'])
+    expect(first).toHaveLength(5)
+    expect(rest.map((b) => b.id)).toEqual(['health-and-social-services', 'schools-and-education', 'streets-and-transit', 'jobs', 'followed', 'latest', 'flags'])
     const row = nav(draw('scope=national&feed=latest', { from: [], lists: [[['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
     const classOf = (label: string) => [...row.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[2] === label)[0]![1]
     expect(classOf('Jobs')).toContain('min-[640px]:hidden')

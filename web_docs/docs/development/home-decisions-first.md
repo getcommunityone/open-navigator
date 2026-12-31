@@ -55,6 +55,14 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 
 `homeState` in `web_app/src/utils/feed.ts` gives the state for the two counts. On National, and with no town, it gives none.
 
+## Fewer filters, no dead end: 30 December 2026 (#5798)
+
+- **No meeting on record.** The next meetings' card says so in one line and goes under **How your officials voted**. Its one link
+  is the town's own schedule (`participation.meetings_page_url` in `GET /api/places/{id}/upcoming-meetings`), else the town's
+  Meetings page.
+- **One row of topic buttons** on a computer: All, Split votes and three topics, then **More topics** (`TOP_TOPICS`).
+- **"Because you follow Tuscaloosa"** is on a card only when the list has more than one town. With one, the heading names it.
+
 ## The weekly email is one button
 
 We never ask for an email address before a town is known and the reader has pressed the button (`WeeklyBox.tsx`).
