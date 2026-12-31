@@ -36,7 +36,7 @@ const TONE: Record<OutcomeTone, string> = {
   neutral: 'bg-[#e7e5e4] text-[#1c1917]',
 }
 
-export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, arrows = false, wide = false, before, after, onPlay, onAction, onSaved, onMap, onTopic, onTopicSlug, topicSlug, onMoment, onMissing }: {
+export default function ReelStage({ reel, playing, following, position = null, canPrevious = false, canNext = true, arrows = false, wide = false, before, after, onPlay, onAction, onSaved, onMap, onTopic, onTopicSlug, topicSlug, onMoment }: {
   reel: Reel
   playing: boolean
   following: boolean
@@ -64,8 +64,6 @@ export default function ReelStage({ reel, playing, following, position = null, c
   topicSlug?: string
   /** Plays another moment of the meeting, chosen in Details. */
   onMoment?: (reel: Reel) => void
-  /** Called when YouTube answers with its picture for a video that was removed or made private (#5785). */
-  onMissing?: (reel: Reel) => void
 }) {
   const [details, setDetails] = useState(false)
   const isFile = reel.player === 'file' && Boolean(reel.mediaUrl)
@@ -117,7 +115,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
           aria-label={`Clip: ${summary}`}
           data-testid="reel"
         >
-          {!playing && <ReelStill key={reel.videoId} videoId={reel.videoId} player={reel.player} mediaUrl={reel.mediaUrl} onMissing={onMissing ? () => onMissing(reel) : undefined} />}
+          {!playing && <ReelStill videoId={reel.videoId} player={reel.player} mediaUrl={reel.mediaUrl} />}
           <SwipeStamp drag={drag} town={town} following={following} />
           <div className="relative flex min-h-[44px] shrink-0 items-start justify-between gap-2 px-4 pt-2" data-testid="reel-row">
             {topic && reel.theme ? (

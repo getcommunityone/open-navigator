@@ -6,9 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { Reel } from '../../utils/reels'
-import { saysVideoGone, visibleStripReels } from './missingStill'
-import ReelStage from './ReelStage'
-import ReelStill from './ReelStill'
+import { placeIn } from '../../utils/reelChoice'
+import { lookAtStill, videosAhead, visibleStripReels, withoutGone } from './missingStill'
 import { ReelsStripView } from './ReelsStrip'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
@@ -62,33 +61,41 @@ function capture(component: () => ReactNode): ReactNode {
   return tree
 }
 
-describe('missing YouTube still on the Reels card (#5785)', () => {
-  it('takes only YouTube’s own small grey picture, on the still every video has, as a sign the video is gone', () => {
-    expect(saysVideoGone('youtube', { naturalWidth: 120 })).toBe(true)
-    // The large stills are missing for many good videos: only the last one counts.
-    expect(saysVideoGone('youtube', { naturalWidth: 120 }, false)).toBe(false)
-    expect(saysVideoGone('youtube', { naturalWidth: 480 })).toBe(false)
-    expect(saysVideoGone('file', { naturalWidth: 120 })).toBe(false)
+describe('a clip whose YouTube video is gone, on /reels (#5785)', () => {
+  type Img = Parameters<typeof lookAtStill>[2] & object
+  const answer = (naturalWidth: number | null) => {
+    const onGone = vi.fn()
+    const img = { naturalWidth: naturalWidth ?? 0, src: '', onload: null } as Img
+    lookAtStill('PhZMyx_n3fE', onGone, img)
+    expect(img.src).toBe('https://i.ytimg.com/vi/PhZMyx_n3fE/hqdefault.jpg')
+    // No answer at all is an error event, which nothing listens for.
+    if (naturalWidth !== null) (img.onload as unknown as () => void)()
+    return onGone
+  }
+
+  it('is told by YouTube’s small grey picture, never by a picture that can’t be fetched', () => {
+    expect(answer(120)).toHaveBeenCalledWith('PhZMyx_n3fE')
+    expect(answer(480)).not.toHaveBeenCalled()
+    expect(answer(null)).not.toHaveBeenCalled()
   })
 
-  it('wires onMissing from ReelStage through to ReelStill with the clip', () => {
-    const r = makeReel(1, { videoId: 'PhZMyx_n3fE' })
-    const onMissing = vi.fn()
-    const tree = capture(() =>
-      ReelStage({
-        reel: r,
-        playing: false,
-        following: false,
-        onPlay: () => {},
-        onAction: () => {},
-        onMap: () => {},
-        onMissing,
-      }),
-    )
-    const still = all(tree, (_, type) => type === ReelStill)[0]!
-    expect(still.props.videoId).toBe('PhZMyx_n3fE')
-    ;(still.props.onMissing as () => void)()
-    expect(onMissing).toHaveBeenCalledWith(r)
+  it('is looked for on the card and the two clips after it, playing or not', () => {
+    const list = [1, 2, 3, 4, 5].map((n) => makeReel(n))
+    list[2] = makeReel(3, { videoId: 'openpublica:3', player: 'file' })
+    expect(videosAhead(list, 1)).toEqual([list[1]!.videoId, list[3]!.videoId])
+    expect(videosAhead([list[0]!, makeReel(6, { videoId: list[0]!.videoId })], 0)).toEqual([list[0]!.videoId])
+    expect(videosAhead(list, 4)).toEqual([list[4]!.videoId])
+    expect(videosAhead([], -1)).toEqual([])
+  })
+
+  it('leaves the list with every clip of its video, and the reader’s place goes to the next clip', () => {
+    const [a, b, c] = [makeReel(1), makeReel(2), makeReel(3)]
+    const again = makeReel(4, { videoId: b!.videoId })
+    const left = withoutGone([a!, b!, again, c!], [b!.videoId])
+    expect(left.map((r) => r.id)).toEqual(['r1', 'r3'])
+    expect(left[placeIn(left, { index: 1, id: 'r2', picked: [] }, false)]!.id).toBe('r3')
+    const file = makeReel(9, { videoId: 'openpublica:9', player: 'file' })
+    expect(withoutGone([file], ['openpublica:9'])).toEqual([file])
   })
 })
 

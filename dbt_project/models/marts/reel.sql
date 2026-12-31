@@ -105,7 +105,7 @@ topic as (
     left join meeting as m on c.player = 'youtube' and m.video_id = c.video_id
     left join decided as d on d.video_id = c.video_id
     where c.is_clip
-)
+),
 
 all_clips as (
     select * from decision

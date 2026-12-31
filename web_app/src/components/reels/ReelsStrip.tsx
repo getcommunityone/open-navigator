@@ -9,12 +9,12 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
-import { archiveStill } from '../../lib/youtubeThumbnail'
+import { archiveStill, isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
 import { addressPlace, feedView } from '../../utils/feed'
 import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
-import { saysVideoGone, visibleStripReels } from './missingStill'
+import { visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
 
 /** How many clips the strip shows, and how many it asks for to choose them from. */
@@ -74,7 +74,8 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
             loading="lazy"
             decoding="async"
             onLoad={(e) => {
-              if (saysVideoGone(reel.player, e.currentTarget)) onMissing?.()
+              // YouTube's small grey picture means the video is gone; a picture that can't be fetched says nothing about it.
+              if (reel.player === 'youtube' && isYoutubePlaceholder(e.currentTarget)) onMissing?.()
             }}
           />
         )}
