@@ -57,8 +57,7 @@ const YT_ID = /^[A-Za-z0-9_-]{11}$/
 export function reelFromClip(clip: ReelClip): Reel | null {
   const start = Math.floor(clip.start_seconds)
   // It plays on to where the discussion ends, when the list says where (#5900); else to the second it was cut at.
-  const { discussion_end_seconds: said } = clip as ReelClip & { discussion_end_seconds?: number | null }
-  const end = Math.floor(Math.max(clip.end_seconds, said ?? 0))
+  const end = Math.floor(Math.max(clip.end_seconds, clip.discussion_end_seconds ?? 0))
   const player: Reel['player'] = clip.player === 'file' ? 'file' : 'youtube'
   const mediaUrl = player === 'file' && isSafeMediaUrl(clip.media_url) ? clip.media_url! : null
   if (end - start < MIN_CLIP_SECONDS) return null
