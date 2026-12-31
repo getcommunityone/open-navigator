@@ -415,6 +415,7 @@
     'public_service_link',
     'resident_money_program',
     'zip_centroid',
+    'community_place',
     'zip_jurisdiction_overlap',
     'zip_special_district_overlap',
     'census_block_group',

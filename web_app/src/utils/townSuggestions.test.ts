@@ -32,6 +32,31 @@ describe('towns by name', () => {
     expect(params).toMatchObject({ q: 'testv', types: 'jurisdictions', name_starts: 'true', limit: TOWNS_OFFERED })
   })
 
+  const answers = (towns: string[], communities: unknown[] | Error) =>
+    get.mockImplementation(async (path: string) => {
+      if (path === '/lookup/community') {
+        if (communities instanceof Error) throw communities
+        return { data: { items: communities } }
+      }
+      return { data: { results: { jurisdictions: towns.map((t) => ({ title: t.split(', ')[0], metadata: { jurisdiction_id: t, type: 'city', state_code: t.split(', ')[1] } })) } } }
+    })
+  const buhl = { name: 'Buhl', state_code: 'AL', state: 'Alabama', jurisdiction_id: 'sample_county', government: 'Sample County' }
+
+  it('offers a community with no government, which opens the page of the one its people live under (#5825)', async () => {
+    answers(['Buhl, ID', 'Buhler, KS'], [buhl])
+    const got = await fetchTowns('buhl')
+    expect(got.map((t) => t.label)).toEqual(['Buhl, ID', 'Buhl, AL', 'Buhler, KS'])
+    expect(got[1]).toMatchObject({ url: '/jurisdiction/sample_county', kind: 'Community', detail: 'Community in Sample County, Alabama' })
+    expect(await townToOpen('buhl alabama', fetchTowns)).toMatchObject({ label: 'Buhl, AL' })
+  })
+
+  it('still offers the towns when the community lookup fails, and keeps to the limit', async () => {
+    answers(['Buhl, ID'], new Error('x'))
+    expect((await fetchTowns('buhl')).map((t) => t.label)).toEqual(['Buhl, ID'])
+    answers(['Oak A, AL', 'Oak B, AL', 'Oak C, AL', 'Oak D, AL', 'Oak E, AL'], [{ ...buhl, name: 'Oakville' }])
+    expect(await fetchTowns('oak')).toHaveLength(TOWNS_OFFERED)
+  })
+
   it('names the kind of place the way its state does', () => {
     expect(placeLine({ title: 'A', metadata: { type: 'town', state_code: 'NY', state: 'New York' } })).toBe('Town in New York')
     expect(placeLine({ title: 'A', metadata: { type: 'town', state_code: 'MI', state: 'Michigan' } })).toBe('Township in Michigan')

@@ -590,6 +590,11 @@ outputPorts:
   contractId: open-navigator-public-zip_centroid
   type: table
   description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
+- name: community_place
+  version: 1.0.0
+  contractId: open-navigator-public-community_place
+  type: table
+  description: 'One row per post office name x state that no place we list has in that state: a community with no government of its own (Buhl, Alabama), and the government holding at least 95% of the people of its ZIP codes.'
 - name: zip_jurisdiction_overlap
   version: 1.0.0
   contractId: open-navigator-public-zip_jurisdiction_overlap

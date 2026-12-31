@@ -4453,6 +4453,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookup/community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Community
+         * @description Communities with a post office and no government of their own, each with the government its people live under.
+         */
+        get: operations["lookup_community_api_lookup_community_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookup/zip/{zip_code}": {
         parameters: {
             query?: never;
@@ -10436,6 +10456,19 @@ export interface components {
              */
             year?: string | null;
         };
+        /** Community */
+        Community: {
+            /** Government */
+            government: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /** CommunityEvent */
         CommunityEvent: {
             /** City */
@@ -10526,6 +10559,19 @@ export interface components {
              * @default 0
              */
             unconfirmed: number;
+        };
+        /** CommunityLookupResponse */
+        CommunityLookupResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Community"][];
         };
         /** CommunitySite */
         CommunitySite: {
@@ -34743,6 +34789,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_community_api_lookup_community_get: {
+        parameters: {
+            query: {
+                /** @description A place name, whole or still being typed: buhl, 'buhl, al', 'buhl alabama' */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityLookupResponse"];
                 };
             };
             /** @description Validation Error */
