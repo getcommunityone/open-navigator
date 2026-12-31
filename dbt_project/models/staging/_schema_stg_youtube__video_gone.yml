@@ -4,7 +4,7 @@ models:
   - name: stg_youtube__video_gone
     description: >
       YouTube video IDs confirmed removed or private via i.ytimg.com thumbnail checks (#5785).
-      One row per video_id. Empty when bronze_youtube_video_gone does not exist yet.
+      One row per video_id. Empty when bronze_youtube_video_check does not exist yet.
     columns:
       - name: video_id
         description: "YouTube 11-char video_id. Primary key."

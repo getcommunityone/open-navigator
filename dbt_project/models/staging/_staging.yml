@@ -2670,13 +2670,14 @@ sources:
           ``llm.typesafe.screen_news_headlines`` (#1803): the probability that the headline reports a local
           government body acting. A classifier's probability only; Jev writes no text. A story is screened once:
           a reworded question does not resend it.
-      - name: bronze_youtube_video_gone
+      - name: bronze_youtube_video_check
         description: >
-          YouTube video IDs confirmed unavailable (404 or 120x90 placeholder on i.ytimg.com, #5785), one row
-          per video_id (PK). Populated by ``scrapers.youtube.check_reel_thumbnails`` without deleting any
-          recording row or transcript.
+          Whether each Reels clip's YouTube video is still public, from its still on i.ytimg.com (#5785), one row per
+          video_id (PK) with the newest answer. Landed by ``scrapers.youtube.check_reel_thumbnails``. No recording or
+          transcript is deleted.
         columns:
           - name: video_id
+          - name: gone
           - name: http_status
           - name: reason
           - name: checked_at

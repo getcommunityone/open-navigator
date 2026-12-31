@@ -2,11 +2,12 @@
 
 Uses plain HTTP GETs to ``https://i.ytimg.com/vi/{video_id}/hqdefault.jpg`` (no YouTube Data API quota, no key).
 A removed or private video either returns HTTP 404 or returns YouTube's 120x90 grey placeholder JPEG with HTTP 200
-(real ``hqdefault.jpg`` stills are 480x360). Confirmed-gone IDs are upserted into ``bronze.bronze_youtube_video_gone``;
-no recording row or transcript is ever deleted.
+(real ``hqdefault.jpg`` stills are 480x360). Every answer is kept in ``bronze.bronze_youtube_video_check``, one row per video,
+with the newest answer: a gone video leaves Reels, and one that comes back returns. No recording or transcript is ever deleted.
 
-One request at a time, named ``open-navigator``, a second apart. A 403 or 429 stops the run: what was found is kept, and the
-next run goes on with the videos not yet checked against the list.
+One request at a time, named ``open-navigator``, a second apart. A 403 or 429 stops the run, and so do five videos that can't
+be reached. The next run goes on from there: videos never looked at first, newest meeting first, then answers over
+``--recheck-days`` old.
 
 Usage::
 
@@ -28,16 +29,19 @@ import httpx
 from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
-TABLE = "bronze.bronze_youtube_video_gone"
+TABLE = "bronze.bronze_youtube_video_check"
 THUMB_URL = "https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
 PLACEHOLDER_MAX_WIDTH = 120
 MIN_INTERVAL = 1.0
 # A refusal means stop, not try the next one.
 REFUSED = frozenset({403, 429})
+UNREACHABLE_STOP = 5
+RECHECK_DAYS = 30
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
     video_id    text PRIMARY KEY,
+    gone        boolean NOT NULL,
     http_status integer,
     reason      text NOT NULL,
     checked_at  timestamptz NOT NULL DEFAULT now()
@@ -45,9 +49,10 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
 """
 
 UPSERT_SQL = f"""
-INSERT INTO {TABLE} (video_id, http_status, reason, checked_at)
-VALUES (%(video_id)s, %(http_status)s, %(reason)s, %(checked_at)s)
+INSERT INTO {TABLE} (video_id, gone, http_status, reason, checked_at)
+VALUES (%(video_id)s, %(gone)s, %(http_status)s, %(reason)s, %(checked_at)s)
 ON CONFLICT (video_id) DO UPDATE SET
+    gone = EXCLUDED.gone,
     http_status = EXCLUDED.http_status,
     reason = EXCLUDED.reason,
     checked_at = EXCLUDED.checked_at
@@ -111,27 +116,36 @@ def check_one(client: httpx.Client, video_id: str) -> dict[str, Any]:
     }
 
 
-def select_reel_video_ids_sql(limit: int, *, table_exists: bool = True) -> tuple[str, list[Any]]:
-    """Newest meeting first, so a run that stops early has checked the clips readers see first."""
-    where = ["r.player = 'youtube'"]
-    if table_exists:
-        where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} g WHERE g.video_id = r.video_id)")
+def select_reel_video_ids_sql(limit: int, *, recheck_days: int = RECHECK_DAYS) -> tuple[str, list[Any]]:
+    """Videos never looked at, newest meeting first, then the oldest answers past ``recheck_days``.
+
+    A gone video has left ``public.reel``, so it is taken from the answers themselves.
+    """
     sql = f"""
-        SELECT r.video_id
-        FROM public.reel r
-        WHERE {" AND ".join(where)}
-        GROUP BY r.video_id
-        ORDER BY max(r.meeting_date) DESC NULLS LAST, r.video_id
+        SELECT v.video_id
+        FROM (
+            SELECT r.video_id, max(r.meeting_date) AS newest
+            FROM public.reel r
+            WHERE r.player = 'youtube'
+            GROUP BY r.video_id
+            UNION ALL
+            SELECT g.video_id, NULL::date
+            FROM {TABLE} g
+            WHERE g.gone AND NOT EXISTS (SELECT 1 FROM public.reel r WHERE r.video_id = g.video_id)
+        ) v
+        LEFT JOIN {TABLE} c ON c.video_id = v.video_id
+        WHERE c.video_id IS NULL OR c.checked_at < now() - make_interval(days => %s)
+        ORDER BY c.checked_at NULLS FIRST, v.newest DESC NULLS LAST, v.video_id
         LIMIT %s
     """
-    return sql, [limit]
+    return sql, [recheck_days, limit]
 
 
 def run_check(
     video_ids: Sequence[str],
     *,
     client: httpx.Client,
-    save_gone: Any = None,
+    save: Any = None,
     dry_run: bool = False,
     min_interval: float = MIN_INTERVAL,
 ) -> dict[str, Any]:
@@ -147,7 +161,7 @@ def run_check(
         except httpx.HTTPError as exc:
             unreachable += 1
             logger.warning("{}: could not be reached ({})", vid, type(exc).__name__)
-            if unreachable >= 5:
+            if unreachable >= UNREACHABLE_STOP:
                 logger.error("Stopping: {} videos could not be reached", unreachable)
                 break
             continue
@@ -156,10 +170,11 @@ def run_check(
             refused = res["http_status"]
             logger.error("Stopping: i.ytimg.com answered {} after {:,} videos", refused, checked)
             break
+        # Any other answer (a 5xx) says nothing about the video, so it isn't kept and the video is asked for again.
+        if not dry_run and save is not None and res["http_status"] in (200, 404):
+            save(res)
         if res["gone"]:
             gone_rows.append(res)
-            if not dry_run and save_gone is not None:
-                save_gone(res)
             logger.info("Unavailable YouTube video {} ({})", vid, res["reason"])
     return {"checked": checked, "gone": len(gone_rows), "items": gone_rows, "refused": refused, "unreachable": unreachable}
 
@@ -169,6 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--video-id", action="append", default=[], help="specific YouTube video_id(s) to check")
     p.add_argument("--limit", type=int, default=20_000, help="max YouTube video IDs from public.reel to check")
     p.add_argument("--min-interval", type=float, default=MIN_INTERVAL, help="seconds between HTTP requests")
+    p.add_argument("--recheck-days", type=int, default=RECHECK_DAYS, help="ask again for a video whose answer is older")
     p.add_argument("--dry-run", action="store_true", help="check HTTP responses without writing to bronze")
     p.add_argument("--dsn", "--database-url", dest="dsn", default="")
     return p
@@ -183,36 +199,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     dsn = args.dsn or os.environ.get("NEON_DATABASE_URL_DEV") or os.environ.get("DATABASE_URL") or ""
 
     video_ids: list[str] = list(args.video_id)
-    conn = None
-    if dsn and (not video_ids or not args.dry_run):
-        conn = psycopg2.connect(dsn)
+    if not dsn and not (video_ids and args.dry_run):
+        raise SystemExit("Set a database (--dsn or NEON_DATABASE_URL_DEV), or give --video-id with --dry-run")
+    conn = psycopg2.connect(dsn) if dsn and not (video_ids and args.dry_run) else None
     try:
-        if not video_ids:
-            if conn is None:
-                raise SystemExit("Provide --video-id or a database DSN (--dsn / NEON_DATABASE_URL_DEV)")
+        if conn is not None:
+            # Each statement on its own: a run takes hours and must not hold a lock on public.reel, which is rebuilt each night.
+            conn.autocommit = True
             with conn.cursor() as cur:
-                cur.execute("SELECT to_regclass(%s)", [TABLE])
-                exists = cur.fetchone()[0] is not None
-                sql, params = select_reel_video_ids_sql(args.limit, table_exists=exists)
-                cur.execute(sql, params)
-                video_ids = [r[0] for r in cur.fetchall()]
-        if not args.dry_run and conn is not None:
-            with conn.cursor() as cur:
-                cur.execute(CREATE_SQL)
-            conn.commit()
+                if not args.dry_run:
+                    cur.execute(CREATE_SQL)
+                if not video_ids:
+                    cur.execute("SELECT to_regclass(%s)", [TABLE])
+                    if cur.fetchone()[0] is None:
+                        raise SystemExit(f"{TABLE} doesn't exist yet: give --video-id, or run without --dry-run")
+                    cur.execute(*select_reel_video_ids_sql(args.limit, recheck_days=args.recheck_days))
+                    video_ids = [r[0] for r in cur.fetchall()]
 
         def _save(row: dict[str, Any]) -> None:
-            if conn is None:
-                return
-            with conn.cursor() as cur:
-                cur.execute(UPSERT_SQL, row)
-            conn.commit()
+            if conn is not None:
+                with conn.cursor() as cur:
+                    cur.execute(UPSERT_SQL, row)
 
         with httpx.Client(follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
             summary = run_check(
                 video_ids,
                 client=client,
-                save_gone=_save if not args.dry_run else None,
+                save=_save if not args.dry_run else None,
                 dry_run=args.dry_run,
                 min_interval=args.min_interval,
             )
@@ -220,7 +233,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         if conn is not None:
             conn.close()
-    return 1 if summary["refused"] or summary["unreachable"] >= 5 else 0
+    return 1 if summary["refused"] or summary["unreachable"] >= UNREACHABLE_STOP else 0
 
 
 if __name__ == "__main__":

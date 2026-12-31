@@ -37,15 +37,17 @@ def test_run_check_records_only_gone_videos_and_respects_dry_run() -> None:
 
     saved: list[dict[str, Any]] = []
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        dry = crt.run_check(list(responses), client=client, save_gone=saved.append, dry_run=True, min_interval=0)
+        dry = crt.run_check(list(responses), client=client, save=saved.append, dry_run=True, min_interval=0)
         assert dry["checked"] == 3 and dry["gone"] == 2 and saved == []
 
-        live = crt.run_check(list(responses), client=client, save_gone=saved.append, dry_run=False, min_interval=0)
+        live = crt.run_check(list(responses), client=client, save=saved.append, dry_run=False, min_interval=0)
         assert live["checked"] == 3 and live["gone"] == 2
         assert [(r["video_id"], r["reason"]) for r in saved] == [
             ("PhZMyx_n3fE", "http_404"),
             ("placeholder", "placeholder_120x90"),
+            ("goodvideo01", "ok"),
         ]
+        assert [r["gone"] for r in saved] == [True, True, False]  # a good answer is kept too, so the next run goes on
 
 
 def test_a_refusal_stops_the_run_and_keeps_what_was_found() -> None:
@@ -58,7 +60,7 @@ def test_a_refusal_stops_the_run_and_keeps_what_was_found() -> None:
 
     saved: list[dict[str, Any]] = []
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = crt.run_check(["gone0000001", "refused0001", "notasked001"], client=client, save_gone=saved.append, min_interval=0)
+        out = crt.run_check(["gone0000001", "refused0001", "notasked001"], client=client, save=saved.append, min_interval=0)
     assert asked == ["gone0000001", "refused0001"]
     assert out["refused"] == 429 and [r["video_id"] for r in saved] == ["gone0000001"]
 
@@ -67,8 +69,8 @@ def test_a_run_waits_a_second_between_requests_by_default() -> None:
     assert crt.build_parser().parse_args([]).min_interval >= 1.0
 
 
-def test_select_sql_filters_youtube_and_skips_already_recorded_gone_videos() -> None:
-    sql, params = crt.select_reel_video_ids_sql(250, table_exists=True)
-    assert "r.player = 'youtube'" in sql
-    assert "NOT EXISTS (SELECT 1 FROM bronze.bronze_youtube_video_gone g" in sql
-    assert params == [250]
+def test_a_server_error_is_not_kept_as_an_answer() -> None:
+    saved: list[dict[str, Any]] = []
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))) as client:
+        out = crt.run_check(["goodvideo01"], client=client, save=saved.append, min_interval=0)
+    assert saved == [] and out["gone"] == 0
