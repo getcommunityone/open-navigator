@@ -143,7 +143,7 @@ unit_tests:
       Only a public body's own meeting makes a topic clip, and every rule has a recording that only it keeps out: too few
       mentions, four mentions in only two phrases, a held-back topic, too short, a school's body, name, government type, list or title, a student event, not a
       meeting, no body row, no government, a link that left, a youth word in the title or the words, an age under 18, a speaker's own
-      status or story, a home address in each way it is said, strong language, a second upload of a meeting, and the same
+      status or story, a home address in each way it is said (with one space between the words or two), strong language, a second upload of a meeting, and the same
       minute in another recording. Two topics in the same minute share the clip of the one said more, and a
       topic said where a decision clip already plays goes on that clip.
     model: int_reel_topic_clip
@@ -179,16 +179,16 @@ unit_tests:
             ('nolink00001', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('youthtitle1', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
             ('youthwords1', 100001, 5, 100, 160, 'the children asked about the data center'),
-            ('youngage001', 100001, 5, 100, 160, 'a 15-year-old was hurt near the data center'),
+            ('youngage001', 100001, 5, 100, 160, 'a 15  year  old was hurt near the data center'),
             ('ownstatus01', 100001, 5, 100, 160, 'i am homeless and the data center is near me'),
-            ('homeaddres1', 100001, 5, 100, 160, 'my name is pat and i live at oak street'),
+            ('homeaddres1', 100001, 5, 100, 160, 'my name is pat and i  live  at oak street'),
             ('strongword1', 100001, 5, 100, 160, 'this damn data center'),
             ('nameaddres1', 100001, 7, 100, 160, 'the data center. Pat Doe, 45 Oak Circle, about the data center'),
             ('ourhouse001', 100001, 7, 100, 160, 'the data center is behind our house'),
             ('introaddr01', 100001, 7, 100, 160, 'Uh my name is Pat Doe 45 Oak Circle and the data center is close'),
             ('introaddr02', 100001, 7, 100, 160, 'good evening, Pat Doe, 45 12th Avenue. the data center is close'),
             ('introaddr03', 100001, 7, 100, 160, 'can you name an address for us? sorry, Pat Doe, 45 um Oak Drive. the data center'),
-            ('introaddr04', 100001, 7, 100, 160, '45 Oak Trail and i wanted to talk about the data center'),
+            ('introaddr04', 100001, 7, 100, 160, '45  Oak  Trail and i  wanted to talk about the data center'),
             ('ownstory001', 100001, 7, 100, 160, 'i got arrested over the data center'),
             ('ownstory002', 100001, 7, 100, 160, 'my husband is a disabled veteran and the data center took his parking'),
             ('ownstory003', 100001, 7, 100, 160, 'this last time i went to prison there was no data center'),
