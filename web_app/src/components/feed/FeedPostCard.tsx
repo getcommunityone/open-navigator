@@ -17,6 +17,8 @@ import MeetingThumbnail from '../MeetingThumbnail'
 import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import SaveDecisionButton from '../SaveDecisionButton'
 import StoryPicture, { PictureCredit } from '../StoryPicture'
+import { outcomeTone } from '../../utils/decisionOutcome'
+import { TONE_CLASS } from '../record/recordText'
 import type { FeedPost } from './posts'
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -163,7 +165,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           )}
           <div className="mt-1.5 flex min-h-[44px] flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {/* One calm colour for every result (#5566): the word says which it is, and the colour takes no side. */}
-            {p.outcome && <span className="rounded-full bg-[#ccfbf1] px-3 py-0.5 text-sm font-bold text-[#134e4a]" data-testid="card-outcome">{p.outcome}</span>}
+            {p.outcome && <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE_CLASS[outcomeTone(p.outcome)]}`} data-testid="card-outcome">{p.outcome}</span>}
             {p.vote && <span className="text-[15px] font-bold text-white" data-testid="card-vote">{p.vote}</span>}
             {p.meetingUrl && (
               <To
