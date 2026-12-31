@@ -81,6 +81,8 @@ unchanged.
   `jurisdictions`. The card says what it links to (`record_label`: Agenda, Minutes, Video, or two or three of them, such as
   "Agenda and minutes"), names the platform ("Posted on the government's Legistar page") and opens `source_url`, the
   meeting's page on the government's platform. It never says transcribed or analyzed and shows no counts.
+  A row whose agenda or minutes are already on a listed recording's own page is left out, so a meeting shows once
+  (#5760). Two boards that met the same day both stay.
 
 ### Deduplication
 
