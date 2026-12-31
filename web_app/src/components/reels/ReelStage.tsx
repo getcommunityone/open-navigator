@@ -20,7 +20,9 @@ import ReelStill from './ReelStill'
 import { ReelPeek, SwipeStamp } from './ReelSwipe'
 import { TAB_ICON } from './map/tabIcons'
 import { cardStyle, useCardSwipe } from './useCardSwipe'
-import { clipPlayerUrl, useClipPlayer } from './useClipPlayer'
+import { clipPlayerUrl, useClipPlayer, type PlayerClock } from './useClipPlayer'
+
+const NOOP = () => {}
 
 const step = 'inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full text-[15px] font-bold text-white md:gap-1.5'
 const quiet = 'bg-[#292524] hover:bg-[#44403c] disabled:cursor-default disabled:text-stone-400 disabled:hover:bg-[#292524]'
@@ -66,9 +68,11 @@ export default function ReelStage({ reel, playing, following, position = null, c
   const [details, setDetails] = useState(false)
   const isFile = reel.player === 'file' && Boolean(reel.mediaUrl)
   const filePlayerRef = useRef<FileReelPlayerHandle>(null)
+  const fileClock = useRef<PlayerClock | null>(null)
   const [fileState, setFileState] = useState<FilePlayerState>('running')
   const player = useClipPlayer(playing && !isFile, onPlay)
   const running = playing && (isFile ? fileState === 'running' : player.running)
+  if (!playing && fileClock.current !== null) fileClock.current = null
   const togglePlay = () => {
     if (!playing) return onPlay()
     if (isFile) filePlayerRef.current?.toggle()
@@ -150,6 +154,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                   <FileReelPlayer
                     key={reel.id}
                     ref={filePlayerRef}
+                    clockRef={fileClock}
                     src={reel.mediaUrl!}
                     start={reel.start}
                     end={reel.end}
@@ -168,7 +173,13 @@ export default function ReelStage({ reel, playing, following, position = null, c
                   />
                 )}
               </div>
-              {!isFile && <ClipCaptions key={reel.id} reel={reel} clock={player.clock} running={player.running} showOwnCaptions={player.showOwnCaptions} />}
+              <ClipCaptions
+                key={reel.id}
+                reel={reel}
+                clock={isFile ? fileClock : player.clock}
+                running={running}
+                showOwnCaptions={isFile ? NOOP : player.showOwnCaptions}
+              />
             </>
           ) : (
             <div className="relative grid min-h-[72px] flex-1 place-items-center">
