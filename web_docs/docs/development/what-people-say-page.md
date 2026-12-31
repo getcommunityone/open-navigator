@@ -29,7 +29,9 @@ County. The owner's rule: a town's count may take in the town, its school board 
 **The town's governments** come from one lookup, `api/town_governments.py`, whatever is counted:
 
 - the town itself. A place with no government of its own stands for the one that runs it
-- its county (`jurisdiction_county`, one county for each place)
+- its county (`jurisdiction_county`, one county for each place). A city can lie in several, so another county is added when
+  the people of a ZIP code (`zip_jurisdiction_overlap`) can only add up if some of the city's residents live there. New York
+  City gets its five counties, and Hoover, Alabama its two
 - the school boards of the open public schools with an address in the town, the rule of the town's Schools tab
 
 Some records name a place and carry no id: 516 of 2,601 comment rows when this was built. One counts when its state and whole
@@ -48,8 +50,11 @@ Alabama is counted this way.
 - **Home's card** ([Home, decisions first](home-decisions-first.md)) reads the same `comment-metrics` answer and opens this page
   on the same town. With no speaker on record there, or until we know, Home has no card.
 - **The way out** is "See all of Alabama" under the count, and the place list, which has every state.
-- A city in two counties has the one county our table gives it. Other agencies (a water or transit board) aren't linked to a
-  town in our records, so they aren't counted.
+- **A small part of a city can be missed.** Where the ZIP codes it shares with another county have enough other people in
+  them, nothing proves that the city's residents live there. Birmingham, Alabama is counted without Shelby County. The info
+  button beside "This page covers" says so. `place_county` has every county of a city, but only in `gold`, which the API
+  doesn't read.
+- Other agencies (a water or transit board) aren't linked to a town in our records, so they aren't counted.
 
 ## What is on it
 

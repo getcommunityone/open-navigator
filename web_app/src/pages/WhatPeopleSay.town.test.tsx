@@ -91,6 +91,21 @@ describe('/what-people-say on a town (#5831)', () => {
     expect(other).toContain('This page covers Testville, Test County and 2 school districts.')
   })
 
+  it('says what a city’s list of counties can leave out, behind the info button beside it', () => {
+    // The town's note is the last with an info button before the place list; a county's page has nothing to add.
+    const note = (h: string) => h.slice(h.indexOf('wps-town-note'), h.indexOf('wps-place'))
+    expect(note(html)).toContain('how-calculated-btn')
+    const county = { ...town, governments: town.governments.slice(1) }
+    expect(note(draw(FULL, seeded({ ...metrics, town: county })).html)).not.toContain('how-calculated-btn')
+  })
+
+  it('leaves the sentence out when the place has no government on our record', () => {
+    const nobody = { ...town, governments: [] }
+    const page = text(draw(FULL, seeded({ ...noComments, town: nobody }, 'data-centers', { ...sides, town: nobody })).html)
+    expect(page).not.toContain('This page covers')
+    expect(page).toContain('See all of Alabama')
+  })
+
   it('says there are none on record, without the state’s, and leaves the way to the state', () => {
     const empty = text(draw(FULL, seeded(noComments, 'data-centers', { ...sides, sided_by_question: {}, sides_by_question: {}, totals: { ...sides.totals, meetings_read: 0 } })).html)
     expect(empty).toContain('We don’t have any speakers on data centers in Testville, Alabama on record yet.')

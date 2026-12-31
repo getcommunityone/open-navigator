@@ -70,12 +70,19 @@ export const placeWords = (s: Pick<SayScope, 'town' | 'stateName'>): string | nu
 
 const listed = (parts: string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))
 
-/** Whose meetings a town's count is made of: "Athens, Limestone County and 2 school districts". */
+/** Whose meetings a town's count is made of: "Athens, Limestone County and 2 school districts". Empty when it has no
+ *  government on our record. */
 export function governmentsWords(t: TownGovernments): string {
   const boards = t.governments.filter((g) => g.jurisdiction_type === 'school_district')
   const rest = t.governments.filter((g) => g.jurisdiction_type !== 'school_district').map((g) => g.name)
   return listed([...rest, ...(boards.length > 1 ? [`${fmt(boards.length)} school districts`] : boards.map((b) => b.name))])
 }
+
+/** What a city's list of governments can leave out, or null: a town or a county is never in two counties. */
+export const cityCountyNote = (t: TownGovernments): string | null =>
+  t.governments.some((g) => g.jurisdiction_type === 'city')
+    ? 'A city can lie in more than one county. We count another county only when census figures by ZIP code show that some of the city’s residents live there, so a small part of a city can be missed.'
+    : null
 
 export function sayHref(topic: string, state?: string | null, city?: string | null, townId?: string | null): string {
   const q = new URLSearchParams({ topic })

@@ -4,7 +4,10 @@ A town and its own governments (#5831): the town, its county, and the school boa
 A reader's "near me" count is held to these and never widens to the state. One lookup, so every number about the same town
 counts the same governments (AGENTS.md, "Our numbers always match").
 
-* The county comes from ``jurisdiction_county``, which places every city, town and district in one county.
+* The county comes from ``jurisdiction_county``, which places every city, town and district in one county. A city can lie in
+  several: another is added when ``zip_jurisdiction_overlap`` proves the city has residents there. That holds for New York's
+  five and Hoover's two. A small part in a ZIP code that crosses the county line can't be proven (Birmingham's part of Shelby
+  County), and the page's info button says so.
 * A place with no government of its own (a village inside a town, a community run by its county, a county that is only a
   line on the map) stands for the government that runs it: ``jurisdictions.governing_jurisdiction_id``.
 * The school boards are those of the open public schools with an address in the town, the rule of the town's Schools tab
@@ -26,7 +29,10 @@ from pydantic import BaseModel, Field
 
 from api.place_scope import clean_place_id, place_by_id
 
-_MISSING = (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError)
+_MISSING = (
+    asyncpg.exceptions.UndefinedTableError,
+    asyncpg.exceptions.UndefinedColumnError,
+)
 
 TOWN_ID_HELP = (
     "A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in "
@@ -48,7 +54,7 @@ class TownGovernments(BaseModel):
     state_code: str
     state: str | None = None
     governments: list[TownGovernment] = Field(
-        description="The town, its county and its school boards. All were looked at; not all have something on record."
+        description="The town, each county we know it has residents in, and its school boards. All were looked at; not all have something on record."
     )
 
 
@@ -74,15 +80,26 @@ class Town:
         """SQL for the id of the government a matched record belongs to, with or without an id of its own. For a query whose
         ``params`` end with those ``match`` added."""
         i, n = len(params) - 2, len(params)
-        return (
-            f"coalesce(jurisdiction_id, (${i}::text[])[array_position(${n}::text[], lower(btrim(jurisdiction_name)))])"
-        )
+        return f"coalesce(jurisdiction_id, (${i}::text[])[array_position(${n}::text[], lower(btrim(jurisdiction_name)))])"
 
 
 # The column of public_school that holds a place of each kind; a school board has no school board of its own.
-_SCHOOL_COLUMN = {"city": "jurisdiction_id", "town": "jurisdiction_id", "county": "county_jurisdiction_id"}
+_SCHOOL_COLUMN = {
+    "city": "jurisdiction_id",
+    "town": "jurisdiction_id",
+    "county": "county_jurisdiction_id",
+}
 
-# $1 the town, $2 its school boards. A district is kept whatever the census calls it: a city's own school department is
+# A ZIP code that has Z people, P of them in the city and C of them in the county, holds at least P + C - Z people who are in
+# both. Above zero, the city has residents in the county: no guess, and nothing is said of the ZIP codes where it isn't.
+_CITY_COUNTIES_SQL = """
+SELECT DISTINCT c.jurisdiction_id AS id
+FROM zip_jurisdiction_overlap p
+JOIN zip_jurisdiction_overlap c ON c.zcta = p.zcta AND c.layer = 'county'
+WHERE p.layer = 'place' AND p.jurisdiction_id = $1 AND p.population + c.population > p.zip_population
+"""
+
+# $1 the town, $2 its school boards, $3 the counties a city is proven to be in, beside the one we file it under. A district is kept whatever the census calls it: a city's own school department is
 # "not a government" there and still has a board that meets.
 _GOVERNMENTS_SQL = """
 WITH near AS (
@@ -95,6 +112,9 @@ WITH near AS (
     JOIN jurisdictions j ON j.jurisdiction_id = jc.jurisdiction_id AND j.jurisdiction_type IN ('city', 'town')
     JOIN jurisdictions c ON c.geoid = jc.county_geoid AND c.jurisdiction_type = 'county'
     WHERE jc.jurisdiction_id = $1
+    UNION ALL
+    SELECT c.jurisdiction_id, c.is_government, c.governing_jurisdiction_id, 2
+    FROM jurisdictions c WHERE c.jurisdiction_id = ANY($3::text[])
     UNION ALL
     SELECT d.jurisdiction_id, true, NULL, 3 FROM jurisdictions d WHERE d.jurisdiction_id = ANY($2::text[])
 ),
@@ -138,13 +158,31 @@ async def town_governments(conn: Any, town_id: str) -> Town:
             )
             boards = sorted(r["id"] for r in rows)
         except _MISSING as e:
-            logger.warning("town governments: public_school isn't published here yet ({}); no school boards", e)
-    rows = await conn.fetch(_GOVERNMENTS_SQL, jid, boards)
+            logger.warning(
+                "town governments: public_school isn't published here yet ({}); no school boards",
+                e,
+            )
+    counties: list[str] = []
+    if place["jurisdiction_type"] == "city":
+        try:
+            counties = sorted(
+                r["id"] for r in await conn.fetch(_CITY_COUNTIES_SQL, jid)
+            )
+        except _MISSING as e:
+            logger.warning(
+                "town governments: zip_jurisdiction_overlap isn't published here yet ({}); one county",
+                e,
+            )
+    rows = await conn.fetch(_GOVERNMENTS_SQL, jid, boards, counties)
     ids: list[str] = []
     names: list[str | None] = []
     for r in rows:
         # "Nashville" is filed under a long legal name: a record may use either.
-        own = sorted({r["full_name"], r["name"].strip().lower()}) if r["name_is_its_own"] else [None]
+        own = (
+            sorted({r["full_name"], r["name"].strip().lower()})
+            if r["name_is_its_own"]
+            else [None]
+        )
         for name in own:
             ids.append(r["jurisdiction_id"])
             names.append(name)
@@ -154,7 +192,10 @@ async def town_governments(conn: Any, town_id: str) -> Town:
             name=place["name"].split(" (", 1)[0],
             state_code=place["state_code"],
             state=place["state"],
-            governments=[TownGovernment(**{k: r[k] for k in TownGovernment.model_fields}) for r in rows],
+            governments=[
+                TownGovernment(**{k: r[k] for k in TownGovernment.model_fields})
+                for r in rows
+            ],
         ),
         ids=ids,
         names=names,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DataCenterCommentMetrics } from '../../api/dataCenters'
 import type { TopicQuestionReadings } from '../../api/questionReadings'
 import routesData from '../../data/seo/routes.json'
-import { asQuestion, atTown, bannerLine, companiesTitle, concernsTitle, governmentsWords, NAME_FITS, placeCircles, SAY_PATH, SAY_TOPICS, sayCounts, sayHref, sayScope, scopeLabel, sideRows, sidesLegend, sidesTitle, STATE_CHOICES, topWords } from './sayWords'
+import { asQuestion, atTown, bannerLine, cityCountyNote, companiesTitle, concernsTitle, governmentsWords, NAME_FITS, placeCircles, SAY_PATH, SAY_TOPICS, sayCounts, sayHref, sayScope, scopeLabel, sideRows, sidesLegend, sidesTitle, STATE_CHOICES, topWords } from './sayWords'
 
 // Test values only: none of this is served.
 const metrics = (over: Record<string, unknown> = {}) =>
@@ -52,6 +52,13 @@ describe('what the URL picks', () => {
     expect(at(g('Testville', 'city'), g('Test County', 'county'), g('Testville City Schools', 'school_district'))).toBe('Testville, Test County and Testville City Schools')
     expect(at(g('Testville', 'city'), g('Test County', 'county'), g('A', 'school_district'), g('B', 'school_district'))).toBe('Testville, Test County and 2 school districts')
     expect(at(g('Test County', 'county'))).toBe('Test County')
+    // Nothing to name: the page then leaves its sentence out.
+    expect(at()).toBe('')
+  })
+  it('says that a city can be in another county too, and says it of no town or county', () => {
+    const at = (jurisdiction_type: string) => cityCountyNote({ jurisdiction_id: 'x', name: 'Testville', state_code: 'GA', governments: [{ jurisdiction_id: 'x', name: 'Testville', jurisdiction_type }] })
+    expect(at('city')).toMatch(/more than one county.*can be missed\.$/)
+    expect([at('town'), at('county')]).toEqual([null, null])
   })
   it('names no topic by one company, and lists each once', () => {
     expect(SAY_TOPICS.map((t) => t.label).join(' ')).not.toMatch(/flock/i)

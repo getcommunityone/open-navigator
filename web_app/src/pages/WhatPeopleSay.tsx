@@ -20,7 +20,7 @@ import SayMeetings from '../components/say/SayMeetings'
 import SayPicture from '../components/say/SayPicture'
 import SayQuotes from '../components/say/SayQuotes'
 import SaySides from '../components/say/SaySides'
-import { atTown, companiesTitle, concernsTitle, DATA_CENTERS, governmentsWords, noneLine, placeWords, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope, type TopicSides } from '../components/say/sayWords'
+import { atTown, cityCountyNote, companiesTitle, concernsTitle, DATA_CENTERS, governmentsWords, noneLine, placeWords, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope, type TopicSides } from '../components/say/sayWords'
 import HowCalculated from '../components/stance/HowCalculated'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 
@@ -125,6 +125,8 @@ function Body({ s }: { s: SayScope }) {
   const questions = quotes.data?.questions ?? []
   // The governments the count was made of, as the count's own answer names them.
   const governments = dc ? metrics.data?.town : reads.data && 'town' in reads.data ? reads.data.town : null
+  const covers = governments ? governmentsWords(governments) : ''
+  const countyNote = governments ? cityCountyNote(governments) : null
   const wider = s.town && <Link to={sayHref(s.topic.slug, s.state)} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline min-[900px]:min-h-0">See all of {s.stateName}</Link>
 
   return (
@@ -147,7 +149,7 @@ function Body({ s }: { s: SayScope }) {
         ) : (
           <p className="m-0 text-base text-stone-800">{noneLine(s, m, reads.data)}</p>
         )}
-        {s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">{governments && `This page covers ${governmentsWords(governments)}. `}{wider}</p>}
+        {s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">{covers && <>This page covers {covers}. {countyNote && <><HowCalculated caption={{ basis: countyNote }} />{' '}</>}</>}{wider}</p>}
         {s.city && !s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">We have no record of {s.city}, so this page shows all of {s.stateName}.</p>}
       </div>
       <PlacePicker s={s} />

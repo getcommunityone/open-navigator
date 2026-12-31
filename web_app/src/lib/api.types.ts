@@ -26238,7 +26238,7 @@ export interface components {
         TownGovernments: {
             /**
              * Governments
-             * @description The town, its county and its school boards. All were looked at; not all have something on record.
+             * @description The town, each county we know it has residents in, and its school boards. All were looked at; not all have something on record.
              */
             governments: components["schemas"]["TownGovernment"][];
             /** Jurisdiction Id */
