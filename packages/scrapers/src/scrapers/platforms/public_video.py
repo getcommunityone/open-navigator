@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from datetime import date, datetime
 from typing import Any, Optional
 from urllib.parse import urljoin, urlsplit
@@ -25,7 +26,7 @@ from loguru import logger
 
 from scrapers.platforms.dates import all_dates
 from scrapers.platforms.granicus import parse_captions
-from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisallowed
+from scrapers.platforms.http import Blocked, PlatformFetchError, PoliteClient, RobotsDisallowed
 from scrapers.platforms.model import MeetingCaption, PlatformMeeting, PortalResult
 
 READABLE = frozenset({"vimeo"})
@@ -149,14 +150,14 @@ def meetings_from_vimeo(
                 video_clip_id=clip,
                 detail_url=watch or f"https://vimeo.com/{clip}",
                 has_video=True,
-                raw={"id": clip, "upload_date": video.get("upload_date")},
+                raw={"id": clip, "upload_date": video.get("upload_date"), "embed_privacy": video.get("embed_privacy")},
             )
         )
     return meetings
 
 
-def caption_track(config: Any) -> Optional[str]:
-    """The address of the English caption track in a player's config, or None.
+def caption_track(config: Any) -> Optional[tuple[str, bool]]:
+    """The English caption track in a player's config, as ``(address, is it automatic)``, or None.
 
     One a person made comes before Vimeo's automatic one.
     """
@@ -166,8 +167,12 @@ def caption_track(config: Any) -> Optional[str]:
         t for t in tracks or []
         if isinstance(t, dict) and isinstance(t.get("url"), str) and str(t.get("lang") or "").lower().split("-")[0] == "en"
     ]
-    english.sort(key=lambda t: "autogen" in str(t["lang"]).lower() or t.get("provenance") == "ai_generated")
-    return urljoin("https://player.vimeo.com/", english[0]["url"]) if english else None
+    if not english:
+        return None
+    auto, first = min(
+        ("autogen" in str(t["lang"]).lower() or t.get("provenance") == "ai_generated", i) for i, t in enumerate(english)
+    )
+    return urljoin("https://player.vimeo.com/", english[first]["url"]), auto
 
 
 async def fetch_caption(http: PoliteClient, clip: str) -> Optional[MeetingCaption]:
@@ -176,21 +181,49 @@ async def fetch_caption(http: PoliteClient, clip: str) -> Optional[MeetingCaptio
     if player.status_code == 404:
         return None
     try:
-        track = caption_track(json.loads(player.text))
+        found = caption_track(json.loads(player.text))
     except ValueError:
         return None
-    if not track:
+    if not found:
         return None
+    track, is_auto = found
     cues = parse_captions((await http.get(track)).text)
     if not cues:
         return None
     return MeetingCaption(
-        caption_source="vimeo_vtt",
+        caption_source="vimeo_vtt_auto" if is_auto else "vimeo_vtt",
         caption_url=track.split("?")[0],  # the rest is a signature that expires
         caption_format="vtt",
         raw_text=" ".join(c.text for c in cues),
         cues=cues,
     )
+
+
+async def add_captions(
+    http: PoliteClient, result: PortalResult, *, held: Collection[str] = (), limit: int = _MAX_CAPTIONS
+) -> int:
+    """Fetch the captions of a portal's newest videos whose words we don't hold; returns how many were found.
+
+    Run after every Vimeo list is read, because a 403 or 429 here stops the host for the rest of the run. ``held`` is the
+    ``meeting_uid`` of each meeting that has its words already.
+    """
+    # The player answers 403 for a video whose owner limits where it plays. So we never ask for one.
+    wanted = [
+        m for m in result.meetings
+        if m.video_clip_id and m.meeting_uid not in held and m.raw.get("embed_privacy") in (None, "anywhere")
+    ]
+    found = 0
+    for m in sorted(wanted, key=lambda x: x.meeting_date or date.min, reverse=True)[:limit]:
+        try:
+            m.caption = await fetch_caption(http, m.video_clip_id)
+        except (Blocked, RobotsDisallowed) as exc:
+            logger.warning("vimeo {}: captions stopped at {}: {}", result.portal, m.video_clip_id, exc.status)
+            break
+        except PlatformFetchError as exc:  # one bad video; the next run asks again
+            logger.warning("vimeo {}: no captions for {}: {}", result.portal, m.video_clip_id, exc)
+            continue
+        found += m.caption is not None
+    return found
 
 
 async def read_portal(
@@ -256,17 +289,6 @@ async def read_portal(
     result.meetings = meetings_from_vimeo(
         videos, portal=key, since=since, jurisdiction_id=jurisdiction_id, state_code=state_code,
     )
-    if stopped is None:
-        # The player answers 403 for a video whose owner limits where it plays, and a 403 stops the host. So we never ask for one.
-        limited = {str(v.get("id")) for v in videos if v.get("embed_privacy") not in (None, "anywhere")}
-        playable = [m for m in result.meetings if m.video_clip_id not in limited]
-        for m in sorted(playable, key=lambda x: x.meeting_date or date.min, reverse=True)[:_MAX_CAPTIONS]:
-            try:
-                m.caption = await fetch_caption(http, m.video_clip_id or "")
-            except (RobotsDisallowed, PlatformFetchError) as exc:
-                # The meetings are kept without the rest of the captions; the next run asks again.
-                logger.warning("vimeo {}: captions stopped at {}: {}", key, m.video_clip_id, exc.status)
-                break
     result.status = "ok" if result.meetings else "empty"
     result.detail = f"{len(result.meetings)} meetings"
     if stopped is not None:

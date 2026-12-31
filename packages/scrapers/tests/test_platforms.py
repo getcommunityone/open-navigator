@@ -674,9 +674,9 @@ def test_chicago_clerk_vimeo_is_registered():
     assert (target.portal, target.jurisdiction_id) == ("user100351763", "chicago_1714000")
 
 
-def _vimeo_read(answers: dict[str, httpx.Response], videos: list[dict]):
+def _vimeo_read(answers: dict[str, httpx.Response], videos: list[dict], held: tuple[str, ...] = ()):
     """Read one Vimeo user with stand-in answers; returns the result and the paths asked for."""
-    from scrapers.platforms.public_video import read_portal
+    from scrapers.platforms.public_video import add_captions, read_portal
 
     asked: list[str] = []
 
@@ -690,7 +690,9 @@ def _vimeo_read(answers: dict[str, httpx.Response], videos: list[dict]):
 
     async def go():
         async with polite(handler) as http:
-            return await read_portal(http, url="https://vimeo.com/testville")
+            result = await read_portal(http, url="https://vimeo.com/testville")
+            await add_captions(http, result, held=held)
+            return result
 
     return asyncio.run(go()), asked
 
@@ -718,10 +720,11 @@ def test_vimeo_captions_come_with_the_meeting_5919():
     )
     by_clip = {m.video_clip_id: m for m in result.meetings}
     cap = by_clip["1"].caption
-    assert (cap.caption_source, cap.caption_url) == ("vimeo_vtt", "https://captions.vimeo.com/captions/1.vtt")
+    assert (cap.caption_source, cap.caption_url) == ("vimeo_vtt_auto", "https://captions.vimeo.com/captions/1.vtt")
     assert cap.raw_text == "All right. Thank you. Good morning."
     assert cap.cues[0].start == 2852.379
     assert by_clip["1"].transcription_status == "captions"
+    assert by_clip["2"].caption.caption_source == "vimeo_vtt"
     assert by_clip["2"].caption.caption_url == "https://player.vimeo.com/texttrack/2.vtt"
     assert {by_clip[c].transcription_status for c in "345"} == {"queued_whisper"}
     assert "/video/5/config" not in asked
@@ -733,6 +736,54 @@ def test_vimeo_block_on_captions_stops_them_and_keeps_the_meetings_5919():
     )
     assert result.status == "ok" and len(result.meetings) == 2
     assert asked[-1] == "/video/2/config"
+
+
+def test_vimeo_one_bad_video_does_not_stop_the_others_and_held_ones_are_not_asked_5919():
+    vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nGood morning.\n"
+    result, asked = _vimeo_read(
+        {
+            "/video/3/config": httpx.Response(410),
+            "/video/1/config": httpx.Response(200, json={"request": {"text_tracks": [{"lang": "en", "url": "/t/1.vtt"}]}}),
+            "/t/1.vtt": httpx.Response(200, text=vtt),
+        },
+        [_vimeo_video(1, "2026-12-01"), _vimeo_video(2, "2026-12-02"), _vimeo_video(3, "2026-12-03")],
+        held=("vimeo:2",),
+    )
+    assert {m.video_clip_id for m in result.meetings if m.caption} == {"1"}
+    assert "/video/2/config" not in asked
+
+
+def test_vimeo_captions_are_read_after_every_list_5919():
+    """A refusal on one video's captions stops Vimeo for the run, so no list may still be waiting."""
+    from types import SimpleNamespace
+
+    from scrapers.platforms.discover import PortalTarget
+    from scrapers.platforms.run import read_targets
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.path.endswith("/videos.json"):
+            return httpx.Response(200, json=[_vimeo_video(1 if "one" in req.url.path else 2, "2026-12-01")])
+        return httpx.Response(403)
+
+    targets = [
+        PortalTarget(platform="vimeo", portal=p, jurisdiction_id=p, state_code="AL", found_via="survey", url=f"https://vimeo.com/{p}")
+        for p in ("one", "two")
+    ]
+
+    async def go():
+        async with polite(handler) as http:
+            return await read_targets(http, targets, SimpleNamespace(since=None, apply=False), None, concurrency=4)
+
+    assert [(r.status, len(r.meetings)) for r in asyncio.run(go())] == [("ok", 1), ("ok", 1)]
+
+
+def test_store_keeps_paid_transcripts_and_a_held_captions_status_5919():
+    from scrapers.platforms.store import CAPTION_UPSERT, KEEP_CAPTIONS_STATUS
+
+    assert CAPTION_UPSERT.endswith("WHERE bronze_platform_meeting_caption.caption_source <> 'vidnavigator'")
+    assert "transcription_status = 'captions'" in KEEP_CAPTIONS_STATUS
 
 
 def test_vimeo_missing_clip_is_empty_and_bare_user_is_not_an_archive_3237():

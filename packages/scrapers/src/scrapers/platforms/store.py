@@ -205,6 +205,20 @@ def _upsert_sql(
     return f"INSERT INTO {table} ({', '.join(cols)}) VALUES %s ON CONFLICT ({', '.join(key)}) DO UPDATE SET {updates}"
 
 
+# A transcript we paid for has speaker letters, so a platform's own captions never replace it (#5919).
+CAPTION_UPSERT = (
+    _upsert_sql(CAPTION_TABLE, CAPTION_COLS, ("platform", "meeting_uid"))
+    + " WHERE bronze_platform_meeting_caption.caption_source <> 'vidnavigator'"
+)
+# A read that didn't fetch a meeting's words says 'queued_whisper'. When we hold them already, it isn't queued again.
+KEEP_CAPTIONS_STATUS = f"""
+UPDATE {MEETING_TABLE} m SET has_captions = true, transcription_status = 'captions'
+FROM {CAPTION_TABLE} c
+WHERE c.platform = m.platform AND c.meeting_uid = m.meeting_uid AND btrim(c.raw_text) <> ''
+  AND m.platform = %s AND m.meeting_uid = ANY(%s) AND m.transcription_status <> 'captions'
+"""
+
+
 class PlatformStore:
     """psycopg2 writer for the three bronze tables (the local warehouse; never Neon)."""
 
@@ -228,6 +242,16 @@ class PlatformStore:
                 (platform, portal),
             )
             return {uid: ts for uid, ts in cur.fetchall()}
+
+    def held_captions(self, platform: str, portal: str) -> set[str]:
+        """The ``meeting_uid`` of each of a portal's meetings whose words we hold."""
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT c.meeting_uid FROM {CAPTION_TABLE} c JOIN {MEETING_TABLE} m USING (platform, meeting_uid) "
+                f"WHERE m.platform = %s AND m.portal = %s AND btrim(c.raw_text) <> ''",
+                (platform, portal),
+            )
+            return {uid for (uid,) in cur.fetchall()}
 
     def board_counts(self, platform: str, portals: Sequence[str]) -> tuple[int, int]:
         """``(files, files with a board)`` held for these portals; a file is one agenda or minutes link."""
@@ -266,9 +290,8 @@ class PlatformStore:
                     )
                     caps = [r for r in (caption_row(m, now) for m in meetings) if r]
                     if caps:
-                        psycopg2.extras.execute_values(
-                            cur, _upsert_sql(CAPTION_TABLE, CAPTION_COLS, ("platform", "meeting_uid")), caps
-                        )
+                        psycopg2.extras.execute_values(cur, CAPTION_UPSERT, caps)
+                    cur.execute(KEEP_CAPTIONS_STATUS, (result.platform, [m.meeting_uid for m in meetings]))
                 cur.execute(
                     f"SELECT count(*), max(meeting_date) FILTER (WHERE meeting_date <= current_date) "
                     f"FROM {MEETING_TABLE} WHERE platform = %s AND portal = %s",
