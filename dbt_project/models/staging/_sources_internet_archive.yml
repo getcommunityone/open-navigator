@@ -69,3 +69,22 @@ sources:
             description: "The same lines with their times: a list of {text, start, duration}, in seconds."
           - name: fetched_at
             description: "When the row was last written."
+      - name: bronze_web_archive_government_document
+        description: >
+          The addresses on governments' own websites that archive.org saved and that look like an agenda, minutes or a meeting
+          page (#5880), whole: names and all, never served from here. One row per place and address. PK (jurisdiction_id,
+          original_url). Loaded by `python -m ingestion.internet_archive.load_government_documents --folder <dir> --apply` from
+          the folders the lookup writes; loading a folder again adds nothing.
+        columns:
+          - name: jurisdiction_id
+            description: "The government whose website the address is on."
+          - name: original_url
+            description: "The address on the government's own site."
+          - name: archive_url
+            description: "The copy archive.org saved: https://web.archive.org/web/<capture time>/<original_url>."
+          - name: capture_time
+            description: "When archive.org saved that copy (UTC); the newest capture we were given."
+          - name: mime_type
+            description: "The file type archive.org recorded, e.g. 'application/pdf'."
+          - name: loaded_at
+            description: "When the row was added or last given a newer capture."

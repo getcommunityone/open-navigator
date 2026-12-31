@@ -78,3 +78,19 @@ def public_dns_transport() -> httpx.HTTPTransport:
     transport = httpx.HTTPTransport()
     transport._pool._network_backend = _Backend()  # type: ignore[attr-defined]
     return transport
+
+
+def public_dns_async_transport() -> httpx.AsyncHTTPTransport:
+    """The same for an ``httpx.AsyncClient`` (#5880): the API shows files archive.org saved."""
+    import asyncio
+
+    from httpcore._backends.auto import AutoBackend
+
+    class _Backend(AutoBackend):
+        async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+            address = await asyncio.to_thread(public_address, host)
+            return await super().connect_tcp(address or host, port, timeout, local_address, socket_options)
+
+    transport = httpx.AsyncHTTPTransport()
+    transport._pool._network_backend = _Backend()  # type: ignore[attr-defined]
+    return transport

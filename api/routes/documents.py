@@ -136,6 +136,16 @@ def _resolve_response_type(upstream_content_type: str | None) -> tuple[str, str]
     return "application/octet-stream", "attachment"
 
 
+def _mounts(url: str) -> dict[str, httpx.AsyncBaseTransport]:
+    """How to reach the host of a file archive.org saved (#5880): by its public DNS address, since the lookup behind the
+    owner's VPN gives a wrong one (#5812). No other host is touched."""
+    if (urlparse(url).hostname or "").lower() != "web.archive.org":
+        return {}
+    from scrapers.net.public_dns import public_dns_async_transport
+
+    return {"https://web.archive.org": public_dns_async_transport()}
+
+
 def _redirect_target(current_url: str, location: str) -> str:
     """The address a redirect leads to, in a form Python's TLS check can verify (#5715).
 
@@ -176,7 +186,7 @@ async def fetch_public_document(
     ``_validate_public_url`` (#2144). Returns ``(status, body, content_type)``; the body is bounded by ``_MAX_BYTES``.
     Raises ``_BlockedTargetError`` for a non-public target and ``HTTPException(502)`` for too many redirects."""
     current_url = url
-    async with httpx.AsyncClient(follow_redirects=False, timeout=timeout, headers=headers) as client:
+    async with httpx.AsyncClient(follow_redirects=False, timeout=timeout, headers=headers, mounts=_mounts(url)) as client:
         for _ in range(_MAX_REDIRECTS + 1):
             await _validate_public_url(current_url)
             async with client.stream("GET", current_url, follow_redirects=False) as resp:
@@ -221,7 +231,7 @@ async def proxy_document(
         headers = {"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"}
 
         async with httpx.AsyncClient(
-            follow_redirects=False, timeout=_TIMEOUT, headers=headers
+            follow_redirects=False, timeout=_TIMEOUT, headers=headers, mounts=_mounts(url)
         ) as client:
             for attempt in range(_RETRY_ATTEMPTS):
                 current_url = url

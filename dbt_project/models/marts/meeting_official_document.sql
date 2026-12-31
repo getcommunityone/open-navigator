@@ -35,6 +35,10 @@
     A file with no board in its name (CivicPlus files read before #5716) is never this meeting's: taken as the day's only
     meeting, 29 of 32 checked were right (2026-12-30), under the 95 in 100 asked of this table. same_board: 38 of 40.
 
+    FILES ARCHIVE.ORG SAVED (source 'web_archive', #5880) come from the government's own website. They follow the same rules,
+    and only fill gaps: one goes when another source has the board's file of that kind. Their name is read from an address, so
+    they have one rule more: the name may hold no word the recording's lacks, and the recording may not name another town.
+
     ONE COPY: a place that lists a meeting on two platforms (Granicus and Legistar) shows its file once.
 
     LEFT OUT: files whose name says the meeting was cancelled, and Swagit's agenda links, which no longer open at the
@@ -106,7 +110,8 @@ document as materialized (
             case when d.source = 'own_website' then regexp_replace(substring(d.document_url from '[^/]+$'), '%20|[-_+.]', ' ', 'g') end)), '')
                                            as full_name,
         d.source,
-        e.video_id                         as linked_video_id
+        -- a 'web_archive' file was linked by the board in its address, which says no more than the name compared below
+        case when d.source <> 'web_archive' then e.video_id end as linked_video_id
     from {{ ref('event_meeting_document') }} as d
     inner join recording_day as y on y.jurisdiction_id = d.jurisdiction_id and y.meeting_date = d.doc_date
     left join {{ ref('event_meeting') }} as e on e.event_meeting_id = d.event_meeting_id
@@ -154,6 +159,8 @@ recording_name as materialized (
 typed as materialized (
     select
         d.*,
+        -- an agenda and its packet, saved from the government's own site by archive.org, are two files of one meeting (#5880)
+        d.source = 'web_archive' and concat_ws(' ', d.document_title, d.document_url) ~* 'packet' as is_own_packet,
         case
             when n.raw_type <> 'governing_board' then n.raw_type
             when n.raw_type is null then null
@@ -167,7 +174,8 @@ typed as materialized (
         coalesce(n.all_words, '{}'::text[]) as all_words,
         -- one platform writes "5:00 p.m. City Council" where the other writes "City Council Meeting"
         coalesce(nullif({{ platform_meeting_body_key("regexp_replace(d.document_title, '\s+meeting\M', '', 'gi')") }}, ''), 'url:' || d.document_url) as body_key,
-        {{ meeting_name_words('j.name') }} as place_words
+        {{ meeting_name_words('j.name') }} as place_words,
+        j.name                             as place_name
     from document as d
     left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = d.jurisdiction_id
     left join document_name as n on n.full_name = d.full_name
@@ -176,7 +184,7 @@ typed as materialized (
 matched as materialized (
     select
         r.video_id, r.meeting_key, r.jurisdiction_id, r.state_code, r.state, r.meeting_date,
-        d.document_url, d.document_type, d.document_title, d.source, d.body_type, d.body_key,
+        d.document_url, d.document_type, d.document_title, d.source, d.body_type, d.body_key, d.is_own_packet,
         -- 'granicus:<host>:clip<n>' is the recording whose own agenda page is https://<host>/AgendaViewer.php?...clip_id=<n>
         coalesce(
             r.video_id like 'granicus:%'
@@ -206,7 +214,31 @@ matched as materialized (
                     select 1 from unnest(d.words) as w(word)
                     where w.word = any(rn.words) and not w.word = any(d.place_words)
                 )
-            ),
+            )
+            and (d.source <> 'web_archive' or (
+                -- #5880: a file known only by its address must hold no word the recording's name lacks ("Canoe Launch City
+                -- Council" is one item's paper), and neither may be a sitting the other isn't
+                not exists (
+                    select 1 from unnest(d.all_words) as w(word)
+                    where not w.word = any(rn.all_words)
+                      and w.word !~ '^(council|board|commission|commissioners|committee|mayor|select|selectmen|regular|reg|special|session|work|workshop|study|mtg|public|hearing|notice|draft|rev|revision|edited|ada)$'
+                )
+                and (r.recording_name ~* '\m(conference|trustees)\M') = (d.full_name ~* '\m(conference|trustees)\M')
+                -- an Indiana county has a council and commissioners, both read as county_commission
+                and not (
+                    r.body_type = 'county_commission'
+                    and (d.full_name ~* '\mcouncil\M' and r.recording_name ~* '\mcommission(ers?)?\M' and r.recording_name !~* '\mcouncil\M'
+                        or d.full_name ~* '\mcommission(ers?)?\M' and r.recording_name ~* '\mcouncil\M' and r.recording_name !~* '\mcommission(ers?)?\M')
+                )
+                -- "Montezuma County Board of Health Meeting" is filed under the county's board, whose minutes these are not
+                and coalesce(lower(d.full_name) like '%' || substring(lower(r.recording_name)
+                    from '\mboard of (health|education|appeals|adjustment|elections?|equalization|assessors|review|ethics)\M') || '%', true)
+                -- a channel that films its neighbours too: "Village of Armada Planning Commission" filed under Memphis
+                and not exists (
+                    select 1 from regexp_matches(r.recording_name, '\m(?:city|town|township|village|borough|county) of ([a-z]+)', 'gi') as g(place)
+                    where position(lower(g.place[1]) in lower(d.place_name)) = 0
+                )
+            )),
             false
         )                                                           as is_same_board,
         -- how near the two names are: a shared word counts for the file, a word only the file has counts against it
@@ -244,7 +276,11 @@ ranked as (
         -- Granicus lists a finished meeting by its event and by its clip: the clip's page is the one that stays
         bool_or(m.source = 'granicus' and m.document_url ~ 'clip_id=') over (
             partition by m.video_id, m.document_type, m.body_key
-        )                                                                                         as has_clip
+        )                                                                                         as has_clip,
+        -- #5880: another source has this board's file of this kind, so the copy archive.org saved is not a second one
+        bool_or(m.source <> 'web_archive' and (m.is_same_board or m.is_linked)) over (
+            partition by m.video_id, m.document_type
+        )                                                                                         as is_held
     from linked as m
 ),
 
@@ -253,6 +289,7 @@ pair as materialized (
     from ranked
     where source = kept_source
       and not (source = 'granicus' and has_clip and document_url !~ 'clip_id=')
+      and not (source = 'web_archive' and is_same_board and is_held)
 ),
 
 board_day as (
@@ -273,7 +310,7 @@ scored as (
     from pair as p
     left join board_day as b
         on b.jurisdiction_id = p.jurisdiction_id and b.meeting_date = p.meeting_date and b.body_type = p.body_type
-    window w as (partition by p.video_id, p.document_type)
+    window w as (partition by p.video_id, p.document_type, p.is_own_packet)
 ),
 
 judged as (
@@ -285,7 +322,7 @@ judged as (
             when s.is_same_board
                 and s.name_score = s.best_score
                 and count(*) filter (where s.is_same_board and s.name_score = s.best_score)
-                    over (partition by s.video_id, s.document_type) = 1
+                    over (partition by s.video_id, s.document_type, s.is_own_packet) = 1
                 and (s.is_same_sitting or (s.n_board_recordings = 1 and s.n_board_files = 1 and not s.is_wrong_sitting)) then 'same_board'
             else 'same_place_and_day'
         end as match_basis

@@ -1,0 +1,187 @@
+version: 2
+
+# #5880: agendas and minutes among the addresses archive.org saved from governments' own websites. How they are read, what is
+# left out and the checks: web_docs/docs/development/web-archive-government-documents.md.
+
+models:
+  - name: int_web_archive_meeting_document
+    description: >
+      The agendas and minutes among the addresses archive.org saved from governments' own websites (#5880), with the day, kind
+      and board read from the address. One row per (jurisdiction_id, original_url). Read by event_meeting_document.
+    columns:
+      - name: event_meeting_document_id
+        description: "Primary key: md5(jurisdiction_id | url_sha256)."
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "The government whose website the file is on."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_type
+        description: "municipality, county or school_district, as event_meeting_document writes it."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['municipality', 'county', 'school_district']
+      - name: census_geoid
+        description: "The geoid at the end of jurisdiction_id."
+      - name: url_sha256
+        description: "SHA-256 of original_url, as bronze_meeting_document_text keys a file."
+      - name: state_code
+        description: "2-letter state."
+      - name: state
+        description: "State name."
+      - name: document_type
+        description: "agenda or minutes. An agenda packet is an agenda; its name says packet."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['agenda', 'minutes']
+      - name: document_url
+        description: "What a reader opens: the copy archive.org saved. A PDF's address has 'if_' after the time, which gives the file itself."
+        data_tests:
+          - not_null
+      - name: original_url
+        description: "The address on the government's own site."
+        data_tests:
+          - not_null
+      - name: doc_date
+        description: "The one full day the address names; always a past day."
+        data_tests:
+          - not_null
+      - name: meeting_title
+        description: "The name in the address, without its date and version. Null when it names no board."
+      - name: body_key
+        description: "Canonical body key of meeting_title."
+      - name: source
+        description: "Always 'web_archive'."
+      - name: created_at
+        description: "When the address was loaded."
+
+unit_tests:
+  - name: web_archive_address_gives_the_day_kind_and_board_5880
+    description: >
+      The ways a day is written in an address, the kind from the file or its folder, and the board from the file or its
+      folder. A PDF opens as the file itself, a page as archive.org's page.
+    model: int_web_archive_meeting_document
+    given:
+      - &places
+        input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: springfield_0177256, name: Springfield, jurisdiction_type: city, state_code: AL, state_name: Alabama}
+          - {jurisdiction_id: glen_01125, name: Glen County, jurisdiction_type: county, state_code: AL, state_name: Alabama}
+      - input: source('bronze', 'bronze_web_archive_government_document')
+        rows:
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/files/city-council-agenda-2026-01-05.pdf', archive_url: 'https://web.archive.org/web/20260201000000/https://www.springfield.gov/files/city-council-agenda-2026-01-05.pdf', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/files/City%20Council%20Minutes%2001052026.pdf', archive_url: 'https://web.archive.org/web/20260201000000/a2', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/wp-content/uploads/2025/06/Planning-Commission-Minutes-5.14.25-draft.pdf', archive_url: 'https://web.archive.org/web/20260201000000/a3', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/files/January%205%202026%20Parks%20Board%20Agenda%20Packet.pdf', archive_url: 'https://web.archive.org/web/20260201000000/a4', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_01052026-2915', archive_url: 'https://web.archive.org/web/20260201000000/a5', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: text/html, original_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_01062026-2916?html=true', archive_url: 'https://web.archive.org/web/20260201000000/a6', capture_time: '2026-02-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/pdf, original_url: 'https://www.springfield.gov/planning-commission/minutes/2026-03-04.pdf', archive_url: 'https://web.archive.org/web/20260401000000/a7', capture_time: '2026-04-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: springfield_0177256, mime_type: application/msword, original_url: 'https://www.springfield.gov/files/CityCouncilAgenda_020326.doc', archive_url: 'https://web.archive.org/web/20260401000000/a8', capture_time: '2026-04-01', loaded_at: '2026-12-31'}
+          - {jurisdiction_id: glen_01125, mime_type: application/pdf, original_url: 'https://glencounty.gov/uploads/June_18_2024_BOC_Agenda.pdf', archive_url: 'https://web.archive.org/web/20260401000000/a9', capture_time: '2026-04-01', loaded_at: '2026-12-31'}
+    expect:
+      rows:
+        - {document_url: 'https://web.archive.org/web/20260201000000if_/https://www.springfield.gov/files/city-council-agenda-2026-01-05.pdf', original_url: 'https://www.springfield.gov/files/city-council-agenda-2026-01-05.pdf', document_type: agenda, doc_date: '2026-01-05', meeting_title: City Council}
+        - {document_url: 'https://web.archive.org/web/20260201000000if_/a2', original_url: 'https://www.springfield.gov/files/City%20Council%20Minutes%2001052026.pdf', document_type: minutes, doc_date: '2026-01-05', meeting_title: City Council}
+        - {document_url: 'https://web.archive.org/web/20260201000000if_/a3', original_url: 'https://www.springfield.gov/wp-content/uploads/2025/06/Planning-Commission-Minutes-5.14.25-draft.pdf', document_type: minutes, doc_date: '2025-05-14', meeting_title: Planning Commission (draft)}
+        - {document_url: 'https://web.archive.org/web/20260201000000if_/a4', original_url: 'https://www.springfield.gov/files/January%205%202026%20Parks%20Board%20Agenda%20Packet.pdf', document_type: agenda, doc_date: '2026-01-05', meeting_title: Parks Board}
+        - {document_url: 'https://web.archive.org/web/20260201000000if_/a5', original_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_01052026-2915', document_type: agenda, doc_date: '2026-01-05', meeting_title: null}
+        - {document_url: 'https://web.archive.org/web/20260201000000/a6', original_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_01062026-2916?html=true', document_type: agenda, doc_date: '2026-01-06', meeting_title: null}
+        - {document_url: 'https://web.archive.org/web/20260401000000if_/a7', original_url: 'https://www.springfield.gov/planning-commission/minutes/2026-03-04.pdf', document_type: minutes, doc_date: '2026-03-04', meeting_title: Planning Commission}
+        - {document_url: 'https://web.archive.org/web/20260401000000/a8', original_url: 'https://www.springfield.gov/files/CityCouncilAgenda_020326.doc', document_type: agenda, doc_date: '2026-02-03', meeting_title: City Council}
+        - {document_url: 'https://web.archive.org/web/20260401000000if_/a9', original_url: 'https://glencounty.gov/uploads/June_18_2024_BOC_Agenda.pdf', document_type: agenda, doc_date: '2024-06-18', meeting_title: Board of Commissioners}
+
+  - name: web_archive_address_without_one_day_is_left_out_5880
+    description: >
+      No row for an address with two days, a month alone, an upload folder's year and month, a document number, a day that
+      hasn't come, or the day the minutes were approved.
+    model: int_web_archive_meeting_document
+    given:
+      - *places
+      - input: source('bronze', 'bronze_web_archive_government_document')
+        format: sql
+        rows: |
+          select 'springfield_0177256'::text as jurisdiction_id, 'https://www.springfield.gov' || a.path as original_url,
+                 'https://web.archive.org/web/20260201000000/https://www.springfield.gov' || a.path as archive_url,
+                 '2026-02-01'::timestamptz as capture_time, 'application/pdf'::text as mime_type, '2026-12-31'::timestamptz as loaded_at
+          from (values
+              ('/files/council-agenda-4-9-2025-and-4-29-2025.pdf'),
+              ('/files/Council-Minutes-June-24-25-2015.pdf'),
+              ('/files/council-minutes-january-2026.pdf'),
+              ('/wp-content/uploads/2025/06/council-agenda.pdf'),
+              ('/DocumentCenter/View/100126/Council-Agenda'),
+              ('/files/council-agenda-102025.pdf'),
+              ('/files/council-agenda-2031-01-05.pdf'),
+              ('/files/council-minutes-approved-1-20-26.pdf')
+          ) as a(path)
+    expect:
+      rows: []
+
+  - name: web_archive_lists_and_unfit_files_are_left_out_5880
+    description: >
+      No row for a page that lists files, a calendar, an attachment or a cancelled meeting, nor for a file about a job
+      applicant, an employee, a student or a private person's case, nor for anything explicit. Only the council's agenda stays.
+    model: int_web_archive_meeting_document
+    given:
+      - *places
+      - input: source('bronze', 'bronze_web_archive_government_document')
+        format: sql
+        rows: |
+          select 'springfield_0177256'::text as jurisdiction_id, 'https://www.springfield.gov' || a.path as original_url,
+                 'https://web.archive.org/web/20260201000000/https://www.springfield.gov' || a.path as archive_url,
+                 '2026-02-01'::timestamptz as capture_time, a.mime as mime_type, '2026-12-31'::timestamptz as loaded_at
+          from (values
+              ('/files/council-agenda-2026-01-05.pdf', 'application/pdf'),
+              ('/AgendaCenter/PreviousVersions/_01052026-2915', 'text/html'),
+              ('/calendar/council-agenda-2026-01-05.pdf', 'application/pdf'),
+              ('/meetings/council-agenda-2026-01-06', 'text/html'),
+              ('/images/council-agenda-2026-01-06.png', 'image/png'),
+              ('/files/council-agenda-2026-01-06-staff-report.pdf', 'application/pdf'),
+              ('/files/council-agenda-2026-01-06-CANCELLED.pdf', 'application/pdf'),
+              ('/jobs/job-application-minutes-clerk-2026-01-06.pdf', 'application/pdf'),
+              ('/hr/personnel-files/minutes-2026-01-06.pdf', 'application/pdf'),
+              ('/hr/personnel-board-disciplinary-hearing-agenda-2026-01-06.pdf', 'application/pdf'),
+              ('/schools/student-hearing-minutes-2026-01-06.pdf', 'application/pdf'),
+              ('/schools/student-expulsion-appeal-agenda-2026-01-06.pdf', 'application/pdf'),
+              ('/court/criminal-case-no-1234-minutes-2026-01-06.pdf', 'application/pdf'),
+              ('/police/complaint-review-minutes-2026-01-06.pdf', 'application/pdf'),
+              ('/files/xxx-nude-videos-agenda-2026-01-06.pdf', 'application/pdf')
+          ) as a(path, mime)
+    expect:
+      rows:
+        - {original_url: 'https://www.springfield.gov/files/council-agenda-2026-01-05.pdf', document_type: agenda, doc_date: '2026-01-05', meeting_title: Council}
+
+  - name: web_archive_file_saved_twice_shows_once_5880
+    description: >
+      The final minutes go before the draft, the newest saved copy before an older one, and CivicPlus's current agenda before
+      the one it moved aside.
+    model: int_web_archive_meeting_document
+    given:
+      - *places
+      - input: source('bronze', 'bronze_web_archive_government_document')
+        format: sql
+        rows: |
+          select 'springfield_0177256'::text as jurisdiction_id, 'https://www.springfield.gov' || a.path as original_url,
+                 'https://web.archive.org/web/20260201000000/https://www.springfield.gov' || a.path as archive_url,
+                 a.saved::timestamptz as capture_time, 'application/pdf'::text as mime_type, '2026-12-31'::timestamptz as loaded_at
+          from (values
+              ('/files/council-minutes-2026-01-05-draft.pdf', '2026-03-01'),
+              ('/files/council-minutes-2026-01-05-final.pdf', '2026-02-01'),
+              ('/a/planning-commission-agenda-2026-01-07.pdf', '2026-02-01'),
+              ('/b/planning-commission-agenda-2026-01-07.pdf', '2026-03-01'),
+              ('/AgendaCenter/ViewFile/Agenda/_01092026-20', '2026-02-01'),
+              ('/AgendaCenter/ViewFile/ArchivedAgenda/_01092026-19', '2026-02-01')
+          ) as a(path, saved)
+    expect:
+      rows:
+        - {original_url: 'https://www.springfield.gov/files/council-minutes-2026-01-05-final.pdf', document_type: minutes}
+        - {original_url: 'https://www.springfield.gov/b/planning-commission-agenda-2026-01-07.pdf', document_type: agenda}
+        - {original_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_01092026-20', document_type: agenda}

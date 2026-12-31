@@ -114,10 +114,22 @@ def test_a_failed_query_is_a_500_without_its_words(monkeypatch):
         ("https://x.gov/AgendaCenter/ViewFile/Agenda/_12072026-1", True),
         ("https://x.gov/files/Agenda.DOCX", False),
         ("https://x.gov/agenda.html?x=1", False),
+        ("https://web.archive.org/web/20260101000000if_/https://x.gov/a.pdf", True),
+        ("https://web.archive.org/web/20260101000000if_/https://x.gov/DocumentCenter/View/12/Agenda", True),
+        ("https://web.archive.org/web/20260101000000/https://x.gov/AgendaCenter/ViewFile/Agenda/_12072026-1?html=true", False),
+        ("https://web.archive.org/web/20260101000000/https://x.gov/council-minutes/", False),
     ],
 )
 def test_word_files_and_web_pages_open_at_the_source(url, here):
     assert meeting_official_documents.opens_here(url) is here
+
+
+def test_a_file_archive_org_saved_says_so_in_plain_words(monkeypatch):
+    """#5880: the reader sees whose file it is and who kept the copy, never the source's code."""
+    conn = _Conn([_row(source="web_archive", url="https://web.archive.org/web/20260101000000if_/https://x.gov/a.pdf")])
+    doc = _client(monkeypatch, conn).get("/api/meeting-documents", params={"video_id": "abc"}).json()["documents"][0]
+    assert doc["source_label"] == "The government's own website, saved by archive.org"
+    assert doc["opens_here"] is True
 
 
 async def _blocked(_url):
