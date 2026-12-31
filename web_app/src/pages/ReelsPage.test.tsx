@@ -324,6 +324,15 @@ describe('My block, signed in (#5624)', () => {
     expect(html).not.toContain(near.blockGroup)
     expect(html).not.toMatch(/block group|tract/i)
   })
+  it('links to what is around the reader, also with no clip near them', async () => {
+    const link = /<a [^>]*href="\/near-home"[^>]*>See what is around you<\/a>/
+    expect(await page({ nearBlock: near })).toMatch(link)
+    const none = { ...nearList('place', { block_group: 0, tract: 0, zip: 0, place: 0 }), items: [], total: 0 }
+    const html = await page({ nearBlock: near }, none)
+    expect(html).toMatch(link)
+    expect(html).not.toContain(near.blockGroup)
+    expect(await page(null)).not.toMatch(link)
+  })
   it('says why when it widened by itself, and only the count when the reader picked the area', async () => {
     const wide = nearList('zip', { block_group: 0, tract: 0, zip: 1, place: 25 })
     expect(await page({ nearBlock: near }, wide)).toContain('1 clip in your ZIP code. None in your neighborhood yet.')

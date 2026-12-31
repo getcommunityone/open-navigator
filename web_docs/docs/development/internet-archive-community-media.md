@@ -226,7 +226,10 @@ where the website we hold is `.gov`).
 (`/services/search/v1/scrape`) gave small pages (100 and 137 items) the answer to an earlier query that had the same
 `fields` and `count`, even for a search word that matches nothing. Pages of 1,009 items and more answered their own
 query in every try. So `--fill-descriptions` stops (exit 5) on a page where fewer than 9 in 10 descriptions mention
-agenda or minutes. The ordinary catalog read has no such check.
+agenda or minutes. The ordinary catalog read and the nightly run stop the same way
+([#5728](https://github.com/getcommunityone/open-navigator/issues/5728)): a page where more than 1 item in 100 is from
+another collection, dated before `--since` or added before `--added-since` is not written, and the next run asks for it
+again. A wrong page whose items all fit the query can't be told from a right one.
 
 **The catalog is not complete.** The table holds 470,003 items. The log of the 20 December run ends at 470,000 items on
 a dropped connection, and archive.org now lists 611,547 for the same query (10,000 read and 601,547 left). A full read
