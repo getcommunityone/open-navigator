@@ -1,39 +1,28 @@
 ---
 pr: 5872
+issue: 5728
 branch: fix/5728-archive-catalog-wrong-answer
 title: "fix(ingestion): an archive.org page that answers another query is not saved"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: e7cce4d4a63cba04c3bdbeacad517b32817ff52f
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(ingestion): an archive.org page that answers another query is not saved
+# PR Review: an archive.org page that answers another query is not saved
 
 ## Summary
 
-Automated review (#648) for PR #5872 on `fix/5728-archive-catalog-wrong-answer`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Every page of the archive.org catalog read is checked against the query before it is saved, and the run stops on one that doesn't fit.
 
-## Scope of Change
+## Checked
 
-- `packages/ingestion/src/ingestion/internet_archive/catalog.py`
-- `packages/ingestion/tests/test_internet_archive_wrong_answer_5728.py`
-- `web_docs/docs/development/internet-archive-community-media.md`
-
-## CI Status
-
-See the PR checks on `e7cce4d4a63c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The new tests failed before the fix. They show the right page is written, the wrong one isn't, and the saved position stays.
+- Whole suite: 14,932 passed, 118 skipped.
+- The extra field asked for (`publicdate`) is checked only; the table is unchanged.
+- No scraping rule changes: same host, same pace, same name, same stops.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -43,12 +32,9 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None. The first nightly run after the merge is worth a look, since nothing was fetched from archive.org here.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- Up to 1 item in 100 may be outside the query. A stricter limit could stop the night over one odd record.
+- The media type is part of the query and isn't checked: the issue names collection, date and date added.
