@@ -40,8 +40,9 @@ Open Publica MP4 recordings on archive.org.
   screens candidates into `bronze.bronze_reel_minute_jev` (`stg_jev__reel_minute`); `reel_minute_jev_cutoff` stays off
   (`1.01`) until a blind 200-minute check confirms >= 90% precision from both judges. Jev never overrides any safety rule.
   - The words of a minute (`minute_text`) are now kept from 2 mentions, not 4. Rows made before that, with 2 or 3 mentions, have
-    none, and a minute with no words can't be a clip. So before a cutoff can add any clip, run `int_topic_busiest_minute` with
-    `--vars '{backfill_screen_minute_text: true}'`, and repeat until it adds no rows (it reads up to 3,000 recordings a run).
+    none, and a minute with no words can't be a clip. So before a cutoff can add a clip said 2 or 3 times, run
+    `int_topic_busiest_minute` with `--vars '{backfill_screen_minute_text: true}'`, and repeat until it adds no rows. It reads
+    up to 3,000 recordings a run, and 59,503 recordings needed it on 2026-12-31: about 20 runs.
   - What a clip may never show is never sent to Jev: school recordings, student events, home addresses and the rest of the
     rules below. The paid run needs the owner's yes. `--dry-run` is free and sends nothing.
 - **Held-back topics:** Parks funding, Animal shelters, Gas stations, Swimming pools, Entertainment, Viral, and Children, youth and

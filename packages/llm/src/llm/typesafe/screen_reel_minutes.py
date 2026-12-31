@@ -601,8 +601,12 @@ def _run_concurrent(
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(_one, row, state) for row, _, state in prepared]
-        for fut in as_completed(futures):
-            fut.result()
+        try:
+            for fut in as_completed(futures):
+                fut.result()
+        except BaseException:
+            stop_event.set()  # Ctrl-C too: the pool would otherwise pay for the whole queue before it lets go
+            raise
     summary["spent_usd"] = spent
 
 
