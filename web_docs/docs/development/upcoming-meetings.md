@@ -94,21 +94,21 @@ version 7, an agent read 40 meetings of the next 14 days drawn at random from ea
 
 | Group | Meetings in the next 14 days | Clear and right |
 |---|---|---|
-| The board's last meeting | 935 | 37 of 40 |
-| The posted agenda | 399 | 36 of 40 |
+| The board's last meeting | 934 | 37 of 40 |
+| The posted agenda | 401 | 36 of 40 |
 
 The misses were a heading with nothing under it, a standing sentence about the board, a line cut before it said anything, the
 same item said twice and a scan with wrong letters. Three small rules were added after that reading. Under version 6 the
 last-meeting group had 34 of 40, below the bar of 36.
 
-No person's name was found in the 3,174 different items the table would hold, by reading every word in them that could be a
+No person's name was found in the 3,176 different items the table holds, by reading every word in them that could be a
 name. A rule can still miss one: a name made only of ordinary words is not told from the words.
 
 Stricter rules pick from fewer agendas: 17,886 of the 52,170 read (34%). Mountain Brook's Planning Commission agenda of
 4 January 2027 is one with none: both its cases are at a street address, which the rules leave out.
 
-On 2026-12-31 the next 14 days had 7,644 meetings: 399 show their agenda's items, 1,974 only the agenda link, 935 the
-board's last meeting, and 4,336 "Agenda not posted yet" alone. Before, none said what it was about.
+On 2026-12-31 the next 14 days had 7,658 meetings: 401 show their agenda's items, 1,982 only the agenda link, 934 the
+board's last meeting, and 4,341 "Agenda not posted yet" alone. Before, none said what it was about.
 
 ## How it stays current
 
