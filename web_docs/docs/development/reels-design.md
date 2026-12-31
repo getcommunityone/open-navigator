@@ -169,7 +169,9 @@ the meeting's other moments, each a button that plays it. Escape, Close or a tap
 **Captions that light up each word** ([#5749](https://github.com/getcommunityone/open-navigator/issues/5749), 30 December
 2026). While a clip plays, the words being said are large under the video, up to four at a time, with the one being said in
 yellow (`ClipCaptions.tsx`).
-A line left out to protect a resident shows "…" for as long as it is said, and words stay up through a pause of up to 3
+A line left out to protect a resident shows "Left out for privacy", small and grey, for as long as it is said (it was "…",
+which read as a caption cut short), and an address already taken out reads "[address]"
+([#5891](https://github.com/getcommunityone/open-navigator/issues/5891)). Words stay up through a pause of up to 3
 seconds. A few planning words that YouTube's automatic captions keep getting wrong ("multif family", "reszone") are put
 right ([#5837](https://github.com/getcommunityone/open-navigator/issues/5837)). Every other word is as YouTube heard it.
 
@@ -190,7 +192,8 @@ captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-na
 - The lines come from `GET /api/meeting/{video_id}/transcript`, asked for when Details opens, with that route's name and address
   filter. Captions are cut and misheard, so that filter misses some. A line that may still name a resident, give an address
   or be about a child or someone's family is left out with the lines beside it, and "…" marks the gap (`GIVES_AWAY` and
-  `saidInClip` in `components/reels/clipWords.ts`). 78 of the 279 have a gap.
+  `saidInClip` in `components/reels/clipWords.ts`). 50 of 280 have a gap (31 December 2026; 98 before
+  #5891, which stopped hiding lines that only look private: `HARMLESS` in the same file lists them).
 - When a speaker is asked for a name and address, the captions that follow are left out too, also when they were asked in the
   half minute before the clip.
 - The words are not laid over the video. YouTube's own captions are there, and nothing covers the player.
