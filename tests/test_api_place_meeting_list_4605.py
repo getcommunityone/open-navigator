@@ -254,7 +254,18 @@ def test_one_platform_meeting_by_its_id(monkeypatch) -> None:
     sql, params = conn.calls[0]
     assert params == ("5f1c0d",)
     assert "meeting_date <= current_date" in sql and safe_sql("p.meeting_title", "p.body_name") in sql
+    # A file's name is replaced by the board's, by the same rule as the list.
+    assert meeting_browse._PF_TITLE in sql
     assert call(_One(rows=[])).status_code == 404
+
+    class _NoPlaces(_One):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._PLACE_SQL:
+                raise RuntimeError("places are down")
+            return await super().fetch(sql, *params)
+
+    res = call(_NoPlaces(rows=[_platform(jurisdiction_id=PLACE)]))
+    assert res.status_code == 200 and res.json()["jurisdiction_id"] is None
 
 
 def test_agenda_only_platform_card_has_no_video(get) -> None:

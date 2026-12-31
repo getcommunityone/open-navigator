@@ -4,8 +4,8 @@ branch: feat/5915-vimeo-meeting-page
 title: "feat(meetings): play a Vimeo meeting recording on our own page (#5915)"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: b4d6b7cc313ee93779d41082f9c177a52d3ffee6
+reviewer: claude-code (read-only reviewer subagent)
+head_sha: d0e44e8f655e93eb0d56d219ddad190a1d58fb75
 verdict: approve
 ---
 
@@ -47,17 +47,26 @@ See the PR checks on `b4d6b7cc313e`.
 
 ## Findings
 
+A read-only reviewer read the diff at `3340a25` and asked for changes. Every finding below was checked in the code and fixed on this branch.
+
 ### 🔴 Blocking (Critical)
 
-None.
+- Fixed: the new route was not in the keep-list in `web_app/src/App.routes.test.ts`, so the frontend tests failed.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+- Fixed: when a Legistar and a Vimeo listing of one meeting merged into a row, "View the records" opened our video page. It now links the government's records (`recordsLink`), with a test for both orders.
+- Fixed: the endpoint returned the raw title "Agenda" where the list shows the board's name. Both now use `_PF_TITLE`.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- Fixed: a failed place lookup gave a 500. The page now loads without the place link, as the list does.
+
+## Checks after the fixes
+
+- `vitest run`: 5,885 passed. `tsc --noEmit` and `eslint` on the changed files: clean.
+- `pytest` on the two meetings list files: 33 passed.
+- Not checked: real playback, and the endpoint against the warehouse.
 
 ## Verdict
 

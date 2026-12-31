@@ -456,6 +456,10 @@ def _scope_filters(
 # Columns every leg of the recent union carries for a platform meeting (#4605); null
 # on the other legs. pf_body_type / pf_body_type_label are the platform meeting's own
 # body (place_platform_meeting has no video_id for the meeting_body_type lookup).
+# A platform meeting's name: its board's when the title is only a file's ("Agenda").
+_PF_TITLE = """CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
+                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END"""
+
 _PF_COLS = (
     "pf_id", "pf_platform", "pf_platform_label", "pf_record_label", "pf_source_url",
     "pf_agenda_url", "pf_minutes_url", "pf_body_type", "pf_body_type_label",
@@ -612,8 +616,7 @@ def _recent_union_sql(
         SELECT
             FALSE AS analyzed,
             NULL::bigint AS event_meeting_id,
-            CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
-                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END AS meeting_title,
+            {_PF_TITLE} AS meeting_title,
             p.jurisdiction_name,
             NULL::text AS city,
             p.state_code,
@@ -1168,7 +1171,7 @@ async def list_meeting_topics(
 
 # One row of the place list's platform leg (#4605), by its key. The title and date rules are the list's own.
 _PLATFORM_MEETING_SQL = f"""
-    SELECT p.meeting_title, p.jurisdiction_name, NULL::text AS city, p.state_code, p.state, p.meeting_date,
+    SELECT {_PF_TITLE} AS meeting_title, p.jurisdiction_name, NULL::text AS city, p.state_code, p.state, p.meeting_date,
            p.video_url, p.jurisdiction_id,
            p.platform_meeting_id AS pf_id,
            p.platform AS pf_platform,
@@ -1201,7 +1204,14 @@ async def get_platform_meeting(
             async with pool.acquire() as conn:
                 rows = await conn.fetch(_PLATFORM_MEETING_SQL, platform_meeting_id)
                 cards = [_platform_card(r) for r in rows]
-                await _vouch_places(conn, cards)
+                try:
+                    await _vouch_places(conn, cards)
+                except Exception as e:  # noqa: BLE001 — an extra must never fail the page, as in the list
+                    span.record_exception(e)
+                    logger.warning("Place id not checked for a platform meeting, so none is served: {!r}", e)
+                    for card in cards:
+                        card.jurisdiction_id = None
+                        card.jurisdiction_place_name = None
         except asyncpg.exceptions.UndefinedTableError:
             cards = []  # not published yet: we hold none
         except Exception as e:  # noqa: BLE001 — surface a clean 500

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MeetingCard } from '../api/meetings'
-import { NOT_ANALYZED, meetingHref, meetingToCard } from './whatsNewCard'
+import { NOT_ANALYZED, meetingHref, meetingToCard, recordsLink } from './whatsNewCard'
 
 // #2095: the What's New card. Test stand-ins, not warehouse rows.
 const base = { title: 'Streaming LIVE: Board Meeting | 11-24-2026', city: 'Aurora', state_code: 'IL', video_id: 'abc', decision_count: 0, question_count: 0 } as unknown as MeetingCard
@@ -48,6 +48,13 @@ describe('platform meeting cards (#4605)', () => {
   })
   it('opens our own page when the recording is on Vimeo (#5915)', () => {
     expect(meetingHref({ ...platform, platform: 'vimeo', video_url: 'https://vimeo.com/123' } as unknown as MeetingCard)).toBe('/meetings/platform/p1')
+  })
+  it('links the records, never the recording or our own page (#5915)', () => {
+    const vimeo = { ...platform, platform: 'vimeo', source_url: 'https://vimeo.com/123', video_url: 'https://vimeo.com/123' } as unknown as MeetingCard
+    expect(recordsLink(platform)).toBe('https://example.legistar.com/MeetingDetail.aspx?ID=1')
+    expect(recordsLink(vimeo)).toBeNull()
+    expect(recordsLink({ ...vimeo, agenda_url: 'https://example.gov/a.pdf' } as MeetingCard)).toBe('https://example.gov/a.pdf')
+    expect(recordsLink(null)).toBeNull()
   })
   it("names the government's own website plainly", () => {
     const c = meetingToCard({ ...platform, platform: 'own_website', platform_label: 'own website' } as unknown as MeetingCard)

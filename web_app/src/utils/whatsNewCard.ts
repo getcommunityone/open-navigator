@@ -49,6 +49,13 @@ export function platformMeetingPath(platformMeetingId: string): string {
   return `/meetings/platform/${encodeURIComponent(platformMeetingId)}`
 }
 
+/** The government's own records for a platform meeting: its page there, or, where that is the Vimeo recording, its agenda or minutes. */
+export function recordsLink(m: MeetingCard | null | undefined): string | null {
+  if (!m || !isPlatformMeeting(m)) return null
+  const page = vimeoEmbedUrl(m.source_url) ? null : m.source_url
+  return page || m.agenda_url || m.minutes_url || null
+}
+
 export function meetingHref(m: MeetingCard): string | undefined {
   // #5915: a platform meeting recorded on Vimeo plays on our page. #4605: any other opens its page on the government's platform.
   if (isPlatformMeeting(m)) return m.platform_meeting_id && vimeoEmbedUrl(m.video_url) ? platformMeetingPath(m.platform_meeting_id) : m.source_url || undefined
