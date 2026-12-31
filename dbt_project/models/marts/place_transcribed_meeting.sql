@@ -192,6 +192,9 @@ placed as (
     left join video as v on v.video_id = r.video_id
     where r.video_id not in (select video_id from analyzed)
       and r.video_id not in (select video_id from openpublica_listed)
+      -- A Vimeo recording is listed by place_platform_meeting, whose card opens the page that plays it (#5915). Listed
+      -- here too, it would be dropped there as a repeat, and its card here has no page.
+      and r.video_id not like 'vimeo:%'
       -- Precision gate for meetings placed only by event_documents (not in the YouTube catalog under this place, not Open Publica,
       -- which is placed by its crosswalk). LocalView files a regional channel's videos under one town (New Brunswick
       -- NJ held Linden, Edison and Middlesex College meetings), so such a meeting is listed only when its title names

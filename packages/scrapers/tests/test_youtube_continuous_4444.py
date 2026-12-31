@@ -745,3 +745,179 @@ def test_cataloged_channels_only_add_to_the_pass(monkeypatch: pytest.MonkeyPatch
         ("UC2", "b_town"),
         ("UC3", "b_town"),
     ]
+
+
+def test_with_reconnect_recovers_from_closed_and_dropped_connections() -> None:
+    """#5895: Postgres dropped overnight and every caption fetch failed for an hour before crashing."""
+    import psycopg2
+
+    class FakeConn:
+        def __init__(self, *, closed: int = 0) -> None:
+            self.closed = closed
+            self.close_calls = 0
+
+        def close(self) -> None:
+            self.close_calls += 1
+            self.closed = 1
+
+    created: list[FakeConn] = []
+
+    def fake_connect(url: str) -> FakeConn:
+        conn = FakeConn(closed=0)
+        created.append(conn)
+        return conn
+
+    adapter = object.__new__(c.PostgresYouTubeAdapter)
+    adapter.database_url = "postgresql://test/db"
+    adapter._connect = fake_connect
+    adapter.conn = FakeConn(closed=1)
+
+    # Case 1: already closed before the call -> reconnects before invoking fn once.
+    calls: list[FakeConn] = []
+    result = adapter._with_reconnect(lambda: (calls.append(adapter.conn), "ok")[1])
+    assert result == "ok"
+    assert len(created) == 1
+    assert calls == [created[0]]
+
+    # Case 2: SSL drop mid-call -> reconnects and retries once.
+    attempts = 0
+
+    def flaky() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise psycopg2.OperationalError("SSL connection has been closed unexpectedly")
+        return "recovered"
+
+    assert adapter._with_reconnect(flaky) == "recovered"
+    assert attempts == 2
+    assert len(created) == 2
+    assert created[0].close_calls == 1
+
+    # Case 3: non-connection errors propagate without reconnecting.
+    with pytest.raises(c.BlockError):
+        adapter._with_reconnect(lambda: (_ for _ in ()).throw(c.BlockError("429", status_code=429)))
+    with pytest.raises(VpnRequiredError):
+        adapter._with_reconnect(lambda: (_ for _ in ()).throw(VpnRequiredError("vpn down")))
+    assert len(created) == 2
+
+
+def test_fetch_caption_and_enrich_do_not_repeat_youtube_calls_on_db_reconnect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#5895: when only the DB write drops, reconnect and retry the write without re-fetching from YouTube."""
+    import psycopg2
+    from scrapers.youtube import backfill_channel_from_api as bc
+    from scrapers.youtube import backfill_jurisdiction_transcripts as bjt
+
+    class FakeConn:
+        def __init__(self) -> None:
+            self.closed = 0
+
+        def close(self) -> None:
+            self.closed = 1
+
+    conns: list[FakeConn] = []
+
+    def fake_connect(url: str) -> FakeConn:
+        conn = FakeConn()
+        conns.append(conn)
+        return conn
+
+    adapter = object.__new__(c.PostgresYouTubeAdapter)
+    adapter.database_url = "postgresql://test/db"
+    adapter._connect = fake_connect
+    adapter.conn = FakeConn()
+
+    # fetch_caption: caption API called once; upsert retries after InterfaceError.
+    caption_fetches = 0
+    upserts = 0
+
+    class FakeLoader:
+        last_caption_error = None
+
+        def fetch_transcript(self, video_id: str) -> dict[str, Any]:
+            nonlocal caption_fetches
+            caption_fetches += 1
+            return {"raw_text": "hello meeting"}
+
+    def fake_upsert_transcript(conn: Any, video_id: str, yt: Any) -> None:
+        nonlocal upserts
+        upserts += 1
+        if upserts == 1:
+            raise psycopg2.InterfaceError("connection already closed")
+
+    adapter._loader = FakeLoader()
+    monkeypatch.setattr(bjt, "upsert_bronze_transcript", fake_upsert_transcript)
+    video = c.VideoCandidate(video_id="vid1", channel_id="UC1")
+    assert adapter.fetch_caption(video) is True
+    assert caption_fetches == 1
+    assert upserts == 2
+    assert len(conns) == 1
+
+    # _enrich_and_upsert: videos API called once; upsert_rows retries after InterfaceError.
+    api_calls = 0
+    row_upserts = 0
+
+    def fake_api_get(path: str, params: dict[str, str]) -> tuple[dict[str, Any], int]:
+        nonlocal api_calls
+        api_calls += 1
+        return {"items": [{"id": "vid1", "snippet": {"title": "Council"}, "contentDetails": {"duration": "PT5M"}}]}, 1
+
+    def fake_upsert_rows(conn: Any, rows: list[dict[str, Any]], **_: Any) -> None:
+        nonlocal row_upserts
+        row_upserts += 1
+        if row_upserts == 1:
+            raise psycopg2.InterfaceError("connection already closed")
+
+    adapter._api_get = fake_api_get
+    monkeypatch.setattr(bc, "upsert_rows", fake_upsert_rows)
+    channel = c.ChannelRef(channel_id="UC1", state_code="AL")
+    cands, units = adapter._enrich_and_upsert(channel, [{"video_id": "vid1", "title": "Council"}])
+    assert len(cands) == 1
+    assert units == 1
+    assert api_calls == 1
+    assert row_upserts == 2
+    assert len(conns) == 2
+
+
+def test_list_missing_captions_reconnects_after_interface_error() -> None:
+    """#5895: reproduces the exact 2026-12-31 07:25 crash in list_missing_captions."""
+    import psycopg2
+
+    class DeadConn:
+        closed = 0
+
+        def cursor(self, **_: Any) -> Any:
+            raise psycopg2.InterfaceError("connection already closed")
+
+        def close(self) -> None:
+            self.closed = 1
+
+    class GoodCursor:
+        def execute(self, sql: str, params: Any) -> None:
+            pass
+
+        def fetchall(self) -> list[dict[str, Any]]:
+            return [{"video_id": "v1", "channel_id": "UC1", "title": "Meeting", "state_code": "AL"}]
+
+        def close(self) -> None:
+            pass
+
+    class GoodConn:
+        closed = 0
+
+        def cursor(self, **_: Any) -> GoodCursor:
+            return GoodCursor()
+
+        def close(self) -> None:
+            self.closed = 1
+
+    adapter = object.__new__(c.PostgresYouTubeAdapter)
+    adapter.database_url = "postgresql://test/db"
+    adapter._connect = lambda url: GoodConn()
+    adapter.conn = DeadConn()
+
+    rows = adapter.list_missing_captions(None)
+    assert [r.video_id for r in rows] == ["v1"]
+    assert isinstance(adapter.conn, GoodConn)

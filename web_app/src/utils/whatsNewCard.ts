@@ -2,6 +2,7 @@
 import type { MeetingCard } from '../api/meetings'
 import type { ApiCard } from '../components/StoryLenses'
 import { meetingPageHref } from '../lib/meetingHref'
+import { vimeoEmbedUrl } from '../lib/vimeoEmbed'
 import { SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 
 // "What's New" rail renders the most recent meetings in the same tiles the topic
@@ -43,9 +44,21 @@ export function platformTitle(m: MeetingCard): string {
   return isGenericRecordTitle(m.title) ? 'Public meeting' : m.title!.trim()
 }
 
+/** Our page for a platform meeting (#5915). */
+export function platformMeetingPath(platformMeetingId: string): string {
+  return `/meetings/platform/${encodeURIComponent(platformMeetingId)}`
+}
+
+/** The government's own records for a platform meeting: its page there, or, where that is the Vimeo recording, its agenda or minutes. */
+export function recordsLink(m: MeetingCard | null | undefined): string | null {
+  if (!m || !isPlatformMeeting(m)) return null
+  const page = vimeoEmbedUrl(m.source_url) ? null : m.source_url
+  return page || m.agenda_url || m.minutes_url || null
+}
+
 export function meetingHref(m: MeetingCard): string | undefined {
-  // #4605: a platform meeting has no page of ours; it opens the meeting's page on the government's platform.
-  if (isPlatformMeeting(m)) return m.source_url || undefined
+  // #5915: a platform meeting recorded on Vimeo plays on our page. #4605: any other opens its page on the government's platform.
+  if (isPlatformMeeting(m)) return m.platform_meeting_id && vimeoEmbedUrl(m.video_url) ? platformMeetingPath(m.platform_meeting_id) : m.source_url || undefined
   // #3069: always our own meeting page (video on top, summary below), never an off-site recording.
   return meetingPageHref({ meetingId: m.analyzed !== false ? m.meeting_id : null, videoId: m.video_id, url: m.video_url }) ?? undefined
 }

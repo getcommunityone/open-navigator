@@ -1,8 +1,9 @@
 // HTML5 video player for Open Publica MP4 files on archive.org (#5702).
 // Starts at the clip's start second, pauses at its end second, replays from start after ending, and matches the
 // YouTube player's play, pause, sound, and end-of-clip behaviour without copying or re-hosting any media.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type MutableRefObject } from 'react'
 import { clipWindow, fileClipMediaUrl, hasReachedClipEnd, type FilePlayerState } from './fileReelPlayer'
+import type { PlayerClock } from './useClipPlayer'
 
 export type { FilePlayerState }
 
@@ -31,6 +32,8 @@ export interface FileReelPlayerProps {
   onStateChange?: (state: FilePlayerState) => void
   /** Called once when the clip reaches its end second or the recording ends. */
   onEnded?: () => void
+  /** Optional clock ref updated with playback currentTime so ClipCaptions stays synced (#5801). */
+  clockRef?: MutableRefObject<PlayerClock | null>
   /** Optional classes for the <video> element. */
   className?: string
 }
@@ -47,6 +50,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     autoPlay = true,
     onStateChange,
     onEnded,
+    clockRef,
     className = 'h-full w-full bg-black object-contain',
   },
   ref,
@@ -100,12 +104,20 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     [report],
   )
 
+  const syncClock = useCallback(
+    (video: HTMLVideoElement) => {
+      if (clockRef) clockRef.current = { second: video.currentTime, heard: performance.now() }
+    },
+    [clockRef],
+  )
+
   useEffect(() => {
     initialSeekDone.current = false
     endedRef.current = false
     lastStateRef.current = null
+    if (clockRef) clockRef.current = null
     setFailed(false)
-  }, [mediaUrl, take])
+  }, [mediaUrl, take, clockRef])
 
   const seekToStart = useCallback(
     (video: HTMLVideoElement) => {
@@ -122,10 +134,11 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       endedRef.current = true
       if (!video.paused) video.pause()
       if (hasEnd && video.currentTime > end) video.currentTime = end
+      syncClock(video)
       report('ended')
       onEnded?.()
     },
-    [end, hasEnd, onEnded, report],
+    [end, hasEnd, onEnded, report, syncClock],
   )
 
   const replay = useCallback(() => {
@@ -179,15 +192,23 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     if (!video || initialSeekDone.current) return
     initialSeekDone.current = true
     seekToStart(video)
+    syncClock(video)
     if (autoPlay) startPlayback(video)
   }
 
   const handleTimeUpdate = () => {
     const video = videoRef.current
     if (!video) return
+    syncClock(video)
     if (hasReachedClipEnd(video.currentTime, end, hasEnd)) {
       markEnded(video)
     }
+  }
+
+  const handleSeeked = () => {
+    const video = videoRef.current
+    if (!video) return
+    syncClock(video)
   }
 
   const handlePlay = () => {
@@ -197,12 +218,14 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       endedRef.current = false
       video.currentTime = start
     }
+    syncClock(video)
     report('running')
   }
 
   const handlePause = () => {
     const video = videoRef.current
     if (!video) return
+    syncClock(video)
     if (endedRef.current || video.ended || hasReachedClipEnd(video.currentTime, end, hasEnd)) return
     report('stopped')
   }
@@ -260,6 +283,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       className={className}
       onLoadedMetadata={handleLoadedMetadata}
       onTimeUpdate={handleTimeUpdate}
+      onSeeked={handleSeeked}
       onPlay={handlePlay}
       onPause={handlePause}
       onEnded={handleEnded}

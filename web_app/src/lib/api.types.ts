@@ -5040,6 +5040,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meetings/platform/{platform_meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Platform Meeting
+         * @description One meeting read from a meeting platform (#5915), as its card in ``GET /api/meetings`` has it.
+         *
+         *     Its own page plays a Vimeo recording. Nothing here is transcribed or analyzed. 404 when we hold no such meeting.
+         */
+        get: operations["get_platform_meeting_api_meetings_platform__platform_meeting_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meetings/topics": {
         parameters: {
             query?: never;
@@ -36085,7 +36107,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id of the meeting recording */
+                /** @description YouTube or openpublica:<id> video id of the meeting recording */
                 video_id: string;
             };
             cookie?: never;
@@ -36236,6 +36258,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextMeetings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_meeting_api_meetings_platform__platform_meeting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description platform_meeting_id of a card. */
+                platform_meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCard"];
                 };
             };
             /** @description Validation Error */
@@ -38830,7 +38884,7 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
-                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. persons/grants with no query or place; leaders is counted unscoped in counts_only mode, #5884) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
                 /** @description The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only. */
                 name_starts?: boolean;

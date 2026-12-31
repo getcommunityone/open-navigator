@@ -26,6 +26,8 @@ models:
       GOVERNMENT WEBSITE LEG (#3052): also unions council, commission and board members read from each government's own
       page (id 'official_page:<md5>'; office government | county; email only on the government's own domain, no phone),
       only for places where no other source lists a council member.
+      MAYORS LEG (#5906): also unions the U.S. Conference of Mayors' list (id 'uscm:<md5>'; title Mayor; no email or
+      phone), only where no other source names a mayor and only until the city's next mayoral election.
     config:
       materialized: table
       on_schema_change: fail
