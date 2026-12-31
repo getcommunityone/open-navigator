@@ -1687,8 +1687,8 @@ class PostgresYouTubeAdapter:
             except Exception:
                 try:
                     self.conn.rollback()
-                except Exception:  # noqa: BLE001 - connection may already be closed
-                    pass
+                except Exception as rb_exc:  # noqa: BLE001 - connection may already be closed
+                    logger.debug("rollback skipped after error: {}", rb_exc)
                 raise
             finally:
                 cur.close()
