@@ -120,8 +120,12 @@ link, 953 the board's last meeting, and 4,322 "No agenda on file yet" alone. Bef
 ## How it stays current
 
 `upcoming_meeting` is in the nightly `nightly_safe` selection, so a meeting that has passed drops off and the API shows
-only `meeting_date >= today` in between. So is `platform_meeting` (#4589), built just before it, so the meetings the
-platform readers and the own-site reader (#4572) save each night appear the next morning. `event_meeting_document` is
+only `meeting_date >= today` in between. So is `platform_meeting` (#4589), built just before it.
+
+The meeting platforms are read every night by
+[`platform-nightly`](meeting-platform-readers.md#the-nightly-read-5725) (#5725), which then rebuilds `platform_meeting`
+and `upcoming_meeting`, so what it reads appears the same morning. What another reader saves, such as the own-site reader
+(#4572), appears after the next nightly rebuild. `event_meeting_document` is
 still tagged `protected_after_drop` (#1825) and is not rebuilt nightly, so an agenda that only it holds (SuiteOne, a few
 own-site agendas) appears after it is next rebuilt; #4523 covers it.
 

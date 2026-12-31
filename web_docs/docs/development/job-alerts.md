@@ -173,13 +173,20 @@ Optional environment variables:
 `hourly.conf` timer drop-in is installed) summarizing the 5 pipeline stages from the local API
 (`GET <api_url>/api/batch-jobs?cohort=all&detail=summary`), live `systemd --user` status for active pipeline jobs
 (`discover-watch.service`, `openpublica-nightly.service`, `gemini-free-daily.service`, `topic-nightly.service`,
-`news-nightly.service`), `topic-nightly`, local news, and stalled jobs/low disks (plus `city_batch_load` when runs exist
-in the last 24 hours).
+`news-nightly.service`, `archive-meetings-nightly.service`, `platform-nightly.service`), `topic-nightly`, local news, and
+stalled jobs/low disks (plus `city_batch_load` when runs exist in the last 24 hours).
 
 **Local news (#5673).** The "Local news:" line says when [`news-nightly`](../data-sources/local-news-nightly.md) last ran
 and how many headlines it added, and passes on a problem at the Internet Archive. With no good run for more than 26
 hours, the brief starts with "Local news: no good run in over 26 hours.", and the first such brief from 7 a.m. Central is
 sent as urgent. Before the job's first run the line says no run is recorded, and nothing is urgent.
+
+**Meeting sites (#5725).** The "Meeting sites:" line says when
+[`platform-nightly`](meeting-platform-readers.md#the-nightly-read-5725) last ran, how many sites it read and how many new
+agendas, minutes and meetings came in, how many refused us, which platforms were stopped or not asked for that, and how many
+sites are still due. A failed or skipped night says so. With no good
+run for more than 26 hours, the brief starts with "Meeting sites: no good run in over 26 hours.", handled as for local
+news.
 
 **Too low (#5666).** A job can end with "success" and still do almost nothing: YouTube blocked the caption job on five runs
 from 2026-12-26 to 2026-12-29, and each one ended normally. So the brief compares the last 24 hours with a fixed minimum
