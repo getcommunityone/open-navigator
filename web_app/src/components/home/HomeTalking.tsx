@@ -12,6 +12,7 @@ import { COMMENT_YEAR, DATA_CENTERS, SAY_PATH, sayHref } from '../say/sayWords'
 import StoryPicture, { PictureNote } from '../StoryPicture'
 import { topicPicture } from '../../utils/storyPictures'
 import { commentMetricsQuery } from './HomeQuotes'
+import { TOPIC_STILLS, stillStyle } from './topicStills'
 
 /** The topics the card may list, in this order (#5566). One shows only while we have a page and real meetings for it. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -38,6 +39,30 @@ export function talkingLine(m: Pick<DataCenterCommentMetrics, 'comments' | 'gove
   const speakers = m.comments === 1 ? '1 speaker' : `${fmt(m.comments)} speakers`
   const where = m.governments === 1 ? '1 local government' : `${fmt(m.governments)} local governments`
   return `${speakers} on data centers, at ${where} in ${state ? `${STATE_CODE_TO_NAME[state] ?? state}, ` : ''}${COMMENT_YEAR}`
+}
+
+const box = 'h-16 w-16 flex-none rounded-xl min-[900px]:h-[72px] min-[900px]:w-[72px]'
+
+/** A topic's picture: a real meeting where it came up, or its illustration when no still was chosen (#5771). */
+function TopicPicture({ topic }: { topic: LiveStory }) {
+  const still = TOPIC_STILLS[topic.id]
+  if (!still) return <StoryPicture name={topicPicture({ query_id: topic.id, name: topic.title })} className={`!aspect-square ${box}`} sizes="128px" />
+  return (
+    <span className={`relative overflow-hidden bg-stone-200 ${box}`}>
+      <img src={`https://i.ytimg.com/vi/${still.videoId}/maxresdefault.jpg`} alt="" loading="lazy" decoding="async" className="absolute" style={stillStyle(still)} data-topic-still={topic.id} />
+    </span>
+  )
+}
+
+/** Whose meetings the pictures are from. The AI credit shows only while a card still has an illustration. */
+function TopicPictureCredit({ topics }: { topics: readonly LiveStory[] }) {
+  const places = topics.flatMap((t) => TOPIC_STILLS[t.id]?.place ?? [])
+  return (
+    <>
+      {places.length > 0 && <p className="mt-1.5 text-xs text-gray-600" data-testid="still-note">Pictures: public meetings in {places.join('; ')}</p>}
+      {places.length < topics.length && <PictureNote className="mt-1.5" of={places.length ? 'Other' : undefined} />}
+    </>
+  )
 }
 
 const card = 'group flex h-full min-h-[84px] items-center gap-3 rounded-2xl border border-stone-200 bg-white p-2.5 text-stone-900 no-underline hover:border-teal-700 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
@@ -78,7 +103,7 @@ export default function HomeTalking({ topics, waiting = false, state: asked = nu
             {topics.map((t) => (
               <li key={t.id} className="min-w-0">
                 <Link to={`/stories/${encodeURIComponent(t.id)}`} className={card}>
-                  <StoryPicture name={topicPicture({ query_id: t.id, name: t.title })} className="!aspect-square h-16 w-16 flex-none rounded-xl min-[900px]:h-[72px] min-[900px]:w-[72px]" sizes="128px" />
+                  <TopicPicture topic={t} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold leading-tight text-[#0f766e]">{t.title}</span>
                     {t.id in TOPIC_QUESTIONS && (
@@ -90,7 +115,7 @@ export default function HomeTalking({ topics, waiting = false, state: asked = nu
               </li>
             ))}
           </ul>
-          <PictureNote className="mt-1.5" />
+          <TopicPictureCredit topics={topics} />
         </>
       )}
     </section>
