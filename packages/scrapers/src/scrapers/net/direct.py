@@ -24,6 +24,8 @@ from typing import Any
 import httpx
 from loguru import logger
 
+from scrapers.net.public_dns import connect_address
+
 _ROUTE_TABLE = Path("/proc/net/route")
 _CATCH_ALL_VPN = {"00000000/00000080", "00000080/00000080"}  # 0.0.0.0/1 and 128.0.0.0/1
 
@@ -87,8 +89,8 @@ def direct_transport(iface: str) -> httpx.BaseTransport:
             import httpcore
 
             try:
-                af, st, pr, _, sa = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0]
-                s = socket.socket(af, st, pr)
+                sa = connect_address(host, port)
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 try:
                     s.settimeout(timeout)
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, iface.encode())
@@ -172,6 +174,17 @@ def _retry_direct(client: Any, url: str, kw: dict[str, Any], exc: BaseException)
     except httpx.HTTPError as direct_exc:
         exc.direct_failure = direct_exc  # type: ignore[attr-defined]  # what the home-line retry hit (#3689)
         raise exc from None
+
+
+def get_direct(client: httpx.Client, url: str, **kw: Any) -> httpx.Response | None:
+    """``client.get`` from the home line only; None when there is none or the host never gets it (Google, YouTube)."""
+    iface = direct_interface()
+    if iface is None or is_excluded_host(url):
+        return None
+    headers = {**client.headers, **(kw.pop("headers", None) or {})}
+    direct = _direct_client(iface, client, kw)
+    extra = {k: v for k, v in kw.items() if k not in ("timeout", "follow_redirects")}
+    return direct.get(url, headers=headers, **extra)
 
 
 def get_with_direct_fallback(client: httpx.Client, url: str, **kw: Any) -> httpx.Response:

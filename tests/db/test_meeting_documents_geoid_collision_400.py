@@ -50,6 +50,7 @@ def colliding_docs_conn(seeded_db: str) -> Iterator[object]:
                         census_geoid text NOT NULL,
                         doc_date date,
                         body_name text,
+                        meeting_title text,
                         document_type text NOT NULL,
                         document_url text NOT NULL,
                         source text NOT NULL
@@ -107,14 +108,14 @@ def test_colliding_city_geoid_never_returns_school_district_documents(colliding_
         # Bare 7-digit city geoid (default lookup from UI): returns ONLY the city doc.
         cur.execute(sql, {"jid": "0177256", "jtype": _normalize_jurisdiction_type(None)})
         rows = cur.fetchall()
-        assert [r[3] for r in rows] == ["https://tuscaloosa.gov/agenda.pdf"]
+        assert [r[4] for r in rows] == ["https://tuscaloosa.gov/agenda.pdf"]
 
         # Explicit ?jurisdiction_type=school_district with the same 7-digit geoid: returns ONLY the school district doc.
         cur.execute(sql, {"jid": "0177256", "jtype": _normalize_jurisdiction_type("school_district")})
         rows = cur.fetchall()
-        assert [r[3] for r in rows] == ["https://colliding-isd.edu/agenda.pdf"]
+        assert [r[4] for r in rows] == ["https://colliding-isd.edu/agenda.pdf"]
 
         # Full canonical school district jurisdiction_id without jurisdiction_type: returns ONLY the school district doc.
         cur.execute(sql, {"jid": "colliding_isd_0177256", "jtype": _normalize_jurisdiction_type(None)})
         rows = cur.fetchall()
-        assert [r[3] for r in rows] == ["https://colliding-isd.edu/agenda.pdf"]
+        assert [r[4] for r in rows] == ["https://colliding-isd.edu/agenda.pdf"]

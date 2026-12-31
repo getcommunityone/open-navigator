@@ -226,6 +226,8 @@
     'meeting_source_map':                  "_s.state_code in {{states}}",
     'data_center_openpublica_comment':     "_s.state_code in {{states}}",
     'alpr_camera':                         "_s.state_code in {{states}}",
+    'nearby_place':                        "_s.state_code in {{states}}",
+    'outdoor_place':                       "_s.state_code in {{states}}",
     'zip_jurisdiction_overlap':            "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'special_districts':                   "_s.state_code in {{states}}",
     'zip_special_district_overlap':        "_s.jurisdiction_id in (select jurisdiction_id from gold.special_districts where state_code in {{states}})",
@@ -248,6 +250,9 @@
     'reel':                                "_s.state_code in {{states}}",
     'reel_topic':
         "_s.reel_id in (select reel_id from gold.reel where state_code in {{states}})",
+    'reel_area':
+        "_s.reel_id in (select reel_id from gold.reel where state_code in {{states}})",
+    'census_tract_zip':                    "_s.state_code in {{states}}",
     'meeting_roll_call_item':              "_s.state_code in {{states}}",
     'meeting_roll_call':
         "_s.roll_call_item_id in (select roll_call_item_id from gold.meeting_roll_call_item where state_code in {{states}})",
@@ -303,6 +308,7 @@
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
     'place_transcribed_meeting':           "_s.state_code in {{states}}",
     'place_platform_meeting':              "_s.state_code in {{states}}",
+    'meeting_official_document':           "_s.state_code in {{states}}",
     'weekly_edition':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'weekly_edition_item':
@@ -388,6 +394,8 @@
     'meeting_vote',
     'viral_meeting_signal',
     'alpr_camera',
+    'nearby_place',
+    'outdoor_place',
     'special_districts',
     'homeless_resource',
     'continuum_of_care', 'continuum_of_care_jurisdiction',
@@ -406,11 +414,12 @@
     'job_resource',
     'county_health_care_access',
     'decision_clip', 'decision_clip_topic',
-    'reel', 'reel_topic',
+    'reel', 'reel_topic', 'reel_area', 'census_tract_zip',
     'meeting_roll_call_item', 'meeting_roll_call', 'meeting_roll_call_topic',
     'public_service_link',
     'resident_money_program',
     'zip_centroid',
+    'community_place',
     'zip_jurisdiction_overlap',
     'zip_special_district_overlap',
     'census_block_group',
@@ -420,7 +429,7 @@
     'data_center_hearing_verified',
     'decision_place_label', 'event_decision_home', 'decision_company_mention', 'decision_nearby_data_center_site',
     'recent_transcribed_meeting',
-    'place_transcribed_meeting', 'place_platform_meeting',
+    'place_transcribed_meeting', 'place_platform_meeting', 'meeting_official_document',
     'mdm_organization_data_center', 'data_center_project', 'data_center_project_company',
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',

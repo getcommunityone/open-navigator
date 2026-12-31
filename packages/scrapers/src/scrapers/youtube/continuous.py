@@ -55,7 +55,7 @@ from zoneinfo import ZoneInfo
 from loguru import logger
 
 from scrapers.youtube.meeting_type import OTHER, meeting_type_from_title
-from scrapers.youtube.vpn_guard import VPN_EXIT_CODE, VpnRequiredError, require_vpn
+from scrapers.youtube.vpn_guard import VPN_EXIT_CODE, VpnRequiredError, note_youtube_refusal, require_vpn
 
 CRAWL_STATE_TABLE = "bronze.bronze_youtube_channel_crawl"
 
@@ -1547,12 +1547,14 @@ class PostgresYouTubeAdapter:
             yt = loader.fetch_transcript(video.video_id)
         except Exception as exc:
             if is_rate_limited(exc) or is_block_error(exc):
+                note_youtube_refusal(str(exc))
                 raise BlockError(str(exc)) from exc
             raise
         if not yt or not (yt.get("raw_text") or "").strip():
             refusal = getattr(loader.last_caption_error, "reason", None)
             if type(loader.last_caption_error).__name__ == "YouTubeRequestFailed" and _BLOCK_CODE_RE.match(str(refusal)):
                 # the loader stops on a 429 or a bot check by itself, but returns "no transcript" for a 403
+                note_youtube_refusal(str(refusal))
                 raise BlockError(f"YouTube refused the captions request: {refusal}") from loader.last_caption_error
             self._note_missing_caption(video, yt, loader.last_caption_error)
             return False

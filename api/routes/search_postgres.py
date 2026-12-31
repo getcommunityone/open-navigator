@@ -547,7 +547,11 @@ _SIZE_AMONG_NAMESAKES = (
 # A whole name beats a name that starts with the words, which beats a name that only holds them (a text rank is
 # always below 1). Without this "Springfield" led with school districts, not with the cities called Springfield.
 WHOLE_NAME_SCORE = 3
+RUN_TOGETHER_SCORE = 2.5  # the whole name, but for its spaces: "mountainbrook" is Mountain Brook (#5766)
 NAME_START_SCORE = 2
+
+# Letters a name needs before it is also compared without its spaces. Shorter ones ("newt") would match by chance.
+_RUN_TOGETHER_MIN = 6
 
 # Words too common to look a name up by: the text index drops them.
 _NAME_STOP_WORDS = frozenset({"a", "an", "and", "at", "by", "for", "in", "of", "on", "the", "to"})
@@ -575,9 +579,34 @@ def _name_tests_sql(
     return is_whole, is_start
 
 
-def _name_score_sql(tests: Tuple[str, str], rank: str) -> str:
-    """The score of a named row: the whole name, then a name starting with the words, then the text rank."""
-    return f"CASE WHEN {tests[0]} THEN {WHOLE_NAME_SCORE} WHEN {tests[1]} THEN {NAME_START_SCORE} ELSE {rank} END"
+def _name_score_sql(tests: Tuple[str, str], rank: str, run_together: Optional[str] = None) -> str:
+    """The score of a named row: the whole name, the whole name but for its spaces, a name starting with the words, then
+    the text rank."""
+    spaced = f"WHEN {run_together} THEN {RUN_TOGETHER_SCORE} " if run_together else ""
+    return f"CASE WHEN {tests[0]} THEN {WHOLE_NAME_SCORE} {spaced}WHEN {tests[1]} THEN {NAME_START_SCORE} ELSE {rank} END"
+
+
+def run_together(name: Optional[str]) -> Optional[str]:
+    """A typed name without its spaces, or None when it is too short to compare that way (#5766)."""
+    joined = "".join(re.findall(r"[^\W_]+", (name or "").lower()))
+    return joined if len(joined) >= _RUN_TOGETHER_MIN else None
+
+
+def _run_together_sql(q_param: str, in_state: Optional[Tuple[str, str]] = None, starts: bool = False) -> str:
+    """A place whose name is the words but for the spaces: "mountainbrook", "south field". ``starts``: so far."""
+    def test(words: str) -> str:
+        typed = f"replace({_plain_name_sql(f'btrim({words}::text)')}, ' ', '')"
+        names = ("display_name",) if starts else ("display_name", _EVERYDAY_NAME)
+        listed = [f"replace({_plain_name_sql(n)}, ' ', '')" for n in names]
+        return "(" + " OR ".join(f"starts_with({n}, {typed})" if starts else f"{n} = {typed}" for n in listed) + ")"
+
+    return f"({test(q_param)} OR (state_code = {in_state[1]} AND {test(in_state[0])}))" if in_state else test(q_param)
+
+
+def run_together_prefixes(joined: str) -> str:
+    """What the text index is asked for a name compared without its spaces: a word starting like it ("moun" for
+    "mountainbrook", or Southfield for "south field"), or a short first word of its own ("el" for "elpaso")."""
+    return " | ".join([name_start_prefixes(joined), joined[:2], joined[:3]])
 
 
 def split_typed_place(typed: str) -> Tuple[str, str]:
@@ -680,6 +709,7 @@ def _jurisdiction_branches(
     # Text search filter first (if present) - must be $1 for score calculation
     score_param_idx = None
     in_state = None  # the parameters of the other reading of "Nashville TN"
+    joined = None  # the typed name without its spaces, when it is long enough to compare that way
     if place_ids is not None:
         where_clauses.append(f"jurisdiction_id = ANY(${param_idx}::text[])")
         params.append(list(place_ids))
@@ -688,11 +718,13 @@ def _jurisdiction_branches(
         # The text index finds names holding a word that starts like the longest one typed (its first letters as
         # typed, or its stem); the name itself then has to start with everything typed.
         plain, words = _plain_name_sql("display_name"), _plain_name_sql(f"${param_idx}::text")
+        joined = run_together(short[0] if short else query)
+        prefixes = name_start_prefixes(start_word) + (f" | {run_together_prefixes(joined)}" if joined else "")
         where_clauses.append(
             f"to_tsvector('english', COALESCE(search_text, display_name)) @@ "
             f"(to_tsquery('simple', ${param_idx + 1}) || to_tsquery('english', ${param_idx + 2}))"
         )
-        params.extend([query, name_start_prefixes(start_word), f"{start_word}:*"])
+        params.extend([query, prefixes, f"{start_word}:*"])
         score_param_idx = param_idx
         param_idx += 3
         starts = f"starts_with({plain}, {words})"
@@ -704,6 +736,8 @@ def _jurisdiction_branches(
                 f"({starts} OR (state_code = {in_state[1]} AND "
                 f"starts_with({plain}, {_plain_name_sql(f'{in_state[0]}::text')})))"
             )
+        if joined:
+            starts = f"({starts} OR {_run_together_sql(f'${score_param_idx}', in_state, starts=True)})"
         where_clauses.append(starts)
         if region:
             where_clauses.append(
@@ -732,11 +766,16 @@ def _jurisdiction_branches(
         if include_places and start_word:
             # A whole name typed another way than it is listed: "Saint Louis", "Ft Worth", "Canon City" (#5568).
             is_whole = _name_tests_sql('display_name', f"${score_param_idx}", _EVERYDAY_NAME, in_state)[0]
+            joined = run_together(short[0] if short else query)
+            prefixes = name_start_prefixes(start_word)
+            if joined:  # "mountainbrook" (#5766)
+                is_whole = f"({is_whole} OR {_run_together_sql(f'${score_param_idx}', in_state)})"
+                prefixes += f" | {run_together_prefixes(joined)}"
             name_match = (
                 f"({name_match} OR (to_tsvector('english', COALESCE(search_text, display_name)) @@ "
                 f"to_tsquery('simple', ${param_idx}) AND {is_whole}))"
             )
-            params.append(name_start_prefixes(start_word))
+            params.append(prefixes)
             param_idx += 1
         where_clauses.append(name_match)
 
@@ -830,7 +869,10 @@ def _jurisdiction_branches(
         if name_starts:
             # Of two names that start the same, the town comes before the county ("tusca": Tuscaloosa, then its county).
             text_rank = "1"
-        name_score = _name_score_sql(_name_tests_sql('display_name', q_param, _EVERYDAY_NAME, in_state), text_rank)
+        name_score = _name_score_sql(
+            _name_tests_sql('display_name', q_param, _EVERYDAY_NAME, in_state), text_rank,
+            _run_together_sql(q_param, in_state) if joined else None,
+        )
         select_score = (
             f"({name_score}) - CASE WHEN jurisdiction_type = 'county' THEN 0.5 ELSE 0 END as score"
             if name_starts else f"{name_score} as score"

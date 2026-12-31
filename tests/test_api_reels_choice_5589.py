@@ -67,13 +67,13 @@ def test_a_value_out_of_shape_is_rejected(monkeypatch, params) -> None:
 
 def test_the_list_and_the_topic_map_count_the_same_clips() -> None:
     """The number on a topic, a place or a state is the list's own total: one table, one filter, one join for the theme."""
-    for sql in (reel_map._THEMES_SQL, reel_map._TOWNS_SQL, reel_map._MEETING_SQL, reel_map._TOWN_MEETINGS_SQL):
+    for sql in (reel_map._themes_sql(False), reel_map._towns_sql(False, False), reel_map._MEETING_SQL, reel_map._TOWN_MEETINGS_SQL):
         assert "FROM reel c" in sql and SAFE in sql
     for asked in ({"theme": "Parks"}, {"place": "a_1"}, {"state": "AL"}, {"meeting": 7}):
         count_sql, items_sql, _ = reels._queries(None, **{"place": None, **asked})
         assert count_sql.split(" WHERE ")[0].startswith("SELECT count(*) FROM reel c") and SAFE in count_sql
         assert count_sql.removeprefix("SELECT count(*) ") in items_sql
-    assert reels.THEME_JOIN in reels._queries(None, None, "Parks")[0] and reels.THEME_JOIN in reel_map._THEMES_SQL
+    assert reels.THEME_JOIN in reels._queries(None, None, "Parks")[0] and reels.THEME_JOIN in reel_map._themes_sql(False)
 
 
 # --- search ---------------------------------------------------------------------------------------------------------

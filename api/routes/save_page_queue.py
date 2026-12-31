@@ -9,8 +9,12 @@ these routes only walk a person through it. Nothing here fetches a page.
     GET  /api/admin/website-lookup/save-page/tasks/{task_id}
     GET  /api/admin/website-lookup/save-page/tasks/{task_id}/previous
     POST /api/admin/website-lookup/save-page/tasks/{task_id}/submit   {"html": "..."}
+    POST /api/admin/website-lookup/save-page/tasks/{task_id}/address  {"url": "..."}
     POST /api/admin/website-lookup/save-page/tasks/{task_id}/skip
     POST /api/admin/website-lookup/save-page/tasks/{task_id}/reopen
+
+Asking for the next task first queues any government website that has newly refused us (#5754). ``address`` records the
+right address of a government whose website has moved.
 
 The pasted page goes to the cache file (data/cache/state_directories/<ST>/), never to the table or the log.
 
@@ -46,6 +50,7 @@ tracer = trace.get_tracer(__name__)
 LOOK_FOR = {
     "state_directory": "The directory's list of member places (towns, cities, counties), with a link to each "
     "place's own website. Wait until the list shows, not a \"One moment, please\" or bot-check page.",
+    "government_site": "The government's home page. Its links to meetings, agendas and video are what we need.",
     "league": "The league's member directory: each member government's name and its website link. Wait until the "
     "list shows, not a bot-check page.",
 }
@@ -71,6 +76,8 @@ class SavePageTask(BaseModel):
     saved_path: str | None = None
     links_found: int | None = None
     submitted_at: datetime | None = None
+    correct_url: str | None = Field(None, description="The government's right address, when this one is old.")
+    other_url: str | None = Field(None, description="Another address we hold for the same government, not checked.")
 
 
 class SavePageProgress(BaseModel):
@@ -96,6 +103,10 @@ class SavePageView(BaseModel):
     )
 
 
+class AddressIn(BaseModel):
+    url: str = Field(..., max_length=500)
+
+
 class SubmitPageIn(BaseModel):
     html: str = Field(..., max_length=MAX_PASTE)
 
@@ -112,6 +123,8 @@ def _task_out(t: Any) -> SavePageTask:
         saved_path=t.saved_path,
         links_found=t.links_found,
         submitted_at=t.submitted_at,
+        correct_url=t.correct_url,
+        other_url=t.other_url,
     )
 
 
@@ -144,7 +157,7 @@ _PLACES_SQL = (
 
 def matched_places(conn, task, html: str) -> list[MatchedPlaceOut] | None:
     """The places the saved page's links name (#2767), or None when there is no state or the match can't run."""
-    if conn is None or not task.state_code:
+    if conn is None or not task.state_code or task.kind == "government_site":
         return None
     try:
         from ingestion.state_directories.saved_page_matches import Place, match_places
@@ -174,7 +187,16 @@ def _get_or_404(store, task_id: int):
 async def save_page_next(after: int = Query(0, ge=0)):
     """The next page to save after ``after`` (wrapping round), or no task when the queue is empty."""
     with tracer.start_as_current_span("admin.save_page.next"):
-        return await _with_store(lambda q, s: _view(s, s.next_todo(after)))
+
+        def go(q, s):
+            try:
+                s.add_government_sites()
+            except Exception as e:  # noqa: BLE001 - the queue still works; only the newest blocked sites are missing
+                logger.warning("save-a-page: blocked websites not queued ({})", type(e).__name__)
+                s.conn.rollback()
+            return _view(s, s.next_todo(after))
+
+        return await _with_store(go)
 
 
 @router.get("/tasks/{task_id}", response_model=SavePageView)
@@ -214,6 +236,26 @@ async def save_page_submit(task_id: int, body: SubmitPageIn):
             )
             span.set_attribute("save_page.places_matched", -1 if matches is None else len(matches))
             return _view(s, done).model_copy(update={"matched_places": matches})
+
+        return await _with_store(go)
+
+
+@router.post("/tasks/{task_id}/address", response_model=SavePageView)
+async def save_page_address(task_id: int, body: AddressIn):
+    """The government's website is at another address: keep it and mark the task done."""
+    with tracer.start_as_current_span("admin.save_page.address") as span:
+        span.set_attribute("save_page.task_id", task_id)
+
+        def go(q, s):
+            t = _get_or_404(s, task_id)
+            try:
+                done = q.set_address(t, body.url)
+            except q.TaskStateError as e:
+                raise HTTPException(status_code=409, detail=str(e)) from e
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=str(e)) from e
+            s.save(done)
+            return _view(s, done)
 
         return await _with_store(go)
 

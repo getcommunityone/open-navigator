@@ -123,8 +123,9 @@ any branch, and a job started from it ran whatever code that branch held (#4933)
   are held on older code, the job runs on the least old one and logs a warning with the number of commits behind.
 - If the first checkout is missing, the fetch fails or no checkout can be moved, the job doesn't run and a job alert
   names the job and the problem (once a day for the same one; the topic comes from
-  `~/.config/open-navigator/job-watch.env`, as in `job-alerts.md`). A checkout with edits is skipped with a warning and
-  never overwritten; `status` says which one. Three steps still run after a failed update, on the `main` the first
+  `~/.config/open-navigator/job-watch.env`, as in `job-alerts.md`). A checkout with edits is skipped and never
+  overwritten; `status` says which one, and the owner gets one alert a day about it. An update that a restart cut off is
+  put right by the next job ([Job alerts](./job-alerts.md#a-jobs-checkout-that-cant-be-used-5668), #5668). Three steps still run after a failed update, on the `main` the first
   checkout already has (`--even-if-stale`): `job-watch`, `openpublica-nightly`'s closing `speaker_names`, and
   `gemini-free-daily`'s closing `load_pass2`, which only loads turns already written.
 - Its `.venv` uses the main checkout's installed libraries, with the jobs checkout's own `packages/*/src` first, and
@@ -171,3 +172,6 @@ job alert (set `JOB_WATCH_NTFY_TOPIC` in `~/.config/open-navigator/job-watch.env
   redirects to 5173, so a hop would break login without an error.
 - Run it from the folder that has the `.venv`. A second git worktree needs its own `.venv`
   (`./install.sh`), or run from the original folder.
+- A worktree may link its `web_app/node_modules` to the main checkout's. A preview started there keeps Vite's prepared
+  libraries in its own `web_app/.vite-cache` (`web_app/previewCache.ts`, #5723), so it doesn't clear the ones the site on
+  port 5173 is using.

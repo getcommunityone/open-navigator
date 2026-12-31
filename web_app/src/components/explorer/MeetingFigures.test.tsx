@@ -25,6 +25,14 @@ describe('MeetingFigures (#5286)', () => {
     has(html, 'passed', '—')
   })
 
+  it('says in view how many meetings were read and that AI read some, with the full account behind the ⓘ (#5774)', () => {
+    const html = figures(25, { ...totals, includes_openpublica: true } as ReadCounts)
+    expect(html).toContain('meetings we&#x27;ve read on this topic so far. AI read some of them from summaries.')
+    expect(html).toContain('Public comments (meetings): more information')
+    expect(html).not.toContain('may have some wrong')
+    expect(figures(25, totals)).not.toContain('AI read')
+  })
+
   it('gives no share to a place with too little on record', () => {
     expect(readShare({ ...totals, meetings_read: 4 }, 'against')).toBeNull()
     expect(readShare(totals, 'against')).toEqual({ value: 40, n: 4, of: 10 })

@@ -1,6 +1,6 @@
 // The keyboard in a sheet over Reels: it starts inside, stays inside, Escape closes, and it goes back to the button that
 // opened the sheet. The keys are read on the document, so they still work when the button the reader pressed is gone (a
-// place chosen under All towns) and the focus has fallen back to the page.
+// place chosen under All meetings) and the focus has fallen back to the page.
 import { useEffect, useRef } from 'react'
 
 const STOPS = 'a[href], button:not([disabled]), select, input, [tabindex="0"]'

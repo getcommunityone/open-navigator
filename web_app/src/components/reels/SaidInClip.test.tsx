@@ -13,7 +13,7 @@ vi.mock('../../lib/api', () => ({ default: { get: vi.fn() } }))
 
 const cue = (start: number, text: string) => ({ start, text })
 const reel = reelFromClip({
-  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Council approves a test item',
+  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: 'Council approves a test item',
 })!
 const words = (html: string) => html.split(/<[^>]*>/).join(' ')
 
@@ -63,6 +63,7 @@ describe('the words of a clip', () => {
   it.each([
     ['a house number set apart from its street', ["Hi, I'm Jane E., 12, Example Drive, Northwest"]],
     ['a state and ZIP code, with the misheard street before them', ["right, I'm Jane E., um, 4 sell win score,", 'Anytown, Georgia 30000. OK']],
+    ['a person by the street they live on', ['go back once more. Joan on 10th Avenue.', 'Across the street']],
     ['a surname spelled out', ["I'm Jane E., that's E X A M P L E, with the firm"]],
     ['a full name beside a shortened one', ['do I have Jane E., Joan Example, and anybody else']],
     ['a full name after a shortened one, over two captions', ['This is uh John S. and', 'Joan Example. Did they call']],
@@ -84,6 +85,8 @@ describe('the words of a clip', () => {
   it('keep officials, bodies, amounts and places that only look like one of these', () => {
     const text = 'the City Council approved 10,000 square feet on Example Road, and Council Member Joan Example asked about item 41422 and a a a plan'
     expect(saidInClip([cue(10, text)], 10, 50)).toEqual({ text, leftOut: false })
+    const streets = 'the Library on 10th Avenue, Traffic on Example Road and the lots on 5th Street need work'
+    expect(saidInClip([cue(10, streets)], 10, 50)).toEqual({ text: streets, leftOut: false })
   })
 })
 

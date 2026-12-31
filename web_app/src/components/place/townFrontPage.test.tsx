@@ -100,6 +100,12 @@ describe('the decisions that lead the page', () => {
     expect(justDecidedTitle(null, TODAY)).toBe('Latest decisions')
   })
 
+  it('never leads with a meeting we hold only an agenda for (#5777)', () => {
+    const agenda = (id: number) => meeting(id, null, { analyzed: false, source: 'platform', title: 'Agenda', video_id: null })
+    expect(leadMeetings([agenda(1), agenda(2)])).toEqual({ shown: [], decided: false })
+    expect(ids(leadMeetings([agenda(1), meeting(2, null)]).shown)).toEqual([2])
+  })
+
   it('shows the newest meetings, called that, when none holds a decision', () => {
     const { shown, decided } = leadMeetings([meeting(1, null), meeting(2, null), meeting(3, null)])
     expect(ids(shown)).toEqual([1, 2])
@@ -210,11 +216,12 @@ describe('what is coming up', () => {
 
 describe('the line under the photo', () => {
   it('says what the email is, and its button opens the box on the front page', () => {
-    const html = draw(<WeeklyStrip place={place}><button type="button">Save</button></WeeklyStrip>)
-    expect(html).toContain('One email a week</strong> about Testville.')
+    const html = draw(<WeeklyStrip place={place} own={<i>own</i>} />)
+    expect(html).toContain('One free email a week</strong> about Testville.')
+    expect(html).toMatch(/<p class="(?![^"]*max-sm:hidden)[^"]*"><strong>One free email a week/) // a phone reads how often it comes, too
     expect(html).toContain('href="/jurisdiction/testville_0100001#get-weekly"')
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
-    expect(html).toMatch(/data-testid="town-actions"[^>]*><button/)
+    expect(html.indexOf('<i>own</i>')).toBeGreaterThan(-1)
   })
 
   it('asks for an address only once that button is pressed', () => {

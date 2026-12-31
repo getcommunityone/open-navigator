@@ -10,7 +10,7 @@ import { accountTownId, rememberAccountTownId } from '../../contexts/accountTown
 import type { FollowItem } from '../../lib/follows'
 import { followKeys } from '../../lib/follows'
 import { useMyTowns, useSwitchTown } from '../../hooks/useMyTowns'
-import type { MyTown } from '../../utils/myTowns'
+import type { MyTown, NamedTown } from '../../utils/myTowns'
 import { favoritePlacesKey } from '../../lib/favoritePlaces'
 import LocationPickerDialog from '../LocationPickerDialog'
 import MakeMyTown, { makeMyTownView } from './MakeMyTown'
@@ -69,6 +69,14 @@ describe('the row of the reader’s towns (#5524)', () => {
     expect(html.match(/aria-current="true"/g)).toHaveLength(1)
     expect(html.slice(html.indexOf('aria-current="true"'), html.indexOf('b_1300002'))).toContain('Testville, AL')
     expect(html.match(/min-h-\[44px\]/g)).toHaveLength(2)
+  })
+  it('marks the town the page is about, not the reader’s active one, and none on a town that isn’t theirs (#5776)', () => {
+    const on = (shown: NamedTown) => draw(<MyTownsRowView towns={towns} hrefOf={tab} onSwitch={() => {}} shown={shown} />)
+    const other = on({ id: 'b_1300002', name: 'Otherton', stateCode: 'GA' })
+    expect(other.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(other.slice(other.indexOf('aria-current="page"'))).toContain('Otherton, GA')
+    expect(other.slice(other.indexOf('aria-current="page"'))).not.toContain('Testville, AL')
+    expect(on({ id: 'c_2500003', name: 'Farside', stateCode: 'MA' })).not.toContain('aria-current')
   })
   it('isn’t there for one town', () => {
     expect(draw(<MyTownsRowView towns={towns.slice(0, 1)} hrefOf={tab} onSwitch={() => {}} />)).toBe('')
@@ -186,10 +194,11 @@ describe('Make this my town', () => {
   })
   it('isn’t on the active town’s page, a state’s or a school district’s', () => {
     at.location = { state: 'GA', city: 'Otherton', county: '' }
-    expect(draw(<MakeMyTown place={place} />)).toBe('')
+    expect(draw(<MakeMyTown place={place} />)).toContain('Change town</button>')
+    expect(draw(<MakeMyTown place={place} />)).not.toContain('Make this my town')
     at.location = null
-    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'state' }} />)).toBe('')
-    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'school_district' }} />)).toBe('')
+    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'state' }} />)).toContain('data-testid="change-town"')
+    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'school_district' }} />)).toContain('data-testid="change-town"')
   })
   it('stays while the account saves, then says how it went, and is back once another town is active', () => {
     const id = 'otherton_1300002'

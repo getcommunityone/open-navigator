@@ -47,6 +47,7 @@ import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
+import HowItWorksMoved from './pages/HowItWorksMoved'
 import Corrections from './pages/Corrections'
 import Research from './pages/Research'
 import TextAlerts from './pages/TextAlerts'
@@ -97,9 +98,6 @@ const MONEY_AND_TALK_ASK = {
   title: 'Money and talk',
   line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
 }
-// How it works (#4239): the guides, each at its own address.
-const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
-const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
 const PartnersPage = lazy(() => import('./pages/PartnersPage'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
@@ -471,8 +469,8 @@ function App() {
         <Route path="partners" element={<LazyRouteBoundary name="Partners"><PartnersPage /></LazyRouteBoundary>} />
         {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
         <Route path="text-alerts" element={<TextAlerts />} />
-        <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />
-        <Route path="how-it-works/:guide" element={<LazyRouteBoundary name="How it works"><HowItWorksGuide /></LazyRouteBoundary>} />
+        <Route path="how-it-works" element={<HowItWorksMoved />} />
+        <Route path="how-it-works/:guide" element={<HowItWorksMoved />} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
       </Route>
       

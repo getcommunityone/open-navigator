@@ -51,7 +51,7 @@ class NewsItem(BaseModel):
     title_marked: str = Field(..., description="The headline with the topic word in <mark>; render with highlightSnippet.")
     url: str = Field(..., description="The publisher's link, or a search for the headline when url_kind is 'search'.")
     url_kind: str = Field("article", description="'article' (the publisher's page) or 'search' (a search for the headline; not the article).")
-    source: str | None = Field(None, description="Where the story came from: 'paste' (a person pasted it) or the feed's name.")
+    source: str | None = Field(None, description="Where the story came from: 'paste' (a person pasted it), 'place_pick' (a person added it to this place, #5796) or the feed's name.")
     publisher: str | None = None
     author: str | None = Field(None, description="Journalist byline when available (#4991).")
     story_at: datetime | None = None
@@ -233,33 +233,45 @@ def build_news_query(
 
 #: How far back a place's own news-site stories are served (#4916): the last four weeks.
 LOCAL_NEWS_DAYS = 28
+#: A story a person added to one town (site_key 'place_pick', #5796) stays for a year, with its date shown.
+PLACE_PICK_DAYS = 365
 
 
 def build_local_news_query(
-    state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+    state_code: str | None, city: str | None, jurisdiction_id: str | None = None, topics: list[str] | None = None
 ) -> tuple[str, list] | None:
     """SQL and params for the local government stories from a place's own news site (``place_local_news``, #4916),
-    from the last ``LOCAL_NEWS_DAYS`` days, newest first, capped. None for a national request: these stories are
+    from the last ``LOCAL_NEWS_DAYS`` days (``PLACE_PICK_DAYS`` for one a person added), newest first, capped. None for a national request: these stories are
     only ever shown for the place they serve. Rows have the same columns as ``build_news_query``'s, plus
-    ``archive_url``."""
+    ``archive_url``. With ``topics``, only a story ``news_story`` files under one of them: the table has no topic of its
+    own, so a story whose topic isn't known is left out (#5690)."""
     if not (state_code or city or jurisdiction_id):
         return None
-    params: list = [state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP, LOCAL_NEWS_DAYS]
+    params: list = [state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP, LOCAL_NEWS_DAYS,
+                    PLACE_PICK_DAYS]
     exact = ""
     if jurisdiction_id:
         params.append(jurisdiction_id)
-        exact = "      AND l.jurisdiction_id = $5::text\n"
+        exact = "      AND l.jurisdiction_id = $6::text\n"
+    if topics:
+        params.append(topics)
+        exact += (
+            "      AND EXISTS (SELECT 1 FROM news_story t WHERE t.news_item_id = l.news_item_id "
+            f"AND t.topic_slug = ANY(${len(params)}::text[]))\n"
+        )
     sql = """
     SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
            l.url, 'article' AS url_kind,
-           CASE WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source,
+           CASE WHEN l.site_key = 'place_pick' THEN 'place_pick'
+                WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source,
            l.publisher, l.author, l.story_at, l.story_at_precision,
            l.state_code, j.name AS jurisdiction_name, l.archive_url
     FROM place_local_news l
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = l.jurisdiction_id
     WHERE ($1::text IS NULL OR l.state_code = $1::text)
       AND ($2::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$2::text") + """))
-      AND l.story_at >= now() - make_interval(days => $4::int)
+      AND l.story_at >= now() - make_interval(
+            days => CASE WHEN l.site_key = 'place_pick' THEN $5::int ELSE $4::int END)
 """ + exact + """    ORDER BY l.story_at DESC NULLS LAST, l.place_local_news_id
     LIMIT $3::int
     """
@@ -310,7 +322,7 @@ async def news(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
-                local = build_local_news_query(state_code, city_clean, place_id) if not topic_clean else None
+                local = build_local_news_query(state_code, city_clean, place_id, topics_list) if not topic_clean else None
                 if local:
                     try:
                         local_rows = await conn.fetch(local[0], *local[1])

@@ -17,7 +17,8 @@ import AllTowns from './map/AllTowns'
 import MomentRow from './map/MomentRow'
 import MeetingPanel, { NO_DECISION_CLIPS } from './MeetingPanel'
 import ReelDetails from './ReelDetails'
-import ReelSearch from './ReelSearch'
+import type { ReelChoice } from '../../utils/reelChoice'
+import { Choices } from './ReelSearch'
 import ReelStage from './ReelStage'
 import { ReelsStripView } from './ReelsStrip'
 import { useMeetingMap } from './useMeetingMap'
@@ -25,7 +26,7 @@ import { useMeetingMap } from './useMeetingMap'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 const served: ReelClip = {
-  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk',
+  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk', player: 'youtube',
   start_seconds: 600, end_seconds: 660, headline: 'Data center', jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02',
   topics: [{ slug: 'data-center', name: 'Data center' }], topic_mentions: 6, matched_phrases: ['data center'],
@@ -118,7 +119,7 @@ describe('the card', () => {
 describe('Save', () => {
   it('keeps a topic clip as its meeting’s page at that second, never as a decision', () => {
     const saved = (meeting: number | null) => {
-      const tree = treeOf(() => ReelStage({ reel: topicReel({ event_meeting_id: meeting }), playing: false, following: false, onPlay: () => {}, onAction: () => {}, onMap: () => {} }))
+      const tree = treeOf(() => ReelDetails({ reel: topicReel({ event_meeting_id: meeting }), onClose: () => {}, onSkip: () => {} }))
       return savedPath(all(tree, (_, type) => type === SaveDecisionButton)[0]!.props.entry as { id: string })
     }
     expect(saved(null)).toBe(RECORDING)
@@ -177,27 +178,46 @@ describe('the lists', () => {
   it('a row says how often the topic is said', () => {
     expect(words(wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} /></ul>))).toContain('“data center” said 6 times in this clip')
   })
+  it('in the list of one topic, a card is headed by its town and never by the topic again or the clip’s time (#5834)', () => {
+    const html = wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} note={null} showPlace still card placeFirst /></ul>)
+    expect(words(html)).toMatch(/^Testville, AL ?“data center” said 6 times in this clip/)
+    expect(words(html).match(/Testville/g)).toHaveLength(1)
+    expect(html).not.toContain('Plays from')
+  })
   it('Home’s strip never calls it a summary', () => {
     const html = wrap(<ReelsStripView reels={[topicReel()]} total={1} />)
     expect(html).toContain('aria-label="Testville, AL, Clip: Data center"')
     expect(html).not.toContain('Summary')
   })
-  it('the search offers each topic with its count, and a press plays it', () => {
-    const qc = new QueryClient()
-    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 9, themes: [], towns: [], topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }] } satisfies ReelsOverview)
-    const onPlay = vi.fn()
-    let tree: ReactNode = null
-    const Capture = () => <>{(tree = ReelSearch({ currentId: '', onPlay, onClose: () => {} }))}</>
-    wrap(<Capture />, qc)
-    const topics = all(tree, (p) => 'words' in p && 'onPress' in p)[0]!
-    expect(words(wrap(<ReelSearch currentId="" onPlay={onPlay} onClose={() => {}} />, qc))).toContain('Data center 6 clips')
-    ;(topics.props.onPress as (slug: string) => void)('data-center')
-    expect(onPlay).toHaveBeenCalledWith({ kind: 'topic', value: 'data-center' })
+  it('the search offers each topic with its count, and a press filters the clips there; a second press clears it (#5834)', () => {
+    const topics = [{ slug: 'data-center', name: 'Data center', moments: 6 }, { slug: 'parking', name: 'Parking', moments: 1 }]
+    const onPick = vi.fn()
+    const press = (on: ReelChoice | null) => {
+      let tree: ReactNode = null
+      const Capture = () => <>{(tree = Choices({ towns: [], topics, words: '', on, onPick }))}</>
+      wrap(<Capture />)
+      ;(all(tree, (p) => p.testid === 'reels-topic')[0]!.props.onPress as () => void)()
+    }
+    press(null)
+    expect(onPick).toHaveBeenLastCalledWith({ kind: 'topic', value: 'data-center' })
+    press({ kind: 'topic', value: 'data-center' })
+    expect(onPick).toHaveBeenLastCalledWith(undefined)
+    const html = wrap(<Choices towns={[]} topics={topics} words="" on={{ kind: 'topic', value: 'parking' }} onPick={onPick} />)
+    expect(words(html)).toContain('Data center 6 clips')
+    expect(words(html)).toContain('Parking 1 clip')
+    expect(/aria-pressed="true"[^>]*>.*?Parking/.test(html)).toBe(true)
+  })
+  it('a phone gets the first topics and a way to all of them, never hiding the one that is on (#5834)', () => {
+    const topics = Array.from({ length: 9 }, (_, i) => ({ slug: `t${i}`, name: `Topic ${i}`, moments: 9 - i }))
+    const html = wrap(<Choices towns={[]} topics={topics} words="" on={{ kind: 'topic', value: 't8' }} onPick={() => {}} />)
+    expect(html).toContain('All 9 topics')
+    expect(html.match(/<li class="hidden lg:block/g)).toHaveLength(4)
+    expect(html).not.toContain('overflow-x-auto')
   })
   it('a town with no meeting page to open plays its own clips', () => {
     const town: TownCount = { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: 3, meetings: 2, latest_meeting_id: null, latest_video_id: 'abcdefghijk' }
     const qc = new QueryClient()
-    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 3, themes: [], topics: [], towns: [town] } satisfies ReelsOverview)
+    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 3, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [], topics: [], towns: [town] } satisfies ReelsOverview)
     const onChoose = vi.fn()
     const onTown = vi.fn()
     let tree: ReactNode = null
@@ -220,6 +240,11 @@ describe('what is asked for', () => {
     expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic', topic: 'data-center' }) })
     await fetchReelsOverview()
     expect(asked()).toEqual(['/reels/overview', { params: { kinds: 'decision,topic' } }])
+    // The reader's towns, in both: one number for one list (#5710).
+    await fetchReels({ place: ['a_1', 'b_2'] })
+    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic', place: ['a_1', 'b_2'] }) })
+    await fetchReelsOverview({ places: ['a_1', 'b_2'] })
+    expect(asked()[1]).toEqual({ params: { kinds: 'decision,topic', place: ['a_1', 'b_2'] } })
   })
   it('one meeting is its decisions, in its map and in “Play all”', async () => {
     await fetchReels({ meeting: 5 })

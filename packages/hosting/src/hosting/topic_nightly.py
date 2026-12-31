@@ -59,6 +59,9 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_transcript_keyword_scan",  # incremental: logs what was scanned, same run and same batch
     "topic_transcript_link",  # incremental: the served quote links
     "student_event_video",
+    # Channel-discovered YouTube videos arrive in bronze_event_youtube with a blank jurisdiction_id, so resolve them
+    # before int_recorded_meeting, meeting_video_jurisdiction, and Reels (#5735).
+    "int_event_youtube__jurisdiction_resolved",
     "int_recorded_meeting",
     # Two YouTube videos of one meeting (#3272, #3010): the candidates, the pairs not scored yet, and the matches.
     "int_meeting_copy__youtube_group",
@@ -76,6 +79,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_not_a_meeting_recording",
     "stg_jev__meeting_body",  # a view meeting_body_type reads; it was missing here once, and that stops everything after it
     "meeting_body_type",
+    "meeting_official_document",  # the agenda and minutes each meeting page shows (#5714)
     "int_recording_last_caption",  # the decision clips follow the same lists: a clip that has to leave leaves the same night
     "decision_clip",
     "decision_clip_topic",
@@ -83,6 +87,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_reel_topic_clip",
     "reel",
     "reel_topic",
+    "reel_area",
     "int_civic__decision_place",  # keep decision governments current with newly analysed decisions (#5337)
     "topic_meeting_year",
     "recorded_meeting_year",

@@ -1,6 +1,6 @@
 import AllResults from '../components/search/AllResults'
 import SearchPanel from '../components/search/SearchPanel'
-import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import { townsKey, useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { optionKey, stepOption, type PanelOption } from '../utils/searchPanel'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import { asksForSearch, jumpToSection, SEARCH_HASH, SEARCH_OWN_STATE, SEARCH_SECTION_ID, searchScopeLabel, TOWN_LEFT_OUT, type SearchPlace } from '../utils/searchSection'
@@ -9,6 +9,9 @@ import DateFilter from '../components/search/DateFilter'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
+import SchoolsNamed from '../components/search/SchoolsNamed'
+import TownsNamed from '../components/search/TownsNamed'
+import { fetchTowns, townToOpen } from '../utils/townSuggestions'
 import SearchBrowse from '../components/search/SearchBrowse'
 import SearchKindTabs from '../components/search/SearchKindTabs'
 import { ResultCardBox, ResultRows, TopicRows, TownRows } from '../components/search/ResultRows'
@@ -18,7 +21,7 @@ import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts } from '../lib/searchTabCounts'
 import { buildResultTabs, formatTabCount, hasUncountedType, openView, resultListState, sortOptionsForTab, tabNoun, totalLabel, unservedTabMessage } from '../lib/searchTabState'
@@ -1099,10 +1102,14 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
 
   const changeTypes = (types: string[]) => change({ types: typesParam(types, allowedTypes), tab: null })
 
-  const handleSearch = (e?: React.FormEvent) => {
+  const queryClient = useQueryClient()
+  const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault()
     setShowSuggestions(false)
     setRecent(addRecent({ label: query }))
+    // "stockbridge, ga" is a town, whatever place the search is held to: its page opens (#5806).
+    const town = await townToOpen(query, (t) => queryClient.fetchQuery({ queryKey: townsKey(t), queryFn: () => fetchTowns(t), staleTime: 5 * 60_000 }))
+    if (town) return navigate(town.url!)
     change({ q: query.trim(), tab: null }) // new words start on the tab with the most results
   }
 
@@ -2439,6 +2446,9 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
         {/* Also always show when the Legislation browse tab is active (#2894). */}
         {!idle && (searchEnabled || isLegTab) && (
           <div>
+            <TownsNamed q={activeQuery} state={selectedState} />
+            <SchoolsNamed q={activeQuery} state={selectedState} city={selectedCity} />
+
             {!showResults && (isSearching || countsPending) && <PanelSkeleton what="the search results" minHeight={160} />}
 
             {error && (

@@ -1,5 +1,5 @@
 import RecordActions from '../components/actions/RecordActions'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -7,17 +7,23 @@ import {
   DocumentTextIcon,
   PlayCircleIcon,
 } from '@heroicons/react/24/outline'
-import { fetchOpenPublicaMeeting } from '../api/openpublica'
+import { fetchOpenPublicaMeeting, fetchOpenPublicaTranscript } from '../api/openpublica'
 import OpenPublicaTranscript from '../components/OpenPublicaTranscript'
 import { fmtDate, youtubeAt } from '../lib/openpublicaFormat'
 import OpenPublicaSummary from '../components/OpenPublicaSummary'
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import MeetingPlayer from '../components/MeetingPlayer'
+import MeetingBreakdown from '../components/meeting/MeetingBreakdown'
+import { TopicFilterProvider, type TopicLines } from '../components/meeting/TopicFilter'
+import { useMeetingWords } from '../hooks/useMeetingWords'
+import { useTopicLines } from '../hooks/useTopicLines'
+import { pickTopic, topicShares } from '../lib/meetingBreakdown'
 import ReportMistake from '../components/ReportMistake'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import { MeetingVideoProvider, WatchRecordingLink } from '../components/MeetingVideoContext'
+import OfficialDocuments from '../components/record/OfficialDocuments'
 import RecordSource from '../components/record/RecordSource'
 import RecordTop, { WATCH_CLASS } from '../components/record/RecordTop'
 import RecordTrail from '../components/record/RecordTrail'
@@ -25,6 +31,7 @@ import { meetingName } from '../components/record/recordText'
 import { expandStateName } from '../utils/formatters'
 import { meetingEntryId } from '../lib/savedDecisions'
 import { townPath } from '../utils/townPaths'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 /**
@@ -42,7 +49,8 @@ import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 export default function OpenPublicaMeeting() {
   const { meetingId = '' } = useParams<{ meetingId: string }>()
   const [showTranscript, setShowTranscript] = useState(false)
-  const startAt = parseTimestamp(useSearchParams()[0].get('t'))
+  const [params] = useSearchParams()
+  const startAt = parseTimestamp(params.get('t'))
   const { search } = useLocation()
   const { data: page, isLoading: pageLoading } = useQuery({
     queryKey: ['meeting-by-video', `openpublica:${meetingId}`],
@@ -60,6 +68,22 @@ export default function OpenPublicaMeeting() {
   })
   useDocumentTitle(data?.title || 'Meeting')
 
+  // Pressing a topic asks for the transcript too (#5835): it is where the topic's words are.
+  const onTopic = !!data?.transcript_available && pickTopic(params.get('topic'), topicShares(data.topics)) !== null
+  const transcript = useQuery({
+    queryKey: ['openpublica-transcript', data?.meeting_id],
+    queryFn: () => fetchOpenPublicaTranscript(data?.meeting_id as string),
+    enabled: onTopic,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const isYt = /^[A-Za-z0-9_-]{11}$/.test(data?.video_id ?? '')
+  const captions = useTopicLines(useMeetingWords(isYt ? { video_id: data?.video_id } : null))
+  const theirs = useMemo<TopicLines>(
+    () => ({ lines: transcript.data?.segments.map((s) => s.text) ?? [], noun: 'line', across: false, loading: transcript.isLoading, failed: transcript.isError, at: 'openpublica-transcript' }),
+    [transcript.data, transcript.isLoading, transcript.isError],
+  )
+
   if (redirectTo) return <Navigate to={redirectTo} replace />
   if (isLoading || pageLoading) {
     return <PageSkeleton what="the meeting" />
@@ -74,13 +98,15 @@ export default function OpenPublicaMeeting() {
     )
   }
 
-  const isYt = /^[A-Za-z0-9_-]{11}$/.test(data.video_id ?? '')
   const place = [data.jurisdiction_name, expandStateName(data.state_code)].filter(Boolean).join(', ')
   const title = data.title || 'Untitled meeting'
   const when = data.body_name || data.meeting_date ? meetingName(data.body_name, data.meeting_date) : ''
   const pagePath = `/meetings/openpublica/${encodeURIComponent(meetingId)}`
+  // The key its agenda and minutes are filed under (#5714): this meeting's main copy. A YouTube copy redirected above.
+  const recordKey = page?.video_id?.startsWith('openpublica:') ? page.video_id : `openpublica:${meetingId}`
   return (
     <MeetingVideoProvider videoId={isYt ? data.video_id : null} caption={title} startAt={startAt}>
+    <TopicFilterProvider topics={data.topics} transcript={data.transcript_available ? theirs : captions}>
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-4xl px-4 pb-8 pt-3 sm:px-6 sm:pt-8">
         <RecordTrail
@@ -107,6 +133,9 @@ export default function OpenPublicaMeeting() {
           save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
           path={pagePath}
         >
+          <div className="mb-3">
+            <OfficialDocuments videoId={recordKey} townName={data.jurisdiction_name} townId={data.jurisdiction_id} />
+          </div>
           <div className="flex flex-wrap gap-2 text-sm">
             {data.source_url && (
               <a
@@ -150,6 +179,7 @@ export default function OpenPublicaMeeting() {
           </div>
           <RecordSource of={when || title} />
         </RecordTop>
+        <MeetingBreakdown topicsUrl={data.openpublica_url} />
 
         {/* #3069: the recording plays here when it is on YouTube. */}
         {isYt && data.video_id && (
@@ -161,19 +191,6 @@ export default function OpenPublicaMeeting() {
           <a href={youtubeAt(data.video_id, null)} target="_blank" rel="noopener noreferrer" className="block w-full sm:w-64">
             <MeetingThumbnail videoId={data.video_id} alt={data.title ?? undefined} className="rounded-lg" place={place} date={data.meeting_date} />
           </a>
-        )}
-
-        {data.topics.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-2">
-            {data.topics.map((t) => (
-              <span key={t.topic} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">
-                {t.topic}
-                {t.conversation_percentage != null && (
-                  <span className="ml-1 text-indigo-400">{Math.round(t.conversation_percentage)}%</span>
-                )}
-              </span>
-            ))}
-          </div>
         )}
 
         <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
@@ -212,7 +229,7 @@ export default function OpenPublicaMeeting() {
         />
 
         {data.transcript_available && (
-          <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
+          <section id="openpublica-transcript" className="mt-6 scroll-mt-4 rounded-lg border border-gray-200 bg-white p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-gray-900">
                 <DocumentTextIcon className="h-5 w-5 text-gray-500" />
@@ -220,7 +237,7 @@ export default function OpenPublicaMeeting() {
               </h2>
               <span className="text-xs text-gray-500">Machine transcript by Open Publica</span>
             </div>
-            {showTranscript ? (
+            {showTranscript || onTopic ? (
               <OpenPublicaTranscript meetingId={data.meeting_id} videoId={data.video_id} />
             ) : (
               <button
@@ -233,8 +250,10 @@ export default function OpenPublicaMeeting() {
             )}
           </section>
         )}
+        <p className="mt-4 text-xs text-gray-600">{NEUTRAL_LINE}</p>
       </div>
     </div>
+    </TopicFilterProvider>
     </MeetingVideoProvider>
   )
 }

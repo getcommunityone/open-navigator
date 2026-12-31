@@ -5,6 +5,7 @@ import api from '../lib/api'
 import { expandStateName } from './formatters'
 import { typedZip } from './findMyTown'
 import type { PanelOption } from './searchPanel'
+import { STATE_CODE_TO_NAME, STATE_NAME_TO_CODE } from './stateMapping'
 import { townPath } from './townPaths'
 import { fetchZipLookup, isUnincorporated, type ZipLookup } from './zipLookup'
 
@@ -97,15 +98,94 @@ export function mayNameTown(typed: string): boolean {
 export async function fetchTowns(typed: string, limit = TOWNS_OFFERED): Promise<PanelOption[]> {
   const zip = typedZip(typed)
   if (zip) return townsFromZip(await fetchZipLookup(zip))
-  const { data } = await api.get('/search/', {
-    params: {
-      q: typed.trim(),
-      types: 'jurisdictions',
-      jurisdiction_levels: 'city,town,county',
-      name_starts: 'true',
-      per_type: 'true',
-      limit,
-    },
+  const [{ data }, communities] = await Promise.all([
+    api.get('/search/', {
+      params: {
+        q: typed.trim(),
+        types: 'jurisdictions',
+        jurisdiction_levels: 'city,town,county',
+        name_starts: 'true',
+        per_type: 'true',
+        limit,
+      },
+    }),
+    fetchCommunities(typed),
+  ])
+  return withCommunities(townsFromSearch(data?.results?.jurisdictions ?? []), communities, typed, limit)
+}
+
+/** A place with a post office and no government of its own, as `/api/lookup/community` returns it (#5825). */
+interface CommunityRow {
+  name: string
+  state_code: string
+  state?: string | null
+  jurisdiction_id: string
+  government: string
+}
+
+export const COMMUNITY = 'Community'
+
+/** Buhl, Alabama has no town government, so it opens its county's page and says so. None when the lookup fails: towns still show. */
+async function fetchCommunities(typed: string): Promise<PanelOption[]> {
+  try {
+    const { data } = await api.get('/lookup/community', { params: { q: typed.trim(), limit: TOWNS_OFFERED } })
+    return ((data?.items ?? []) as CommunityRow[]).map((c) => ({
+      label: `${c.name}, ${c.state_code}`,
+      detail: `Community in ${[c.government, c.state].filter(Boolean).join(', ')}`,
+      icon: 'town' as const,
+      url: townPath(c.jurisdiction_id),
+      kind: COMMUNITY,
+    }))
+  } catch {
+    return []
+  }
+}
+
+/** Towns first, then communities. A community named exactly as typed is always offered, however many towns start the same. */
+function withCommunities(towns: PanelOption[], communities: PanelOption[], typed: string, limit: number): PanelOption[] {
+  const named = townsNamed(typed, communities)
+  const rest = communities.filter((c) => !named.includes(c))
+  const namedTowns = townsNamed(typed, towns)
+  const otherTowns = towns.filter((t) => !namedTowns.includes(t))
+  return [...namedTowns, ...named, ...otherTowns, ...rest].slice(0, Math.max(limit, namedTowns.length + named.length))
+}
+
+/** How long Enter waits for the towns before it searches the words instead. */
+const TOWN_WAIT_MS = 4000
+
+const plain = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim()
+const STATE_ENDINGS: readonly (readonly [string, string])[] = [
+  ...Object.entries(STATE_NAME_TO_CODE).map(([name, code]) => [plain(name), code] as const),
+  ...Object.keys(STATE_CODE_TO_NAME).map((code) => [code.toLowerCase(), code] as const),
+].sort((a, b) => b[0].length - a[0].length) // "west virginia" before "virginia"
+
+/** The town and the state in words that name both: "Stockbridge, GA", "stockbridge georgia". Null without a state. */
+export function typedTownAndState(typed: string): { name: string; state: string } | null {
+  const words = plain(typed)
+  for (const [ending, state] of STATE_ENDINGS) {
+    if (words.endsWith(` ${ending}`)) return { name: words.slice(0, -ending.length - 1), state }
+  }
+  return null
+}
+
+/** The towns whose whole name is what was typed, with or without its state. A town that only starts with it is not one. */
+export function townsNamed(typed: string, towns: readonly PanelOption[]): PanelOption[] {
+  const asked = typedTownAndState(typed)
+  return towns.filter((t) => {
+    const at = t.label.lastIndexOf(', ')
+    const name = plain(at < 0 ? t.label : t.label.slice(0, at))
+    return name === plain(typed) || (asked !== null && name === asked.name && t.label.slice(at + 2) === asked.state)
   })
-  return townsFromSearch(data?.results?.jurisdictions ?? [])
+}
+
+/** The one town that words with a state name, so Enter opens its page (#5806). A name alone may be several towns, or a topic. */
+export function namedTown(typed: string, towns: readonly PanelOption[]): PanelOption | null {
+  return typedTownAndState(typed) ? (townsNamed(typed, towns)[0] ?? null) : null
+}
+
+/** What Enter asks before it searches: the town the words name, or null when they name none or the lookup fails or is slow. */
+export async function townToOpen(typed: string, look: (typed: string) => Promise<PanelOption[]>): Promise<PanelOption | null> {
+  if (!mayNameTown(typed) || !typedTownAndState(typed)) return null
+  const late = new Promise<PanelOption[]>((done) => setTimeout(() => done([]), TOWN_WAIT_MS))
+  return namedTown(typed, await Promise.race([look(typed).catch(() => []), late]))
 }

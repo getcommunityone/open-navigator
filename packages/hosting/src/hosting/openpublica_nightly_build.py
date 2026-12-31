@@ -35,6 +35,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "stg_openpublica__meetings",
     "openpublica_jurisdiction_crosswalk",
     "int_openpublica_meeting__spoken_date",
+    "int_openpublica_meeting__title_date",
     "meeting_openpublica",
     "int_openpublica_summary__bullet",
     "openpublica_meeting_vote",
@@ -42,6 +43,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_openpublica_comment__vote_candidate",
     "openpublica_meeting_comment",
     "openpublica_youtube_mirror",
+    "int_openpublica_meeting__platform_date",
     "int_meeting_copy__overlap",
     "meeting_source_map",
 )

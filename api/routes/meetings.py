@@ -32,6 +32,17 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.meeting_actions import (
+    OPENPUBLICA_VOTES_SQL,
+    SPOKEN_VOTES_SQL,
+    UNCONTESTED_SQL,
+    MeetingAction,
+    from_openpublica,
+    from_recording,
+    item_keys,
+    openpublica_count,
+    with_spoken_counts,
+)
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.meeting_type import (
     meeting_type_available,
@@ -285,6 +296,8 @@ class MeetingDetail(HeadlineFields):
     has_minutes: bool = False
     documents: List[MeetingDocument] = []
     decisions: List[MeetingDecision] = []
+    # What else the meeting decided, with little or no debate (#5821); the page counts these with its decisions.
+    other_actions: List[MeetingAction] = []
     financial_items: List[MeetingFinancialItem] = []
     # How the meeting's AI summary was made (#1099), the same facts as the decision page's footer (#798).
     provenance: Optional[Provenance] = None
@@ -344,7 +357,7 @@ _MEETING_SQL = """
 # Open Publica's copy of the same meeting (#3218): every Open Publica meeting meeting_source_map gives this recording's
 # meeting_key, the best-evidenced first. Best-effort: the map or meeting_openpublica may not be published.
 _MEETING_OPENPUBLICA_SQL = """
-    SELECT o.meeting_id, o.title, o.meeting_date, o.summary, o.topics, o.openpublica_url
+    SELECT o.meeting_id, o.title, k.meeting_date, o.summary, o.topics, o.openpublica_url
     FROM meeting_source_map k
     JOIN meeting_openpublica o ON o.meeting_id = substr(k.source_id, length('openpublica:') + 1)
     WHERE k.meeting_key = (SELECT meeting_key FROM meeting_source_map WHERE source_id = $1)
@@ -453,6 +466,24 @@ def openpublica_copy(row: Any) -> MeetingOpenPublicaCopy | None:
         topics=_op_topics(get("topics")),
         openpublica_url=url,
     )
+
+
+async def _action_rows(
+    conn: Any, event_meeting_id: int, op_id: str | None, video_id: str | None
+) -> tuple[list[Any], list[Any]]:
+    """The items our reading lists as undebated, and Open Publica's outcomes with the counts heard in the recording
+    (#5821). Never fails the page."""
+    out: list[list[Any]] = []
+    spoken_of = video_id if op_id else None
+    for sql, key in (
+        (UNCONTESTED_SQL, event_meeting_id), (OPENPUBLICA_VOTES_SQL, op_id), (SPOKEN_VOTES_SQL, spoken_of),
+    ):
+        try:
+            out.append(list(await conn.fetch(sql, key)) if key is not None else [])
+        except Exception as err:  # noqa: BLE001 - a table not published yet lists nothing
+            logger.warning("Other actions unavailable for meeting {}: {}", event_meeting_id, err)
+            out.append([])
+    return out[0], with_spoken_counts(out[1], out[2])
 
 
 async def _openpublica_row(conn: Any, video_id: str, event_meeting_id: int) -> Any:
@@ -588,6 +619,9 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                 op = None
                 if row["video_id"]:
                     op = openpublica_copy(await _openpublica_row(conn, row["video_id"], event_meeting_id))
+                undebated, op_votes = await _action_rows(
+                    conn, event_meeting_id, op.meeting_id if op else None, row["video_id"]
+                )
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -607,6 +641,15 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
         logger.info(
             "🏛️ Meeting {} -> {} decisions, {} financial items, {} documents",
             event_meeting_id, len(decisions), len(financial), len(doc_models),
+        )
+        counts = [
+            openpublica_count(op_votes, d["outcome"], d["headline"], d["decision_statement"])
+            if d.get("vote_yes") is None and d.get("vote_no") is None else (d.get("vote_yes"), d.get("vote_no"))
+            for d in decisions
+        ]
+        other_actions = from_recording(undebated) or from_openpublica(
+            op_votes, op.summary if op else None,
+            item_keys(*(d[k] for d in decisions for k in ("headline", "decision_statement"))), bool(decisions),
         )
         return await redact_response(MeetingDetail(
             event_meeting_id=row["event_meeting_id"],
@@ -631,11 +674,12 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     decision_statement=d["decision_statement"],
                     outcome=d["outcome"],
                     primary_theme=d["primary_theme"],
-                    vote_yes=d.get("vote_yes"),
-                    vote_no=d.get("vote_no"),
+                    vote_yes=yes,
+                    vote_no=no,
                 )
-                for d in decisions
+                for d, (yes, no) in zip(decisions, counts, strict=True)
             ],
+            other_actions=other_actions,
             financial_items=[
                 MeetingFinancialItem(
                     event_financial_item_id=f["event_financial_item_id"],
@@ -653,7 +697,7 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             transcript_kind="speaker_turns" if has_turns else "captions",
             openpublica=op,
             **headline_fields(row),
-        ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)
+        ), SNIPPET_FIELDS | {"event_description", "outcome"}, deep_fields=DECISION_JSON_FIELDS, one_record=True)
 
 
 @router.get("/{event_meeting_id}/turns", response_model=list[MeetingTurn])

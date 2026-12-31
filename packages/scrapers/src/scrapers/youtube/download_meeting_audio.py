@@ -659,7 +659,7 @@ def download_audio(
 
     import yt_dlp
 
-    from scrapers.youtube.vpn_guard import require_vpn
+    from scrapers.youtube.vpn_guard import note_youtube_refusal, require_vpn
 
     require_vpn()
 
@@ -677,6 +677,7 @@ def download_audio(
             fetch(cookies)
     except Exception as exc:
         if is_block_error(str(exc)):
+            note_youtube_refusal(str(exc))
             raise Blocked(str(exc)) from exc
         raise
     out = out_stem.with_suffix(".opus")

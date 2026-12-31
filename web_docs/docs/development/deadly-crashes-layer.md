@@ -69,11 +69,15 @@ No rising or falling claim is made from these counts. One would need a rate, suc
 - `GET /api/traffic-safety/crash-clusters?bbox=&zoom=&state=`: crashes in view, grouped in the database by map area and
   zoom. A group's number is crashes. From zoom 14 each crash stands alone.
 - `GET /api/traffic-safety/crash-states`: crashes and deaths per state, with bounds and the years covered.
-- `GET /api/traffic-safety/streets?state=&city=`: one town's crashes grouped by the road the source names, for the traffic
+- `GET /api/traffic-safety/streets?state=&city=`: one town's crashes, counted by where they happened
+  ([#5869](https://github.com/getcommunityone/open-navigator/issues/5869)), grouped by the road the source names, for the traffic
   safety [topic site](topic-sites.md) (#5260). Each crash has only its year, month, deaths and whether someone outside a
   moving vehicle was involved. Crashes with no road name are counted in `unnamed_crashes`. Both the town asked and the source's city are compared the
   same way: the whole words Saint, Fort and Mount read as St, Ft and Mt, then letters and digits only, so "Saint Louis"
   and "St. Louis" find both spellings.
+  The town's own boundary decides, as in My block, so both give one number (60 for Tuscaloosa, where the city written in the
+  record gives 48: it is missing from 14 and names the next town on 2). Only a name that is no one city or town of ours is
+  matched against the city the record writes.
 
 ## Refresh
 

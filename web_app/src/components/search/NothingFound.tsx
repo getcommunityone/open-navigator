@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopics } from '../../api/topics'
+import { useSchoolsNamed } from '../../hooks/useSchoolsNamed'
 import type { FilterChip } from '../../utils/searchUrl'
 import { expandStateName } from '../../utils/formatters'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
-import { fetchTowns, mayNameTown } from '../../utils/townSuggestions'
+import { COMMUNITY, fetchTowns, mayNameTown, townsNamed } from '../../utils/townSuggestions'
 
 /**
  * A search that found nothing (#4267, #5568): what was searched for and where, then ways on. A wider place comes first,
@@ -35,6 +36,11 @@ export default function NothingFound({ q, state, city, chips, meetingsSearched, 
     enabled: !isQuoted && q.trim().length >= 2 && mayNameTown(q),
     staleTime: 5 * 60_000,
   })
+  // Over this box already (TownsNamed): held to one place, the towns with exactly this name (#5806); everywhere, a community (#5825).
+  const others = (towns.data ?? []).filter((t) => !((state || t.kind === COMMUNITY) && townsNamed(q, [t]).length))
+  const schools = useSchoolsNamed({ q, state, city })
+  /** A town's or a school's card is over this box (TownsNamed, SchoolsNamed), so "Nothing found" would contradict it (#5832). */
+  const offeredAbove = others.length < (towns.data?.length ?? 0) || (schools.data?.items.length ?? 0) > 0
   const button =
     'inline-flex min-h-[44px] items-center rounded-lg border border-teal-700 px-4 py-2 text-left text-sm font-semibold text-teal-800 hover:bg-teal-50'
   const chip =
@@ -48,7 +54,7 @@ export default function NothingFound({ q, state, city, chips, meetingsSearched, 
       data-testid="nothing-found"
     >
       <h2 id="nothing-found-h" className="font-display text-xl font-bold text-gray-900">
-        Nothing found{q ? ` for “${q}”` : ''}
+        {offeredAbove ? 'Nothing else found' : 'Nothing found'}{q ? ` for “${q}”` : ''}
         {where ? ` in ${where}` : ''}
       </h2>
       <p className="mt-1 text-gray-700">
@@ -85,11 +91,11 @@ export default function NothingFound({ q, state, city, chips, meetingsSearched, 
             )}
           </div>
         )}
-        {(towns.data?.length ?? 0) > 0 && (
+        {others.length > 0 && (
           <>
             <h3 className={label}>Were you looking for a town?</h3>
             <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
-              {towns.data!.map((t) => (
+              {others.map((t) => (
                 <li key={t.url}>
                   <Link to={t.url!} className={chip}>{t.label}</Link>
                 </li>

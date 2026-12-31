@@ -30,7 +30,7 @@ import { ALERTS_PATH } from '../lib/siteAlerts'
 import { SAVED_PATH, useSavedDecisions } from '../lib/savedDecisions'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
-import { jumpToSection, searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
+import { searchScopeLabel, sectionSearchHref, townSearchPlace } from '../utils/searchSection'
 import { useCurrentSection, type HomeSection } from '../hooks/useSectionReached'
 import { PLAIN_NAMES } from '../utils/plainNames'
 import { ownTown } from '../utils/myTowns'
@@ -136,15 +136,16 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-/* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
+/* The search box (owner's design, 2026-12-26; no type list since #5817): the words, and a drop-down of types and suggestions. */
 .site-header .sh-search { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
 .site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
-.site-header .sh-search select { flex: none; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 999px 0 0 999px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
-.site-header .sh-search > button { display: grid; place-items: center; flex: none; width: 42px; height: 100%; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: ${INK}; cursor: pointer; }
+.site-header .sh-search > .search-kind { flex: none; height: 30px; margin-left: 6px; padding: 0 10px; border: 0; border-radius: 999px; background: #ccfbf1; color: #115e59; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.site-header .sh-search > .search-kind:hover { background: #99f6e4; }
+.site-header .sh-search > .search-kind span { margin-left: 6px; }
+.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px 0 16px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
+.site-header .sh-search > [type="submit"] { display: grid; place-items: center; flex: none; width: 42px; height: 100%; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: ${INK}; cursor: pointer; }
 .site-header .sh-search > [role="listbox"] { top: 100%; right: auto; width: max(100%, 440px); }
 @media (max-width: 767px) {
-  .site-header .sh-search select { max-width: 88px; padding-left: 10px; font-size: 13px; }
   /* On a phone the drop-down spans the screen, measured from the header row rather than the narrow box. */
   .site-header .sh-search { position: static; }
   .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }
@@ -156,7 +157,7 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 @media (min-width: 1080px) {
   .site-header .sh-top { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'brand nav search actions'; padding-top: 0; }
 }
-/* How it works, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
+/* Our mission, Search and the four pages are also in the account menu: a story hides the bottom bar (#4138).
    Two columns as wide as their names, and a name never breaks (#5512). */
 .site-header .sh-dd-navs { display: grid; grid-template-columns: auto auto; justify-content: start; }
 .site-header .sh-dd-nav { white-space: nowrap; }
@@ -407,12 +408,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     run()
   }
 
-  // Feed, My Town and Maps are pages; How it works and Search are sections under the feed (#5385).
+  // Feed, My Town and Maps are pages; Our mission and Search have pages of their own (#5566, #5845).
   const onHome = location.pathname === '/'
   // Home's own picture card has the search box; a reader whose Home opens on the feed has it here (#5532).
   const searchOnPage = !useHomeOpensOnFeed() && onHome
-  const elsewhere: HomeSection | null = location.pathname.startsWith('/how-it-works')
-    ? 'how-it-works'
+  const elsewhere: HomeSection | null = location.pathname === '/about'
+    ? 'mission'
     : active === 'search' ? 'search' : active === 'reels' ? 'reels' : active === 'places' ? 'town' : active === 'maps' || active === 'stories' ? 'maps' : null
   const currentSection: HomeSection | null = onHome ? (reached ?? 'feed') : elsewhere
   // My Town opens the reader's own town, whatever the page is about (#5524). With none chosen it opens the town the page
@@ -434,7 +435,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           ? mapsEntryHref(savedLocation)
           : section === 'search'
             ? sectionSearchHref(location.pathname, location.search, searchStartQuery(placeState))
-            : `/${carried}#${section}`
+            : '/about'
   /** Glide to the search section: the mark tells a section already on screen to move there again. */
   const openSearch = () => {
     const href = sectionHref('search')
@@ -443,18 +444,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const goSection = (section: HomeSection) => onNavClick(() => {
     setShowLoginMenu(false)
     if (section === 'feed') return goHome()
-    if (section === 'reels' || section === 'town' || section === 'maps') {
-      const href = sectionHref(section)
-      navigate(href)
-      // A tap on the tab of the page the reader is on goes to its top, as Home's does (#5496). Another page is opened
-      // at its top by ScrollToTop; scrolling here first would be saved as the reader's place on the page they left.
-      if (href.split(/[?#]/)[0] === location.pathname) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
-      return
-    }
     if (section === 'search') return openSearch()
-    const el = onHome ? document.getElementById(section) : null
-    navigate(onHome ? `/${location.search}#${section}` : sectionHref(section), { replace: onHome })
-    jumpToSection(el)
+    const href = sectionHref(section)
+    navigate(href)
+    // A tap on the tab of the page the reader is on goes to its top, as Home's does (#5496). Another page is opened
+    // at its top by ScrollToTop; scrolling here first would be saved as the reader's place on the page they left.
+    if (href.split(/[?#]/)[0] === location.pathname) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
   })
   const nav = { current: currentSection, href: sectionHref, go: goSection, townName }
   // The box searches what is being read: the country from National, the reader's place from My Town and elsewhere.
@@ -504,7 +499,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       </button>
       <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
       <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
-      <button type="button" style={style} onClick={() => { done(); navigate('/about') }}>Mission</button>
     </>
   )
 
@@ -530,11 +524,11 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
       </>
     ) : null
-  /** The account menu leads with the site links: the bottom bar's four, How it works and Search. */
+  /** The account menu leads with the site links: the bottom bar's four, Our mission and Search. */
   const phoneNav = (
     <>
       <div className="sh-dd-navs">
-        {([['feed', 'Home'], ['reels', 'Reels'], ['town', townName], ['maps', 'Maps'], ['how-it-works', 'How it works'], ['search', 'Search']] as const).map(([section, label]) => (
+        {([['feed', 'Home'], ['reels', 'Reels'], ['town', townName], ['maps', 'Maps'], ['mission', 'Our mission'], ['search', 'Search']] as const).map(([section, label]) => (
           <a
             key={section}
             href={sectionHref(section)}

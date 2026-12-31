@@ -102,7 +102,6 @@ export const HUBS: ReadonlySet<string> = new Set([
   '/alerts',
   '/policy-questions',
   '/decisions-map',
-  '/how-it-works',
   '/chat',
   '/about',
   '/corrections',
@@ -122,5 +121,9 @@ export const HUBS: ReadonlySet<string> = new Set([
 export function showsPageClose(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (/^\/stories\/[^/]+/.test(path)) return false
+  // Maps in the menu opens the map itself, at an address of its own (#5774).
+  if (/^\/data-explorer\/map(\/|$)/.test(path)) return false
+  // My Town in the menu opens a town's front page, and its breadcrumb is the way up (#5765).
+  if (/^\/jurisdiction\/[^/]+$/.test(path)) return false
   return !HUBS.has(path)
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  archiveStill,
   INITIAL_THUMBNAIL_STATE,
   inferThumbnailKind,
   isYoutubePlaceholder,
@@ -69,5 +70,14 @@ describe('inferThumbnailKind', () => {
   it('falls back to the given kind', () => {
     expect(inferThumbnailKind('Proclamation for Arbor Day', 'decision')).toBe('decision')
     expect(inferThumbnailKind(null)).toBe('meeting')
+  })
+})
+
+describe('archiveStill (#5834)', () => {
+  it('is the still of the recording the Internet Archive hosts, and nothing for any other address', () => {
+    expect(archiveStill('https://archive.org/download/sample-town-1/sample.mp4')).toBe('https://archive.org/services/img/sample-town-1')
+    expect(archiveStill('https://video.example.org/download/sample/sample.mp4')).toBeNull()
+    expect(archiveStill('https://archive.org.example.com/download/sample/sample.mp4')).toBeNull()
+    expect(archiveStill(null)).toBeNull()
   })
 })

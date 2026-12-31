@@ -513,6 +513,7 @@ LAKEBASE_SERVING = frozenset(
         # platforms (agenda / minutes / video links): about 39k rows (11 MB) and 335k rows (160 MB) on 2026-12-18
         "place_transcribed_meeting",
         "place_platform_meeting",
+        "meeting_official_document",  # each recording's own agenda and minutes (#5714): about 58k rows
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
@@ -547,6 +548,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # post office names with no government of their own, for /api/lookup/community (#5825): a few thousand small rows.
+        "community_place",
         # ZIP -> special districts by boundary for the same route (#2928): about 9k small rows, no polygons.
         "zip_special_district_overlap",
         # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
@@ -554,6 +557,8 @@ LAKEBASE_SERVING = frozenset(
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
+        "nearby_place",
+        "outdoor_place",
         # search: the words of every transcript (295k rows, 27 MB), so a typo can be corrected (#4179)
         "event_document_lexicon",
         # --- classified in #4337 (2026-12-17): read by the API since the 2026-12-07 copy, sizes measured that day ---
@@ -592,6 +597,8 @@ LAKEBASE_SERVING = frozenset(
         # every clip Reels plays, the topic clips with them (#5698): under 10k small rows
         "reel",
         "reel_topic",
+        "reel_area",
+        "census_tract_zip",
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",

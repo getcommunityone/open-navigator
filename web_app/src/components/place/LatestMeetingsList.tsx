@@ -7,8 +7,9 @@ import { OUTCOME_CHIP, outcomeLabel, outcomeTone } from '../../utils/decisionOut
 import { latestMeetingRows } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
-import { NOT_ANALYZED, isPlatformMeeting, meetingHref } from '../../utils/whatsNewCard'
+import { NOT_ANALYZED, isPlatformMeeting, meetingHref, platformTitle } from '../../utils/whatsNewCard'
 import DateBadge from '../DateBadge'
+import AgendaItems from './AgendaItems'
 import { SUMMARY_LABEL, SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 
 /** Rows on a phone, where the page is long; the rest are one tap away in All meetings (#5595). */
@@ -38,7 +39,8 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
           const platform = isPlatformMeeting(m)
           const analyzed = m.analyzed !== false
           const href = meetingHref(m)
-          const name = (m.title || m.record_label || 'Meeting').trim()
+          // A file's name isn't a meeting's: "Agenda" is said once, under the name (#5777).
+          const name = platform ? platformTitle(m) : (m.title || m.record_label || 'Meeting').trim()
           const light = analyzed || platform ? null : pickHeadline(false, m)
           const facts: string[] = []
           if (platform) facts.push(m.record_label || 'Meeting records')
@@ -78,6 +80,7 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
                     )}
                   </p>
                 )}
+                {platform && <AgendaItems items={m.agenda_items} />}
                 {light && <p className="mt-0.5 line-clamp-2 text-sm text-gray-700" title={SUMMARY_TOOLTIP}>{light.title}</p>}
                 {(facts.length > 0 || recordsHref) && (
                   <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-gray-600">

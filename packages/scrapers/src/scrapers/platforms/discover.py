@@ -54,7 +54,7 @@ SURVEY_TABLE = "bronze.bronze_jurisdiction_meeting_source"
 LANDED_TABLE = "bronze.bronze_platform_meeting"
 
 #: Platforms whose reader needs only the portal's key, so a landed meeting is enough to read the portal again (#5160).
-LANDED_PLATFORMS: tuple[str, ...] = ("civicclerk", "granicus", "legistar")
+LANDED_PLATFORMS: tuple[str, ...] = ("civicclerk", "granicus", "legistar", "primegov")
 
 
 @dataclass

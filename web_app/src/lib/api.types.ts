@@ -692,6 +692,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/website-lookup/save-page/tasks/{task_id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Page Address
+         * @description The government's website is at another address: keep it and mark the task done.
+         */
+        post: operations["save_page_address_api_admin_website_lookup_save_page_tasks__task_id__address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/website-lookup/save-page/tasks/{task_id}/previous": {
         parameters: {
             query?: never;
@@ -2012,6 +2032,30 @@ export interface paths {
          *         GET /api/coverage/recorded-meetings/by-state
          */
         get: operations["recorded_meetings_by_state_api_coverage_recorded_meetings_by_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coverage/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Record Totals
+         * @description How much is on record nationwide: local governments, meetings and local officials, for the top of the Places page and
+         *     of Home (#5815). Each figure is null, never zero, when it can't be read. Kept for an hour.
+         *
+         *     Example:
+         *         GET /api/coverage/totals
+         */
+        get: operations["record_totals_api_coverage_totals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4409,6 +4453,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookup/community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Community
+         * @description Communities with a post office and no government of their own, each with the government its people live under.
+         */
+        get: operations["lookup_community_api_lookup_community_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lookup/school": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup School
+         * @description The open public schools a search names, each with the district that runs it.
+         */
+        get: operations["lookup_school_api_lookup_school_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookup/zip/{zip_code}": {
         parameters: {
             query?: never;
@@ -4645,6 +4729,26 @@ export interface paths {
          * @description Remove a saved place: 204, or 404 when the reader hasn't saved it.
          */
         delete: operations["remove_place_api_me_places__jurisdiction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting Official Documents
+         * @description The official agenda and minutes of one recorded meeting, and the place's other files from that day.
+         */
+        get: operations["get_meeting_official_documents_api_meeting_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5101,6 +5205,26 @@ export interface paths {
         get: operations["money_programs_api_money_programs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * My Block
+         * @description What our maps hold around the reader, counted at every level and listed for one.
+         */
+        post: operations["my_block_api_my_block_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6262,7 +6386,7 @@ export interface paths {
         /**
          * List Reels
          * @description Meeting clips that can be played now: decisions, and with ``kinds`` also the minutes where a topic is said most.
-         *     Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, words or
+         *     Without a filter, one clip from each of the newest meetings comes first; with a topic, place, theme, state, date, words or
          *     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
          *     known topic with no clips is an empty list; an unknown topic is 404.
          */
@@ -6296,6 +6420,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels/near": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reels Near
+         * @description Clips about the reader's block, neighborhood, ZIP or town, newest meeting first, with the count at every level.
+         */
+        post: operations["reels_near_api_reels_near_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reels/overview": {
         parameters: {
             query?: never;
@@ -6305,9 +6449,31 @@ export interface paths {
         };
         /**
          * Reels Overview
-         * @description Every playable clip of the kinds asked, counted by theme, by topic and by town, newest town first.
+         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first: every town's, or those of
+         *     the places asked for. The themes and topics follow the places and the date, not the theme.
          */
         get: operations["reels_overview_api_reels_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/towns/{jurisdiction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reels Town
+         * @description One town's clips from all its meetings, with their themes, checked addresses and the officials on record (#5710). 404
+         *     when it has no clip of the kinds and dates asked.
+         */
+        get: operations["reels_town_api_reels_towns__jurisdiction_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7535,6 +7701,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic}/town-sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Town Sides
+         * @description Which side public speakers took on a topic's questions, in one town, its county and its school boards (#5831), from
+         *     the rows and the pick of ``question-readings?window=all``. Counts only.
+         */
+        get: operations["topic_town_sides_api_topics__topic__town_sides_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics/{topic}/upcoming": {
         parameters: {
             query?: never;
@@ -8271,6 +8458,11 @@ export interface components {
             state?: string | null;
             /** Zip */
             zip?: string | null;
+        };
+        /** AddressIn */
+        AddressIn: {
+            /** Url */
+            url: string;
         };
         /** AddressMatch */
         AddressMatch: {
@@ -10319,11 +10511,26 @@ export interface components {
              * @description Speakers by how they state a position (stance shape), each counted once, never as both sides.
              */
             shapes?: components["schemas"]["CountItem"][];
+            /** @description With town_id: the town and the governments counted (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
             /**
              * Year
              * @description Calendar year filter as a string; null for all years.
              */
             year?: string | null;
+        };
+        /** Community */
+        Community: {
+            /** Government */
+            government: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
         };
         /** CommunityEvent */
         CommunityEvent: {
@@ -10415,6 +10622,19 @@ export interface components {
              * @default 0
              */
             unconfirmed: number;
+        };
+        /** CommunityLookupResponse */
+        CommunityLookupResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Community"][];
         };
         /** CommunitySite */
         CommunitySite: {
@@ -10932,6 +11152,11 @@ export interface components {
             available: boolean;
             /** County */
             county: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
             /**
              * Officials
              * @default []
@@ -15084,6 +15309,19 @@ export interface components {
             /** Source Url */
             source_url: string;
         };
+        /** KindTotal */
+        KindTotal: {
+            /**
+             * Governments
+             * @description Governments of this kind with at least one meeting on record.
+             */
+            governments: number;
+            /**
+             * Kind
+             * @description `city`, `town`, `county` or `school_district` (jurisdictions.jurisdiction_type).
+             */
+            kind: string;
+        };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
             /**
@@ -16138,6 +16376,29 @@ export interface components {
             name: string;
         };
         /**
+         * MeetingAction
+         * @description One thing the meeting decided that isn't one of its debated decisions.
+         */
+        MeetingAction: {
+            /** Action Id */
+            action_id: string;
+            /** Outcome */
+            outcome: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "recording" | "openpublica";
+            /** Title */
+            title: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Text */
+            vote_text?: ("Unanimous" | "Voice vote") | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /**
          * MeetingBill
          * @description One state bill a meeting named, with the words that name it.
          */
@@ -16245,6 +16506,8 @@ export interface components {
          *     null), no decision/question counts, and links to its ``video_url``.
          */
         MeetingCard: {
+            /** Agenda Items */
+            agenda_items?: string[];
             /** Agenda Url */
             agenda_url?: string | null;
             /**
@@ -16422,6 +16685,11 @@ export interface components {
             /** Meeting Type */
             meeting_type?: string | null;
             openpublica?: components["schemas"]["MeetingOpenPublicaCopy"] | null;
+            /**
+             * Other Actions
+             * @default []
+             */
+            other_actions: components["schemas"]["MeetingAction"][];
             provenance?: components["schemas"]["Provenance"] | null;
             /** State */
             state?: string | null;
@@ -16446,12 +16714,19 @@ export interface components {
             document_type: string;
             /** Document Url */
             document_url: string;
+            /**
+             * Opens Here
+             * @default true
+             */
+            opens_here: boolean;
             /** Source */
             source?: string | null;
+            /** Source Label */
+            source_label?: string | null;
         };
         /**
          * MeetingDocumentGroup
-         * @description All scraped documents for a single meeting (doc_date + body_name).
+         * @description All scraped documents for a single meeting (doc_date + the board's name, see ``board_name``).
          */
         MeetingDocumentGroup: {
             /** Body Name */
@@ -16578,6 +16853,18 @@ export interface components {
             roster: components["schemas"]["MapOfficial"][];
             /** Town Meetings */
             town_meetings: components["schemas"]["TownMeeting"][];
+        };
+        /**
+         * MeetingOfficialDocuments
+         * @description The files of one recorded meeting, and the other files of its place that day.
+         */
+        MeetingOfficialDocuments: {
+            /** Documents */
+            documents: components["schemas"]["OfficialDocument"][];
+            /** Same Day */
+            same_day: components["schemas"]["OfficialDocument"][];
+            /** Video Id */
+            video_id: string;
         };
         /**
          * MeetingOpenPublicaCopy
@@ -16884,6 +17171,8 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -16891,6 +17180,12 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -17099,6 +17394,193 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** MyBlock */
+        MyBlock: {
+            /** Items */
+            items?: components["schemas"]["MyBlockItem"][];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["MyBlockLevel"][];
+            /**
+             * Newest
+             * @description The newest day a dated kind has anywhere.
+             */
+            newest?: {
+                [key: string]: string;
+            };
+            /**
+             * Oldest
+             * @description The oldest day a dated kind has anywhere.
+             */
+            oldest?: {
+                [key: string]: string;
+            };
+            /**
+             * Unavailable
+             * @description Kinds that couldn't be read. Not the same as none.
+             */
+            unavailable?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Undated
+             * @description Kinds ``since`` can't filter, because they have no date.
+             */
+            undated?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Wider Only
+             * @description Kinds asked that are counted by ZIP and town, never for a block group or a tract.
+             */
+            wider_only?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+        };
+        /** MyBlockItem */
+        MyBlockItem: {
+            /** Accessible Spaces */
+            accessible_spaces?: number | null;
+            /** Attribution */
+            attribution?: string | null;
+            /**
+             * Day
+             * @description YYYY-MM-DD. A crash's is the first of its month.
+             */
+            day?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: ("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging");
+            /**
+             * Latitude
+             * @description Null when only the ZIP or town is known, as for every nonprofit and most data centers.
+             */
+            latitude?: number | null;
+            /**
+             * Line Geojson
+             * @description A bike path's or lane's line.
+             */
+            line_geojson?: string | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Name
+             * @description Null when the source has none, as for most cameras and parking areas.
+             */
+            name?: string | null;
+            /**
+             * Organization Id
+             * @description A nonprofit's page on our site.
+             */
+            organization_id?: string | null;
+            /**
+             * Parking Spaces
+             * @description Only where the map records it. Never estimated.
+             */
+            parking_spaces?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+        };
+        /** MyBlockLevel */
+        MyBlockLevel: {
+            /**
+             * Bike Miles
+             * @description Miles of mapped bike paths and lanes, each side of a road counted once.
+             */
+            bike_miles?: number | null;
+            /**
+             * Counts
+             * @description Every kind asked and read; 0 is none. See wider_only.
+             */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Known By Town Only
+             * @description How many of counts are known by ZIP or town alone, so the narrower levels leave them out.
+             */
+            known_by_town_only?: {
+                [key: string]: number;
+            };
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block_group" | "tract" | "zip" | "place";
+            /**
+             * Parking Areas With Spaces
+             * @default 0
+             */
+            parking_areas_with_spaces: number;
+            /**
+             * Parking Spaces
+             * @description Spaces in the parking areas that record a number; null when none does.
+             */
+            parking_spaces?: number | null;
+            /**
+             * Parking Spaces By Permit
+             * @description Of parking_spaces, those the map marks as by permit.
+             * @default 0
+             */
+            parking_spaces_by_permit: number;
+            /**
+             * Parking Spaces For Customers
+             * @description Of parking_spaces, those the map marks as for customers.
+             * @default 0
+             */
+            parking_spaces_for_customers: number;
+        };
+        /**
+         * MyBlockRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        MyBlockRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "camera",
+             *       "data_center",
+             *       "food",
+             *       "shelter",
+             *       "health",
+             *       "jobs",
+             *       "crash",
+             *       "nonprofit",
+             *       "park",
+             *       "playground",
+             *       "dog_park",
+             *       "nature_reserve",
+             *       "sports_field",
+             *       "bike_path",
+             *       "bike_lane",
+             *       "bike_parking",
+             *       "parking",
+             *       "bus_stop",
+             *       "ev_charging"
+             *     ]
+             */
+            kinds: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+            /** Place */
+            place?: string | null;
+            /**
+             * Since
+             * @description Crashes are filtered by whole month. Other kinds have no date: see undated.
+             */
+            since?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
         /** NationalCell */
         NationalCell: {
             /** Available */
@@ -17215,6 +17697,16 @@ export interface components {
             phone?: string | null;
             /** Source Url */
             source_url?: string | null;
+        };
+        /** NearLevelCount */
+        NearLevelCount: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block" | "block_group" | "tract" | "zip" | "place";
+            /** Total */
+            total: number;
         };
         /**
          * NearbySiteOut
@@ -17342,7 +17834,7 @@ export interface components {
             severity_score?: number | null;
             /**
              * Source
-             * @description Where the story came from: 'paste' (a person pasted it) or the feed's name.
+             * @description Where the story came from: 'paste' (a person pasted it), 'place_pick' (a person added it to this place, #5796) or the feed's name.
              */
             source?: string | null;
             /** State Code */
@@ -17698,6 +18190,11 @@ export interface components {
             available: boolean;
             /** City */
             city: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
             office_contact?: components["schemas"]["OfficeContact"] | null;
             /**
              * Officials
@@ -17706,6 +18203,43 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /**
+         * OfficialDocument
+         * @description One agenda, agenda packet or set of minutes, published by the government.
+         */
+        OfficialDocument: {
+            /** Document Title */
+            document_title?: string | null;
+            /**
+             * Document Type
+             * @enum {string}
+             */
+            document_type: "agenda" | "minutes" | "packet";
+            /** Document Url */
+            document_url: string;
+            /** Match Basis */
+            match_basis: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Opens Here */
+            opens_here: boolean;
+            /** Source Label */
+            source_label?: string | null;
+        };
+        /**
+         * OfficialMember
+         * @description A council member the government's own page lists, when we hold no phone or email for them (#5794).
+         */
+        OfficialMember: {
+            /** Contact Url */
+            contact_url?: string | null;
+            /** Name */
+            name: string;
+            /** Office */
+            office?: string | null;
+            /** Official Id */
+            official_id: string;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {
@@ -20810,6 +21344,34 @@ export interface components {
             /** Role */
             role?: string | null;
         };
+        /** RecordTotalsResponse */
+        RecordTotalsResponse: {
+            /**
+             * Available
+             * @description False when none of the figures could be read.
+             */
+            available: boolean;
+            /**
+             * Governments
+             * @description Local governments with at least one meeting on record: an agenda, minutes, a video or a transcript. The sum of `governments_by_kind`. Larger than recorded-meetings' `governments`, which needs a transcript.
+             */
+            governments?: number | null;
+            /**
+             * Governments By Kind
+             * @description The same governments by kind, most first.
+             */
+            governments_by_kind?: components["schemas"]["KindTotal"][];
+            /**
+             * Meetings
+             * @description Meetings we hold a transcript of, all years: the same figure as recorded-meetings' `meetings`.
+             */
+            meetings?: number | null;
+            /**
+             * Officials
+             * @description People now holding a local office on record (government, school board and county offices).
+             */
+            officials?: number | null;
+        };
         /** RecordedCoverageByCountyResponse */
         RecordedCoverageByCountyResponse: {
             /**
@@ -20992,10 +21554,18 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -21021,6 +21591,8 @@ export interface components {
         };
         /** ReelList */
         ReelList: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
@@ -21053,10 +21625,87 @@ export interface components {
             /** Slug */
             slug: string;
         };
-        /** ReelsOverview */
-        ReelsOverview: {
+        /** ReelsNear */
+        ReelsNear: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
             /** Kinds */
             kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["NearLevelCount"][];
+            /** Limit */
+            limit: number;
+            /** Matched Scope */
+            matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
+            /** Offset */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ReelsNearRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        ReelsNearRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "decision",
+             *       "topic"
+             *     ]
+             */
+            kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 12
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** ReelsOverview */
+        ReelsOverview: {
+            /** First Date */
+            first_date?: string | null;
+            /** Kinds */
+            kinds: ("decision" | "topic")[];
+            /** Latest Date */
+            latest_date?: string | null;
+            /** Meetings */
+            meetings: number;
+            /** Places */
+            places: string[];
             /** Themes */
             themes: components["schemas"]["ThemeCount"][];
             /** Topics */
@@ -21727,12 +22376,22 @@ export interface components {
         };
         /** SavePageTask */
         SavePageTask: {
+            /**
+             * Correct Url
+             * @description The government's right address, when this one is old.
+             */
+            correct_url?: string | null;
             /** Kind */
             kind: string;
             /** Links Found */
             links_found?: number | null;
             /** Look For */
             look_for: string;
+            /**
+             * Other Url
+             * @description Another address we hold for the same government, not checked.
+             */
+            other_url?: string | null;
             /** Reason */
             reason?: string | null;
             /** Saved Path */
@@ -21813,6 +22472,63 @@ export interface components {
             schools: number;
             /** Website Url */
             website_url?: string | null;
+        };
+        /** SchoolLookupResponse */
+        SchoolLookupResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SchoolNamed"][];
+            /**
+             * State Code
+             * @description The state the schools are held to; null for the whole country.
+             */
+            state_code?: string | null;
+            /**
+             * Total
+             * @description Every open public school that matches, not only the ones listed.
+             * @default 0
+             */
+            total: number;
+        };
+        /** SchoolNamed */
+        SchoolNamed: {
+            /**
+             * City
+             * @description The town in its address.
+             */
+            city?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /**
+             * Run By
+             * @description The district or other operator that runs it.
+             */
+            run_by?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
         };
         /**
          * ScopeOut
@@ -25322,6 +26038,8 @@ export interface components {
             topic_name: string;
             /** Topic Slug */
             topic_slug: string;
+            /** @description With town_id: the town and the governments read (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
         };
         /**
          * TopicRecordedPlace
@@ -25685,6 +26403,52 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * TopicTownSides
+         * @description #5831: the counts of ``TopicQuestionReadings`` for one town, its county and its school boards, every year.
+         */
+        TopicTownSides: {
+            /**
+             * Available
+             * @description False when the reads aren't in this database: nothing is known, not none.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Question
+             * @default all
+             */
+            question: string;
+            /** Question Label */
+            question_label?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["QuestionRef"][];
+            /** Sided By Question */
+            sided_by_question?: {
+                [key: string]: number;
+            };
+            /** Sides By Question */
+            sides_by_question?: {
+                [key: string]: components["schemas"]["QuestionSides"];
+            };
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * @default {
+             *       "includes_openpublica": false,
+             *       "meetings_read": 0,
+             *       "public_speakers_against": 0,
+             *       "public_speakers_for": 0
+             *     }
+             */
+            totals: components["schemas"]["TownSideTotals"];
+            town?: components["schemas"]["TownGovernments"] | null;
+        };
         /** TopicUpcoming */
         TopicUpcoming: {
             /** As Of */
@@ -25777,6 +26541,56 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /** TownGovernment */
+        TownGovernment: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Type */
+            jurisdiction_type: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TownGovernments
+         * @description The town an answer is about and every government it counts.
+         */
+        TownGovernments: {
+            /**
+             * Governments
+             * @description The town, each county we know it has residents in, and its school boards. All were looked at; not all have something on record.
+             */
+            governments: components["schemas"]["TownGovernment"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
+        /**
+         * TownMap
+         * @description One town's clips from every meeting (#5710).
+         */
+        TownMap: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Moments */
+            moments: components["schemas"]["Moment"][];
+            /** Roster */
+            roster: components["schemas"]["MapOfficial"][];
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
         /** TownMeeting */
         TownMeeting: {
             /** Body Name */
@@ -25787,6 +26601,36 @@ export interface components {
             meeting_date?: string | null;
             /** Moments */
             moments: number;
+        };
+        /**
+         * TownSideTotals
+         * @description The totals of a town's own governments. ``ReadCounts``' other figures aren't worked out for a town, so none is here.
+         */
+        TownSideTotals: {
+            /**
+             * Includes Openpublica
+             * @description True where some of the counts come from Open Publica.
+             * @default false
+             */
+            includes_openpublica: boolean;
+            /**
+             * Meetings Read
+             * @description Meetings read at these governments that are on the topic.
+             * @default 0
+             */
+            meetings_read: number;
+            /**
+             * Public Speakers Against
+             * @description Public speakers against, on the question.
+             * @default 0
+             */
+            public_speakers_against: number;
+            /**
+             * Public Speakers For
+             * @description Public speakers for, on the question.
+             * @default 0
+             */
+            public_speakers_for: number;
         };
         /** TractClip */
         TractClip: {
@@ -28458,6 +29302,41 @@ export interface operations {
             };
         };
     };
+    save_page_address_api_admin_website_lookup_save_page_tasks__task_id__address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavePageView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     save_page_previous_api_admin_website_lookup_save_page_tasks__task_id__previous_get: {
         parameters: {
             query?: never;
@@ -30511,6 +31390,26 @@ export interface operations {
             };
         };
     };
+    record_totals_api_coverage_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTotalsResponse"];
+                };
+            };
+        };
+    };
     cpi_annual_api_cpi_annual_get: {
         parameters: {
             query?: {
@@ -30654,6 +31553,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -30693,6 +31594,8 @@ export interface operations {
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
                 jurisdiction_id?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -33802,6 +34705,8 @@ export interface operations {
         parameters: {
             query?: {
                 jurisdiction_type?: string | null;
+                /** @description Only the newest meetings, this many. Without it, all of them. The counts stay those of the whole place. */
+                limit?: number | null;
             };
             header?: never;
             path: {
@@ -34349,6 +35254,78 @@ export interface operations {
             };
         };
     };
+    lookup_community_api_lookup_community_get: {
+        parameters: {
+            query: {
+                /** @description A place name, whole or still being typed: buhl, 'buhl, al', 'buhl alabama' */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_school_api_lookup_school_get: {
+        parameters: {
+            query: {
+                /** @description A school's name, with or without its state: 'buhl elementary, al' */
+                q: string;
+                /** @description Only schools in this state. */
+                state?: string | null;
+                /** @description The reader's own state, whose schools come first. */
+                near_state?: string | null;
+                /** @description The reader's own town in that state, before the rest of it. */
+                near_city?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_zip_api_lookup_zip__zip_code__get: {
         parameters: {
             query?: never;
@@ -34765,6 +35742,38 @@ export interface operations {
             };
         };
     };
+    get_meeting_official_documents_api_meeting_documents_get: {
+        parameters: {
+            query: {
+                /** @description The recording: a YouTube id, or 'openpublica:<meeting id>'. */
+                video_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingOfficialDocuments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     topic_quotes_api_meeting_quotes_get: {
         parameters: {
             query: {
@@ -34772,6 +35781,8 @@ export interface operations {
                 topic: string;
                 /** @description 2-letter state code. Absent: every state. */
                 state?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 /** @description Quotes for each side of a question. */
                 limit?: number;
             };
@@ -35458,6 +36469,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyPrograms"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_block_api_my_block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBlock"];
                 };
             };
             /** @description Validation Error */
@@ -37441,14 +38485,16 @@ export interface operations {
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
-                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
-                place?: string | null;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
                 /** @description Optional state, two capital letters, e.g. AL. */
                 state?: string | null;
                 /** @description Optional event_meeting_id: that meeting's clips, in the order they happened. */
                 meeting?: number | null;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
                 /** @description Optional words, all of which have to be in the clip's headline, decision sentence, place, body, state or topic names. */
                 q?: string | null;
                 /** @description Optional 15-digit 2020 Census block GEOID. */
@@ -37524,11 +38570,50 @@ export interface operations {
             };
         };
     };
+    reels_near_api_reels_near_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReelsNearRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelsNear"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reels_overview_api_reels_overview_get: {
         parameters: {
             query?: {
                 /** @description Which clips: a comma list of decision and topic. */
                 kinds?: string;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
+                /** @description Optional theme, as this route lists it: narrows the total and the towns. */
+                theme?: string | null;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
             };
             header?: never;
             path?: never;
@@ -37543,6 +38628,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReelsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_town_api_reels_towns__jurisdiction_id__get: {
+        parameters: {
+            query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TownMap"];
                 };
             };
             /** @description Validation Error */
@@ -39672,6 +40793,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicTopConcern"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_town_sides_api_topics__topic__town_sides_get: {
+        parameters: {
+            query: {
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description Topic slug or numeric id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicTownSides"];
                 };
             };
             /** @description Validation Error */

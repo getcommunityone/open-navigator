@@ -1,8 +1,6 @@
 // One row per meeting for a town's Latest meetings list (#5402).
 import type { MeetingCard } from '../api/meetings'
-import { isPlatformMeeting, meetingHref } from './whatsNewCard'
-
-const GENERIC_RECORD_TITLE = /^(agenda|minutes|agenda and minutes|meeting records?|untitled meeting)$/i
+import { isGenericRecordTitle, isPlatformMeeting, meetingHref } from './whatsNewCard'
 
 const MONTH_WORDS = /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(s(day)?)?|wed(nesday)?|thu(rs(day)?)?|fri(day)?|sat(urday)?|sun(day)?)\b/g
 const FILLER_WORDS = /\b(the|of|a|an|and|meeting|meetings|regular|session|city|town|county|video|recording|livestream|live)\b/g
@@ -48,7 +46,7 @@ export function latestMeetingRows(meetings: MeetingCard[], max = 5, placeName = 
   const out: (LatestMeetingRow & { key: string; day: string })[] = []
   for (const m of meetings) {
     const title = (m.title || m.record_label || '').trim()
-    const generic = !title || GENERIC_RECORD_TITLE.test(title)
+    const generic = isGenericRecordTitle(title)
     const day = m.date ?? ''
     const key = generic ? title.toLowerCase() : meetingNameKey(title, placeName)
     // One name inside the other counts only between a recording and the government's records for it, so "City Council"
@@ -78,7 +76,7 @@ export function latestMeetingRows(meetings: MeetingCard[], max = 5, placeName = 
   }
   // A bare "Agenda" is a named meeting's paperwork only when that day has exactly one; it then carries the link.
   const bare = (r: LatestMeetingRow) =>
-    isPlatformMeeting(r.meeting) && GENERIC_RECORD_TITLE.test((r.meeting.title || r.meeting.record_label || '').trim())
+    isPlatformMeeting(r.meeting) && isGenericRecordTitle(r.meeting.title || r.meeting.record_label)
   const dropped = new Set<(typeof out)[number]>()
   for (const r of out.filter(bare)) {
     const named = out.filter((o) => o !== r && o.day === r.day && !bare(o))

@@ -6,8 +6,8 @@ the file bytes client-side. Government document hosts (Legistar, Granicus, Suite
 rarely send CORS headers, so a direct browser fetch fails. This endpoint proxies the
 bytes through the API so, to the browser, the document is same-origin.
 
-SSRF guard: only URLs that already exist in public.event_meeting_document.document_url
-are proxied — the client cannot make the server fetch an arbitrary URL.
+SSRF guard: only URLs that already exist in public.event_meeting_document.document_url or
+public.meeting_official_document.document_url are proxied — the client cannot make the server fetch an arbitrary URL.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import re
 import socket
 from urllib.parse import urljoin, urlparse
 
+import asyncpg
 import httpx
 from core_lib.http import USER_AGENT
 from fastapi import APIRouter, HTTPException, Query
@@ -59,6 +60,15 @@ _S3_UNDERSCORE_BUCKET = re.compile(r"([a-z0-9.-]*_[a-z0-9._-]*)\.s3\.amazonaws\.
 _URL_KNOWN_SQL = """
     SELECT document_url
     FROM event_meeting_document
+    WHERE document_url = $1
+    LIMIT 1
+"""
+
+# Files found through a recording's own description (#5714) are in this table only. Asked second, so the files we already
+# serve keep opening on a database that doesn't have the table yet.
+_URL_KNOWN_FOR_MEETING_SQL = """
+    SELECT document_url
+    FROM meeting_official_document
     WHERE document_url = $1
     LIMIT 1
 """
@@ -126,6 +136,16 @@ def _resolve_response_type(upstream_content_type: str | None) -> tuple[str, str]
     return "application/octet-stream", "attachment"
 
 
+def _mounts(url: str) -> dict[str, httpx.AsyncBaseTransport]:
+    """How to reach the host of a file archive.org saved (#5880): by its public DNS address, since the lookup behind the
+    owner's VPN gives a wrong one (#5812). No other host is touched."""
+    if (urlparse(url).hostname or "").lower() != "web.archive.org":
+        return {}
+    from scrapers.net.public_dns import public_dns_async_transport
+
+    return {"https://web.archive.org": public_dns_async_transport()}
+
+
 def _redirect_target(current_url: str, location: str) -> str:
     """The address a redirect leads to, in a form Python's TLS check can verify (#5715).
 
@@ -166,7 +186,7 @@ async def fetch_public_document(
     ``_validate_public_url`` (#2144). Returns ``(status, body, content_type)``; the body is bounded by ``_MAX_BYTES``.
     Raises ``_BlockedTargetError`` for a non-public target and ``HTTPException(502)`` for too many redirects."""
     current_url = url
-    async with httpx.AsyncClient(follow_redirects=False, timeout=timeout, headers=headers) as client:
+    async with httpx.AsyncClient(follow_redirects=False, timeout=timeout, headers=headers, mounts=_mounts(url)) as client:
         for _ in range(_MAX_REDIRECTS + 1):
             await _validate_public_url(current_url)
             async with client.stream("GET", current_url, follow_redirects=False) as resp:
@@ -190,6 +210,11 @@ async def proxy_document(
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         known = await conn.fetchval(_URL_KNOWN_SQL, url)
+        if not known:
+            try:
+                known = await conn.fetchval(_URL_KNOWN_FOR_MEETING_SQL, url)
+            except asyncpg.exceptions.UndefinedTableError:
+                known = None
     if not known:
         # Not a document we serve — refuse rather than fetch an arbitrary URL.
         raise HTTPException(status_code=404, detail="Unknown document")
@@ -206,7 +231,7 @@ async def proxy_document(
         headers = {"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"}
 
         async with httpx.AsyncClient(
-            follow_redirects=False, timeout=_TIMEOUT, headers=headers
+            follow_redirects=False, timeout=_TIMEOUT, headers=headers, mounts=_mounts(url)
         ) as client:
             for attempt in range(_RETRY_ATTEMPTS):
                 current_url = url

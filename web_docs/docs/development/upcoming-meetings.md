@@ -22,6 +22,7 @@ shown only with evidence that it is about the topic.
 |---|---|---|
 | `platform` | A meeting platform's calendar (`platform_meeting`: CivicClerk, CivicPlus Agenda Center, Legistar, Granicus, IQM2, Municode Meetings, eScribe and the rest) | The agenda once posted, else the meeting's page on the platform |
 | `agenda` | A future agenda with no platform meeting (`event_meeting_document`: SuiteOne, a government's own agendas page) | The agenda |
+| `calendar` | The government's own CivicPlus website calendar (`int_city_calendar_meeting`, #5780): the board, start time, room and street address | The entry on the government's calendar |
 | `livestream` | A government's scheduled YouTube livestream, filtered as `topic_upcoming` filters it (no length yet, a meeting word in the title, not a ceremony or webinar) | The livestream |
 
 - **One meeting from two sources counts once.** Rows with the same place, date and body name (lowercased, without a
@@ -29,6 +30,11 @@ shown only with evidence that it is about the topic.
   own id instead (#5716): two files of one board on one day stay two, and nothing else merges with them by name. The platform row wins over an agenda, and an agenda over a livestream; the
   kept row takes the agenda link from any row of the group. An agenda a platform meeting already links is that meeting,
   whatever each calls the body. A meeting with no body or title is never merged with another.
+- **A place that meets in person, with no video, is listed from its own calendar (#5780).** Mountain Brook, Alabama
+  stopped streaming its meetings in early 2026 and showed nothing here; its calendar gives every meeting's time and room.
+  When a platform or agenda row already has the meeting (same place, date and body name), that row stays and takes the
+  calendar's time and place where it has none. On a day that source has a file with no board named, a calendar meeting it
+  doesn't match is left out, because the two may be one meeting.
 - **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
 - **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
 - **No time when the source gives none.** CivicClerk's public calendar gives a date and a venue but no start time, so

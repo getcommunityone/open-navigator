@@ -464,7 +464,7 @@ From the release review of v1.0.0-rc.1:
   (`/decisions/12`, `/jurisdiction/<id>/meetings`, `/browse-topics/all`, `/where-towns-stand`, `/decision-stance`).
   The hubs are named in `HUBS` (`lib/pageClose.ts`): home, Settings, and the pages reached from the site menu or the
   footer (`/stories`, `/search`, `/browse-topics`, `/jurisdictions`, `/nonprofits`, `/your-town`, `/alerts`,
-  `/policy-questions`, `/decisions-map`, `/how-it-works`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
+  `/policy-questions`, `/decisions-map`, `/chat`, `/about`, `/corrections`, `/profile`, `/this-week`,
   `/explore`, `/developers`, `/data-explorer`). Those hubs have no Close. The header menu links only `/search`,
   `/chat` and the stories; `/browse-topics`, `/jurisdictions` and `/nonprofits` are footer links. A story keeps its
   own Close (`showsPageClose`).

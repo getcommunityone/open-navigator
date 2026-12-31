@@ -81,6 +81,11 @@ unchanged.
   `jurisdictions`. The card says what it links to (`record_label`: Agenda, Minutes, Video, or two or three of them, such as
   "Agenda and minutes"), names the platform ("Posted on the government's Legistar page") and opens `source_url`, the
   meeting's page on the government's platform. It never says transcribed or analyzed and shows no counts.
+  A town's front page never gives one of these a picture card: they are rows in its compact meeting list, and in the feed a
+  small card with the date, the name and the records link (#5777). A title that is only "Agenda" or "Minutes" is replaced by
+  the board's name when we hold it, else the row says "Public meeting".
+  A row whose agenda or minutes are already on a listed recording's own page is left out, so a meeting shows once
+  (#5760). Two boards that met the same day both stay.
 
 ### Deduplication
 
@@ -97,7 +102,8 @@ Precision first: a distinct meeting is never dropped on a guess.
    platform meeting that day. dbt drops those rows. A CivicPlus file matches only by that one-to-one rule: its board's
    type is shared with other files that day.
 3. **Against Open Publica**: the same rule fills `openpublica_meeting_id`; the API leaves those rows out when it lists
-   Open Publica meetings (`include_openpublica`).
+   Open Publica meetings (`include_openpublica`). The day compared is `meeting_source_map`'s, because Open Publica's own
+   date is often a day late and the meeting then showed twice (#5707).
 
 ### What these legs don't change
 

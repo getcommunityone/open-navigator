@@ -91,7 +91,9 @@ for Every Community", the two paragraphs and a dark "Start Exploring →" button
 
 ## Search box (header, every page)
 
-One rounded box, 1.5px #0f766e border, 42px tall: a type drop-down ("All", #f0efea), the words, and a magnifier button.
+One rounded box, 1.5px #0f766e border, 42px tall: the words and a magnifier button. Since 30 December 2026
+(#5817) there is no "All" list in front of the words. A chosen type shows there as one button ("Meetings ×", #ccfbf1 fill)
+that takes it off.
 Placeholder: "Search towns, meetings, officials…".
 
 Clicking it opens a white panel under the box (on a phone, across the screen):

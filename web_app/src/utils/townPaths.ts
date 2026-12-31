@@ -1,5 +1,4 @@
 // The addresses and sections of the Your town pages (#4204), in the owner's site map order (section 4).
-import { PLAIN_NAMES } from './plainNames'
 
 /** A town's page: its front page, or one of its sections. */
 export function townPath(jurisdictionId: string, section?: TownSection): string {
@@ -58,7 +57,12 @@ export interface TownTab {
   to: string
   /** Match the address exactly (the front page is the start of every other address). */
   end?: boolean
+  /** Kept in the More list, so the strip stays short enough to scan (#5765). */
+  more: boolean
 }
+
+/** The sections behind More (#5765): each keeps its own address. */
+const IN_MORE: ReadonlySet<TownTab['key']> = new Set(['schools', 'public-safety', 'community', 'weekly'])
 
 /**
  * The tabs a town shows. News shows only when we hold a story about the town (#4219, #5628), Events only when it has
@@ -76,16 +80,16 @@ export function townTabs(
     publicSafety = false,
   }: { weekly?: boolean; events?: boolean; news?: boolean; schools?: boolean; publicSafety?: boolean } = {},
 ): TownTab[] {
-  const tabs: TownTab[] = [
+  const tabs: Omit<TownTab, 'more'>[] = [
     { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
     { key: 'news', label: 'News', to: townPath(jurisdictionId, 'news') },
+    { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
+    { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
+    { key: 'money', label: 'Taxes', to: townPath(jurisdictionId, 'money') },
     { key: 'schools', label: 'Schools', to: townPath(jurisdictionId, 'schools') },
     { key: 'public-safety', label: 'Public Safety', to: townPath(jurisdictionId, 'public-safety') },
     { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
-    { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
-    { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
-    { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
     { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
   return tabs.filter(
@@ -95,7 +99,7 @@ export function townTabs(
       (t.key !== 'news' || news) &&
       (t.key !== 'schools' || schools) &&
       (t.key !== 'public-safety' || publicSafety),
-  )
+  ).map((t) => ({ ...t, more: IN_MORE.has(t.key) }))
 }
 
 export interface Crumb {

@@ -19,7 +19,7 @@ schema:
   name: place_platform_meeting
   physicalName: public.place_platform_meeting
   logicalType: object
-  description: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting). Duplicates are removed within the platforms (same place, date and body name; a CivicPlus row by its file''s id, never its body) and against the meetings the list already holds (transcribed or analyzed, same place and date, same body type, or a one-to-one match that day when a body type is unknown; a CivicPlus row only one-to-one). openpublica_meeting_id names an Open Publica meeting judged the same one by the same rule. Served by GET /api/meetings?jurisdiction_id=…&sort=recent as its own leg, labelled by record_label and linked to source_url on the government''s platform, never as a transcribed or analyzed meeting. Not part of recorded_meeting_year or any trend denominator.'
+  description: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting). Duplicates are removed within the platforms (same place, date and body name; a CivicPlus row by its file''s id, never its body) and against the meetings the list already holds (transcribed or analyzed, same place and date, same body type, or a one-to-one match that day when a body type is unknown; a CivicPlus row only one-to-one). openpublica_meeting_id names an Open Publica meeting judged the same one by the same rule, on the day meeting_source_map gives it (#5707). Served by GET /api/meetings?jurisdiction_id=…&sort=recent as its own leg, labelled by record_label and linked to source_url on the government''s platform, never as a transcribed or analyzed meeting. Not part of recorded_meeting_year or any trend denominator.'
   dataGranularityDescription: 'One row per platform meeting kept for a place list: a gold.platform_meeting row dated 2025-01-01 or later (and not later than today at build time) whose government resolves in jurisdictions and that links an agenda, minutes or a video (a video-only row''s title must name a public meeting).'
   properties:
   - id: platform_meeting_id
@@ -207,3 +207,8 @@ schema:
     logicalType: string
     physicalType: text
     description: The Open Publica meeting (meeting_openpublica.meeting_id) judged the same meeting; null when none. The API drops this row when it lists Open Publica meetings.
+  - id: agenda_items
+    name: agenda_items
+    logicalType: array
+    physicalType: text[]
+    description: 'Up to three items of the agenda in its own words, picked by rules (#5814): never procedure, a resident''s name or a home address. Null when the agenda has not been read or nothing passed.'

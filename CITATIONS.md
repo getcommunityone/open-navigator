@@ -141,6 +141,7 @@ archive.org.
 - Open Publica collection: https://archive.org/details/open-publica
 - Search API: https://archive.org/advancedsearch.php
 - Metadata API: https://archive.org/developers/md-read.html
+- Wayback Machine: https://web.archive.org
 - Terms of use: https://archive.org/about/terms.php
 
 **What we use:**
@@ -148,7 +149,9 @@ archive.org.
   is speaking, and playback when a meeting has no YouTube video
 - The Community Media collection's meeting recordings, with their dates, the government that made them (`creator`),
   subject tags and audio files (being added, #4740)
-- Used for: finding meetings, transcripts and summaries of meetings with no other recording, and playback
+- The Wayback Machine's saved copies of agendas and minutes from governments' own websites (#5880)
+- Used for: finding meetings, transcripts and summaries of meetings with no other recording, playback, and agendas and
+  minutes on meeting pages
 
 **How we read it:** through archive.org's public APIs, identified as `open-navigator`, one request at a time. A 403 or
 429 means we stop. Each recording links back to its archive.org page.

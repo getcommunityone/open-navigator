@@ -21,6 +21,9 @@ comes up in all three.
 - **Names as people type them:** accents, hyphens and apostrophes (a phone's curly one too) don't matter, and neither do short
   forms: "Saint Louis", "Ft Worth" and "Canon City" find their towns. A city merged with its county is found and shown by its
   everyday name: "Nashville, TN", not "Nashville (Metro Nashville and Davidson County)".
+- **A missing or extra space** doesn't matter once the name has six letters: "mountainbrook" finds Mountain Brook, Alabama, and
+  "south field" finds Southfield, Michigan. A place spelled exactly as typed comes first
+  ([#5766](https://github.com/getcommunityone/open-navigator/issues/5766)).
 - **A ZIP:** every town the ZIP covers, and "Outside a city, in [County]" for the rest of it. A ZIP we don't know offers
   none ([#5522](https://github.com/getcommunityone/open-navigator/pull/5522)).
 - Towns are looked for in the whole country, whatever place the reader is in.

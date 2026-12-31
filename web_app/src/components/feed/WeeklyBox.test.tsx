@@ -45,7 +45,7 @@ describe('the weekly email beside the feed', () => {
   it('signed out is one button too: the address is asked for only once it is pressed', () => {
     const html = draw()
     expect(html).toContain('Our Town Weekly · Testville')
-    expect(html).toContain('One email a week, on Mondays.')
+    expect(html).toContain('<strong>Free.</strong> One email a week, on Mondays')
     expect(buttons(html)).toEqual(['Get weekly email'])
     expect(html).not.toContain('<input')
     expect(html).toContain('id="town"')

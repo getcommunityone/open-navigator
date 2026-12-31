@@ -150,6 +150,8 @@ When the pull unit succeeds, systemd starts `openpublica-nightly-dbt.service` (`
 - `stg_openpublica__meetings`
 - `openpublica_jurisdiction_crosswalk`
 - `int_openpublica_meeting__spoken_date` (upstream of `meeting_openpublica`)
+- `int_openpublica_meeting__title_date` (upstream of `meeting_openpublica`, #5709)
+- `int_openpublica_meeting__platform_date` (upstream of `meeting_source_map`, #5707)
 - `meeting_openpublica`
 - `int_openpublica_summary__bullet`
 - `openpublica_meeting_vote`
@@ -246,15 +248,24 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
     every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
     rewrites, house numbers went from 8 to 0.
 
-## Meeting dates (#2271)
+## Meeting dates (#2271, #5709)
 
 Open Publica's date is often the day the recording was posted, not the day of the meeting. Where a transcript
 states its date at call to order (3,651 of 15,160 checked on 2026-12-06), Open Publica's date matched 89% of the
-time and was one day late 11% of the time. A caption can also mishear a date, though, so neither source wins by
-default. `meeting_openpublica.meeting_date` is Open Publica's date, corrected only on evidence, and each row says
+time and was one day late 11% of the time. A caption can also mishear a date, though, so neither of those wins by
+default. The date in the title of the meeting's own recording does. `meeting_openpublica.meeting_date` is Open Publica's date, corrected only on evidence, and each row says
 how sure we are (`meeting_date_confidence`) and where the date came from (`meeting_date_source`).
 
-**The evidence.** `macros/spoken_meeting_date.sql` reads the date the meeting states in its first 2,500 characters,
+**The recording's title.** The government titles its own YouTube video, usually with the meeting's date ("City Council
+Meeting - Oct 27, 2026"). `int_openpublica_meeting__title_date` reads it for each Open Publica meeting whose recording is
+a YouTube video, from YouTube or from the video's copy on archive.org. Measured on 2026-12-30: of 2,271 such meetings,
+Open Publica had the title's day in 70%, was 1 day late in 22%, and was 2 days to years late in nearly all the rest. We checked
+the title against the date said at the opening of 594 of them: 530 say the title's date, 57 say an earlier meeting's date
+(read out when its minutes are approved), and 7 say Open Publica's date, where the title was mistyped. So the title
+wins, except when the words agree with Open Publica. It isn't used when it holds two dates, a date after today, a date
+that differs only by the year (a typing slip), or when Open Publica wrote the title itself.
+
+**The words.** `macros/spoken_meeting_date.sql` reads the date the meeting states in its first 2,500 characters,
 only in a meeting context ("I call this meeting to order on…", "welcome to the … meeting for…"), in figures or in
 words ("November sixteenth, twenty twenty-six"). "Approve the minutes of September 21st" isn't read as the meeting's
 date. A weekday said with the date ("Monday, November 2nd") confirms it: it matched in 96% of the meetings where
@@ -262,12 +273,23 @@ the two sources already agreed.
 
 | Confidence | When | Date used |
 |---|---|---|
+| high | The recording's title gives one clear date, and the date said isn't Open Publica's | The title's date |
 | high | Two sources agree on the day (the date said at call to order, our archive, Open Publica), or the said date is 1 to 3 days before Open Publica's and the weekday said with it confirms it | The agreed or said date |
 | medium | The said date is 1 to 3 days before Open Publica's and falls on that body's usual meeting weekday, or our archive's date is 1 to 3 days earlier and no date was said | The said date, or ours |
 | low | One source only, or a disagreement nothing settles | Open Publica's |
 
-The date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never before.
-Open Publica's own date stays in `openpublica_meeting_date`.
+Without a title, the date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never
+before. Open Publica's own date stays in `openpublica_meeting_date`, and `meeting_date_source` says which date won.
+
+**The government's own listing.** When only Open Publica gives a meeting's date, `int_openpublica_meeting__platform_date`
+(#5707) looks at the government's own calendar (Legistar, CivicClerk, Granicus and the rest). If it lists that body's
+meeting the day before, and nothing that could be it on the day itself, the listed day is used in `meeting_source_map`.
+The bodies' names must agree, and "committee" alone never matches. On 2026-12-30 this found 235 meetings in 39 places,
+all read by hand and all the same meeting. Pairs 2 to 5 days apart were mostly different meetings, so they are left alone.
+
+**Copies found by their words.** When we hold the same meeting as another recording, `meeting_source_map.meeting_date` is
+the day on every copy ([Trend measures](../development/trend-measures.md)). The Open Publica page, the "Also from Open
+Publica" block and the meeting lists show that day.
 
 On the first build (2026-12-07, about 16,000 of 64,608 transcripts downloaded), 185 dates moved: 137 at high
 confidence, 45 at medium and 3 from our archive. Most rows are low only because their transcript isn't downloaded

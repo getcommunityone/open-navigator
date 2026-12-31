@@ -1,0 +1,67 @@
+# Looks up the agendas and minutes the Wayback Machine holds for government websites (#5717). The owner's machine can't
+# reach web.archive.org (the VPN blocks it), so the reading runs here and the results come back as a run artifact:
+#   gh run download <run-id> -n ia-government-documents -D <folder>
+# No database, no secrets, nothing loaded. One request at a time at least 2.5 s apart, naming open-navigator. A 403, a
+# second 429 or three refused connections in a row stop the run and keep what it read. A pull request that touches the
+# reader asks about 40 places. Docs: web_docs/docs/development/internet-archive-community-media.md.
+name: Internet Archive government documents
+
+on:
+  workflow_dispatch:
+    inputs:
+      places:
+        description: CSV in the repository with jurisdiction_id,website_host
+        default: packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv
+      limit:
+        description: Read at most N places (0 = all)
+        default: '0'
+      start_at:
+        description: Skip the first N places (to carry on after a stop)
+        default: '0'
+  pull_request:
+    paths:
+      - packages/ingestion/src/ingestion/internet_archive/government_documents.py
+      - .github/workflows/ia-government-documents.yml
+
+permissions:
+  contents: read
+
+# Runs by hand share the local news reader's group, so only one of the two asks the Wayback Machine at a time. Pull
+# request runs have their own group (as in ia-local-news-wayback.yml): GitHub keeps one waiting run per group, so in
+# the shared one they would cancel a waiting nightly run.
+concurrency:
+  group: ia-local-news-wayback-${{ github.event_name == 'pull_request' && 'pull-request' || 'read' }}
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Look up agendas and minutes
+    if: github.repository == 'getcommunityone/open-navigator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the two libraries the job uses
+        run: pip install httpx loguru
+      - name: Ask the Wayback Machine about each place's website
+        env:
+          PYTHONPATH: packages/ingestion/src:packages/scrapers/src
+          PLACES: ${{ inputs.places || 'packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv' }}
+          LIMIT: ${{ inputs.limit || '0' }}
+          START_AT: ${{ inputs.start_at || '0' }}
+        run: |
+          python -m ingestion.internet_archive.government_documents --places "$PLACES" --out out \
+            --limit "$LIMIT" --start-at "$START_AT" --max-minutes 50
+      - name: Show the summary
+        if: always()
+        run: cat out/summary.json 2>/dev/null || echo "no summary was written"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ia-government-documents
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14

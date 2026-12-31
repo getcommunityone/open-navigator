@@ -17,8 +17,18 @@ export function safePageUrl(url: string | null | undefined): string | null {
   }
 }
 
+/**
+ * #5754: what a paste holds. Copying a page with Ctrl+A, Ctrl+C puts its links on the clipboard as HTML beside the plain
+ * words, so the HTML is used when it has a link; copied source (view-source) is plain text and is kept as it is.
+ */
+export function pastedPage(html: string, text: string): string {
+  if (/<html[\s>]|<!doctype/i.test(text)) return text
+  return /<a\s[^>]*href/i.test(html) ? html : text
+}
+
 /** What a done task yielded, in plain words; null before it is saved. */
-export function yieldLabel(t: Pick<SavePageTask, 'status' | 'links_found'>): string | null {
+export function yieldLabel(t: Pick<SavePageTask, 'status' | 'links_found' | 'correct_url'>): string | null {
+  if (t.status === 'done' && t.correct_url) return `Saved: the official website is ${t.correct_url}`
   if (t.status !== 'done' || t.links_found == null) return null
   return t.links_found === 1 ? 'Saved: 1 link found on the page.' : `Saved: ${t.links_found.toLocaleString()} links found on the page.`
 }

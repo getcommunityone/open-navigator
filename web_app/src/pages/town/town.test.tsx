@@ -86,28 +86,30 @@ const edition = (sections: Partial<Record<'decisions' | 'meetings' | 'next_week'
   ({ week_start: '2026-01-05', edition_kind: 'place', sections: { decisions: [], meetings: [], next_week: [], ...sections }, ...over }) as unknown as EditionDetail
 
 describe('addresses and tabs', () => {
-  it('names the tabs in the site map order, each with its own address', () => {
+  it('names six tabs at most and keeps the rest behind More, each with its own address (#5765)', () => {
     const tabs = townTabs('testville_0100001')
-    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
+    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Meetings', 'Government', 'Taxes', 'Community', 'Our Town Weekly'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
     expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
-    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
+    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Government', 'Events', 'Taxes'])
     // Owner, 2026-12-29 (#5628): News is second, and only when we hold a story about the town.
     expect(tabs.map((t) => t.label)).not.toContain('News')
     expect(townTabs('testville_0100001', { news: true }).slice(0, 2)).toMatchObject([{ label: 'Front Page' }, { label: 'News', to: '/jurisdiction/testville_0100001/news' }])
     // #4221: and the Schools tab only when it has public schools on file.
     expect(tabs.map((t) => t.label)).not.toContain('Schools')
-    expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
+    expect(townTabs('testville_0100001', { schools: true }).filter((t) => t.more).map((t) => t.label)).toEqual(['Schools', 'Community', 'Our Town Weekly'])
     // #4225: and the Public Safety tab only when it has a fire, EMS or police station on file.
     expect(tabs.map((t) => t.label)).not.toContain('Public Safety')
-    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).map((t) => t.label).slice(1, 5)).toEqual([
-      'Government',
+    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).filter((t) => t.more).map((t) => t.label)).toEqual([
       'Schools',
       'Public Safety',
       'Community',
+      'Our Town Weekly',
     ])
+    const all = townTabs('testville_0100001', { events: true, news: true, schools: true, publicSafety: true })
+    expect(all.filter((t) => !t.more).map((t) => t.label)).toEqual(['Front Page', 'News', 'Meetings', 'Government', 'Events', 'Taxes'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -290,10 +292,37 @@ describe('the masthead', () => {
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
-    expect(html).toContain('href="/your-town?find=1"') // TownLinks (#5595)
+    // One button for choosing a town, and no menu (#5803).
+    expect(html.match(/data-testid="(make-my-town|change-town)"/g)).toHaveLength(1)
+    for (const gone of ['>Map<', 'Find another town', 'Manage towns and topics', 'aria-label="Save Testville']) expect(html).not.toContain(gone)
     // Follow and topic alerts are in the box Get weekly updates opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
+  })
+
+  it('names the open section on More when it is one of those behind it (#5765)', () => {
+    const at0 = at
+    const more = (at: string) => draw(<TownMasthead place={town} photo={null} front={false} today={at0} />, at).split('data-testid="town-more"')[1]!
+    const front = more('/jurisdiction/testville_0100001')
+    expect(front).toMatch(/aria-expanded="false"[^>]*>More</)
+    expect(front).toMatch(/<ul id="town-more-list" hidden=""/)
+    expect(more('/jurisdiction/testville_0100001/community')).toMatch(/More, open: <\/span>Community</)
+  })
+
+  it('keeps three tabs in the row on a phone and lists the rest behind More there, each once at any width (#5863)', () => {
+    const html = draw(<TownMasthead place={town} photo={null} front={false} news today={at} />, '/jurisdiction/testville_0100001/government')
+    const [row, more] = html.split('data-testid="town-more"') as [string, string]
+    const tab = (part: string, label: string) => new RegExp(`<li class="([^"]*)"><a [^>]*>${label}</a>`).exec(part)?.[1]
+    for (const label of ['Front Page', 'News', 'Meetings']) {
+      expect(tab(row, label), label).not.toContain('hidden')
+      expect(tab(more, label), label).toBeUndefined()
+    }
+    for (const label of ['Government', 'Taxes']) {
+      expect(tab(row, label), label).toContain('max-sm:hidden')
+      expect(tab(more, label), label).toBe('sm:hidden')
+    }
+    // The open one's name is on the button on a phone alone: from 640 px it is in the row.
+    expect(more).toMatch(/<span class="sm:hidden"><span class="sr-only">More, open: <\/span>Government<\/span><span class="max-sm:hidden">More<\/span>/)
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
@@ -650,6 +679,25 @@ describe('what each tab ends in', () => {
     expect(draw(<ContactOfficials contacts={{ ...contacts, available: false }} place={town} />)).toBe('')
   })
 
+  it('Government: the council is named when we hold no phone or email for its members (#5794)', () => {
+    const members = [
+      { official_id: 'official_page:1', name: 'Lee Sample', office: 'Council Member - Place 2', contact_url: 'https://example.gov' },
+      { official_id: 'official_page:2', name: 'Ann Example', office: null, contact_url: null },
+    ]
+    const html = draw(<ContactOfficials contacts={{ ...contacts, officials: [], members }} place={town} />)
+    expect(html).toContain('Who represents you')
+    expect(html).toContain('Lee Sample')
+    expect(html).toContain('Council Member - Place 2')
+    expect(html).toContain('We have no official phone or email for these members')
+    expect(html).toContain('https://example.gov')
+    expect(html).not.toContain('Contact your officials')
+    expect(html).not.toMatch(/tel:|mailto:/)
+    // both lists when some officials do have a contact
+    const both = draw(<ContactOfficials contacts={{ ...contacts, members }} place={town} />)
+    expect(both).toContain('Who represents you')
+    expect(both).toContain('Contact your officials')
+  })
+
   it('asks only the list that covers the place: a county its officers, a town its own', () => {
     const level = (jurisdiction_type: string, shares_city_name = false) => contactLevel({ jurisdiction_type, shares_city_name })
     expect([level('county'), level('city'), level('town'), level('school_district')]).toEqual(['county', 'city', 'city', null])
@@ -698,6 +746,24 @@ describe('sections', () => {
       )
     expect(at('/jurisdiction/testville_0100001/meetings?help=food_pantry')).toBe('')
     expect(at('/jurisdiction/testville_0100001/meetings')).toContain('Meetings in Testville')
+  })
+
+  it('puts the agendas and minutes above the long meeting list, at #documents (#5714)', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['openpublica-meetings', 'testville_0100001', 0, ''], { items: [], pagination: { total: 1, limit: 10, offset: 0 }, attribution: '' })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/jurisdiction/testville_0100001/meetings']}>
+          <Routes>
+            <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
+              <Route path="meetings" element={<TownMeetings />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('id="documents"')
+    expect(html.indexOf('data-testid="town-documents"')).toBeLessThan(html.indexOf('Past meetings in Testville'))
   })
 
   it('shows no local laws section without any', () => {

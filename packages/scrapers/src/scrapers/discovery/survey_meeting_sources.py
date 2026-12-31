@@ -278,7 +278,7 @@ class Warehouse(Protocol):
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
     def governments_with_websites(
         self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
-        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
+        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0, retry_blocked: bool = False,
     ) -> list[dict[str, Any]]: ...
 
 
@@ -297,12 +297,15 @@ def warehouse_dsn() -> str:
 _JURISDICTION_COLS = "jurisdiction_id, geoid, name, jurisdiction_type, state_code, state, lsad"
 
 
+# The survey's own home-line retry for a refusal shipped on 2026-12-14 (#3561): a site blocked before this day never had it.
+HOME_LINE_RETRY_SINCE = "2026-12-15"
 SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
 
 
 def selection_sql(
     types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
     retry_failed: bool = False, reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
+    retry_blocked: bool = False,
 ) -> tuple[str, list[Any]]:
     """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
 
@@ -312,6 +315,8 @@ def selection_sql(
     drops the skip clause. ``reread_none_before`` (a date) selects instead the governments whose
     site answered before that date and gave no meeting source (#4371). ``links_only`` selects the governments whose
     site answered last time, largest population first, and ``skip`` leaves out the first ones of that order (#5588).
+    ``retry_blocked`` selects only the governments blocked before the home-line retry existed (#5779): asked once more,
+    a site that still refuses carries a newer date and is not selected again.
     """
     unknown = sorted(set(types) - set(SELECTABLE_TYPES))
     if not types or unknown:
@@ -335,6 +340,12 @@ def selection_sql(
             f"AND m.platform = '{NONE_PLATFORM}' AND m.website_status = 'ok' AND m.surveyed_at < %s::date)"
         )
         params.append(reread_none_before)
+    elif retry_blocked and table_exists:
+        where.append(
+            f"EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id "
+            "AND m.website_status = 'blocked' AND m.surveyed_at < %s::date)"
+        )
+        params.append(HOME_LINE_RETRY_SINCE)
     elif not resurvey and table_exists:
         # --retry-failed: a site that timed out or had no address last time is read again.
         # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
@@ -427,12 +438,12 @@ class PgWarehouse:
 
     def governments_with_websites(
         self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
-        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0,
+        reread_none_before: Optional[str] = None, links_only: bool = False, skip: int = 0, retry_blocked: bool = False,
     ) -> list[dict[str, Any]]:
         row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
         sql, params = selection_sql(
             types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed,
-            reread_none_before=reread_none_before, links_only=links_only, skip=skip,
+            reread_none_before=reread_none_before, links_only=links_only, skip=skip, retry_blocked=retry_blocked,
         )
         return self._all(sql, params)
 
@@ -1596,6 +1607,7 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
             retry_failed=bool(getattr(args, "retry_failed", False)),
             **({"reread_none_before": reread} if reread else {}),
+            **({"retry_blocked": True} if getattr(args, "retry_blocked", False) else {}),
             **({"links_only": True, "skip": int(getattr(args, "skip", 0) or 0)} if links_only else {}),
         )
         governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
@@ -1697,6 +1709,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--retry-failed", action="store_true",
                    help="with --types, read again governments whose site was unreachable or missing last time "
                    "(never blocked ones)")
+    p.add_argument("--retry-blocked", action="store_true",
+                   help=f"with --types, read once more only governments whose site refused us before {HOME_LINE_RETRY_SINCE}, when "
+                   "the survey had no home-line retry (#5779)")
     p.add_argument("--reread-none-before", metavar="YYYY-MM-DD", type=lambda v: date.fromisoformat(v).isoformat(),
                    help="with --types, read again only governments whose site answered before this date and gave no meeting "
                    "source; a site that fails this time keeps its earlier rows, so use --batch rather than --limit to run it in parts (#4371)")
@@ -1728,6 +1743,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.links_only and (not args.types or args.reread_none_before or args.resurvey or args.retry_failed
                             or args.youtube_search or args.data_center_sites):
         build_parser().error("--links-only goes with --types, --states, --limit, --skip and --batch only")
+    if args.retry_blocked and (not args.types or args.retry_failed or args.resurvey or args.reread_none_before
+                               or args.links_only):
+        build_parser().error("--retry-blocked goes with --types, --states, --limit and --batch only")
     if args.skip and not args.links_only:
         build_parser().error("--skip needs --links-only")
     if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):

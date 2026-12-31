@@ -813,9 +813,13 @@ from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
 # Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import my_block as my_block_routes
 from api.routes import reels as reels_routes
+from api.routes import reels_near as reels_near_routes
 
 app.include_router(reels_routes.router, prefix="/api")
+app.include_router(reels_near_routes.router, prefix="/api")
+app.include_router(my_block_routes.router, prefix="/api")
 # The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
 from api.routes import reel_map as reel_map_routes
 

@@ -24,6 +24,7 @@ The owner compared the header with the mockups and asked for what they show and 
   how many are kept, and **Mission**. The town can also be changed in the follow card on Home.
 - **Donate** is at the bottom of the About page, which **Our mission** opens, and in the footer.
 - **One town at a time** is My Town, so the tab never says My Towns. The feed and Reels still play every place a reader follows.
+  A reader with two or more towns moves between them from the row at the top of a town's page (owner, 30 December 2026, #5776).
 - **My Town opens** the town a reader has selected, else their account's, else the only town they follow (`readerPlace` in
   `web_app/src/utils/myTowns.ts`). A whole state saved as a place hides none of them. A reader who follows two or more towns and has
   selected none picks one on `/your-town`. Home, Reels and the account menu use the same answer.
@@ -96,7 +97,7 @@ side cards, How it works and the search section below are unchanged.
 - **A picture band is the first thing under the header, on every screen.** It holds the headline "What is your local
   government deciding?", one line saying who runs the site, the search box and the weekly email. The picture is our own
   `city-hall` story picture with its credit ([brand kit](./brand-kit.md)).
-- **Home has one search box.** It is the header's own box (the type list, suggestions and recent searches), drawn in the
+- **Home has one search box.** It is the header's own box (types, suggestions and recent searches), drawn in the
   band with the words "Town, ZIP, topic or decision". The header draws no box on `/`, so a phone has room there for the
   site's name. Every other page keeps the box in the header. This replaces "the header search … on every page" in the
   final design of 27 December for Home only.
@@ -109,7 +110,8 @@ side cards, How it works and the search section below are unchanged.
     again, is dropped: it never moves them to a town (`runTownLookup`).
   - With no town chosen, the box searches the state the address or the saved place names, as the header's box did, and
     the whole country for National or a first visit (`heroSearchPlace`).
-  - The type list stays beside the words on a phone, kept narrow while it says All, so a keyboard reaches it.
+  - The box starts with the words, with no type list in front of them (30 December 2026, #5817). The types are in the panel
+    under the box. Tab goes from the words into it, and Escape closes it and returns to the words.
 - **The weekly email is in the band.** This replaces the line of 25 December below that kept it out of the top.
   - No town chosen: one button, **Get your town's weekly email**, which opens the town picker. No email address is asked
     for before a town is known.
@@ -163,6 +165,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     header is 1 px taller, not 7 px.
   - A signed-in reader on a phone narrower than 400 px has the bell, Saved and the profile button; the site's name
     beside the logo gives way there so nothing overlaps.
+- **Changed on 31 December 2026 (#5863):** a phone shows All, Split votes and **More topics**, whole. The next point is how it was.
 - **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
   inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
   from 1,355). The page itself never scrolls sideways. From 640 px the buttons wrap as before.
@@ -174,7 +177,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     and the row is 296 px, so its last 16 px stay past the edge.
 
 Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
-`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`, `showChosenFilter`).
+`web_app/src/components/feed/Feed.tsx` (`TopicRow`, since #5863).
 
 ### The Maps tab opens the map (#5505)
 
@@ -194,6 +197,13 @@ and how votes went. So nothing was rebuilt; the tab now points at it
   `?meeting=data-centers` with none. Data centers is the first topic of the list, the one the **Local issues** button
   already opened. **Community data** is one press away, on the same state. The header, the phone bar, the account menu, the
   shortcuts and Home's tile all use `mapsEntryHref`. The next two lines say what came before.
+- **Changed 31 December 2026 ([#5858](https://github.com/getcommunityone/open-navigator/issues/5858)):** one row stands over
+  the map: the **Local issues / Community data** switch, the address search on a computer, and **More**, which opens
+  Analysis, Scorecard and Data stories. Those pages keep their own row of tabs. The word "Maps" over the map is for screen
+  readers, since the menu already says it. The map starts about 80 px higher.
+  On the map of the reader's own state, their county has an outline, a line in the key and its own count in the dark bar,
+  with a button that opens it. It comes from the saved town's county, and is never put in the address. The title still
+  speaks for the whole state. Outside that state, or with another county open, nothing is marked.
 - **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.

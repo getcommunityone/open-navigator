@@ -38,6 +38,10 @@ on-run-start:
   - "{{ ensure_news_paste_tables() }}"
   # votes by name read from clerks' records; empty until ingestion.meetings.clerk_record runs (#5632)
   - "{{ ensure_meeting_roll_call_tables() }}"
+  # the street address on a CivicPlus calendar entry (#5780)
+  - "{{ ensure_city_event_address() }}"
+  # council members read from government websites; empty until scrapers.officials.read_pages runs (#3052)
+  - "{{ ensure_official_page_tables() }}"
   # ballot-measure location candidates and checks; empty until the loader runs (#2110)
   - "{{ ensure_ballot_location_tables() }}"
 
@@ -195,7 +199,8 @@ models:
       int_decision_cause: {+tags: [protected_after_drop]}
       int_decision_topic: {+tags: [protected_after_drop]}
       int_event_decision__jurisdiction: {+tags: [protected_after_drop]}
-      int_event_youtube__jurisdiction_resolved: {+tags: [protected_after_drop]}
+      # int_event_youtube__jurisdiction_resolved released on #5735 (owner, 2026-12-30): rebuilt by hosting.topic_nightly
+      # under its 10% row-count guard so new YouTube videos resolve before meeting_video_jurisdiction and Reels.
       int_events_channels_enriched: {+tags: [protected_after_drop]}
       int_events_channels_registry: {+tags: [protected_after_drop]}
       int_events_civicsearch__localview_xref: {+tags: [protected_after_drop]}

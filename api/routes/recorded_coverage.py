@@ -12,6 +12,7 @@ designated places included) as cities, so it is not a reliable count of local go
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import asyncpg
@@ -247,3 +248,93 @@ async def recorded_meetings_by_county(
         return RecordedCoverageByCountyResponse(
             state_code=code, available=True, counties=[RecordedCoverageCounty(**dict(r)) for r in rows]
         )
+
+
+class KindTotal(BaseModel):
+    kind: str = Field(..., description="`city`, `town`, `county` or `school_district` (jurisdictions.jurisdiction_type).")
+    governments: int = Field(..., description="Governments of this kind with at least one meeting on record.")
+
+
+class RecordTotalsResponse(BaseModel):
+    available: bool = Field(..., description="False when none of the figures could be read.")
+    governments: int | None = Field(
+        None,
+        description="Local governments with at least one meeting on record: an agenda, minutes, a video or a transcript. "
+        "The sum of `governments_by_kind`. Larger than recorded-meetings' `governments`, which needs a transcript.",
+    )
+    governments_by_kind: list[KindTotal] = Field(default_factory=list, description="The same governments by kind, most first.")
+    meetings: int | None = Field(
+        None, description="Meetings we hold a transcript of, all years: the same figure as recorded-meetings' `meetings`."
+    )
+    officials: int | None = Field(
+        None, description="People now holding a local office on record (government, school board and county offices)."
+    )
+
+
+GOVERNMENTS_BY_KIND_SQL = (
+    "SELECT j.jurisdiction_type AS kind, count(*)::int AS governments FROM jurisdictions j "
+    "WHERE j.jurisdiction_type IN ('city', 'town', 'county', 'school_district') "
+    "AND (EXISTS (SELECT 1 FROM meeting_source_map m WHERE m.jurisdiction_id = j.jurisdiction_id) "
+    "OR EXISTS (SELECT 1 FROM place_platform_meeting p WHERE p.jurisdiction_id = j.jurisdiction_id)) "
+    "GROUP BY 1 ORDER BY 2 DESC, 1"
+)
+"""Governments we hold a meeting of (#5815). A place counts once, however many meetings or sources it has."""
+
+LOCAL_OFFICIALS_SQL = (
+    "SELECT count(DISTINCT p.person_id)::int AS officials FROM person_government p "
+    "LEFT JOIN jurisdictions j ON j.jurisdiction_id = p.jurisdiction_id "
+    "WHERE p.is_current AND p.office IN ('government', 'school_board', 'county') "
+    "AND coalesce(j.jurisdiction_category, '') <> 'state'"
+)
+"""Current local officials (#5815), by the rule of ``coverage_daily``'s ``officials_local``."""
+
+TOTALS_TTL_S = 3600
+_totals_cache: tuple[float, RecordTotalsResponse] | None = None
+
+
+async def _rows_or_none(conn: Any, sql: str, *params: Any) -> list[Any] | None:
+    """The rows, or None when a table or column isn't in this database yet: that figure is then unknown, not zero."""
+    try:
+        return await conn.fetch(sql, *params)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("record totals: a table isn't here yet ({}); that figure is left out", e)
+        return None
+
+
+@router.get("/totals", response_model=RecordTotalsResponse)
+async def record_totals() -> RecordTotalsResponse:
+    """
+    How much is on record nationwide: local governments, meetings and local officials, for the top of the Places page and
+    of Home (#5815). Each figure is null, never zero, when it can't be read. Kept for an hour.
+
+    Example:
+        GET /api/coverage/totals
+    """
+    global _totals_cache
+    if _totals_cache and time.monotonic() - _totals_cache[0] < TOTALS_TTL_S:
+        return _totals_cache[1]
+    with tracer.start_as_current_span("coverage.totals") as span:
+        try:
+            meetings_sql, params = build_coverage_sql(JobClaimScope(level="national"))
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                kinds = await _rows_or_none(conn, GOVERNMENTS_BY_KIND_SQL)
+                recorded = await _rows_or_none(conn, meetings_sql, *params)
+                people = await _rows_or_none(conn, LOCAL_OFFICIALS_SQL)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("record totals error: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load record totals")
+        by_kind = [KindTotal(**dict(r)) for r in kinds or []]
+        out = RecordTotalsResponse(
+            available=False,
+            governments=sum(k.governments for k in by_kind) or None,
+            governments_by_kind=by_kind,
+            meetings=(recorded[0]["meetings"] or None) if recorded else None,
+            officials=(people[0]["officials"] or None) if people else None,
+        )
+        out.available = any(v is not None for v in (out.governments, out.meetings, out.officials))
+        # A partial answer isn't kept, so a table that arrives later shows at once.
+        if None not in (out.governments, out.meetings, out.officials):
+            _totals_cache = (time.monotonic(), out)
+        return out

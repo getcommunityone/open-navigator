@@ -48,3 +48,26 @@ models:
         description: "When our loader first saw the item."
       - name: last_seen_at
         description: "When our loader last saw the item in a feed."
+
+  - name: stg_news_item__place_pick
+    description: >
+      News stories a person added to one town by hand (#5796, ingestion.news.add_place_story), from
+      bronze.bronze_news_item where source is 'place_pick'. One row per news_item_id.
+    columns:
+      - name: news_item_id
+        description: "Primary key: md5('place_pick:' jurisdiction_id | url)."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The town the person named (jurisdictions)."
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: url
+        description: "The story's page, or the YouTube video."
+      - name: title
+        description: "The headline as the page states it."
+      - name: publisher
+        description: "Who published it."
+      - name: published_at
+        description: "When the page says it was published."

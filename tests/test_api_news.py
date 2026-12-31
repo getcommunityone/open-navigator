@@ -331,13 +331,14 @@ _MS_PLACES = frozenset({"jackson", "marion", "mount vernon"})
 
 @pytest.mark.parametrize(
     "title",
-    ["Jackson council approves data center", "Data center plan heads to City of Jackson planning vote", "Marion mayor backs data center"],
+    ["Jackson council approves data center", "Data center plan heads to City of Jackson planning vote", "Marion mayor backs data center",
+     "Mount Vernon school board tables 2029-30 calendar", "Mount Vernon zoning adjustment board to consider garage"],
 )
 def test_a_city_name_in_a_place_phrase_passes_when_the_state_is_known(title):
     assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is None
 
 
-@pytest.mark.parametrize("title", ["Jackson Smith speaks at council", "Jackson Smith arrested", "Jackson Smith approves data center", "Neighbors gather in Jackson Smith's yard"])
+@pytest.mark.parametrize("title", ["Jackson Smith speaks at council", "Jackson Smith arrested", "Jackson Smith approves data center", "Jackson School teacher speaks at council", "Neighbors gather in Jackson Smith's yard"])
 def test_a_person_with_a_city_surname_is_still_withheld(title):
     assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is not None
 
@@ -420,9 +421,9 @@ def _local(**kw) -> dict[str, Any]:
 def test_local_news_query_is_place_scoped_and_four_weeks_back():
     assert news_routes.build_local_news_query(None, None, None) is None  # never national
     sql, params = news_routes.build_local_news_query("AL", None, "tuscaloosa_0177256")
-    assert "FROM place_local_news" in sql and "make_interval(days => $4::int)" in sql
-    assert "l.jurisdiction_id = $5::text" in sql
-    assert params == ["AL", None, news_routes.CANDIDATE_CAP, 28, "tuscaloosa_0177256"]
+    assert "FROM place_local_news" in sql and "ELSE $4::int END" in sql
+    assert "l.jurisdiction_id = $6::text" in sql
+    assert params == ["AL", None, news_routes.CANDIDATE_CAP, 28, 365, "tuscaloosa_0177256"]
 
 
 def test_a_place_without_a_topic_gets_its_news_site_stories_newest_first(monkeypatch):
@@ -441,6 +442,18 @@ def test_a_topic_request_reads_no_news_site_stories(monkeypatch):
     body = _get(monkeypatch, conn, {"topic": "data-centers", "jurisdiction_id": "tuscaloosa_0177256"}).json()
     assert [i["news_story_id"] for i in body["items"]] == ["s1"]
     assert all("place_local_news" not in sql for sql, _ in conn.calls)
+
+
+def test_a_topics_request_asks_for_local_stories_of_those_topics_only(monkeypatch):
+    """#5690: ``topics`` narrows the place's own local stories too."""
+    conn = _LocalConn([_row()], [_local()])
+    _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256", "topics": "zoning,public-safety"})
+    [(sql, params)] = [c for c in conn.calls if "FROM place_local_news l" in c[0]]
+    assert "t.topic_slug = ANY($7::text[])" in sql and params[6] == ["public-safety", "zoning"]
+    conn = _LocalConn([_row()], [_local()])
+    _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"})
+    [(sql, params)] = [c for c in conn.calls if "FROM place_local_news l" in c[0]]
+    assert "topic_slug = ANY" not in sql and len(params) == 6
 
 
 def test_news_site_stories_pass_the_same_name_gate(monkeypatch):
@@ -471,7 +484,27 @@ def _feed_story(**kw) -> dict[str, Any]:
 
 def test_local_news_sql_names_the_feed_as_the_source_when_there_is_no_saved_copy():
     sql, _ = news_routes.build_local_news_query("AL", None, "tuscaloosa_0177256")
-    assert "CASE WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source" in sql
+    assert "WHEN l.archive_url IS NULL THEN 'outlet_rss' ELSE 'ia_local_news' END AS source" in sql
+
+
+def test_a_story_added_by_hand_stays_a_year_and_says_so():
+    sql, params = news_routes.build_local_news_query("AL", None, "mountain_brook_0151696")
+    assert "CASE WHEN l.site_key = 'place_pick' THEN 'place_pick'" in sql
+    assert "CASE WHEN l.site_key = 'place_pick' THEN $5::int ELSE $4::int END" in sql
+    assert params[3:5] == [news_routes.LOCAL_NEWS_DAYS, news_routes.PLACE_PICK_DAYS] == [28, 365]
+
+
+def test_a_story_added_by_hand_passes_the_name_gate_too(monkeypatch):
+    video = "https://www.youtube.com/watch?v=iiHbWNFFQmI"
+    conn = _LocalConn([], [
+        _feed_story(news_story_id="p1", source="place_pick", url=video, publisher="CBS 42",
+                    state_code="AL", jurisdiction_name="Mountain Brook",
+                    title="City of Mountain Brook to stop streaming public meetings"),
+        _feed_story(news_story_id="p2", source="place_pick", title="Mary Ann Smith asks city council for rezoning"),
+    ])
+    monkeypatch.setitem(news_routes._place_names_cache, "AL", (time.monotonic(), frozenset({"mountain brook"})))
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "mountain_brook_0151696"}).json()
+    assert [(i["news_story_id"], i["source"], i["url"]) for i in body["items"]] == [("p1", "place_pick", video)]
 
 
 def test_a_feed_story_is_served_with_no_archive_copy(monkeypatch):

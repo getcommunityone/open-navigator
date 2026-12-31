@@ -501,6 +501,7 @@ from api.routes import policy_questions as policy_questions_routes
 from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
+from api.routes import meeting_official_documents as meeting_official_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import council_districts as council_districts_routes
 from api.routes import community_sites as community_sites_routes
@@ -607,9 +608,13 @@ from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
 # Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import my_block as my_block_routes
 from api.routes import reels as reels_routes
+from api.routes import reels_near as reels_near_routes
 
 app.include_router(reels_routes.router, prefix="/api")
+app.include_router(reels_near_routes.router, prefix="/api")
+app.include_router(my_block_routes.router, prefix="/api")
 # The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
 from api.routes import reel_map as reel_map_routes
 
@@ -621,6 +626,7 @@ app.include_router(meeting_quotes_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
+app.include_router(meeting_official_documents_routes.router, prefix="/api")  # #5714
 app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(council_districts_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
@@ -921,6 +927,10 @@ app.include_router(speaker_claims_routes.router, prefix="/api")
 from api.routes import zip_lookup as zip_lookup_routes
 
 app.include_router(zip_lookup_routes.router, prefix="/api")
+# The public schools a search names, each with its district's page (#5832). Router prefix is "/lookup".
+from api.routes import school_lookup as school_lookup_routes
+
+app.include_router(school_lookup_routes.router, prefix="/api")
 # Place header photo from Wikimedia Commons with its credit (#2327). Router prefix is "/jurisdiction".
 from api.routes import place_photo as place_photo_routes
 

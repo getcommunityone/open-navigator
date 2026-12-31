@@ -39,13 +39,15 @@ export interface Widened<T> {
 /**
  * Fetch at `start`; while the result is empty, try the next wider window. A failure on the first request is thrown (so
  * the caller can retry and then say what failed); a failure on a wider step falls back to the empty result in hand.
+ * `resolved` reads the window `auto` stood for, so an empty `auto` goes on to the next wider one, not straight to all time.
  */
 export async function fetchWidening<T>(
   start: string,
   fetchFor: (window: string) => Promise<T>,
   isEmpty: (data: T) => boolean,
+  resolved?: (data: T) => string | undefined,
 ): Promise<Widened<T>> {
-  const steps = windowsToTry(start)
+  let steps = windowsToTry(start)
   let last: Widened<T> | null = null
   for (let i = 0; i < steps.length; i++) {
     let data: T
@@ -57,6 +59,8 @@ export async function fetchWidening<T>(
     }
     last = { data, requested: start, window: steps[i], widened: i > 0 }
     if (!isEmpty(data)) return last
+    const stoodFor = i === 0 && start === 'auto' ? resolved?.(data) : undefined
+    if (stoodFor && stoodFor !== 'auto') steps = ['auto', ...windowsToTry(stoodFor).slice(1)]
   }
   return last as Widened<T>
 }

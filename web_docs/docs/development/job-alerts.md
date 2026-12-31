@@ -38,6 +38,19 @@ Before #5051 only the open Batch jobs page made it, so a Discover run that died 
 `JOB_WATCH_API_URL=0` to turn the call off. When the API is down the check logs that and goes on with its alerts. The
 call stays on this machine.
 
+## A jobs checkout that can't be used (#5668)
+
+The scheduled jobs run from [their own checkouts](./start-all.md#the-jobs-run-from-their-own-checkout-of-main). A restart
+can stop git while it moves one of them to `origin/main`. That leaves git's `index.lock` behind and the files half
+changed, and every job then skipped the checkout without telling anyone.
+
+- **An update that was cut off is put right by the next job.** That is a lock older than the machine's last start, with no
+  process holding it. The half-changed files go into a git stash ("jobs checkout …: update cut off by a restart"), the
+  lock is renamed `index.lock.cut-off-<time>`, and the checkout moves to `origin/main`. Nothing is deleted. See what was
+  kept with `git stash list`.
+- **Any other change is left alone.** The job uses the next checkout, and the owner gets one alert a day that says which
+  checkout has changes, whichever job finds it.
+
 ## What leaves the machine
 
 Alerts go through [ntfy](https://ntfy.sh). Since #4944 they go to our own ntfy server on this machine, reached by the

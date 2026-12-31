@@ -1,5 +1,6 @@
-// "Make this my town" on the page of a town that isn't the reader's active one (#5524). It sets the town in this browser and,
-// signed in, keeps it with the account (#5514). It turns on no email.
+// The one button for choosing a town in the strip under a town's photo (#5803). On the page of a town that isn't the reader's
+// active one it is "Make this my town" (#5524): it sets the town in this browser and, signed in, keeps it with the account
+// (#5514). It turns on no email. On the reader's own town it is "Change town", which opens the site's town picker.
 import { useEffect, useRef, useState } from 'react'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import type { PlaceIdentity } from '../../api/places'
@@ -7,6 +8,7 @@ import { afterPick } from '../../contexts/accountTown'
 import { useLocation as useSavedTown } from '../../contexts/LocationContext'
 import { useAccountTown, useIsActiveTown } from '../../hooks/useMyTowns'
 import { ownTown, placeLocation, plainTownName, sameTown } from '../../utils/myTowns'
+import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { TROUBLE_LINE } from '../LocationPickerDialog'
 
 type Step = { id: string; at: 'saving' | 'kept' | 'trouble' }
@@ -21,6 +23,8 @@ export function makeMyTownView(step: Step | null, id: string, active: boolean): 
   return active ? null : 'button'
 }
 
+const BUTTON = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 max-sm:px-3'
+
 export default function MakeMyTown({ place }: { place: PlaceIdentity }) {
   const { setLocation } = useSavedTown()
   const account = useAccountTown()
@@ -34,7 +38,13 @@ export default function MakeMyTown({ place }: { place: PlaceIdentity }) {
   useEffect(() => {
     if (step && step.at !== 'saving') line.current?.focus()
   }, [step])
-  if (!loc || !view) return null
+  if (!loc || !view) {
+    return (
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FIND_TOWN_EVENT))} data-testid="change-town" className={BUTTON}>
+        <MapPinIcon className="h-4 w-4 max-sm:hidden" aria-hidden="true" />Change town
+      </button>
+    )
+  }
   if (view === 'kept' || view === 'trouble') {
     return (
       <p ref={line} tabIndex={-1} role={view === 'trouble' ? 'alert' : 'status'} className={`flex min-h-[44px] items-center text-sm font-semibold focus:outline-none ${view === 'trouble' ? 'text-red-800' : 'text-gray-800'}`}>
@@ -51,8 +61,8 @@ export default function MakeMyTown({ place }: { place: PlaceIdentity }) {
     setStep({ id, at: (await afterPick(work)) === 'trouble' ? 'trouble' : 'kept' })
   }
   return (
-    <button type="button" onClick={() => void press()} aria-disabled={view === 'saving' || undefined} data-testid="make-my-town" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50">
-      <MapPinIcon className="h-4 w-4" aria-hidden="true" />{view === 'saving' ? 'Making this my town…' : 'Make this my town'}
+    <button type="button" onClick={() => void press()} aria-disabled={view === 'saving' || undefined} data-testid="make-my-town" className={BUTTON}>
+      <MapPinIcon className="h-4 w-4 max-sm:hidden" aria-hidden="true" />{view === 'saving' ? 'Making this my town…' : 'Make this my town'}
     </button>
   )
 }

@@ -15,14 +15,15 @@ const inOrder = (text: string, marks: string[]) => {
 const short = page.slice(page.indexOf("{shape === 'short' ? ("), page.indexOf("{shape === 'wait' ||"))
 
 describe('Home with no town known', () => {
-  it('is the picture card, what people are talking about, and a row of quiet links', () => {
-    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
-    // The whole country's decisions have no other link this reader sees, so they are in the row beside Reels and Maps.
-    inOrder(short, ['<Link to="/reels"', '<Link to={mapsEntryHref(null)}', '<Link to={NATIONAL_HREF}'])
+  it('is the picture card, what people are talking about, the Reels and Maps tiles, and a link to the whole country', () => {
+    inOrder(page, ['<HomeHero\n', "{shape === 'short' ? (", '<HomeTalking topics={talkingTopics(live)}', '<HomeTiles town={null}', 'data-testid="home-quiet-links"', '<NeutralLineNote', '<SiteFooter'])
+    // The whole country's decisions have no other link this reader sees, so they keep one under the tiles.
+    expect(short).toContain('<Link to={NATIONAL_HREF}')
   })
 
-  it('has no feed, no quotes and no picture tiles, and asks for no email address', () => {
-    for (const part of ['<HomeFeed', '<HomeQuotes', '<HomeTiles', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+  it('has no feed and no quotes, and asks for the weekly email once, in the picture card', () => {
+    for (const part of ['<HomeFeed', '<HomeQuotes', 'WeeklyBox', 'NewsletterSignup', 'MoneyMovesTeaser']) expect(short, part).not.toContain(part)
+    expect(short).toContain('photo={null} short />')
   })
 
   it('sends an old link to its quotes to the page that has them all', () => {
@@ -34,7 +35,7 @@ describe('Home with a town, or National', () => {
   it('has the feed first, then the quotes and the tiles', () => {
     const rest = page.slice(page.indexOf("{shape === 'wait' ||"))
     inOrder(rest, ['<HomeFeed\n', '<HomeQuotes state={homeState(', '<HomeTiles '])
-    for (const part of ['<HomeQuotes ', '<HomeTiles ']) expect(page.split(part).length - 1, part).toBe(1)
+    for (const part of ['<HomeQuotes ', '<HomeTiles ']) expect(rest.split(part).length - 1, part).toBe(1)
   })
 
   it('takes a reader who asked for the weekly email first to their town’s box, and only once they have a town', () => {
@@ -43,12 +44,16 @@ describe('Home with a town, or National', () => {
     expect(feed).toContain('asked={weeklyAsked} onAsk={onWeekly}')
   })
 
-  it('has beside it the next meetings, how officials voted (#5633), the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
-    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && votes}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+  it('has beside it the next meetings, the weekly email (#5861), how officials voted (#5633), one card for the towns and topics followed (#5628), and the shortcuts', () => {
+    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && first}', '{!narrow && weekly}', '{!narrow && last}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+  })
+
+  it('has the next meetings first, and the votes first when there is no meeting on record (#5798)', () => {
+    expect(feed).toContain('const [first, last] = coming.none ? [votes, next] : [next, votes]')
   })
 
   it('draws the weekly email and the next meetings once: on a phone, under the first decision, and the votes under the second', () => {
-    expect(feed).toContain('afterFirst: narrow ? <>{weekly}{next}</> : null, afterSecond: narrow ? votes : null')
+    expect(feed).toContain('afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null')
     for (const part of ['<WeeklyBox ', '<NextMeetings ', '<VotesCard ']) expect(feed.split(part).length - 1, part).toBe(1)
     // The two columns become one at the same width as the page's own CSS.
     expect(feed).toContain("const NARROW = '(max-width: 899px)'")
@@ -94,7 +99,7 @@ describe('old links to sections that are pages now open those pages', () => {
     // Home no longer repeats Search, How it works and our mission (#5566).
     ['#search', '?state=AL&city=Testville&q=zoning', '/search?state=AL&city=Testville&q=zoning'],
     ['', '?q=zoning&map_state=GA', '/search?q=zoning&map_state=GA'],
-    ['#how-it-works', '?state=AL', '/how-it-works'],
+    ['#how-it-works', '?state=AL', '/about'],
     ['#impact', '', '/about#impact'],
   ])('%s %s -> %s', (hash, search, to) => {
     expect(movedHomeSection(hash, search)).toBe(to)

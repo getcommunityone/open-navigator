@@ -16,12 +16,15 @@
          news_outlet.website_url gives the host). archive_url is null for a feed story.
       2. it reports a local government acting: Jev's headline screen says so (stg_jev__news_headline_screen
          .is_local_government_action, #5024, the same gate as news_story) or, when Jev has not answered for the link,
-         the free word rule local_government_headline does (#5673). A Jev answer always wins over the rule.
+         the free word rule local_government_headline does (#5673), or local_public_service_headline does: a road, a
+         public building or a service a government runs (#5823). A Jev answer always wins over the rules.
          match_text is the first local government word in the headline when present, kept as optional highlight
          evidence (nullable).
       3. it passes news_gate, the same headline gate as news_story (no given name, initial, withheld term or
          all-capitals headline; topic_slug is 'local-news', which is not a school topic), and its headline says
          nothing that is kept off pages made for everyone (not_for_a_general_audience_regex).
+    A story a person added to one town (ingestion.news.add_place_story, #5796) is here too, with site_key
+    'place_pick': rule 1 and rule 2 are not asked, rule 3 is, and its town is the one the person named.
     jurisdiction_id is assigned by matching the headline against exact county, city, and town names in the outlet's
     state (#5015; counties rank before cities/towns; exact names only so "Maryland City" never matches "Maryland";
     city names followed by County/Parish/Borough are skipped). When no place in the state is named in the headline,
@@ -94,8 +97,11 @@ outlet_stories as (
     left join outlet_names as outlet on outlet.host = split_part(sp.site_key, '/', 1)
     where s.source in ('ia_local_news', 'outlet_rss')
       and s.title is not null
-      -- Jev's answer when there is one, else the free word rule.
-      and coalesce(screened.is_local_government_action, {{ local_government_headline('s.title') }})
+      -- Jev's answer when there is one, else the free word rules.
+      and coalesce(
+          screened.is_local_government_action,
+          {{ local_government_headline('s.title') }} or {{ local_public_service_headline('s.title') }}
+      )
       and s.title !~* '{{ not_for_a_general_audience_regex() }}'
       -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
       and split_part(sp.site_key, '/', 1) not in (
@@ -234,6 +240,38 @@ reassigned as (
        or not {{ headline_names_other_state('m.title', 'm.home_state_code') }}
 ),
 
+-- One story a person added to this town (#5796). They chose it, so the government word rule is not asked; the
+-- content-safety words here and news_gate below still are.
+picks as (
+    select
+        n.news_item_id,
+        p.jurisdiction_id,
+        'place_pick'::text                                                      as site_key,
+        p.title,
+        null::text                                                              as match_text,
+        p.url,
+        null::text                                                              as archive_url,
+        null::text                                                              as author,
+        p.publisher,
+        p.published_at                                                          as story_at,
+        p.published_at
+    from {{ ref('stg_news_item__place_pick') }} as p
+    join {{ ref('news_item') }} as n on n.url = p.url
+    where p.title is not null
+      and p.published_at is not null
+      and p.title !~* '{{ not_for_a_general_audience_regex() }}'
+),
+
+stories as (
+    select news_item_id, jurisdiction_id, site_key, title, match_text, url, archive_url, author, publisher, story_at,
+           published_at
+    from reassigned
+    union all
+    select news_item_id, jurisdiction_id, site_key, title, match_text, url, archive_url, author, publisher, story_at,
+           published_at
+    from picks
+),
+
 candidates as (
     select distinct on (r.news_item_id, r.jurisdiction_id)
         md5(r.news_item_id || '|' || r.jurisdiction_id)::text                    as news_story_id,
@@ -251,9 +289,10 @@ candidates as (
         'local-news'::text                                                      as topic_slug,
         j.state_code,
         j.state_name
-    from reassigned as r
+    from stories as r
     join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = r.jurisdiction_id
-    order by r.news_item_id, r.jurisdiction_id, (r.published_at is null), r.story_at
+    -- a story its own paper also carries keeps the paper's row
+    order by r.news_item_id, r.jurisdiction_id, (r.site_key = 'place_pick'), (r.published_at is null), r.story_at
 ),
 
 gated as (

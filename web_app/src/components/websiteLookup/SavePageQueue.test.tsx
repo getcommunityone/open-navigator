@@ -81,4 +81,18 @@ describe('SavePageQueue', () => {
   it('says when nothing is left to save', () => {
     expect(render({ task: null, progress: { done: 3, skipped: 0, todo: 0, total: 3 } })).toContain('No pages left to save.')
   })
+
+  it('a government website can be given its right address, with the other one we hold on offer (#5754)', () => {
+    const task = {
+      task_id: 7, url: 'http://old.example/', state_code: 'ZZ', kind: 'government_site', reason: null, status: 'todo',
+      look_for: 'x', saved_path: null, links_found: null, submitted_at: null, other_url: 'https://new.example/',
+    }
+    const html = render({ task, progress })
+    expect(html).toContain('Use this address')
+    expect(html).toContain('href="https://new.example/"')
+    expect(render({ task: { ...task, kind: 'league' }, progress })).not.toContain('Use this address')
+    expect(render({ task: { ...task, status: 'done', correct_url: 'https://new.example/' }, progress })).toContain(
+      'the official website is https://new.example/',
+    )
+  })
 })

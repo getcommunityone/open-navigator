@@ -167,11 +167,14 @@ the video was posted (see the measurements below), and our YouTube dates can be 
 same day, the same place often meets twice (a council and its committee, a commission and its planning board), so the
 date only narrows the search.
 
-**Which date wins.** A matched meeting's date is the YouTube or platform copy's date, never Open Publica's, with the
-date written in the YouTube title preferred when it falls up to 7 days before the catalog date. An unmatched Open Publica
-meeting whose recording is a Granicus clip we hold takes the clip's date. `stg_openpublica__meetings.title_meeting_date`
-keeps the date in Open Publica's title beside their raw date (bronze keeps the raw value unchanged); it is evidence, not
-a correction by itself, because they write most titles from the same date.
+**Which date wins.** A matched meeting's date is the YouTube or platform copy's date, with the date written in the
+YouTube title preferred when it falls up to 45 days before the catalog date (#5709; it was 7, and some channels post
+weeks later). When the YouTube title has no date, the catalog date is the upload day, so an earlier Open Publica date
+(up to 45 days) is taken instead (#5709): a recording is posted after its meeting, never before. An unmatched Open
+Publica meeting whose recording is a Granicus clip we hold takes the clip's date.
+`stg_openpublica__meetings.title_meeting_date` keeps the date in Open Publica's title beside their raw date (bronze
+keeps the raw value unchanged); it is evidence, not a correction by itself, because they write most titles from the
+same date.
 
 **Measured on 2026-12-11** (local warehouse, read-only SQL):
 

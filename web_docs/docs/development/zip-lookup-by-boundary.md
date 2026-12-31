@@ -162,3 +162,19 @@ holding under 1% of the ZIP's people is left out of the response.
 
 - A place on the site that shows `districts_by_boundary`. The API returns it; no page reads it yet.
 - Boundaries for the other states ([survey](./special-district-boundaries-survey.md)).
+
+## A community with no government of its own (#5825)
+
+Typing "buhl" used to offer only Buhl, ID and Buhl, MN. Buhl, Alabama has a post office and a ZIP code (35446) but no town
+government, and the town search reads governments' names only
+([#5825](https://github.com/getcommunityone/open-navigator/issues/5825)).
+
+- **`community_place`** has one row per post office name and state that no place we list has in that state, with the government
+  its people live under. The names are the Postal Service's, from the HUD ZIP-county file already in the warehouse.
+- **Which government:** the one holding at least 95% of the people of the name's ZIP codes, the same share a ZIP lookup needs. The
+  most local one is tried first (often the county, for homes outside any city), then the county. A name split further is left out.
+  So is one whose ZIP codes are only post office boxes, which have no residents to place.
+- **`GET /api/lookup/community?q=buhl`** returns them, whole or still being typed, with or without a state. It answers
+  `available: false` until the table is on that database, and the search then offers towns only.
+- **On the site:** the search box and the results page offer "Buhl, AL" with "Community in Tuscaloosa County, Alabama" under it,
+  and it opens the county's page. The results page does so in a search of the whole country too. The reader's own state comes first.

@@ -22,9 +22,11 @@ newest topic meetings on 28 December 2026.
 
 ## Topic clips
 
-Issue [#5698](https://github.com/getcommunityone/open-navigator/issues/5698). Few meetings have an AI read, so decision clips
+Issues [#5698](https://github.com/getcommunityone/open-navigator/issues/5698) and
+[#5702](https://github.com/getcommunityone/open-navigator/issues/5702). Few meetings have an AI read, so decision clips
 come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
-topics is said most.
+topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from both YouTube and
+Open Publica MP4 recordings on archive.org.
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
@@ -41,11 +43,18 @@ topics is said most.
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
   or uses strong language, or in which an age under 18 is said. The recording can't be redacted, so the whole clip goes.
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
-  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often.
-- **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
+  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often. When we hold
+  a meeting from both YouTube and Open Publica (`meeting_openpublica.in_our_archive`, `meeting_source_map`, or same-place
+  deduplication), only the YouTube recording makes clips.
+- **Open Publica video files (`player: 'file'`).** Open Publica meetings with a playable archive.org video URL (`.mp4`, `.m4v`,
+  `.webm`, `.mov`) play directly in `FileReelPlayer.tsx` (`<video>` seeking to `start_seconds` and pausing at `end_seconds`),
+  without downloading or re-hosting video, and their headline links to `/meetings/openpublica/:id`. Audio-only Open Publica
+  recordings are left out.
+- **The date** is the meeting page's, or `meeting_openpublica.meeting_date` for Open Publica. Without a page it is the date in
+  the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
-`topic-nightly` reads the new recordings and rebuilds the clips each morning.
+`topic-nightly` reads the new recordings (since `2025-01-01`, `topic_minute_since`, [#5702](https://github.com/getcommunityone/open-navigator/issues/5702), in batches of up to 3,000 newest recordings at a time) and rebuilds the clips each morning.
 
 ## Where the clips come from
 
@@ -56,7 +65,7 @@ topics is said most.
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
 | dbt model | `int_topic_busiest_minute` | One row per recording and topic: the minute the topic is said most, and how often. Reads new recordings only |
 | dbt model | `int_reel_topic_clip` | The topic minutes that passed every rule, and the clip each topic goes on |
-| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
+| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
@@ -75,13 +84,13 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `limit` | 1 to 60, 12 by default |
 | `offset` | Clips to skip |
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
-| `place` | A government's `jurisdiction_id`, the same id a place follow uses. A place with no clips returns an empty list |
+| `place` | A government's `jurisdiction_id`, the same id a place follow uses. Repeat it for the clips of any of several places (50 at most). A place with no clips returns an empty list |
 | `theme` | A theme as `GET /api/reels/overview` lists it ("Zoning and Land Use"). It is the decision's own theme from the AI read, not a followed topic |
 | `state` | Two capital letters, such as `AL` |
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
@@ -90,7 +99,8 @@ stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). 
 every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's
 sentence with `<mark>` around the words, or null when only the place, the body or the state has them.
 
-With no filter, the order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
+With no filter, every decision comes before the topic clips (#5761), so Reels opens on something a town decided. Within each, the
+order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
 is newest meeting first. A meeting's clips come in the order they happened.
 
 ## What is left out
@@ -126,25 +136,28 @@ it, on a dark page.
 
 From the top of the card:
 
-1. **One row:** the decision's outcome (with its vote, when the record counts one), **Save** and **Follow [town]**
-   ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a long town name,
-   the two buttons go on a second line so neither is cut.
-2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
-   own player takes its place at its own shape (16:9), and nothing covers it.
-3. **The words:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
-   list, and no tag for a clip without a topic); then place and date, the clip's number ("3 of 6,504"), the headline,
-   which opens the decision, then the body and "Summary". A value the record lacks is left out.
-4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map). From
-   1,024 px there is no Timeline button: the panel beside the card is the timeline.
-5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
-   clip. Pause is a command to YouTube's own player, and the button follows what the player says it is doing.
+1. **The top row:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
+   list, and no tag for a clip without a topic), and **Timeline** on the right. From 1,024 px there is no Timeline button:
+   the panel beside the card is the timeline.
+2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button, the only one at rest.
+   After Play, YouTube's own player takes its place at its own shape (16:9), and nothing covers it.
+3. **The words:** place and date, the headline, which opens the decision, then the result with its vote, the body and
+   "Summary". A value the record lacks is left out.
+4. **Three map buttons:** **Map**, **Officials** and **Topics** open [the Topic map](#the-topic-map), as Timeline does.
+5. **Prev**, **Details** and **Next**. While a clip plays on a phone, **Pause** (or **Play**) comes after Prev (#5590). Prev
+   is off on the first clip. Pause is a command to YouTube's own player, and the button follows what the player says it is
+   doing.
 
-On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
-swipe hint. The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
-While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**, **Pause**, **Details**, **Next** and
-the line that says what **Follow** turns on are not cut off.
+**Save** and **Follow [town]** are the first buttons in **Details** ([#5787](https://github.com/getcommunityone/open-navigator/issues/5787),
+from the ChatGPT prototype of 30 December 2026; they were on the card before, #5475). The line under them says that following
+turns on the weekly email. Follow closes Details, so the page's answer is in sight. A right swipe still follows, and its
+stamp says the same.
 
-The number is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all (N)** on
+On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body. The
+result and its vote always stay. While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**,
+**Pause**, **Details** and **Next** are not cut off.
+
+The clip's number ("3 of 6,504") is for screen readers only. It is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all N clips** on
 Home read too. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
 has no total, so it shows no number.
 
@@ -152,6 +165,22 @@ has no total, so it shows no number.
 summary, the decision's sentence, the body with the outcome and vote, the clip's length and start, the words said in it,
 the full meeting from that moment, the decision with its sources, more from the town, **Share**, **Not for me** (skip), and **From this meeting**:
 the meeting's other moments, each a button that plays it. Escape, Close or a tap outside closes it.
+
+**Captions that light up each word** ([#5749](https://github.com/getcommunityone/open-navigator/issues/5749), 30 December
+2026). While a clip plays, the words being said are large under the video, up to four at a time, with the one being said in
+yellow (`ClipCaptions.tsx`).
+A line left out to protect a resident shows "…" for as long as it is said, and words stay up through a pause of up to 3
+seconds. A few planning words that YouTube's automatic captions keep getting wrong ("multif family", "reszone") are put
+right ([#5837](https://github.com/getcommunityone/open-navigator/issues/5837)). Every other word is as YouTube heard it.
+
+- They are under the player, never on it: YouTube doesn't allow anything over its player.
+- Our transcripts time each caption (about 2 seconds, 6 words), not each word. A caption's words share its time by their
+  length, so the lit word can be a little early or late.
+- They follow the player's own clock, so they stop on pause and jump when the reader moves through the video.
+- They leave out what "Said in this clip" leaves out: words that may name a resident, give an address or be about a child.
+- While ours are up, YouTube's small captions are asked to go. The button beside the words turns ours off, brings
+  YouTube's back, and is remembered in the reader's browser (`reel-captions-off`).
+- A clip with no timed captions shows no box, and keeps YouTube's own.
 
 **Said in this clip**, in Details, is the caption lines that start between the clip's start and end, marked "Machine-made
 captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-navigator/issues/5591), 29 December 2026).
@@ -171,10 +200,23 @@ captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-na
 | Swipe right | Follow [town] | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
 | | Save | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
 | Swipe left | Not for me, in Details | Skips the clip for this visit |
-| Swipe up, down arrow key | Next | The next clip |
-| Swipe down, up arrow key | Prev | The clip before |
+| Swipe up, down arrow or Page Down key, one turn of the wheel | Next | The next clip |
+| Swipe down, up arrow or Page Up key, one turn of the wheel | Prev | The clip before |
 | Tap on the picture, Space | Play | Plays the clip |
 | M | Map | Opens the Topic map, and closes it |
+
+**The card follows the finger** ([#5643](https://github.com/getcommunityone/open-navigator/issues/5643), 29 December 2026). The
+next clip rises behind it, and on a sideways drag a stamp says what lifting the finger will do: "Skip", or "Follow [town]"
+with "Turns on its weekly email". A sideways swipe has to go further than one up or down. At the first and last clip the card
+gives only a little. A mouse drag does the same. A reader who asks for less motion gets the new clip at once.
+
+**From 768 px wide, two round buttons beside the card** go up and down one clip, and the card has no Prev and Next of its own.
+One wheel or trackpad gesture over the card is one clip; Details, the meeting beside the card and the map scroll as usual.
+In a window too short for the page (a small window, or a page made larger), the wheel, Page Up and Page Down scroll the page
+instead, and the arrow keys and the buttons still change the clip.
+
+In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
+or, in a list narrowed by topic or date, opens the page of its newest recording.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
 button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
@@ -194,7 +236,11 @@ From 1,024 px wide the card is on the left and one panel is on the right
 - **The list** has the same numbers, with each moment's headline, time and topic. The clip on screen is marked in both, and
   its row has the decision's sentence, marked **Summary**.
 - **Pressing a mark or a row** plays that moment right after the clip on screen, so **Prev** goes back to it.
-- **One clip:** "This is the only clip we have from this meeting." Every panel links to the full meeting and the town.
+- **The result** on the record, with its vote when both sides were counted, stands over that sentence (#5861).
+- **One clip:** the rest of the space has the words said in it (**Said in this clip**, without opening Details) and the
+  next three clips in the reader's list, each of which plays in its own place there. With no captions, or no next clip, that
+  part isn't drawn (#5861). On a phone, Details says "This is the only decision clip we have from this meeting."
+- Every panel links to the full meeting and the town.
 
 The search and the end of a list are about no one meeting, so there the page is one column.
 
@@ -206,9 +252,10 @@ a reload or a shared link gives the same clips and the same label.
 
 | Choice | Address | Where it is made |
 |---|---|---|
-| Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All towns, Topics |
-| Place | `/reels?place=<jurisdiction id>` | Topic map, All towns, Map: in the list of places |
-| State | `/reels?state=AL` | Topic map, All towns, Map: press a state, or choose it in the **State** menu |
+| Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All meetings, Topics |
+| Topic in one town | `/reels?theme=Parks&place=<jurisdiction id>` | Topic map, All meetings, for one of the reader's towns (#5710) |
+| Place | `/reels?place=<jurisdiction id>` | A town's pill over the card; Topic map, All meetings, Map: in the list of places |
+| State | `/reels?state=AL` | Topic map, All meetings, Map: press a state, or choose it in the **State** menu |
 | Meeting | `/reels?meeting=<event_meeting_id>` | Topic map, One meeting |
 | Words | `/reels?q=water+main` | Search reels |
 
@@ -226,14 +273,21 @@ a reload or a shared link gives the same clips and the same label.
 - **Clips near the reader's block** ([#5580](https://github.com/getcommunityone/open-navigator/issues/5580)) come from
   `/near-home` in the browser's history step, never in the address. Opening the map or the search, and clearing a choice made
   there, come back to those clips. **Show all**, **Back to** the town, **National** and **My town** leave them.
-- A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
+- A topic can be of one town. Of any other two choices a link uses one, in this order: words, meeting, place, state, topic. The label names the one used.
 
 ### Search reels
 
-The magnifier beside the tabs, or beside the town's name, opens it in the card's place. Before a word is typed it lists the
-main feed. A result shows its still, headline, place and date with the words marked, and plays at its own number in the
-list. A reader with a town has **Clips from everywhere** at the top, with how many there are
-([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
+The magnifier beside the tabs, or beside the town's name, opens it in the card's place
+([#5834](https://github.com/getcommunityone/open-navigator/issues/5834)).
+
+- **What to choose, with the number of clips:** the reader's own towns that have a clip, **Clips from everywhere**
+  ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)), then every topic. One is on at a time. Pressing one
+  shows its clips there and keeps the search open; pressing it again clears it. Typing words clears it too.
+- **It opens on** the reader's first town that has a clip, else on everyone's clips.
+- **From 1024 px** the choices are a column at the left and the clips a grid of pictures beside it, each with its own scroll bar.
+  **On a phone** four topics show, and **All topics** unfolds the rest. Nothing scrolls sideways.
+- **A clip** shows its still, headline, place and date, with the words marked, and plays at its own number in the list. It doesn't
+  show where it starts in its meeting, which says nothing in a list of many meetings. **Play all** plays the list.
 
 - **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
@@ -249,12 +303,30 @@ after the ChatGPT prototype). It opens over the card, at `/reels?map=map`, `offi
 browser's Back closes it. The video stops while it is open. Its scrollbars are dark like the sheet, and the page under it
 doesn't scroll while it is open (#5623).
 
-| Tab | One meeting | All towns |
+| Tab | One meeting | All meetings |
 |---|---|---|
 | **Map** | The roads, businesses and public buildings the clips name, as numbered pins on a street map, with the same numbers in the list. Then places we can't put on it, then clips with none. With no pin, the map shows the town and says so | The states with clips, and a list of places. Pressing a state narrows the list to it; a state without clips can't be pressed. A place opens its newest meeting, or plays all its clips |
 | **Officials** | A picture of who spoke on the same decisions, with the clips of the person or the line pressed ([below](#officials-who-spoke-on-the-same-decisions)). With fewer than two people named, a short list. When our list of the town's officials confirms no name: also the town's officials today, and a line saying they may not have been there | A list of places to choose from |
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
+
+**All meetings is about the reader's own towns** ([#5710](https://github.com/getcommunityone/open-navigator/issues/5710); owner,
+30 December 2026: "I can't really tell that we are following Tuscaloosa, or how many reels are in Tuscaloosa, during what
+time periods").
+
+- **A pill for each town, and All my towns.** The map opens on the town of the clip the reader was on, when it is one of
+  theirs. With one town there is nothing to switch to, so its name alone heads the list.
+- **The same line heads every tab:** whose clips these are, how many, from how many meetings, and of which months
+  ("Tuscaloosa, AL: 163 clips from 99 meetings, Jan 2025 to Dec 2026"). A meeting is a recording.
+- **One town:** Map has its places and its meetings to choose from, and Officials has who spoke in any of them.
+  **All my towns:** Map and Officials list the towns, and pressing one turns on its pill.
+- **Never the whole country by itself.** When a reader's towns have no clip, the map says so and offers **Look in every town**.
+  A reader with no town sees the national map in the table, headed **Every town**.
+- A topic's circles count decisions, since only a decision has a theme, so they add up to less than the clips.
+
+**All meetings can be narrowed** by a topic and by date (any date, or the past 30 days, 3 months or 12 months). It opens on the
+topic Reels is playing. `GET /api/reels/overview` and `GET /api/reels` take the same `place`, `theme` and `since`, so the counts match.
+Reels plays one choice at a time and a date isn't one, so a view narrowed by date has no **Play all**.
 
 A moment pressed in any tab plays in Reels, right after the clip the reader was on, so **Prev** goes back to it. Another
 meeting of the same town is one choice away in the list at the top. On a phone, **Jump to a moment** has the line of marks
@@ -319,8 +391,46 @@ the towns' lists confirm two people in all, in two towns, so without names as he
 
 | API | What it answers |
 |---|---|
-| `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `themes` with their number of clips, and `towns` with theirs and their newest meeting |
+| `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `meetings`, `first_date` and `latest_date` of those clips, `themes` with their number of clips, and `towns` with theirs and their newest meeting |
+| `GET /api/reels/towns/{jurisdiction_id}` | One town's `moments` from all its meetings, newest first, its own point and its `roster`, as below. It takes `kinds` and `since`. No clip: 404 |
 | `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`: `role`, `name`, null for an office alone, and `heard`, true for a name our list of the town's officials doesn't confirm), the town's `roster` when that list confirms no name, and the town's meetings with clips (300 at most). No clip: 404 |
+
+### Clips near the reader
+
+`POST /api/reels/near` ([#5841](https://github.com/getcommunityone/open-navigator/issues/5841)) lists the clips about a reader's
+block and says how many there are further out. The body holds the narrowest area the reader's device or saved neighborhood gives:
+one of `block` (15 digits), `block_group` (12) or `tract` (11), with an optional `zip` and `place` (the town's
+`jurisdiction_id`). It takes `level`, `kinds`, `limit` and `offset`. An area is never in the address, a log, a trace or the answer.
+
+| Level | On screen | What counts |
+|---|---|---|
+| `block` | Block | Clips about a place in that Census block |
+| `block_group`, `tract` | Neighborhood | The few blocks around it, then the Census tract |
+| `zip` | ZIP | The ZIP given, else the main ZIP of the tract (`public.census_tract_zip`) |
+| `place` | Town | The same clips as `GET /api/reels?place=` |
+
+The answer is `GET /api/reels`'s, with `level` and `levels` (`level`, `total`), narrowest first. With no `level` asked, it shows
+the narrowest one that has a clip. A level with none says 0 and is never filled from further out.
+
+`public.reel_area` has one row per clip, level and area. A home counts for its block only where the site already names that block
+(10 or more homes in it); any other home counts from its tract up. A home somebody only mentioned is left out, and so is a numbered
+address nobody has checked. `dbt_project/tests/reel_area_homes.sql` fails the build if a home breaks this rule. `area_key` is an
+index value, not a way to hide an area. On 30 December 2026, 135 clips had a block, 189 a block group and 282 a tract and a ZIP.
+
+### My block
+
+Signed in, a reader with a town has a **My block** pill ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624);
+owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around the neighborhood saved with their account.
+
+- Under the pills, one button for each distance: **Block** (only when the device gave the block, from `/near-home`),
+  **Neighborhood**, **ZIP code** and the town, each with its number of clips. One with none can't be pressed.
+- It opens on the closest one that has a clip, and says so when that is further out ("22 clips in your ZIP code. None in your
+  neighborhood yet.").
+- With no neighborhood saved, the pill opens Home's My block, which says how to choose one and that only the Census
+  neighborhood is kept, never an address.
+- The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or
+  our analytics.
+- A town with no clips has no pills. The page says so and plays everyone's clips.
 
 ### Whose clips
 
@@ -330,13 +440,14 @@ everyone's clips).
 
 | Reader | Over the card | `/reels` opens on |
 |---|---|---|
-| **With a town** (picked or followed) | The town's name, or **My towns** with two or more, and the search button. No tabs | Their own list |
+| **With a town** (picked or followed) | The town's name, or with two or more a pill for each and **All my towns**, which is on; under it, how many clips, from how many meetings and of which months (#5710); and the search button. No tabs | Their own list |
+| **With a town, signed in** | The same, with **My block** as the first pill, so one town has pills too (#5624). See "My block" | Their own list |
 | **With no town** | **My town** (**My topics** when they follow topics) and **National** tabs, and the search button | **National**, or their topics' clips when they follow any |
 
 | Address | Clips | Words for a reader with a town |
 |---|---|---|
-| `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or **My towns** |
-| `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town | The same |
+| `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or the pills |
+| `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places they follow, one clip from each in turn, then the clips of the topics they follow, which come from every town (#5775). It needs no account when the reader has chosen a town | The same |
 | `/reels?tab=national` | Every town's clips | **Everywhere**, and **Back to** the town (**Back to my towns**) |
 
 - The words name what the list holds: **and your topics** or **and your places** (a followed school district, say) are added
@@ -359,12 +470,16 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 
 ## Known limits (local warehouse, 30 December 2026)
 
-- **6,504 clips from 4,268 meetings in 817 places, in every state and DC:** 2,242 decision clips and 4,262 topic clips. 4,406 of
-  them have a topic, and 67 topics have a clip. Before the topic clips it was 2,242 clips in 15 places, 143 with a topic.
-- **Topic clips only come from YouTube recordings with timed captions.** Archive.org is
-  [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
+- **24,482 clips from 18,379 recordings in 1,444 places, in all 50 states and DC (after #5702, 30 December 2026):**
+  - `('decision', 'youtube')`: **2,242** clips (`701` videos, `15` places, `7` states) — unchanged.
+  - `('topic', 'youtube')`: **8,837** clips (`7,289` videos, `921` places, `51` states/DC; `2025: 3,837`, `2026: 5,000`).
+  - `('topic', 'file')`: **13,403** Open Publica MP4 clips (`10,408` videos, `651` places, `51` states/DC; `2024: 2`, `2025: 3,810`, `2026: 9,591`; 2 rows had `topic_transcript_link.event_date >= '2025-01-01'` while `meeting_openpublica.meeting_date` corrected back into late 2024).
+  - Progression: **2,242** decisions → **6,504** (initial #5698, 2026 YouTube) / **7,468** (#5698 rebuild) → **24,482** (#5702, 2025+ YouTube and Open Publica).
+- **Open Publica `file` clips (`#5702`):** timed segments live in `stg_openpublica__transcript` (fetched via `LEFT JOIN LATERAL (... LIMIT 1)` against `bronze_openpublica_transcript_pkey`). Direct archive.org MP4s play in HTML5 `<video>` (`FileReelPlayer.tsx`) with `#t=start,end` Media Fragments, seek/clamp to the clip window, skip `i.ytimg.com` thumbnails, and link headlines to `/meetings/openpublica/:id`. When both sources hold the same meeting, YouTube wins across `in_our_archive`, `meeting_source_map`, `openpublica_youtube_mirror`, `mo.video_id`, and a `player = 'youtube'` priority tie-breaker in `int_reel_topic_clip.sql`. Date-skewed duplicates beyond those checks (~0.3%, 43 pairs with `minute_text` trigram similarity > 0.45) are tracked in #5802. Visible black-pill captions across Open Publica Reels, YouTube Reels, and meeting pages are tracked in #5801.
+- **Query performance (`#5702`):** `gold.reel` carries partial indexes matching `reel_unsafe_listing_pattern()` (kept in lockstep with `api/content_safety.py::UNSAFE_PG_PATTERN` by `tests/test_reel_topic_rules_5698.py`), `THEME_JOIN` and `_COLUMNS` guard `c.event_decision_id IS NOT NULL`, and search (`q=`) unrolls one bound `ILIKE` condition per word with a `DISTINCT ON (event_decision_id)` CTE join (skipping redaction on static topic-clip labels before the served page). Measured locally on 24,482 reels: `overview` `0.37–0.90s` (`total=24,482`), unfiltered `0.10–0.20s` (`total=24,482`, opens on a decision), `topic` `0.04–0.14s` (`total=2,376`), `place` `0.03–0.11s`, `state` `0.04–0.15s`, `q=housing` `0.95–1.35s` warm / `1.66s` cold (`total=3,305`, down from `7.8–13.3s`).
+- **Blind 120-clip quality gate (`#5702`, 30 December 2026; 60 new 2025 YouTube + 60 Open Publica):** both independent blind judges scored **119/120 (99.2%)** — **60/60 (100.0%)** on 2025 YouTube and **59/60 (98.3%)** on Open Publica (both failed `S049`, `openpublica:6a6e764eef89feec72de78a8`, Bike lanes — discusses bike rental shops/aquarium crowding). Judge A (`pro`) flagged `S063` (`openpublica:6a5e5bafed023225c82783af`, Fencing issues, San Antonio Board of Adjustment staff reading agenda item `"9310 Magnolia Grove"`), which is kept as meeting business per `reel_topic_rules.sql`.
 - **The outcome of a topic clip isn't known.** We have read no decision for it, so its card says only the topic, place and date.
-- **A few topic clips are not about their topic:** about 2 to 4 in 100, by the two judges' count.
+- **Archive.org's own `ia:` captions** (outside Open Publica) are [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
 
 The rest is about `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
 

@@ -1,0 +1,64 @@
+version: 2
+
+# #5841: the areas a clip is about, so Reels can show a reader's block, neighborhood and ZIP (POST /api/reels/near).
+models:
+  - name: reel_area
+    description: >
+      One row per clip, level (block, block_group, tract, zip) and area its decision names. A private home has a block and a
+      block_group row only where the site already names that block (10 or more homes in it, #5636); any other home starts at
+      the tract. Homes that somebody only mentions in a meeting are left out.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: reel_area_id
+        description: "Primary key: a hash of the three other columns."
+        data_type: text
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: reel_id
+        description: "Foreign key to reel.reel_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('reel')
+            to_columns: [reel_id]
+        data_tests: [not_null]
+      - name: level
+        description: "block, block_group, tract or zip."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['block', 'block_group', 'tract', 'zip']
+      - name: area_key
+        description: "Stands for the area's code (macro reel_area_key). An index value, not a secret."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+
+  - name: census_tract_zip
+    description: "One row per 2020 Census tract with residents: the ZIP area most of them live in."
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: tract_geoid
+        description: "Primary key: the 11-digit tract."
+        data_type: text
+        constraints: [{type: not_null}, {type: primary_key}]
+        data_tests: [unique, not_null]
+      - name: zip
+        description: "The 5-digit 2020 ZIP area."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: state_code
+        description: "2-letter state code of the tract."
+        data_type: text

@@ -6,7 +6,12 @@ import { themeLabel } from '../lib/themeLabel'
 import { CLIP_DATE, type PickedReel, type Reel } from './reels'
 import { stateName } from './routeMeta'
 
-export type ReelChoice = { kind: 'theme' | 'topic' | 'place' | 'state' | 'meeting' | 'q'; value: string }
+export interface ReelChoice {
+  kind: 'theme' | 'topic' | 'place' | 'state' | 'meeting' | 'q'
+  value: string
+  /** With a theme only: the one town its clips are from (#5710). */
+  place?: string
+}
 
 /** The shortest and longest words the API takes. */
 export const SEARCH_MIN = 2
@@ -26,10 +31,13 @@ const VALID: Record<ReelChoice['kind'], (v: string) => boolean> = {
 const KINDS = Object.keys(VALID) as ReelChoice['kind'][]
 
 /**
- * The choice in the address. Only one is on: with two in a hand-made link, the first of `KINDS`, and the label says which.
+ * The choice in the address. A theme can be of one place (`?theme=Parks&place=…`, #5710). Of any other two in a hand-made
+ * link only one is on, the first of `KINDS`, and the label says which.
  * `?state=AL&city=…` is no choice: it is how a town picked in the header was written on this page before #5589.
  */
 export function readChoice(params: URLSearchParams): ReelChoice | null {
+  const [theme, place] = [params.get('theme')?.trim() ?? '', params.get('place')?.trim() ?? '']
+  if (VALID.theme(theme) && VALID.place(place) && !params.has('q') && !params.has('meeting')) return { kind: 'theme', value: theme, place }
   for (const kind of KINDS) {
     if (kind === 'state' && params.has('city')) continue
     const value = params.get(kind)?.trim() ?? ''
@@ -38,10 +46,13 @@ export function readChoice(params: URLSearchParams): ReelChoice | null {
   return null
 }
 
-export const choiceKey = ({ kind, value }: ReelChoice): string => `${kind}:${value}`
+export const choiceKey = ({ kind, value, place }: ReelChoice): string => `${kind}:${value}${place ? `@${place}` : ''}`
+
+/** The choice as the page's address has it. */
+export const choiceParams = ({ kind, value, place }: ReelChoice): URLSearchParams => new URLSearchParams({ [kind]: value, ...(place && { place }) })
 
 /** What the API is asked for. */
-export const choiceQuery = ({ kind, value }: ReelChoice): ReelQuery => (kind === 'meeting' ? { meeting: Number(value) } : { [kind]: value })
+export const choiceQuery = ({ kind, value, place }: ReelChoice): ReelQuery => (kind === 'meeting' ? { meeting: Number(value) } : { [kind]: value, ...(place && { place }) })
 
 export const clipCount = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'clip' : 'clips'}`
 export const playAllLabel = (n: number): string => `Play all ${n.toLocaleString('en-US')}`
@@ -49,9 +60,9 @@ export const playAllLabel = (n: number): string => `Play all ${n.toLocaleString(
 const KIND_LABEL: Record<ReelChoice['kind'], string> = { theme: 'Topic', topic: 'Topic', place: 'Place', state: 'State', meeting: 'Meeting', q: 'Search' }
 
 /** What the bar says is on. A topic, a place and a meeting are named by their own clips, so `name` is null until one is here. */
-export function choiceLabel({ kind, value }: ReelChoice, first: (Pick<Reel, 'place' | 'date'> & Partial<Pick<Reel, 'topics'>>) | undefined): { kind: string; name: string | null } {
+export function choiceLabel({ kind, value, place }: ReelChoice, first: (Pick<Reel, 'place' | 'date'> & Partial<Pick<Reel, 'topics'>>) | undefined): { kind: string; name: string | null } {
   const name = {
-    theme: () => themeLabel(value),
+    theme: () => (place ? [themeLabel(value), first?.place].filter(Boolean).join(' · ') : themeLabel(value)),
     topic: () => first?.topics?.find((t) => t.slug === value)?.name ?? null,
     state: () => stateName(value) ?? value,
     q: () => `“${value}”`,
@@ -91,12 +102,17 @@ const inside = (target: unknown, selector: string) => Boolean((target as Element
 
 /**
  * What a key does on Reels: the arrows change the clip, M opens or closes the Topic map (once, however long it is held),
- * Space plays. Nothing where the keyboard belongs to a field, and a button in focus keeps Space: it presses it.
+ * Space plays. Nothing where the keyboard belongs to a field, and a button in focus keeps Space: it presses it. Page Up and
+ * Page Down change the clip too, unless there is something to scroll: a window too short for the page, or the panel in focus.
  */
-export function reelKey(e: KeyPress): 'next' | 'previous' | 'map' | 'play' | null {
+export function reelKey(e: KeyPress, pageScrolls = false): 'next' | 'previous' | 'map' | 'play' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || inside(e.target, 'input, textarea, select, [contenteditable="true"]')) return null
   if (e.key === 'ArrowDown') return 'next'
   if (e.key === 'ArrowUp') return 'previous'
+  if (e.key === 'PageDown' || e.key === 'PageUp') {
+    if (pageScrolls || inside(e.target, '[data-testid="meeting-panel"], [role="dialog"]')) return null
+    return e.key === 'PageDown' ? 'next' : 'previous'
+  }
   if (e.key.toLowerCase() === 'm') return e.repeat ? null : 'map'
   return e.key === ' ' && !inside(e.target, 'button, summary, [role="button"]') ? 'play' : null
 }

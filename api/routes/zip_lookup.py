@@ -23,15 +23,16 @@ routes.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from api.routes.search_postgres import get_db_pool
+from api.routes.search_postgres import get_db_pool, name_and_state, split_typed_place
 from api.zip_lookup import MIN_CHOICE_SHARE, RESOLVE_SHARE, normalize_zip, resolve_zip
 
 router = APIRouter(prefix="/lookup", tags=["lookup"])
@@ -274,3 +275,70 @@ async def lookup_zip(
             logger.error("districts by boundary failed: {}", type(e).__name__)
         span.set_attribute("zip_lookup.districts_by_boundary", len(by_boundary))
         return ZipLookupResponse(**body, special_districts=districts, districts_by_boundary=by_boundary)
+
+
+# A post office name with no government of its own, and the government its people live under (#5825).
+COMMUNITY_SQL = """
+    SELECT c.community_name AS name,
+           c.state_code,
+           c.state,
+           c.jurisdiction_id,
+           split_part(COALESCE(NULLIF(j.display_name, ''), j.name), ' (', 1) AS government
+    FROM community_place c
+    JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
+    WHERE (c.name_key LIKE $1 || '%'
+           AND ($2 = '' OR starts_with(lower(c.state_code), $2) OR starts_with(lower(c.state), $2)))
+       OR (c.name_key = $3 AND c.state_code = $4)
+    ORDER BY (c.name_key = $1 OR c.name_key = $3) DESC, c.name_key, c.state_code
+    LIMIT $5
+"""
+
+_SHORT_WORDS = {"st": "saint", "mt": "mount", "ft": "fort"}
+
+
+def community_key(name: str) -> str:
+    """A name as ``community_place.name_key`` holds it (macros/place_name_key.sql): "St. Clair" is saintclair."""
+    words = re.sub(r"\b(st|mt|ft)\b", lambda m: _SHORT_WORDS[m.group(1)], (name or "").lower())
+    return re.sub(r"[^a-z0-9]", "", words)
+
+
+class Community(BaseModel):
+    name: str
+    state_code: str
+    state: str | None = None
+    jurisdiction_id: str  # the government its people live under, whose page opens
+    government: str
+
+
+class CommunityLookupResponse(BaseModel):
+    available: bool = True  # False until community_place is published on this database
+    items: list[Community] = []
+
+
+@router.get("/community", response_model=CommunityLookupResponse)
+async def lookup_community(
+    q: str = Query(..., min_length=2, max_length=80, description="A place name, whole or still being typed: buhl, 'buhl, al', 'buhl alabama'"),
+    limit: int = Query(5, ge=1, le=20),
+) -> CommunityLookupResponse:
+    """Communities with a post office and no government of their own, each with the government its people live under."""
+    name, region = split_typed_place(q)
+    whole = name_and_state(q)
+    key = community_key(name)
+    if len(key) < 2:
+        return CommunityLookupResponse()
+    with tracer.start_as_current_span("community-lookup") as span:
+        pool = await get_db_pool()
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    COMMUNITY_SQL, key, region, community_key(whole[0]) if whole else "", whole[1] if whole else "", limit
+                )
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("community_place not available: {}", type(e).__name__)
+            return CommunityLookupResponse(available=False)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("community lookup query failed: {}", type(e).__name__)
+            raise HTTPException(status_code=500, detail="Failed to look up the community") from None
+        span.set_attribute("community_lookup.rows", len(rows))
+        return CommunityLookupResponse(items=[Community(**dict(r)) for r in rows if r["government"]])

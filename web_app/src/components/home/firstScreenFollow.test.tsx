@@ -42,7 +42,7 @@ describe('first-screen follow action (#5342)', () => {
     const layout = readFileSync(resolve(__dirname, '../../pages/town/TownLayout.tsx'), 'utf8')
     const strip = readFileSync(resolve(__dirname, '../place/WeeklyStrip.tsx'), 'utf8')
     const front = readFileSync(resolve(__dirname, '../../pages/town/TownFrontPage.tsx'), 'utf8')
-    expect(layout).toContain('<WeeklyStrip place={place}>')
+    expect(layout).toMatch(/<WeeklyStrip\s+place=\{place\}/)
     expect(strip).toContain('data-testid="town-masthead-follow"')
     expect(strip).toContain('FOLLOW_UPDATES_LABEL')
     expect(strip).toContain('GET_WEEKLY_HASH')
