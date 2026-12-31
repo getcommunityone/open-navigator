@@ -45,4 +45,4 @@ def test_jev_reel_minute_cutoff_stays_disabled_until_blind_check_and_requires_mi
     clip = TOPIC_CLIP.read_text(encoding="utf-8")
     assert "var('reel_minute_jev_cutoff', 1.01)" in macros
     assert "stg_jev__reel_minute" in clip
-    assert "m.minute_text is not null" in clip
+    assert "said.minute_text is not null" in clip
