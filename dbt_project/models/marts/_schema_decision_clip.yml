@@ -28,6 +28,9 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "clip_start_seconds between window_start_seconds and window_end_seconds"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "discussion_end_seconds is null or discussion_end_seconds between clip_end_seconds and window_end_seconds"
     columns:
       - name: event_decision_id
         description: "Primary key. The decision (event_decision.event_decision_id)."
@@ -95,6 +98,9 @@ models:
         data_type: numeric(12, 3)
         constraints: [{type: not_null}]
         data_tests: [not_null]
+      - name: discussion_end_seconds
+        description: "How far the page may play on past clip_end_seconds: window_end_seconds, cut at the first held-out moment and at the recording's next clip, never before clip_end_seconds. Null where the window is over two hours (#5949)."
+        data_type: numeric(12, 3)
       - name: headline
         description: "The decision's headline, as event_decision serves it."
         data_type: text
@@ -197,7 +203,8 @@ unit_tests:
       Only clean moments of public meetings become clips: school names, types and recordings, youth words (in the
       clip's own decision or another at the same moment), short windows and non-YouTube ids are held out, and so are
       starts after the last caption, or 12 hours into a recording with none (#5591); a repeat keeps the lowest id;
-      playback stops after 60 seconds; a meeting's clips are numbered without gaps.
+      playback stops after 60 seconds; a meeting's clips are numbered without gaps; the discussion plays on to its end, but not
+      into a held-out moment or the next clip, and not when the window is over two hours (#5949).
     model: decision_clip
     given:
       - input: ref('stg_decision_media_anchor')
@@ -226,6 +233,13 @@ unit_tests:
           - {analysis_id: 13, decision_id: 'past_12_hours', window_start_seconds: 43201, window_end_seconds: 43300}
           - {analysis_id: 13, decision_id: 'at_12_hours', window_start_seconds: 43200, window_end_seconds: 43300}
           - {analysis_id: 13, decision_id: 'before_it', window_start_seconds: 10, window_end_seconds: 40}
+          - {analysis_id: 14, decision_id: 'to_its_end', window_start_seconds: 0, window_end_seconds: 400}
+          - {analysis_id: 14, decision_id: 'to_next_clip', window_start_seconds: 500, window_end_seconds: 900}
+          - {analysis_id: 14, decision_id: 'to_held_moment', window_start_seconds: 800, window_end_seconds: 1400}
+          - {analysis_id: 14, decision_id: 'held_inside', window_start_seconds: 1000, window_end_seconds: 1100}
+          - {analysis_id: 14, decision_id: 'held_under_way', window_start_seconds: 1500, window_end_seconds: 1700}
+          - {analysis_id: 14, decision_id: 'stops_at_a_minute', window_start_seconds: 1520, window_end_seconds: 1900}
+          - {analysis_id: 14, decision_id: 'misread', window_start_seconds: 2000, window_end_seconds: 9201}
       - input: ref('event_decision')
         rows:
           - {event_decision_id: 'keep1', analysis_id: 1, decision_id: 'keep1', headline: 'Repave Main Street', outcome: 'Approved'}
@@ -252,6 +266,13 @@ unit_tests:
           - {event_decision_id: 'past_12_hours', analysis_id: 13, decision_id: 'past_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'at_12_hours', analysis_id: 13, decision_id: 'at_12_hours', headline: 'Repave Main Street', outcome: 'Approved'}
           - {event_decision_id: 'before_it', analysis_id: 13, decision_id: 'before_it', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'to_its_end', analysis_id: 14, decision_id: 'to_its_end', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'to_next_clip', analysis_id: 14, decision_id: 'to_next_clip', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'to_held_moment', analysis_id: 14, decision_id: 'to_held_moment', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'held_inside', analysis_id: 14, decision_id: 'held_inside', headline: 'Recognizes a student', outcome: 'Approved'}
+          - {event_decision_id: 'held_under_way', analysis_id: 14, decision_id: 'held_under_way', headline: 'Honors Boy Scouts', outcome: 'Approved'}
+          - {event_decision_id: 'stops_at_a_minute', analysis_id: 14, decision_id: 'stops_at_a_minute', headline: 'Repave Main Street', outcome: 'Approved'}
+          - {event_decision_id: 'misread', analysis_id: 14, decision_id: 'misread', headline: 'Repave Main Street', outcome: 'Approved'}
       - input: ref('event_meeting')
         rows:
           - {event_meeting_id: 1, video_id: 'video000001', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
@@ -267,6 +288,7 @@ unit_tests:
           - {event_meeting_id: 11, video_id: 'not-yout', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 12, video_id: 'video000012', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
           - {event_meeting_id: 13, video_id: 'video000013', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
+          - {event_meeting_id: 14, video_id: 'video000014', jurisdiction_name: 'Springfield', jurisdiction_type: 'city', body_name: 'City Council', meeting_date: '2026-10-01', state_code: 'AL', state: 'Alabama'}
       - input: ref('event_meeting_jurisdiction')
         rows:
           - {event_meeting_id: 5, jurisdiction_id: 'district'}
@@ -293,8 +315,13 @@ unit_tests:
           - {video_id: 'video000012', last_caption_seconds: 600}
     expect:
       rows:
-        - {event_decision_id: 'keep1', clip_start_seconds: 0, clip_end_seconds: 60, meeting_clip_number: 1}
-        - {event_decision_id: 'keep2', clip_start_seconds: 800, clip_end_seconds: 830, meeting_clip_number: 2}
-        - {event_decision_id: 'at_last_caption', clip_start_seconds: 600, clip_end_seconds: 660, meeting_clip_number: 1}
-        - {event_decision_id: 'before_it', clip_start_seconds: 10, clip_end_seconds: 40, meeting_clip_number: 1}
-        - {event_decision_id: 'at_12_hours', clip_start_seconds: 43200, clip_end_seconds: 43260, meeting_clip_number: 2}
+        - {event_decision_id: 'keep1', clip_start_seconds: 0, clip_end_seconds: 60, discussion_end_seconds: 100, meeting_clip_number: 1}
+        - {event_decision_id: 'keep2', clip_start_seconds: 800, clip_end_seconds: 830, discussion_end_seconds: 830, meeting_clip_number: 2}
+        - {event_decision_id: 'at_last_caption', clip_start_seconds: 600, clip_end_seconds: 660, discussion_end_seconds: 700, meeting_clip_number: 1}
+        - {event_decision_id: 'before_it', clip_start_seconds: 10, clip_end_seconds: 40, discussion_end_seconds: 40, meeting_clip_number: 1}
+        - {event_decision_id: 'at_12_hours', clip_start_seconds: 43200, clip_end_seconds: 43260, discussion_end_seconds: 43300, meeting_clip_number: 2}
+        - {event_decision_id: 'to_its_end', clip_start_seconds: 0, clip_end_seconds: 60, discussion_end_seconds: 400, meeting_clip_number: 1}
+        - {event_decision_id: 'to_next_clip', clip_start_seconds: 500, clip_end_seconds: 560, discussion_end_seconds: 800, meeting_clip_number: 2}
+        - {event_decision_id: 'to_held_moment', clip_start_seconds: 800, clip_end_seconds: 860, discussion_end_seconds: 1000, meeting_clip_number: 3}
+        - {event_decision_id: 'stops_at_a_minute', clip_start_seconds: 1520, clip_end_seconds: 1580, discussion_end_seconds: 1580, meeting_clip_number: 4}
+        - {event_decision_id: 'misread', clip_start_seconds: 2000, clip_end_seconds: 2060, discussion_end_seconds: null, meeting_clip_number: 5}

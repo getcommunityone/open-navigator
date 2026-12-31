@@ -68,9 +68,18 @@ _DEFAULT_UNITS: tuple[str, ...] = (
     "topic-nightly.service",
     "news-nightly.service",
     "archive-meetings-nightly.service",
+    "platform-nightly.service",
 )
 #: The local news job runs once a night (#5673): with no good run for this long, a night was missed or failed.
 NEWS_OVERDUE_HOURS = 26
+PLATFORMS_OVERDUE_HOURS = 26
+#: The meeting platforms as a reader knows them (#5725).
+_PLATFORM_NAMES: dict[str, str] = {
+    "boardbook": "BoardBook", "civicclerk": "CivicClerk", "civicplus_agenda_center": "CivicPlus", "civicweb": "CivicWeb",
+    "eboard": "eBoard", "escribe": "eScribe", "granicus": "Granicus", "iqm2": "IQM2", "legistar": "Legistar",
+    "municode_meetings": "Municode Meetings", "powerdms": "PowerDMS", "primegov": "PrimeGov", "swagit": "Swagit",
+    "vimeo": "Vimeo",
+}
 _FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _FONT_REGULAR_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -373,6 +382,62 @@ def _news_line(cache_root: Path, now: datetime, *, active_units: set[str] | None
     return " ".join(parts)
 
 
+def _platform_runs(cache_root: Path) -> list[dict]:
+    return _read_recent_jsonl(cache_root / "platform_nightly" / "runs.jsonl", since=datetime.min.replace(tzinfo=UTC))
+
+
+def platforms_overdue(cache_root: Path, now: datetime) -> bool:
+    """True when the meeting sites job has run, but not well in the last ``PLATFORMS_OVERDUE_HOURS`` (#5725).
+
+    False before its first run line: a job that isn't installed yet is not a missed night.
+    """
+    rows = _platform_runs(cache_root)
+    if not rows:
+        return False
+    good = [r for r in rows if r.get("status") == "ok"]
+    age = _age_hours(good[-1].get("finished_at"), now) if good else None
+    return age is None or age > PLATFORMS_OVERDUE_HOURS
+
+
+def _platform_names(keys: list[str]) -> str:
+    return ", ".join(_PLATFORM_NAMES.get(k, k) for k in keys)
+
+
+def _platform_line(cache_root: Path, now: datetime, *, active_units: set[str] | None = None) -> str:
+    """When the meeting sites were last read and what came in (#5725)."""
+    rows = _platform_runs(cache_root)
+    running = bool(active_units and "platform-nightly.service" in active_units)
+    if not rows:
+        return "Meeting sites: running now." if running else "Meeting sites: no run recorded yet."
+    last = rows[-1]
+    status = str(last.get("status") or "unknown")
+    how = f" and {status} at the {last.get('failed_step')} step" if status != "ok" else ""
+    if last.get("portals_read") is None:
+        what = "no count of what was read"
+    else:
+        what = (
+            f"read {last['portals_read']:,} sites: {last.get('agenda_links_new') or 0:,} new agendas, "
+            f"{last.get('minutes_links_new') or 0:,} new minutes, {last.get('meetings_new') or 0:,} new meetings"
+        )
+    parts = [f"Meeting sites: last ran {_fmt_age(last.get('finished_at'), now)}{how}, {what}."]
+    if last.get("files_read") is not None:
+        parts.append(f"Read {last['files_read']:,} agenda and minutes files.")
+    if last.get("portals_refused"):
+        n = last["portals_refused"]
+        parts.append(f"{n:,} site{'s' if n != 1 else ''} refused us.")
+    if last.get("platforms_stopped"):
+        parts.append(f"Stopped asking for the night: {_platform_names(last['platforms_stopped'])}.")
+    if last.get("platforms_waiting"):
+        parts.append(f"Not asked, refused us lately: {_platform_names(last['platforms_waiting'])}.")
+    if last.get("portals_left"):
+        parts.append(f"{last['portals_left']:,} sites are still due.")
+    if running:
+        parts.append("Running now.")
+    if platforms_overdue(cache_root, now):
+        parts.append(f"No good run in over {PLATFORMS_OVERDUE_HOURS} hours.")
+    return " ".join(parts)
+
+
 def _jobs_line(cache_root: Path) -> str:
     state = job_watch.load_state(cache_root / "job_watch" / "state.json")
     stalled = [job_watch.job_name(j.log) for j in state.jobs.values() if j.stalled]
@@ -572,6 +637,7 @@ def build_message(
     city_line = _city_batch_line(cache_root, since)
     topic_line = _topic_nightly_line(cache_root, since, active_units=active_units)
     news_line = _news_line(cache_root, now, active_units=active_units)
+    platform_line = _platform_line(cache_root, now, active_units=active_units)
     jobs_line = _jobs_line(cache_root)
     pipeline_line = _pipeline_line(pipeline, now=now, active_units=active_units)
 
@@ -598,11 +664,15 @@ def build_message(
         detail_parts.append(meaning)
         meaning = f"Local news: no good run in over {NEWS_OVERDUE_HOURS} hours."
         need = "ask Claude why, and to fix it"
+    elif platforms_overdue(cache_root, now):
+        detail_parts.append(meaning)
+        meaning = f"Meeting sites: no good run in over {PLATFORMS_OVERDUE_HOURS} hours."
+        need = "ask Claude why, and to fix it"
     if pipeline_line:
         detail_parts.append(pipeline_line)
     if batch_rows or not pipeline_line:
         detail_parts.append(city_line)
-    detail_parts.extend([topic_line, news_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
+    detail_parts.extend([topic_line, news_line, platform_line, jobs_line, f"Sent at {ntfy.central_time(now)}."])
     return ntfy.plain_body(meaning, detail=" ".join(detail_parts), need=need)
 
 
@@ -676,8 +746,14 @@ def main(argv: list[str] | None = None) -> int:
     attach = screenshot if ntfy.ntfy_token(os.environ) else None
     try:
         low = too_low(pipeline)
-        if (low or news_overdue(args.root, now)) and urgent_is_due(args.root, now):
-            title = "Pipeline: too little done" if low else "Local news: a night was missed"
+        news_missed = news_overdue(args.root, now)
+        if (low or news_missed or platforms_overdue(args.root, now)) and urgent_is_due(args.root, now):
+            if low:
+                title = "Pipeline: too little done"
+            elif news_missed:
+                title = "Local news: a night was missed"
+            else:
+                title = "Meeting sites: a night was missed"
             sent = ntfy.needs_you(title, message, screenshot=attach, env=os.environ)
             if sent:
                 note_urgent_sent(args.root, now)

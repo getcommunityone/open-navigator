@@ -109,6 +109,7 @@ def test_lists_meetings_with_the_id_the_calendar_route_takes(get) -> None:
         "upcoming_meeting_id": "a" * 32, "date": "2031-04-01", "time": "6:00 PM", "body_name": "City Council",
         "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/cal",
         "agenda_url": None, "tentative": False, "canceled": False,
+        "agenda_items": [], "last_meeting_date": None, "last_meeting_items": [],
     }  # fmt: skip
     assert second["time"] is None and second["body_name"] is None
     assert second["agenda_url"] == "https://example.gov/agenda.pdf"

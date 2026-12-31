@@ -82,6 +82,14 @@ Jev is a screen, not a finding. It is still used for:
 
   If they fail, they go the same way.
 
+- **Reels 2-to-4-mention topic minutes (`llm.typesafe.screen_reel_minutes`, [#5743](https://github.com/getcommunityone/open-navigator/issues/5743)):**
+  asks one neutral yes/no question (`about_topic`) on minutes whose topic phrases appear 2 to 4 times (below the
+  deterministic 5-mention / 4-in-3-phrases bar). Never asks who spoke or which side the public took, and never overrides
+  any safety, privacy, school, youth, or meeting-kind rule in `int_reel_topic_clip`. Defaults to off
+  (`reel_minute_jev_cutoff = 1.01`) until a blind check on at least 200 minutes confirms >= 90% precision from both
+  independent judges; once checked, record the result, cutoff, and before/after clip counts here and in
+  [Reels](reels-design.md).
+
 ## How a Jev job gets trusted
 
 Before any map, filter, count or share is built on a Jev reading:

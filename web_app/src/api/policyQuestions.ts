@@ -256,3 +256,140 @@ export async function fetchQuestionMeetings(
   const res = await api.get(`/policy-question/${id}/meetings?${q.toString()}`)
   return res.data
 }
+
+// ---------------------------------------------------------------------------
+// Leader frame analysis & cross-jurisdiction similar arguments (#5938)
+// ---------------------------------------------------------------------------
+
+export interface FrameBreakdown {
+  frame_id: string
+  frame_label: string
+  everyday_frame: string
+  pro_arguments: number
+  con_arguments: number
+  pro_members: number
+  con_members: number
+  places_count: number
+}
+
+export interface QuestionFrameProfile {
+  question_id: string
+  canonical_text: string | null
+  total_arguments: number
+  total_places: number
+  neutral_note: string
+  frames: FrameBreakdown[]
+}
+
+export interface ArgumentLeader {
+  person_id: string | null
+  name: string | null
+  role: string
+  heard: boolean
+  jurisdiction_name: string | null
+  state_code: string | null
+  source_id: string
+  headline: string | null
+  outcome_family: string | null
+  occurred_at: string | null
+  verbatim_excerpt: string | null
+}
+
+export interface SimilarArgument {
+  question_id: string
+  question_text: string | null
+  argument_id: string
+  stance: string | null
+  label: string | null
+  frame_id: string | null
+  frame_label: string | null
+  everyday_frame: string | null
+  member_count: number
+}
+
+export interface ArgumentLeaders {
+  argument_id: string
+  question_id: string
+  stance: string | null
+  label: string | null
+  summary: string | null
+  frame_id: string | null
+  frame_label: string | null
+  everyday_frame: string | null
+  neutral_note: string
+  leaders: ArgumentLeader[]
+  similar_arguments: SimilarArgument[]
+}
+
+export interface LeaderFrameCount {
+  frame_id: string
+  frame_label: string
+  everyday_frame: string
+  pro_count: number
+  con_count: number
+}
+
+export interface LeaderArgument {
+  question_id: string
+  question_text: string | null
+  argument_id: string
+  stance: string | null
+  label: string | null
+  frame_id: string | null
+  frame_label: string | null
+  everyday_frame: string | null
+  verbatim_excerpt: string | null
+  occurred_at: string | null
+  outcome_family: string | null
+  headline: string | null
+}
+
+export interface SimilarLeader {
+  person_id: string | null
+  name: string
+  role: string
+  jurisdiction_name: string | null
+  state_code: string | null
+  question_id: string
+  argument_id: string
+  argument_label: string | null
+  stance: string | null
+  everyday_frame: string | null
+  verbatim_excerpt: string | null
+}
+
+export interface LeaderFrameProfile {
+  person_id: string
+  name: string
+  title: string | null
+  jurisdiction: string | null
+  state_code: string | null
+  neutral_note: string
+  frame_totals: LeaderFrameCount[]
+  arguments: LeaderArgument[]
+  similar_leaders: SimilarLeader[]
+}
+
+export async function fetchQuestionFrameProfile(questionId: string): Promise<QuestionFrameProfile> {
+  const res = await api.get<QuestionFrameProfile>(
+    `/policy-question/${encodeURIComponent(questionId)}/frame-profile`,
+  )
+  return res.data
+}
+
+export async function fetchArgumentLeaders(
+  questionId: string,
+  argumentId: string,
+): Promise<ArgumentLeaders> {
+  const res = await api.get<ArgumentLeaders>(
+    `/policy-question/${encodeURIComponent(questionId)}/arguments/${encodeURIComponent(argumentId)}/leaders`,
+  )
+  return res.data
+}
+
+export async function fetchLeaderFrameProfile(personId: string): Promise<LeaderFrameProfile> {
+  const res = await api.get<LeaderFrameProfile>(
+    `/policy-question/leaders/${encodeURIComponent(personId)}/frame-profile`,
+  )
+  return res.data
+}

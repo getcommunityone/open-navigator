@@ -30,12 +30,21 @@ Open Publica MP4 recordings on archive.org.
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
-- **Said five times or more, or four times in at least three different phrases.** The first mention is usually the agenda being
+- **Said five times or more, or four times in at least three different phrases (or Jev-screened, #5743).** The first mention is usually the agenda being
   read out: two blind judges found 59 of 120 clips that started there to be about their topic. So a clip is the busiest
   minute. With 4 or more mentions, whatever the phrases, the stricter judge found 103 of 120 about their topic (85.8%), under
   our mark of 9 in 10 from both judges. The misses were mostly one phrase said four times: a name ("solid waste coalition"), or
   a list being read. With the rule as it is now, checked on 30 December 2026 on 160 clips from meetings nobody had looked at,
-  one judge found 158 about their topic (98.8%) and the stricter one 154 (96.2%).
+  one judge found 158 about their topic (98.8%) and the stricter one 154 (96.2%). For minutes with 2 to 4 mentions below that
+  bar, `python -m llm.typesafe.screen_reel_minutes` ([#5743](https://github.com/getcommunityone/open-navigator/issues/5743))
+  screens candidates into `bronze.bronze_reel_minute_jev` (`stg_jev__reel_minute`); `reel_minute_jev_cutoff` stays off
+  (`1.01`) until a blind 200-minute check confirms >= 90% precision from both judges. Jev never overrides any safety rule.
+  - The words of a minute (`minute_text`) are now kept from 2 mentions, not 4. Rows made before that, with 2 or 3 mentions, have
+    none, and a minute with no words can't be a clip. So before a cutoff can add a clip said 2 or 3 times, run
+    `int_topic_busiest_minute` with `--vars '{backfill_screen_minute_text: true}'`, and repeat until it adds no rows. It reads
+    up to 3,000 recordings a run, and 59,503 recordings needed it on 2026-12-31: about 20 runs.
+  - What a clip may never show is never sent to Jev: school recordings, student events, home addresses and the rest of the
+    rules below. The paid run needs the owner's yes. `--dry-run` is free and sends nothing.
 - **Held-back topics:** Parks funding, Animal shelters, Gas stations, Swimming pools, Entertainment, Viral, and Children, youth and
   childcare. Their phrases often mean something else, or the topic is about minors. The list is `reel_held_topic_ids` in
   `dbt_project/macros/reel_topic_rules.sql`.
@@ -64,13 +73,17 @@ Open Publica MP4 recordings on archive.org.
 | dbt mart | `decision_clip` | One row per decision with a playable window. Primary key `event_decision_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
 | dbt model | `int_topic_busiest_minute` | One row per recording and topic: the minute the topic is said most, and how often. Reads new recordings only |
+| dbt model | `stg_jev__reel_minute` | Jev's `about_topic_p` probability on 2-to-4-mention topic minutes (`bronze.bronze_reel_minute_jev`, #5743) |
 | dbt model | `int_reel_topic_clip` | The topic minutes that passed every rule, and the clip each topic goes on |
 | dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
-the record gives no count). The page plays from `clip_start_seconds` to `clip_end_seconds`. `meeting_clip_number` counts a
+the record gives no count). A clip's own minute runs from `clip_start_seconds` to `clip_end_seconds`.
+`discussion_end_seconds` is how far the page may play on, to hear the discussion out (owner, 31 December 2026, #5949): the end
+of the recorded window, but never into a moment held out because it may show a young person, and never past the recording's next
+clip. It is empty for a window over two hours, which is a misread, and for topic clips. `meeting_clip_number` counts a
 meeting's clips in order, so the feed can show one clip from each meeting before a second from any.
 
 The decision clips are rebuilt by hand, in this order: `int_recording_last_caption`, `decision_clip`, `decision_clip_topic`. Until
@@ -90,7 +103,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same

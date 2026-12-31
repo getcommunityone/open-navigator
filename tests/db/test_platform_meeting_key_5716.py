@@ -18,7 +18,7 @@ from api.content_safety import safe_sql
 DBT = Path(__file__).resolve().parents[2] / "dbt_project"
 PLATFORM = "civicplus_agenda_center"
 MACROS = ("meeting_title_terms", "platform_meeting_body_key", "platform_meeting_file_key", "canceled_meeting_title_regex",
-          "upcoming_meeting_body_key")
+          "upcoming_meeting_body_key", "upcoming_meeting_plain_board")
 
 TABLES = """
     CREATE TEMP TABLE tmp_jurisdictions (

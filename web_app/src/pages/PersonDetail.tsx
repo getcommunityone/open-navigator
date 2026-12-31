@@ -18,6 +18,7 @@ import {
 } from '@heroicons/react/24/outline'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import NeutralLineNote from '../components/NeutralLineNote'
+import LeaderFrameProfileSection from '../components/frames/LeaderFrameProfileSection'
 
 interface PersonOrganization {
   title: string | null
@@ -350,6 +351,9 @@ export default function PersonDetail() {
             </div>
           </div>
         )}
+
+        {/* Aggregate Boydstun frame profile & similar cross-jurisdiction officials (#5938). */}
+        {id && isOfficialId(id) && <LeaderFrameProfileSection personId={id} />}
 
         {/* "Is this you?" — officials can claim their profile (#1062). */}
         {id && isOfficialId(id) && <ClaimProfile personId={id} />}

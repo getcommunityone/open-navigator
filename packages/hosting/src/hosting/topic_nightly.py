@@ -84,6 +84,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "decision_clip",
     "decision_clip_topic",
     "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first
+    "stg_jev__reel_minute",  # a view int_reel_topic_clip reads (#5743): without it here the clips would stop
     "int_reel_topic_clip",
     "reel",
     "reel_topic",
@@ -212,11 +213,19 @@ def _run_guarded(
     ]
     env = dict(os.environ)
     env.setdefault("DBT_PROFILES_DIR", str(cwd))
+    return run_stoppable(cmd, cwd=cwd, env=env)
+
+
+def run_stoppable(cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str], timeout: float | None = None) -> int:
+    """Run a child and return its exit code; a stop asks it to end (SIGINT) before it is killed.
+
+    So does ``timeout`` (seconds), which then raises ``subprocess.TimeoutExpired``.
+    """
     logger.info("{}", " ".join(cmd))
-    proc = subprocess.Popen(cmd, cwd=str(cwd), env=env)
+    proc = subprocess.Popen(list(cmd), cwd=str(cwd), env=dict(env))
     try:
-        return proc.wait()
-    except Stopped:
+        return proc.wait(timeout=timeout)
+    except (Stopped, subprocess.TimeoutExpired):
         # dbt cancels its own queries on SIGINT; a plain kill would leave them running with their locks.
         proc.send_signal(signal.SIGINT)
         try:

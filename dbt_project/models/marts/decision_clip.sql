@@ -25,6 +25,9 @@
     clip_start_seconds is where the page starts playing. It is the window's start in every row today: moving a start to
     the caption that names the item was read against 30 clips and was right in 20, short of the 27 asked for (#5591).
     clip_end_seconds is where the page stops playing: the window's end, at most 60 seconds after clip_start_seconds.
+    discussion_end_seconds is how far the page may play on past clip_end_seconds, to hear the discussion out (#5949): the
+    window's end, but never into a held-out moment, and never past the start of the recording's next clip. It is never
+    before clip_end_seconds, and null where the window is over two hours, which is a misread and not a discussion.
     meeting_clip_number numbers a meeting's clips in playing order, so a feed ordered by it first shows one clip
     from each meeting.
 
@@ -103,7 +106,7 @@ held_meeting as (
 ),
 
 held_moment as (
-    select m.video_id::text as video_id, a.window_start_seconds
+    select m.video_id::text as video_id, a.window_start_seconds, a.window_end_seconds
     from {{ ref('stg_decision_media_anchor') }} as a
     inner join {{ ref('event_decision') }} as d
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
@@ -132,6 +135,14 @@ moment as (
     select distinct on (video_id, window_start_seconds) *
     from allowed
     order by video_id, window_start_seconds, event_decision_id
+),
+
+timed as (
+    select
+        *,
+        least(window_end_seconds, clip_start_seconds + 60)               as clip_end_seconds,
+        lead(clip_start_seconds) over (partition by video_id order by window_start_seconds) as next_clip_start_seconds
+    from moment
 )
 
 select
@@ -142,7 +153,20 @@ select
     window_start_seconds,
     window_end_seconds,
     clip_start_seconds::numeric(12, 3)                                   as clip_start_seconds,
-    least(window_end_seconds, clip_start_seconds + 60)::numeric(12, 3)   as clip_end_seconds,
+    clip_end_seconds::numeric(12, 3)                                     as clip_end_seconds,
+    case when window_end_seconds - clip_start_seconds <= 7200 then greatest(
+        clip_end_seconds,
+        least(
+            window_end_seconds,
+            next_clip_start_seconds,
+            -- The first held-out moment not over when the clip's own minute is. One already under way stops the clip there.
+            (
+                select min(y.window_start_seconds) from held_moment as y
+                where y.video_id = t.video_id and y.window_start_seconds < t.window_end_seconds
+                  and greatest(y.window_end_seconds, y.window_start_seconds + 60) > t.clip_end_seconds
+            )
+        )
+    ) end::numeric(12, 3)                                                as discussion_end_seconds,
     headline,
     outcome,
     vote_yes,
@@ -155,4 +179,4 @@ select
     row_number() over (
         partition by event_meeting_id order by window_start_seconds, event_decision_id
     )::integer                                                          as meeting_clip_number
-from moment
+from timed as t

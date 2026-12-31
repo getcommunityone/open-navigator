@@ -59,7 +59,7 @@ describe('upcoming words (#1302)', () => {
     expect(upcomingKindLabel(item())).toBe('Scheduled meeting')
     expect(upcomingKindLabel(item({ kind: 'hearing', match_basis: 'official_notice' }))).toBe('Public hearing')
     expect(upcomingKindLabel(item({ match_basis: 'agenda_text' }))).toBe('On the agenda')
-    expect(upcomingBasisNote(item(), 'data centers')).toBe('Agenda not posted yet. Henry County discussed data centers on Feb 10, 2026:')
+    expect(upcomingBasisNote(item(), 'data centers')).toBe('No agenda on file yet. Henry County discussed data centers on Feb 10, 2026:')
     expect(upcomingBasisNote(item({ match_basis: 'official_notice', tentative: true }), 'data centers')).toBe(
       'The official notice lists it (the date is tentative).',
     )
