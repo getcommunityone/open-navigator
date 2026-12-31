@@ -77,6 +77,7 @@ import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
+import PlatformMeeting from './pages/PlatformMeeting'
 import TopicLinkRedirect from './pages/TopicLinkRedirect'
 import BodyDetail from './pages/BodyDetail'
 import CommunitySite from './pages/CommunitySite'
@@ -421,6 +422,8 @@ function App() {
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
+        {/* A meeting read from a meeting platform, with its Vimeo recording (#5915). */}
+        <Route path="meetings/platform/:platformMeetingId" element={<PlatformMeeting />} />
         <Route path="news/:newsStoryId" element={<NewsDetail />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />

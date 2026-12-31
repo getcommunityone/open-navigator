@@ -5040,6 +5040,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meetings/platform/{platform_meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Platform Meeting
+         * @description One meeting read from a meeting platform (#5915), as its card in ``GET /api/meetings`` has it.
+         *
+         *     Its own page plays a Vimeo recording. Nothing here is transcribed or analyzed. 404 when we hold no such meeting.
+         */
+        get: operations["get_platform_meeting_api_meetings_platform__platform_meeting_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meetings/topics": {
         parameters: {
             query?: never;
@@ -36191,6 +36213,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextMeetings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_meeting_api_meetings_platform__platform_meeting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description platform_meeting_id of a card. */
+                platform_meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCard"];
                 };
             };
             /** @description Validation Error */

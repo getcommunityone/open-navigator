@@ -46,6 +46,9 @@ describe('platform meeting cards (#4605)', () => {
     expect(meetingHref(platform)).toBe('https://example.legistar.com/MeetingDetail.aspx?ID=1')
     expect(meetingToCard(platform).url).toBe('https://example.legistar.com/MeetingDetail.aspx?ID=1')
   })
+  it('opens our own page when the recording is on Vimeo (#5915)', () => {
+    expect(meetingHref({ ...platform, platform: 'vimeo', video_url: 'https://vimeo.com/123' } as unknown as MeetingCard)).toBe('/meetings/platform/p1')
+  })
   it("names the government's own website plainly", () => {
     const c = meetingToCard({ ...platform, platform: 'own_website', platform_label: 'own website' } as unknown as MeetingCard)
     expect(c.description).toBe("Posted on the government's own website")
