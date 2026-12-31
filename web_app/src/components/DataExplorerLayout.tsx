@@ -26,9 +26,9 @@ export default function DataExplorerLayout() {
       <div className="flex w-full min-h-0 flex-1 flex-col pb-6 pt-2 sm:pt-3">
         {/* One row (owner, 2026-12-04): the title and the tabs side by side, the description for screen readers only, so the
             header does not take the top of the screen and push the map down. As wide as the site's header, with no box round
-            it (#5538). */}
+            it (#5538). On a phone the menu under the page already says Maps, so the title gives its row to the map (#5774). */}
         <header className="mx-auto flex w-full max-w-[1280px] shrink-0 flex-wrap items-center gap-x-6 px-3 sm:px-5">
-          <h1 className="shrink-0 font-display text-[26px] font-bold leading-tight text-slate-900 sm:text-[32px]">{PLAIN_NAMES.explore}</h1>
+          <h1 className="shrink-0 font-display max-sm:sr-only text-[26px] font-bold leading-tight text-slate-900 sm:text-[32px]">{PLAIN_NAMES.explore}</h1>
           <p className="sr-only">
             American Community Survey (ACS) 5-year estimates: a map, a comparison of states and a scorecard.
           </p>

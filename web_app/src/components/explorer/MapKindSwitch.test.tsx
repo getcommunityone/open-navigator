@@ -118,7 +118,7 @@ describe('the map page draws the switch for both kinds of map (#5508)', () => {
   })
 
   it('keeps the topics list in the meeting view, above its map, and out of the Census view', () => {
-    const list = meetingView.indexOf('<SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>')
+    const list = meetingView.indexOf('{meetingGroup()}</SmallScreenTopics>')
     expect(list).toBeGreaterThan(meetingView.indexOf('{kindSwitch}'))
     expect(list).toBeLessThan(meetingView.indexOf('<MeetingTopicView'))
     expect(censusView).not.toContain('<SmallScreenTopics')

@@ -393,10 +393,11 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
 - On a computer, the list beside the map holds what the chosen kind can show: each topic's places and questions
   under **Local issues**, the Census measures under **Community data**. **Hide** puts the list away. On a phone or
-  tablet, the topics open from "Choose a topic", and the measures from the **Metric** picker.
+  tablet, the topics open from the box that names the topic on the map (**Change**), and the measures from the **Metric** picker.
 - **Search an address, city, county or ZIP** on either kind. A town or an address drops a pin and opens its streets, with
   the topic's places around it ([#5639](https://github.com/getcommunityone/open-navigator/issues/5639)). We don't keep the
   address: [Search for an address or a town](./data-explorer-matrix-map.md#search-for-an-address-or-a-town).
+  On a phone the search opens from the magnifying glass ([#5774](https://github.com/getcommunityone/open-navigator/issues/5774)).
 - **State**, **County** and **Year** are pickers in plain sight, on a phone too
   ([#5538](https://github.com/getcommunityone/open-navigator/issues/5538)). **More map options** has the rest: the
   figure, its change from last year or how it compares with the U.S.; a filled map or bubbles; and how the colors are
