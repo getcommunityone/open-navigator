@@ -5,7 +5,7 @@ title: "feat(llm): name the voices in platform transcripts, officials in full an
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 56125011289c762798558212c9ab841e4cbf503c
+head_sha: 584d99fbff1bc335c91541fd1ca49d6af82af58c
 verdict: approve
 ---
 
@@ -30,11 +30,12 @@ Automated review (#648) for PR #5908 on `feat/5903-platform-speaker-names`. Heur
 - `packages/llm/src/llm/platform_speakers/naming.py`
 - `packages/llm/src/llm/platform_speakers/run.py`
 - `packages/llm/tests/test_platform_speakers_5903.py`
+- `pull_requests/pr-5908-review.md`
 - `web_docs/docs/development/meeting-platform-readers.md`
 
 ## CI Status
 
-See the PR checks on `56125011289c`.
+See the PR checks on `584d99fbff1b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
