@@ -23,6 +23,7 @@ def con():
             pytest.skip(
                 "DuckDB's spatial extension isn't on this machine and can't be fetched"
             )
+    c.execute(o.AXES_SQL)
     return c
 
 
