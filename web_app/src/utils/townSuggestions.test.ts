@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const get = vi.fn()
 vi.mock('../lib/api', () => ({ default: { get: (...a: unknown[]) => get(...a) } }))
 
-import { fetchTowns, mayNameTown, placeLine, townsFromZip, TOWNS_OFFERED } from './townSuggestions'
+import { fetchTowns, mayNameTown, placeLine, namedTown, townsFromZip, townsNamed, TOWNS_OFFERED, townToOpen, typedTownAndState } from './townSuggestions'
 
 afterEach(() => get.mockReset())
 
@@ -75,5 +75,44 @@ describe('towns by ZIP', () => {
     get.mockResolvedValue({ data: { zip: '00000', available: true, resolved: [], questions: [] } })
     expect(await fetchTowns('00000')).toEqual([])
     expect(get.mock.calls[0][0]).toBe('/lookup/zip/00000')
+  })
+})
+
+describe('words that name a town (#5806)', () => {
+  const town = (label: string) => ({ label, icon: 'town' as const, url: `/jurisdiction/${label}` })
+  const offered = [town('Testville, AL'), town('Testville, GA'), town('Testville Park, GA'), town("O'Test, GA")]
+  const labels = (typed: string) => townsNamed(typed, offered).map((t) => t.label)
+
+  it('reads the state off the end, by code or by name, with or without a comma', () => {
+    for (const typed of ['Testville, GA', 'testville ga', 'Testville, Georgia', ' testville  georgia ']) {
+      expect(typedTownAndState(typed)).toEqual({ name: 'testville', state: 'GA' })
+    }
+    expect(typedTownAndState('testville west virginia')).toEqual({ name: 'testville', state: 'WV' })
+    expect(typedTownAndState('Testville')).toBeNull()
+    expect(typedTownAndState('Georgia')).toBeNull()
+  })
+  it('names a town by its whole name only, and every town when no state is typed', () => {
+    expect(labels('Testville')).toEqual(['Testville, AL', 'Testville, GA'])
+    expect(labels('testville, ga')).toEqual(['Testville, GA'])
+    expect(labels('o’test ga')).toEqual(["O'Test, GA"])
+    expect(labels('test')).toEqual([])
+  })
+  it('opens one town, and only when the state was typed too', () => {
+    expect(namedTown('testville, ga', offered)?.label).toBe('Testville, GA')
+    expect(namedTown('testville', offered)).toBeNull()
+  })
+  it('searches the words when they name no town, and when the lookup fails or is slow', async () => {
+    const look = vi.fn(async () => offered)
+    expect((await townToOpen('Testville, GA', look))?.label).toBe('Testville, GA')
+    expect(await townToOpen('sign in', look)).toBeNull()
+    look.mockClear()
+    expect(await townToOpen('parks', look)).toBeNull()
+    expect(look).not.toHaveBeenCalled() // nothing to wait for
+    expect(await townToOpen('Testville, GA', async () => { throw new Error('down') })).toBeNull()
+    vi.useFakeTimers()
+    const slow = townToOpen('Testville, GA', () => new Promise(() => {}))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await slow).toBeNull()
+    vi.useRealTimers()
   })
 })

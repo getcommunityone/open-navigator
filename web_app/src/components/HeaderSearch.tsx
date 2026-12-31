@@ -1,17 +1,19 @@
 // The header's search box (owner's design, 2026-12-26): a type, the words, and a drop-down of types and suggestions. It
 // searches the reader's place when there is one, and the whole country otherwise. On Home the same box is drawn in the
 // band at the top of the page instead of the header (#5484), so Home has one search box.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import { townsKey, useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
 import { typedZip } from '../utils/findMyTown'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import { optionKey, stepOption, type PanelOption } from '../utils/searchPanel'
 import type { SearchPlace } from '../utils/searchSection'
+import { fetchTowns, townToOpen } from '../utils/townSuggestions'
 import SearchPanel from './search/SearchPanel'
 
 /** What the reader can look for, and the search page's own filter for each. */
@@ -92,6 +94,10 @@ export default function HeaderSearch({
   onEdit?: () => void
 }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  // Which Enter is the latest: a town that comes back after the reader typed on, or left, opens nothing.
+  const latest = useRef(0)
+  useEffect(() => () => void (latest.current += 1), [])
   const box = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -150,6 +156,17 @@ export default function HeaderSearch({
     } else if (option.words) searchFor(option.words)
   }
 
+  /** "stockbridge, ga" is a town, wherever the reader is: its page opens. Any other words are searched for (#5806). */
+  const searchOrOpenTown = async (words: string) => {
+    const mine = (latest.current += 1)
+    const town = kind === 'all' || kind === 'towns'
+      ? await townToOpen(words, (t) => queryClient.fetchQuery({ queryKey: townsKey(t), queryFn: () => fetchTowns(t), staleTime: 5 * 60_000 }))
+      : null
+    if (mine !== latest.current) return
+    if (town) pick(town)
+    else searchFor(words)
+  }
+
   return (
     <form
       role="search"
@@ -164,7 +181,7 @@ export default function HeaderSearch({
         if (action.do === 'focus') return box.current?.focus()
         close()
         if (action.do === 'zip') return onZip?.(action.zip)
-        searchFor(action.words)
+        void searchOrOpenTown(action.words)
       }}
     >
       <select aria-label="Search by type" value={kind} onChange={(e) => setKind(e.target.value as LookingFor)}>
@@ -188,6 +205,7 @@ export default function HeaderSearch({
         placeholder={placeholder}
         value={query}
         onChange={(e) => {
+          latest.current += 1
           setQuery(e.target.value)
           setOpen(true)
           setHighlighted(null)
