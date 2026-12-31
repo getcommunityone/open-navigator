@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
+import time
+from collections import Counter
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -425,6 +429,9 @@ def test_run_counts_a_304_as_unchanged_and_writes_no_text(monkeypatch) -> None:
         def fetchall(self):
             return [row]
 
+        def fetchone(self):
+            return (3,)
+
     class Conn(Cur):
         def cursor(self):
             return Cur()
@@ -448,7 +455,140 @@ def test_run_counts_a_304_as_unchanged_and_writes_no_text(monkeypatch) -> None:
 
     monkeypatch.setattr(doctext.httpx, "Client", Client)
     assert doctext.run(dsn="x", platforms=(), min_interval=0) == (0, 0)
-    writes = [(sql, p) for sql, p in executed if isinstance(p, tuple)]
+    writes = [(sql, p) for sql, p in executed if isinstance(p, tuple) and not sql.startswith("SELECT")]
     assert len(writes) == 1 and writes[0][0] == doctext._TOUCH_UNCHANGED
     assert writes[0][1] == ("j_1", doctext.url_sha256(url))
     assert not any(sql == doctext._UPSERT_WITH_SOURCE for sql, _ in executed)
+
+
+def _file(host: str, n: int, platform: str = "granicus") -> doctext.PortalDoc:
+    url = f"https://{host}/{n}"
+    return doctext.PortalDoc(platform, "j_1", "1", "AL", url, doctext.url_sha256(url), "agenda", date(2026, 12, 20 - n))
+
+
+class _SlowClient:
+    """Answers by host, and records how many requests ran at once, in all and per host."""
+
+    def __init__(self, status: dict[str, int] | None = None) -> None:
+        self.status = status or {}
+        self.lock = threading.Lock()
+        self.now: Counter[str] = Counter()
+        self.most: Counter[str] = Counter()
+        self.calls: list[str] = []
+
+    def get(self, url: str) -> _Resp:
+        host = doctext.host_of(url)
+        with self.lock:
+            self.calls.append(url)
+            for key in ("all", host):
+                self.now[key] += 1
+                self.most[key] = max(self.most[key], self.now[key])
+        time.sleep(0.02)
+        with self.lock:
+            self.now.subtract(("all", host))
+        return _Resp(self.status.get(host, 200), b"<html><body>" + b"word " * 60 + b"</body></html>", "text/html")
+
+
+def _read(docs, client, concurrency):
+    stopped: dict[str, int] = {}
+    got = list(doctext.read_sites(docs, client, concurrency=concurrency, min_interval=0, stopped_hosts=stopped))
+    return got, stopped
+
+
+def test_several_sites_are_read_at_once_and_each_one_file_at_a_time() -> None:
+    docs = [_file(f"s{h}.gov", n) for n in range(4) for h in range(6)]
+    client = _SlowClient()
+    got, stopped = _read(docs, client, 3)
+    assert len(got) == 24 and not stopped
+    assert 1 < client.most["all"] <= 3
+    assert all(client.most[f"s{h}.gov"] == 1 for h in range(6))
+    # a site's files are read in the order given, newest first
+    assert [d.url for d, _ in got if d.url.startswith("https://s0.gov/")] == [f"https://s0.gov/{n}" for n in range(4)]
+
+
+def test_a_site_that_refuses_is_left_alone_and_the_others_go_on() -> None:
+    docs = [_file(h, n) for h in ("no.gov", "yes.gov") for n in range(3)]
+    client = _SlowClient({"no.gov": 403})
+    got, stopped = _read(docs, client, 2)
+    assert stopped == {"no.gov": 403}
+    assert client.calls.count("https://no.gov/0") == 1 and "https://no.gov/1" not in client.calls
+    assert len(got) == 3
+
+
+def test_civicplus_sites_have_their_own_limit_and_refusals_in_a_row_stop_the_rest() -> None:
+    cp = "civicplus_agenda_center"
+    client = _SlowClient()
+    _read([_file(f"c{h}.gov", 0, cp) for h in range(12)], client, 12)
+    assert client.most["all"] <= doctext.SITES_AT_ONCE[cp]
+    refusing = _SlowClient({f"c{h}.gov": 429 for h in range(40)})
+    _read([_file(f"c{h}.gov", 0, cp) for h in range(40)], refusing, 12)
+    assert len(refusing.calls) < doctext.REFUSALS_IN_A_ROW + doctext.SITES_AT_ONCE[cp]
+
+
+def test_a_site_whose_files_keep_failing_is_left_for_the_next_run() -> None:
+    client = _SlowClient({"down.gov": 500})
+    got, stopped = _read([_file("down.gov", n) for n in range(15)], client, 1)
+    assert len(got) == doctext.FAILURES_IN_A_ROW and not stopped
+
+
+def test_stopping_early_stops_the_workers() -> None:
+    client = _SlowClient()
+    results = doctext.read_sites([_file(f"s{h}.gov", n) for h in range(4) for n in range(15)], client,
+                                 concurrency=2, min_interval=0, stopped_hosts={})
+    next(results)
+    results.close()
+    asked = len(client.calls)
+    time.sleep(0.1)
+    assert len(client.calls) == asked < 60
+
+
+def test_days_keeps_recent_meetings_newest_first() -> None:
+    sql = doctext.build_select_sql(recent=True)
+    assert "k.meeting_date BETWEEN current_date - %(days)s AND current_date + %(ahead)s" in sql
+    assert sql.rstrip().endswith("ORDER BY k.meeting_date DESC, k.platform")
+    assert "%(days)s" not in doctext.build_select_sql()
+
+
+class _CutOff:
+    """A site that drops the VPN: every request over it fails, or is refused."""
+
+    def __init__(self, status: int | None = None) -> None:
+        self.status = status
+        self.calls: list[str] = []
+
+    def get(self, url: str) -> _Resp:
+        self.calls.append(url)
+        if self.status:
+            return _Resp(self.status)
+        raise httpx.ConnectError("[SSL: UNEXPECTED_EOF_WHILE_READING]")
+
+
+def _home(monkeypatch, vpn: _CutOff, home_status: int = 200) -> tuple[doctext.PoliteFetcher, list[str], set[str]]:
+    known: set[str] = set()
+    asked: list[str] = []
+    monkeypatch.setattr(doctext, "prefers_direct", lambda url: doctext.host_of(url) in known)
+    monkeypatch.setattr(doctext, "remember_direct_host", lambda url: known.add(doctext.host_of(url)))
+
+    def home(client, url, **kw):
+        asked.append(url)
+        return _Resp(home_status)
+
+    return doctext.PoliteFetcher(vpn, min_interval=0, sleep=lambda s: None, home_line=home), asked, known
+
+
+@pytest.mark.parametrize("vpn_status", [None, 403])
+def test_a_site_that_drops_or_refuses_the_vpn_is_read_from_the_home_line_and_first_from_then_on(monkeypatch, vpn_status) -> None:
+    vpn = _CutOff(vpn_status)
+    f, asked, known = _home(monkeypatch, vpn)
+    assert f.get("https://city.gov/1").status_code == 200
+    assert f.get("https://city.gov/2").status_code == 200
+    assert vpn.calls == ["https://city.gov/1"]  # the second file doesn't wait 12 seconds for the VPN
+    assert asked == ["https://city.gov/1", "https://city.gov/2"] and known == {"city.gov"}
+
+
+def test_a_403_from_the_home_line_too_stops_the_site_and_a_429_is_never_retried(monkeypatch) -> None:
+    f, asked, known = _home(monkeypatch, _CutOff(403), home_status=403)
+    assert f.get("https://city.gov/1") is None
+    assert f.stopped_hosts == {"city.gov": 403} and len(asked) == 1 and not known
+    f, asked, _ = _home(monkeypatch, _CutOff(429))
+    assert f.get("https://city.gov/1") is None and asked == []
