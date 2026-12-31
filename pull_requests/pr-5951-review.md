@@ -5,7 +5,7 @@ title: "fix(officials): past mayors no longer show as current, and mayors with n
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 0bac83dbc29cf311660f425f5bc0238533c6afe3
+head_sha: 8470b9cc7d1ae4c5bf4c62641ed37a0e21890287
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #5951 on `fix/5943-current-mayors`. Heuristic rub
 
 - `api/routes/governing_body.py`
 - `api/routes/official_contacts.py`
+- `dbt_project/contracts/contact_official.odcs.yaml`
 - `dbt_project/macros/city_match_key.sql`
 - `dbt_project/macros/last_name_key.sql`
 - `dbt_project/macros/names_a_person.sql`
@@ -31,13 +32,14 @@ Automated review (#648) for PR #5951 on `fix/5943-current-mayors`. Heuristic rub
 - `dbt_project/tests/assert_city_match_key_names.sql`
 - `dbt_project/tests/assert_one_current_mayor_per_place.sql`
 - `dbt_project/tests/assert_open_states_ended_term_not_current.sql`
+- `pull_requests/pr-5951-review.md`
 - `tests/test_api_governing_body_officials_245.py`
 - `tests/test_api_official_contacts.py`
 - `web_docs/docs/development/official-directory-pages.md`
 
 ## CI Status
 
-See the PR checks on `0bac83dbc29c`.
+See the PR checks on `8470b9cc7d1a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
