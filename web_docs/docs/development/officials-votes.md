@@ -32,8 +32,9 @@ votes. A town whose votes we don't hold has no card.
 |---|---|---|
 | Legistar, a platform many governments publish on | each member's vote on each item | `bronze.bronze_platform_meeting.votes_json` |
 | Tuscaloosa City Council's meeting synopsis, written by the City Clerk | who was present, the line "All votes are unanimous unless otherwise indicated", and who voted no | `bronze.bronze_meeting_roll_call_item`, `bronze.bronze_meeting_roll_call` |
+| Mountain Brook City Council's minutes, scanned pictures of each page | each vote written out: "Ayes:", "Nays:" and "Abstained:", one member per line | the same two tables |
 
-On 30 December 2026 that was 22,533 votes in 121 places, from January 2025 on. 112 of the places have votes on our topics.
+On 30 December 2026, before Mountain Brook, that was 22,533 votes in 121 places, from January 2025 on. 112 of the places have votes on our topics.
 Every other place says "We don't have a record of how each official voted yet."
 
 Two sources are left out. Open Publica's dates aren't reliable enough to place a vote. Our own reads of recordings hold
@@ -56,6 +57,31 @@ Run it again after new records are saved. It only adds or refreshes its own rows
 python -m ingestion.meetings.clerk_record --dry-run
 python -m ingestion.meetings.clerk_record
 ```
+
+## Reading a council's minutes
+
+`ingestion.meetings.minutes_votes` (#5826) reads minutes that write each vote out by name. It opens the government's own
+CivicPlus Agenda Center list, then each set of minutes it hasn't read, one at a time and three seconds apart. A scanned
+file is read with Tesseract on this machine: free, and no model. The text is kept in
+`bronze.bronze_meeting_document_text`.
+
+A scan is misread now and then ("S—0" for "5-0", "IIT" for "III"), so:
+
+- A name counts only when its last name is one the minutes list as present, and it is kept as that list prints it.
+- The names must add up to the count the minutes state. When no count can be read, every council member present must be
+  named. Otherwise the vote keeps its result and names no one.
+- Two members with the same last name: the minutes are not read.
+- A vote to go into a closed session, or to take an ordinance up at once, is left out.
+- A consent agenda is one vote, titled with its resolution numbers.
+
+```bash
+python -m ingestion.meetings.minutes_votes --jurisdiction-id mountain_brook_0151696 --state AL \
+    --page https://www.mtnbrook.org/AgendaCenter --since 2026-01-01 --dry-run
+```
+
+Mountain Brook had posted four sets of 2026 minutes by 30 December 2026: January 12 and 26, February 9 and 23. Later
+meetings have an agenda and no minutes yet. The minutes were compared by eye with what was read: nine votes, one of them
+split (January 26, 4–1).
 
 When a rule changes, raise `READER_VERSION`. Staging then uses the newest reading of each record.
 
