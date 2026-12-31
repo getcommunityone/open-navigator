@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 // The Reels strip and tile read the reader's town: none here (ReelsStrip.test covers one).
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
+vi.mock('./BlockFeed', () => ({ default: ({ town }: { town: string }) => <p>block feed beside {town}</p> }))
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 // The cards read the reader's follows for their Follow button (#5479); this reader is signed out unless a test says so.
@@ -23,7 +24,7 @@ vi.mock('../FollowTargetButton', () => ({
 
 import { feedScope, type FeedSource } from '../../utils/feed'
 import { entryValueId, keepEntryValue, keptEntryValue } from '../../hooks/useEntryState'
-import Feed, { feedAsks, FEED_SHOWN, FILTER_ROW, filterScrollLeft, showChosenFilter, topicButtons, whyTown, type FilterRowBox } from './Feed'
+import Feed, { feedAsks, FEED_SHOWN, topicButtons, whyTown } from './Feed'
 import type { FeedPost } from './posts'
 
 const TOPICS = ['Housing and zoning', 'Public safety', 'Taxes and spending', 'Health and social services', 'Schools and education', 'Streets and transit', 'Jobs']
@@ -243,13 +244,44 @@ describe('the topic buttons (#5566)', () => {
     expect(rest.map((b) => b.id)).toEqual(['health-and-social-services', 'schools-and-education', 'streets-and-transit', 'jobs', 'followed', 'latest', 'flags'])
     const row = nav(draw('scope=national&feed=latest', { from: [], lists: [[['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
     const classOf = (label: string) => [...row.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].filter((m) => m[2] === label)[0]![1]
-    expect(classOf('Jobs')).toContain('min-[640px]:hidden')
-    expect(classOf('Latest meetings')).not.toContain('min-[640px]:hidden')
+    expect(classOf('Jobs')).toMatch(/ hidden\b/)
+    expect(classOf('Latest meetings')).not.toMatch(/hidden/)
     expect(row).toMatch(/<button [^>]*aria-expanded="false"[^>]*>More topics<\/button>/)
   })
 
   it('offers "Topics you follow" across the country only to a reader who follows one', () => {
     expect(topicButtons(TOPICS, all, false).rest.map((b) => b.id)).not.toContain('followed')
+  })
+})
+
+describe('My block and the town, signed in (#5624)', () => {
+  const signedIn = () => { reader.value = { ...SIGNED_OUT, signedIn: true } }
+
+  it('are two tabs, the town first in effect', () => {
+    signedIn()
+    const { html } = draw('')
+    const tabs = nav(html, 'feed-own-tabs')
+    expect([...tabs.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['My block', 'Testville'])
+    expect(chosen(tabs)).toEqual(['Testville'])
+    expect(hrefOf(tabs, 'My block')).toBe('/?scope=block')
+    expect(html).not.toContain('block feed')
+  })
+
+  it('My block has its own list, with none of the town’s cards or filters', () => {
+    signedIn()
+    const { html } = draw('scope=block')
+    expect(chosen(nav(html, 'feed-own-tabs'))).toEqual(['My block'])
+    expect(html).toContain('block feed beside')
+    expect(html).not.toContain('Test decision')
+    expect(html).not.toContain('data-testid="feed-topics"')
+  })
+
+  it('is not offered signed out, and its address then opens the town', () => {
+    const { html } = draw('scope=block')
+    expect(html).not.toContain('My block')
+    expect(html).not.toContain('block feed')
+    expect(html).toContain('Test decision')
+    expect(hrefOf(nav(html, 'feed-topics'), 'Split votes')).toBe('/?feed=split')
   })
 })
 
@@ -287,8 +319,8 @@ describe('what is between the cards', () => {
     expect(draw('', { lists: [[PLACE_KEY, []], [['place', town.jurisdictionId, {}], []]], afterFirst: <p>WEEKLY AND NEXT</p> }).html).toContain('WEEKLY AND NEXT')
   })
 
-  it('ends with one plain line on AI, linked to how it works', () => {
-    expect(draw('').html).toMatch(/AI helped write these summaries and can make mistakes\. <a [^>]*href="\/how-it-works\/ai"[^>]*>How it works<\/a>/)
+  it('ends with one plain line on AI, linked to the technical page (#5845)', () => {
+    expect(draw('').html).toMatch(/AI helped write these summaries and can make mistakes\. <a [^>]*href="[^"]*\/docs\/legal\/how-we-use-ai-and-records"[^>]*>Details<\/a>/)
   })
 })
 
@@ -339,119 +371,20 @@ describe('Back returns the reader to the feed as they left it (#5496)', () => {
   })
 })
 
-describe('the row of filters (#5500)', () => {
+describe('the topics on a phone (#5863)', () => {
   const row = (query: string) => nav(draw(query, { from: [], lists: [[NATIONAL_KEY, [post]], [['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
+  const chips = (query: string) => [...row(query).matchAll(/<a [^>]*class="([^"]*)"[^>]*>([^<]*)</g)].map((m) => ({ classes: m[1]!.split(' '), label: m[2] }))
+  const onPhone = (query: string) => chips(query).filter((c) => !c.classes.includes('hidden') && !c.classes.includes('max-[639px]:hidden')).map((c) => c.label)
 
-  it('is one line that scrolls sideways inside itself on a phone, and wraps as before from 640 px', () => {
-    expect(row('feed=latest')).toContain(`class="${FILTER_ROW}"`)
-    // One line: no wrap until 640 px, and the scrolling stays inside the row.
-    expect(FILTER_ROW).toContain('overflow-x-auto')
-    expect(FILTER_ROW).toContain('min-[640px]:flex-wrap')
-    expect(FILTER_ROW).toContain('min-[640px]:overflow-visible')
-    expect(FILTER_ROW.split(' ')).not.toContain('flex-wrap')
-    // Nothing hides it at any width.
-    expect(FILTER_ROW).not.toMatch(/hidden/)
+  it('are All, Split votes and the one picked, and the button for the rest', () => {
+    expect(onPhone('')).toEqual(['All', 'Split votes'])
+    expect(onPhone('feed=latest')).toEqual(['All', 'Split votes', 'Latest meetings'])
+    expect(row('')).toMatch(/<button [^>]*aria-expanded="false"[^>]*>More topics<\/button>/)
   })
 
-  it('keeps every button whole on its line: none shrinks or breaks, and each is a 44 px target', () => {
-    const chips = [...row('feed=latest').matchAll(/<a [^>]*class="([^"]*)"/g)].map((m) => m[1])
-    expect(chips.length).toBeGreaterThan(8)
-    for (const c of chips) {
-      expect(c).toContain('shrink-0')
-      expect(c).toContain('whitespace-nowrap')
-      expect(c).toContain('min-h-[44px]')
-    }
-  })
-})
-
-describe('filterScrollLeft: the chosen filter is brought into view when the page opens (#5500)', () => {
-  // A 351 px row that starts 12 px from the edge of a phone screen.
-  const row = { left: 12, right: 363, scrollLeft: 0 }
-
-  it('leaves the row alone when the whole button is already in view', () => {
-    expect(filterScrollLeft({ left: 16, right: 98 }, row)).toBeNull()
-    expect(filterScrollLeft({ left: 106, right: 242 }, row)).toBeNull()
-  })
-
-  it('scrolls to a button cut off by the edge, leaving a little room before it', () => {
-    // "Disputed decisions", cut off at the right edge.
-    expect(filterScrollLeft({ left: 250, right: 405 }, row)).toBe(222)
-    // The last filter, wholly past the edge.
-    expect(filterScrollLeft({ left: 414, right: 727 }, row)).toBe(386)
-  })
-
-  it('counts from where the row is already scrolled', () => {
-    // The row is scrolled 300 px; the first filter is off to the left.
-    expect(filterScrollLeft({ left: -284, right: -202 }, { ...row, scrollLeft: 300 })).toBe(0)
-    expect(filterScrollLeft({ left: -50, right: 86 }, { ...row, scrollLeft: 300 })).toBe(222)
-  })
-
-  it('never asks for a place before the start of the row', () => {
-    expect(filterScrollLeft({ left: 10, right: 92 }, row)).toBe(0)
-  })
-
-  it('gives up the room before a button that would not fit with it, so its end is in view too', () => {
-    // 345 px wide in a 351 px row: 6 px to spare. It lands 6 px in, and ends exactly at the row's edge.
-    expect(filterScrollLeft({ left: 400, right: 745 }, row)).toBe(382)
-  })
-
-  it('starts a button wider than the row at the start of the row (a 320 px phone)', () => {
-    // The last filter is 313 px wide; the row is 296 px there.
-    expect(filterScrollLeft({ left: 414, right: 727 }, { left: 12, right: 308, scrollLeft: 0 })).toBe(402)
-  })
-})
-
-describe('showChosenFilter: what the feed does with its row of filters', () => {
-  /** A stand-in for the row: 351 px wide on screen, 727 px of buttons, with the chosen button at these edges. */
-  const rowWith = (chosen: { left: number; right: number } | null, over: Partial<FilterRowBox> = {}) => {
-    const asked: string[] = []
-    const row: FilterRowBox = {
-      scrollWidth: 727,
-      clientWidth: 351,
-      scrollLeft: 0,
-      getBoundingClientRect: () => ({ left: 12, right: 363 }),
-      querySelector: (selector) => {
-        asked.push(selector)
-        return chosen ? { getBoundingClientRect: () => chosen } : null
-      },
-      ...over,
-    }
-    return { row, asked }
-  }
-
-  it('scrolls the row to a chosen filter that its edge cuts off, and looks for the one marked as current', () => {
-    const { row, asked } = rowWith({ left: 414, right: 727 })
-    showChosenFilter(row)
-    expect(row.scrollLeft).toBe(386)
-    expect(asked).toEqual(['[aria-current="true"]'])
-  })
-
-  it('leaves the row where the reader left it when the chosen filter is already in view', () => {
-    const { row } = rowWith({ left: 106, right: 242 }, { scrollLeft: 40 })
-    showChosenFilter(row)
-    expect(row.scrollLeft).toBe(40)
-  })
-
-  it('does nothing in a row that shows every filter (from 640 px), with no row, or with no chosen filter', () => {
-    const wide = rowWith({ left: 700, right: 900 }, { scrollWidth: 351, clientWidth: 351 })
-    showChosenFilter(wide.row)
-    expect(wide.row.scrollLeft).toBe(0)
-    const none = rowWith(null)
-    showChosenFilter(none.row)
-    expect(none.row.scrollLeft).toBe(0)
-    expect(() => showChosenFilter(null)).not.toThrow()
-  })
-})
-
-describe('the feed brings the chosen filter into view itself', () => {
-  it('reads the row and the chosen button, and only moves the row sideways', async () => {
-    const { readFileSync } = await import('node:fs')
-    const src = readFileSync(new URL('./Feed.tsx', import.meta.url), 'utf8')
-    // The row is the <nav> itself, and the feed asks again whenever the filter changes.
-    expect(src).toContain('<nav ref={filters} aria-label="Topics" data-testid="feed-topics" className={FILTER_ROW}>')
-    expect(src).toContain('useEffect(() => showChosenFilter(filters.current), [chosen, count])')
-    expect(src).toContain('if (to != null) row.scrollLeft = to')
-    // Never scrollIntoView: that could move the page up or down under the reader.
-    expect(src).not.toContain('scrollIntoView')
+  it('wrap whole: the row never scrolls sideways, and no button shrinks', () => {
+    expect(row('')).toMatch(/^[^>]*class="[^"]*flex-wrap/)
+    expect(row('')).not.toContain('overflow-x')
+    for (const c of chips('')) expect(c.classes).toContain('shrink-0')
   })
 })

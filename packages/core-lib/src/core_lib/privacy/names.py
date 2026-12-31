@@ -747,11 +747,19 @@ _GREETING_CUE = re.compile(
     re.I,
 )
 # The applicant right after a zoning board's case number: "ZBA 12-26, Jane Doe: variance …", "BZA-13-26 Doe fence", "ZBA Case No.
-# 12-26 - Doe" (#5570).
+# 12-26 - Doe" (#5570). The next case number in a list is not an applicant: "ZBA-113-26, ZBA-116-26" (#5822).
 _BOARD_CASE = re.compile(
     r"\b(?:ZBA|BZA|ZBOA|BOZA)(?:\s+(?:Case|Appeal|Application|Docket|File|Petition))?(?:\s+(?:No\.?|Number))?[-\s#]*"
-    r"\d[\d\-/]*[A-Za-z]?(?:\s*[,:]|\s+[-–—])?\s+(?=[A-Z]['’]?[A-Za-z])"
+    r"\d[\d\-/]*[A-Za-z]?(?:\s*[,:]|\s+[-–—])?\s+(?=[A-Z]['’]?[A-Za-z])(?![A-Z]{2,6}[-\s#]*\d)"
 )
+# After a last name that is also a word ("Hall", "Young"), what shows that it is the person: "Hall said the yard is small" (#5822).
+_ACTS = re.compile(
+    r"\s+(?:also\s+|then\s+|later\s+)?(?:said|says|asked|asks|told|stated|states|noted|explained|added|agreed|accepted|requested|sought|seeks"
+    r"|proposed|proposes|plans|planned|wants|wanted|urged|argued|spoke|opposed|supported|cited|described|replied|answered|testified"
+    r"|confirmed|thanked|offered|presented|appealed|applied|expressed|raised|questioned)\b"
+)
+# "in Jackson", "near Jackson": the town, even when a Jane Jackson was named before.
+_WHERE_WORDS = frozenset("in at near to from around outside downtown".split())
 # What makes "Dr. King" the speaker and not Martin Luther King.
 _INTRODUCES = re.compile(r"\b(?:name(?:'s|’s|\s+is)|speaker(?:\s+is|\s+will\s+be)?|i'm|i’m|i\s+am)[,:]?\s+$", re.IGNORECASE)
 _COURTESY_RE = re.compile(r"\b(" + "|".join(COURTESY_TITLES) + r")(\.?)\s+", re.I)
@@ -972,12 +980,53 @@ class NameRedactor:
         toks = _Toks(_Tok(m.group(0), m.start(), m.end()) for m in _WORD_RE.finditer(plain))
         toks.school, toks.homes = school, frozenset(e[0] for e in edits)
         cased = _is_cased(plain, toks)
-        edits.extend(e for e in self._name_edits(plain, toks, officials, cased, school) if not _overlaps(edits, e[0], e[1]))
+        names = [e for e in self._name_edits(plain, toks, officials, cased, school) if not _overlaps(edits, e[0], e[1])]
+        edits.extend(names)
+        self._last_names_alone(plain, toks, names, officials, edits)
         # "Mr. Smith." -> "Mr. S." rather than "Mr. S..".
         edits = [
             (s, e + 1, new) if new.endswith(".") and plain[e:e + 1] == "." else (s, e, new) for s, e, new in edits
         ]
         return sorted(edits)
+
+    def _last_names_alone(
+        self, plain: str, toks: _Toks, names: list[tuple[int, int, str]], officials: frozenset[str],
+        edits: list[tuple[int, int, str]],
+    ) -> None:
+        """Add the later uses of a resident's last name by itself: "ZBA 12-26: Jane Doe asked for a fence. Doe said ..." (#5822).
+
+        Only for someone the text shows to be a resident: the applicant after a zoning case number, or a person named with
+        their home. A roll of officials is often incomplete, so any other last name alone may be a member's vote ("passed 3-2,
+        Doe and Roe opposed") and stays. Not an official's last name, nor the word inside a longer name: a business, a street, a place ("Doe Automotive", "Doe
+        Road", "Mount Doe"). A last name that is an ordinary word is taken only where the person speaks or acts."""
+        first_said: dict[str, int] = {}
+        applicants = {m.end() for m in _BOARD_CASE.finditer(plain)}
+        for start, end, _new in names:
+            if start not in applicants and not any(end < h <= end + 6 for h in toks.homes):  # "Jane Doe of 12 Oak St"
+                continue
+            words = [t for t in toks if start <= t.start and t.end <= end and t.low.rstrip(".") not in _SUFFIXES]
+            if words and (len(words) > 1 or toks[0].start < start):
+                low = _possessive(words[-1].low)[0]
+                if len(low) > 2 and _is_cap(words[-1].text):
+                    first_said[low] = min(end, first_said.get(low, end))
+        titled = {b.low for a, b in zip(toks, toks[1:]) if a.low.rstrip(".") in OFFICE_TITLES}
+        for low in [w for w in first_said if w in titled or any(o.split(" ")[-1] == w for o in officials)]:
+            del first_said[low]
+        if not first_said:
+            return
+        for i, t in enumerate(toks):
+            low = _possessive(t.low)[0]
+            if first_said.get(low, len(plain)) >= t.start or not _is_cap(t.text) or _overlaps(edits, t.start, t.end):
+                continue
+            before = toks[i - 1] if i and not plain[toks[i - 1].end:t.start].strip() else None
+            after = toks[i + 1] if i + 1 < len(toks) and not plain[t.end:toks[i + 1].start].strip() else None
+            if after and _is_cap(after.text):
+                continue
+            if before and (before.low in _WHERE_WORDS or (_is_cap(before.text) and before.low not in STOPWORDS)):
+                continue
+            if (is_ordinary(low) or low in _WORD_SURNAMES) and not _ACTS.match(plain, t.end):
+                continue
+            edits.append((t.start, t.end, NAME_MASK if toks.school else _initial(t.text)))
 
     # ----------------------------------------------------------------------------------------------------------------
     def _name_edits(

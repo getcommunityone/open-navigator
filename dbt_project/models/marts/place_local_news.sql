@@ -16,7 +16,8 @@
          news_outlet.website_url gives the host). archive_url is null for a feed story.
       2. it reports a local government acting: Jev's headline screen says so (stg_jev__news_headline_screen
          .is_local_government_action, #5024, the same gate as news_story) or, when Jev has not answered for the link,
-         the free word rule local_government_headline does (#5673). A Jev answer always wins over the rule.
+         the free word rule local_government_headline does (#5673), or local_public_service_headline does: a road, a
+         public building or a service a government runs (#5823). A Jev answer always wins over the rules.
          match_text is the first local government word in the headline when present, kept as optional highlight
          evidence (nullable).
       3. it passes news_gate, the same headline gate as news_story (no given name, initial, withheld term or
@@ -96,8 +97,11 @@ outlet_stories as (
     left join outlet_names as outlet on outlet.host = split_part(sp.site_key, '/', 1)
     where s.source in ('ia_local_news', 'outlet_rss')
       and s.title is not null
-      -- Jev's answer when there is one, else the free word rule.
-      and coalesce(screened.is_local_government_action, {{ local_government_headline('s.title') }})
+      -- Jev's answer when there is one, else the free word rules.
+      and coalesce(
+          screened.is_local_government_action,
+          {{ local_government_headline('s.title') }} or {{ local_public_service_headline('s.title') }}
+      )
       and s.title !~* '{{ not_for_a_general_audience_regex() }}'
       -- Exclude proprietary competitors (owner, 2026-12-20, #4962); openpublica.com is allowed.
       and split_part(sp.site_key, '/', 1) not in (

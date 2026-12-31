@@ -98,6 +98,9 @@ UPLOAD_TIMEOUT_S = 60 * 60
 #: Seconds before each try to upload a part.
 UPLOAD_WAITS = (0, 30, 120, 300)
 WINDOWS_DISK = Path("/mnt/c")
+#: Left free on it (#5866). Lower than the Linux disk's: a dump is counted as all new on C:, though most of it takes room the WSL
+#: disk file already has there.
+WINDOWS_MIN_FREE = 12 * 1024**3
 #: Macros a model calls when its table can be the only copy of its rows.
 OWN_SOURCE = re.compile(r"bootstrap_loader_bronze|guard_no_shrink")
 JOB = "warehouse-backup"
@@ -593,9 +596,9 @@ def room_for(piece: dict) -> int:
 
 
 def enough_room(folder: Path, need: int, min_free: int, windows: Path = WINDOWS_DISK) -> bool:
-    """Room for one more piece on the Linux disk, and on the Windows disk its file grows on."""
-    disks = [folder, *([windows] if windows.is_dir() else [])]
-    return all(shutil.disk_usage(d).free - need >= min_free for d in disks)
+    """Room for one more piece on the Linux disk, and on the Windows disk its file grows on, each beside its own floor."""
+    floors = {folder: min_free, **({windows: min(min_free, WINDOWS_MIN_FREE)} if windows.is_dir() else {})}
+    return all(shutil.disk_usage(d).free - need >= floor for d, floor in floors.items())
 
 
 def run_night(
@@ -856,7 +859,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--every-days", type=int, default=7, help="days from a finished round to the next")
     ap.add_argument("--part-mb", type=int, default=128)
     ap.add_argument("--uploads", type=int, default=3, help="parts uploaded at once")
-    ap.add_argument("--min-free-gb", type=int, default=20, help="free disk space always left")
+    ap.add_argument("--min-free-gb", type=int, default=20, help="space always left on the Linux disk (C: has its own floor, WINDOWS_MIN_FREE)")
     ap.add_argument("--owner-domain", default="communityone.com")
     ap.add_argument("--alert", action="store_true", help="send a job alert on failure, on finish and when a round is late")
     ap.add_argument("--dry-run", action="store_true", help="show the plan; copy nothing")

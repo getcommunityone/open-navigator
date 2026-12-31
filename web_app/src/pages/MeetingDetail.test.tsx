@@ -208,3 +208,33 @@ describe('MeetingDetail opens with the record top (#5569)', () => {
     expect(html).not.toContain('Decisions at this meeting')
   })
 })
+
+describe('MeetingDetail lists everything the meeting decided (#5821)', () => {
+  const DEBATED = { event_decision_id: 'd1', headline: 'Rental request fails', outcome: 'Denied (petition fails)', vote_yes: 3, vote_no: 2 }
+  const OTHER = [
+    { action_id: 'a1', title: 'ZBA-113-26: a rental', outcome: 'Approved', vote_yes: 5, vote_no: 0, source: 'openpublica' as const },
+    { action_id: 'a2', title: 'ZBA-116-26: a repair shop', outcome: 'Approved', vote_text: 'Unanimous', source: 'openpublica' as const },
+  ]
+  const OP = { meeting_id: 'op1', openpublica_url: 'https://example.org/op1', summary: null, topics: [] }
+
+  it('counts the same rows in the top line and the heading, and credits Open Publica', () => {
+    const html = render({ ...BASE, has_agenda: true, decisions: [DEBATED], other_actions: OTHER, openpublica: OP })
+    expect(html).toContain('3 decisions: 2 approved, 1 denied')
+    expect(html).toContain('(3)')
+    expect(html).toContain('Also decided')
+    expect(html).toContain('3–2 vote')
+    expect(html).toContain('5–0 vote')
+    expect(html).toContain('Unanimous')
+    expect(html).toContain('Open Publica’s summary')
+    expect(html).toContain('href="#agenda"')
+    expect(html).toContain('id="agenda"')
+  })
+
+  it('a meeting with no debated decision still lists what it decided', () => {
+    const html = render({ ...BASE, other_actions: OTHER.map((a) => ({ ...a, source: 'recording' as const })) })
+    expect(html).toContain('2 decisions: 2 approved')
+    expect(html).not.toContain('Also decided')
+    expect(html).not.toContain('Open Publica’s summary')
+    expect(html).not.toContain('No decisions on record')
+  })
+})

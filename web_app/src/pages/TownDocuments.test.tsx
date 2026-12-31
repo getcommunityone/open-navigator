@@ -3,12 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import type { PlaceMeetingDocuments } from '../api/meetingDocuments'
 import TownDocuments, { groupByYear } from './MeetingDocuments'
 
 vi.mock('../components/DocumentViewer', () => ({ default: () => null }))
 
 const PLACE = 'testville_0100001'
-const meeting = (day: number, body: string | null = 'City Council') => ({
+const meeting = (day: number, body: string | null = 'City Council'): PlaceMeetingDocuments => ({
   doc_date: `2026-12-${String(day).padStart(2, '0')}`,
   body_name: body,
   event_meeting_id: null,
@@ -19,7 +20,7 @@ const meeting = (day: number, body: string | null = 'City Council') => ({
 })
 
 /** `total` is the place's whole count of meetings with a file, which the API gives even when `limit` cuts the list. */
-function draw(meetings?: ReturnType<typeof meeting>[], total = meetings?.length ?? 0) {
+function draw(meetings?: PlaceMeetingDocuments[], total = meetings?.length ?? 0) {
   const qc = new QueryClient()
   if (meetings) {
     qc.setQueryData(['meeting-documents', PLACE, 'newest', 6], {
@@ -68,6 +69,26 @@ describe('the town’s agendas and minutes', () => {
     expect(html).toContain('>December 9, 2026</p>')
     expect(html).toContain('>Board not named</p>')
     expect(html).not.toContain('>Meeting<')
+  })
+
+  it('opens a Word file or web page where it is, and says when a file is archive.org’s copy', () => {
+    const label = 'The government’s own website, saved by archive.org'
+    const saved = 'https://web.archive.org/web/20260201000000'
+    const { html } = draw([
+      {
+        ...meeting(9),
+        documents: [
+          { document_type: 'agenda', document_url: `${saved}if_/https://example.gov/a.pdf`, source: 'web_archive', source_label: label, opens_here: true },
+          { document_type: 'minutes', document_url: `${saved}/https://example.gov/m.doc`, source: 'web_archive', source_label: label, opens_here: false },
+        ],
+      },
+    ])
+    expect(html).toContain(`>${label}</p>`)
+    expect(html).toContain(`href="${saved}/https://example.gov/m.doc" target="_blank"`)
+    expect(html).toContain('Opens the copy archive.org saved, in a new tab')
+    expect(count(html, '<button')).toBe(1)
+    // A file from anywhere else says nothing new.
+    expect(draw([meeting(9)]).html).not.toContain('archive.org')
   })
 
   it('says when there are none, and holds its place while loading', () => {

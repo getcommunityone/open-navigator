@@ -24,6 +24,7 @@ agent or a timer. A job needs no setup beyond writing its log there. Jobs that r
 | Ended | A job that keeps no `.exit` file is gone, so we can't say whether it worked |
 | Disk low | C: or the Linux disk has under 10 GB free; "fine again" comes at 15 GB |
 | Old version | A scheduled job's installed file no longer matches the merged one, so a fix isn't running yet. It names the job and the command that updates it, once; "up to date" comes when it is done. A job that was never installed isn't reported |
+| Failed service | A watched systemd user unit (repo-tracked units plus `discover-watch` and `discover-lane`) entered `failed` state, even when it logs to the systemd journal instead of `data/cache/`. It names the unit and the `journalctl` command to inspect it, once; "recovered" comes when it leaves `failed` state |
 
 Each change is sent once, and changes found in the same check go in one alert. If an alert can't be sent, the next
 check tries again.
@@ -37,6 +38,19 @@ Each check also asks the local API for the Batch jobs launch status (`GET /api/b
 Before #5051 only the open Batch jobs page made it, so a Discover run that died at night stayed down until morning. Set
 `JOB_WATCH_API_URL=0` to turn the call off. When the API is down the check logs that and goes on with its alerts. The
 call stays on this machine.
+
+## A jobs checkout that can't be used (#5668)
+
+The scheduled jobs run from [their own checkouts](./start-all.md#the-jobs-run-from-their-own-checkout-of-main). A restart
+can stop git while it moves one of them to `origin/main`. That leaves git's `index.lock` behind and the files half
+changed, and every job then skipped the checkout without telling anyone.
+
+- **An update that was cut off is put right by the next job.** That is a lock older than the machine's last start, with no
+  process holding it. The half-changed files go into a git stash ("jobs checkout …: update cut off by a restart"), the
+  lock is renamed `index.lock.cut-off-<time>`, and the checkout moves to `origin/main`. Nothing is deleted. See what was
+  kept with `git stash list`.
+- **Any other change is left alone.** The job uses the next checkout, and the owner gets one alert a day that says which
+  checkout has changes, whichever job finds it.
 
 ## What leaves the machine
 

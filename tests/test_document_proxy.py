@@ -10,8 +10,8 @@ from fastapi import FastAPI
 
 from api.routes import documents
 
-
 _REAL_ASYNC_CLIENT = httpx.AsyncClient
+_REAL_HOME_LINE = documents._home_line
 
 
 @asynccontextmanager
@@ -80,6 +80,12 @@ def _no_retry_sleep(monkeypatch):
         return None
 
     monkeypatch.setattr(documents.asyncio, "sleep", _fast_sleep)
+
+
+@pytest.fixture(autouse=True)
+def _no_vpn_here(monkeypatch):
+    """The machine running the tests may be behind a VPN; only the home-line tests below say so."""
+    monkeypatch.setattr(documents, "_home_line", lambda _url: None)
 
 
 @pytest.mark.asyncio
@@ -397,3 +403,119 @@ async def test_a_refusal_is_not_asked_again(monkeypatch, status: int, asked: int
         resp = await client.get("/api/document/proxy", params={"url": "https://portal.example.gov/agenda.pdf"})
     assert resp.status_code == 502
     assert len(requested) == asked
+
+
+def test_only_archive_org_is_reached_by_its_public_address():
+    """#5880: the owner's VPN gives a wrong address for web.archive.org; every other host keeps the ordinary lookup."""
+    pytest.importorskip("scrapers")
+    saved = "https://web.archive.org/web/20260101000000if_/https://x.gov/a.pdf"
+    assert list(documents._mounts(saved)) == ["https://web.archive.org"]
+    for url in ("https://x.gov/a.pdf", "https://web.archive.org.example.com/a.pdf"):
+        assert documents._mounts(url) == {}
+
+
+# --- the home line, for a machine behind a VPN (#5927) ---
+
+PDF = "https://portal.example.gov/agenda.pdf"
+
+
+class _FakeHomeLine(httpx.AsyncBaseTransport):
+    def __init__(self, answer) -> None:
+        self.answer, self.asked = answer, []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self.asked.append((str(request.url), request.headers["user-agent"]))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+async def _open_over(monkeypatch, vpn, home, times: int = 1):
+    """The proxy's last answer, and what each line was asked, with the two lines' answers given."""
+    async def _fake_pool():
+        return _FakePool(known=True)
+
+    asked: list[str] = []
+
+    def _over_vpn(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if isinstance(vpn, Exception):
+            raise vpn
+        return httpx.Response(vpn)
+
+    def _client_factory(*args, **kwargs):
+        if kwargs.get("transport") is None:
+            kwargs["transport"] = httpx.MockTransport(_over_vpn)
+        return _REAL_ASYNC_CLIENT(*args, **kwargs)
+
+    monkeypatch.setattr(documents, "get_db_pool", _fake_pool)
+    monkeypatch.setattr(documents, "_home_line_hosts", set())
+    monkeypatch.setattr(documents, "_home_line", lambda _url: home)
+    monkeypatch.setattr(documents.httpx, "AsyncClient", _client_factory)
+    _patch_dns(monkeypatch, {"portal.example.gov": ["93.184.216.34"]})
+    async with _asgi_client(_make_app()) as client:
+        for _ in range(times):
+            resp = await client.get("/api/document/proxy", params={"url": PDF})
+    return resp, asked
+
+
+def _pdf() -> httpx.Response:
+    return httpx.Response(200, content=b"%PDF-1.7", headers={"content-type": "application/pdf"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("vpn", [httpx.ConnectError("cut off"), 403])
+async def test_a_site_that_cuts_the_vpn_off_is_asked_once_over_the_home_line(monkeypatch, vpn):
+    pytest.importorskip("scrapers")
+    home = _FakeHomeLine(_pdf())
+    resp, asked = await _open_over(monkeypatch, vpn, home)
+    assert (resp.status_code, resp.content) == (200, b"%PDF-1.7")
+    assert asked == [PDF]
+    assert home.asked == [(PDF, documents.USER_AGENT)]
+
+
+@pytest.mark.asyncio
+async def test_the_next_file_from_that_site_goes_straight_to_the_home_line(monkeypatch):
+    pytest.importorskip("scrapers")
+    home = _FakeHomeLine(_pdf())
+    resp, asked = await _open_over(monkeypatch, httpx.ConnectError("cut off"), home, times=2)
+    assert resp.status_code == 200
+    assert (len(asked), len(home.asked)) == (1, 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [httpx.Response(403), httpx.Response(429), httpx.ConnectError("down")])
+async def test_a_refusal_over_the_home_line_is_final(monkeypatch, answer):
+    pytest.importorskip("scrapers")
+    home = _FakeHomeLine(answer)
+    resp, asked = await _open_over(monkeypatch, 403, home)
+    assert resp.status_code == 502
+    assert (len(asked), len(home.asked)) == (1, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("vpn", [404, 429])
+async def test_another_answer_never_reaches_the_home_line(monkeypatch, vpn):
+    home = _FakeHomeLine(_pdf())
+    resp, asked = await _open_over(monkeypatch, vpn, home)
+    assert (resp.status_code, len(asked), home.asked) == (502, 1, [])
+
+
+def test_which_sites_get_a_home_line(monkeypatch):
+    direct = pytest.importorskip("scrapers.net.direct")
+    monkeypatch.setattr(direct, "direct_interface", lambda: "eth9")
+    assert _REAL_HOME_LINE(PDF) is not None
+    for url in ("https://drive.google.com/a.pdf", "https://web.archive.org/web/20260101000000if_/https://x.gov/a.pdf"):
+        assert _REAL_HOME_LINE(url) is None
+    monkeypatch.setattr(direct, "direct_interface", lambda: None)  # no VPN: production
+    assert _REAL_HOME_LINE(PDF) is None
+
+
+@pytest.mark.asyncio
+async def test_the_home_line_keeps_the_size_limit(monkeypatch):
+    direct = pytest.importorskip("scrapers.net.direct")
+    monkeypatch.setattr(documents, "_MAX_BYTES", 4)
+    monkeypatch.setattr(direct, "direct_transport", lambda _iface: httpx.MockTransport(lambda _r: httpx.Response(200, content=b"12345")))
+    with pytest.raises(documents.HTTPException) as stopped:
+        await documents._HomeLineTransport("eth9").handle_async_request(httpx.Request("GET", PDF))
+    assert stopped.value.status_code == 413

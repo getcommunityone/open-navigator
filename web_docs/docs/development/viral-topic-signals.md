@@ -22,6 +22,11 @@ The **Viral** curated topic (`topic_id = 100902`, `query_id = 'viral'`) surfaces
    - Persists **only** `(video_id, timestamp_seconds, timestamp_label, mention_count, snapshot_date, captured_at)`.
    - `int_youtube__comment_timestamp_cluster` groups mentions into 30-second buckets to identify the peak shared moment (`peak_timestamp_seconds`, `peak_timestamp_label`, `peak_timestamp_mentions`, `peak_timestamp_url`).
 
+3. **Most replayed moments (`bronze.bronze_youtube_most_replayed`, #5924)**
+   - Collected via `python -m scrapers.youtube.viral_signals fetch-peaks`, or for named videos with `--video-ids <id or link> ...`. It needs the VPN, waits 10 seconds between videos and stops at the first block.
+   - Stores YouTube's own graph: 100 points a video, each with `intensity` from 0 to 1, and `peak_rank` for up to five peak moments. The opening is never a peak, because every view starts there.
+   - YouTube shows a graph only for videos with enough views, and doesn't publish the number. Full meeting recordings often have none, while the news clip does, so a clip's peak still has to be found in the full recording by its words. `bronze.bronze_youtube_most_replayed_check` records the videos with none, so they are not asked again.
+
 ## Viral Level (Stars & Standard Deviations)
 
 `int_youtube__channel_view_baseline` computes each channel's mean and sample standard deviation of `view_count` (requiring at least 5 videos with `view_count` and `stddev_samp > 0`). `viral_meeting_signal` keeps meetings with `view_count >= 500` and `view_z_score >= 2.0`:

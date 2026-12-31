@@ -98,17 +98,56 @@ export function mayNameTown(typed: string): boolean {
 export async function fetchTowns(typed: string, limit = TOWNS_OFFERED): Promise<PanelOption[]> {
   const zip = typedZip(typed)
   if (zip) return townsFromZip(await fetchZipLookup(zip))
-  const { data } = await api.get('/search/', {
-    params: {
-      q: typed.trim(),
-      types: 'jurisdictions',
-      jurisdiction_levels: 'city,town,county',
-      name_starts: 'true',
-      per_type: 'true',
-      limit,
-    },
-  })
-  return townsFromSearch(data?.results?.jurisdictions ?? [])
+  const [{ data }, communities] = await Promise.all([
+    api.get('/search/', {
+      params: {
+        q: typed.trim(),
+        types: 'jurisdictions',
+        jurisdiction_levels: 'city,town,county',
+        name_starts: 'true',
+        per_type: 'true',
+        limit,
+      },
+    }),
+    fetchCommunities(typed),
+  ])
+  return withCommunities(townsFromSearch(data?.results?.jurisdictions ?? []), communities, typed, limit)
+}
+
+/** A place with a post office and no government of its own, as `/api/lookup/community` returns it (#5825). */
+interface CommunityRow {
+  name: string
+  state_code: string
+  state?: string | null
+  jurisdiction_id: string
+  government: string
+}
+
+export const COMMUNITY = 'Community'
+
+/** Buhl, Alabama has no town government, so it opens its county's page and says so. None when the lookup fails: towns still show. */
+async function fetchCommunities(typed: string): Promise<PanelOption[]> {
+  try {
+    const { data } = await api.get('/lookup/community', { params: { q: typed.trim(), limit: TOWNS_OFFERED } })
+    return ((data?.items ?? []) as CommunityRow[]).map((c) => ({
+      label: `${c.name}, ${c.state_code}`,
+      detail: `Community in ${[c.government, c.state].filter(Boolean).join(', ')}`,
+      icon: 'town' as const,
+      url: townPath(c.jurisdiction_id),
+      kind: COMMUNITY,
+    }))
+  } catch {
+    return []
+  }
+}
+
+/** Towns first, then communities. A community named exactly as typed is always offered, however many towns start the same. */
+function withCommunities(towns: PanelOption[], communities: PanelOption[], typed: string, limit: number): PanelOption[] {
+  const named = townsNamed(typed, communities)
+  const rest = communities.filter((c) => !named.includes(c))
+  const namedTowns = townsNamed(typed, towns)
+  const otherTowns = towns.filter((t) => !namedTowns.includes(t))
+  return [...namedTowns, ...named, ...otherTowns, ...rest].slice(0, Math.max(limit, namedTowns.length + named.length))
 }
 
 /** How long Enter waits for the towns before it searches the words instead. */

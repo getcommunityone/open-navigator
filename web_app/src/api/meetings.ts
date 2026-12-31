@@ -79,6 +79,8 @@ export interface MeetingCard extends HeadlineFields {
   source_url?: string | null
   agenda_url?: string | null
   minutes_url?: string | null
+  /** Up to three items of its agenda, in the agenda's own words (#5814); empty when we have none. */
+  agenda_items?: string[]
 }
 
 export interface MeetingListParams {
@@ -161,6 +163,17 @@ export interface MeetingBodiesResponse {
   bodies: MeetingBody[]
   meetings_with_body: number
   meetings_total: number
+}
+
+/** One meeting read from a meeting platform (#5915), or null when we hold no such meeting (a 404 is "none", not an error). */
+export async function fetchPlatformMeeting(platformMeetingId: string): Promise<MeetingCard | null> {
+  try {
+    const res = await api.get<MeetingCard>(`/meetings/platform/${encodeURIComponent(platformMeetingId)}`)
+    return res.data
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return null
+    throw err
+  }
 }
 
 /** A place's governing bodies with meeting counts, for the "Body" dropdown (#2823). */

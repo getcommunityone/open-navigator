@@ -63,6 +63,7 @@ describe('the words of a clip', () => {
   it.each([
     ['a house number set apart from its street', ["Hi, I'm Jane E., 12, Example Drive, Northwest"]],
     ['a state and ZIP code, with the misheard street before them', ["right, I'm Jane E., um, 4 sell win score,", 'Anytown, Georgia 30000. OK']],
+    ['a person by the street they live on', ['go back once more. Joan on 10th Avenue.', 'Across the street']],
     ['a surname spelled out', ["I'm Jane E., that's E X A M P L E, with the firm"]],
     ['a full name beside a shortened one', ['do I have Jane E., Joan Example, and anybody else']],
     ['a full name after a shortened one, over two captions', ['This is uh John S. and', 'Joan Example. Did they call']],
@@ -81,9 +82,31 @@ describe('the words of a clip', () => {
     const cues = [cue(4, 'please state your name and address'), cue(8, 'good evening'), cue(12, 'Joan Example, Example Court, Anytown'), cue(16, 'OK'), cue(20, 'and your role'), cue(24, 'thank you'), cue(28, 'the item is a license')]
     expect(saidInClip(cues, 10, 50)).toEqual({ text: '… the item is a license', leftOut: true })
   })
+  it('keep lines that only look private (#5891)', () => {
+    const fine = [
+      'This is Z3026. Tommy S. Petitions to rezone', 'the applicant is Todd P. Uh three requests', 'Ms. June L. Good morning. It is',
+      'structure on the property located at (address removed) in the', 'The property located to the west.', 'a $317,000 into the Stillman Boulevard Bridge.',
+      'and $6 million for Greensboro Avenue', 'we appreciate your support for youth sports', 'the foundation of every child', 'bike Lanes on 108th Avenue',
+      'homes facing Paul W. Bryant Drive', 'right up there. Um So they are requesting',
+    ]
+    const hidden = fine.filter((line) => saidInClip([cue(10, 'hello'), cue(14, line), cue(18, 'that is all')], 10, 50)?.leftOut)
+    expect(hidden).toEqual([])
+  })
+  it('still leave out the lines those look like (#5891)', () => {
+    const giveAway = [
+      'Tommy S. Example wants to rezone', 'property located at four Example in the', 'dancing at 1385. Example Road,', 'at 1507 Paul W. Bryant Drive',
+      'students Jane D. and the rest', 'my kids ride that bus', 'three students from the grade', 'a child was there',
+    ]
+    const shown = giveAway.filter((line) => !saidInClip([cue(10, 'hello'), cue(12, 'and so'), cue(14, line), cue(16, 'and'), cue(18, 'that is all')], 10, 50)?.leftOut)
+    expect(shown).toEqual([])
+    // Cut between two captions, it is still read as one.
+    expect(saidInClip([cue(10, 'the property located at'), cue(14, 'four Example in the'), cue(18, 'and so'), cue(22, 'that is all')], 10, 50)?.leftOut).toBe(true)
+  })
   it('keep officials, bodies, amounts and places that only look like one of these', () => {
     const text = 'the City Council approved 10,000 square feet on Example Road, and Council Member Joan Example asked about item 41422 and a a a plan'
     expect(saidInClip([cue(10, text)], 10, 50)).toEqual({ text, leftOut: false })
+    const streets = 'the Library on 10th Avenue, Traffic on Example Road and the lots on 5th Street need work'
+    expect(saidInClip([cue(10, streets)], 10, 50)).toEqual({ text: streets, leftOut: false })
   })
 })
 

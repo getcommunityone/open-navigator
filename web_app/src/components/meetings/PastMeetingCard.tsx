@@ -6,9 +6,11 @@ import { Landmark } from 'lucide-react'
 import type { MeetingCard } from '../../api/meetings'
 import { formatDateOnly } from '../../lib/dates'
 import { themeLabel, voteOnRecord } from '../../utils/meetingsPage'
+import { outcomeTone } from '../../utils/decisionOutcome'
 import { fmt } from '../../utils/stanceGame'
 import { meetingPost, outcomeInFull } from '../feed/posts'
 import MeetingThumbnail from '../MeetingThumbnail'
+import { TONE_CLASS } from '../record/recordText'
 
 const ring = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
@@ -40,8 +42,8 @@ export default function PastMeetingCard({ meeting: m }: { meeting: MeetingCard }
           {day && <> · <span className="whitespace-nowrap">{day}</span></>}
         </p>
         <p className="m-0 mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
-          {/* One calm colour for every result: the word says which it is, and the colour takes no side. */}
-          {p.outcome ? <span className="rounded-full bg-[#ccfbf1] px-3 py-0.5 font-bold text-[#134e4a]" data-testid="past-result">{p.outcome}</span> : <span className="line-clamp-2 font-semibold" data-testid="past-result">{outcomeInFull(lead?.outcome) ?? 'No result on record'}</span>}
+          {/* The site's own result colours (#5861), as on Home, in Reels and on the decision's page: the word is always there. */}
+          {p.outcome ? <span className={`rounded-full px-3 py-0.5 font-bold ${TONE_CLASS[outcomeTone(p.outcome)]}`} data-testid="past-result">{p.outcome}</span> : <span className="line-clamp-2 font-semibold" data-testid="past-result">{outcomeInFull(lead?.outcome) ?? 'No result on record'}</span>}
           <span data-testid="past-vote">{voteOnRecord(lead?.yes, lead?.no)}</span>
         </p>
         <p className="m-0 mt-1 text-sm text-stone-100" data-testid="past-decisions">{fmt(m.decision_count)} {m.decision_count === 1 ? 'decision' : 'decisions'} at this meeting</p>

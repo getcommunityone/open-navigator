@@ -98,9 +98,11 @@ Placeholder: "Search towns, meetings, officials…".
 
 Clicking it opens a white panel under the box (on a phone, across the screen):
 
-1. **"Search by type"**, with an "All" link on the right.
+1. **"Search by type"**, with an "All" link on the right (no count on "All").
 2. Type chips, in this order: Officials, Meetings, Events, Decisions, Towns, Topics, Nonprofits. Pale teal (#f0fdfa fill,
-   #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text.
+   #99f6e4 border, #115e59 text); the chosen one is filled #0f766e with white text. Each chip shows its live count for
+   the active place from `GET /api/search?counts_only=true` (nationwide for Towns so it matches `/search?types=jurisdictions`;
+   unavailable or timed-out counts are omitted, #5884).
 3. A line, then **"Suggested searches"** and the place searched, with grey chips (#f5f5f4). The chips are topics we have
    stories for. Never invent a suggestion, a name or a number.
 4. From two letters typed, what matches replaces the chips and the suggestions: the towns the words or the ZIP name

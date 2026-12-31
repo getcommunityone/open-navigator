@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
 import type { FollowItem } from '../lib/follows'
-import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, shownView, townParts, type FeedSource } from './feed'
+import { feedHref, feedScope, feedScopeLabel, feedSources, feedTab, feedTopic, feedView, feedWhat, homeShape, homeState, mergeFeed, nationalInstead, shownView, talkingAbout, townParts, type FeedSource } from './feed'
 
 const follow = (target_type: FollowItem['target_type'], target_id: string, label: string | null = null): FollowItem => ({
   target_type,
@@ -163,7 +163,24 @@ describe('which Home the reader gets (#5566)', () => {
   })
 })
 
-describe('the state Home’s quotes and speaker count are held to (#5633)', () => {
+describe('whose speakers “What people are talking about” counts (#5831)', () => {
+  const ID = 'testville_0100001'
+  const at = (q: string, townId: string | undefined = ID, hasTown = true) => talkingAbout(new URLSearchParams(q), townId, hasTown)
+  it('is the town’s own governments, for a reader with a town and on a town’s address, whatever the filter', () => {
+    for (const q of ['', 'feed=split', 'feed=latest', 'topic=housing', 'state=GA&city=Testville']) expect(at(q), q).toEqual({ state: null, townId: ID })
+  })
+  it('is nobody’s, never the state’s or the country’s, while the town’s record isn’t known or isn’t held', () => {
+    expect(talkingAbout(new URLSearchParams(''), undefined, true)).toBeNull()
+    expect(talkingAbout(new URLSearchParams('state=GA&city=Testville'), undefined, true)).toBeNull()
+  })
+  it('is unchanged on a state’s address, on National, and for a reader with no town', () => {
+    expect(at('state=GA')).toEqual({ state: 'GA', townId: null })
+    expect(at('scope=national')).toEqual({ state: null, townId: null })
+    expect(talkingAbout(new URLSearchParams(''), undefined, false)).toEqual({ state: null, townId: null })
+  })
+})
+
+describe('the state Home’s quotes are held to (#5633)', () => {
   const at = (q: string, town: string | null = 'AL') => homeState(new URLSearchParams(q), town)
   it('is the reader’s own, or the one in the address', () => {
     expect(at('')).toBe('AL')

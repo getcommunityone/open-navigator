@@ -6,7 +6,8 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { townsKey, useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import { useSearchSuggestions, townsKey } from '../hooks/useSearchSuggestions'
+import { formatKindCount, useHeaderSearchCounts, type KindCounts } from '../hooks/useHeaderSearchCounts'
 import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
 import { typedZip } from '../utils/findMyTown'
@@ -82,6 +83,53 @@ export function ChosenType({ kind, onClear }: { kind: LookingFor; onClear: () =>
   )
 }
 
+/** The "Search by type" chip buttons inside the open search panel, with live counts when available (#5884). */
+export function TypeChips({
+  kind,
+  counts,
+  onChoose,
+}: {
+  kind: LookingFor
+  counts: KindCounts
+  onChoose: (next: LookingFor) => void
+}) {
+  return (
+    <div className="px-4 pb-3 pt-1">
+      <div className="flex items-center justify-between">
+        <span className={heading}>Search by type</span>
+        <button type="button" onClick={() => onChoose('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
+          All
+        </button>
+      </div>
+      <div role="group" aria-label="Search by type" className="mt-2 flex flex-wrap gap-2">
+        {LOOKING_FOR.map((o) => {
+          const count = formatKindCount(counts[o.id])
+          const active = kind === o.id
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChoose(o.id)}
+              className={`${chip} ${active ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}
+            >
+              {o.label}
+              {count !== null && (
+                <>
+                  {' '}
+                  <span className={active ? 'ml-1.5 font-normal text-white' : 'ml-1.5 font-normal text-teal-900'}>
+                    {count}
+                  </span>
+                </>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** The words in the box before the reader types, in the header. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const HEADER_SEARCH_WORDS = 'Search towns, meetings, officials…'
@@ -132,6 +180,7 @@ export default function HeaderSearch({
   const options = groups.flatMap((group) => group.options)
   const active = options.findIndex((o) => optionKey(o) === highlighted)
   const expanded = open
+  const kindCounts = useHeaderSearchCounts({ place, enabled: expanded && !typing })
   // The topics we have stories for, from our own catalogue; none until it loads.
   const suggested = live.slice(0, 5).map((s) => s.title)
   const where = city || (stateCode ? expandStateName(stateCode) || stateCode : '')
@@ -246,29 +295,7 @@ export default function HeaderSearch({
         <SearchPanel
           groups={groups}
           // Once the reader types, what matches comes first; a chosen type stays beside the words.
-          header={!typing && (
-            <div className="px-4 pb-3 pt-1">
-              <div className="flex items-center justify-between">
-                <span className={heading}>Search by type</span>
-                <button type="button" onClick={() => chooseKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
-                  All
-                </button>
-              </div>
-              <div role="group" aria-label="Search by type" className="mt-2 flex flex-wrap gap-2">
-                {LOOKING_FOR.map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    aria-pressed={kind === o.id}
-                    onClick={() => chooseKind(o.id)}
-                    className={`${chip} ${kind === o.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          header={!typing && <TypeChips kind={kind} counts={kindCounts} onChoose={chooseKind} />}
           footer={
             !typing && suggested.length > 0 && (
               <div className="border-t border-stone-200 px-4 pb-2 pt-3">

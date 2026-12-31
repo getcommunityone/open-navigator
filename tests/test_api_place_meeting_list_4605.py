@@ -117,7 +117,7 @@ def _platform(**kw) -> dict[str, Any]:
         "pf_source_url": "https://phila.legistar.com/MeetingDetail.aspx?ID=9001",
         "pf_agenda_url": "https://phila.legistar.com/View.ashx?M=A&ID=9001",
         "pf_minutes_url": "https://phila.legistar.com/View.ashx?M=M&ID=9001",
-        "pf_body_type": "committee", "pf_body_type_label": "Committee",
+        "pf_body_type": "committee", "pf_body_type_label": "Committee", "pf_agenda_items": None,
     }
     base.update(kw)
     return base
@@ -223,6 +223,51 @@ def test_platform_card_is_labelled_by_its_records_and_links_its_source(get) -> N
     assert item["body_type"] == "committee" and item["body_type_label"] == "Committee"
 
 
+def test_one_platform_meeting_by_its_id(monkeypatch) -> None:
+    """GET /api/meetings/platform/{id} (#5915): the list's own card, or 404."""
+    class _One(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._PLACE_SQL:
+                return []
+            self.calls.append((sql, params))
+            return self.rows
+
+    def call(conn: _Conn) -> httpx.Response:
+        async def pool():
+            return _Pool(conn)
+
+        monkeypatch.setattr(meeting_browse, "get_db_pool", pool)
+        app = FastAPI()
+        app.include_router(meeting_browse.router, prefix="/api")
+
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+                return await c.get(f"{PATH}/platform/5f1c0d")
+
+        return asyncio.run(go())
+
+    conn = _One(rows=[_platform()])
+    body = call(conn).json()
+    assert body["platform_meeting_id"] == "5f1c0d" and body["source"] == "platform"
+    assert body["video_url"] == "https://phila.granicus.com/player/clip/9001"
+    assert body["analyzed"] is False and body["video_id"] is None
+    sql, params = conn.calls[0]
+    assert params == ("5f1c0d",)
+    assert "meeting_date <= current_date" in sql and safe_sql("p.meeting_title", "p.body_name") in sql
+    # A file's name is replaced by the board's, by the same rule as the list.
+    assert meeting_browse._PF_TITLE in sql
+    assert call(_One(rows=[])).status_code == 404
+
+    class _NoPlaces(_One):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._PLACE_SQL:
+                raise RuntimeError("places are down")
+            return await super().fetch(sql, *params)
+
+    res = call(_NoPlaces(rows=[_platform(jurisdiction_id=PLACE)]))
+    assert res.status_code == 200 and res.json()["jurisdiction_id"] is None
+
+
 def test_agenda_only_platform_card_has_no_video(get) -> None:
     row = _platform(pf_record_label="Agenda", video_url=None, pf_minutes_url=None,
                     pf_source_url="https://www.mccall.id.us/AgendaCenter/ViewFile/Agenda/_11302026-481",
@@ -232,6 +277,18 @@ def test_agenda_only_platform_card_has_no_video(get) -> None:
     assert item["record_label"] == "Agenda" and item["video_url"] is None and item["minutes_url"] is None
     assert item["title"] is None and item["body_type"] is None
     assert item["source_url"].startswith("https://www.mccall.id.us/AgendaCenter/")
+
+
+def test_a_platform_card_carries_what_is_on_its_agenda(get) -> None:
+    """#5814: "Agenda" alone says nothing; the card names up to three items, and never an unsafe one."""
+    raw = '["Rezoning of the old mill on River Street", "Award of the 2027 paving contract", "Free porn videos"]'
+    rows = [_platform(pf_agenda_items=raw), _platform(pf_id="5f1c0e")]
+    conn = _Conn(rows=rows, total=2)
+    read, unread = get(conn, {"jurisdiction_id": PLACE, "sort": "recent"}).json()["items"]
+    assert read["agenda_items"] == ["Rezoning of the old mill on River Street", "Award of the 2027 paving contract"]
+    assert unread["agenda_items"] == []
+    # from the whole row, so a database published before the column still answers
+    assert "to_jsonb(p) ->> 'agenda_items' AS pf_agenda_items" in _sqls(conn)[1]
 
 
 def test_body_filter_reads_the_platform_meetings_own_body(get) -> None:

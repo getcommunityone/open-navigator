@@ -27,8 +27,9 @@ collection: it searches for items whose description mentions an agenda or minute
 no rows.
 
 The scrape API can answer one query with an earlier query's result (seen on 30 December 2026 for small pages with the
-same ``fields`` and ``count``), so ``--fill-descriptions`` checks that each page holds what it asked for and stops
-before writing anything from a page that doesn't.
+same ``fields`` and ``count``), so every read checks that each page holds what it asked for and stops
+(``ArchiveWrongAnswer``, exit 5) before writing anything from a page that doesn't: the words searched for with
+``--fill-descriptions``, else the collection, the date and the date added (#5728).
 
 Run: ``python -m ingestion.internet_archive.catalog --collection community_media --since 2025-01-01 --limit 0 --apply``
 Fill: add ``--fill-descriptions`` to the same command.
@@ -53,13 +54,15 @@ from core_lib.http import USER_AGENT
 from loguru import logger
 
 SCRAPE_URL = "https://archive.org/services/search/v1/scrape"
-FIELDS = "identifier,title,date,creator,subject,collection,item_size,files_count,format,description"
+FIELDS = "identifier,title,date,creator,subject,collection,item_size,files_count,format,publicdate,description"
 # What --fill-descriptions asks for, and the words it searches the description for.
 DESCRIPTION_FIELDS = "identifier,description"
 DESCRIPTION_WORDS = ("agenda", "minutes")
 DESCRIPTION_CLAUSE = f"description:({' OR '.join(DESCRIPTION_WORDS)})"
 # A page of search results must mention a searched word at least this often, else it answers some other query.
 MIN_MENTION_SHARE = 0.9
+# A page of the catalog read may hold this share of items outside the query (an odd record), else it answers another one.
+MAX_MISFIT_SHARE = 0.01
 MAX_COUNT = 10_000
 MIN_COUNT = 100  # the scrape API refuses a smaller page
 TABLE = "bronze.bronze_internet_archive_item"
@@ -529,6 +532,37 @@ def check_answers_description_search(
         )
 
 
+def _earlier(value: Any, day: date) -> bool:
+    """Whether an archive.org date is before ``day``; a missing one, or one that isn't a full date, never is."""
+    try:
+        return date.fromisoformat(str(value or "")[:10]) < day
+    except ValueError:
+        return False
+
+
+def check_answers_query(
+    items: list[dict[str, Any]],
+    collection: str,
+    since: date | None = None,
+    added_since: date | None = None,
+    cursor: str | None = None,
+) -> None:
+    """Raise when more than ``MAX_MISFIT_SHARE`` of a page's items are outside the query: another collection, dated
+    before ``since`` or added before ``added_since``. A value the item doesn't have counts for nothing."""
+    misfits = {
+        "collection": sum(bool(_as_list(i.get("collection"))) and collection not in _as_list(i.get("collection")) for i in items),
+        "date": sum(_earlier(i.get("date"), since) for i in items) if since else 0,
+        "date added": sum(_earlier(i.get("publicdate"), added_since) for i in items) if added_since else 0,
+    }  # fmt: skip
+    what, most = max(misfits.items(), key=lambda kv: kv[1])
+    if most > MAX_MISFIT_SHARE * len(items):
+        raise ArchiveWrongAnswer(
+            f"{most:,} of {len(items):,} items on this page don't fit the {what} asked for: archive.org answered a "
+            "different query; try again later or with another --count",
+            cursor,
+        )
+
+
 # --- CLI -----------------------------------------------------------------------------------------------------------
 
 
@@ -604,6 +638,8 @@ def run(
             rows = [r for r in (parse_item(i) for i in page.items) if r]
             if fill:
                 check_answers_description_search(rows, page.cursor)
+            else:
+                check_answers_query(page.items, args.collection, since, added_since, page.cursor)
             truncated = bool(args.limit) and seen + len(rows) > args.limit
             if truncated:
                 rows = rows[: args.limit - seen]

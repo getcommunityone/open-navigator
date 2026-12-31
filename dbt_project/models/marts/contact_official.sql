@@ -47,6 +47,9 @@ Sixth leg (#3052): council, commission and board members read from each governme
   -> int_official_page__council. id = 'official_page:' || md5. It fills gaps only: a place where another source already
   lists a council member gets none of these, so two sources of different dates never mix into one council.
 
+Seventh leg (#5906): mayors on the U.S. Conference of Mayors' list -> int_uscm__mayor. id = 'uscm:' || md5. Only where no
+  other source, the government's own website included, names a mayor, and only until the city's next mayoral election.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -214,7 +217,8 @@ published_place as materialized (
         case when office = 'county' then 'county' else 'government' end as office,
         {{ normalize_jurisdiction_label_for_match("regexp_replace(jurisdiction, '\\s+government$', '', 'gi')") }} as name_key,
         lower(btrim(full_name)) as full_name_key,
-        title ~* '(council|alder|commission|trustee|select(man|men|woman|person|board)|supervisor)' as is_council_seat
+        title ~* '(council|alder|commission|trustee|select(man|men|woman|person|board)|supervisor)' as is_council_seat,
+        {{ is_mayor_title('title') }} as is_mayor
     from published_raw
     where office in ('government', 'executive', 'county')
       and is_current is not false
@@ -248,16 +252,50 @@ official_page as (
     from {{ ref('int_official_page__council') }} as c
 ),
 
+-- Mayors on the U.S. Conference of Mayors' list (#5906), for the places nobody else names a mayor for.
+uscm as (
+    select
+        m.*,
+        {{ normalize_jurisdiction_label_for_match('m.jurisdiction_name') }} as name_key
+    from {{ ref('int_uscm__mayor') }} as m
+),
+
 unioned_raw as (
     select * from published_raw
+    union all
+    select u.uscm_mayor_id as id, u.full_name, u.title, u.jurisdiction_name as jurisdiction, u.state_code, u.state,
+           cast(null as text) as party, cast(null as text) as district, 'government' as office, cast(null as text) as email,
+           cast(null as text) as phone, cast(null as text) as photo_url, cast(null as text) as biography, true as is_current,
+           cast(null as text) as email_source_url, u.website_url as source_website_url
+    from uscm as u
+    where not exists (
+        select 1 from published_place as h
+        where h.state_code = u.state_code and h.office = 'government' and h.name_key = u.name_key and h.is_mayor
+    )
+      and not exists (
+        select 1 from official_page as h
+        where h.state_code = u.state_code and h.office = 'government' and h.name_key = u.name_key and {{ is_mayor_title('h.title') }}
+    )
+      and not exists (
+        select 1 from published_place as h
+        where h.state_code = u.state_code and h.office = 'government' and h.name_key = u.name_key
+          and h.full_name_key = lower(btrim(u.full_name))
+    )
     union all
     select p.id, p.full_name, p.title, p.jurisdiction, p.state_code, p.state,
            p.party, p.district, p.office, p.email, p.phone, p.photo_url, p.biography, p.is_current, p.email_source_url,
            p.website_url as source_website_url
     from official_page as p
-    where not exists (
-        select 1 from place_with_council as h
-        where h.state_code = p.state_code and h.office = p.office and h.name_key = p.name_key
+    where (
+        not exists (
+            select 1 from place_with_council as h
+            where h.state_code = p.state_code and h.office = p.office and h.name_key = p.name_key
+        )
+        -- The mayor is one seat, so it fills its own gap where another source lists the council but no mayor (#5906).
+        or ({{ is_mayor_title('p.title') }} and not exists (
+            select 1 from published_place as h
+            where h.state_code = p.state_code and h.office = p.office and h.name_key = p.name_key and h.is_mayor
+        ))
     )
       and not exists (
         select 1 from published_place as h

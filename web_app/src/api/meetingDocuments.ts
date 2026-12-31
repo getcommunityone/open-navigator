@@ -42,7 +42,14 @@ export interface PlaceMeetingDocuments {
   doc_date: string | null
   body_name: string | null
   event_meeting_id: string | number | null
-  documents: { document_type: string; document_url: string; source: string | null }[]
+  documents: {
+    document_type: string
+    document_url: string
+    source: string | null
+    source_label?: string | null
+    /** False when the file can only be read where it is published. */
+    opens_here?: boolean
+  }[]
 }
 
 export interface PlaceMeetingDocumentsResponse {

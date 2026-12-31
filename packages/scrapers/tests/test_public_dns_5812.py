@@ -59,3 +59,21 @@ def test_the_transport_connects_to_that_address_and_keeps_the_name(monkeypatch):
     with httpx.Client(transport=p.public_dns_transport()) as client, pytest.raises(OSError):
         client.get("https://web.archive.org/")
     assert seen == [("192.0.2.7", 443)]
+
+
+@pytest.mark.asyncio
+async def test_the_async_transport_does_the_same(monkeypatch):
+    from httpcore._backends.auto import AutoBackend
+
+    monkeypatch.setattr(p, "_ask", lambda *a: "192.0.2.7")
+    seen = []
+
+    async def connect(self, host, port, *a, **kw):
+        seen.append((host, port))
+        raise OSError("stop here")
+
+    monkeypatch.setattr(AutoBackend, "connect_tcp", connect)
+    async with httpx.AsyncClient(transport=p.public_dns_async_transport()) as client:
+        with pytest.raises(OSError):
+            await client.get("https://web.archive.org/")
+    assert seen == [("192.0.2.7", 443)]

@@ -9,12 +9,12 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
+import { archiveStill } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
-import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { addressPlace, feedView } from '../../utils/feed'
 import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
-import { visibleStripReels } from './missingStill'
+import { saysVideoGone, visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
 
 /** How many clips the strip shows, and how many it asks for to choose them from. */
@@ -50,7 +50,7 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
   return tally ? `${reel.outcome} ${tally}` : reel.outcome
 }
 
-const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
+const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : archiveStill(reel.mediaUrl))
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; a topic clip's is the topic's own name.
 const clipName = (r: Reel) => [r.place, r.kind === 'topic' ? `Clip: ${r.headline}` : `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
@@ -60,21 +60,21 @@ const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hid
 function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; named: boolean; onMissing?: () => void }) {
   const outcome = clipOutcome(reel)
   const date = reel.date ? formatDateOnly(reel.date, CLIP_DATE) : null
+  const src = still(reel)
   return (
     <li className="min-w-0">
       {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
       <Link to={clipHref(list, reel.id)} state={{ opened: reel }} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
         {/* YouTube's still has black bars over and under a wide picture: the scale crops them. */}
-        {reel.player === 'youtube' && (
+        {src && (
           <img
-            src={still(reel.videoId)}
+            src={src}
             alt=""
-            className="h-full w-full scale-[1.34] object-cover"
+            className={`h-full w-full object-cover ${reel.player === 'youtube' ? 'scale-[1.34]' : ''}`}
             loading="lazy"
             decoding="async"
-            onError={onMissing}
             onLoad={(e) => {
-              if (isYoutubePlaceholder(e.currentTarget)) onMissing?.()
+              if (saysVideoGone(reel.player, e.currentTarget)) onMissing?.()
             }}
           />
         )}
@@ -92,8 +92,8 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
 
 /**
  * The drawing. Pure, so it is tested without a request. While the clips load it keeps its room, so the cards under it don't
- * move; once loaded with no clip, or after a failed load, there is no strip. Any YouTube clip whose still is missing
- * (404 or 120x90 unavailable placeholder, #5785) is quietly dropped and backfilled from ``pool`` when available.
+ * move; once loaded with no clip, or after a failed load, there is no strip. Any YouTube clip whose video is gone
+ * (YouTube's small grey picture in place of its still, #5785) is quietly dropped and backfilled from ``pool`` when available.
  */
 export function ReelsStripView({ reels, pool, total, pending = false, label = STRIP_SCOPE, allTo = '/reels' }: {
   reels: Reel[]

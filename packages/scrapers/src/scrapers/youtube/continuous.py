@@ -1247,17 +1247,63 @@ class PostgresYouTubeAdapter:
         *,
         cookies_file: str | None = None,
         policy_cache_dir: Path | None = None,
+        connect: Callable[[str], Any] | None = None,
     ) -> None:
-        import psycopg2
-
         self.database_url = database_url
         self.cookies_file = cookies_file
         self.policy_cache_dir = policy_cache_dir
-        self.conn = psycopg2.connect(database_url)
+        if connect is None:
+            import psycopg2
+
+            connect = psycopg2.connect
+        self._connect = connect
+        self.conn = self._connect(database_url)
         ensure_crawl_state_table(self.conn)
         self._ensure_fetch_attempts_table()
         self._loader: Any | None = None
         self._key_pool: Any | None = None
+
+    @staticmethod
+    def _is_connection_error(exc: BaseException) -> bool:
+        """True for a dropped or closed psycopg2 connection (never API/block/programming errors)."""
+        if isinstance(exc, (BlockError, VpnRequiredError, UpcomingStreamError)):
+            return False
+        try:
+            import psycopg2
+
+            if isinstance(exc, (psycopg2.InterfaceError, psycopg2.OperationalError)):
+                return True
+        except Exception:  # noqa: BLE001 - offline test environment without psycopg2
+            pass
+        return type(exc).__name__ in {"InterfaceError", "OperationalError"}
+
+    def _reconnect(self) -> None:
+        old = getattr(self, "conn", None)
+        if old is not None:
+            try:
+                old.close()
+            except Exception:  # noqa: BLE001
+                pass
+        connect = getattr(self, "_connect", None)
+        if connect is None:
+            import psycopg2
+
+            connect = psycopg2.connect
+            self._connect = connect
+        self.conn = connect(self.database_url)
+        logger.warning("Reconnected to Postgres after dropped connection")
+
+    def _with_reconnect(self, fn: Callable[[], Any]) -> Any:
+        """Run a DB operation, reconnecting and retrying once if Postgres dropped the connection (#5895)."""
+        if getattr(self.conn, "closed", 0) != 0:
+            self._reconnect()
+        try:
+            return fn()
+        except Exception as exc:
+            if not self._is_connection_error(exc):
+                raise
+            self._reconnect()
+            return fn()
 
     def _ensure_fetch_attempts_table(self) -> None:
         from scrapers.youtube.schema_guard import is_base_table
@@ -1324,15 +1370,18 @@ class PostgresYouTubeAdapter:
                 raise
 
     def _known_video_ids(self, channel_id: str) -> set[str]:
-        cur = self.conn.cursor()
-        try:
-            cur.execute(
-                "SELECT video_id FROM bronze.bronze_event_youtube WHERE channel_id = %s AND video_id IS NOT NULL",
-                (channel_id,),
-            )
-            return {r[0] for r in cur.fetchall() if r and r[0]}
-        finally:
-            cur.close()
+        def _query() -> set[str]:
+            cur = self.conn.cursor()
+            try:
+                cur.execute(
+                    "SELECT video_id FROM bronze.bronze_event_youtube WHERE channel_id = %s AND video_id IS NOT NULL",
+                    (channel_id,),
+                )
+                return {r[0] for r in cur.fetchall() if r and r[0]}
+            finally:
+                cur.close()
+
+        return self._with_reconnect(_query)
 
     def _enrich_and_upsert(self, channel: ChannelRef, items: list[dict[str, Any]]) -> tuple[list[VideoCandidate], int]:
         if not items:
@@ -1391,17 +1440,19 @@ class PostgresYouTubeAdapter:
                 )
             )
         state_code = (channel.state_code or "").strip().upper()
-        upsert_rows(
-            self.conn,
-            rows,
-            jurisdiction_id=channel.jurisdiction_id or "unknown",
-            jurisdiction_name=channel.jurisdiction_name or channel.channel_title or channel.channel_id,
-            jurisdiction_type=channel.jurisdiction_type or "municipality",
-            state_code=state_code,
-            state=state_code,
-            city=channel.jurisdiction_name or "",
-            channel_id=channel.channel_id,
-            channel_type=channel.channel_type or "municipal",
+        self._with_reconnect(
+            lambda: upsert_rows(
+                self.conn,
+                rows,
+                jurisdiction_id=channel.jurisdiction_id or "unknown",
+                jurisdiction_name=channel.jurisdiction_name or channel.channel_title or channel.channel_id,
+                jurisdiction_type=channel.jurisdiction_type or "municipality",
+                state_code=state_code,
+                state=state_code,
+                city=channel.jurisdiction_name or "",
+                channel_id=channel.channel_id,
+                channel_type=channel.channel_type or "municipal",
+            )
         )
         return candidates, units
 
@@ -1411,18 +1462,23 @@ class PostgresYouTubeAdapter:
         from scrapers.youtube import catalog_channels
 
         state_filter = [s.upper() for s in states] if states else None
-        cur = self.conn.cursor(cursor_factory=RealDictCursor)
-        try:
-            excluded = set(catalog_channels.excluded_channel_ids(cur))
-            sources = [
-                catalog_channels.registry_channel_rows(cur, states_filter=state_filter),
-                catalog_channels.stored_channel_rows(
-                    cur, states_filter=state_filter, excluded=sorted(excluded)
-                ),
-            ]
-            catalog_only = catalog_channels.catalog_only_channel_rows(cur, states_filter=state_filter)
-        finally:
-            cur.close()
+
+        def _query() -> tuple[set[str], list[Any], list[Any]]:
+            cur = self.conn.cursor(cursor_factory=RealDictCursor)
+            try:
+                excluded = set(catalog_channels.excluded_channel_ids(cur))
+                sources = [
+                    catalog_channels.registry_channel_rows(cur, states_filter=state_filter),
+                    catalog_channels.stored_channel_rows(
+                        cur, states_filter=state_filter, excluded=sorted(excluded)
+                    ),
+                ]
+                catalog_only = catalog_channels.catalog_only_channel_rows(cur, states_filter=state_filter)
+                return excluded, sources, catalog_only
+            finally:
+                cur.close()
+
+        excluded, sources, catalog_only = self._with_reconnect(_query)
         # Last and unmerged, so these only add channels and never change which place a known one belongs to (#5659).
         merged = [*catalog_channels.merge_channel_rows(*sources), *catalog_channels.merge_channel_rows(catalog_only)]
         by_channel: dict[str, ChannelRef] = {}
@@ -1443,7 +1499,7 @@ class PostgresYouTubeAdapter:
         return [by_channel[cid] for cid in sorted(by_channel)]
 
     def load_states(self, channel_ids: Sequence[str]) -> dict[str, ChannelCrawlState]:
-        return load_crawl_states(self.conn, channel_ids)
+        return self._with_reconnect(lambda: load_crawl_states(self.conn, channel_ids))
 
     def check_channel_new_videos(
         self,
@@ -1513,12 +1569,14 @@ class PostgresYouTubeAdapter:
         newest_listed_at: datetime | None,
         oldest_listed_at: datetime | None,
     ) -> None:
-        record_new_check(
-            self.conn,
-            channel_id,
-            checked_at=checked_at,
-            newest_listed_at=newest_listed_at,
-            oldest_listed_at=oldest_listed_at,
+        self._with_reconnect(
+            lambda: record_new_check(
+                self.conn,
+                channel_id,
+                checked_at=checked_at,
+                newest_listed_at=newest_listed_at,
+                oldest_listed_at=oldest_listed_at,
+            )
         )
 
     def _get_loader(self) -> Any:
@@ -1558,7 +1616,7 @@ class PostgresYouTubeAdapter:
                 raise BlockError(f"YouTube refused the captions request: {refusal}") from loader.last_caption_error
             self._note_missing_caption(video, yt, loader.last_caption_error)
             return False
-        upsert_bronze_transcript(self.conn, video.video_id, yt)
+        self._with_reconnect(lambda: upsert_bronze_transcript(self.conn, video.video_id, yt))
         return True
 
     def _note_missing_caption(self, video: VideoCandidate, payload: Any, error: BaseException | None) -> None:
@@ -1583,11 +1641,13 @@ class PostgresYouTubeAdapter:
             return
         from scrapers.youtube.backfill_transcripts import record_transcript_unavailable
 
-        record_transcript_unavailable(
-            self.conn,
-            video.video_id,
-            status=status,
-            error=type(error).__name__ if error else "empty captions",
+        self._with_reconnect(
+            lambda: record_transcript_unavailable(
+                self.conn,
+                video.video_id,
+                status=status,
+                error=type(error).__name__ if error else "empty captions",
+            )
         )
 
     def check_videos(self, videos: Sequence[VideoCandidate]) -> list[VideoCandidate]:
@@ -1617,16 +1677,23 @@ class PostgresYouTubeAdapter:
     def _save_durations(self, rows: list[tuple[int, str]]) -> None:
         if not rows:
             return
-        cur = self.conn.cursor()
-        try:
-            for row in rows:
-                cur.execute(SAVE_DURATION_SQL, row)
-            self.conn.commit()
-        except Exception:
-            self.conn.rollback()
-            raise
-        finally:
-            cur.close()
+
+        def _write() -> None:
+            cur = self.conn.cursor()
+            try:
+                for row in rows:
+                    cur.execute(SAVE_DURATION_SQL, row)
+                self.conn.commit()
+            except Exception:
+                try:
+                    self.conn.rollback()
+                except Exception as rb_exc:  # noqa: BLE001 - connection may already be closed
+                    logger.debug("rollback skipped after error: {}", rb_exc)
+                raise
+            finally:
+                cur.close()
+
+        self._with_reconnect(_write)
 
     def _missing_captions_where(self, states: Sequence[str] | None) -> tuple[str, list[Any]]:
         from scrapers.youtube.backfill_jurisdiction_transcripts import GATED_CHANNEL_CLAUSE
@@ -1677,12 +1744,15 @@ class PostgresYouTubeAdapter:
             "y.duration_minutes "
             + where
         )
-        cur = self.conn.cursor(cursor_factory=RealDictCursor)
-        try:
-            cur.execute(sql, params)
-            rows = cur.fetchall()
-        finally:
-            cur.close()
+        def _query() -> list[Any]:
+            cur = self.conn.cursor(cursor_factory=RealDictCursor)
+            try:
+                cur.execute(sql, params)
+                return cur.fetchall()
+            finally:
+                cur.close()
+
+        rows = self._with_reconnect(_query)
         return [
             VideoCandidate(
                 video_id=str(r["video_id"]),
@@ -1757,13 +1827,15 @@ class PostgresYouTubeAdapter:
         history_done: bool,
         updated_at: datetime,
     ) -> None:
-        record_history_page(
-            self.conn,
-            channel_id,
-            oldest_listed_at=oldest_listed_at,
-            next_page_token=next_page_token,
-            history_done=history_done,
-            updated_at=updated_at,
+        self._with_reconnect(
+            lambda: record_history_page(
+                self.conn,
+                channel_id,
+                oldest_listed_at=oldest_listed_at,
+                next_page_token=next_page_token,
+                history_done=history_done,
+                updated_at=updated_at,
+            )
         )
 
     def count_waiting_retry(self, states: Sequence[str] | None) -> int:
@@ -1777,13 +1849,16 @@ class PostgresYouTubeAdapter:
         return self._count(*self._missing_captions_where(states))
 
     def _count(self, where: str, params: list[Any]) -> int:
-        cur = self.conn.cursor()
-        try:
-            cur.execute("SELECT COUNT(*) " + where, params)
-            row = cur.fetchone()
-            return int(row[0]) if row else 0
-        finally:
-            cur.close()
+        def _query() -> int:
+            cur = self.conn.cursor()
+            try:
+                cur.execute("SELECT COUNT(*) " + where, params)
+                row = cur.fetchone()
+                return int(row[0]) if row else 0
+            finally:
+                cur.close()
+
+        return self._with_reconnect(_query)
 
     def count_history_channels_left(self, states: Sequence[str] | None) -> int:
         channels = self.list_channels(states)

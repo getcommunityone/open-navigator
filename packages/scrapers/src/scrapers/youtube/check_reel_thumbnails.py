@@ -5,10 +5,13 @@ A removed or private video either returns HTTP 404 or returns YouTube's 120x90 g
 (real ``hqdefault.jpg`` stills are 480x360). Confirmed-gone IDs are upserted into ``bronze.bronze_youtube_video_gone``;
 no recording row or transcript is ever deleted.
 
+One request at a time, named ``open-navigator``, a second apart. A 403 or 429 stops the run: what was found is kept, and the
+next run goes on with the videos not yet checked against the list.
+
 Usage::
 
     python -m scrapers.youtube.check_reel_thumbnails --video-id PhZMyx_n3fE --dry-run
-    python -m scrapers.youtube.check_reel_thumbnails --limit 500 --min-interval 0.1
+    python -m scrapers.youtube.check_reel_thumbnails --limit 10000
 """
 
 from __future__ import annotations
@@ -22,11 +25,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 TABLE = "bronze.bronze_youtube_video_gone"
 THUMB_URL = "https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
 PLACEHOLDER_MAX_WIDTH = 120
+MIN_INTERVAL = 1.0
+# A refusal means stop, not try the next one.
+REFUSED = frozenset({403, 429})
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
@@ -105,14 +112,16 @@ def check_one(client: httpx.Client, video_id: str) -> dict[str, Any]:
 
 
 def select_reel_video_ids_sql(limit: int, *, table_exists: bool = True) -> tuple[str, list[Any]]:
+    """Newest meeting first, so a run that stops early has checked the clips readers see first."""
     where = ["r.player = 'youtube'"]
     if table_exists:
         where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} g WHERE g.video_id = r.video_id)")
     sql = f"""
-        SELECT DISTINCT r.video_id
+        SELECT r.video_id
         FROM public.reel r
         WHERE {" AND ".join(where)}
-        ORDER BY r.video_id
+        GROUP BY r.video_id
+        ORDER BY max(r.meeting_date) DESC NULLS LAST, r.video_id
         LIMIT %s
     """
     return sql, [limit]
@@ -124,28 +133,42 @@ def run_check(
     client: httpx.Client,
     save_gone: Any = None,
     dry_run: bool = False,
-    min_interval: float = 0.05,
+    min_interval: float = MIN_INTERVAL,
 ) -> dict[str, Any]:
     checked = 0
+    unreachable = 0
+    refused: int | None = None
     gone_rows: list[dict[str, Any]] = []
     for idx, vid in enumerate(video_ids):
         if idx > 0 and min_interval > 0:
             time.sleep(min_interval)
-        res = check_one(client, vid)
+        try:
+            res = check_one(client, vid)
+        except httpx.HTTPError as exc:
+            unreachable += 1
+            logger.warning("{}: could not be reached ({})", vid, type(exc).__name__)
+            if unreachable >= 5:
+                logger.error("Stopping: {} videos could not be reached", unreachable)
+                break
+            continue
         checked += 1
+        if res["http_status"] in REFUSED:
+            refused = res["http_status"]
+            logger.error("Stopping: i.ytimg.com answered {} after {:,} videos", refused, checked)
+            break
         if res["gone"]:
             gone_rows.append(res)
             if not dry_run and save_gone is not None:
                 save_gone(res)
             logger.info("Unavailable YouTube video {} ({})", vid, res["reason"])
-    return {"checked": checked, "gone": len(gone_rows), "items": gone_rows}
+    return {"checked": checked, "gone": len(gone_rows), "items": gone_rows, "refused": refused, "unreachable": unreachable}
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Check YouTube Reels thumbnails on i.ytimg.com (#5785).")
     p.add_argument("--video-id", action="append", default=[], help="specific YouTube video_id(s) to check")
-    p.add_argument("--limit", type=int, default=500, help="max YouTube video IDs from public.reel to check")
-    p.add_argument("--min-interval", type=float, default=0.05, help="seconds between HTTP requests")
+    p.add_argument("--limit", type=int, default=20_000, help="max YouTube video IDs from public.reel to check")
+    p.add_argument("--min-interval", type=float, default=MIN_INTERVAL, help="seconds between HTTP requests")
     p.add_argument("--dry-run", action="store_true", help="check HTTP responses without writing to bronze")
     p.add_argument("--dsn", "--database-url", dest="dsn", default="")
     return p
@@ -185,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 cur.execute(UPSERT_SQL, row)
             conn.commit()
 
-        with httpx.Client(follow_redirects=True) as client:
+        with httpx.Client(follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
             summary = run_check(
                 video_ids,
                 client=client,
@@ -197,7 +220,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         if conn is not None:
             conn.close()
-    return 0
+    return 1 if summary["refused"] or summary["unreachable"] >= 5 else 0
 
 
 if __name__ == "__main__":

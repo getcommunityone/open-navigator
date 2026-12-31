@@ -16,16 +16,26 @@ function inline(text: string): ReactNode[] {
   )
 }
 
+const NOBODY_SPOKE = /^(?:there (?:was|were) )?no (?:one|members? of the public|public|written|other|in-person|speakers?|comments?|residents?)\b/i
+
+/** In the public comment section, what people said comes before the line that says nobody spoke on the other items (#5821). */
+export function spokenFirst(heading: string, items: string[]): string[] {
+  if (!/public comment/i.test(heading)) return items
+  const silent = (li: string) => NOBODY_SPOKE.test(li.replace(/\*\*/g, ''))
+  return [...items.filter((li) => !silent(li)), ...items.filter(silent)]
+}
+
 export default function OpenPublicaSummary({ markdown, skipTitle = true }: { markdown: string; skipTitle?: boolean }) {
   const blocks: ReactNode[] = []
   let list: string[] = []
   let firstHeading = true
+  let section = ''
 
   const flush = () => {
     if (list.length) {
       blocks.push(
         <ul key={`ul-${blocks.length}`} className="my-2 list-disc space-y-1 pl-5">
-          {list.map((li, i) => (
+          {spokenFirst(section, list).map((li, i) => (
             <li key={i}>{inline(li)}</li>
           ))}
         </ul>,
@@ -43,6 +53,7 @@ export default function OpenPublicaSummary({ markdown, skipTitle = true }: { mar
     const h = /^(#{1,6})\s+(.*)$/.exec(line)
     if (h) {
       flush()
+      section = h[2]
       // The first "# Title" repeats the meeting title shown above it.
       if (skipTitle && firstHeading && h[1].length === 1) {
         firstHeading = false

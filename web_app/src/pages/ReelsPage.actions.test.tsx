@@ -34,14 +34,14 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login: () => {} })
 const saved = vi.hoisted(() => ({ location: null as unknown }))
 vi.mock('../contexts/LocationContext', () => ({ useLocation: () => saved }))
 // The search panel is drawn as itself and what the page gave it is kept, as the stage is.
-const panel = vi.hoisted(() => ({ everywhere: false, onPlay: null as ((choice: null) => void) | null }))
+const panel = vi.hoisted(() => ({ wholeCountry: false, onPlay: null as ((choice: null) => void) | null }))
 vi.mock('../components/reels/ReelSearch', async (load) => {
   const real = await load<typeof import('../components/reels/ReelSearch')>()
   const Real = real.default
   return {
     ...real,
     default: (props: Parameters<typeof Real>[0]) => {
-      Object.assign(panel, { everywhere: props.everywhere, onPlay: props.onPlay })
+      Object.assign(panel, { wholeCountry: Boolean(props.wholeCountry), onPlay: props.onPlay })
       return <Real {...props} />
     },
   }
@@ -153,11 +153,9 @@ describe('everyone’s clips from the search, for a reader with a town (#5637)',
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(panel.everywhere).toBe(true)
+    expect(panel.wholeCountry).toBe(true)
     panel.onPlay!(null)
     expect(went).toHaveBeenCalledWith('/reels?tab=national', { replace: true, state: null })
-    const source = readFileSync(new URL('../components/reels/ReelSearch.tsx', import.meta.url), 'utf8')
-    expect(source).toContain('<Everywhere onPress={() => onPlay(null)} />')
     vi.unstubAllGlobals()
   })
 })

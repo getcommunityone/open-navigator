@@ -5,9 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad, youtubeThumbnailCandidates } from '../../lib/youtubeThumbnail'
 import type { Reel } from '../../utils/reels'
-import { isStillExhausted, visibleStripReels } from './missingStill'
+import { saysVideoGone, visibleStripReels } from './missingStill'
 import ReelStage from './ReelStage'
 import ReelStill from './ReelStill'
 import { ReelsStripView } from './ReelsStrip'
@@ -64,26 +63,12 @@ function capture(component: () => ReactNode): ReactNode {
 }
 
 describe('missing YouTube still on the Reels card (#5785)', () => {
-  it('marks a YouTube clip exhausted only after every candidate fails (404 or 120x90 placeholder), never for file clips', () => {
-    const candidates = youtubeThumbnailCandidates('PhZMyx_n3fE')
-    expect(candidates).toHaveLength(3)
-
-    let state = INITIAL_THUMBNAIL_STATE
-    expect(isStillExhausted('youtube', 'PhZMyx_n3fE', state)).toBe(false)
-    // 404 on maxresdefault and sddefault, then 120x90 placeholder on hqdefault:
-    state = onThumbnailError(state)
-    state = onThumbnailError(state)
-    expect(isStillExhausted('youtube', 'PhZMyx_n3fE', state)).toBe(false)
-    state = onThumbnailLoad(state, { naturalWidth: 120 })
-    expect(isStillExhausted('youtube', 'PhZMyx_n3fE', state)).toBe(true)
-
-    // A real 480x360 hqdefault still stays loaded and is never marked exhausted.
-    const real = onThumbnailLoad(onThumbnailError(onThumbnailError(INITIAL_THUMBNAIL_STATE)), { naturalWidth: 480 })
-    expect(real.loaded).toBe(true)
-    expect(isStillExhausted('youtube', 'PhZMyx_n3fE', real)).toBe(false)
-
-    // Open Publica file clips have no YouTube still and are never marked missing.
-    expect(isStillExhausted('file', 'openpublica:9', state)).toBe(false)
+  it('takes only YouTube’s own small grey picture, on the still every video has, as a sign the video is gone', () => {
+    expect(saysVideoGone('youtube', { naturalWidth: 120 })).toBe(true)
+    // The large stills are missing for many good videos: only the last one counts.
+    expect(saysVideoGone('youtube', { naturalWidth: 120 }, false)).toBe(false)
+    expect(saysVideoGone('youtube', { naturalWidth: 480 })).toBe(false)
+    expect(saysVideoGone('file', { naturalWidth: 120 })).toBe(false)
   })
 
   it('wires onMissing from ReelStage through to ReelStill with the clip', () => {
@@ -124,13 +109,18 @@ describe('missing YouTube still on Home’s ReelsStrip (#5785)', () => {
     expect(visibleStripReels([pool[0]!], undefined, [pool[0]!.videoId], 4)).toEqual([])
   })
 
-  it('attaches onError and placeholder onLoad checks to YouTube strip images', () => {
+  it('drops a clip on YouTube’s grey picture, and keeps it when the picture can’t be fetched', () => {
     const r = makeReel(1, { videoId: 'PhZMyx_n3fE' })
+    const onMissing = vi.fn()
     const tree = capture(() => ReelsStripView({ reels: [r], total: 1 }))
     const clip = all(tree, (p) => p.reel === r)[0]!
-    const clipTree = (clip.type as (props: Props) => ReactNode)(clip.props)
+    const clipTree = (clip.type as (props: Props) => ReactNode)({ ...clip.props, onMissing })
     const img = all(clipTree, (_, type) => type === 'img')[0]!
-    expect(typeof img.props.onError).toBe('function')
-    expect(typeof img.props.onLoad).toBe('function')
+    expect(img.props.onError).toBeUndefined()
+    const load = img.props.onLoad as (e: { currentTarget: { naturalWidth: number } }) => void
+    load({ currentTarget: { naturalWidth: 480 } })
+    expect(onMissing).not.toHaveBeenCalled()
+    load({ currentTarget: { naturalWidth: 120 } })
+    expect(onMissing).toHaveBeenCalledOnce()
   })
 })

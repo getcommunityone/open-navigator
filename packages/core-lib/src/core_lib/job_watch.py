@@ -29,12 +29,19 @@ import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 
 from core_lib.paths import repo_root
 from core_lib.redact import redact_secrets
-from core_lib.systemd_units import default_unit_dir, outdated_units
+from core_lib.systemd_units import (
+    Systemctl,
+    default_unit_dir,
+    find_unit_files,
+    outdated_units,
+    run_systemctl,
+)
 
 LONG_JOB_SECONDS = 3600  # shorter jobs are never reported
 QUIET_SECONDS = 3600  # the Batch jobs page calls a job stalled after the same time
@@ -42,6 +49,9 @@ BUSY_CPU_SECONDS = 30  # a quiet job that used this much processor time since th
 DISK_LOW_GB = 10
 DISK_OK_GB = 15  # say it is fixed only here, so a disk hovering at the limit sends one alert
 DISKS = ("/mnt/c", "/")
+# User-local CommunityOne Navigator units that live outside packages/*/systemd/ (#5894).
+EXTRA_WATCHED_UNITS = ("discover-watch.service", "discover-lane.service")
+_UNSET = object()
 _TICKS = os.sysconf("SC_CLK_TCK")
 _PREFIX = re.compile(r"^\d{4}-\d\d-\d\d[ T][\d:.,]+\s*\|\s*\w+\s*\|\s*(?:\S+:\S+:\d+\s+-\s+)?")
 _ANSI = re.compile(r"\x1b?\[\d*m")
@@ -75,6 +85,36 @@ class State:
     jobs: dict[str, Job] = field(default_factory=dict)
     low_disks: list[str] = field(default_factory=list)
     old_units: list[str] = field(default_factory=list)  # installed jobs that don't match the merged version
+    failed_units: list[str] = field(default_factory=list)  # watched systemd user units in failed state (#5894)
+
+
+def watched_unit_names(root: Path) -> set[str]:
+    """Repo-tracked systemd unit names plus user-local CommunityOne Navigator watcher units."""
+    return {p.name for p in find_unit_files(root)} | set(EXTRA_WATCHED_UNITS)
+
+
+def failed_systemd_units(
+    watched: set[str] | None = None,
+    *,
+    systemctl: Systemctl = run_systemctl,
+) -> list[str] | None:
+    """Sorted failed systemd user unit names (filtered to ``watched`` when given), or None if unavailable."""
+    try:
+        rc, output = systemctl(["list-units", "--state=failed", "--plain", "--no-legend", "--no-pager"])
+    except OSError as exc:
+        logger.warning("Could not query failed systemd user units: {}", exc)
+        return None
+    if rc != 0:
+        logger.warning("systemctl --user list-units --state=failed exited {}", rc)
+        return None
+    failed = {
+        line.split()[0]
+        for line in output.splitlines()
+        if line.strip()
+    }
+    if watched is not None:
+        failed &= watched
+    return sorted(failed)
 
 
 def running_jobs(root: Path, proc: Path = Path("/proc")) -> dict[str, Job]:
@@ -192,6 +232,7 @@ def compare(
     free_gb: Mapping[str, float],
     now: float,
     old_units: Sequence[str] = (),
+    failed_units: Sequence[str] | None = None,
 ) -> tuple[State, list[News]]:
     """The new state, and what changed since ``before``."""
     after, news = State(), []
@@ -227,6 +268,21 @@ def compare(
             fix = f"python -m core_lib.systemd_units install {unit}"
             news.append(News(f"Old version: {unit} doesn't match the merged one. To update it: {fix}", True))
     news += [News(f"Up to date: {unit}") for unit in before.old_units if unit not in after.old_units]
+    if failed_units is None:
+        # systemd unreachable: keep prior state so we never emit false recovery alerts.
+        after.failed_units = list(before.failed_units)
+    else:
+        after.failed_units = sorted(set(failed_units))
+        for unit in after.failed_units:
+            if unit not in before.failed_units:
+                news.append(
+                    News(f"Failed service: {unit} is in failed state. Check: journalctl --user -u {unit} -n 40", True)
+                )
+        news += [
+            News(f"Recovered: {unit} is no longer failed")
+            for unit in before.failed_units
+            if unit not in after.failed_units
+        ]
     return after, news
 
 
@@ -243,7 +299,12 @@ def load_state(path: Path) -> State:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         jobs = {k: Job(**v) for k, v in raw["jobs"].items()}
-        return State(jobs, list(raw["low_disks"]), list(raw.get("old_units", [])))
+        return State(
+            jobs,
+            list(raw["low_disks"]),
+            list(raw.get("old_units", [])),
+            list(raw.get("failed_units", [])),
+        )
     except (OSError, ValueError, KeyError, TypeError):
         return State()
 
@@ -293,17 +354,20 @@ def check(
     jobs: Mapping[str, Job] | None = None,
     free_gb: Mapping[str, float] | None = None,
     old_units: Sequence[str] | None = None,
+    failed_units: Any = _UNSET,
     now: float | None = None,
 ) -> list[News]:
     """One check. The new state is kept only once the alert is out, so a failed send is tried again next time."""
     now = time.time() if now is None else now
     path = root / "job_watch" / "state.json"
+    repo = repo_root(__file__)
     state, news = compare(
         load_state(path),
         running_jobs(root) if jobs is None else jobs,
         free_space() if free_gb is None else free_gb,
         now,
-        outdated_units(repo_root(__file__), default_unit_dir()) if old_units is None else old_units,
+        outdated_units(repo, default_unit_dir()) if old_units is None else old_units,
+        failed_systemd_units(watched_unit_names(repo)) if failed_units is _UNSET else failed_units,
     )
     news.sort(key=lambda n: not n.bad)
     for item in news:

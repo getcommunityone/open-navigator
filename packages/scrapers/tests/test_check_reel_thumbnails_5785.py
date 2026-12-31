@@ -48,6 +48,25 @@ def test_run_check_records_only_gone_videos_and_respects_dry_run() -> None:
         ]
 
 
+def test_a_refusal_stops_the_run_and_keeps_what_was_found() -> None:
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        vid = request.url.path.split("/")[2]
+        asked.append(vid)
+        return httpx.Response(429 if vid == "refused0001" else 404)
+
+    saved: list[dict[str, Any]] = []
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        out = crt.run_check(["gone0000001", "refused0001", "notasked001"], client=client, save_gone=saved.append, min_interval=0)
+    assert asked == ["gone0000001", "refused0001"]
+    assert out["refused"] == 429 and [r["video_id"] for r in saved] == ["gone0000001"]
+
+
+def test_a_run_waits_a_second_between_requests_by_default() -> None:
+    assert crt.build_parser().parse_args([]).min_interval >= 1.0
+
+
 def test_select_sql_filters_youtube_and_skips_already_recorded_gone_videos() -> None:
     sql, params = crt.select_reel_video_ids_sql(250, table_exists=True)
     assert "r.player = 'youtube'" in sql

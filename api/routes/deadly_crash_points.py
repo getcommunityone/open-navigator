@@ -13,7 +13,7 @@ health center layer (#2960).
     One row per state: its mapped crashes, the people who died in them, and their bounds, with the years covered.
 
 ``GET /api/traffic-safety/streets?state=&city=``
-    One town's crashes grouped by the road the source names, most crashes first, for the topic site's "One street" page.
+    One town's crashes, counted by where they happened as My block counts them (#5869), grouped by the road the source names, most crashes first, for the topic site's "One street" page.
     Each crash has only its month and year, how many people died and whether someone outside a moving vehicle was involved.
 
 Every crash is from NHTSA's Fatality Analysis Reporting System. Nothing about who was in a crash is in the table, and
@@ -293,20 +293,39 @@ def _city_key_sql(value: str) -> str:
     return f"regexp_replace({expr}, '[^a-z0-9]', '', 'g')"
 
 
-# $1 state, $2 city. The source writes cities in capitals. The years are the whole
-# table's: a town with no crash in the last year is still covered for it.
+# $1 state, $2 city. A crash is the town's when it happened inside its boundary (nearby_place), as My block counts it (#5869):
+# the record leaves the city out of some, and writes the next town's on others. A name that is no one city or town of ours is
+# matched against the city the record writes. The years are the whole table's: a town with no crash in the last year is still
+# covered for it.
 _STREETS_SQL = f"""
     WITH span AS (
         SELECT min(crash_year) AS first_year, max(crash_year) AS last_year,
                max(crash_year) FILTER (WHERE NOT is_final) AS provisional_year
         FROM fatal_crash
+    ),
+    named AS MATERIALIZED (
+        SELECT j.jurisdiction_id, j.jurisdiction_type, count(*) OVER (PARTITION BY j.jurisdiction_type) AS same_name
+        FROM jurisdictions AS j
+        WHERE j.state_code = $1 AND j.jurisdiction_type IN ('city', 'town')
+          AND {_city_key_sql("j.name")} = {_city_key_sql("$2::text")}
+    ),
+    place AS MATERIALIZED (
+        SELECT jurisdiction_id FROM named WHERE same_name = 1 ORDER BY jurisdiction_type = 'city' DESC LIMIT 1
+    ),
+    crash AS (
+        SELECT f.* FROM nearby_place AS n
+        JOIN fatal_crash AS f ON f.fatal_crash_id = substr(n.nearby_place_id, length('crash:') + 1)
+        WHERE n.kind = 'crash'
+          AND (n.jurisdiction_id = (SELECT jurisdiction_id FROM place) OR n.town_jurisdiction_id = (SELECT jurisdiction_id FROM place))
+        UNION ALL
+        SELECT f.* FROM fatal_crash AS f
+        WHERE NOT EXISTS (SELECT 1 FROM place) AND f.state_code = $1
+          AND {_city_key_sql("f.city_name")} = {_city_key_sql("$2::text")}
     )
     SELECT s.first_year, s.last_year, s.provisional_year,
            c.road_name, c.crash_year, c.crash_month, c.deaths, c.involved_nonmotorist
     FROM span AS s
-    LEFT JOIN fatal_crash AS c
-      ON c.state_code = $1
-     AND {_city_key_sql("c.city_name")} = {_city_key_sql("$2::text")}
+    LEFT JOIN crash AS c ON true
     ORDER BY c.crash_year DESC, c.crash_month DESC NULLS LAST, c.fatal_crash_id
 """
 

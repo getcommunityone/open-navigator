@@ -65,7 +65,6 @@ describe('showsPageClose', () => {
       '/alerts',
       '/policy-questions',
       '/decisions-map',
-      '/how-it-works',
       '/chat',
       '/about',
       '/corrections',

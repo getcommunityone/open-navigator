@@ -217,7 +217,7 @@ export function ContactOfficials({ contacts, place }: { contacts: OfficialContac
   )
 }
 
-/** Who sits on the council, as the government's own website lists them (#5794). */
+/** Who sits on the council, as the government's own website lists them (#5794), or a mayor from an outside list, credited (#5934). */
 function CouncilMembers({ members }: { members: OfficialMember[] }) {
   const site = members.find((m) => m.contact_url)?.contact_url
   return (
@@ -230,11 +230,12 @@ function CouncilMembers({ members }: { members: OfficialMember[] }) {
           <li key={m.official_id} className="py-3">
             <p className="font-semibold text-gray-900">{m.name}</p>
             {m.office && <p className="text-sm text-gray-600">{m.office}</p>}
+            {m.source_name && <p className="text-sm text-gray-600">Source: {m.source_name}</p>}
           </li>
         ))}
       </ul>
       <p className="mt-3 text-sm text-gray-600">
-        We have no official phone or email for {members.length === 1 ? 'this member' : 'these members'}.
+        We have no official phone or email for {members.length === 1 ? 'this official' : 'these officials'}.
         {site && (
           <>
             {' '}

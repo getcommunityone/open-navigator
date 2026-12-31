@@ -25,7 +25,8 @@ models:
       jurisdiction homepage crawl's day-dated agenda/minutes PDFs for counties, municipalities,
       and school districts in every state (source='scraped_meetings', #392, #400), and Granicus / Legistar meetings
       (source='legistar' | 'granicus', #536) whose content is the agenda / minutes
-      text the platform serves.
+      text the platform serves, and files archive.org saved from governments' own websites
+      (source='web_archive', #5880), only where no other source has the file.
     config:
       materialized: table
       on_schema_change: fail
@@ -122,7 +123,7 @@ models:
           index (see the model's indexes config).
         data_type: tsvector
       - name: source
-        description: "Scrape source — 'suiteone' (SuiteOne portal listing), 'scraped_meetings' (nationwide homepage crawl), or the meeting platform's name ('legistar', 'granicus', ..., #536, the same list as stg_platform_meetings)."
+        description: "Scrape source — 'suiteone' (SuiteOne portal listing), 'scraped_meetings' (nationwide homepage crawl), or the meeting platform's name ('legistar', 'granicus', ..., #536, the same list as stg_platform_meetings), or 'web_archive' (a file archive.org saved from the government's own website, #5880; its document_url is the saved copy)."
         data_type: text
         constraints:
           - type: not_null
@@ -131,7 +132,7 @@ models:
               arguments:
                 values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe',
                          'swagit', 'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo',
-                         'powerdms', 'boardbook', 'eboard', 'parentsquare', 'own_website']
+                         'powerdms', 'boardbook', 'eboard', 'parentsquare', 'own_website', 'web_archive']
       - name: created_at
         description: "When the document row was landed in bronze."
         data_type: timestamp
@@ -145,6 +146,8 @@ unit_tests:
     model: event_meeting_document
     given:
       - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('int_web_archive_meeting_document')
         rows: []
       - input: ref('stg_platform_meeting_documents')
         rows: []
@@ -181,6 +184,8 @@ unit_tests:
     given:
       - input: ref('stg_suiteone_meeting_documents')
         rows: []
+      - input: ref('int_web_archive_meeting_document')
+        rows: []
       - input: ref('stg_scraped_meeting_documents')
         rows: []
       - input: ref('stg_platform_meeting_documents')
@@ -203,6 +208,8 @@ unit_tests:
     model: event_meeting_document
     given:
       - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('int_web_archive_meeting_document')
         rows: []
       - input: ref('stg_platform_meeting_documents')
         rows: []
@@ -236,6 +243,8 @@ unit_tests:
     model: event_meeting_document
     given:
       - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('int_web_archive_meeting_document')
         rows: []
       - input: ref('stg_scraped_meeting_documents')
         rows: []
@@ -276,3 +285,46 @@ unit_tests:
             ('agenda-next-month', 'agenda', current_date + 30),
             ('minutes-today', 'minutes', current_date)
         ) as d(id, kind, doc_date)
+
+  # #5880: a file archive.org saved from a government's own website is listed only when no other source has it.
+  - name: web_archive_file_is_not_listed_twice_5880
+    description: >
+      Left out: the same address as another source's, with or without "www."; the same board's agenda of that day on another
+      platform; and a file with no name when another source has an agenda that day, since it may be the same one. Kept: the
+      minutes when only the agenda is held, another board's agenda, another day's, and a CivicPlus file with another number.
+    model: event_meeting_document
+    given:
+      - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('stg_scraped_meeting_documents')
+        rows: []
+      - input: ref('stg_platform_meeting_documents')
+        rows:
+          - {event_meeting_document_id: held-council, jurisdiction_id: springfield_0177256, census_geoid: '0177256', url_sha256: h1, state_code: AL, document_type: agenda, document_url: 'https://springfield.legistar.com/a1', doc_date: '2026-03-03', meeting_title: City Council, body_key: council, source: legistar}
+          - {event_meeting_document_id: held-own, jurisdiction_id: springfield_0177256, census_geoid: '0177256', url_sha256: h2, state_code: AL, document_type: minutes, document_url: 'https://www.springfield.gov/files/minutes-3-4-2026.pdf', doc_date: null, meeting_title: Minutes, body_key: null, source: own_website}
+          - {event_meeting_document_id: held-civicplus, jurisdiction_id: springfield_0177256, census_geoid: '0177256', url_sha256: h3, state_code: AL, document_type: agenda, document_url: 'https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_03052026-11', doc_date: '2026-03-05', meeting_title: null, body_key: null, source: civicplus_agenda_center}
+      - input: ref('int_web_archive_meeting_document')
+        rows:
+          - {event_meeting_document_id: same-address, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w1, state_code: AL, document_type: minutes, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/files/minutes-3-4-2026.pdf', doc_date: '2026-03-04', meeting_title: null, body_key: null, source: web_archive}
+          - {event_meeting_document_id: same-board-and-day, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w2, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/council-agenda-3-3-2026.pdf', doc_date: '2026-03-03', meeting_title: Council, body_key: council, source: web_archive}
+          - {event_meeting_document_id: no-name-same-day, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w3, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/agenda-3-3-2026.pdf', doc_date: '2026-03-03', meeting_title: null, body_key: null, source: web_archive}
+          - {event_meeting_document_id: minutes-not-held, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w4, state_code: AL, document_type: minutes, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/council-minutes-3-3-2026.pdf', doc_date: '2026-03-03', meeting_title: Council, body_key: council, source: web_archive}
+          - {event_meeting_document_id: other-board, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w5, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/planning-agenda-3-3-2026.pdf', doc_date: '2026-03-03', meeting_title: Planning Commission, body_key: planning, source: web_archive}
+          - {event_meeting_document_id: other-day, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w6, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000if_/https://springfield.gov/council-agenda-2-3-2026.pdf', doc_date: '2026-02-03', meeting_title: Council, body_key: council, source: web_archive}
+          - {event_meeting_document_id: civicplus-same-number, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w7, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000/https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_03052026-11?html=true', doc_date: '2026-03-05', meeting_title: null, body_key: null, source: web_archive}
+          - {event_meeting_document_id: civicplus-other-number, jurisdiction_id: springfield_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: w8, state_code: AL, document_type: agenda, document_url: 'https://web.archive.org/web/20260310000000if_/https://www.springfield.gov/AgendaCenter/ViewFile/Agenda/_03052026-12', doc_date: '2026-03-05', meeting_title: null, body_key: null, source: web_archive}
+      - input: ref('event_meeting')
+        rows: []
+      - input: source('bronze', 'bronze_meeting_document_text')
+        rows: []
+      - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
+        rows: []
+    expect:
+      rows:
+        - {event_meeting_document_id: held-council, source: legistar}
+        - {event_meeting_document_id: held-own, source: own_website}
+        - {event_meeting_document_id: held-civicplus, source: civicplus_agenda_center}
+        - {event_meeting_document_id: minutes-not-held, source: web_archive}
+        - {event_meeting_document_id: other-board, source: web_archive}
+        - {event_meeting_document_id: other-day, source: web_archive}
+        - {event_meeting_document_id: civicplus-other-number, source: web_archive}

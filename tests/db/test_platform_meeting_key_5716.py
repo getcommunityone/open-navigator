@@ -43,6 +43,7 @@ TABLES = """
         meeting_id text, jurisdiction_id text, meeting_date date, video_id text, in_our_archive boolean
     );
     CREATE TEMP TABLE tmp_meeting_source_map (source_id text, meeting_date date);
+    CREATE TEMP TABLE tmp_bronze_meeting_agenda_item (jurisdiction_id text, url_sha256 text, items text[]);
     CREATE TEMP TABLE tmp_event_meeting_document (
         event_meeting_document_id text, jurisdiction_id text, state_code text, state text, doc_date date,
         body_name text, meeting_title text, document_url text, document_type text, source text, created_at timestamp
@@ -141,6 +142,19 @@ def test_the_place_list_keeps_every_civicplus_file(cur) -> None:
     assert kept - {"legistar", "granicus"} == KEPT and len(kept & {"legistar", "granicus"}) == 1
     cur.execute(_render("tests/assert_place_platform_meeting_one_per_body_day.sql"))
     assert cur.fetchall() == []
+
+
+@pytest.mark.db
+def test_an_agendas_items_reach_its_own_meeting_only(cur) -> None:
+    """#5814: matched on the agenda's address; an agenda with nothing worth saying, or not read, is null."""
+    _meetings(cur, "date '2026-12-07'")
+    for url, items in ((_file(1900), ["Rezoning of the old mill"]), ("https://a.gov/one.pdf", [])):
+        cur.execute(
+            "INSERT INTO tmp_bronze_meeting_agenda_item VALUES "
+            "('j1', encode(sha256(convert_to(%s, 'UTF8')), 'hex'), %s::text[])", (url, items))
+    cur.execute(f"CREATE TEMP TABLE tmp_place_platform_meeting AS {_render('models/marts/place_platform_meeting.sql')}")
+    cur.execute("SELECT platform_meeting_id, agenda_items FROM tmp_place_platform_meeting WHERE agenda_items IS NOT NULL")
+    assert cur.fetchall() == [("cp-work", ["Rezoning of the old mill"])]
 
 
 @pytest.mark.db

@@ -2249,7 +2249,7 @@ async def unified_search(
     offset: int = Query(0, ge=0, description="Number of results to skip (for pagination)"),
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
-    counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. persons/grants with no query or place; leaders is counted unscoped in counts_only mode, #5884) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
     name_starts: bool = Query(False, description="The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only."),
     per_type: bool = Query(False, description="When true, return up to `limit` results per requested type instead of slicing the merged list to `limit` total. Keeps typeahead previews balanced across categories."),
     date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news, newsletters (by week) and events dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
@@ -2563,8 +2563,9 @@ async def unified_search(
             )))
 
         # Accurate per-type counts for the paginated people categories whenever
-        # the result set is filtered (query and/or location scope).
-        if is_filtered and 'leaders' in requested_types:
+        # the result set is filtered (query and/or location scope). Leaders is also
+        # counted unscoped in counts_only mode (#5884) for the search panel chips.
+        if (is_filtered or counts_only) and 'leaders' in requested_types:
             count_tasks.append(('leaders', count_leaders(query=q, state=state, city=city, county_fips=county_fips)))
         if is_filtered and 'persons' in requested_types:
             count_tasks.append(('persons', count_persons(

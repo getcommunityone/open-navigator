@@ -608,9 +608,13 @@ from api.routes import decision_stance as decision_stance_routes
 
 app.include_router(decision_stance_routes.router, prefix="/api")
 # Ready-to-play decision clips for the Reels page (#5432).
+from api.routes import my_block as my_block_routes
 from api.routes import reels as reels_routes
+from api.routes import reels_near as reels_near_routes
 
 app.include_router(reels_routes.router, prefix="/api")
+app.include_router(reels_near_routes.router, prefix="/api")
+app.include_router(my_block_routes.router, prefix="/api")
 # The Topic map of Reels: one meeting's clips by time, theme, place and official (#5525).
 from api.routes import reel_map as reel_map_routes
 
@@ -923,6 +927,10 @@ app.include_router(speaker_claims_routes.router, prefix="/api")
 from api.routes import zip_lookup as zip_lookup_routes
 
 app.include_router(zip_lookup_routes.router, prefix="/api")
+# The public schools a search names, each with its district's page (#5832). Router prefix is "/lookup".
+from api.routes import school_lookup as school_lookup_routes
+
+app.include_router(school_lookup_routes.router, prefix="/api")
 # Place header photo from Wikimedia Commons with its credit (#2327). Router prefix is "/jurisdiction".
 from api.routes import place_photo as place_photo_routes
 
