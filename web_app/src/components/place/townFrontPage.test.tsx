@@ -100,6 +100,12 @@ describe('the decisions that lead the page', () => {
     expect(justDecidedTitle(null, TODAY)).toBe('Latest decisions')
   })
 
+  it('never leads with a meeting we hold only an agenda for (#5777)', () => {
+    const agenda = (id: number) => meeting(id, null, { analyzed: false, source: 'platform', title: 'Agenda', video_id: null })
+    expect(leadMeetings([agenda(1), agenda(2)])).toEqual({ shown: [], decided: false })
+    expect(ids(leadMeetings([agenda(1), meeting(2, null)]).shown)).toEqual([2])
+  })
+
   it('shows the newest meetings, called that, when none holds a decision', () => {
     const { shown, decided } = leadMeetings([meeting(1, null), meeting(2, null), meeting(3, null)])
     expect(ids(shown)).toEqual([1, 2])

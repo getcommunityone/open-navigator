@@ -6,6 +6,7 @@ import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { decisionIdFromUrl } from '../../lib/savedDecisions'
 import { outcomeLabel, outcomeTone } from '../../utils/decisionOutcome'
 import type { Dated } from '../../utils/feed'
+import { isGenericRecordTitle } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
 import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
@@ -38,6 +39,8 @@ export interface FeedPost extends Dated {
   /** The second in the recording the card is about; null when none is recorded. */
   startSeconds: number | null
   meetingUrl: string | null
+  /** We hold only the government's agenda or minutes: no video and no page of ours (#5777). */
+  recordsOnly?: boolean
   decisionUrl: string | null
   /** The decision the card leads with (`event_decision_id`), which Save keeps; null when the card has none. */
   decisionId: string | null
@@ -162,7 +165,7 @@ export function meetingPost(m: MeetingCard): FeedPost {
   const said = clean(lead?.decision_headline)
   const headline = said
     ? plainHeadline(said, lead?.decision_statement)
-    : (light ? clean(m.headline_title) : '') || plainMeetingTitle(m.title) || named || m.record_label || 'Public meeting'
+    : (light ? clean(m.headline_title) : '') || (platform && isGenericRecordTitle(m.title) ? '' : plainMeetingTitle(m.title)) || named || 'Public meeting'
   // A meeting with no decision can be headed by its board's name, which isn't said twice.
   const body = named === headline ? null : named
   const summary = analyzed ? clean(m.meeting_summary) || clean(m.headline_summary) : light ? clean(m.headline_summary) : ''
@@ -181,6 +184,7 @@ export function meetingPost(m: MeetingCard): FeedPost {
     vote: voteText(lead?.yes, lead?.no),
     note: platform ? platformSourceNote(m) ?? m.record_label ?? null : !analyzed && !light ? NOT_ANALYZED : null,
     videoId: m.video_id,
+    recordsOnly: platform,
     startSeconds,
     meetingUrl: url && startSeconds && url.startsWith('/') && !url.includes('?') ? `${url}?t=${startSeconds}` : url,
     decisionUrl: lead?.event_decision_id ? `/decisions/${encodeURIComponent(lead.event_decision_id)}` : null,

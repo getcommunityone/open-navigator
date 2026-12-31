@@ -21,6 +21,7 @@ import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
+import { isPlatformMeeting } from '../../utils/whatsNewCard'
 import JustDecided from '../../components/place/JustDecided'
 import LawsAndBills from '../../components/place/LawsAndBills'
 import { officialVotesQuery } from '../../components/place/OfficialVotes'
@@ -479,11 +480,12 @@ function SafetyNews({ place, excludeIds, excludeTitles }: {
 /** A called-off meeting is named so by its own government, in its title. */
 const CANCELED = /\bcancel(?:l)?ed\b/i
 
-/** The meetings a town's front page leads with, and whether they are there for a decision. */
+/** The meetings a town's front page leads with, and whether they are there for a decision. A meeting we hold only an agenda or
+ *  minutes for never leads: it has no video, no page and no picture of its own, so it is a row in the list (#5777). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function leadMeetings(meetings: MeetingCard[] | undefined): { shown: MeetingCard[]; decided: boolean } {
   const decided = justDecided(meetings)
-  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !aboutPrivatePerson(m) && !CANCELED.test(m.title ?? '')).slice(0, 2), decided: false }
+  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !isPlatformMeeting(m) && !aboutPrivatePerson(m) && !CANCELED.test(m.title ?? '')).slice(0, 2), decided: false }
 }
 
 export default function TownFrontPage() {
@@ -538,6 +540,7 @@ export default function TownFrontPage() {
   const meetingsFailed = meetings.isError || (meetings.isPending && meetingsTimeout.timedOut)
 
   const { shown, decided } = leadMeetings(rollup ? [] : meetings.data)
+  const listLeads = !rollup && shown.length === 0 && (meetings.data?.length ?? 0) > 0
   const upcoming = nextUp(comingUp.items, events.data?.events, today)
   const stories = topStories(edition)
   const showStories = rollup && Boolean(edition) && (stories.length > 0 || weeks.length > 1)
@@ -593,11 +596,13 @@ export default function TownFrontPage() {
                   />
                 )}
                 <JustDecided meetings={shown} decided={decided} today={today} />
-                {meetings.isSuccess && shown.length === 0 && (
+                {meetings.isSuccess && meetings.data.length === 0 && (
                   <p className="m-0 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="town-no-lead">
-                    {meetings.data.length === 0 ? `No meetings recorded for ${place.name} yet.` : `${place.name}’s latest meetings are listed below.`}
+                    {`No meetings recorded for ${place.name} yet.`}
                   </p>
                 )}
+                {/* With no meeting for a card, the list itself takes the cards' place (#5777). */}
+                {listLeads && <LatestMeetingsList meetings={meetings.data ?? []} place={place} />}
               </>
             )}
           </div>
@@ -651,7 +656,7 @@ export default function TownFrontPage() {
           }}
         />
       )}
-      {meetings.data && meetings.data.length > shown.length && (
+      {!listLeads && meetings.data && meetings.data.length > shown.length && (
         <div className={rule}>
           <LatestMeetingsList meetings={meetings.data} place={place} skip={shown} />
         </div>

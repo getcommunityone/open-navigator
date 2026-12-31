@@ -192,4 +192,13 @@ describe('what a card says about itself', () => {
     // The recording's own picture needs neither.
     expect(draw(post, undefined, null)).not.toContain('data-testid="card-credit"')
   })
+
+  it('gives a meeting we hold only an agenda for a small card with no picture (#5777)', () => {
+    const html = draw({ ...post, headline: 'Public meeting', topic: null, outcome: null, vote: null, videoId: null, recordsOnly: true, meetingUrl: 'https://example.gov/agenda', decisionUrl: null, decisionId: null, note: 'Posted on the government’s website' })
+    expect(html).toContain('data-testid="card-records"')
+    expect(html).not.toContain('data-testid="card-picture"')
+    expect(html).not.toContain('data-testid="card-credit"')
+    expect(html).not.toContain('<img')
+    expect(html).toContain('View the source')
+  })
 })
