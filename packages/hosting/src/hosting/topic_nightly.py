@@ -87,6 +87,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "int_reel_topic_clip",
     "reel",
     "reel_topic",
+    "reel_area",
     "int_civic__decision_place",  # keep decision governments current with newly analysed decisions (#5337)
     "topic_meeting_year",
     "recorded_meeting_year",
