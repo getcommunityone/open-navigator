@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarIcon, DocumentTextIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
-import { fetchMeetings, type MeetingCard } from '../../api/meetings'
+import type { MeetingCard } from '../../api/meetings'
+import { townMeetingsQuery } from '../../api/townMeetings'
 import type { LocalEvents } from '../../api/localEvents'
 import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
@@ -53,9 +54,6 @@ import { NEUTRAL_LINE } from '../../utils/neutralLine'
  * weekly email; after them the other meetings, who decides, what was decided by topic, where the taxes go, the latest results,
  * the public-safety news, short ways into the sections, and the data stories. Every item is a real record of this place; a block with no records isn't drawn.
  */
-
-/** How many of the town's newest meetings the page reads: enough to find two with a decision between the ones without. */
-const LATEST = 20
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
@@ -514,11 +512,7 @@ export default function TownFrontPage() {
     queryFn: () => fetchEdition(id, newest!),
     enabled: rollup && Boolean(newest && newest !== lead),
   })
-  const meetings = useQuery({
-    queryKey: ['town', 'latest-meetings', id],
-    queryFn: () => fetchMeetings({ jurisdictionId: id, sort: 'recent', limit: LATEST }).then((r) => r.items),
-    staleTime: 5 * 60_000,
-  })
+  const meetings = useQuery(townMeetingsQuery(id))
   const votes = useQuery(officialVotesQuery(id))
   const hasVotes = (votes.data?.items?.length ?? 0) > 0
   const events = usePlaceEvents(id)

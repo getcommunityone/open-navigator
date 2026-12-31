@@ -1,13 +1,14 @@
 // "Details" on a reel (#5520): the rest of the record in a sheet over the card, so the reader keeps their place in Reels.
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, EyeOff, Share2, X } from 'lucide-react'
+import { Check, ChevronRight, EyeOff, Share2, UserPlus, X } from 'lucide-react'
 import { formatTimestamp } from '../../lib/timestamp'
 import { outcomeLabel } from '../../utils/decisionOutcome'
 import { CLIP_DATE, topicSaid, voteTally, type Reel } from '../../utils/reels'
 import { formatDateOnly } from '../../lib/dates'
 import { townPath } from '../../utils/townPaths'
 import NeutralLineNote from '../NeutralLineNote'
+import SaveDecisionButton from '../SaveDecisionButton'
 import FromThisMeeting from './FromThisMeeting'
 import SaidInClip from './SaidInClip'
 import { useSheet } from './useSheet'
@@ -15,8 +16,12 @@ import { useSheet } from './useSheet'
 const row = 'flex min-h-[44px] items-center justify-between gap-3 border-t border-stone-200 py-2 text-[15px] font-semibold text-teal-900 hover:underline'
 const action = 'inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-900 hover:bg-stone-50'
 
-export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
+export default function ReelDetails({ reel, following = false, onFollow, onSaved, onClose, onSkip, onMoment }: {
   reel: Reel
+  following?: boolean
+  /** Follows the clip's town and stays on the clip. None for a clip whose record names no town. */
+  onFollow?: () => void
+  onSaved?: (saved: boolean) => void
   onClose: () => void
   onSkip: () => void
   /** Plays another moment of the same meeting (#5590). */
@@ -58,6 +63,21 @@ export default function ReelDetails({ reel, onClose, onSkip, onMoment }: {
             ? 'This is the minute of the recording where the topic comes up most, found by matching words in the captions.'
             : 'Summary of what the meeting decided. Check it against the recording.'}
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="reel-keep">
+          {/* A topic clip has no decision page: it is saved as its meeting's page, at that second. */}
+          <SaveDecisionButton entry={{ id: reel.kind === 'topic' ? reel.meetingUrl.slice(1) : reel.id, headline: reel.headline, place: reel.place, date: reel.date }} onChange={onSaved} />
+          {onFollow &&
+            (following ? (
+              <span className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm font-semibold text-teal-900" data-testid="reel-following">
+                <Check size={16} aria-hidden="true" />Following {reel.townName}
+              </span>
+            ) : (
+              <button type="button" onClick={onFollow} aria-label={`Follow ${reel.townName}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#0f766e] px-4 text-sm font-semibold text-white hover:bg-[#115e59]">
+                <UserPlus size={16} aria-hidden="true" />Follow {reel.townName}
+              </button>
+            ))}
+        </div>
+        {onFollow && !following && <p className="mt-1 text-sm text-stone-600">Following {reel.townName} turns on its weekly email</p>}
         {reel.summary && <p className="mt-2 text-[17px] leading-snug" data-testid="reel-summary">{reel.summary}</p>}
         {(reel.bodyName || outcome || said) && (
           <p className="mt-3 text-[15px]">
