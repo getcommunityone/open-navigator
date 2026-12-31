@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import re
 import threading
 import time
@@ -604,3 +605,56 @@ def test_a_403_from_the_home_line_too_stops_the_site_and_a_429_is_never_retried(
 def test_one_governments_files_can_be_read_alone() -> None:
     assert "m.jurisdiction_id = ANY(%(places)s)" in doctext.build_select_sql(with_places=True)
     assert "%(places)s" not in doctext.build_select_sql()
+
+
+PRIMEGOV = [f"t{h}.primegov.com" for h in range(5)]
+
+
+def test_primegov_portals_are_read_one_at_a_time_with_the_pause_between_them_too(monkeypatch) -> None:
+    monkeypatch.setattr(doctext, "vendor_interval", lambda host: 0.05 if host in PRIMEGOV else 0.0)
+    started: list[float] = []
+
+    class Client(_SlowClient):
+        def get(self, url: str) -> _Resp:
+            started.append(time.monotonic())
+            return super().get(url)
+
+    client = Client()
+    got, _ = _read([_file(h, n, "primegov") for h in PRIMEGOV for n in range(2)], client, 12)
+    assert len(got) == 10 and client.most["all"] == 1
+    assert min(b - a for a, b in itertools.pairwise(started)) >= 0.045  # another portal is the same vendor
+
+
+def test_one_refusal_ends_primegov_for_the_run_and_nothing_else(monkeypatch) -> None:
+    monkeypatch.setattr(doctext, "vendor_interval", lambda host: 0.0)
+    client = _SlowClient({PRIMEGOV[1]: 429})
+    got, stopped = _read([_file(h, 0, "primegov") for h in PRIMEGOV] + [_file(f"s{n}.gov", 0) for n in range(6)], client, 3)
+    assert stopped == {PRIMEGOV[1]: 429}
+    assert [u for u in client.calls if "primegov" in u] == [f"https://{h}/0" for h in PRIMEGOV[:2]]
+    assert len(got) == 1 + 6
+
+
+def test_a_refusal_is_told_at_once_while_another_site_is_still_answering() -> None:
+    slow = threading.Event()
+    told: dict[str, int] = {}
+    heard = threading.Event()
+
+    class Client(_SlowClient):
+        def get(self, url: str) -> _Resp:
+            if httpx.URL(url).host == "slow.gov":
+                slow.wait(5)
+            return super().get(url)
+
+    def on_refused(host: str, why: int) -> None:
+        told[host] = why
+        heard.set()
+
+    results = doctext.read_sites([_file("slow.gov", 0), _file("no.gov", 0)], Client({"no.gov": 429}), concurrency=2,
+                                 min_interval=0, stopped_hosts={}, on_refused=on_refused)
+    reader = threading.Thread(target=lambda: list(results))
+    reader.start()
+    try:
+        assert heard.wait(3) and told == {"no.gov": 429} and reader.is_alive()
+    finally:
+        slow.set()
+        reader.join()

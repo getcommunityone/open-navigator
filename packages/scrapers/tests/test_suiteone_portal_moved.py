@@ -63,6 +63,12 @@ class _FakeCursor:
     def fetchall(self):
         return self.conn.rows
 
+    def fetchone(self):
+        return None
+
+    def close(self):
+        pass
+
 
 class _FakeConn:
     def __init__(self, rows):
