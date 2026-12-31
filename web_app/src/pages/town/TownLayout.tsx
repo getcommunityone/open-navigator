@@ -42,6 +42,9 @@ import { useDocumentTitle } from '../../utils/useDocumentTitle'
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
+/** How many tabs stand in the row on a phone. */
+const PHONE_TABS = 3
+
 /** The place a town page is about; each page reads it from the layout. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useTown(): PlaceIdentity {
@@ -78,6 +81,9 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
   const tabs = townTabs(id, { weekly, events, news, schools, publicSafety })
+  const inRow = tabs.filter((t) => !t.more)
+  // A phone has room for three whole tabs beside More, which holds the rest there too (#5863).
+  const inMore = [...inRow.slice(PHONE_TABS).map((t) => ({ ...t, phone: true })), ...tabs.filter((t) => t.more)]
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
@@ -165,13 +171,13 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           ref={strip}
           className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible"
         >
-          {tabs.filter((t) => !t.more).map((t) => (
-            <li key={t.key} className="shrink-0">
+          {inRow.map((t, i) => (
+            <li key={t.key} className={`shrink-0 ${i < PHONE_TABS ? '' : 'max-sm:hidden'}`}>
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  `block whitespace-nowrap px-3 py-3 text-[15px] font-semibold ${
+                  `block whitespace-nowrap px-3 py-3 text-[15px] font-semibold max-sm:px-2 ${
                     isActive ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]' : 'text-gray-600 hover:text-gray-900'
                   }`
                 }
@@ -193,7 +199,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           </button>
         )}
         </div>
-        <TownMoreTabs tabs={tabs.filter((t) => t.more)} />
+        <TownMoreTabs tabs={inMore} />
       </nav>
     </div>
   )
