@@ -5,7 +5,7 @@ title: "feat(platforms): read agendas, minutes and upcoming meetings every night
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 41f6c66e4589ad39e5698267ed39a2118b92260f
+head_sha: 2da639f266f57307ce246235e0c11521e25cae70
 verdict: approve
 ---
 
@@ -40,6 +40,7 @@ Automated review (#648) for PR #5953 on `feat/5725-nightly-meeting-platforms`. H
 - `packages/scrapers/tests/test_platforms_due_5725.py`
 - `packages/scrapers/tests/test_platforms_refused_5725.py`
 - `packages/scrapers/tests/test_suiteone_portal_moved.py`
+- `pull_requests/pr-5953-review.md`
 - `tests/db/test_platform_due_5725.py`
 - `web_docs/docs/development/job-alerts.md`
 - `web_docs/docs/development/meeting-platform-readers.md`
@@ -48,7 +49,7 @@ Automated review (#648) for PR #5953 on `feat/5725-nightly-meeting-platforms`. H
 
 ## CI Status
 
-See the PR checks on `41f6c66e4589`.
+See the PR checks on `2da639f266f5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
