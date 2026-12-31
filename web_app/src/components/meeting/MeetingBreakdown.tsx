@@ -1,6 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { CheckIcon } from '@heroicons/react/24/solid'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
 import {
   pctText,
@@ -38,6 +37,8 @@ const TOPICS_METHOD =
 const speakersMethod = (shares: SpeakerShares) =>
   `Each speaker's share of ${speakingTime(shares.seconds)} of speaking, timed in the transcript of the recording. A turn is timed to the start of the next one, so a short pause counts with the person before it. Long silences such as a recess, the last turn, and turns we leave out for privacy are not counted. Officials are named in full only when our list of the government's officials confirms the name. Other names show as first name and last initial, and speakers we have no name for are counted together. A computer worked out who spoke and in what role, so it may contain errors.`
 
+/** Small on the screen, 44 px to a finger. */
+const TAP = "after:absolute after:-inset-x-2 after:-inset-y-4 after:content-['']"
 const CLEAR =
   'inline-flex min-h-[44px] items-center rounded-full border border-[#0f766e] bg-white px-4 text-sm font-semibold text-[#0f766e] hover:bg-teal-50'
 
@@ -47,7 +48,7 @@ function TopicNotice({ filter }: { filter: TopicFilterState }) {
   const { asked, picked, looked, words, decisions, lines, noun, at, loading, press } = filter
   if (!asked) return null
   const link = (id: string, text: string) => (
-    <Link to={{ search, hash: id }} replace onClick={() => goTo(id)} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline">
+    <Link to={{ search, hash: id }} replace onClick={() => goTo(id)} className={`relative font-semibold text-teal-800 underline ${TAP}`}>
       {text}
     </Link>
   )
@@ -102,6 +103,15 @@ function TopicNotice({ filter }: { filter: TopicFilterState }) {
 function TopicRow({ filter }: { filter: TopicFilterState }) {
   const row = useRef<HTMLDivElement>(null)
   useScrollEdges(row)
+  // A link can open the page on a topic further along the row: bring it into view, without moving the page.
+  const picked = filter.picked?.key
+  useEffect(() => {
+    const strip = row.current
+    const on = strip?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!strip || !on) return
+    const [a, b] = [strip.getBoundingClientRect(), on.getBoundingClientRect()]
+    if (b.left < a.left || b.right > a.right) strip.scrollLeft += b.left - a.left - (strip.clientWidth - b.width) / 2
+  }, [picked])
   return (
     <div ref={row} role="group" aria-label="Topics" data-testid="topic-row" className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
       {filter.shares.map((s) => {
@@ -113,16 +123,13 @@ function TopicRow({ filter }: { filter: TopicFilterState }) {
             data-topic={s.key}
             aria-pressed={on}
             onClick={() => filter.press(s)}
-            className={`flex min-h-[44px] w-40 shrink-0 flex-col justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0f766e] ${
-              on ? 'border-[#0f766e] bg-teal-50 font-semibold text-stone-900 ring-1 ring-inset ring-[#0f766e]' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
+            className={`flex min-h-[44px] w-44 shrink-0 flex-col justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0f766e] ${
+              on ? 'border-[#0f766e] bg-teal-50 text-stone-900 ring-2 ring-inset ring-[#0f766e]' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
             }`}
           >
             <span className="flex w-full items-start justify-between gap-2 leading-snug">
               <span className="min-w-0 break-words">{s.label}</span>
-              <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums">
-                {on && <CheckIcon aria-hidden="true" className="h-4 w-4 text-[#0f766e]" />}
-                {pctText(s.pct)}
-              </span>
+              <span className="shrink-0 font-semibold tabular-nums">{pctText(s.pct)}</span>
             </span>
             {/* Every button is as wide as the next, so the bars compare: the whole width is the whole meeting. */}
             <span aria-hidden="true" className="block h-2 w-full rounded-sm bg-stone-200">
@@ -179,13 +186,13 @@ export default function MeetingBreakdown({ topicsUrl, turns }: { /** Open Public
   const topics = filter && filter.shares.length > 0 ? filter : null
   if (!topics && !speakers && !filter?.asked) return null
   return (
-    <section aria-label="Share of the meeting" className="mb-6 rounded-2xl border border-stone-200 bg-white px-4 py-4 sm:px-6" data-testid="meeting-breakdown">
+    <section aria-label="Share of the meeting" className="mb-6 rounded-2xl border border-stone-200 bg-white px-4 py-4 max-sm:[&_.how-calculated-btn]:relative max-sm:[&_.how-calculated-btn]:after:absolute max-sm:[&_.how-calculated-btn]:after:-inset-[14px] max-sm:[&_.how-calculated-btn]:after:content-[''] sm:px-6" data-testid="meeting-breakdown">
       {topics && (
         <ChartFrame
           titleAs="h2"
           title={topicsTitle(topics.shares)}
           titleClassName="text-lg font-bold"
-          caption="Press a topic to see only its decisions and transcript"
+          caption="Press a topic to filter this page to it"
           controls={<HowCalculated caption={{ basis: null, method: TOPICS_METHOD }} />}
           headClassName="!flex-nowrap !items-start"
           legend={[{ key: 'share', label: 'Share of the conversation', color: TOPIC_BAR }]}
@@ -193,7 +200,7 @@ export default function MeetingBreakdown({ topicsUrl, turns }: { /** Open Public
             topicsUrl && (
               <>
                 Topics and shares by{' '}
-                <a href={topicsUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                <a href={topicsUrl} target="_blank" rel="noopener noreferrer" className={`relative underline ${TAP}`}>
                   Open Publica
                 </a>
               </>
