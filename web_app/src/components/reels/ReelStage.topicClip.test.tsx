@@ -25,7 +25,7 @@ import { useMeetingMap } from './useMeetingMap'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 const served: ReelClip = {
-  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk',
+  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk', player: 'youtube',
   start_seconds: 600, end_seconds: 660, headline: 'Data center', jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02',
   topics: [{ slug: 'data-center', name: 'Data center' }], topic_mentions: 6, matched_phrases: ['data center'],

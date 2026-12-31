@@ -13,7 +13,7 @@ vi.mock('../../lib/api', () => ({ default: { get: vi.fn() } }))
 
 const cue = (start: number, text: string) => ({ start, text })
 const reel = reelFromClip({
-  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Council approves a test item',
+  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: 'Council approves a test item',
 })!
 const words = (html: string) => html.split(/<[^>]*>/).join(' ')
 

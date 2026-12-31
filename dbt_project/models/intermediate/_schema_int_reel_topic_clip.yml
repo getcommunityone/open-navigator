@@ -4,16 +4,16 @@ version: 2
 models:
   - name: int_topic_busiest_minute
     description: >
-      The minute of a recording in which a curated topic is said most, for every timed topic link of a YouTube recording since
-      topic_minute_since. One row per recording and topic. minute_text is what is said in that minute; it is only for the safety rules
-      of int_reel_topic_clip and is never served.
+      The minute of a recording in which a curated topic is said most, for every timed topic link of a YouTube or Open Publica
+      recording (with a direct http(s) video_url and no YouTube copy) since topic_minute_since. One row per recording and topic.
+      minute_text is what is said in that minute; it is only for the safety rules of int_reel_topic_clip and is never served.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [video_id, topic_id]
     columns:
       - name: video_id
-        description: "The recording's YouTube id. Primary key with topic_id."
+        description: "The recording's YouTube id or 'openpublica:<meeting_id>'. Primary key with topic_id."
         data_tests: [not_null]
       - name: topic_id
         description: "The curated topic (civicsearch_topic.topic_id)."
@@ -48,7 +48,7 @@ models:
             combination_of_columns: [video_id, topic_id]
     columns:
       - name: video_id
-        description: "The recording's YouTube id. Primary key with topic_id."
+        description: "The recording's YouTube id or 'openpublica:<meeting_id>'. Primary key with topic_id."
         data_tests: [not_null]
       - name: topic_id
         description: "The curated topic (civicsearch_topic.topic_id)."
@@ -59,14 +59,25 @@ models:
       - name: is_clip
         description: "True when this row makes the clip."
         data_tests: [not_null]
+      - name: player
+        description: "'youtube' or 'file' (Open Publica MP4)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'file']
+      - name: media_url
+        description: "Direct http(s) video URL for Open Publica 'file' clips; null for YouTube."
 
 # One fixture per rule, so removing any one of them fails here whatever the warehouse holds today.
 unit_tests:
   - name: int_topic_busiest_minute_finds_the_minute_5698
     description: >
       The clip starts at the minute with the most mentions, not at the first one; a phrase cut in two by a caption counts;
-      a longer word that only starts like the phrase does not; a held-back topic and a recording that isn't on YouTube
-      have no row.
+      a longer word that only starts like the phrase does not; a held-back topic is skipped; 2025-01-01 is included while
+      2024-12-31 is skipped; an Open Publica recording with a direct http(s) video_url reads segments from
+      stg_openpublica__transcript, while one without video_url or mapped to YouTube in meeting_source_map /
+      openpublica_youtube_mirror is skipped.
     model: int_topic_busiest_minute
     overrides:
       macros:
@@ -80,9 +91,25 @@ unit_tests:
         rows:
           - {video_id: 'video000001', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
           - {video_id: 'video000001', topic_id: 100146, event_date: '2026-10-01', start_seconds: 10}
-          - {video_id: 'openpublica:9', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
-          - {video_id: 'video000002', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+          - {video_id: 'video000002', topic_id: 100001, event_date: '2025-01-01', start_seconds: 10}
           - {video_id: 'video000003', topic_id: 100001, event_date: '2024-12-31', start_seconds: 10}
+          - {video_id: 'openpublica:op_ok', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
+          - {video_id: 'openpublica:op_nourl', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
+          - {video_id: 'openpublica:op_msm', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
+          - {video_id: 'openpublica:op_mir', topic_id: 100001, event_date: '2025-06-01', start_seconds: 10}
+          - {video_id: 'ia:not_yet', topic_id: 100001, event_date: '2026-10-01', start_seconds: 10}
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: 'op_ok', video_url: 'https://archive.org/download/test/op_ok.mp4'}
+          - {meeting_id: 'op_nourl', video_url: null}
+          - {meeting_id: 'op_msm', video_url: 'https://archive.org/download/test/op_msm.mp4'}
+          - {meeting_id: 'op_mir', video_url: 'https://archive.org/download/test/op_mir.mp4'}
+      - input: ref('meeting_source_map')
+        rows:
+          - {source_id: 'openpublica:op_msm', meeting_key: 'video000001'}
+      - input: ref('openpublica_youtube_mirror')
+        rows:
+          - {meeting_id: 'op_mir', video_id: 'video000001'}
       - input: ref('event_documents')
         format: sql
         rows: |
@@ -96,10 +123,20 @@ unit_tests:
           select 2, 'video000002', 'transcript', 100, 'x'::tsvector, '[{"start": 5, "text": "nothing here"}]'::jsonb
           union all
           select 3, 'video000003', 'transcript', 100, 'x'::tsvector, '[{"start": 5, "text": "data center"}]'::jsonb
+          union all
+          select 4, 'openpublica:op_ok', 'transcript', 100, 'x'::tsvector, null::jsonb
+      - input: ref('stg_openpublica__transcript')
+        format: sql
+        rows: |
+          select 'op_ok'::text as meeting_id,
+                 '[{"start": 100, "text": "data center water"}, {"start": 110, "text": "data center power"},
+                   {"start": 120, "text": "data center tax"}, {"start": 130, "text": "server farm vote"},
+                   {"start": 300, "text": "adjourned"}]'::jsonb as segments
     expect:
       rows:
         - {video_id: 'video000001', topic_id: 100001, n_mentions: 4, n_phrases: 3, start_seconds: 396, end_seconds: 456}
         - {video_id: 'video000002', topic_id: 100001, n_mentions: 0, n_phrases: 0, start_seconds: null, end_seconds: null}
+        - {video_id: 'openpublica:op_ok', topic_id: 100001, n_mentions: 4, n_phrases: 2, start_seconds: 96, end_seconds: 156}
 
   - name: int_reel_topic_clip_holds_out_unsafe_moments_5698
     description: >
@@ -157,7 +194,13 @@ unit_tests:
             ('ownstory003', 100001, 7, 100, 160, 'this last time i went to prison there was no data center'),
             ('keep0000003', 100001, 7, 100, 160, 'staff said the rezoning at 100 Oak Street is for a data center. deputies arrested two people in a 25-year-old building. eviction help is funded'),
             ('copyvideo01', 100001, 8, 100, 160, 'staff said the data center plan uses water'),
-            ('keep9999999', 100001, 9, 905, 965, 'staff said the data center plan uses water')
+            ('keep9999999', 100001, 9, 905, 965, 'staff said the data center plan uses water'),
+            ('openpublica:opkeep1', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('openpublica:opmsm01', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('openpublica:opmir01', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('openpublica:oprecap', 100001, 5, 100, 160, 'staff said the data center plan uses water'),
+            ('openpublica:opdup01', 100001, 7, 100, 160, 'staff said the data center plan uses water'),
+            ('zkeep000001', 100001, 7, 100, 160, 'staff said the data center plan uses water')
           ) as v(video_id, topic_id, n_mentions, start_seconds, end_seconds, minute_text)
       - input: ref('topic_transcript_link')
         rows:
@@ -197,6 +240,25 @@ unit_tests:
           - {video_id: 'ownstory002', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'ownstory003', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
           - {video_id: 'keep0000003', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'openpublica:opkeep1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-05-10'}
+          - {video_id: 'openpublica:opmsm01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-05-10'}
+          - {video_id: 'openpublica:opmir01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-05-10'}
+          - {video_id: 'openpublica:oprecap', topic_id: 100001, event_title: 'Mayor''s Minutes', event_date: '2025-05-10'}
+          - {video_id: 'openpublica:opdup01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-08-01'}
+          - {video_id: 'zkeep000001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2025-08-02'}
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: 'opkeep1', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opkeep1.mp4', video_id: null}
+          - {meeting_id: 'opmsm01', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opmsm01.mp4', video_id: null}
+          - {meeting_id: 'opmir01', jurisdiction_id: 'optown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/opmir01.mp4', video_id: null}
+          - {meeting_id: 'oprecap', jurisdiction_id: 'optown', body_name: 'City Council', title: 'Mayor''s Minutes', meeting_date: '2025-05-09', video_url: 'https://archive.org/download/test/oprecap.mp4', video_id: null}
+          - {meeting_id: 'opdup01', jurisdiction_id: 'duptown', body_name: 'City Council', title: 'City Council Meeting', meeting_date: '2025-08-01', video_url: 'https://archive.org/download/test/opdup01.mp4', video_id: null}
+      - input: ref('meeting_source_map')
+        rows:
+          - {source_id: 'openpublica:opmsm01', meeting_key: 'keep0000001'}
+      - input: ref('openpublica_youtube_mirror')
+        rows:
+          - {meeting_id: 'opmir01', video_id: 'keep0000001'}
       - input: ref('meeting_video_jurisdiction')
         rows:
           - {video_id: 'keep0000001', jurisdiction_id: 'town'}
@@ -233,9 +295,12 @@ unit_tests:
           - {video_id: 'ourhouse001', jurisdiction_id: 'town'}
           - {video_id: 'copyvideo01', jurisdiction_id: 'town'}
           - {video_id: 'keep9999999', jurisdiction_id: 'town'}
+          - {video_id: 'zkeep000001', jurisdiction_id: 'duptown'}
       - input: ref('jurisdictions')
         rows:
           - {jurisdiction_id: 'town', name: 'Springfield', jurisdiction_type: 'city'}
+          - {jurisdiction_id: 'optown', name: 'Riverdale', jurisdiction_type: 'city'}
+          - {jurisdiction_id: 'duptown', name: 'Lakeside', jurisdiction_type: 'city'}
           - {jurisdiction_id: 'district', name: 'Springfield', jurisdiction_type: 'school_district'}
           - {jurisdiction_id: 'isd', name: 'Springfield ISD', jurisdiction_type: 'city'}
       - input: ref('meeting_body_type')
@@ -274,6 +339,12 @@ unit_tests:
           - {video_id: 'ourhouse001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'copyvideo01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
           - {video_id: 'keep9999999', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'openpublica:opkeep1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Riverdale'}
+          - {video_id: 'openpublica:opmsm01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Riverdale'}
+          - {video_id: 'openpublica:opmir01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Riverdale'}
+          - {video_id: 'openpublica:oprecap', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Riverdale'}
+          - {video_id: 'openpublica:opdup01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Lakeside'}
+          - {video_id: 'zkeep000001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Lakeside'}
       - input: ref('int_school_board_recording')
         rows:
           - {video_id: 'schoollist1'}
@@ -291,12 +362,14 @@ unit_tests:
           - {event_decision_id: 'decision1', video_id: 'keep0000002', clip_start_seconds: 910, clip_end_seconds: 970}
           - {event_decision_id: 'decision2', video_id: 'keep0000001', clip_start_seconds: 131, clip_end_seconds: 191}  # shares 29 of 60 seconds: just under half
     expect:
-      rows:  # 'topic-' and the md5 of 'keep0000001|100001' and of 'keep0000001|100002'
-        - {video_id: 'keep0000001', topic_id: 100001, reel_id: 'topic-04f3f5e2fb0c1929cfcbba99c60bda1d', is_clip: true}
-        - {video_id: 'keep0000001', topic_id: 100002, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: true}
-        - {video_id: 'keep0000001', topic_id: 100003, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: false}
-        - {video_id: 'keep0000002', topic_id: 100001, reel_id: 'decision1', is_clip: false}
+      rows:  # 'topic-' and the md5 of video_id || '|' || topic_id
+        - {video_id: 'keep0000001', topic_id: 100001, reel_id: 'topic-04f3f5e2fb0c1929cfcbba99c60bda1d', is_clip: true, player: 'youtube', media_url: null}
+        - {video_id: 'keep0000001', topic_id: 100002, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: true, player: 'youtube', media_url: null}
+        - {video_id: 'keep0000001', topic_id: 100003, reel_id: 'topic-5bf5e05e1a147f834886922958ae0143', is_clip: false, player: 'youtube', media_url: null}
+        - {video_id: 'keep0000002', topic_id: 100001, reel_id: 'decision1', is_clip: false, player: 'youtube', media_url: null}
         # four mentions are enough when they are three different phrases; in two phrases they are not
-        - {video_id: 'keep0000004', topic_id: 100001, reel_id: 'topic-0c3267fdaca47e4b6dd9524fa3476446', is_clip: true}
+        - {video_id: 'keep0000004', topic_id: 100001, reel_id: 'topic-0c3267fdaca47e4b6dd9524fa3476446', is_clip: true, player: 'youtube', media_url: null}
         # a street in the staff's words, and arrests and evictions nobody tells as their own, stay
-        - {video_id: 'keep0000003', topic_id: 100001, reel_id: 'topic-a9320d1b79b76317ea26aedb7ac45166', is_clip: true}
+        - {video_id: 'keep0000003', topic_id: 100001, reel_id: 'topic-a9320d1b79b76317ea26aedb7ac45166', is_clip: true, player: 'youtube', media_url: null}
+        - {video_id: 'openpublica:opkeep1', topic_id: 100001, reel_id: 'topic-85dcab5e1aeccfc4019cc683be5a083c', is_clip: true, player: 'file', media_url: 'https://archive.org/download/test/opkeep1.mp4'}
+        - {video_id: 'zkeep000001', topic_id: 100001, reel_id: 'topic-a1cb3a91dd5c9110d466934b20f796bb', is_clip: true, player: 'youtube', media_url: null}

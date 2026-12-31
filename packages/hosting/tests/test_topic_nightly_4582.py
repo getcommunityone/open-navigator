@@ -89,6 +89,7 @@ def test_the_clips_of_reels_come_after_what_they_read():
     """A recording with no row in meeting_body_type makes no clip, so its view and the lists come first (#5698)."""
     order = tn.NIGHTLY_MODELS.index
     assert order("stg_jev__meeting_body") < order("meeting_body_type") < order("int_reel_topic_clip")
+    assert order("meeting_source_map") < order("int_topic_busiest_minute") < order("int_reel_topic_clip")
     assert order("topic_transcript_link") < order("int_topic_busiest_minute") < order("int_reel_topic_clip")
     for read in ("int_school_board_recording", "int_not_a_meeting_recording", "int_meeting_copy__youtube", "meeting_video_jurisdiction"):
         assert order(read) < order("int_reel_topic_clip")

@@ -25,6 +25,8 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   topicMentions: null,
   matchedPhrases: [],
   videoId: `vid0000000${n}`.slice(0, 11),
+  player: 'youtube',
+  mediaUrl: null,
   start: 10,
   end: 40,
   headline: `Council votes on test item ${n}`,
@@ -143,7 +145,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
 describe('the request', () => {
   // A served clip, as GET /api/reels gives it. Test values only.
   const clip = (n: number): ReelClip => ({
-    reel_id: `d${n}`, kind: 'decision', event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, start_seconds: 10, end_seconds: 50,
+    reel_id: `d${n}`, kind: 'decision', event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, player: 'youtube', start_seconds: 10, end_seconds: 50,
     headline: `Council votes on test item ${n}`, outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
     jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   })
@@ -201,7 +203,7 @@ describe('the request', () => {
 
 describe('the reader’s own places (#5637)', () => {
   const clip = (id: string, town: string): ReelClip => ({
-    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
+    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
     jurisdiction_id: `${town.toLowerCase()}_0100001`, jurisdiction_name: `${town} city`, state_code: 'AL',
   })
   const answer = (items: ReelClip[], total: number) => ({ data: { items, total, kinds: [], limit: 12, offset: 0 }, isPending: false })

@@ -16947,6 +16947,8 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -16954,6 +16956,12 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -21097,10 +21105,18 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */

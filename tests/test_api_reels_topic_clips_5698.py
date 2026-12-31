@@ -98,8 +98,25 @@ def test_a_topic_clip_is_not_a_decision(monkeypatch) -> None:
     item = _get(monkeypatch, _KindConn([_topic_row()]), kinds="topic").json()["items"][0]
     assert [item[k] for k in ("event_decision_id", "outcome", "vote_yes", "vote_no", "theme", "summary")] == [None] * 6
     assert (item["reel_id"], item["kind"], item["headline"]) == ("topic-1", "topic", "Data centers")
+    assert (item["player"], item["media_url"]) == ("youtube", None)
     assert (item["topics"], item["topic_mentions"]) == ([DATA_CENTERS], 6)
     assert item["matched_phrases"] == ["data center", "server farm"]
+
+
+def test_an_open_publica_file_clip_serves_player_file_and_media_url(monkeypatch) -> None:
+    url = "https://archive.org/download/op-9/meeting.mp4"
+    row = _topic_row(
+        "topic-op-9",
+        video_id="openpublica:9",
+        event_meeting_id=None,
+        player="file",
+        media_url=url,
+    )
+    item = _get(monkeypatch, _KindConn([row]), kinds="topic").json()["items"][0]
+    assert (item["video_id"], item["player"], item["media_url"]) == ("openpublica:9", "file", url)
+    # A YouTube clip never leaks a stray media_url even if one is passed.
+    yt = _get(monkeypatch, _KindConn([_topic_row(player="youtube", media_url=url)]), kinds="topic").json()["items"][0]
+    assert (yt["player"], yt["media_url"]) == ("youtube", None)
 
 
 def test_a_decision_clip_carries_its_topics_too(monkeypatch) -> None:
@@ -265,8 +282,8 @@ def test_a_search_leaves_out_topic_clips_without_the_words_in_the_database(monke
     conn = _Conn([_topic_row("topic-1")], total=1)
     _get(monkeypatch, conn, q="Data, centers", kinds="decision,topic")
     ((sql, params),) = conn.calls
-    assert "c.kind <> 'topic' OR NOT EXISTS" in sql and "unnest($2::text[])" in sql and "centers" not in sql
-    assert params == (BOTH, ["data", "centers"], None, 0)
+    assert "c.kind <> 'topic' OR concat_ws(" in sql and "ILIKE $2::text" in sql and "ILIKE $3::text" in sql and "centers" not in sql
+    assert params == (BOTH, "%data%", "%centers%", None, 0)
     conn = _Conn([_row()], total=1)
     _get(monkeypatch, conn, q="data")
-    assert "unnest" not in conn.calls[0][0]
+    assert "ILIKE $2::text" not in conn.calls[0][0]

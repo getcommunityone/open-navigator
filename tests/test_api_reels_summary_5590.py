@@ -135,8 +135,8 @@ def test_a_search_cleans_no_sentence_beyond_its_page_twice(monkeypatch) -> None:
 def test_the_topic_and_the_sentence_come_from_the_latest_reading() -> None:
     for column in ("decision_statement", "primary_theme"):
         latest = (
-            f"(SELECT e.{column} FROM event_decision e WHERE e.event_decision_id = c.event_decision_id\n"
-            f"     ORDER BY e.extracted_at DESC LIMIT 1) AS {column}"
+            f"CASE WHEN c.event_decision_id IS NOT NULL THEN (SELECT e.{column} FROM event_decision e WHERE e.event_decision_id = c.event_decision_id\n"
+            f"     ORDER BY e.extracted_at DESC LIMIT 1) END AS {column}"
         )
         assert latest in reels._COLUMNS
     assert reels._COLUMNS in reel_map._MEETING_SQL

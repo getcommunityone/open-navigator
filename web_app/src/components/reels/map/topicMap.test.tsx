@@ -18,7 +18,7 @@ vi.mock('../../../api/reels', () => ({ fetchReels: vi.fn() }))
 vi.mock('../../../api/reelMap', () => ({ fetchMeetingMap: vi.fn(), fetchReelsOverview: vi.fn() }))
 
 const m = (id: string, start: number, over: Partial<Moment> = {}): Moment => ({
-  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
+  reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: start, end_seconds: start + 40, headline: `Test item ${id}`,
   jurisdiction_name: 'Testville city', state_code: 'AL', meeting_date: '2026-01-02', theme: 'Parks', officials: [], ...over,
 })
 const data: MeetingMap = {

@@ -22,9 +22,11 @@ newest topic meetings on 28 December 2026.
 
 ## Topic clips
 
-Issue [#5698](https://github.com/getcommunityone/open-navigator/issues/5698). Few meetings have an AI read, so decision clips
+Issues [#5698](https://github.com/getcommunityone/open-navigator/issues/5698) and
+[#5702](https://github.com/getcommunityone/open-navigator/issues/5702). Few meetings have an AI read, so decision clips
 come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
-topics is said most.
+topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from both YouTube and
+Open Publica MP4 recordings on archive.org.
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
@@ -41,8 +43,15 @@ topics is said most.
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
   or uses strong language, or in which an age under 18 is said. The recording can't be redacted, so the whole clip goes.
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
-  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often.
-- **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
+  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often. When we hold
+  a meeting from both YouTube and Open Publica (`meeting_openpublica.in_our_archive`, `meeting_source_map`, or same-place
+  deduplication), only the YouTube recording makes clips.
+- **Open Publica video files (`player: 'file'`).** Open Publica meetings with a playable archive.org video URL (`.mp4`, `.m4v`,
+  `.webm`, `.mov`) play directly in `FileReelPlayer.tsx` (`<video>` seeking to `start_seconds` and pausing at `end_seconds`),
+  without downloading or re-hosting video, and their headline links to `/meetings/openpublica/:id`. Audio-only Open Publica
+  recordings are left out.
+- **The date** is the meeting page's, or `meeting_openpublica.meeting_date` for Open Publica. Without a page it is the date in
+  the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
 `topic-nightly` reads the new recordings (since `2025-01-01`, `topic_minute_since`, [#5702](https://github.com/getcommunityone/open-navigator/issues/5702), in batches of up to 3,000 newest recordings at a time) and rebuilds the clips each morning.
@@ -56,7 +65,7 @@ topics is said most.
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
 | dbt model | `int_topic_busiest_minute` | One row per recording and topic: the minute the topic is said most, and how often. Reads new recordings only |
 | dbt model | `int_reel_topic_clip` | The topic minutes that passed every rule, and the clip each topic goes on |
-| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
+| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
@@ -81,7 +90,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
@@ -393,12 +402,16 @@ Code: `web_app/src/pages/ReelsPage.tsx`, `web_app/src/components/reels/` (`ReelS
 
 ## Known limits (local warehouse, 30 December 2026)
 
-- **6,504 clips from 4,268 meetings in 817 places, in every state and DC:** 2,242 decision clips and 4,262 topic clips. 4,406 of
-  them have a topic, and 67 topics have a clip. Before the topic clips it was 2,242 clips in 15 places, 143 with a topic.
-- **Topic clips only come from YouTube recordings with timed captions.** Archive.org is
-  [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
+- **24,482 clips from 18,379 recordings in 1,444 places, in all 50 states and DC (after #5702, 30 December 2026):**
+  - `('decision', 'youtube')`: **2,242** clips (`701` videos, `15` places, `7` states) — unchanged.
+  - `('topic', 'youtube')`: **8,837** clips (`7,289` videos, `921` places, `51` states/DC; `2025: 3,837`, `2026: 5,000`).
+  - `('topic', 'file')`: **13,403** Open Publica MP4 clips (`10,408` videos, `651` places, `51` states/DC; `2024: 2`, `2025: 3,810`, `2026: 9,591`; 2 rows had `topic_transcript_link.event_date >= '2025-01-01'` while `meeting_openpublica.meeting_date` corrected back into late 2024).
+  - Progression: **2,242** decisions → **6,504** (initial #5698, 2026 YouTube) / **7,468** (#5698 rebuild) → **24,482** (#5702, 2025+ YouTube and Open Publica).
+- **Open Publica `file` clips (`#5702`):** timed segments live in `stg_openpublica__transcript` (fetched via `LEFT JOIN LATERAL (... LIMIT 1)` against `bronze_openpublica_transcript_pkey`). Direct archive.org MP4s play in HTML5 `<video>` (`FileReelPlayer.tsx`) with `#t=start,end` Media Fragments, seek/clamp to the clip window, skip `i.ytimg.com` thumbnails, and link headlines to `/meetings/openpublica/:id`. When both sources hold the same meeting, YouTube wins across `in_our_archive`, `meeting_source_map`, `openpublica_youtube_mirror`, `mo.video_id`, and a `player = 'youtube'` priority tie-breaker in `int_reel_topic_clip.sql`. Date-skewed duplicates beyond those checks (~0.3%, 43 pairs with `minute_text` trigram similarity > 0.45) are tracked in #5802. Visible black-pill captions across Open Publica Reels, YouTube Reels, and meeting pages are tracked in #5801.
+- **Query performance (`#5702`):** `gold.reel` carries partial indexes matching `reel_unsafe_listing_pattern()` (kept in lockstep with `api/content_safety.py::UNSAFE_PG_PATTERN` by `tests/test_reel_topic_rules_5698.py`), `THEME_JOIN` and `_COLUMNS` guard `c.event_decision_id IS NOT NULL`, and search (`q=`) unrolls one bound `ILIKE` condition per word with a `DISTINCT ON (event_decision_id)` CTE join (skipping redaction on static topic-clip labels before the served page). Measured locally on 24,482 reels: `overview` `0.37–0.90s` (`total=24,482`), unfiltered `0.10–0.20s` (`total=24,482`, opens on a decision), `topic` `0.04–0.14s` (`total=2,376`), `place` `0.03–0.11s`, `state` `0.04–0.15s`, `q=housing` `0.95–1.35s` warm / `1.66s` cold (`total=3,305`, down from `7.8–13.3s`).
+- **Blind 120-clip quality gate (`#5702`, 30 December 2026; 60 new 2025 YouTube + 60 Open Publica):** both independent blind judges scored **119/120 (99.2%)** — **60/60 (100.0%)** on 2025 YouTube and **59/60 (98.3%)** on Open Publica (both failed `S049`, `openpublica:6a6e764eef89feec72de78a8`, Bike lanes — discusses bike rental shops/aquarium crowding). Judge A (`pro`) flagged `S063` (`openpublica:6a5e5bafed023225c82783af`, Fencing issues, San Antonio Board of Adjustment staff reading agenda item `"9310 Magnolia Grove"`), which is kept as meeting business per `reel_topic_rules.sql`.
 - **The outcome of a topic clip isn't known.** We have read no decision for it, so its card says only the topic, place and date.
-- **A few topic clips are not about their topic:** about 2 to 4 in 100, by the two judges' count.
+- **Archive.org's own `ia:` captions** (outside Open Publica) are [#5700](https://github.com/getcommunityone/open-navigator/issues/5700).
 
 The rest is about `decision_clip` with the rules of #5591, which took it from 2,325 clips to 2,242.
 

@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad, youtubeThumbnailCandidates } from '../../lib/youtubeThumbnail'
 
-export default function ReelStill({ videoId }: { videoId: string }) {
+export default function ReelStill({ videoId, player = 'youtube' }: { videoId: string; player?: 'youtube' | 'file' }) {
   const [state, setState] = useState(INITIAL_THUMBNAIL_STATE)
-  const src = youtubeThumbnailCandidates(videoId)[state.idx]
+  const src = player === 'youtube' ? youtubeThumbnailCandidates(videoId)[state.idx] : undefined
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true" data-testid="reel-still">
       {src && (

@@ -4,7 +4,7 @@ import type { Moment } from '../api/reelMap'
 import { bubbleSize, byOfficial, byPlace, byState, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
 
 const m = (id: string, over: Partial<Moment> = {}): Moment => ({
-  reel_id: id, kind: 'decision' as const, event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
+  reel_id: id, kind: 'decision' as const, event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube' as const, start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
 })
 const at = (label: string, latitude: number | null = null, longitude: number | null = null) => ({ place: { label, latitude, longitude, location_is_approximate: false } })
 
