@@ -71,24 +71,44 @@ A canceled meeting gets none of these. For the country or a state, the home page
 have items first.
 
 - **The items are the agenda's own words,** picked by rules (`scrapers.platforms.agenda_items`, #5814), with no AI: never
-  procedure, a resident's name or a home address. The API checks each one again for unsafe text.
-- **The last meeting is the same board's, at the same place, no more than 120 days before.** It is given only on the board's
+  procedure, a person's name or a home address. The API checks each one again for unsafe text, names and addresses.
+- **A name is told by its shape, not by a list of first names** (`core_lib.privacy.name_shapes`). An agenda says "agreement for
+  Jane Roe", "Purchasing Manager, Jane Roe", "85 Mill Road – Jane Roe –" or "(Jane)", with names no list holds. The rule looks
+  for capitalised words we never write in lower case and at where they stand. It is strict on purpose, so it also leaves out
+  some firms and places. A name in brackets at the end ("Utility rate change (Roe)") comes off and the item stays.
+- **A house number stays only when the words beside it say it is a business or a public place.** "All business not reasonably
+  anticipated" at the end of a notice says nothing about the address before it.
+- **One packet filed under several committees gives its items to none of them.** Mount Pleasant, South Carolina posts one packet
+  as seven committees' agendas, and the items picked are the first committee's. When two files of a place and day have the same
+  items under boards with different names, neither shows them; a file for "Committees of Council" is the packet, and keeps them.
+- **The last meeting is the same board's, at the same place, no more than 120 days before.** "Regular City Council", "City
+  Council Special" and "City Council Meeting - 3rd Tuesday" are one board; a work session or a committee is not. It is given only on the board's
   next meeting, as the one after it has another meeting in between. If that last meeting has no items we could pick, nothing
   older stands in for it.
 - **"Not posted yet" means we hold no agenda link.** The place may have posted one since we last looked.
 
 ### How good the items are
 
-Rules version 6 was checked by reading 40 agendas of coming meetings drawn at random from those with items: 36 were clear and
-right. The four misses were three lines broken off by a page (St. Bernard, Louisiana), one cut mid-word (Charlton,
-Massachusetts), an ordinance named only by its number and a company (Lower Paxton, Pennsylvania) and a standing heading
-(Southwick, Massachusetts). On agendas of past meetings, read while the rules were being written, about 84 in 100 were right.
+Most of what a reader sees comes from the last meeting, not the coming one, so each group is checked by itself. For rules
+version 7, an agent read 40 meetings of the next 14 days drawn at random from each group, as shown (the first two items):
 
-Stricter rules pick from fewer agendas: 18,339 of the 51,934 read (35%), against 25,806 before. Mountain Brook's Planning
-Commission agenda of 4 January 2027 is one with none: both its cases are at a home address, which the rules leave out.
+| Group | Meetings in the next 14 days | Clear and right |
+|---|---|---|
+| The board's last meeting | 935 | 37 of 40 |
+| The posted agenda | 399 | 36 of 40 |
 
-On 2026-12-31 the next 14 days had 7,615 meetings: 424 show their agenda's items, 1,949 only the agenda link, 966 the
-board's last meeting, and 4,276 "Agenda not posted yet" alone. Before, none said what it was about.
+The misses were a heading with nothing under it, a standing sentence about the board, a line cut before it said anything, the
+same item said twice and a scan with wrong letters. Three small rules were added after that reading. Under version 6 the
+last-meeting group had 34 of 40, below the bar of 36.
+
+No person's name was found in the 3,174 different items the table would hold, by reading every word in them that could be a
+name. A rule can still miss one: a name made only of ordinary words is not told from the words.
+
+Stricter rules pick from fewer agendas: 17,886 of the 52,170 read (34%). Mountain Brook's Planning Commission agenda of
+4 January 2027 is one with none: both its cases are at a street address, which the rules leave out.
+
+On 2026-12-31 the next 14 days had 7,644 meetings: 399 show their agenda's items, 1,974 only the agenda link, 935 the
+board's last meeting, and 4,336 "Agenda not posted yet" alone. Before, none said what it was about.
 
 ## How it stays current
 
