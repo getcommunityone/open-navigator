@@ -32,6 +32,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -208,11 +209,13 @@ def _whisperx(audio: Path, *, model_size: str, hf_token: str | None) -> dict:
 def run_batch(items: list[str], store: Store, *, run_date: str, limit: int = DEFAULT_LIMIT,
               model_size: str = DEFAULT_MODEL_SIZE, gpu: str = "T4", cu_per_hour: float | None = None,
               hf_token: str | None = None, secrets: Iterable[str | None] = (), volume: str = LANDING_VOLUME,
-              workdir: Path | None = None, diarize_fn: DiarizeFn | None = None, dry_run: bool = False) -> list[dict]:
+              workdir: Path | None = None, diarize_fn: DiarizeFn | None = None, dry_run: bool = False,
+              prefetch: bool = False) -> list[dict]:
     """Run a batch; returns one row per item (usage fields plus segments, speakers and speaking time).
 
     Items whose output exists for ``run_date`` are skipped. Each finished item's result and usage row are written
     before the next starts, so a disconnect loses at most the item in progress. Transcript text is never logged.
+    ``prefetch`` fetches the next item's sound while the GPU works on this one, one request at a time (#5890).
     """
     from llm.usage.gpu import gpu_run
 
@@ -231,14 +234,28 @@ def run_batch(items: list[str], store: Store, *, run_date: str, limit: int = DEF
         return rows
     diarize = diarize_fn or _whisperx
     base = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="colab_diarize_"))
-    for item in todo:
+
+    def folder(item: str) -> Path:
+        return base / re.sub(r"[^A-Za-z0-9]+", "_", item)[-80:]
+
+    def fetch(item: str) -> Path:
+        if is_url(item):
+            return fetch_media(item, folder(item))
+        return store.local_copy(volume_rel(item, volume), folder(item))
+
+    pool = ThreadPoolExecutor(max_workers=1)   # one worker: a host never gets two requests at once
+    ahead: dict[str, Future[Path]] = {}
+    for n, item in enumerate(todo):
         started = datetime.now(UTC).isoformat()
         t0 = time.monotonic()
-        tmp = base / re.sub(r"[^A-Za-z0-9]+", "_", item)[-80:]
+        tmp = folder(item)
         out_rel = output_rel(item, run_date, volume)
         try:
             with gpu_run(STEP_NAME, device="cuda", item_name=item):
-                audio = fetch_media(item, tmp) if is_url(item) else store.local_copy(volume_rel(item, volume), tmp)
+                waiting = ahead.pop(item, None) or pool.submit(fetch, item)
+                if prefetch and n + 1 < len(todo):
+                    ahead[todo[n + 1]] = pool.submit(fetch, todo[n + 1])
+                audio = waiting.result()
                 result = diarize(audio, model_size=model_size, hf_token=hf_token)
             seconds = time.monotonic() - t0
             store.write_bytes(out_rel, json.dumps(result, indent=2).encode("utf-8"))
@@ -257,6 +274,7 @@ def run_batch(items: list[str], store: Store, *, run_date: str, limit: int = DEF
             shutil.rmtree(tmp, ignore_errors=True)   # Colab's disk is small; never keep audio between items
         append_usage(store, run_date, [row])
         rows.append(row)
+    pool.shutdown()
     return rows
 
 
@@ -277,6 +295,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--drive-root", default=DRIVE_ROOT, help="Drive folder used when no Databricks credentials are set")
     p.add_argument("--cu-per-hour", type=float, default=None,
                    help="CU/hour from Colab's Resources panel (default: the documented rate for the GPU)")
+    p.add_argument("--prefetch", action="store_true", help="fetch the next item's sound while the GPU works on this one")
     p.add_argument("--dry-run", action="store_true", help="plan and show skips; no GPU, no writes")
     return p
 
@@ -303,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
                 store.label, output_dir_rel(run_date))
     rows = run_batch(_split_items(args.items), store, run_date=run_date, limit=args.limit,
                      model_size=args.model_size, gpu=gpu, cu_per_hour=args.cu_per_hour, hf_token=hf_token,
-                     secrets=secrets, volume=args.volume, dry_run=args.dry_run)
+                     secrets=secrets, volume=args.volume, dry_run=args.dry_run, prefetch=args.prefetch)
     if not args.dry_run:
         try:
             copy_gpu_run_rows(store, run_date, datetime.now(UTC).strftime("%H%M%S"))

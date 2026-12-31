@@ -70,6 +70,9 @@ def exit_code(rows: list[dict]) -> int:
     return 1 if rows and not any(r.get("run_status_code") == "ok" for r in rows) else 0
 
 
+# Read as a stream, sound only: a council's video can be 10 GB, and a paid GPU must not wait for the picture (#5890).
+STREAMED_EXTENSIONS = (".m3u8", ".mp4", ".webm")
+MIN_SOUND_SHARE = 0.97              # less sound than this share of the video's length means the stream stopped early
 MEDIA_EXTENSIONS = (".mp4", ".mp3", ".m4a", ".opus", ".wav", ".webm", ".ogg", ".m3u8")
 _ANCHOR = re.compile(r"<a\b[^>]*?href\s*=\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
 _PLAYER_SRC = re.compile(r"<(?:video|audio|source|iframe|embed)\b[^>]*?\bsrc\s*=\s*[\"']([^\"']+)", re.IGNORECASE)
@@ -108,11 +111,41 @@ def player_sources(html: str, page_url: str) -> list[str]:
     return [urljoin(page_url, html_lib.unescape(u)) for u in _PLAYER_SRC.findall(html)][:5]
 
 
+def media_seconds(source: str | Path) -> float | None:
+    """How long a file or link plays, from ffprobe; None when it doesn't say (a live stream)."""
+    cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
+    if is_url(str(source)):
+        cmd += ["-user_agent", FETCH_HEADERS["User-Agent"]]
+    out = subprocess.run([*cmd, str(source)], capture_output=True, text=True, timeout=120, check=False).stdout.strip()
+    try:
+        return float(out)
+    except ValueError:
+        return None
+
+
+def stream_audio(url: str, dest: Path) -> Path:
+    """The sound of a video link as 16 kHz mono WAV, read as a stream so the picture is never saved.
+
+    ffmpeg can end normally when a server hangs up part way. The sound is compared with the video's own length, and a
+    short one is refused: a transcript of half a meeting must never pass for the whole.
+    """
+    expected = media_seconds(url)
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-user_agent", FETCH_HEADERS["User-Agent"],
+                    "-rw_timeout", "60000000", "-reconnect", "1", "-reconnect_streamed", "1",
+                    "-reconnect_delay_max", "30", "-i", url, "-vn", "-ac", "1", "-ar", "16000", str(dest)],
+                   check=True, timeout=FETCH_TIMEOUT_SECONDS)
+    got = media_seconds(dest) or 0.0
+    if expected and got < expected * MIN_SOUND_SHARE:
+        dest.unlink(missing_ok=True)
+        raise ValueError(f"the sound stopped early: {got:.0f} of {expected:.0f} seconds")
+    return dest
+
+
 def fetch_media(url: str, dest_dir: Path) -> Path:
     """Download a direct media URL, or the media behind a meeting page, into ``dest_dir``; returns the file.
 
-    A page (``text/html``) is searched for its media link; an HLS ``.m3u8`` stream is pulled to 16 kHz mono WAV with
-    ffmpeg. Needs the network and ``requests`` (and ffmpeg for streams), so it is called only inside a run.
+    A page (``text/html``) is searched for its media link; a video or an HLS ``.m3u8`` stream is read for its
+    sound only (``stream_audio``). Needs the network and ``requests`` (and ffmpeg for streams), so it is called only inside a run.
     """
     import requests
 
@@ -128,11 +161,8 @@ def fetch_media(url: str, dest_dir: Path) -> Path:
             raise ValueError(f"no audio or video link on that page; players: {player_sources(head.text, head.url)}")
         where = link
     head.close()
-    if urlsplit(where).path.lower().endswith(".m3u8"):   # a stream: ffmpeg pulls just the audio
-        tmp = tmp.with_suffix(".wav")
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-user_agent", FETCH_HEADERS["User-Agent"], "-i", where,
-                        "-vn", "-ac", "1", "-ar", "16000", str(tmp)], check=True, timeout=FETCH_TIMEOUT_SECONDS)
-        return tmp
+    if urlsplit(where).path.lower().endswith(STREAMED_EXTENSIONS):
+        return stream_audio(where, tmp.with_suffix(".wav"))
     with requests.get(where, stream=True, timeout=120, headers=FETCH_HEADERS) as r:
         r.raise_for_status()
         with tmp.open("wb") as f:

@@ -94,6 +94,39 @@ Add `--dry-run` to see what would run and what would be skipped, without a GPU.
 </details>
 
 <details>
+<summary><b>Run a long batch from one sign-in</b></summary>
+
+For more than a few meetings, `llm.gpu.colab_launch` does the notebook's steps by itself
+([#5890](https://github.com/getcommunityone/open-navigator/issues/5890)). It needs Google's Colab command
+(`uv tool install google-colab-cli`) and `HF_TOKEN` in `.env`. The owner runs one command in a terminal on this machine,
+opens the link it prints, approves, and pastes the code back into the terminal. It then goes on in the background:
+
+```bash
+set -a; . ./.env; set +a
+PYTHONPATH=packages/llm/src ~/.local/share/uv/tools/google-colab-cli/bin/python -m llm.gpu.colab_launch \
+  --items-file items.tsv --out data/cache/gpu_runs/<name> --cap-cu 18
+```
+
+- **`items.tsv`:** one line per meeting, best first: link, seconds, platform and meeting id, with tabs between.
+- **Cost:** it reads the unit balance before and after by itself. After two meetings it works out what the whole batch
+  will use, and stops if that passes `--cap-cu`. It always ends the Colab session, and writes `summary.json`.
+- **Sound only:** Colab reads each video as a stream and keeps only the sound, and fetches the next one while the GPU
+  works. A stream that stops early is refused, never saved as a short transcript.
+- **Follow or stop it:** `status.json` and `launch.log` in the output folder; a file named `STOP` there ends the run.
+  Running the same command again leaves out the meetings already done.
+- **Sign-in:** kept in the program's memory only, so each run asks once.
+
+Load the results, one row per meeting, with speaker labels but no names:
+
+```bash
+python -m llm.gpu.platform_transcripts --items-file items.tsv --results data/cache/gpu_runs/<name> --apply
+```
+
+The rows go to `bronze.bronze_platform_meeting_caption` with `caption_source` `whisperx`. A transcript the platform
+served itself is never replaced.
+</details>
+
+<details>
 <summary><b>What comes back</b></summary>
 
 In `crawl/diarized/<run_date>/`:
