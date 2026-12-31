@@ -16376,6 +16376,29 @@ export interface components {
             name: string;
         };
         /**
+         * MeetingAction
+         * @description One thing the meeting decided that isn't one of its debated decisions.
+         */
+        MeetingAction: {
+            /** Action Id */
+            action_id: string;
+            /** Outcome */
+            outcome: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "recording" | "openpublica";
+            /** Title */
+            title: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Text */
+            vote_text?: ("Unanimous" | "Voice vote") | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /**
          * MeetingBill
          * @description One state bill a meeting named, with the words that name it.
          */
@@ -16662,6 +16685,11 @@ export interface components {
             /** Meeting Type */
             meeting_type?: string | null;
             openpublica?: components["schemas"]["MeetingOpenPublicaCopy"] | null;
+            /**
+             * Other Actions
+             * @default []
+             */
+            other_actions: components["schemas"]["MeetingAction"][];
             provenance?: components["schemas"]["Provenance"] | null;
             /** State */
             state?: string | null;

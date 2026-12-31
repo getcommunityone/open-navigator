@@ -113,7 +113,7 @@ export function OfficialDocumentsView({
   const own = data?.documents ?? []
   const sameDay = data?.same_day ?? []
   return (
-    <section aria-labelledby={heading} className="rounded-2xl border border-stone-200 bg-white p-3 sm:p-4" data-testid="official-documents">
+    <section id="agenda" aria-labelledby={heading} className="scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-3 sm:p-4" data-testid="official-documents">
       <h2 id={heading} className="m-0 text-lg font-bold text-stone-900">
         Agenda and minutes
       </h2>

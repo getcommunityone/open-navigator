@@ -347,3 +347,24 @@ def test_athens_for_yay_zero_nays_roll_call_is_four_to_zero():
     (v,) = extract_votes(real(rows))
     assert v.result == "carried" and (v.ayes, v.nays) == (4, 0)
     assert "conditional use" in (v.motion_text or "")
+
+
+def test_a_roll_answered_one_by_one_after_voting():
+    """#5821: a zoning board's calls, in caption shape. A petition can fail with more yes votes than no."""
+    lines = [
+        "petition is two adults one vehicle probation one year voting Mr. Example. >> Yes.",
+        ">> Yes. >> Yes. >> Yes. Yes. >> Petition is approved. >> Moving on to cases to be heard.",
+        "four adults, two vehicles. Voting, Mr. Example. >> Yes. >> No. >> [clears throat] Yes.",
+        ">> Yes. >> No. >> Petition fails. >> Thank you.",
+    ]
+    votes = extract_votes(segs(lines))
+    assert [(v.vote_no, v.result, v.ayes, v.nays) for v in votes] == [(1, "carried", 5, 0), (2, "failed", 3, 2)]
+    assert votes[0].start_seconds == 100.0
+
+
+def test_voting_with_other_words_between_is_not_a_roll():
+    text = "voting rights matter, yes. I said no, and yes we do. Yes. The petition is approved by many"
+    assert not [v for v in extract_votes([{"text": text, "start": 0.0}, {"text": "ok", "start": 9.0}]) if v.ayes]
+    # A roll said to be approved with more no than yes was misheard: no count.
+    text = "voting. Yes. No. No. Petition is approved."
+    assert not [v for v in extract_votes([{"text": text, "start": 0.0}, {"text": "ok", "start": 9.0}]) if v.ayes]
