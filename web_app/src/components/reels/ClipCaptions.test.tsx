@@ -25,11 +25,24 @@ describe('the words of a clip, a few at a time', () => {
   })
   it('leave out what Details leaves out: names, addresses and anything about a child', () => {
     const shown = text([cue(10, 'hello'), cue(12, 'good evening my name is'), cue(14, 'Jane Example'), cue(16, 'thank you'), cue(18, 'I support the repair')]).join(' ')
-    expect(shown).toBe('thank you I support the repair')
+    expect(shown).toBe('… thank you I support the repair')
     expect(text([cue(10, 'my daughter Ann walks there')])).toEqual([])
   })
   it('leave out an address asked for before the clip began', () => {
-    expect(text([cue(8, 'please state your name and address'), cue(11, 'sure it is Example Place')])).toEqual([])
+    expect(text([cue(8, 'please state your name and address'), cue(11, 'sure it is Example Place')])).toEqual(['…'])
+  })
+  it('show “…” for as long as a line is left out, so the place never looks broken (#5837)', () => {
+    const phrases = captionPhrases([cue(10, 'the next item'), cue(11, 'is open'), cue(12, 'my name is Jane Example'), cue(15, 'of the board'), cue(18, 'thank you all'), cue(21, 'good night')], 10, 50)
+    expect(phrases.filter((p) => p.words[0]!.text === '…')).toEqual([{ start: 11, end: 18, words: [{ text: '…', start: 11, end: 18 }] }])
+    phrases.slice(1).forEach((p, i) => expect(p.start).toBeCloseTo(phrases[i]!.end, 5))
+  })
+  it('take “Applicant” for a part in the meeting, and a real name still for a person (#5837)', () => {
+    expect(text([cue(10, 'University Commercial Applicant is'), cue(12, 'requesting a change')]).join(' ')).toBe('University Commercial Applicant is requesting a change')
+    expect(text([cue(10, 'Jane Example is requesting'), cue(12, 'a change'), cue(14, 'thank you')]).join(' ')).not.toMatch(/Jane|Example/)
+  })
+  it('put right the planning words captions get wrong, and never split a removed address (#5837)', () => {
+    expect(text([cue(10, 'to reszone for a multif family building')]).join(' ')).toBe('to rezone for a multifamily building')
+    expect(text([cue(10, 'located at 12,(address removed) from UC')]).join(' ')).toBe('located at … from UC')
   })
   it('are said once when captions roll, and not in capitals', () => {
     expect(text([cue(10, 'THE NEXT ITEM'), cue(10.01, 'THE NEXT ITEM IS THE BRIDGE')]).join(' ')).toBe('The next item is the bridge')
