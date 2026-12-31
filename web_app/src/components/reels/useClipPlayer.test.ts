@@ -52,6 +52,8 @@ function draw(next = clip) {
   do {
     page.changed = false
     page.at = 0
+    // The hooks are the stand-ins above, so this draws the player by calling it.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     player = useClipPlayer(true, () => {}, clip)
     ;(player.frame as { current: unknown }).current = frame
     for (const run of page.effects.splice(0)) run()
