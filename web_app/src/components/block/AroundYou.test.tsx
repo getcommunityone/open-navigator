@@ -18,13 +18,15 @@ const data = (over = {}) => ({
     { level: 'block_group', counts: { camera: 2, crash: 0, food: 0, parking: 3 }, known_by_town_only: {}, parking_spaces: 40, parking_areas_with_spaces: 1, bike_miles: null },
     { level: 'place', counts: { camera: 5, crash: 4, food: 1, parking: 30, nonprofit: 12 }, known_by_town_only: {}, parking_spaces: 400, parking_areas_with_spaces: 9, bike_miles: null },
   ],
-  items: [], undated: [], wider_only: ['nonprofit'], unavailable: [], newest: { crash: '2024-12-01' }, ...over,
+  items: [], undated: [], wider_only: ['nonprofit'], unavailable: [], newest: { crash: '2024-12-01' }, oldest: { crash: '2020-01-01' }, ...over,
 }) as unknown as MyBlock
 const item = (over = {}) => ({ kind: 'camera', id: 'a', name: null, latitude: 33.2, longitude: -87.5, attribution: 'Test source', ...over }) as unknown as MyBlockItem
+/** The list's own answer: the same counts, with items. */
+const answer = (items: MyBlockItem[], over = {}) => data({ items, ...over })
 const draw = (picks: Partial<Picks> = {}, over = {}) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <AroundView heading="What is around you" town="Testville" picks={{ ...NONE, ...picks }} onPick={() => {}} data={data()} pending={false} failed={false} onRetry={() => {}} items={[item()]} listPending={false} listFailed={false} {...over} />
+      <AroundView heading="What is around you" town="Testville" picks={{ ...NONE, ...picks }} onPick={() => {}} data={data()} pending={false} failed={false} onRetry={() => {}} list={answer([item()])} listPending={false} listFailed={false} {...over} />
     </MemoryRouter>,
   )
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -35,7 +37,7 @@ describe('What is around you', () => {
     const html = draw()
     expect(text(html)).toContain('2 license plate cameras in your neighborhood')
     expect(pressed(html)).toEqual(['Neighborhood', '2 License plate cameras'])
-    expect(text(html)).toContain('None on record in your neighborhood: food help and fatal crashes.')
+    expect(text(html)).toContain('None on record in your neighborhood: food help and deadly crashes.')
     expect(text(html)).toContain('Nonprofits are known by ZIP code and town only.')
   })
 
@@ -47,27 +49,35 @@ describe('What is around you', () => {
   })
 
   it('says how many parking spaces the map records', () => {
-    const html = text(draw({ group: 'parking' }, { items: [item({ kind: 'parking', parking_spaces: 40 })] }))
+    const html = text(draw({ group: 'parking' }, { list: answer([item({ kind: 'parking', parking_spaces: 40 })]) }))
     expect(html).toContain('3 parking areas in your neighborhood')
     expect(html).toContain('40 spaces in the 1 area where the map has the number.')
   })
 
   it('lists a nonprofit by name, with our page and no map', () => {
-    const html = draw({ level: 'place', group: 'nonprofits' }, { items: [item({ kind: 'nonprofit', name: 'TEST HELPERS', organization_id: 'org-1', latitude: null, longitude: null })] })
+    const html = draw({ level: 'place', group: 'nonprofits' }, { list: answer([item({ kind: 'nonprofit', name: 'TEST HELPERS', organization_id: 'org-1', latitude: null, longitude: null })]) })
     expect(html).toMatch(/<a [^>]*href="\/organizations\/org-1"[^>]*>Test Helpers<\/a>/)
     expect(html).not.toContain('Loading the map')
     expect(text(html)).toContain('so they are not on the map')
   })
 
-  it('offers a time for fatal crashes alone, and says how recent the newest is', () => {
+  it('offers a time for deadly crashes alone, and says how recent the newest is', () => {
     expect(draw()).not.toContain('around-when')
-    const html = draw({ level: 'place', group: 'crashes' }, { items: [item({ kind: 'crash', name: 'TEST ROAD', day: '2024-12-01' })] })
+    const html = draw({ level: 'place', group: 'crashes' }, { list: answer([item({ kind: 'crash', name: 'TEST ROAD', day: '2024-12-01' })]) })
     expect(html).toContain('around-when')
     expect(text(html)).toContain('The newest crash we have on record is from December 2024')
-    // With none in the time picked, it says so and the time can be changed; it doesn't jump to another kind.
-    const none = draw({ level: 'block_group', group: 'crashes', since: '2024-01-01' })
-    expect(text(none)).toContain('No fatal crashes on record in your neighborhood for that time.')
-    expect(none).toContain('around-when')
+    expect(text(html)).toContain('4 deadly crashes in Testville, 2020 to 2024')
+    expect(pressed(html)).toEqual(['Testville', '4 Deadly crashes, 2020 to 2024'])
+  })
+
+  it('counts the time picked in the title alone: the button and the none line stay on every year', () => {
+    const picked = { level: 'place' as const, group: 'crashes', since: '2024-01-01' }
+    const none = data({ levels: [{ level: 'place', counts: { crash: 0 }, known_by_town_only: {} }] })
+    const html = draw(picked, { list: none })
+    expect(text(html)).toContain('No deadly crashes on record in Testville, 2024')
+    expect(pressed(html)).toEqual(['Testville', '4 Deadly crashes, 2020 to 2024'])
+    expect(text(html)).not.toMatch(/None on record[^.]*crashes/)
+    expect(html).toContain('around-when')
   })
 
   it('says a kind could not be read, never that there is none', () => {
@@ -77,11 +87,20 @@ describe('What is around you', () => {
     const nothing = data({ unavailable: ['camera', 'parking', 'crash', 'food'] })
     expect(text(draw({}, { data: nothing }))).not.toContain('nothing on record')
     expect(draw({}, { data: undefined, failed: true })).toContain('role="alert"')
-    expect(text(draw({}, { items: [], listFailed: true }))).toContain('The list could not be loaded right now.')
+    expect(text(draw({}, { list: undefined, listFailed: true }))).toContain('The list could not be loaded right now.')
+    // The list's own request can fail to read a kind the counts have.
+    const unread = text(draw({ level: 'place', group: 'crashes' }, { list: answer([], { unavailable: ['crash'] }) }))
+    expect(unread).toContain('The list could not be loaded right now.')
+    expect(unread).not.toContain('No deadly crashes')
   })
 
-  it('with nothing on record in the area, says so and offers a wider one', () => {
-    const empty = data({ levels: [{ level: 'block_group', counts: { camera: 0, parking: 0 }, known_by_town_only: {} }] })
+  it('with nothing on record in the area, says so, and offers a wider one while there is one', () => {
+    const zero = (level: string) => ({ level, counts: { camera: 0, parking: 0 }, known_by_town_only: {} })
+    const empty = data({ levels: [zero('block_group'), zero('place')] })
+    const alone = draw({}, { data: data({ level: 'place', levels: [zero('place')] }) })
+    expect(text(alone)).toContain('Our maps have nothing on record in Testville yet.')
+    expect(text(alone)).not.toContain('Try a wider area')
+    expect(alone).not.toContain('How far to look')
     expect(text(draw({}, { data: empty }))).toContain('Our maps have nothing on record in your neighborhood yet. Try a wider area.')
   })
 

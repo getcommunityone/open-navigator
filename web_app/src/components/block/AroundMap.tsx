@@ -8,7 +8,7 @@ import { itemName, type Placed } from '../../utils/aroundYou'
 import { boxOf, mergeClose } from '../stance/clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, clusterIcon, pinIcon, toBounds } from '../stance/clusterMap'
 
-/** The one layer the reader picked under My block (#5864): a pin a place, a line a bike path. A hundred at most. */
+/** The one layer the reader picked under My block (#5864): a pin a place, a line a bike path. Five hundred of a kind at most. */
 const MIN_GAP_PX = 30
 
 function Marks({ rows, color, many }: { rows: readonly Placed[]; color: string; many: string }) {

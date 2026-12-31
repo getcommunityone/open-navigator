@@ -344,9 +344,9 @@ export default function ReelsPage() {
     clearNotice()
     setPrompt(null)
     setPlayingIn(null)
-    // With no neighborhood saved, Home's My block says how to choose one.
+    // With no neighborhood saved, Home's My block says how to choose one. The town is the neighborhood's own, as on Home.
     if (!saved?.following || !saved.block_group_geoid) return navigate(BLOCK_HREF)
-    navigate('/reels', { state: { nearBlock: { blockGroup: saved.block_group_geoid, place: own.towns[0]?.id, placeName: towns[0]?.name } } })
+    navigate('/reels', { state: { nearBlock: { blockGroup: saved.block_group_geoid, place: saved.near?.governing?.jurisdiction_id ?? undefined, placeName: saved.near?.governing?.name ?? undefined } } })
   }
   const pickLevel = (level: ReelLevel) => {
     setPlayingIn(null)
@@ -476,13 +476,15 @@ export default function ReelsPage() {
                 <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">{emptyNote}</p>
               )}
               {nearBlock && <BlockLevels levels={levelButtons(levels, matchedScope, nearBlock.placeName)} onPick={pickLevel} />}
+              {/* What our maps hold there (#5864), also with no clip near them. The area goes in the history step alone. */}
+              {nearBlock && (
+                <Link to="/near-home" state={{ nearBlock }} className="mx-5 inline-flex min-h-[44px] shrink-0 items-center self-start text-sm font-semibold text-teal-300 underline">
+                  See what is around you
+                </Link>
+              )}
               {scopeNote && (
                 <p role="status" className="shrink-0 px-5 pb-1 text-[13px] text-stone-300">
                   {scopeNote}{' '}
-                  {/* What our maps hold there (#5864). The area goes in the history step alone. */}
-                  <Link to="/near-home" state={{ nearBlock }} className="inline-flex min-h-[44px] items-center font-semibold text-teal-300 underline">
-                    What is around you
-                  </Link>{' '}
                   {/* A reader with a town has its pill to go back to (#5637). */}
                   {!townReader && (
                     <Link to="/reels?tab=national" state={null} className="font-semibold text-teal-300 underline">

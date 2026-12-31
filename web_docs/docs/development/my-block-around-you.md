@@ -30,7 +30,7 @@ the narrowest that has anything. A level with none says 0 and is never filled fr
 - **`wider_only`:** kinds counted by ZIP and town, never by neighborhood. Today that is nonprofits.
 - **`known_by_town_only`:** how many of a level's records are known by ZIP or town alone, so the narrower levels leave them out.
 - **`undated`:** kinds `since` can't filter, because they are what stands there now. Only fatal crashes have a date.
-- **`newest`:** the newest crash we hold anywhere, so "none this year" isn't read as good news when the source hasn't got there yet.
+- **`newest`, `oldest`:** the newest and oldest crash we hold anywhere, so a count says its years and "none this year" isn't read as good news when the source hasn't got there yet.
 - **`unavailable`:** kinds that couldn't be read. That is not the same as none.
 
 ## On screen
@@ -41,9 +41,15 @@ saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, s
 
 - It opens on the narrowest area that has anything. The buttons zoom out: Neighborhood, Wider neighborhood, ZIP code, the town.
 - Each kind is a button with its count. One kind at a time is on the map and in the list.
-- **Parking** says how many spaces the map records and in how many of the areas. **Biking** is in miles, because a path is mapped
+- **Parking** says how many spaces the map records, in how many of the areas, and how many of them are by permit or for
+  customers. **Biking** is in miles, because a path is mapped
   in many short pieces.
-- The time choice is for fatal crashes alone. It counts back from the newest crash we hold, not from today.
+- The time choice is for deadly crashes alone. It counts back from the newest crash we hold, not from today, and changes the title,
+  the map and the list. The buttons stay on every year we hold, and say which.
+- **Cameras** are listed by maker, with how many of each.
+- A kind with none in the area is said to have none, unless a wider area holds one known only by its town: then it says we can't
+  tell. With no ZIP code given, the ZIP level is called "the main ZIP code of your area".
+- The ⓘ beside each title says what is counted, from which list, and what is left out.
 - The area is in the request's body and, between our own pages, in the browser's history step. It is never in an address, storage
   or analytics, and the page never prints it.
 

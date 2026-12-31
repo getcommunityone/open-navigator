@@ -17332,6 +17332,13 @@ export interface components {
                 [key: string]: string;
             };
             /**
+             * Oldest
+             * @description The oldest day a dated kind has anywhere.
+             */
+            oldest?: {
+                [key: string]: string;
+            };
+            /**
              * Unavailable
              * @description Kinds that couldn't be read. Not the same as none.
              */
@@ -17430,6 +17437,18 @@ export interface components {
              * @description Spaces in the parking areas that record a number; null when none does.
              */
             parking_spaces?: number | null;
+            /**
+             * Parking Spaces By Permit
+             * @description Of parking_spaces, those the map marks as by permit.
+             * @default 0
+             */
+            parking_spaces_by_permit: number;
+            /**
+             * Parking Spaces For Customers
+             * @description Of parking_spaces, those the map marks as for customers.
+             * @default 0
+             */
+            parking_spaces_for_customers: number;
         };
         /**
          * MyBlockRequest
