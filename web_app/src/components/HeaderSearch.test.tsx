@@ -44,9 +44,11 @@ describe('the same box in the band at the top of home (#5484)', () => {
     expect(html).toContain('placeholder="Town, ZIP, topic or decision"')
     expect(html).toMatch(/<button type="submit">Search<\/button>/)
   })
-  it('keeps the type list, on every width, and marks the chosen type for the band’s styles', () => {
-    expect(html).toContain('aria-label="Search by type"')
-    expect(html).toContain('data-kind="all"')
+  it('starts with the words: no type list in either box, and nothing about types until one is chosen (#5817)', () => {
+    for (const drawn of [html, draw()]) {
+      expect(drawn).not.toContain('<select')
+      expect(drawn).not.toContain('search-kind')
+    }
   })
   it('names the box by what it takes and where it searches, so a screen reader hears that it takes a ZIP', () => {
     expect(html).toContain('aria-label="Town, ZIP, topic or decision. Searches the whole country"')

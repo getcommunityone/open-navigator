@@ -416,7 +416,7 @@ On every page, and the front door.
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
   - ✅ Home, Reels, My Town and Maps: tabs, or a bar at the bottom of a phone
-  - ✅ Search box, with a type list *(added)*
+  - ✅ Search box, with types in its panel *(added)*
   - ✅ Sign in / Register, or profile
   - ✅ Saved decisions *(added)*
   - ✅ Row of topics under the header *(added)*
