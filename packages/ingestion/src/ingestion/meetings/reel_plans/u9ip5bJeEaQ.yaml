@@ -1,0 +1,43 @@
+# Tuscaloosa City Council, November 17, 2026: the Axon Enterprise contract.
+video_id: u9ip5bJeEaQ
+kind: recap
+place: Tuscaloosa, Alabama
+meeting: City Council · Nov 17, 2026
+
+opening:
+  seconds: 2.5
+  headline: Tuscaloosa approved an Axon contract for up to $20.67 million
+  lines:
+    - City Council · Nov 17, 2026
+
+# Times are seconds into the recording. Captions are what was said.
+clip:
+  start: 1042.4
+  end: 1057.0
+  captions:
+    - {start: 1042.4, end: 1047.2, speaker: Clerk, words: "This authorizes a professional services contract with Axon Enterprise Incorporated."}
+    - {start: 1047.2, end: 1047.95, speaker: Council member, words: "So moved."}
+    - {start: 1047.95, end: 1048.5, speaker: Council member, words: "Second."}
+    # YouTube's captions go on "by Mr. Eman"; the minutes record Lanier and Howard, so the unclear words are left out
+    - {start: 1048.5, end: 1050.4, speaker: Presiding officer, words: "Moved and second …"}
+    - {start: 1050.4, end: 1055.5, speaker: Council members, words: "“Yes.” (six times)"}
+    - {start: 1055.6, end: 1057.0, speaker: Presiding officer, words: "Resolution is adopted."}
+  receipt:
+    - Agenda section 8 · OCA-26-1286
+    - Not to exceed $20,674,999.54
+    - 8-year term
+
+closing:
+  seconds: 3
+  result: 6 yes · 0 no
+  lines:
+    - "Next meeting: Tue, Jan 5, 5:00 p.m."
+    - "Source: city agenda and minutes"
+
+# The minutes list six members present and say only "no" votes are marked; none is marked on this item. Six "yes" votes are
+# in the recording's captions.
+sources:
+  - https://www.youtube.com/watch?v=u9ip5bJeEaQ
+  - https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=305,plainText=false)
+  - https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=308,plainText=false)
+  - https://tuscaloosaal.api.civicclerk.com/v1/Events/954

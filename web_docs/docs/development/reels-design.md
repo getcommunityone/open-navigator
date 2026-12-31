@@ -103,6 +103,29 @@ With no filter, every decision comes before the topic clips (#5761), so Reels op
 order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
 is newest meeting first. A meeting's clips come in the order they happened.
 
+## Vertical exports for social posts
+
+Issue [#5954](https://github.com/getcommunityone/open-navigator/issues/5954). `ingestion.meetings.reel_export` turns one meeting recording into a short MP4 (1080x1920, 30 fps, 30 seconds at most) for
+Reels and Shorts. The opening card lasts three seconds at most and the closing card four. It is the one exception to "no video is downloaded": the owner approved it on 31 December 2026. The Reels page itself
+still plays every clip from its source.
+
+Each meeting has a plan in `packages/ingestion/src/ingestion/meetings/reel_plans/<video_id>.yaml`. A person writes it and
+checks every line against the agenda, the minutes and the recording. The tool writes no copy and adds no AI voice.
+
+```bash
+python -m ingestion.meetings.reel_export check  <video_id>                    # check the plan and print the cut
+python -m ingestion.meetings.reel_export render <video_id> --music bed.mp3    # download once, then write the MP4
+```
+
+- **Three cards:** a headline, a clip with the chamber's own audio and a receipt, then the vote and the next meeting.
+- **A recap or a preview, never both.** A preview that shows a result is refused.
+- **Neutral wording.** Loaded words, and guesses about what viewers were doing, are refused.
+- **Clear of the app's buttons.** No text goes in the bottom 20% or the right 15%.
+- **Sound:** the chamber audio is set to -14 LUFS. Music stays well below it: about -28 LUFS on the text
+  cards and -40 under the clip, with a two-second fade at the end. Use music you
+  have the rights to, or `--no-music`.
+- **Files** go to `data/cache/meeting_reels/<video_id>/`, which git ignores.
+
 ## What is left out
 
 - **School meetings.** A school board, a school district, a body or meeting type that says school, and any recording
