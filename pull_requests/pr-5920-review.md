@@ -5,7 +5,7 @@ title: "feat(scrapers): keep the captions Vimeo serves with a meeting's recordin
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: claude-code (read-only reviewer subagent)
-head_sha: ae432e9962a6baa86d592bd1fa7f1ab4bc639871
+head_sha: faeaaa2adeedda285e1f390dc68d3c9c2d93f776
 verdict: approve
 ---
 
