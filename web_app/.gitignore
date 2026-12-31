@@ -6,6 +6,9 @@ dist/
 *.log
 .DS_Store
 
+# Vite's prepared libraries of a worktree's preview (previewCache.ts, #5723)
+.vite-cache/
+
 # Build output
 api/static/
 

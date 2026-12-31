@@ -167,3 +167,6 @@ job alert (set `JOB_WATCH_NTFY_TOPIC` in `~/.config/open-navigator/job-watch.env
   redirects to 5173, so a hop would break login without an error.
 - Run it from the folder that has the `.venv`. A second git worktree needs its own `.venv`
   (`./install.sh`), or run from the original folder.
+- A worktree may link its `web_app/node_modules` to the main checkout's. A preview started there keeps Vite's prepared
+  libraries in its own `web_app/.vite-cache` (`web_app/previewCache.ts`, #5723), so it doesn't clear the ones the site on
+  port 5173 is using.
