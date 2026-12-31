@@ -65,6 +65,7 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 - A town with no weekly edition: no Our Town Weekly tab or link.
 - Six tabs at most stand in the strip (#5765): Front Page, News, Meetings, Government, Events and Taxes. **More** holds Schools,
   Public Safety, Community and Our Town Weekly. Each keeps its own address, and More names the section when it is the one open.
+- On a phone three stand in the strip, whole, and **More** holds the rest, with the open one's name on it (#5863).
 - The front page has no floating Back button: the breadcrumb is its way up. The sections under it keep the button.
 - On the front page, "How your officials voted" is first in the right column, then the news, then what's coming up. On a phone
   the votes come right after the decisions.
