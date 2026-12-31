@@ -157,7 +157,7 @@ On a short screen the buttons keep their size and the words give way: a smaller 
 result and its vote always stay. While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**,
 **Pause**, **Details** and **Next** are not cut off.
 
-The clip's number ("3 of 6,504") is for screen readers only. It is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all (N)** on
+The clip's number ("3 of 6,504") is for screen readers only. It is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all N clips** on
 Home read too. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
 has no total, so it shows no number.
 
