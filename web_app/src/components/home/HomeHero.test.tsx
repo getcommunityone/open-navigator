@@ -17,7 +17,7 @@ vi.mock('./FindMyTown', async (actual) => ({
   ...(await actual<typeof import('./FindMyTown')>()),
   useTownFinder: () => finder.current,
 }))
-vi.mock('../coverage/RecordTotals', () => ({ default: (p: { tone?: string }) => <div data-testid="record-totals" data-tone={p.tone} /> }))
+vi.mock('../record/RecordTotals', () => ({ default: (p: { tone?: string }) => <div data-testid="record-totals" data-tone={p.tone} /> }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
 import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, WEEKLY_NO_TOWN, weeklyPlaceId } from './HomeHero'

@@ -13,7 +13,7 @@ import {
 import { townPath } from '../utils/townPaths'
 import JurisdictionDiscovery from '../components/JurisdictionDiscovery'
 import PlaceClusterMap from '../components/PlaceClusterMap'
-import RecordTotals from '../components/coverage/RecordTotals'
+import RecordTotals from '../components/record/RecordTotals'
 import StateSelect from '../components/StateSelect'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
