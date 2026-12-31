@@ -93,8 +93,29 @@ government's name and state) → the sixth leg of `contact_official`, id `offici
 
 - **Gaps only.** A place where another source already lists a council member gets none of these rows. Two sources of
   different dates would otherwise mix two councils into one.
+- **The mayor fills its own gap (#5906).** Where another source lists the council but no mayor, the mayor on the
+  government's own page still shows.
 - **One place per name.** Officials are matched to places by state and name. A government that shares its name with
   another of the same kind in its state is left out, so its council can't show on the other's page.
+
+## Mayors from the U.S. Conference of Mayors (#5906)
+
+The Conference's "Meet the Mayors" list covers cities of about 30,000 people and more: 1,431 mayors, read 10 May 2026 into
+`bronze.bronze_jurisdictions_municipalities_uscm`. `stg_uscm__mayor` → `int_uscm__mayor` → the seventh leg of
+`contact_official`, id `uscm:<md5>`.
+
+- **Gaps only.** The government's own website and every other source come first. The list is used only where none of them
+  names a mayor.
+- **Only while the term lasts.** The list gives each city's next election. Once that date passes, the mayor stops showing,
+  because the vote may have changed who holds the seat.
+- **One city per name.** A name shared by two cities or towns in a state is left out.
+- **The site now refuses automated reading.** On 31 December 2026 it answered 403 over the VPN and from the home line,
+  so don't run `scrapers.uscm.download_uscm_mayors` again unless that changes. The download now stops at the first 403
+  or 429 and never saves an empty list. The two copies on archive.org we opened (June and November 2026) hold no
+  mayors, because the page fills in after a search, but archive.org does have the Conference's election results pages,
+  the newest from 12 November 2026.
+
+Smaller cities, such as Mountain Brook, AL, aren't on the list. Their mayors come from their own websites.
 
 ## Still to do
 

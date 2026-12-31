@@ -12,7 +12,7 @@ Caches JSON under ``data/cache/uscm/``. Load with ``load_uscm_mayors_to_bronze.p
 Usage:
     ./.venv/bin/python packages/scrapers/src/scrapers/uscm/download_uscm_mayors.py
     ./.venv/bin/python packages/scrapers/src/scrapers/uscm/download_uscm_mayors.py --states MA,TX
-    ./.venv/bin/python packages/scrapers/src/scrapers/uscm/download_uscm_mayors.py --delay 2.0
+    ./.venv/bin/python packages/scrapers/src/scrapers/uscm/download_uscm_mayors.py --delay 10
 """
 from __future__ import annotations
 
@@ -209,8 +209,6 @@ def extract_mayors_from_results_html(html_text: str, search_term_used: str) -> l
 async def fetch_state_mayors(
     client: httpx.AsyncClient,
     state_code: str,
-    *,
-    delay_after_sec: float,
 ) -> list[dict[str, Any]]:
     st = state_code.strip().upper()
     full = STATE_FULL_NAME.get(st)
@@ -228,8 +226,6 @@ async def fetch_state_mayors(
     r.raise_for_status()
     mayors = extract_mayors_from_results_html(r.text, full)
     logger.success(f"[{st}] Parsed {len(mayors)} mayor record(s)")
-    if delay_after_sec > 0:
-        await asyncio.sleep(delay_after_sec)
     return mayors
 
 
@@ -252,10 +248,18 @@ async def main_async(
     async with httpx.AsyncClient(timeout=60.0, headers=HEADERS) as client:
         for code in codes:
             try:
-                rows = await fetch_state_mayors(client, code, delay_after_sec=delay_sec)
-                all_rows.extend(rows)
-            except Exception as exc:
+                all_rows.extend(await fetch_state_mayors(client, code))
+            except httpx.HTTPStatusError as exc:
                 logger.error(f"[{code}] Failed: {exc}")
+                if exc.response.status_code in (403, 429):
+                    # A refusal is an answer: stop, and never save a part of the list as if it were all of it (#5906).
+                    raise SystemExit("The site refused us. Stopped, nothing saved. Look for a copy on archive.org.") from exc
+            except httpx.HTTPError as exc:
+                logger.error(f"[{code}] Failed: {exc}")
+            await asyncio.sleep(delay_sec)
+
+    if not all_rows:
+        raise SystemExit("No mayors read, nothing saved.")
 
     payload = {
         "scraped_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -282,8 +286,8 @@ def main() -> None:
     parser.add_argument(
         "--delay",
         type=float,
-        default=1.5,
-        help="Seconds to sleep after each state POST (default: 1.5).",
+        default=10.0,
+        help="Seconds to wait after each state, failed ones too (default: 10, the site's own Crawl-delay).",
     )
     parser.add_argument(
         "--output",

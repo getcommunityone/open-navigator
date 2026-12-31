@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_uscm__mayor
+    description: >
+      Mayors on the U.S. Conference of Mayors' list (#5906) with the government they lead, one row per government. A mayor
+      whose next election date has come is left out, and so is a name that fits more than one city or town in the state.
+    columns:
+      - name: uscm_mayor_id
+        description: "Key, from stg_uscm__mayor."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: full_name
+        description: "The mayor's name as the list prints it."
+        tests: [not_null]
+      - name: next_election_date
+        description: "The city's next mayoral election on the list. Always in the future when the view is read."
+        tests: [not_null]
+      - name: source_url
+        description: "The list's page."
+        tests: [not_null]
+      - name: read_at
+        description: "When the list was read."
