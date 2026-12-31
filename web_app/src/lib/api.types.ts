@@ -17400,7 +17400,7 @@ export interface components {
             severity_score?: number | null;
             /**
              * Source
-             * @description Where the story came from: 'paste' (a person pasted it) or the feed's name.
+             * @description Where the story came from: 'paste' (a person pasted it), 'place_pick' (a person added it to this place, #5796) or the feed's name.
              */
             source?: string | null;
             /** State Code */

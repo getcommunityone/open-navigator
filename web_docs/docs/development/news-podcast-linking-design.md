@@ -483,7 +483,7 @@ Each step is its own issue and pull request.
    town name is excused only when both hold (#3251): the given-name word, alone or joined with its neighbours, equals a
    city or town name of the story's state in `public.jurisdictions` (`jurisdiction_type` city or town, matched
    case-insensitively), and it sits in a place phrase, preceded by "city of" or "town of" (not "in": "in Jackson Smith's yard" names a person), or directly followed
-   by city, council, commission, mayor, board, police, schools or planning. "Jackson council approves data center" (MS)
+   by city, council, commission, mayor, board, police, schools, planning, zoning or school board. "Jackson council approves data center" (MS)
    passes; "Jackson Smith speaks at council" and "Jackson Smith arrested" are withheld, and an unknown state is
    withheld. The macro joins `ref('jurisdictions')` by state; the API loads a state's names with one hourly cached query
    and passes them to `headline_withheld(..., place_names)`; core-lib never queries the database. Business and building
