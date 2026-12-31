@@ -104,7 +104,7 @@ export function BlockFeedView({ saved, failed, town, around }: {
 
 export default function BlockFeed({ town }: { town: string }) {
   const { user } = useAuth()
-  const { data, isError } = useMyNeighborhood(user?.id)
+  const { data, isError } = useMyNeighborhood(user?.id, 'decision')
   const near = data?.near?.governing
   const around = data?.block_group_geoid && (
     <AroundYou area={{ block_group: data.block_group_geoid, place: near?.jurisdiction_id ?? undefined }} town={near?.name} heading="What is around your block" />

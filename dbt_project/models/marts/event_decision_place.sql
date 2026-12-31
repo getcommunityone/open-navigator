@@ -2,7 +2,11 @@
     config(
         materialized='table',
         unique_key='event_decision_place_id',
-        tags=['marts', 'event-extraction', 'ai', 'bridge']
+        tags=['marts', 'event-extraction', 'ai', 'bridge'],
+        indexes=[
+            {'columns': ['place_id']},
+            {'columns': ['event_decision_id']},
+        ]
     )
 }}
 

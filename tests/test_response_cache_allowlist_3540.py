@@ -237,3 +237,26 @@ def test_every_added_entry_matches_a_real_route(app_and_config, entry: str) -> N
         assert entry in paths, entry
     else:
         assert any(p.startswith(entry) for p in paths), entry
+
+
+def test_short_ttl_and_bypass_query_params_5947(app_and_config) -> None:
+    """#5947: top public lists use short TTL; reader GEOIDs and free-text q always bypass cache."""
+    _, config = app_and_config
+    assert config.matches("/api/reels")
+    assert config.matches("/api/reels/overview")
+    assert config.matches("/api/meeting/123")
+    assert config.matches("/api/meeting/123/transcript")
+    assert config.matches("/api/jurisdictions/tuscaloosa_0177256/bodies")
+    assert not config.matches("/api/meeting/123/comparison")
+    assert not config.matches("/api/me/neighborhood")
+    assert not config.matches("/api/my-block")
+    assert not config.matches("/api/near-home")
+    assert not config.matches("/api/reels/near")
+
+    for p in ("/api/meetings", "/api/meetings/next", "/api/meetings/topics", "/api/decisions"):
+        assert config.matches(p), p
+        assert config.is_short(p), p
+
+    for qs in (b"block=0112501190141000", b"block_group=011250119014", b"tract=01125011901", b"q=zoning", b"state=AL&q=water"):
+        assert config.has_bypass_param(qs), qs
+    assert not config.has_bypass_param(b"kinds=decision,topic&limit=12&offset=0")

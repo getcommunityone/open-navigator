@@ -183,10 +183,11 @@ def test_push_clears_response_cache_and_inner_caches(
     assert captured[0].current_version == "v2"
     assert stamp.read_text(encoding="utf-8").strip() == "v2"
 
-    # Every inner cache is empty now.
-    assert privacy_redaction._cache["by_place"] == {}
-    assert privacy_redaction._cache["by_state"] == {}
+    # Officials cache is marked stale-while-revalidate (#5947) so callers don't stall on reload.
+    assert privacy_redaction._cache["at"] == 0.0
     assert privacy_redaction._cache["ok"] is False
+    assert privacy_redaction._cache["by_place"] == {("AL", "Tuscaloosa"): {"Mayor"}}
+    assert privacy_redaction._cache["by_state"] == {"AL": {"Gov"}}
     assert seo._stories_cache["value"] is None
     assert seo_detail._sitemap_cache == {}
     assert seo_detail._detail_cache == {}

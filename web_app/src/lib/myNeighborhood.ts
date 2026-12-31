@@ -12,12 +12,14 @@ export type Neighborhood = components['schemas']['Neighborhood']
 
 export const NEIGHBORHOOD_URL = '/me/neighborhood'
 /** `userId` keeps one reader's area from another who signs in on the same page. */
-export const neighborhoodKey = (userId: number | null | undefined) => ['me', 'neighborhood', userId ?? null] as const
+export const neighborhoodKey = (userId: number | null | undefined, kinds?: 'decision' | 'none') =>
+  ['me', 'neighborhood', userId ?? null, ...(kinds ? [kinds] : [])] as const
 
-export function useMyNeighborhood(userId: number | null | undefined) {
+export function useMyNeighborhood(userId: number | null | undefined, kinds?: 'decision' | 'none') {
   return useQuery({
-    queryKey: neighborhoodKey(userId),
-    queryFn: async () => (await api.get<Neighborhood>(NEIGHBORHOOD_URL)).data,
+    queryKey: neighborhoodKey(userId, kinds),
+    queryFn: async () =>
+      (await api.get<Neighborhood>(kinds ? `${NEIGHBORHOOD_URL}?kinds=${kinds}` : NEIGHBORHOOD_URL)).data,
     enabled: userId != null,
     retry: false,
     staleTime: 5 * 60_000,
@@ -42,6 +44,9 @@ export function useStopNeighborhood(userId: number | null | undefined) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => (await api.post<Neighborhood>(`${NEIGHBORHOOD_URL}/stop`)).data,
-    onSuccess: (gone) => qc.setQueryData(neighborhoodKey(userId), gone),
+    onSuccess: (gone) => {
+      qc.setQueryData(neighborhoodKey(userId), gone)
+      void qc.invalidateQueries({ queryKey: neighborhoodKey(userId) })
+    },
   })
 }

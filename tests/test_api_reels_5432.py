@@ -50,6 +50,9 @@ class _Conn:
         return self.total
 
     async def fetchrow(self, sql, *params):
+        if "min(c.meeting_date)" in sql:
+            self.calls.append((sql, params))
+            return {"total": self.total, "first_date": None}
         return self.topic
 
     async def __aenter__(self):
@@ -350,6 +353,12 @@ def test_a_places_first_page_says_when_its_oldest_clip_met_5833(monkeypatch) -> 
         async def fetchval(self, sql, *params):
             self.calls.append((sql, params))
             return date(2025, 1, 27) if "min(c.meeting_date)" in sql else self.total
+
+        async def fetchrow(self, sql, *params):
+            if "min(c.meeting_date)" in sql:
+                self.calls.append((sql, params))
+                return {"total": self.total, "first_date": date(2025, 1, 27)}
+            return self.topic
 
     conn = _DatedConn([_row()], total=163)
     body = _get(monkeypatch, conn, place="testville_0100000").json()

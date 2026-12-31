@@ -85,10 +85,18 @@ class ResponseCacheConfig:
     # /api/stats vs /api/stats/search), and regexes searched against the path that veto a prefix or exact match.
     exact: tuple[str, ...] = ()
     exclude: tuple[str, ...] = ()
+    # #5947: public routes that change before the next publish (e.g. current_date, recent_transcribed_meeting).
+    # They always use the short plain ttl_s, never versioned_ttl_s.
+    short_prefixes: tuple[str, ...] = ()
+    short_exact: tuple[str, ...] = ()
+    # #5947: query parameters whose presence immediately bypasses the cache before cache_key() is computed
+    # (e.g. reader GEOIDs and free-text queries never enter cache keys or shared disk cache).
+    bypass_query_params: tuple[str, ...] = ()
     # #3537: second-level on-disk cache shared across worker processes on the same host (None turns it off).
     shared_dir: str | None = None
     shared_max_mb: float = 256.0
     _exclude_re: tuple[re.Pattern[str], ...] = field(init=False, repr=False, compare=False, default=())
+    _bypass_params: frozenset[str] = field(init=False, repr=False, compare=False, default=frozenset())
 
     def __post_init__(self) -> None:
         # Normalise lists to tuples (the dataclass is frozen and hashable) and compile the excludes once; a bad regex
@@ -96,13 +104,32 @@ class ResponseCacheConfig:
         object.__setattr__(self, "prefixes", tuple(self.prefixes))
         object.__setattr__(self, "exact", tuple(self.exact))
         object.__setattr__(self, "exclude", tuple(self.exclude))
+        object.__setattr__(self, "short_prefixes", tuple(self.short_prefixes))
+        object.__setattr__(self, "short_exact", tuple(self.short_exact))
+        object.__setattr__(self, "bypass_query_params", tuple(self.bypass_query_params))
         object.__setattr__(self, "_exclude_re", tuple(re.compile(x) for x in self.exclude))
+        object.__setattr__(self, "_bypass_params", frozenset(self.bypass_query_params))
+
+    def is_short(self, path: str) -> bool:
+        """True when `path` is matched by the short-TTL allowlist (always uses plain ttl_s)."""
+        return path in self.short_exact or any(path.startswith(p) for p in self.short_prefixes)
 
     def matches(self, path: str) -> bool:
-        """True when `path` is on the allowlist: a prefix or exact match, and no exclude regex found in it."""
-        if not (path in self.exact or any(path.startswith(p) for p in self.prefixes)):
+        """True when `path` is on the allowlist (long or short): a prefix or exact match, and no exclude regex."""
+        if not (
+            path in self.exact
+            or any(path.startswith(p) for p in self.prefixes)
+            or self.is_short(path)
+        ):
             return False
         return not any(r.search(path) for r in self._exclude_re)
+
+    def has_bypass_param(self, query_string: bytes) -> bool:
+        """True when `query_string` carries any parameter listed in `bypass_query_params`."""
+        if not self._bypass_params or not query_string:
+            return False
+        qs = query_string.decode("latin-1")
+        return any(k in self._bypass_params for k, _ in parse_qsl(qs, keep_blank_values=True))
 
     @classmethod
     def from_env(
@@ -112,6 +139,9 @@ class ResponseCacheConfig:
         prefixes: Iterable[str],
         exact: Iterable[str] = (),
         exclude: Iterable[str] = (),
+        short_prefixes: Iterable[str] = (),
+        short_exact: Iterable[str] = (),
+        bypass_query_params: Iterable[str] = (),
         ttl_s: float = 300.0,
         max_mb: float = 128.0,
         versioned_ttl_s: float = 21600.0,
@@ -188,6 +218,9 @@ class ResponseCacheConfig:
             versioned_ttl_s=max(0.0, vttl),
             exact=chosen_exact,
             exclude=tuple(good_exclude),
+            short_prefixes=tuple(short_prefixes),
+            short_exact=tuple(short_exact),
+            bypass_query_params=tuple(bypass_query_params),
             shared_dir=chosen_shared_dir,
             shared_max_mb=max(0.0, chosen_shared_mb),
         )
@@ -566,7 +599,9 @@ class ResponseCacheMiddleware:
             )
         self._version, self._version_known = v, True
 
-    def _ttl(self) -> float:
+    def _ttl(self, path: str = "") -> float:
+        if path and self.config.is_short(path):
+            return self.config.ttl_s
         return self.config.versioned_ttl_s if self._version_known else self.config.ttl_s
 
     def _cacheable_request(self, scope: Scope) -> bool:
@@ -577,6 +612,8 @@ class ResponseCacheMiddleware:
         ):
             return False
         if not self.config.matches(scope.get("path", "")):
+            return False
+        if self.config.has_bypass_param(scope.get("query_string", b"")):
             return False
         return _header(scope.get("headers") or [], b"authorization") is None
 
@@ -632,7 +669,7 @@ class ResponseCacheMiddleware:
                         self._vtag(),
                         key,
                         entry,
-                        ttl_s=self._ttl(),
+                        ttl_s=self._ttl(scope.get("path", "")),
                         now_wall=self.wall_clock(),
                     )
             fut.set_result(entry)
@@ -669,7 +706,7 @@ class ResponseCacheMiddleware:
                         headers.append(
                             (
                                 b"cache-control",
-                                f"public, max-age={min(60, ttl)}, s-maxage={ttl}".encode(),
+                                f"public, max-age={min(60, ttl)}, s-maxage={ttl}, stale-while-revalidate=300".encode(),
                             )
                         )
                     start.update(status=status, headers=list(headers))
@@ -692,7 +729,7 @@ class ResponseCacheMiddleware:
             status=start["status"],
             headers=start["headers"],
             body=b"".join(chunks),
-            expires=self.clock() + self._ttl(),
+            expires=self.clock() + self._ttl(scope.get("path", "")),
         )
 
     async def _replay(self, entry: _Entry, send: Send, state: bytes) -> None:

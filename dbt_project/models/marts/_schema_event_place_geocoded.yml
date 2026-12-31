@@ -1,11 +1,10 @@
 version: 2
 
-# event_place enriched with cached geocodes. A VIEW (not a contract-enforced
-# table) over the partitioned, append-only event_place, LEFT JOINed to
-# bronze.place_geocode_cache on the cache's geocode_key so coordinates that land
-# in the cache later are picked up on read. Existing event_place coordinates are
-# preserved; the cache only fills gaps (status='ok'). event_place_id stays the PK
-# but is enforced on the underlying event_place table, not re-enforced on the view.
+# event_place enriched with cached geocodes. Materialized as an indexed TABLE
+# (#5947) over the partitioned, append-only event_place LEFT JOINed to
+# bronze.place_geocode_cache on geocode_key, so spatial lookups (My block / Near
+# home) use btree indexes instead of scanning every partition on read. Existing
+# event_place coordinates are preserved; the cache only fills gaps (status='ok').
 
 models:
 - name: event_place_geocoded

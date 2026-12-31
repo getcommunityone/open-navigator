@@ -201,6 +201,23 @@ reads only served tables, and its answer is the same for every visitor until the
 | `/api/health/center-` | `/api/health/center-clusters`, `/api/health/center-states` (not `/api/health` or `/api/ready`) |
 | `/api/openpublica/meetings/by-video/` | `/{video_id}` |
 
+**Prefixes added in #5947 (top public pages):**
+
+| Prefix | Notes |
+|---|---|
+| `/api/reels` | `/api/reels`, `/api/reels/overview`, `/api/reels/towns/{id}`, `/api/reels/meetings/{id}`. `POST /api/reels/near` is never cached. `GET` requests with `block`, `block_group`, `tract`, or `q` bypass the cache before `cache_key()` is built (`bypass_query_params`) and return `Cache-Control: no-store`. |
+| `/api/meeting/` | `/api/meeting/{id}`, `/api/meeting/{id}/turns`, `/api/meeting/{id}/transcript`, `/api/meeting/{id}/bills`, `/api/meeting/by-video/{video_id}`. Excludes `/api/meeting/{id}/comparison` (reads runtime-written `meeting_document_gap_cache`). |
+| `/api/jurisdictions/` | `/api/jurisdictions/{id}/bodies`, `/api/jurisdictions/{id}/council-districts`, `/api/jurisdictions/county-of`. |
+
+**Short-TTL tier (#5947).** Public lists that depend on today's date (`current_date`, `recent_transcribed_meeting`) stay on
+the plain `API_RESPONSE_CACHE_TTL_S` (default 300 s) even when a data version is known: `/api/meetings`,
+`/api/meetings/next`, `/api/meetings/topics`, `/api/decisions`, and `/api/meetings/platform/`.
+
+**Query-parameter bypass (#5947).** Any `GET` carrying `block`, `block_group`, `tract`, or `q` is bypassed before the
+cache key is computed, so reader Census areas and free-text searches never enter memory or the shared disk cache.
+
+Default cacheable responses carry `Cache-Control: public, max-age=60, s-maxage=<ttl>, stale-while-revalidate=300`.
+
 **Exact paths (#3540),** where a prefix would also catch a route that must never be cached:
 
 | Path | Why not a prefix |

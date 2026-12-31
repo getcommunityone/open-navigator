@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import AuthErrorBanner from './AuthErrorBanner'
+import LazyRouteBoundary from './LazyRouteBoundary'
 import Notice from './Notice'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
@@ -35,7 +36,9 @@ export default function Layout() {
         <AuthErrorBanner />
         <main id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none">
           {showsPageClose(routerLocation.pathname) && <PageClose />}
-          <Outlet key={placeKey} />
+          <LazyRouteBoundary name="this page">
+            <Outlet key={placeKey} />
+          </LazyRouteBoundary>
         </main>
         <SiteFooter />
       </div>

@@ -23,6 +23,7 @@ that is what they are.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Sequence
 from datetime import date
@@ -40,6 +41,7 @@ from api.reel_map_rules import in_town, may_show
 from api.reel_officials import officials_in_meeting
 from api.routes.reels import (
     _COLUMNS,
+    _DECISION_LATERAL,
     _SAFE,
     THEME_JOIN,
     KindsParam,
@@ -67,7 +69,7 @@ _MOMENTS_SQL = f"""
            s.speaker_ids::text AS speaker_ids, p.place_label, p.latitude, p.longitude,
            p.location_is_approximate AS location_is_approximate,
            j.latitude AS town_latitude, j.longitude AS town_longitude, j.area_sq_miles AS town_area
-    FROM reel c
+    FROM reel c{_DECISION_LATERAL}
     LEFT JOIN LATERAL (
         SELECT e.competing_views FROM event_decision e
         WHERE e.event_decision_id = c.event_decision_id ORDER BY e.extracted_at DESC LIMIT 1
@@ -155,10 +157,10 @@ def _towns_sql(theme: bool, since: bool, places: bool = False) -> str:
 
 
 def _span_sql(count_sql: str) -> str:
-    """The recordings and dates of exactly the clips ``count_sql`` counts."""
+    """The total, recordings and dates of exactly the clips ``count_sql`` counts."""
     return count_sql.replace(
         "SELECT count(*)",
-        "SELECT count(DISTINCT c.video_id) AS meetings, min(c.meeting_date) AS first_date, max(c.meeting_date) AS latest_date",
+        "SELECT count(*) AS total, count(DISTINCT c.video_id) AS meetings, min(c.meeting_date) AS first_date, max(c.meeting_date) AS latest_date",
         1,
     )
 
@@ -374,17 +376,27 @@ async def reels_overview(
         narrowed = [*([place] if place else []), *([since] if since else [])]
         try:
             pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                total = await conn.fetchval(count_sql, *count_params)
-                held = await conn.fetchrow(_span_sql(count_sql), *count_params)
-                themes = await conn.fetch(_themes_sql(**narrow), asked, *narrowed)
-                topics = await conn.fetch(_topics_sql(**narrow), asked, *narrowed)
-                towns = await conn.fetch(
+
+            async def _fetch_row(sql: str, *args: Any) -> Any:
+                async with pool.acquire() as c:
+                    return await c.fetchrow(sql, *args)
+
+            async def _fetch_all(sql: str, *args: Any) -> list[Any]:
+                async with pool.acquire() as c:
+                    return list(await c.fetch(sql, *args))
+
+            held, themes, topics, towns = await asyncio.gather(
+                _fetch_row(_span_sql(count_sql), *count_params),
+                _fetch_all(_themes_sql(**narrow), asked, *narrowed),
+                _fetch_all(_topics_sql(**narrow), asked, *narrowed),
+                _fetch_all(
                     _towns_sql(theme is not None, **narrow),
                     asked,
                     *([theme] if theme is not None else []),
                     *narrowed,
-                )
+                ),
+            )
+            total = held["total"] if held and "total" in held else 0
         except Exception as exc:
             raise _unavailable(span, exc, "overview") from exc
         span.set_attribute("reels.towns", len(towns))
