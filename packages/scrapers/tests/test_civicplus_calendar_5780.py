@@ -117,6 +117,44 @@ def test_a_refusal_ends_the_visit_and_saves_nothing():
     assert result.entries == [] and result.outcome not in ("read", "empty")
 
 
+class Vendor:
+    """Every site is asked through one client; the ones in ``refusing`` answer 429."""
+
+    def __init__(self, refusing):
+        self.refusing, self.asked = refusing, set()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return None
+
+    async def get(self, url, **_):
+        host = url.split("/")[2]
+        self.asked.add(host)
+        if self.refusing(int(host.split(".")[0])):
+            raise Blocked(f"{url}: http_429")
+        return SimpleNamespace(text=month())
+
+
+def _run(refusing, count=120):
+    sites = [cal.Site(f"t{i}", "city", f"https://{i}.example.org") for i in range(count)]
+    vendor = Vendor(refusing)
+    outcomes = asyncio.run(cal.run(sites, concurrency=1, on_result=lambda r: None, today=TODAY, client=vendor))
+    return vendor, outcomes
+
+
+def test_the_run_stops_when_many_sites_say_too_many_requests():
+    vendor, outcomes = _run(lambda i: i >= 20)
+    assert outcomes["blocked"] == cal.BRAKE_AFTER and outcomes["not_asked"] == 90
+    assert len(vendor.asked) == 30
+
+
+def test_a_few_refusals_far_apart_do_not_stop_the_run():
+    vendor, outcomes = _run(lambda i: i % 10 == 0)
+    assert outcomes["not_asked"] == 0 and len(vendor.asked) == 120
+
+
 def test_reading_an_unchanged_entry_again_renews_its_row():
     at = datetime(2026, 12, 30, tzinfo=UTC)
     first, again, moved = (

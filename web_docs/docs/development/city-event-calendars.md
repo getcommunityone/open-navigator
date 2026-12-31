@@ -98,15 +98,18 @@ CivicPlus Agenda Center on record.
 
 ```bash
 python -m scrapers.venues.civicplus_calendar --jurisdiction-id mountain_brook_0151696 --show   # reads, saves nothing
-python -m scrapers.venues.civicplus_calendar --concurrency 30 --apply                          # every site, largest first
+python -m scrapers.venues.civicplus_calendar --apply                                           # every site, largest first
 ```
 
 - **One request a month.** `/calendar.aspx?view=list&year=2027&month=1` gives the whole month with every entry's details,
   so no entry is opened on its own. We read this month and the next two. `PoliteClient` reads robots.txt, waits at least 2
   seconds between requests (many of these sites ask for more) and stops at a 403, 429 or bot check. The iCalendar feed,
   which robots.txt disallows, is never asked.
-- **Speed:** 100 sites in 4 minutes at 30 sites at once (2026-12-30), about 1.4 hours for all. A site read in the last 6
-  days is skipped, so a stopped run carries on.
+- **Speed and the brake:** these sites share CivicPlus's servers. At 30 sites at once (2026-12-30) the first 600 went
+  well, then one site after another answered "too many requests" (429), and we stopped by hand after about 1,100 of 1,995.
+  So a run now asks 8 sites at once, and stops by itself when 10 of the last 50 sites answer 429. A site read in the last
+  6 days is skipped, so the next run carries on where this one stopped. Leave it for another day; don't start it again
+  the same day.
 - **What an entry gives:** title, day, start time, place and street address, as printed. "All Day" gives no time. Every entry
   carries the city and ZIP by default, so only one with a street counts as an address.
 - **Meetings** of the government's own bodies have `drop_reason = 'public_meeting'`. They are not events: they go to

@@ -26,7 +26,7 @@ import hashlib
 import re
 import sys
 import time as clock
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
@@ -298,21 +298,41 @@ def save(conn: Any, result: SiteResult, fetched_at: datetime) -> int:
 
 
 # --- The run ---------------------------------------------------------------------------------------------------------
+#: These sites share CivicPlus's servers. When this many of the last BRAKE_WINDOW sites answered "too many requests"
+#: (HTTP 429), the vendor is telling us to stop, not one town: the rest are left for another day (2026-12-30, #5780).
+BRAKE_AFTER = 10
+BRAKE_WINDOW = 50
+
+
+def _too_many_requests(result: SiteResult) -> bool:
+    return result.outcome == "blocked" and "http_429" in result.detail
+
+
 async def run(sites: Sequence[Site], *, concurrency: int, on_result: Callable[[SiteResult], None], today: date,
               client: PoliteClient | None = None) -> Counter[str]:
     outcomes: Counter[str] = Counter()
     sem = asyncio.Semaphore(concurrency)
+    recent: deque[bool] = deque(maxlen=BRAKE_WINDOW)
     started = clock.monotonic()
     async with client or PoliteClient(timeout_s=20.0) as polite:
 
         async def one(site: Site) -> None:
             async with sem:
+                if sum(recent) >= BRAKE_AFTER:
+                    outcomes["not_asked"] += 1
+                    return
                 try:
                     result = await asyncio.wait_for(read_site(site, polite, today), SITE_TIMEOUT_SECONDS)
                 except TimeoutError:
                     result = SiteResult(site, outcome="timeout")
             on_result(result)
             outcomes[result.outcome] += 1
+            braking = sum(recent) >= BRAKE_AFTER
+            if not braking:
+                recent.append(_too_many_requests(result))
+                if sum(recent) >= BRAKE_AFTER:
+                    logger.warning("{} of the last {} sites said too many requests: no more sites are asked this run",
+                                   sum(recent), len(recent))
             n = sum(outcomes.values())
             if n % 50 == 0 or n == len(sites):
                 rate = n / max(clock.monotonic() - started, 1e-9) * 3600
@@ -329,7 +349,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--jurisdiction-id", action="append", help="read this government, even if read lately (repeatable)")
     ap.add_argument("--limit", type=int, help="at most this many sites, largest first")
     ap.add_argument("--reread-days", type=int, default=6, help="skip a site read in the last N days (default 6)")
-    ap.add_argument("--concurrency", type=int, default=16, help="sites at once, always one request at a time per host")
+    ap.add_argument("--concurrency", type=int, default=8, help="sites at once, always one request at a time per host")
     ap.add_argument("--apply", action="store_true", help="save to bronze (default: read and count only)")
     ap.add_argument("--show", action="store_true", help="print each entry and what the rules made of it")
     ap.add_argument("--dsn", help="local Postgres URL (default OPEN_NAVIGATOR_DATABASE_URL)")

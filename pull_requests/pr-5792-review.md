@@ -28,16 +28,17 @@ second reviewer.
 
 - **Neutrality:** anything about ballots, elections or voting is left out of events.
 - **Scraping:** `PoliteClient`: robots.txt, one request a host, named as `open-navigator`, stops at 403, 429 or a bot check.
-  Three requests a site.
+  Three requests a site. A run stops by itself when 10 of the last 50 sites answer 429.
 - **No fabricated data:** "All Day" gives no time. An address is kept only when the entry has a street.
 - **One meeting, one row:** a calendar entry never doubles a meeting the agenda platform already lists; tested on a private
   Postgres.
 
 ## Tests
 
-- 41 reader tests, 147 related tests, 152 macro and unit-input tests and 12 database tests passed. `dbt build` of the
+- 43 reader tests, 147 related tests, 152 macro and unit-input tests and 12 database tests passed. `dbt build` of the
   changed models: 54 passed. Required checks are green.
-- Real sites: of the 100 largest, 91 had entries, 9 were empty and none refused.
+- Real sites: of the 100 largest, 91 had entries, 9 were empty and none refused. In the full run, CivicPlus's shared servers
+  began answering 429 after about 600 sites; it was stopped by hand near 1,100 of 1,995 and the brake was added.
 
 ## Findings
 
