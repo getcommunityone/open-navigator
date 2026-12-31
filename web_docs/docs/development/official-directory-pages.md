@@ -119,6 +119,17 @@ The Conference's "Meet the Mayors" list covers cities of about 30,000 people and
   mayors, because the page fills in after a search, but archive.org does have the Conference's election results pages,
   the newest from 12 November 2026.
 
+### Newly elected mayors, from archive.org (#5913)
+
+`python -m scrapers.uscm.election_winners --apply` reads one archive.org copy of the Conference's results page (12 November
+2026 by default) into `bronze.bronze_uscm_mayor_election`. `stg_uscm__mayor_election` keeps a winner only when the page gives
+a plain name: a runoff or any other note gives none.
+
+- A winner comes before the list, for a year after the vote.
+- The page doesn't say when a winner takes office, so the title reads "Mayor, elected November 2026". A re-elected mayor
+  reads "Mayor".
+- The rule on gaps still holds: where another source names a mayor, the winner doesn't replace them.
+
 Smaller cities, such as Mountain Brook, AL, aren't on the list. Their mayors come from their own websites.
 
 ## Still to do

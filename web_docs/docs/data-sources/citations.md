@@ -2478,6 +2478,9 @@ mayoral election.
 - **Website:** https://www.usmayors.org/mayors/meet-the-mayors/
 - **How we use it:** the name of the mayor, for cities where no other source names one, until the city's next mayoral
   election ([#5906](https://github.com/getcommunityone/open-navigator/issues/5906)). 1,431 mayors, read 10 May 2026.
+  Winners of recent mayoral elections come from archive.org's copy of
+  https://www.usmayors.org/elections/election-results-2/ saved on 12 November 2026
+  ([#5913](https://github.com/getcommunityone/open-navigator/issues/5913)).
   See [Officials from their own pages](../development/official-directory-pages.md).
 - **robots.txt / access (checked 31 Dec 2026):** robots.txt allows these pages, but the site answers automated reading with a
   403, so we no longer read it.
