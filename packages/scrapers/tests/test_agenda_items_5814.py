@@ -194,3 +194,66 @@ def test_minutes_and_form_fields_are_not_items(item):
 def test_an_everyday_matter_needs_its_own_number():
     assert agenda_items("1. New crosswalk at the Mill Road school\n") == ["New crosswalk at the Mill Road school"]
     assert agenda_items("Parks and streets of our lovely town\n") == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Next Regular Parks Advisory Board Meeting: Wednesday, February 3, 2027 | 6:30",
+    "1. Current Zoning: Mill Creek PUD",
+    "1. DETAILED DESCRIPTION OF REQUEST (Check all requests that apply to the zoning case)",
+    "1. Upcoming zoning code text amendments",
+    "1. Introducing amendments to the following ordinance chapters",
+    "1. Name of subdivision or development",
+    "1. Zoning Board of Appeals - Town of Testville",
+    "1. Zoning Board Matters",
+    "1. Discuss Budget Schedule",
+    "1. Ordinance Granting Rezone",
+    "1. Cemetery Management Software",
+    "1. Commission shall hold advertised public hearings on all proposed ordinances",
+    "1. Promote the creation of affordable rental housing for smaller households",
+    "1. Resolution of the City of Testville",
+    "1. Ordinance amending the authorized strength by abolishing two",
+    "1. Audible noise from cellphones or other electronic devices",
+    "1. RESOLUTION #254 RE: Encumber 2026 Funds",
+])
+def test_labels_headings_and_next_meeting_lines_are_no_items_5889(line):
+    assert agenda_items(line) == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Recycling Coordinator: Ahtziri Example",
+    "1. Rory Example Consultant Contract for the water plant",
+    "1. Cynthia and Sharon - research ordinances for sidewalk maintenance",
+    "1. Example, Jay & Ellen/Mill Land Surveying, Minor Subdivision Plat on Mill Road",
+    "1. Agreement for the mill lot to be signed by City Administrator Rameshwar Example",
+    "1. Pruning of the tree in front of the Mill Library Jane",
+    "1. Ordinance to rezone the property at 38 Garland Drive from R-3 to R-1",
+])
+def test_a_persons_name_or_a_house_number_leaves_the_item_out_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_who_presents_an_item_comes_off_it_5889():
+    got = agenda_items("1. Resolution to adopt the county paving calendar rules (Presenter: Dariana Example, City Clerk)\n")
+    assert got == ["Resolution to adopt the county paving calendar rules"]
+
+
+def test_only_what_stands_between_the_call_to_order_and_the_end_is_the_agenda_5889():
+    text = "\n".join([
+        "1. Ordinance on parking at the old mill, heard by this board every first week",
+        "CALL TO ORDER",
+        "2. Ordinance to amend the sign code downtown",
+        "3. ADJOURNMENT",
+        "4. Ordinance to amend the tree code uptown",
+    ])
+    assert agenda_items(text) == ["Ordinance to amend the sign code downtown"]
+
+
+def test_a_zoning_code_filed_as_an_agenda_gives_nothing_5889():
+    code = "TESTVILLE ZONING CODE\n" + "1. Ordinance to amend the sign code downtown\n\n" + "Lots face the street.\n" * 600
+    assert agenda_items(code) == []
+    assert agenda_items("ROLL CALL\n" + code) == ["Ordinance to amend the sign code downtown"]
+
+
+def test_a_name_in_an_aside_cut_in_half_is_left_off_5889():
+    said = tidy("Ordinance amending the utility tax code for the water, sewer and power lines of the old mill quarter and the new one by the lake (Example/Sample and others)")
+    assert said.endswith("…") and "Example" not in said
