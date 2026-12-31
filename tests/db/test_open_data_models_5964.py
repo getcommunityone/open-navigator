@@ -24,20 +24,37 @@ INSERT INTO jurisdictions VALUES
     ('deadlink_9900002', '9900002', 'Deadlink', 'city', 'ZZ', 'Testland', 'https://deadlink.gov', true),
     ('cdp_9900003', '9900003', 'Crossroads', 'city', 'ZZ', 'Testland', 'https://crossroads.gov', false),
     ('neighbour_9900004', '9900004', 'Neighbour', 'city', 'ZZ', 'Testland', 'https://neighbour.gov', true),
-    ('moved_9900005', '9900005', 'Moved', 'city', 'ZZ', 'Testland', 'https://moved.gov/', true);
-CREATE TEMP TABLE int_jurisdiction_website_check_latest (jurisdiction_id text, website_checked_at timestamptz,
-    website_status integer, checked_url text, latest_working_url text);
-INSERT INTO int_jurisdiction_website_check_latest VALUES
-    ('testville_9900001', '2026-12-20T00:00Z', 200, 'http://www.Testville.gov/', 'https://testville.gov/home'),
-    ('deadlink_9900002', '2026-12-20T00:00Z', 404, 'https://deadlink.gov', null),
-    ('cdp_9900003', '2026-12-20T00:00Z', 200, 'https://crossroads.gov', 'https://crossroads.gov'),
-    ('neighbour_9900004', '2026-12-20T00:00Z', 200, 'https://nexttown.gov', 'https://nexttown.gov'),
-    ('moved_9900005', '2026-12-20T00:00Z', 200, 'http://moved.example.com', 'https://www.moved.gov');
+    ('moved_9900005', '9900005', 'Moved', 'city', 'ZZ', 'Testland', 'https://moved.gov/', true),
+    ('signin_9900006', '9900006', 'Signin', 'city', 'ZZ', 'Testland', 'https://signin.org', true),
+    ('directory_9900007', '9900007', 'Directory', 'city', 'ZZ', 'Testland', 'http://www.city-data.com/x', true),
+    ('league_9900008', '9900008', 'League', 'city', 'ZZ', 'Testland', 'https://league.example.org', true);
+CREATE TEMP TABLE stg_jurisdiction_url_check (jurisdiction_id text, url text, checked_at timestamptz,
+    is_checked boolean, is_working boolean, final_url text);
+INSERT INTO stg_jurisdiction_url_check VALUES
+    ('testville_9900001', 'http://www.Testville.gov/', '2026-12-20T00:00Z', true, true, 'https://testville.gov/home'),
+    ('testville_9900001', 'https://testville.gov', '2026-12-22T00:00Z', false, null, null),
+    ('deadlink_9900002', 'https://deadlink.gov', '2026-12-01T00:00Z', true, true, 'https://deadlink.gov'),
+    ('deadlink_9900002', 'https://deadlink.gov', '2026-12-20T00:00Z', true, false, null),
+    ('cdp_9900003', 'https://crossroads.gov', '2026-12-20T00:00Z', true, true, 'https://crossroads.gov'),
+    ('neighbour_9900004', 'https://nexttown.gov', '2026-12-20T00:00Z', true, true, 'https://nexttown.gov'),
+    ('moved_9900005', 'http://moved.example.com', '2026-12-21T00:00Z', true, true, 'https://www.moved.gov'),
+    ('moved_9900005', 'https://moved.gov', '2026-12-20T00:00Z', true, true, 'https://www.moved.gov/Home'),
+    ('signin_9900006', 'https://signin.org', '2026-12-20T00:00Z', true, true, 'https://accounts.google.com/v3/signin'),
+    ('directory_9900007', 'http://www.city-data.com/x', '2026-12-20T00:00Z', true, true, 'http://www.city-data.com/x'),
+    ('league_9900008', 'https://league.example.org', '2026-12-20T00:00Z', true, true, 'https://league.example.org');
+CREATE TEMP TABLE int_jurisdiction_websites (jurisdiction_id text, website_url text, website_source text,
+    website_record_key text);
+INSERT INTO int_jurisdiction_websites VALUES
+    ('testville_9900001', 'https://testville.gov', 'league', 'tml|1'),
+    ('testville_9900001', 'https://www.testville.gov/', 'gsa', 'gsa|1'),
+    ('league_9900008', 'https://league.example.org', 'league', 'tml|2');
 CREATE TEMP TABLE jurisdiction_meeting_source (jurisdiction_id text, platform text, url text, last_ok_at timestamptz,
     last_status text);
 INSERT INTO jurisdiction_meeting_source VALUES
     ('testville_9900001', 'legistar', 'https://testville.legistar.com', '2026-12-10T00:00Z', 'ok'),
     ('testville_9900001', 'granicus', 'https://old.granicus.com', '2026-12-01T00:00Z', 'ok'),
+    ('testville_9900001', 'zoom_recording', 'https://zoom.us/rec/share/x', '2026-12-15T00:00Z', 'ok'),
+    ('testville_9900001', 'swagit', 'https://testville.swagit.com', '2026-12-16T00:00Z', 'ok'),
     ('testville_9900001', 'youtube', 'https://www.youtube.com/@testville', '2026-12-15T00:00Z', 'blocked');
 CREATE TEMP TABLE int_jurisdictions (jurisdiction_id text, open_states_jurisdiction_id text);
 INSERT INTO int_jurisdictions VALUES
@@ -49,7 +66,9 @@ CREATE TEMP TABLE governing_body (governing_body_id text, jurisdiction_id text, 
 INSERT INTO governing_body VALUES
     ('b1', 'testville_9900001', 'City Council', 'council', 'governing', true, 'source'),
     ('b2', 'testville_9900001', 'Planning Commission', 'planning_commission', 'board_commission', false, 'observed'),
-    ('b3', 'testville_9900001', 'School Board', 'school_board', 'governing', false, 'default');
+    ('b3', 'testville_9900001', 'School Board', 'school_board', 'governing', false, 'default'),
+    ('b4', 'testville_9900001', 'Test Resident Questions for Council', 'board', 'board_commission', false, 'observed'),
+    ('b5', 'testville_9900001', 'Marina Committee', 'committee', 'committee', false, 'observed');
 CREATE TEMP TABLE body_membership (body_membership_id text, governing_body_id text, person_id text, member_name text,
     role text, role_title text, district text, start_date date, end_date date, is_current boolean, source_url text);
 INSERT INTO body_membership VALUES
@@ -58,10 +77,12 @@ INSERT INTO body_membership VALUES
     ('m3', 'b1', 'p3', 'Not A Government Page', 'council_member', null, null, null, null, true, 'https://notgov.com/x.gov'),
     ('m4', 'b1', 'p4', 'Former Member', 'council_member', null, null, null, null, false, 'https://testville.gov/council'),
     ('m5', 'b1', 'tml:5', 'Unlicensed List', 'mayor', null, null, null, null, true, 'https://testville.gov/council'),
-    ('m6', 'b1', 'p6', 'Never Checked', 'council_member', null, null, null, null, true, 'https://testville.gov/council');
+    ('m6', 'b1', 'p6', 'Never Checked', 'council_member', null, null, null, null, true, 'https://testville.gov/council'),
+    ('m7', 'b1', 'p7', 'Test Student', 'member', 'High School Student Representative', null, null, null, true,
+     'https://testville.gov/council');
 CREATE TEMP TABLE person_government_term (person_id text, verified_on date);
 INSERT INTO person_government_term VALUES ('p1', '2026-12-01'), ('p1', '2026-12-05'), ('p2', '2026-12-05'),
-    ('p3', '2026-12-05'), ('p4', '2026-12-05'), ('tml:5', '2026-12-05'), ('p6', null);
+    ('p3', '2026-12-05'), ('p4', '2026-12-05'), ('p7', '2026-12-05'), ('tml:5', '2026-12-05'), ('p6', null);
 CREATE TEMP TABLE contact_official (id text, email text, is_current boolean);
 INSERT INTO contact_official VALUES ('p1', 'mayor@testville.gov', true), ('p2', 'member.two@example.com', true);
 CREATE TEMP TABLE int_preferred_event_analysis (analysis_id text);
@@ -80,16 +101,20 @@ INSERT INTO event_decision VALUES
     ('d2', 1, 'D002', 'Permit for the Flock family barn', 'Approved', now()),
     ('d3', 1, 'D003', 'End water fluoridation', 'Denied', now()),
     ('d4', 2, 'D001', 'Buy Flock Safety cameras', 'Approved', now()),
-    ('d5', 1, 'D004', 'Presentation on public surveillance technology', 'Discussion only', now());
+    ('d5', 1, 'D004', 'Presentation on public surveillance technology', 'Discussion only', now()),
+    ('d6', 2, 'D002', 'Ambulance service contract', 'Discussed', now());
 CREATE TEMP TABLE event_uncontested_item (event_uncontested_item_id text, event_meeting_id integer, item_id text,
     headline text, outcome text);
 INSERT INTO event_uncontested_item VALUES
     ('u1', 1, 'U001', 'License plate reader contract renewed', 'Approved'),
-    ('u2', 1, 'U002', 'Ambulance purchase', 'Approved');
+    ('u2', 1, 'U002', 'Ambulance purchase', 'Approved'),
+    ('u3', 2, 'U001', 'Ambulance service contract approved', 'Approved');
 CREATE TEMP TABLE event_meeting_jurisdiction (event_meeting_id integer, jurisdiction_id text);
 INSERT INTO event_meeting_jurisdiction VALUES (1, 'testville_9900001');
-CREATE TEMP TABLE meeting_body (event_meeting_id integer, governing_body_id text);
-INSERT INTO meeting_body VALUES (1, 'b1');
+CREATE TEMP TABLE meeting_body (event_meeting_id integer, governing_body_id text, source text, pattern_id text);
+INSERT INTO meeting_body VALUES (1, 'b1', 'youtube', 'city_council'), (null, 'b2', 'youtube', 'planning_commission'),
+    (null, 'b4', 'youtube', 'generic_council'), (null, 'b5', 'youtube', 'generic_committee'),
+    (null, 'b5', 'platform', 'generic_committee');
 CREATE TEMP TABLE data_center_decision (data_center_decision_id text, event_meeting_id integer, meeting_date date);
 INSERT INTO data_center_decision VALUES ('dc1', 1, '2026-11-02'), ('op1', null, '2026-11-02');
 """
@@ -151,17 +176,20 @@ def _rows(cur, sql):
 
 @pytest.mark.db
 def test_only_governments_with_a_working_link(built):
-    # Neighbour's check opened another town's site, so its own address was never seen to work; Moved's landed on the new one.
+    # Left out: Neighbour, whose check opened another town's site; Signin, which ended on a Google sign-in; Directory, which
+    # isn't the town's own page; League, known only from a list we can't republish.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
         ("testville_9900001", "ocd-division/country:us/state:zz/place:testville", "99001", "https://testville.gov",
-         "https://testville.legistar.com", "legistar", None, "2026-12-10")]
+         "https://testville.legistar.com", "legistar", "https://testville.swagit.com", "2026-12-10")]
 
 
 @pytest.mark.db
 def test_a_body_no_record_names_is_left_out(built):
-    assert _rows(built, "SELECT governing_body_id FROM us_local_governing_bodies ORDER BY 1") == [("b1",), ("b2",)]
+    # b4 was guessed from a video title, which can name a resident; b5 is on the government's own meeting portal too
+    assert _rows(built, "SELECT governing_body_id FROM us_local_governing_bodies ORDER BY 1") == [
+        ("b1",), ("b2",), ("b5",)]
 
 
 @pytest.mark.db
@@ -172,8 +200,10 @@ def test_officials_need_a_government_page_a_check_and_a_government_email(built):
 
 @pytest.mark.db
 def test_topic_words_find_the_subject_once_and_skip_discussion(built):
+    # d6 was only discussed, so it must not hide u3, the approved item for the same contract
     assert _rows(built, "SELECT alpr_decision_id FROM alpr_decision ORDER BY 1") == [("d1",), ("d4",)]
-    assert _rows(built, "SELECT health_decision_id FROM health_decision ORDER BY 1") == [("d3",), ("u2",)]
+    assert _rows(built, "SELECT health_decision_id FROM health_decision ORDER BY 1") == [
+        ("d3",), ("u2",), ("u3",)]
 
 
 @pytest.mark.db

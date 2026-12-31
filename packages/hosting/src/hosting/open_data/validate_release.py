@@ -47,6 +47,15 @@ NOT_OFFICIAL_HOSTS = (
     "wikipedia.org", "reddit.com",
 )  # fmt: skip
 
+# Somebody else's page about a place, never its own website: the same list as the dbt macro is_not_a_government_site.
+NOT_A_GOVERNMENT_SITE = re.compile(
+    r"(?:(?:^|\.)(?:akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|applitrack\.com)$"
+    r"|chamber\.(?:com|org|net)$|tourism|^(?:visit|discover(?!y)|explore(?!r)))"
+)
+
+# Anyone can have a page here, so one government's page doesn't make the host official.
+SHARED_HOSTS = ("sites.google.com", "facebook.com")
+
 # Meeting vendors a government posts its own records on (AGENTS.md, "Public meeting platforms").
 PORTAL_HOSTS = (
     "granicus.com", "legistar.com", "civicclerk.com", "civicplus.com", "iqm2.com", "swagit.com", "civicweb.net",
@@ -61,6 +70,10 @@ STREET = re.compile(
     r"\b\d{1,5}\s+(?:[A-Za-z.]+\s+){1,3}(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court)\b",
     re.IGNORECASE,
 )
+# May be a minor, so never in a release.
+STUDENT = re.compile(r"\b(?:student|youth|teen|junior)", re.IGNORECASE)
+# Words of a video title about somebody speaking, not of a body's name.
+SPEAKER = re.compile(r"\b(?:speaks|questions for|comments (?:at|on|to|for)|addresses|meets)\b", re.IGNORECASE)
 GOV_HOST = re.compile(r"(?:\.gov|\.mil|\.[a-z]{2}\.us)$")
 
 
@@ -223,6 +236,10 @@ class Release:
             if not is_url and not field.name.endswith("_id"):
                 tests[f"{field.name} looks like a phone number"] = lambda v: bool(PHONE.search(v))
                 tests[f"{field.name} looks like a street address"] = lambda v: bool(STREET.search(v))
+            if field.name in ("role", "role_title"):
+                tests[f"{field.name} is a student or youth member"] = lambda v: bool(STUDENT.search(v))
+            if field.name == "body_name":
+                tests["body_name reads like a video title about a speaker"] = lambda v: bool(SPEAKER.search(v))
             for message, test in tests.items():
                 hit = values.map(lambda v, t=test: isinstance(v, str) and t(v)).astype(bool)
                 if hit.any():
@@ -258,7 +275,7 @@ class Release:
         sites = {} if places is None else dict(zip(places["jurisdiction_id"], places["website_url"], strict=True))
         # A "website" that is really a page on a shared host must not make everything on that host official.
         own = {k: host_of(v) for k, v in sites.items() if v}
-        own = {k: "" if any(on_host(h, p) for p in PORTAL_HOSTS) else h for k, h in own.items()}
+        own = {k: "" if any(on_host(h, p) for p in PORTAL_HOSTS + SHARED_HOSTS) else h for k, h in own.items()}
         url_columns = [c for c in frame.columns if c.endswith("_url")]
         aggregator, unknown, mail = defaultdict(list), defaultdict(list), []
         for row in frame.to_dict("records"):
@@ -267,9 +284,10 @@ class Release:
                 host = host_of(row[column] or "")
                 if not host:
                     continue
-                if any(on_host(host, h) for h in NOT_OFFICIAL_HOSTS):
+                if any(on_host(host, h) for h in NOT_OFFICIAL_HOSTS) or NOT_A_GOVERNMENT_SITE.search(host):
                     aggregator[column].append(key)
-                elif not is_government_host(host, site) and not any(on_host(host, h) for h in PORTAL_HOSTS):
+                # a website can't vouch for itself
+                elif not is_government_host(host, "" if column == "website_url" else site) and not any(on_host(host, h) for h in PORTAL_HOSTS):
                     unknown[column].append(key)
             email = row.get("email")
             if email and not is_government_host(email.rsplit("@", 1)[-1].lower(), site):

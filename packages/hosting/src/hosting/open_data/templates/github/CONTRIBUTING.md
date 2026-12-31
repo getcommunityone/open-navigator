@@ -20,6 +20,7 @@ To edit the data yourself:
 
 - Transcripts, captions, quotes or pasted text from a meeting.
 - Phone numbers, home addresses, personal emails, or anything about a member of the public.
+- Student or youth members of a board or commission: they may be minors.
 - Rows copied from another dataset, unless its license allows it and you tell us which one.
 - Words for or against a decision.
 

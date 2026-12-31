@@ -9,9 +9,11 @@
 with source_kind as (
     select
         jurisdiction_id, platform, url, last_ok_at,
-        platform in ('youtube', 'vimeo', 'boxcast', 'cablecast', 'townhallstreams') as is_video
+        platform in ('youtube', 'vimeo', 'boxcast', 'cablecast', 'townhallstreams', 'swagit') as is_video
     from {{ ref('jurisdiction_meeting_source') }}
     where last_status = 'ok' and last_ok_at is not null
+      -- one meeting's recording is neither a portal nor an archive
+      and platform not in ('zoom_recording', 'facebook_video')
 ),
 
 latest_source as (
@@ -20,20 +22,42 @@ latest_source as (
     order by jurisdiction_id, is_video, last_ok_at desc, url
 ),
 
+-- the last check of each address itself; one of another address (a neighbour's site, an old one) says nothing about it
+address_check as (
+    select distinct on (jurisdiction_id, {{ bare_url('url') }})
+        jurisdiction_id, {{ bare_url('url') }} as address, checked_at, is_working, final_url
+    from {{ ref('stg_jurisdiction_url_check') }}
+    where is_checked
+    order by jurisdiction_id, {{ bare_url('url') }}, checked_at desc
+),
+
+-- addresses we know only from the Texas Municipal League or U.S. Conference of Mayors lists: no license to republish
+unlicensed_address as (
+    select jurisdiction_id, {{ bare_url('website_url') }} as address
+    from {{ ref('int_jurisdiction_websites') }}
+    where jurisdiction_id is not null and website_url is not null
+    group by 1, 2
+    having bool_and(coalesce(website_source = 'uscm' or website_record_key like 'tml|%', false))
+),
+
 linked as (
     select
         j.*,
         case when w.jurisdiction_id is not null then j.website_url end                  as working_website_url,
-        w.website_checked_at                                                            as website_day,
+        w.checked_at                                                                    as website_day,
         agenda.url as agenda_portal_url, agenda.platform, agenda.last_ok_at as agenda_day,
         video.url as video_archive_url, video.last_ok_at as video_day
     from {{ ref('jurisdictions') }} as j
-    -- the check may have opened another address than the one jurisdictions shows now (a neighbour's site, an old one):
-    -- it counts only when it asked for this address or landed on it
-    left join {{ ref('int_jurisdiction_website_check_latest') }} as w
+    left join address_check as w
         on w.jurisdiction_id = j.jurisdiction_id
-        and w.website_status between 200 and 399
-        and {{ bare_url('j.website_url') }} in ({{ bare_url('w.checked_url') }}, {{ bare_url('w.latest_working_url') }})
+        and w.address = {{ bare_url('j.website_url') }}
+        and w.is_working
+        and not {{ landed_nowhere('w.final_url') }}
+        and not {{ is_not_a_government_site('j.website_url') }}
+        and not exists (
+            select 1 from unlicensed_address as u
+            where u.jurisdiction_id = j.jurisdiction_id and u.address = w.address
+        )
     left join latest_source as agenda on agenda.jurisdiction_id = j.jurisdiction_id and not agenda.is_video
     left join latest_source as video on video.jurisdiction_id = j.jurisdiction_id and video.is_video
     where j.geoid is not null

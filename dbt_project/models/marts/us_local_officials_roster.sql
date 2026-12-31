@@ -5,7 +5,8 @@
 
    A row needs a government page that names the member and the day we checked it. Left out: party, phone, photo and
    biography; an email that isn't on a government domain; and names from the Texas Municipal League and the U.S.
-   Conference of Mayors, whose lists we have no license to republish. */
+   Conference of Mayors, whose lists we have no license to republish. Student and youth members are left out too: they
+   may be minors. */
 with checked as (
     select person_id, max(verified_on) as verified_on
     from {{ ref('person_government_term') }}
@@ -39,3 +40,4 @@ left join {{ ref('contact_official') }} as o on o.id = m.person_id and o.is_curr
 where m.is_current
   and {{ is_government_domain('m.source_url') }}
   and m.person_id !~ '^(tml|uscm):'
+  and concat_ws(' ', m.role, m.role_title) !~* '\m(student|youth|teen|junior)'

@@ -8,6 +8,17 @@
 regexp_replace(lower({{ value }}), '^https?://(www\.)?|/+$', '', 'g')
 {%- endmacro %}
 
+{# Did the check end somewhere that isn't the site: a Google sign-in, or a "not found" page that answers 200? (#5964) #}
+{% macro landed_nowhere(url) -%}
+coalesce({{ url }}, '') ~* '(^https?://accounts\.google\.com/|/404\.html?([?]|$)|/site_not_found\.html)'
+{%- endmacro %}
+
+{# Is this address somebody else's page about the place: a directory, encyclopedia, league, job form, chamber of commerce
+   or visitor site? None is the government's own website. validate_release.NOT_A_GOVERNMENT_SITE is the same list. (#5964) #}
+{% macro is_not_a_government_site(url) -%}
+substring(lower({{ url }}) from '^(?:https?://)?(?:www\.)?([^/:?#]+)') ~ '((^|\.)(akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|applitrack\.com)$|chamber\.(com|org|net)$|tourism|^(visit|discover(?!y)|explore(?!r)))'
+{%- endmacro %}
+
 {#
     One topic's open data table (#5964): the decisions a person has checked against the government's own record
     (seed decision_review), with place and body keys. An unchecked decision never gets here, and neither does one whose

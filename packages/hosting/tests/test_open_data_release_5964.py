@@ -139,6 +139,9 @@ def test_a_column_nobody_defined_fails(release):
         (ALPR, {"outcome": "a win for residents"}, "outcome: "),
         (OFFICIALS, {"email": "pat@gmail.com"}, "not on a government domain"),
         (OFFICIALS, {"role_title": "Member (205) 555-0100"}, "phone number"),
+        (OFFICIALS, {"role_title": "High School Student Representative"}, "student or youth"),
+        ("us_local_governing_bodies", {"body_name": "Pat Example Questions for Council"}, "video title"),
+        ("us_local_jurisdictions_portals", {"website_url": "http://www.city-data.com/city/x.html"}, "not the government's own"),
         (OFFICIALS, {"district": "12 Example Oak Street"}, "street address"),
         ("local_action_index_data_centers", {"action_stage": "denied"}, "must have the same outcome"),
     ],
@@ -158,6 +161,13 @@ def test_a_missing_source_or_date_fails(release, column):
 
 def test_a_repeated_primary_key_fails(release):
     assert any("alpr_decision_id repeats" in e for e in tamper(release, ALPR, lambda d: pa.concat_tables([d, d])))
+
+
+def test_a_website_cannot_vouch_for_itself(release):
+    places = "us_local_jurisdictions_portals"
+    tamper(release, places, put(places, website_url="https://sites.google.com/site/testville"))
+    warned = [f.message for f in validate(release) if f.level == "warning" and f.table == places]
+    assert any("website_url is on a host we don't know" in m for m in warned)
 
 
 def test_an_unknown_host_is_only_a_warning(release):

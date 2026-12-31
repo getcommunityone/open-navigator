@@ -2,7 +2,7 @@
 
 /* Open data: councils, commissions and boards (#5964). Grain: one row per body. A narrower copy of governing_body.
    A body whose name is only the usual one for its state and type (name_source 'default') is left out: no record names
-   it. */
+   it. So is one whose name was only guessed from video titles: such a title can hold a resident's full name. */
 select
     g.governing_body_id::text as governing_body_id,
     p.jurisdiction_id::text   as jurisdiction_id,
@@ -19,3 +19,12 @@ from {{ ref('governing_body') }} as g
 inner join {{ ref('us_local_jurisdictions_portals') }} as p on p.jurisdiction_id = g.jurisdiction_id
 where g.name_source in ('observed', 'source')
   and g.body_type <> 'legislature_chamber'
+  and (
+      g.name_source = 'source'
+      or exists (
+          select 1 from {{ ref('meeting_body') }} as mb
+          where mb.governing_body_id = g.governing_body_id
+            -- a 'generic_' pattern keeps the title's own words; the others give a fixed name such as City Council
+            and (mb.source <> 'youtube' or mb.pattern_id not like 'generic%')
+      )
+  )
