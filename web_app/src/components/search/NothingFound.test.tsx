@@ -70,10 +70,11 @@ describe('Nothing found (#4267)', () => {
 
 describe('towns with the very name searched for (#5806)', () => {
   const town = { label: 'Bees, GA', detail: 'City in Georgia', icon: 'town', url: '/jurisdiction/bees_13' }
-  const draw = (q: string) => {
+  const community = { label: 'Bees, AL', detail: 'Community in Sample County, Alabama', icon: 'town', url: '/jurisdiction/sample_01', kind: 'Community' }
+  const draw = (q: string, state = 'GA', found: object[] = [town, TOWN]) => {
     const qc = new QueryClient()
-    qc.setQueryData(['search-towns', q], [town, TOWN])
-    return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><TownsNamed q={q} /></MemoryRouter></QueryClientProvider>)
+    qc.setQueryData(['search-towns', q], found)
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><TownsNamed q={q} state={state} /></MemoryRouter></QueryClientProvider>)
   }
   it('are offered over the results, and towns that only start with it are not', () => {
     expect(draw('bees')).toContain('href="/jurisdiction/bees_13"')
@@ -81,11 +82,14 @@ describe('towns with the very name searched for (#5806)', () => {
     expect(draw('bee')).toBe('')
   })
   it('say whose page a community opens, with the reader’s own state first (#5825)', () => {
-    const qc = new QueryClient()
-    qc.setQueryData(['search-towns', 'bees'], [town, { label: 'Bees, AL', detail: 'Community in Sample County, Alabama', icon: 'town', url: '/jurisdiction/sample_01', kind: 'Community' }])
-    const out = renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><TownsNamed q="bees" state="AL" /></MemoryRouter></QueryClientProvider>)
-    expect(out).toContain('community in Sample County, Alabama')
+    const out = draw('bees', 'AL', [town, community])
+    expect(out).toContain('Community in Sample County, Alabama')
     expect(out.indexOf('Bees, AL')).toBeLessThan(out.indexOf('Bees, GA'))
+  })
+  it('are only the communities in a search of the whole country, whose results list the towns (#5825)', () => {
+    const out = draw('bees', '', [town, community])
+    expect(out).toContain('Bees, AL')
+    expect(out).not.toContain('Bees, GA')
   })
   it('are not offered a second time under Nothing found', () => {
     const qc = new QueryClient()

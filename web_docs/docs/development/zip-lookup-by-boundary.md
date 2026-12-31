@@ -176,5 +176,5 @@ government, and the town search reads governments' names only
   So is one whose ZIP codes are only post office boxes, which have no residents to place.
 - **`GET /api/lookup/community?q=buhl`** returns them, whole or still being typed, with or without a state. It answers
   `available: false` until the table is on that database, and the search then offers towns only.
-- **On the site:** the search box and the results page offer "Buhl, AL" with "community in Tuscaloosa County, Alabama" beside it,
-  and it opens the county's page. On the results page the reader's own state comes first.
+- **On the site:** the search box and the results page offer "Buhl, AL" with "Community in Tuscaloosa County, Alabama" under it,
+  and it opens the county's page. The results page does so in a search of the whole country too. The reader's own state comes first.
