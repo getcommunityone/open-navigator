@@ -134,6 +134,8 @@ one_day as materialized (
       and (r.file_name ~* '(agenda|minutes|packet)' or r.url ~ '/viewfile/' or cardinality(r.file_days) = 1)
       and r.file_words !~* '[0-9][-_ ]*minutes?[-_ ]+(a|per|or|to|of)\M|every[-_ ]+[0-9]+[-_ ]+minutes'
       -- one meeting's record
+      -- "City Council Mar 10 2025 Agenda P" is the staff's memo on item P of that agenda
+      and r.file_words !~ '[Aa]genda[^[:alnum:]]+[A-Z][^[:alnum:]]*$'
       and r.file_name !~* '\m(cancell?ed|cancell?ation|postponed|no meeting|agenda items?|(agenda )?requests?|forms?|templates?|exhibits?|attachment|appendix|reports?|memo|memorandum|presentations?|slides|flyer|addendum|addenda|legislative agenda|resolutions?|ordinances?|contracts?|invoices?|comments?|opposed|letters?|schedule|calendar)\M'
       and r.said !~ '\m(rfps?|rfqs?|bids?|attachment [a-z0-9]|staff reports?)\M'
       -- fit to show: no applicant, employee, student or private person's case, and nothing explicit

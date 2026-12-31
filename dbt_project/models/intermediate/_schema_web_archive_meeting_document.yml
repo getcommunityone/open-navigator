@@ -127,7 +127,7 @@ unit_tests:
 
   - name: web_archive_lists_and_unfit_files_are_left_out_5880
     description: >
-      No row for a page that lists files, a calendar, an attachment or a cancelled meeting, nor for a file about a job
+      No row for a page that lists files, a calendar, an attachment, one agenda item's memo or a cancelled meeting, nor for a file about a job
       applicant, an employee, a student or a private person's case, nor for anything explicit. Only the council's agenda stays.
     model: int_web_archive_meeting_document
     given:
@@ -146,6 +146,7 @@ unit_tests:
               ('/images/council-agenda-2026-01-06.png', 'image/png'),
               ('/files/council-agenda-2026-01-06-staff-report.pdf', 'application/pdf'),
               ('/files/council-agenda-2026-01-06-CANCELLED.pdf', 'application/pdf'),
+              ('/projects/city-hall-study/City%20Council%20%20Jan%2006%202026%20%20Agenda%20%20P.pdf', 'application/pdf'),
               ('/jobs/job-application-minutes-clerk-2026-01-06.pdf', 'application/pdf'),
               ('/hr/personnel-files/minutes-2026-01-06.pdf', 'application/pdf'),
               ('/hr/personnel-board-disciplinary-hearing-agenda-2026-01-06.pdf', 'application/pdf'),
