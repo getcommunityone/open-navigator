@@ -229,6 +229,17 @@ describe('one main action per record (#4252)', () => {
     expect(emailOnly).toMatch(/ma-btn-lead"[^>]*>[^<]*Email/)
   })
 
+  it('says how many officials are left, and shows no button for three or fewer (#5820)', () => {
+    const o = (n: number) => ({ official_id: `o${n}`, name: `Leader ${n}`, office: 'Council member', phone: null, email: `l${n}@example.gov` }) as never
+    const list = (count: number, lead = false) =>
+      renderToStaticMarkup(<OfficialList officials={Array.from({ length: count }, (_, i) => o(i + 1))} topic="" stateCode="AL" city="Testville" subject="x" lead={lead} />)
+    expect(list(7).match(/l\d@example\.gov/g)?.filter((v, i, a) => a.indexOf(v) === i)).toHaveLength(3)
+    expect(list(7)).toContain('Show 4 more officials')
+    expect(list(4)).toContain('Show 1 more official<')
+    expect(list(3)).not.toContain('Show ')
+    expect(list(7, true)).toContain('Show 6 more officials')
+  })
+
   it('the phone bar names the main action, and shows nothing without one', () => {
     expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'decision', ...city })} onGo={() => {}} />)).toContain('Contact Tuscaloosa’s officials')
     expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'bill' })} onGo={() => {}} />)).toBe('')
