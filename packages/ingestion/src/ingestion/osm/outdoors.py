@@ -61,12 +61,15 @@ _INFRA_KINDS = {
     "parking": "parking", "bicycle_parking": "bike_parking", "bus_stop": "bus_stop", "charging_station": "ev_charging",
 }  # fmt: skip
 
+# The files hold longitude first. DuckDB 2 won't measure a length or an area until it is told which comes first.
+AXES_SQL = "SET geometry_always_xy = true"
+
 # Overture's record_id is OpenStreetMap's own: n, w or r, the number, then @version.
 _OVERTURE_SQL = """
     SELECT 'overture' AS source, id AS source_id, {kind} AS kind, names.primary AS name,
            split_part(sources[1].record_id, '@', 1) AS osm_ref,
            ST_Y(ST_Centroid(geometry)) AS latitude, ST_X(ST_Centroid(geometry)) AS longitude,
-           CASE WHEN ST_Dimension(geometry) = 2 THEN ST_Area_Spheroid(ST_FlipCoordinates(geometry)) END AS area_sq_m,
+           CASE WHEN ST_Dimension(geometry) = 2 THEN ST_Area_Spheroid(geometry) END AS area_sq_m,
            NULL::DOUBLE AS length_m, NULL::VARCHAR AS line_wkt,
            to_json(map_from_entries(list_filter(map_entries(coalesce(source_tags, MAP {{}}::MAP(VARCHAR, VARCHAR))),
                                                 lambda e: list_contains({tags}, e.key))))::VARCHAR AS tags
@@ -81,7 +84,7 @@ _BIKE_SQL = """
            CASE WHEN highway = 'cycleway' OR highway IN ('path', 'footway') THEN 'bike_path' ELSE 'bike_lane' END AS kind,
            name, left(type, 1) || id AS osm_ref,
            ST_Y(ST_Centroid(geometry)) AS latitude, ST_X(ST_Centroid(geometry)) AS longitude, NULL::DOUBLE AS area_sq_m,
-           ST_Length_Spheroid(ST_FlipCoordinates(geometry)) AS length_m,
+           ST_Length_Spheroid(geometry) AS length_m,
            ST_AsText(ST_SimplifyPreserveTopology(geometry, 0.00003)) AS line_wkt,
            to_json({{'highway': highway, 'access': access, 'bicycle': bicycle, 'surface': surface, 'cycleway': cycleway,
                      'cycleway:left': "cycleway:left", 'cycleway:right': "cycleway:right"}})::VARCHAR AS tags
@@ -324,6 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         release = args.release or fetch_release()
         con = connect()
         con.execute("SET s3_region = 'us-west-2'")
+        con.execute(AXES_SQL)
         paths = {}
         for layer in layers:
             paths[layer.name] = extract(con, layer, release, args.out)

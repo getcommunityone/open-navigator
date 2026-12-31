@@ -47,17 +47,17 @@ export function WeeklySwitchView({ townName, email, on, allOff, followed, busy, 
     )
   }
   return (
-    <>
-      <p role="status" className={words} data-testid="weekly-state">
+    <div className="flex flex-wrap items-center gap-x-3">
+      <p role="status" className={`${words} min-w-[150px] flex-1`} data-testid="weekly-state">
         {on ? <><strong>On.</strong> It goes to {address}.</> : <><strong>Off.</strong> Turn it on and it goes to {address}.</>}
         {!on && !followed && ` You’ll also follow ${townName}.`}
       </p>
       {/* Never `disabled` while it saves: that drops a keyboard reader's focus back to the top of the page. */}
-      <button type="button" className={`mt-2 ${on ? outlined : solid}`} aria-disabled={busy || undefined} onClick={() => !busy && onSet(!on)} aria-label={`Turn ${on ? 'off' : 'on'} the weekly email for ${townName}`} data-testid="weekly-turn">
+      <button type="button" className={`shrink-0 ${on ? outlined : solid}`} aria-disabled={busy || undefined} onClick={() => !busy && onSet(!on)} aria-label={`Turn ${on ? 'off' : 'on'} the weekly email for ${townName}`} data-testid="weekly-turn">
         {on ? 'Turn off' : 'Turn on'}
       </button>
-      {error && <p role="alert" className="m-0 mt-2 text-sm font-semibold text-red-700">That didn’t go through. Please try again.</p>}
-    </>
+      {error && <p role="alert" className="m-0 mt-2 basis-full text-sm font-semibold text-red-700">That didn’t go through. Please try again.</p>}
+    </div>
   )
 }
 
@@ -117,7 +117,7 @@ export default function WeeklyBox({ town, placeId, pending = false, asked = fals
   return (
     <section id="town" className="scroll-mt-[var(--site-header-h,104px)] rounded-2xl border border-[#99f6e4] bg-[#f0fdfa] p-4" aria-labelledby="weekly-box-h" data-testid="home-weekly-box">
       <h2 id="weekly-box-h" className="m-0 font-display text-lg font-bold text-stone-900">{town ? newsletterTitle(town.name) : 'Get your town’s weekly email'}</h2>
-      <p className="m-0 mb-2 mt-0.5 text-sm text-stone-700">Votes and meeting highlights{town ? ` for ${town.name}` : ''}. One email a week, on Mondays.</p>
+      <p className="m-0 mb-2 mt-0.5 text-sm text-stone-700"><strong>Free.</strong> One email a week, on Mondays<span className="max-[639px]:hidden">: votes and meeting highlights{town ? ` for ${town.name}` : ''}</span>.</p>
       {!town ? (
         <>
           <button

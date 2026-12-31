@@ -301,6 +301,13 @@ export default function ReelsPage() {
     unskip(chosen.id)
     keep({ index: at + 1, id: chosen.id, picked: nextPicked })
   }
+  /** A clip further down the list: it plays in its own place there, so nothing in the list moves. */
+  const playListed = (chosen: Reel) => {
+    clearNotice()
+    setPrompt(null)
+    setPlayingIn(playKey)
+    move(shown.findIndex((r) => r.id === chosen.id))
+  }
   /** From Details or the map: the button that opened it goes with its card, so the keyboard starts again at the page. */
   const playMoment = (chosen: Reel) => {
     playNext(chosen)
@@ -514,7 +521,7 @@ export default function ReelsPage() {
           )}
         </div>
         {arrows && <ReelPager canPrevious={canPrevious} canNext={reel !== undefined && canNext} onPrevious={() => act('previous')} onNext={() => act('next')} />}
-        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} /> : <div className="flex-1" />)}
+        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} upNext={shown.slice(at + 1, at + 4)} onUpNext={playListed} /> : <div className="flex-1" />)}
       </main>
       {mapTab && near && !searching && (
         <Suspense fallback={null}>
