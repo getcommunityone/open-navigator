@@ -5,7 +5,7 @@ title: "feat(web_app): a meeting's page lists everything it decided, with the vo
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: a692b62e1c228eebcadeb20104bf2e8bb4994277
+head_sha: 0c8fe15bfae9aba1f4a034aa54f65517aac5f383
 verdict: approve
 ---
 
@@ -25,6 +25,7 @@ Automated review (#648) for PR #5838 on `fix/5821-meeting-page-all-actions`. Heu
 - `dbt_project/models/marts/openpublica_meeting_vote.sql`
 - `packages/llm/src/llm/votes/extract_votes.py`
 - `packages/llm/tests/test_extract_votes.py`
+- `pull_requests/pr-5838-review.md`
 - `tests/test_api_meeting_other_actions_5821.py`
 - `web_app/src/components/OpenPublicaSummary.order.test.ts`
 - `web_app/src/components/OpenPublicaSummary.tsx`
@@ -40,7 +41,7 @@ Automated review (#648) for PR #5838 on `fix/5821-meeting-page-all-actions`. Heu
 
 ## CI Status
 
-See the PR checks on `a692b62e1c22`.
+See the PR checks on `0c8fe15bfae9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
