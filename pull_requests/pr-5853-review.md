@@ -5,7 +5,7 @@ title: "feat(web_app): a meeting's card says what is on its agenda (#5814)"
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 3adc5d6698af822cdad6c0331ded844d98d6adfe
+head_sha: cd1407f5c6e308f36cac016ac3575c0e88b9d29f
 verdict: approve
 ---
 
@@ -28,7 +28,9 @@ Automated review (#648) for PR #5853 on `feat/5814-read-agendas`. Heuristic rubr
 - `packages/scrapers/src/scrapers/platforms/doctext.py`
 - `packages/scrapers/tests/test_agenda_items_5814.py`
 - `packages/scrapers/tests/test_platforms_doctext.py`
+- `pull_requests/pr-5853-review.md`
 - `tests/db/test_platform_meeting_key_5716.py`
+- `tests/test_api_meetings_jurisdiction_id_5479.py`
 - `tests/test_api_place_meeting_list_4605.py`
 - `web_app/src/api/meetings.ts`
 - `web_app/src/components/feed/posts.ts`
@@ -44,7 +46,7 @@ Automated review (#648) for PR #5853 on `feat/5814-read-agendas`. Heuristic rubr
 
 ## CI Status
 
-See the PR checks on `3adc5d6698af`.
+See the PR checks on `cd1407f5c6e3`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
