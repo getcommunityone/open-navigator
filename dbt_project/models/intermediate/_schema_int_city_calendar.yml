@@ -48,3 +48,29 @@ models:
         data_tests: [not_null]
       - name: fetched_at
         description: "When the calendar was read."
+
+unit_tests:
+  # #5780: a district on its town's website lists only the school board's meetings; its town lists every board.
+  - name: int_city_calendar_meeting_gives_a_district_only_school_meetings
+    model: int_city_calendar_meeting
+    given:
+      - input: ref('stg_city_event')
+        format: sql
+        rows: |
+          select c || ':d' as city_calendar_id, t as source_event_key, 'x' as raw_html_sha256, t as title, date '2027-01-04' as event_date, time '18:00' as start_time, 'Town Hall' as location_text, null::text as address_text, 'https://t.example/' || c as source_url, timestamp '2026-12-30' as fetched_at, 'civicplus_list' as read_method, 'public_meeting' as drop_reason
+          from (values ('town'), ('school')) as a(c), (values ('Planning Board'), ('School Committee')) as b(t)
+      - input: ref('int_city_event_calendar')
+        format: sql
+        rows: |
+          select 'town:d' as city_calendar_id, 'town_1' as jurisdiction_id, 'https://t.example/calendar.aspx' as calendar_url
+          union all select 'school:d', 'school_1', 'https://t.example/calendar.aspx'
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'town_1' as jurisdiction_id, 'town' as jurisdiction_type
+          union all select 'school_1', 'school_district'
+    expect:
+      rows:
+        - {jurisdiction_id: town_1, body_name: Planning Board}
+        - {jurisdiction_id: town_1, body_name: School Committee}
+        - {jurisdiction_id: school_1, body_name: School Committee}

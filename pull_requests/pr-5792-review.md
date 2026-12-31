@@ -26,6 +26,8 @@ second reviewer.
 
 ## Rules checked
 
+- **Content safety:** titles not for a general audience are left out of `city_event`; a unit test proves it. A real one (a
+  burlesque class on a city's calendar) was found in the spot check and is gone.
 - **Neutrality:** anything about ballots, elections or voting is left out of events.
 - **Scraping:** `PoliteClient`: robots.txt, one request a host, named as `open-navigator`, stops at 403, 429 or a bot check.
   Three requests a site. A run stops by itself when 10 of the last 50 sites answer 429.
@@ -53,6 +55,8 @@ None.
 ### 🔵 Nit (Minor)
 
 - When a calendar that had entries is later empty, its old rows stay the newest we hold until their dates pass.
+- Two Massachusetts towns' calendars (Milton, Longmeadow) are on record only for their school districts, so the towns' own
+  boards aren't listed yet.
 - What counts as a meeting is decided by words in the title, so an unusual name can be missed.
 
 ## Verdict

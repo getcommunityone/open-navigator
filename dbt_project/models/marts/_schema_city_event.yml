@@ -164,3 +164,33 @@ models:
         description: "Seen in the calendar's latest fetch."
         constraints:
           - type: not_null
+
+unit_tests:
+  # #5780: events that aren't for a general audience, and notices, never reach the site.
+  - name: city_event_leaves_out_unsafe_titles_and_notices
+    model: city_event
+    given:
+      - input: ref('stg_city_event')
+        format: sql
+        rows: |
+          select 'c1' as city_calendar_id, t as source_event_key, 'x' as raw_html_sha256, t as title, date '2027-01-04' as event_date, null::date as event_end_date, null::time as start_time, null::text as ticket_url, null::text as linked_url, 'https://t.example' as source_url, null::text as location_text, true as kept, timestamp '2026-12-30' as first_fetched_at, timestamp '2026-12-30' as fetched_at
+          from (values ('Holiday Artisan Market'), ('Holiday Tree Lighting'), ('National Bird Day Celebration'), ('After Dark Burlesque Class'),
+            ('Nude Art Night'), ('Curbside (One Time) Christmas Tree Pick- Up'), ('Garbage and Recycling Pickup'), ('Christmas - NO TRASH COLLECTION'),
+            ('Christmas Holiday (Observed)'), ('Holiday - Christmas'), ('City Administrative Offices Close at Noon')) as v(t)
+      - input: ref('int_city_event_calendar')
+        format: sql
+        rows: |
+          select 'c1' as city_calendar_id, 'town_1' as jurisdiction_id, 'Sampleton' as operator
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'town_1' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name
+      - input: ref('public_venue')
+        format: sql
+        rows: |
+          select null::text as venue_id, null::text as website_url where false
+    expect:
+      rows:
+        - {title: Holiday Artisan Market}
+        - {title: Holiday Tree Lighting}
+        - {title: National Bird Day Celebration}

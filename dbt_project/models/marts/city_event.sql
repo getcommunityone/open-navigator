@@ -11,6 +11,7 @@
     closures, worship, political events and what cannot be classified stay in bronze with their drop_reason. A card and
     a widget entry for the same title and day are one event (the card wins, it carries the link). location_text is the
     place a widget entry prints.
+    #5780: a title that isn't for a general audience, and a notice (trash collection, a closed office), are left out.
 */
 
 with listing as (
@@ -87,6 +88,8 @@ join last_read l on l.city_calendar_id = f.city_calendar_id and l.source_event_k
 left join one_venue_per_host vh
     on vh.host = regexp_replace(lower(l.linked_url), '^https?://(www\.)?([^/]+).*$', '\2')
 where l.kept
+  and f.title !~* '{{ not_for_a_general_audience_regex() }}'
+  and f.title !~* '{{ not_a_city_event_regex() }}'
 )
 
 select distinct on (city_event_id) *

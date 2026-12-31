@@ -32,5 +32,8 @@ select distinct on (e.city_calendar_id, e.source_event_key)
 from {{ ref('stg_city_event') }} as e
 join latest as l on l.city_calendar_id = e.city_calendar_id and l.fetched_at = e.fetched_at
 join {{ ref('int_city_event_calendar') }} as c on c.city_calendar_id = e.city_calendar_id
+join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = c.jurisdiction_id
 where e.drop_reason = 'public_meeting'
+  -- Some school districts share their town's website: only the school board's own meetings are the district's.
+  and (j.jurisdiction_type <> 'school_district' or c.calendar_url ~* '\mk12\M' or e.title ~* '\m(schools?|education)\M')
 order by e.city_calendar_id, e.source_event_key, e.raw_html_sha256

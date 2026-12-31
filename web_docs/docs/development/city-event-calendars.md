@@ -115,6 +115,10 @@ python -m scrapers.venues.civicplus_calendar --apply                            
 - **Meetings** of the government's own bodies have `drop_reason = 'public_meeting'`. They are not events: they go to
   [Upcoming meetings](./upcoming-meetings.md). Another group's board on the city's calendar (the chamber of commerce, a
   veterans' post, the school board on a city's site) has `other_organization` and is listed nowhere.
+- **A school district on its town's website** lists only the school board's own meetings (a title with "school" or
+  "education"). The town lists every board.
+- **Left out of `city_event` by title:** anything not for a general audience (`not_for_a_general_audience_regex`), and
+  notices such as trash or tree collection, a closed office or the holiday itself (`not_a_city_event_regex`).
 - **Events** go through the rules in the table on this page, plus two for county calendars: anything about voting is
   `political_event`, and holidays, court dockets, staff courses and road closures are `unclassified`.
 - **Rows** are in `bronze.bronze_city_event`, `city_calendar_id = 'civicplus:<jurisdiction_id>'`. Reading an unchanged entry
