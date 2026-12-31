@@ -38,3 +38,11 @@ def test_open_publica_clips_deduplicate_against_youtube_and_require_video_files(
     assert "meeting_source_map" in clip
     assert "openpublica_youtube_mirror" in clip
     assert "o.player = 'youtube' and a.player <> 'youtube'" in clip
+
+
+def test_jev_reel_minute_cutoff_stays_disabled_until_blind_check_and_requires_minute_text():
+    macros = MACROS.read_text(encoding="utf-8")
+    clip = TOPIC_CLIP.read_text(encoding="utf-8")
+    assert "var('reel_minute_jev_cutoff', 1.01)" in macros
+    assert "stg_jev__reel_minute" in clip
+    assert "m.minute_text is not null" in clip
