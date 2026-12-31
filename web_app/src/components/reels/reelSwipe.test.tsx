@@ -15,7 +15,7 @@ import AllTowns from './map/AllTowns'
 import ReelPager from './ReelPager'
 import ReelStage from './ReelStage'
 import { ReelPeek, SwipeStamp } from './ReelSwipe'
-import { cardStyle, LEAVE_MS, newWheel, SIDE_DISTANCE, SWIPE_DISTANCE, useCardSwipe, wheelIsForClips, wheelStep, type CardDrag } from './useCardSwipe'
+import { cardStyle, LEAVE_MS, newWheel, SWIPE_DISTANCE, useCardSwipe, wheelIsForClips, wheelStep, type CardDrag } from './useCardSwipe'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
@@ -31,14 +31,22 @@ const wrap = (node: React.ReactNode, qc = new QueryClient()) =>
 const none = () => {}
 
 describe('the buttons beside the card', () => {
-  const stage = (arrows: boolean) =>
-    wrap(<ReelStage reel={clip('a', 'A test item')} playing={false} following={false} arrows={arrows} onPlay={none} onAction={none} onMap={none} />)
-
-  it('are the only Prev and Next on the page', () => {
-    expect(stage(false).match(/aria-label="(Prev: the clip before|Next clip)"/g)).toHaveLength(2)
-    expect(stage(true)).not.toMatch(/aria-label="(Prev: the clip before|Next clip)"/)
+  it('are the card’s clip buttons and the pager’s meeting buttons (#5900)', () => {
+    const stage = wrap(<ReelStage reel={clip('a', 'A test item')} playing={false} following={false} onPlay={none} onAction={none} onMap={none} />)
+    expect(stage.match(/aria-label="(Prev: the clip before|Next clip)"/g)).toHaveLength(2)
     const pager = wrap(<ReelPager canPrevious canNext onPrevious={none} onNext={none} />)
-    expect(pager.match(/aria-label="(Prev: the clip before|Next clip)"/g)).toHaveLength(2)
+    expect(pager.match(/aria-label="(Meeting before|Next meeting)"/g)).toHaveLength(2)
+    expect(pager).not.toMatch(/aria-label="(Prev: the clip before|Next clip)"/)
+  })
+
+  it('skip 15 seconds under a playing clip, and go back to the one before by its name (#5900)', () => {
+    const card = (over: { playing: boolean; backTo?: string }) =>
+      wrap(<ReelStage reel={clip('a', 'A test item')} following={false} onPlay={none} onAction={none} onMap={none} onBack={none} {...over} />)
+    const both = card({ playing: true, backTo: 'The one before' })
+    for (const said of ['aria-label="Back 15 seconds"', 'aria-label="Forward 15 seconds"', 'data-testid="reel-back"', 'Back to: The one before']) expect(both).toContain(said)
+    expect(card({ playing: true })).not.toContain('reel-back')
+    expect(card({ playing: false, backTo: 'The one before' })).not.toContain('15 seconds')
+    expect(card({ playing: false })).not.toContain('reel-under')
   })
 
   it('are off at the ends of the list', () => {
@@ -52,28 +60,35 @@ describe('the buttons beside the card', () => {
 describe('dragging a card', () => {
   const [before, after] = [clip('b', 'The one before'), clip('c', 'The one after')]
 
-  it('shows the next clip going up and the last one coming down, and nothing past the end', () => {
-    expect(wrap(<ReelPeek drag={drag({ dy: -40 })} previous={before} next={after} />)).toContain('The one after')
-    expect(wrap(<ReelPeek drag={drag({ dy: 40 })} previous={before} next={after} />)).toContain('The one before')
-    expect(wrap(<ReelPeek drag={drag({ dy: 40 })} next={after} />)).toBe('')
+  it('shows the meeting coming up or down, the clip coming sideways, and nothing past the end', () => {
+    const [up, down] = [clip('d', 'From the next meeting'), clip('e', 'From the meeting before')]
+    const peek = (over: Partial<CardDrag>) => wrap(<ReelPeek drag={drag(over)} previous={before} next={after} previousMeeting={down} nextMeeting={up} />)
+    expect(peek({ dy: -40 })).toContain('From the next meeting')
+    expect(peek({ dy: 40 })).toContain('From the meeting before')
+    expect(peek({ axis: 'x', dx: -40 })).toContain('The one after')
+    expect(peek({ axis: 'x', dx: 40 })).toContain('The one before')
+    expect(wrap(<ReelPeek drag={drag({ dy: 40 })} nextMeeting={up} />)).toBe('')
     expect(wrap(<ReelPeek drag={null} previous={before} next={after} />)).toBe('')
   })
 
-  it('says what lifting the finger will do, and that following turns on the weekly email', () => {
-    const stamp = (dx: number, following = false, town: string | null = 'Testville') =>
-      wrap(<SwipeStamp drag={drag({ axis: 'x', dx })} town={town} following={following} />)
-    expect(stamp(SIDE_DISTANCE)).toContain('Follow Testville')
-    expect(stamp(SIDE_DISTANCE)).toContain('Turns on its weekly email')
-    expect(stamp(SIDE_DISTANCE, true)).toContain('Next clip')
-    expect(stamp(SIDE_DISTANCE, false, null)).toContain('Next clip')
-    expect(stamp(-SIDE_DISTANCE)).toContain('Skip')
+  it('says where lifting the finger will go', () => {
+    const stamp = (over: Partial<CardDrag>, same = true) => wrap(<SwipeStamp drag={drag(over)} sameMeeting={{ next: same, previous: same }} />)
+    expect(stamp({ axis: 'x', dx: -SWIPE_DISTANCE })).toContain('Next in this meeting')
+    expect(stamp({ axis: 'x', dx: -SWIPE_DISTANCE }, false)).toContain('Next clip')
+    expect(stamp({ axis: 'x', dx: SWIPE_DISTANCE })).toContain('Earlier in this meeting')
+    expect(stamp({ axis: 'x', dx: SWIPE_DISTANCE }, false)).toContain('Clip before')
+    expect(stamp({ dy: -SWIPE_DISTANCE })).toContain('Next meeting')
+    expect(stamp({ dy: SWIPE_DISTANCE })).toContain('Meeting before')
   })
 
   it('moves with the finger and leaves the way it was thrown', () => {
     expect(cardStyle(null)).not.toHaveProperty('transform')
     expect(cardStyle(drag({ dy: -30 }))).toMatchObject({ transform: 'translateY(-30px)', transition: 'none' })
-    expect(cardStyle(drag({ dy: -90, leaving: 'next' }))).toMatchObject({ transform: 'translateY(-100%)' })
-    expect(cardStyle(drag({ axis: 'x', dx: 100, leaving: 'follow' }))).toMatchObject({ transform: 'translateX(120%) rotate(12deg)' })
+    expect(cardStyle(drag({ dy: -90, leaving: 'nextMeeting' }))).toMatchObject({ transform: 'translateY(-100%)' })
+    expect(cardStyle(drag({ axis: 'x', dx: -100, leaving: 'next' }))).toMatchObject({ transform: 'translateX(-100%)' })
+    expect(cardStyle(drag({ axis: 'x', dx: 100, leaving: 'previous' }))).toMatchObject({ transform: 'translateX(100%)' })
+    // Just swiped: a card that stays, with its player, is put back at once.
+    expect(cardStyle(null, true)).toMatchObject({ transition: 'none' })
   })
 
   it('does not animate for a reader who asks for less motion', () => {
@@ -96,7 +111,7 @@ describe('letting a card go', () => {
   })
 
   /** Press, move to each point, and lift at the last one, `ms` later. */
-  const swipe = (points: [number, number][], { ms = 1000, on = '', ...over }: { ms?: number; on?: string; canNext?: boolean } = {}) => {
+  const swipe = (points: [number, number][], { ms = 1000, on = '', ...over }: { ms?: number; on?: string; canNext?: boolean; canNextMeeting?: boolean } = {}) => {
     let card!: ReturnType<typeof useCardSwipe>['handlers']
     const Card = () => {
       card = useCardSwipe({ ...steps, ...over }).handlers
@@ -115,27 +130,25 @@ describe('letting a card go', () => {
     return { did: steps.onAction.mock.calls.map(([a]) => a), clickStopped: click.stopPropagation.mock.calls.length > 0 }
   }
 
-  it('changes the clip up and down, skips left and follows right', () => {
-    expect(swipe([[0, -20], [0, -SWIPE_DISTANCE]]).did).toEqual(['next'])
-    steps.onAction.mockClear()
-    expect(swipe([[0, 20], [0, SWIPE_DISTANCE]]).did).toEqual(['previous'])
-    steps.onAction.mockClear()
-    expect(swipe([[20, 0], [SIDE_DISTANCE, 0]]).did).toEqual(['follow'])
-    steps.onAction.mockClear()
-    expect(swipe([[-20, 0], [-SIDE_DISTANCE, 0]]).did).toEqual(['skip'])
+  it('goes through a meeting’s clips sideways, and from meeting to meeting up and down', () => {
+    for (const [to, did] of [[[-SWIPE_DISTANCE, 0], 'next'], [[SWIPE_DISTANCE, 0], 'previous'], [[0, -SWIPE_DISTANCE], 'nextMeeting'], [[0, SWIPE_DISTANCE], 'previousMeeting']] as const) {
+      steps.onAction.mockClear()
+      expect(swipe([[to[0] / 4, to[1] / 4], [to[0], to[1]]]).did).toEqual([did])
+    }
   })
 
-  it('does nothing for a slow drag let go early, or past the last clip', () => {
+  it('does nothing for a slow drag let go early, or past the last one', () => {
     expect(swipe([[0, -20], [0, 1 - SWIPE_DISTANCE]]).did).toEqual([])
-    expect(swipe([[20, 0], [SIDE_DISTANCE - 1, 0]]).did).toEqual([])
-    expect(swipe([[0, -20], [0, -200]], { canNext: false }).did).toEqual([])
+    expect(swipe([[-20, 0], [1 - SWIPE_DISTANCE, 0]]).did).toEqual([])
+    expect(swipe([[-20, 0], [-200, 0]], { canNext: false }).did).toEqual([])
+    expect(swipe([[0, -20], [0, -200]], { canNextMeeting: false }).did).toEqual([])
     expect(steps.onTap).not.toHaveBeenCalled()
   })
 
-  it('takes a quick flick up, but never a quick flick sideways: following turns on an email', () => {
-    expect(swipe([[0, -20], [0, -40]], { ms: 60 }).did).toEqual(['next'])
+  it('takes a quick flick either way', () => {
+    expect(swipe([[0, -20], [0, -40]], { ms: 60 }).did).toEqual(['nextMeeting'])
     steps.onAction.mockClear()
-    expect(swipe([[20, 0], [60, 0]], { ms: 60 }).did).toEqual([])
+    expect(swipe([[-20, 0], [-40, 0]], { ms: 60 }).did).toEqual(['next'])
   })
 
   it('plays on a press of the picture, and a drag begun on a link never opens it', () => {

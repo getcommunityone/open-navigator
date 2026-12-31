@@ -1,5 +1,5 @@
-// The round up and down buttons beside the card on a computer (owner, 2026-12-29): one clip at a time, as the arrow keys do.
-// The card then has no Prev and Next of its own, so the two names below are the only ones on the page.
+// The round up and down buttons beside the card on a computer (owner, 2026-12-29): one meeting at a time, as the up and down
+// arrow keys do (owner, 2026-12-31). Prev and Next on the card go through the meeting's clips.
 import type { MouseEvent } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -24,10 +24,10 @@ export default function ReelPager({ canPrevious, canNext, onPrevious, onNext }: 
     // No width of its own: the card stays where it was, and the buttons stand in the space beside it.
     <div className="relative w-0 shrink-0 lg:-mx-2" data-testid="reel-pager">
       <div className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-4 lg:left-0 lg:-translate-x-1/2">
-        <button type="button" onClick={press(canPrevious, onPrevious)} aria-disabled={!canPrevious} aria-label="Prev: the clip before" className={round}>
+        <button type="button" onClick={press(canPrevious, onPrevious)} aria-disabled={!canPrevious} aria-label="Meeting before" title="Meeting before" className={round}>
           <ChevronUp size={24} strokeWidth={2.5} aria-hidden="true" />
         </button>
-        <button type="button" onClick={press(canNext, onNext)} aria-disabled={!canNext} aria-label="Next clip" className={round}>
+        <button type="button" onClick={press(canNext, onNext)} aria-disabled={!canNext} aria-label="Next meeting" title="Next meeting" className={round}>
           <ChevronDown size={24} strokeWidth={2.5} aria-hidden="true" />
         </button>
       </div>
