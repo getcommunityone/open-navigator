@@ -50,6 +50,12 @@ Sixth leg (#3052): council, commission and board members read from each governme
 Seventh leg (#5906): mayors on the U.S. Conference of Mayors' list -> int_uscm__mayor. id = 'uscm:' || md5. Only where no
   other source, the government's own website included, names a mayor, and only until the city's next mayoral election.
 
+WHO IS CURRENT (#5943): an official whose term is over is not current. Open States often keeps an old end date for a mayor
+who was re-elected, so its mayor stays current when the U.S. Conference of Mayors or the city's own website still names a
+mayor with that last name. On 2026-12-31, 145 of these mayors could be checked and only 66 were still in office, so an
+ended term nobody confirms is never shown as current. CivicPatch sometimes lists two people as the mayor elected on the
+same day: then neither is current.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -64,7 +70,17 @@ name/title search.
 -- OpenStates officials (legislators, mayors, council where present) normalized
 -- to the contract columns. office = the chamber/org classification; phone is not
 -- carried by the OpenStates source.
-with openstates as (
+with named_mayor as (
+    -- The mayors two other sources name today, to confirm an Open States mayor whose term looks over.
+    select state_code, {{ city_match_key('jurisdiction_name') }} as name_key, {{ last_name_key('full_name') }} as last_name
+    from {{ ref('int_uscm__mayor') }}
+    union
+    select state_code, {{ city_match_key('jurisdiction_name') }}, {{ last_name_key('full_name') }}
+    from {{ ref('int_official_page__council') }}
+    where office = 'government' and {{ is_mayor_title('title') }}
+),
+
+openstates as (
     select
         ocd_membership_id                                     as id,
         full_name,
@@ -78,8 +94,16 @@ with openstates as (
         email,
         cast(null as text)                                    as phone,
         photo_url,
-        is_current
-    from {{ ref('stg_openstates__official') }}
+        is_current or (
+            chamber = 'government' and {{ is_mayor_title('title') }}
+            and exists (
+                select 1 from named_mayor as n
+                where n.state_code = o.state_code
+                  and n.name_key = {{ city_match_key("regexp_replace(o.jurisdiction, '\\s+government$', '', 'gi')") }}
+                  and n.last_name = {{ last_name_key('o.full_name') }}
+            )
+        )                                                     as is_current
+    from {{ ref('stg_openstates__official') }} as o
 ),
 
 -- Scraped municipal council members (ingestion.municipal.load_council_officials)
@@ -125,9 +149,14 @@ civicpatch as (
         phone,
         cast(null as text)                                    as photo_url,
         cast(null as text)                                    as biography,
-        is_current,
+        is_current and not (
+            {{ is_mayor_title('role') }}
+            and min({{ last_name_key('full_name') }}) filter (where is_current and {{ is_mayor_title('role') }}) over same_place
+             <> max({{ last_name_key('full_name') }}) filter (where is_current and {{ is_mayor_title('role') }}) over same_place
+        )                                                     as is_current,
         website_url
     from {{ ref('stg_civicpatch__official') }}
+    window same_place as (partition by state_code, office, jurisdiction_name)
 ),
 
 -- Texas Municipal League directory (#2520): city officials (mayor, council, manager, secretary, attorney...) with
@@ -215,7 +244,7 @@ published_place as materialized (
     select
         state_code,
         case when office = 'county' then 'county' else 'government' end as office,
-        {{ normalize_jurisdiction_label_for_match("regexp_replace(jurisdiction, '\\s+government$', '', 'gi')") }} as name_key,
+        {{ city_match_key("regexp_replace(jurisdiction, '\\s+government$', '', 'gi')") }} as name_key,
         lower(btrim(full_name)) as full_name_key,
         title ~* '(council|alder|commission|trustee|select(man|men|woman|person|board)|supervisor)' as is_council_seat,
         {{ is_mayor_title('title') }} as is_mayor
@@ -248,7 +277,7 @@ official_page as (
         cast(null as text)                                    as biography,
         true                                                  as is_current,
         c.website_url,
-        {{ normalize_jurisdiction_label_for_match('c.jurisdiction_name') }} as name_key
+        {{ city_match_key('c.jurisdiction_name') }} as name_key
     from {{ ref('int_official_page__council') }} as c
 ),
 
@@ -256,7 +285,7 @@ official_page as (
 uscm as (
     select
         m.*,
-        {{ normalize_jurisdiction_label_for_match('m.jurisdiction_name') }} as name_key
+        {{ city_match_key('m.jurisdiction_name') }} as name_key
     from {{ ref('int_uscm__mayor') }} as m
 ),
 
@@ -361,7 +390,7 @@ named_place as materialized (
         j.name,
         j.jurisdiction_type,
         j.website_url,
-        {{ normalize_jurisdiction_label_for_match('j.name') }} as name_key
+        {{ city_match_key('j.name') }} as name_key
     from {{ ref('jurisdictions') }} as j
     where j.website_url is not null
 ),
@@ -388,7 +417,7 @@ official_place as materialized (
     select
         u.*,
         case when u.office in ('government', 'executive')
-             then {{ normalize_jurisdiction_label_for_match("regexp_replace(u.jurisdiction, '\\s+government$', '', 'gi')") }}
+             then {{ city_match_key("regexp_replace(u.jurisdiction, '\\s+government$', '', 'gi')") }}
              end as place_key
     from unioned as u
 )
