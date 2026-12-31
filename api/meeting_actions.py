@@ -69,6 +69,8 @@ _HOUSEKEEPING = re.compile(
     r"|^(?:minutes|agenda)\b(?!\s+(?:items?|bills?)\b)|\bmeeting minutes\W*$|^(?:call to order|adjourn|roll call|invocation|pledge of allegiance|motion to adjourn)",
     re.IGNORECASE,
 )
+# A result that more no votes than yes votes can give. Any other result with such a count contradicts itself.
+_NOT_PASSED = re.compile(r"\b(denied|denial|disapprov\w*|failed|rejected|defeated|vetoed|tabled|deferred|postponed|continued|held over|laid over)\b", re.IGNORECASE)
 _TALLY = re.compile(r"(?<![\d/.-])(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})(?![\d/-])")
 _ITEM_KEY = re.compile(r"\b(\d{3,4}-\d{1,5}|\d{2}-\d{2,5})\b")
 _BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
@@ -145,6 +147,8 @@ def from_recording(rows: Iterable[Mapping[str, Any]]) -> list[MeetingAction]:
         if not title or not _RESULT.search(outcome) or _HOUSEKEEPING.search(title):
             continue
         yes, no = _tally(r["vote"])
+        if yes is not None and no > yes and not _NOT_PASSED.search(outcome):
+            yes = no = None  # "Adopted, 1-5": the record is wrong somewhere, so we show the result and no count.
         out.append(MeetingAction(
             action_id=str(r["event_uncontested_item_id"]), title=title, outcome=outcome,
             vote_text=None if yes is not None else _vote_words(r["vote"]), vote_yes=yes, vote_no=no, source="recording",

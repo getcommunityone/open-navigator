@@ -103,3 +103,12 @@ def test_counts_heard_in_the_recording_fill_in_only_when_every_result_agrees():
     assert counts(with_spoken_counts(VOTES, agrees[:2])) == as_given
     assert counts(with_spoken_counts(VOTES, heard(("carried", 5, 0), ("failed", 2, 3), ("failed", 3, 2)))) == as_given
     assert counts(with_spoken_counts(VOTES, heard(("carried", 5, 0), ("carried", 5, 0), ("failed", 2, 3)))) == as_given
+
+
+def test_a_count_that_contradicts_the_result_is_left_out():
+    def row(outcome, vote):
+        return {"event_uncontested_item_id": 1, "headline": "A street repair contract", "outcome": outcome, "vote": vote}
+
+    counts = [(a.vote_yes, a.vote_no) for a in from_recording(
+        [row("Adopted", "1-5"), row("Approved", "2-2 (tie broken by Chairman)"), row("Denied", "1-5"), row("Approved", "5-1")])]
+    assert counts == [(None, None), (2, 2), (1, 5), (5, 1)]
