@@ -10,6 +10,9 @@ For each place, largest first:
    kind ``officials``), at most two;
 2. when there is none, or none of them lists members, the home page, then its "Government" page, for a link to the council.
 
+3. when the council page names no mayor, the site's own "Mayor" page, if the council page or the "Government" page links
+   one (#5907).
+
 At most :data:`MAX_REQUESTS` pages a place. Every request goes through :class:`scrapers.platforms.http.PoliteClient`: it
 names ``open-navigator``, reads robots.txt, asks one page at a time per host at least two seconds apart, tries the home line
 once when the VPN is refused, and stops at a 403, 429 or bot check. No model is called.
@@ -40,6 +43,9 @@ from scrapers.officials.roster import (
     council_links,
     government_menu_links,
     is_governing_link,
+    mayor_links,
+    mayor_of_page,
+    names_a_mayor,
 )
 from scrapers.platforms.http import (
     Blocked,
@@ -118,6 +124,7 @@ async def read_place(place: Place, client: PoliteClient, now: Callable[[], datet
 
     result = PlaceResult(place)
     done: set[str] = set()
+    pages: list[tuple[str, str]] = []  # (html, final url) of each page read so far
 
     async def fetch(url: str) -> tuple[str, str] | None:
         """(html, final url), or None with the reason recorded."""
@@ -133,11 +140,11 @@ async def read_place(place: Place, client: PoliteClient, now: Callable[[], datet
         else:
             if "html" in resp.headers.get("content-type", "html").lower():
                 html, final = resp.text, str(resp.url)
-                if not is_script_shell(html):
-                    return html.replace("\x00", ""), final
                 try:
-                    html, final = await client.render(final)
-                    return html.replace("\x00", ""), final
+                    if is_script_shell(html):
+                        html, final = await client.render(final)
+                    pages.append((html.replace("\x00", ""), final))
+                    return pages[-1]
                 except Blocked as exc:
                     outcome, detail = "blocked", str(exc)
                 except PlatformFetchError as exc:
@@ -164,7 +171,29 @@ async def read_place(place: Place, client: PoliteClient, now: Callable[[], datet
         outcome = "members" if members else "no_members" if heading else "not_governing_body"
         result.reads.append(_read_row(place, url, outcome, at, heading=heading, members=members))
         result.people += rows
+        if members and not names_a_mayor([r["title"] or "" for r in rows if r["extractor"] == ROSTER_EXTRACTOR]):
+            await read_mayor(at)
         return bool(members)
+
+    async def read_mayor(at: datetime) -> None:
+        """The mayor from a page of their own. Saved with the council's read time: one read of one government."""
+        links = [u for page in pages for u in mayor_links(*page)]
+        if not links:
+            menus = [u for page in pages for u in government_menu_links(*page)]
+            for menu in [u for u in menus if u not in done and left() > 1][:1]:
+                page = await fetch(menu)
+                links = mayor_links(*page) if page else []
+        for url in [u for u in links[:1] if u not in done and left() > 0]:
+            page = await fetch(url)
+            if page is None:
+                return
+            mayor = mayor_of_page(page[0], place.name)
+            result.reads.append(_read_row(place, url, "members" if mayor else "no_members", at, heading="Mayor", members=int(bool(mayor))))
+            if mayor:
+                result.people.append({
+                    "jurisdiction_id": place.jurisdiction_id, "source_url": url, "full_name": mayor.name, "title": mayor.title,
+                    "office": mayor.body, "email": None, "phone": None, "extractor": ROSTER_EXTRACTOR, "fetched_at": at,
+                })
 
     def left() -> int:
         return MAX_REQUESTS - len(done)

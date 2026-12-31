@@ -287,6 +287,58 @@ def governing_body_members(html: str) -> list[Member]:
     return found if MIN_MEMBERS <= len(found) <= MAX_MEMBERS else []
 
 
+# --- The mayor's own page (#5907) -------------------------------------------------------------------------------------
+_MAYOR_PAGE = re.compile(r"^\W*(?:(?:meet )?(?:the |our |your )?(?:office of the )?mayor)(?:['\u2019]s (?:office|page))?\W*$", re.IGNORECASE)
+_MAYOR_LINE = re.compile(r"^(?i:mayor)(?:,? (?:of )?(?:the )?(?:(?:city|town|village|borough|township) of )?[A-Z][\w .'-]{2,40})?$")
+_IS_MAYOR = re.compile(r"\bmayor\b(?!\s*pro\b)", re.IGNORECASE)
+_NOT_THE_MAYOR = re.compile(r"\b(?:vice|deputy|acting|interim|assistant|former|past)[ -]+mayor\b|\bmayor[ -]+pro\b", re.IGNORECASE)
+
+
+def names_a_mayor(titles: list[str]) -> bool:
+    """True when one of these seats is the mayor's own, not the vice mayor's or the mayor pro tem's."""
+    return any(_IS_MAYOR.search(t) and not _NOT_THE_MAYOR.search(t) for t in titles)
+
+
+def mayor_links(html: str, page_url: str) -> list[str]:
+    """Links on this page to the mayor's own page, on the same site ("Mayor", "Office of the Mayor")."""
+    return _links(html, page_url, lambda t: bool(_MAYOR_PAGE.match(_NAVIGATE.sub("", _clean(t)))))
+
+
+def mayor_of_page(html: str, place_name: str = "") -> Member | None:
+    """The mayor a page of their own names, or None when the page isn't one or doesn't say plainly.
+
+    The heading must be "Mayor" or "Office of the Mayor". The name counts as "Mayor Ann Leeds", as "Ann Leeds, Mayor", or
+    on the line above the title. On the line under a bare "Mayor" anything may stand, so there the surname must come up
+    again on the page. Two different names, or a vacant seat, give nobody."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    heads = [_clean(h.get_text(" ", strip=True)) for h in soup.find_all("h1")]
+    if soup.title and not heads:
+        heads = [_clean(re.split(r"\s+[|\u2013\u2014-]\s+|\s*\|\s*", soup.title.get_text(" ", strip=True))[0])]
+    if not any(_MAYOR_PAGE.match(h) for h in heads):
+        return None
+    lines = _lines(soup)
+    text = " ".join(lines).lower()
+    place = _clean(place_name).lower()
+
+    def person(raw: str) -> str | None:
+        name = person_name(raw)
+        return None if not name or (place and (name.lower() in place or place in name.lower())) else name
+
+    found: list[str] = []
+    for line, below in zip(lines, [*lines[1:], ""], strict=True):
+        if _NOT_THE_MAYOR.search(line) or _NOT_THE_MAYOR.search(below):
+            continue
+        inline = re.match(r"^mayor[\s:,-]+(.+)$", line, re.IGNORECASE) or re.match(r"^(.+?)\s*(?:,|\s-|\u2013|\u2014)\s*mayor$", line, re.IGNORECASE)
+        if inline and (name := person(inline.group(1))) or (_MAYOR_LINE.match(below) and (name := person(line))) or (
+            re.fullmatch(r"mayor:?", line, re.IGNORECASE)
+            and (name := person(below))
+            and len(re.findall(rf"\b{re.escape(_last_name(name))}\b", text)) > 1
+        ):
+            found.append(name)
+    names = {(n.split()[0].lower(), _last_name(n)): n for n in found}
+    return Member(next(iter(names.values())), "Mayor", "Mayor") if len(names) == 1 else None
+
+
 # --- Finding the page ------------------------------------------------------------------------------------------------
 _GOVERNMENT_MENU = re.compile(
     r"^\W*(?:(?:your|our|city|town|village|county|local) )?(?:government|city hall|town hall|leadership)\W*$", re.IGNORECASE
