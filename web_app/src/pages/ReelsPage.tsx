@@ -479,6 +479,10 @@ export default function ReelsPage() {
               {scopeNote && (
                 <p role="status" className="shrink-0 px-5 pb-1 text-[13px] text-stone-300">
                   {scopeNote}{' '}
+                  {/* What our maps hold there (#5864). The area goes in the history step alone. */}
+                  <Link to="/near-home" state={{ nearBlock }} className="inline-flex min-h-[44px] items-center font-semibold text-teal-300 underline">
+                    What is around you
+                  </Link>{' '}
                   {/* A reader with a town has its pill to go back to (#5637). */}
                   {!townReader && (
                     <Link to="/reels?tab=national" state={null} className="font-semibold text-teal-300 underline">
