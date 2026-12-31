@@ -3,54 +3,39 @@ pr: 5799
 branch: feat/5796-place-news-picks
 title: "feat(news): a town's own paper and a news video added by hand show on its page (#5796)"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: be153e25bae517df58bc9d574693b1a510a68e4f
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: claude-code
+head_sha: e2fda2b11
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(news): a town's own paper and a news video added by hand show on its page (#5796)
 
 ## Summary
 
-Automated review (#648) for PR #5799 on `feat/5796-place-news-picks`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Ties Village Living's own feed to Mountain Brook, AL, and adds a command that puts one story or video on one town's page.
+Read in full by the agent that wrote it; no second reviewer.
 
 ## Scope of Change
 
-- `.github/workflows/ia-local-news-wayback.yml`
-- `api/routes/news.py`
-- `dbt_project/contracts/place_local_news.odcs.yaml`
-- `dbt_project/macros/news_gate.sql`
-- `dbt_project/models/marts/_schema_place_local_news.yml`
-- `dbt_project/models/marts/place_local_news.sql`
-- `dbt_project/models/staging/_schema_stg_news_item.yml`
-- `dbt_project/models/staging/stg_news_item__place_pick.sql`
-- `dbt_project/seeds/local_news_feeds.csv`
-- `dbt_project/seeds/news_outlet.csv`
-- `packages/core-lib/src/core_lib/privacy/news_gate.py`
-- `packages/hosting/src/hosting/news_nightly.py`
-- `packages/hosting/tests/test_news_nightly_5673.py`
-- `packages/ingestion/src/ingestion/news/add_place_story.py`
-- `packages/ingestion/tests/test_add_place_story_5796.py`
-- `tests/db/test_local_news_nightly_5673.py`
-- `tests/test_api_news.py`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/data-sources/local-news-nightly.md`
-- `web_docs/docs/development/news-podcast-linking-design.md`
+- `ingestion/news/add_place_story.py`, `stg_news_item__place_pick`, `place_local_news`, `api/routes/news.py`.
+- Seeds and the nightly lists for Village Living.
+- `news_gate`, both copies: a town's name directly before "zoning" or "school board" is a place.
 
-## CI Status
+## Rules checked
 
-See the PR checks on `be153e25bae5`.
+- **Content safety:** a story added by hand passes the same words filter; a unit test proves an unsafe one is left out.
+- **Privacy:** it passes the same name gate, in dbt and again in the API. The gate change needs the town's full name and one
+  of the listed words right after it. "Jackson Smith" and "Jackson School teacher" are still withheld (tests).
+- **YouTube:** only through the VPN guard, checked before each request. Two requests a video.
+- **Other sites:** robots.txt first; stops at 403, 429 or a bot check.
+- **No fabricated data:** a page that doesn't say its headline or date is refused.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Tests
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- 171 reader, command, API and nightly tests, 814 privacy tests and 2 on a private Postgres passed. `dbt build` of the two
+  town news models: 31 passed.
+- Seen on the local app for Mountain Brook, AL, desktop and phone.
 
 ## Findings
 
@@ -60,12 +45,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- "Recent local news" can show a story up to a year old when a person added it. Its date is shown.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
