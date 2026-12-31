@@ -288,6 +288,8 @@ class ReelList(BaseModel):
     items: list[ReelClip]
     #: Clips matching the same filters as ``items``.
     total: int
+    #: The earliest meeting among all the clips ``total`` counts, YYYY-MM-DD: on a place's first page only, null otherwise.
+    first_meeting_date: str | None = None
     #: The kinds of clip asked: ``decision`` unless ``kinds`` said otherwise.
     kinds: list[ReelKind]
     #: The slug the ``topic`` filter resolved to; null when no topic was asked.
@@ -420,6 +422,7 @@ async def list_reels(
         topic_id: int | None = None
         total = 0
         rows: list = []
+        first_date: date | None = None
         matched_scope: GeoScope | None = None
         try:
             pool = await get_db_pool()
@@ -442,6 +445,8 @@ async def list_reels(
                         )
                         total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
                         rows = await conn.fetch(items_sql, *params, *page)
+                        if place is not None and total > 0 and offset == 0:
+                            first_date = await conn.fetchval(count_sql.replace("count(*)", "min(c.meeting_date)", 1), *params)
                         if label is not None and (total > 0 or rows):
                             matched_scope = label
                     else:
@@ -479,6 +484,7 @@ async def list_reels(
             ReelList(
                 items=items,
                 total=total,
+                first_meeting_date=first_date.isoformat() if first_date else None,
                 kinds=asked_kinds,
                 topic=slug,
                 place=place,
