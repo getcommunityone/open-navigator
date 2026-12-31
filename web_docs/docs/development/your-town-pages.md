@@ -90,6 +90,7 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 | Government | Who governs, Officials heard most recently | `GET /api/jurisdictions/{id}/bodies` ([Governing bodies](./governing-bodies.md)) | Says when none is on file |
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
 | | Money and talk: each budget category's share of the town's spending beside its share of the decisions its meetings made since 2020 (#4226) | `GET /api/money-and-talk/place?jurisdiction_id=`, from `place_money_and_talk` | The town lacks its own budget for fiscal year 2020 or later, or 20 decisions since 2020 |
+| | Who represents you: the council or commission members named on the government's own page, where we hold no official phone or email for them, with a link to that page (#5794) | `members` in `GET /api/officials/contacts`, or `county-contacts` for a county ([Official pages](./official-directory-pages.md)) | We have read no council page for the place |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
