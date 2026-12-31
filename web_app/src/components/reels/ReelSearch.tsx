@@ -64,7 +64,7 @@ function Topics({ words, selected, onPress }: { words: string; selected: string 
   const showToggle = !words && found.length > MOBILE_TOPICS_COLLAPSED
   return (
     <div className="mb-3 lg:mb-0">
-      <h2 className="mb-2 mt-0 text-xs font-bold uppercase tracking-wider text-stone-400">Topics</h2>
+      <h2 className="mb-2 mt-0 text-xs font-bold text-stone-400">Topics</h2>
       <ul aria-label="Topics" className="m-0 flex list-none flex-wrap gap-2 p-0 lg:flex-col lg:flex-nowrap lg:gap-1">
         {found.map((t, idx) => {
           const active = selected === t.slug
