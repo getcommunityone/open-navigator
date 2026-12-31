@@ -165,6 +165,17 @@ export interface MeetingBodiesResponse {
   meetings_total: number
 }
 
+/** One meeting read from a meeting platform (#5915), or null when we hold no such meeting (a 404 is "none", not an error). */
+export async function fetchPlatformMeeting(platformMeetingId: string): Promise<MeetingCard | null> {
+  try {
+    const res = await api.get<MeetingCard>(`/meetings/platform/${encodeURIComponent(platformMeetingId)}`)
+    return res.data
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return null
+    throw err
+  }
+}
+
 /** A place's governing bodies with meeting counts, for the "Body" dropdown (#2823). */
 export async function fetchMeetingBodies(state: string, city: string): Promise<MeetingBodiesResponse> {
   const res = await api.get<MeetingBodiesResponse>('/meetings/bodies', { params: { state, city } })

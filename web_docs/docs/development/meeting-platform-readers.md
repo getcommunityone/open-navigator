@@ -188,6 +188,16 @@ changed is skipped, and its event items are not fetched again.
 - `platform_meeting` (gold): one row per meeting, FK `jurisdiction_id` to `jurisdictions`.
 - `stg_platform_meeting__whisper_queue`: videos without captions (`queued_whisper`).
 
+### A page for a meeting recorded on Vimeo (#5915)
+
+A platform meeting whose recording is one Vimeo video opens on our own page, `/meetings/platform/<platform_meeting_id>`,
+from every list that shows its card. The page plays the recording in Vimeo's own player, from the second in `?t=` when
+there is one. It shows the town, the day and links to the agenda, the minutes and Vimeo, and says that we haven't read
+the meeting. Nothing is downloaded or re-hosted. Meetings on the other platforms still open the government's page.
+
+It reads `GET /api/meetings/platform/<platform_meeting_id>`: the same card as in `GET /api/meetings`, from
+`public.place_platform_meeting`, or 404 when we hold no such meeting or its date is still to come.
+
 ### What is on the agenda (#5814)
 
 A town page used to list six cards that all said "Agenda". Each card now names up to three items from that agenda, in the
