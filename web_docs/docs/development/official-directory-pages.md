@@ -77,6 +77,10 @@ python -m scrapers.officials.read_pages --concurrency 30 --apply                
   requests a place.
 - **How it asks:** through `PoliteClient`: it names `open-navigator`, reads robots.txt, asks one page at a time per site
   at least 2 seconds apart, tries the home line once when a site refuses the VPN, and stops at a 403, 429 or bot check.
+- **Sites built by scripts (#5904):** some sites answer with an empty page that only a browser can fill. When a page answers
+  normally, has scripts, and holds almost no words and no links, it is opened once more in a headless browser that also
+  names `open-navigator`. A site that refused us is never opened that way, and a bot check in the browser stops the site.
+  Stockbridge, GA (`stockbridgega.org`) was the first.
 - **Which places:** cities, towns, townships and counties. A place read in the last 90 days is skipped, so a stopped run
   carries on. Sites that refused us or no longer exist are skipped.
 - **What it found:** in a random sample of 120 places (2026-12-30), 23 gave council members, 38 had a council page the
