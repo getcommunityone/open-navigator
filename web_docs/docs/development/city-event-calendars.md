@@ -57,7 +57,7 @@ lands one row per card in `bronze.bronze_city_event` (PK `city_calendar_id`, `so
 Build with named models only:
 
 ```bash
-~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select city_event_calendar_seed stg_city_event city_event city_event_calendar local_event
+~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select city_event_calendar_seed stg_city_event int_city_event_calendar int_city_calendar_meeting city_event city_event_calendar local_event upcoming_meeting
 ```
 
 ## The calendar widget: what is kept and dropped (#4426)

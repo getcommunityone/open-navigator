@@ -1,4 +1,7 @@
-{{ config(materialized='view') }}
+{{ config(materialized='table') }}
+
+-- A table, not a view: a rebuild of stg_city_event drops views on it from dbt's cache while preserve_dependent_views keeps
+-- them, and the next build of such a view fails with "already exists" (#5780).
 
 /*
     Public meetings on a government's own CivicPlus calendar (#5780), with the start time and place the entry prints.
