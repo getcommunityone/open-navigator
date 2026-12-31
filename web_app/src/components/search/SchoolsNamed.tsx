@@ -2,28 +2,17 @@
 // the district that runs it, where the school board's meetings are, and says so. No principal, teacher or student is shown.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { useSavedLocation } from '../../contexts/LocationContext'
+import { useSchoolsNamed } from '../../hooks/useSchoolsNamed'
 import { expandStateName } from '../../utils/formatters'
-import { fetchSchools, mayNameSchool, schoolLine, SCHOOLS_MORE, SCHOOLS_OFFERED } from '../../utils/schoolLookup'
+import { schoolLine, SCHOOLS_MORE, SCHOOLS_OFFERED } from '../../utils/schoolLookup'
 import { townPath } from '../../utils/townPaths'
 
 /** `state` and `city`: the place the search is held to. The list is held to the state; the city's own schools come first. */
 export default function SchoolsNamed({ q, state, city }: { q: string; state?: string; city?: string }) {
-  const reader = useSavedLocation()
   const [openedFor, setOpenedFor] = useState('')
   const asked = `${q.trim().toLowerCase()}|${state ?? ''}`
   const limit = openedFor === asked ? SCHOOLS_MORE : SCHOOLS_OFFERED
-  const nearState = state || reader?.state
-  const nearCity = city || (nearState === reader?.state ? reader?.city : undefined)
-  const { data } = useQuery({
-    queryKey: ['search-schools', asked, nearState ?? '', nearCity ?? '', limit],
-    queryFn: () => fetchSchools({ q, state, nearState, nearCity, limit }),
-    enabled: mayNameSchool(q),
-    staleTime: 5 * 60_000,
-    // Only the same search's shorter list stays while the longer one loads.
-    placeholderData: (previous, query) => (query?.queryKey[1] === asked ? previous : undefined),
-  })
+  const { data } = useSchoolsNamed({ q, state, city, limit })
   if (!data || data.items.length === 0) return null
   const more = data.total - data.items.length
   const where = data.state_code ? `in ${expandStateName(data.state_code)}` : 'across the country'

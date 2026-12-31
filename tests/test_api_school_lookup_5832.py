@@ -173,6 +173,19 @@ def test_the_state_filter_and_a_typed_state_hold_the_list(monkeypatch):
     assert pool.params is None and r.json()["state_code"] == "AL"
 
 
+@pytest.mark.parametrize("q", [
+    "Lincoln Elementary in Alabama", "lincoln elementary, in al", "LINCOLN ELEMENTARY IN AL", "Lincoln Elementary Alabama",
+])  # fmt: skip
+def test_a_state_joined_with_in_is_not_part_of_the_name(monkeypatch, q):
+    r, pool = _get(monkeypatch, [_row(1, "Lincoln Elementary School")], q)
+    assert pool.params[0] == "AL" and r.json()["total"] == 1
+
+
+def test_in_at_the_end_is_indiana(monkeypatch):
+    r, pool = _get(monkeypatch, [_row(1, "Lincoln Elementary", "IN")], "lincoln elementary in")
+    assert pool.params[0] == "IN" and r.json()["total"] == 1
+
+
 def test_not_built_yet_says_so_and_a_failure_is_an_error(monkeypatch):
     r = _get(monkeypatch, asyncpg.exceptions.UndefinedTableError("x"), "buhl elementary")[0].json()
     assert r["available"] is False and r["items"] == []

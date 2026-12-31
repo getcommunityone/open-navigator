@@ -2446,6 +2446,9 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
         {/* Also always show when the Legislation browse tab is active (#2894). */}
         {!idle && (searchEnabled || isLegTab) && (
           <div>
+            <TownsNamed q={activeQuery} state={selectedState} />
+            <SchoolsNamed q={activeQuery} state={selectedState} city={selectedCity} />
+
             {!showResults && (isSearching || countsPending) && <PanelSkeleton what="the search results" minHeight={160} />}
 
             {error && (
@@ -2453,9 +2456,6 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
                 <p className="text-red-600">Error loading search results. Please try again.</p>
               </div>
             )}
-
-            <TownsNamed q={activeQuery} state={selectedState} />
-            <SchoolsNamed q={activeQuery} state={selectedState} city={selectedCity} />
 
             {/* No matches at all (counts came back empty). */}
             {nothingFound && nothing}

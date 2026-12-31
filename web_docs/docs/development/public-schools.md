@@ -65,10 +65,12 @@ student is read or shown.
   School, "St. Mary's" is Saint Marys, "S T E M Academy" is STEM Academy, and "Senior High" is a high school. "Buhl School"
   finds Buhl with any ending: elementary, middle or high.
 - **Where:** a search held to a state or a town lists the whole state's schools, and the heading says "in Alabama". A state typed
-  after the name ("Buhl High School, Idaho") does the same. Without either, it is the whole country.
+  after the name ("Buhl High School, Idaho", "Lincoln Elementary in Alabama") does the same. Without either, it is the whole country.
 - **How many:** three at first, up to 50 with **Show more**. The heading's number counts every match. Names that match in full
   come first, then the reader's own town, then their state. When the words say only "school" ("Central School"), every ending is
   the same name, so the reader's town and state come first.
+- **When only the school matched:** the box under its card says "Nothing else found for …", not "Nothing found". The same goes for
+  a town's card.
 - **No district page:** 8,277 of the 100,237 schools (31 December 2026) are run by a charter group or another operator we have no
   page for. The card names who runs it, says we have no page, and links nowhere.
 
