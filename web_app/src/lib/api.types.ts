@@ -16686,8 +16686,15 @@ export interface components {
             document_type: string;
             /** Document Url */
             document_url: string;
+            /**
+             * Opens Here
+             * @default true
+             */
+            opens_here: boolean;
             /** Source */
             source?: string | null;
+            /** Source Label */
+            source_label?: string | null;
         };
         /**
          * MeetingDocumentGroup

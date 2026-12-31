@@ -397,3 +397,12 @@ async def test_a_refusal_is_not_asked_again(monkeypatch, status: int, asked: int
         resp = await client.get("/api/document/proxy", params={"url": "https://portal.example.gov/agenda.pdf"})
     assert resp.status_code == 502
     assert len(requested) == asked
+
+
+def test_only_archive_org_is_reached_by_its_public_address():
+    """#5880: the owner's VPN gives a wrong address for web.archive.org; every other host keeps the ordinary lookup."""
+    pytest.importorskip("scrapers")
+    saved = "https://web.archive.org/web/20260101000000if_/https://x.gov/a.pdf"
+    assert list(documents._mounts(saved)) == ["https://web.archive.org"]
+    for url in ("https://x.gov/a.pdf", "https://web.archive.org.example.com/a.pdf"):
+        assert documents._mounts(url) == {}

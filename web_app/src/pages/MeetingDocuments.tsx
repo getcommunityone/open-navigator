@@ -5,6 +5,7 @@ import {
   DocumentTextIcon,
   ClipboardDocumentListIcon,
   ArrowsRightLeftIcon,
+  ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline'
 import { fetchPlaceMeetingDocuments, type PlaceMeetingDocuments } from '../api/meetingDocuments'
 import { withSpan } from '../instrumentation'
@@ -13,6 +14,7 @@ import {
   useDocumentViewer,
 } from '../components/DocumentViewerContext'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
+import { isSavedCopy, opensElsewhere } from '../utils/officialDocuments'
 
 /**
  * A place's agendas and minutes, on its town Meetings page (#4204, #5714): the newest meetings with a file as open rows,
@@ -47,8 +49,8 @@ function typeLabel(documentType: string): string {
 
 /**
  * A clickable document chip. Opens the document in the shared inline viewer when a
- * DocumentViewerProvider is mounted; otherwise degrades to opening the original in
- * a new tab. Mirrors DecisionDetail's DocLinkChip.
+ * DocumentViewerProvider is mounted and the viewer can draw the file; a Word file or a
+ * web page opens where it is published, in a new tab, and the chip says so (#5880).
  */
 function DocumentChip({
   document,
@@ -72,7 +74,7 @@ function DocumentChip({
       'document.source': document.source ?? '',
     })
 
-  if (viewer) {
+  if (viewer && document.opens_here !== false) {
     return (
       <button
         type="button"
@@ -97,12 +99,14 @@ function DocumentChip({
       href={document.document_url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${label}, ${caption}`}
+      aria-label={`${label}, ${caption}. ${opensElsewhere(document.document_url)}`}
+      title={opensElsewhere(document.document_url)}
       onClick={opened}
       className={style}
     >
       <Icon aria-hidden="true" className="h-4 w-4" />
       {label}
+      <ArrowTopRightOnSquareIcon aria-hidden="true" className="h-4 w-4" />
     </a>
   )
 }
@@ -117,6 +121,8 @@ function MeetingRow({
   const board = group.body_name?.trim() || null
   const day = group.doc_date ? formatDate(group.doc_date) : 'Date not known'
   const caption = board ? `${board} • ${day}` : day
+  // A copy archive.org saved says so: it is not the government's own page (#5880).
+  const savedCopy = group.documents.find((doc) => isSavedCopy(doc.document_url) && doc.source_label)
   // Only meetings matched to an AI summary have a detail page to link back to.
   const backHref = group.event_meeting_id
     ? `/meetings/${encodeURIComponent(group.event_meeting_id)}`
@@ -132,6 +138,7 @@ function MeetingRow({
         {/* A board we don't know is said to be unknown; the date then leads the row. */}
         <p className="m-0 break-words font-semibold text-stone-900">{board ?? day}</p>
         <p className="m-0 text-sm text-stone-600">{board ? day : 'Board not named'}</p>
+        {savedCopy && <p className="m-0 text-sm text-stone-600">{savedCopy.source_label}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {group.documents.map((doc, idx) => (
@@ -139,7 +146,7 @@ function MeetingRow({
             key={`${doc.document_type}-${idx}`}
             document={doc}
             label={named[idx]}
-            caption={caption}
+            caption={isSavedCopy(doc.document_url) && doc.source_label ? `${caption} • ${doc.source_label}` : caption}
             backHref={backHref}
           />
         ))}

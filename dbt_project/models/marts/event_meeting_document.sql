@@ -46,6 +46,9 @@ SOURCES (UNION ALL, disjoint by construction):
     Granicus portals and the Legistar Web API (source = 'legistar' | 'granicus';
     #536). Their content is the agenda/minutes text the platform serves through its
     API (coalesced in when bronze_meeting_document_text has no extraction).
+  - intermediate.int_web_archive_meeting_document — agendas and minutes on governments' own
+    websites that archive.org saved (source = 'web_archive'; #5880). Added last and only
+    where no source above has the file: see `held` below.
 
 LINK TARGET: public.event_meeting. A document is matched to a meeting on ALL
 THREE of:
@@ -158,8 +161,67 @@ with docs as (
             meeting_title, body_key, source, created_at,
             content as platform_content
         from {{ ref('stg_platform_meeting_documents') }}
+
+        union all
+
+        -- Files archive.org saved from governments' own websites (#5880).
+        select
+            event_meeting_document_id, jurisdiction_id,
+            jurisdiction_type,
+            census_geoid, url_sha256,
+            state_code, state, document_type, document_url, doc_date,
+            meeting_title, body_key, source, created_at,
+            null::text as platform_content
+        from {{ ref('int_web_archive_meeting_document') }}
     ) all_docs
 
+),
+
+-- #5880: a file we already have is not listed twice. A 'web_archive' file goes when another source has, for that place,
+--   * the same address (with or without "www."); or
+--   * a file of the same kind and day whose board is the same, or can't be told from it because either has no name. Two
+--     CivicPlus files are told apart by their numbers, so a missing name doesn't matter there.
+archived as materialized (
+    select
+        d.*,
+        -- the address of the file itself, without archive.org's in front of it
+        regexp_replace(lower(d.document_url),
+            '^https?://(web\.archive\.org/web/\d+(if_)?/https?://)?(www\.)?|\?html=true$', '', 'g') as address,
+        d.document_url ~* '/agendacenter/viewfile/'                                       as is_numbered,
+        {{ meeting_name_words('d.meeting_title') }}                                       as words
+    from docs as d
+    where d.source = 'web_archive'
+),
+
+listed as materialized (
+    select
+        d.jurisdiction_id, d.doc_date, d.document_type, d.meeting_title, d.body_key,
+        regexp_replace(lower(d.document_url), '^https?://(www\.)?|\?html=true$', '', 'g') as address,
+        d.document_url ~* '/agendacenter/viewfile/'                                       as is_numbered,
+        {{ meeting_name_words('d.meeting_title') }}                                       as words
+    from docs as d
+    where d.source <> 'web_archive'
+      and d.jurisdiction_id in (select a.jurisdiction_id from archived as a)
+),
+
+held as materialized (
+    select a.event_meeting_document_id
+    from archived as a
+    inner join listed as l on l.jurisdiction_id = a.jurisdiction_id and l.address = a.address
+    union
+    select a.event_meeting_document_id
+    from archived as a
+    inner join listed as l
+        on l.jurisdiction_id = a.jurisdiction_id
+       and l.doc_date = a.doc_date
+       and l.document_type = a.document_type
+    where not (l.is_numbered and a.is_numbered)
+      and (
+          l.meeting_title is null
+          or a.meeting_title is null
+          or l.body_key = a.body_key
+          or (l.words <@ a.words and a.words <@ l.words)
+      )
 ),
 
 -- event_meeting reduced to the columns used for matching. geoid may be NULL
@@ -264,7 +326,13 @@ joined as (
         )                                                   as word_count,
         d.source,
         d.created_at
-    from docs d
+    from (
+        select * from docs where source <> 'web_archive'
+        union all
+        select * from docs
+        where source = 'web_archive'
+          and event_meeting_document_id not in (select event_meeting_document_id from held)
+    ) as d
     left join meetings m
         on m.meeting_date_d = d.doc_date
        and m.body_key       = d.body_key

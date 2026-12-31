@@ -8,6 +8,7 @@ Different from GET /api/jurisdiction/{id}/meeting-documents, which lists every f
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any, Literal, Optional
 from urllib.parse import urlparse
@@ -35,11 +36,15 @@ SOURCE_LABELS = {
     "powerdms": "PowerDMS",
     "municode_meetings": "Municode Meetings",
     "own_website": "The government's own website",
+    "web_archive": "The government's own website, saved by archive.org",
     "video_description": "Linked by the government under its video",
 }
 
 # Our viewer draws PDFs. A Word file or a web page is opened where it is published.
 _OTHER_FILE_ENDINGS = (".doc", ".docx", ".rtf", ".odt", ".htm", ".html", ".xls", ".xlsx", ".ppt", ".pptx")
+
+# Archive.org's page of a saved copy. A PDF's address has "if_" after the time instead, which gives the file itself (#5880).
+_ARCHIVE_PAGE = re.compile(r"https?://web\.archive\.org/web/\d+/", re.IGNORECASE)
 
 _SQL = """
     SELECT document_type, document_url, document_title, meeting_date, match_basis, is_this_meeting, source
@@ -81,8 +86,8 @@ class MeetingOfficialDocuments(BaseModel):
 
 
 def opens_here(url: str) -> bool:
-    """False for a file our viewer can't draw, by the ending of its address."""
-    return not urlparse(url).path.lower().endswith(_OTHER_FILE_ENDINGS)
+    """False for a file our viewer can't draw, by its address."""
+    return not (_ARCHIVE_PAGE.match(url) or urlparse(url).path.lower().endswith(_OTHER_FILE_ENDINGS))
 
 
 def split_documents(video_id: str, rows: list[dict[str, Any]]) -> MeetingOfficialDocuments:

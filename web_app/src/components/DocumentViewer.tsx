@@ -22,6 +22,7 @@ import {
   stepZoom,
   ZOOM_STEPS,
 } from '../utils/documentViewer'
+import { isSavedCopy } from '../utils/officialDocuments'
 
 /**
  * Inline viewer for a meeting's agenda or minutes: the whole PDF as one scroll of pages, fitted to the width, with zoom
@@ -92,7 +93,7 @@ export function OriginalOnlyCard({ url, noun }: { url: string; noun?: string }) 
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#0f766e] px-5 text-base font-bold text-white no-underline hover:bg-[#115e59]"
       >
         <ArrowTopRightOnSquareIcon aria-hidden="true" className="h-5 w-5" />
-        Open the original
+        {isSavedCopy(url) ? 'Open the copy archive.org saved' : 'Open the original'}
       </a>
       <p className="m-0 text-sm text-stone-600">It opens in a new tab.</p>
     </div>
@@ -328,7 +329,7 @@ export default function DocumentViewer({
           <div className="flex flex-wrap gap-2">
             <a href={url} target="_blank" rel="noopener noreferrer" className={LINK}>
               <ArrowTopRightOnSquareIcon aria-hidden="true" className="h-4 w-4" />
-              Open original
+              {isSavedCopy(url) ? 'Open at archive.org' : 'Open original'}
             </a>
             <a href={fileUrl} download={downloadName(label, caption)} className={LINK}>
               <ArrowDownTrayIcon aria-hidden="true" className="h-4 w-4" />
