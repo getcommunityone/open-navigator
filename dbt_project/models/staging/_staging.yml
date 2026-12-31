@@ -1093,6 +1093,10 @@ sources:
           - name: ingestion_date
             description: "When record was loaded"
 
+      - name: bronze_uscm_mayor_election
+        description: |
+          Mayoral elections from archive.org's copy of the US Conference of Mayors' results page, as printed (#5913).
+          Loaded by scrapers.uscm.election_winners.
       - name: bronze_jurisdictions_municipalities_uscm
         description: |
           US Conference of Mayors « Meet the Mayors » directory (cities 30k+). Loaded by ingestion.uscm.mayors after
