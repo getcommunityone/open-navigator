@@ -94,6 +94,13 @@ describe('National in one click (#1285)', () => {
     expect(searchForNational('/stories/data-centers', sp('state=AL&city=Tuscaloosa&screen=overview'), true)?.toString()).toBe('screen=overview')
     expect(searchForNational('/stories/data-centers', sp('screen=overview'), true)).toBeNull()
   })
+  it('another place, or National, takes the page’s town id with it (#5831)', () => {
+    const at = sp('topic=data-centers&state=AL&city=Athens&town=athens_0102956')
+    const page = '/what-people-say'
+    expect(searchForNational(page, at, true)?.toString()).toBe('topic=data-centers')
+    expect(searchForScope(page, at, 'national', null).toString()).toBe('topic=data-centers')
+    expect(searchAfterPick(page, at, { state: 'GA', city: 'Testville' }).toString()).toBe('topic=data-centers&state=GA&city=Testville')
+  })
   it('a pick clears scope=national', () => {
     expect(searchAfterPick('/', sp('scope=national'), { state: 'AL', city: 'Tuscaloosa' }).toString()).toBe('')
   })

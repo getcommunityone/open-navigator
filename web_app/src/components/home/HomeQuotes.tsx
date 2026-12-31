@@ -139,11 +139,12 @@ export const quotesQuery = (state: string | null) => ({
   retry: 1,
 })
 
-/** The data center counts for a place, under the topic page's own key, so the two never show different numbers. */
+/** The data center counts for a place, under the topic page's own key, so the two never show different numbers. `townId`: a town
+ *  and its own governments (#5831), and then the state isn't asked for. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const commentMetricsQuery = (state: string | null) => ({
-  queryKey: ['dc-comment-metrics', COMMENT_YEAR, state ?? 'national', ''] as const,
-  queryFn: () => fetchDataCenterCommentMetrics({ year: COMMENT_YEAR, state: state ?? undefined }),
+export const commentMetricsQuery = (state: string | null, townId: string | null = null) => ({
+  queryKey: ['dc-comment-metrics', COMMENT_YEAR, townId ? 'town' : (state ?? 'national'), townId ?? ''] as const,
+  queryFn: () => fetchDataCenterCommentMetrics({ year: COMMENT_YEAR, ...(townId ? { townId } : { state: state ?? undefined }) }),
   staleTime: 5 * 60_000,
   retry: 1,
 })

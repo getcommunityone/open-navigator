@@ -32,12 +32,14 @@ const TOPIC_QUESTIONS: Record<(typeof TALKING_TOPICS)[number], string> = {
 // eslint-disable-next-line react-refresh/only-export-components
 export const talkingTopics = (live: readonly LiveStory[]): LiveStory[] => TALKING_TOPICS.flatMap((id) => live.find((t) => t.id === id) ?? [])
 
-/** "2,297 speakers on data centers, at 149 local governments in 2026"; words with no number when we don't hold one. */
+/** "2,297 speakers on data centers, at 149 local governments in 2026"; words with no number when we don't hold one. A town's
+ *  count names the town its governments serve: they are its own, its county's and its school boards' (#5831). */
 // eslint-disable-next-line react-refresh/only-export-components
-export function talkingLine(m: Pick<DataCenterCommentMetrics, 'comments' | 'governments'> | undefined, state?: string | null): string {
+export function talkingLine(m: Pick<DataCenterCommentMetrics, 'comments' | 'governments' | 'town'> | undefined, state?: string | null): string {
   if (!m || !(m.comments > 0) || !(m.governments > 0)) return 'Public speakers, in their own words'
   const speakers = m.comments === 1 ? '1 speaker' : `${fmt(m.comments)} speakers`
   const where = m.governments === 1 ? '1 local government' : `${fmt(m.governments)} local governments`
+  if (m.town) return `${speakers} on data centers, at ${where} serving ${m.town.name}, ${STATE_CODE_TO_NAME[m.town.state_code] ?? m.town.state_code}, in ${COMMENT_YEAR}`
   return `${speakers} on data centers, at ${where} in ${state ? `${STATE_CODE_TO_NAME[state] ?? state}, ` : ''}${COMMENT_YEAR}`
 }
 
@@ -70,12 +72,15 @@ const card = 'group flex h-full min-h-[84px] items-center gap-3 rounded-2xl bord
 /** `topics`: the picture cards under the banner, on the short Home. Without it the banner is one row in the feed. `waiting`: the topic
  *  list is still being read, so its room is held instead of showing part of it. `state`: the page is about one state or all of
  *  them (/meetings, #5596), so the count and the page it opens are that state's. `inFeed`: a row between two decisions (#5633),
- *  where a state with no speaker on record gives way to the whole country. */
-export default function HomeTalking({ topics, waiting = false, state: asked = null, inFeed = false }: { topics?: readonly LiveStory[]; waiting?: boolean; state?: string | null; inFeed?: boolean }) {
-  const own = useQuery(commentMetricsQuery(asked))
-  const none = inFeed && asked !== null && (own.isError || (own.isSuccess && !(own.data.comments > 0)))
+ *  where a state with no speaker on record gives way to the whole country. `townId`: a reader's town (#5831): only it, its county
+ *  and its school boards. With no speaker on record there, or until we know, nothing is drawn: it never widens. */
+export default function HomeTalking({ topics, waiting = false, state: asked = null, townId = null, inFeed = false }: { topics?: readonly LiveStory[]; waiting?: boolean; state?: string | null; townId?: string | null; inFeed?: boolean }) {
+  const own = useQuery(commentMetricsQuery(asked, townId))
+  const none = inFeed && !townId && asked !== null && (own.isError || (own.isSuccess && !(own.data.comments > 0)))
   const country = useQuery({ ...commentMetricsQuery(null), enabled: none })
   const [q, state] = none ? [country, null] : [own, asked]
+  const town = townId ? own.data?.town : null
+  if (townId && !(town && own.data!.comments > 0)) return null
   const Title = inFeed ? 'h3' : 'h2'
   const inside = (
     <>
@@ -93,7 +98,7 @@ export default function HomeTalking({ topics, waiting = false, state: asked = nu
   return (
     <section data-testid="home-talking">
       <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-        <Link to={state ? sayHref(DATA_CENTERS, state) : SAY_PATH} className={banner}>{inside}</Link>
+        <Link to={town ? sayHref(DATA_CENTERS, town.state_code, town.name, town.jurisdiction_id) : state ? sayHref(DATA_CENTERS, state) : SAY_PATH} className={banner}>{inside}</Link>
       </div>
       {/* The cards' room is held, so the tiles under them don't move. */}
       {topics && waiting && <div className="mt-2 min-h-[268px] min-[900px]:mt-3 min-[900px]:min-h-[94px]" aria-hidden="true" data-testid="home-talking-waiting" />}

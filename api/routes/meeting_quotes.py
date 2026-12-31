@@ -1,7 +1,7 @@
 """Quotes for Home's "What people say at meetings" row (#5492) and the page behind it (#5567).
 
 ``GET /api/meeting-quotes/home?state=<code>``
-``GET /api/meeting-quotes?topic=<slug>&state=<code>&limit=<n>``
+``GET /api/meeting-quotes?topic=<slug>&state=<code>&limit=<n>``, or ``&town_id=<id>`` for one town's own governments (#5831)
 
 Both read the same rows by the same rules. The page's list keeps every question of one topic, with the count each side
 has on record, so a question with one side says so instead of being dropped.
@@ -47,6 +47,7 @@ from api.content_safety import is_unsafe_speech, safe_speech_sql
 from api.privacy_redaction import redact_response
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_policy import _state_code, _state_name, _topic_key
+from api.town_governments import TOWN_ID_HELP, TownGovernments, town_governments
 
 router = APIRouter(prefix="/meeting-quotes", tags=["meeting-quotes"])
 tracer = trace.get_tracer(__name__)
@@ -142,7 +143,7 @@ TOPIC_QUOTES_MAX = 60
 
 _TOPIC_SQL = "SELECT topic_id, query_id, name FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1"
 
-# $1 topic_id, $2 state (or null), $3 quotes a side. Newest first, one quote a meeting before any meeting's second, so
+# $1 topic_id, $2 state (or null), $3 quotes a side, $4 a town's own governments (or null, #5831). Newest first, one quote a meeting before any meeting's second, so
 # one long hearing doesn't fill a side. ``side_total`` counts every quote the rules let through, shown or not.
 TOPIC_SQL = f"""{_SAID_CTES.rstrip()},
 placed AS (
@@ -156,6 +157,7 @@ placed AS (
     JOIN topic_question q ON q.proposition_slug = d.proposition_slug
     JOIN jurisdictions j ON j.jurisdiction_id = d.jurisdiction_id
     WHERE d.topic_id = $1 AND ($2::text IS NULL OR d.state_code = $2::text)
+      AND ($4::text[] IS NULL OR d.jurisdiction_id = ANY($4::text[]))
       AND d.meeting_date IS NOT NULL AND d.meeting_date <= current_date
       AND j.jurisdiction_type IN ('city', 'town', 'county')
       AND nullif(btrim(q.for_label), '') IS NOT NULL AND nullif(btrim(q.against_label), '') IS NOT NULL
@@ -246,6 +248,7 @@ class TopicQuotesResponse(BaseModel):
     topic_name: str
     state_code: str | None = None
     state: str | None = None
+    town: TownGovernments | None = Field(None, description="With town_id: the town and the governments read (#5831).")
     questions: list[QuestionQuotes]
     reason: str | None = Field(None, description="Why there are none; null when there are quotes.")
 
@@ -374,6 +377,7 @@ def by_question(rows: list[asyncpg.Record] | list[dict]) -> list[QuestionQuotes]
 async def topic_quotes(
     topic: str = Query(..., max_length=80, description="Topic slug or numeric id."),
     state: str | None = Query(None, description="2-letter state code. Absent: every state."),
+    town_id: str | None = Query(None, description=TOWN_ID_HELP),
     limit: int = Query(TOPIC_QUOTES_DEFAULT, ge=1, le=TOPIC_QUOTES_MAX, description="Quotes for each side of a question."),
 ) -> TopicQuotesResponse:
     """What public speakers said on one topic (#5567), by question and side, newest first, by Home's own rules: the
@@ -385,6 +389,7 @@ async def topic_quotes(
         span.set_attribute("topics.topic", key)
         span.set_attribute("topics.state", state_code or "")
         rows: list = []
+        town: TownGovernments | None = None
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -392,7 +397,11 @@ async def topic_quotes(
                 if t is None:
                     raise HTTPException(status_code=404, detail="Unknown topic.")
                 try:
-                    rows = await conn.fetch(TOPIC_SQL, t["topic_id"], state_code, limit)
+                    ids: list[str] | None = None
+                    if town_id and town_id.strip():
+                        own = await town_governments(conn, town_id)
+                        town, ids, state_code = own.served, own.ids, own.served.state_code
+                    rows = await conn.fetch(TOPIC_SQL, t["topic_id"], state_code, limit, ids)
                 except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
                     logger.warning("meeting quotes: a table isn't published yet: {}", exc)
         except HTTPException:
@@ -410,6 +419,7 @@ async def topic_quotes(
                 topic_name=t["name"],
                 state_code=state_code,
                 state=_state_name(None, state_code),
+                town=town,
                 questions=questions,
                 reason=None if questions else NO_QUOTES_REASON,
             )
