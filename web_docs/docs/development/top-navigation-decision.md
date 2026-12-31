@@ -24,6 +24,7 @@ The owner compared the header with the mockups and asked for what they show and 
   how many are kept, and **Mission**. The town can also be changed in the follow card on Home.
 - **Donate** is at the bottom of the About page, which **Our mission** opens, and in the footer.
 - **One town at a time** is My Town, so the tab never says My Towns. The feed and Reels still play every place a reader follows.
+  A reader with two or more towns moves between them from the row at the top of a town's page (owner, 30 December 2026, #5776).
 - **My Town opens** the town a reader has selected, else their account's, else the only town they follow (`readerPlace` in
   `web_app/src/utils/myTowns.ts`). A whole state saved as a place hides none of them. A reader who follows two or more towns and has
   selected none picks one on `/your-town`. Home, Reels and the account menu use the same answer.
