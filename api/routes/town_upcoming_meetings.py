@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from functools import lru_cache
 from typing import Any
 
 import asyncpg
+from core_lib.privacy.name_shapes import names_somebody
+from core_lib.privacy.names import default_redactor
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -184,10 +187,17 @@ def _iso(day: Any) -> str:
     return day.isoformat() if isinstance(day, date) else str(day)
 
 
+@lru_cache(maxsize=20_000)
+def _servable(item: str) -> bool:
+    """Safe to show, with no person's name or home address in it. The items are picked by the same rules; this stands
+    behind them, for a row picked before a rule was added."""
+    return not is_unsafe(item) and not names_somebody(item) and default_redactor().redact(item) == item
+
+
 def about(r: Any) -> dict[str, Any]:
-    """The ``MeetingAbout`` fields of a row. An unsafe item is left out; a last meeting with none left isn't mentioned."""
-    items = [i for i in r.get("agenda_items") or [] if not is_unsafe(i)]
-    last = [i for i in r.get("last_meeting_items") or [] if not is_unsafe(i)]
+    """The ``MeetingAbout`` fields of a row. An item we can't serve is left out; a last meeting with none left isn't mentioned."""
+    items = [i for i in r.get("agenda_items") or [] if _servable(i)]
+    last = [i for i in r.get("last_meeting_items") or [] if _servable(i)]
     day = r.get("last_meeting_date")
     if r["agenda_url"] or not last or not day:
         return {"agenda_items": items, "last_meeting_date": None, "last_meeting_items": []}

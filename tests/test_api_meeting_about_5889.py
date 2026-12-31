@@ -61,6 +61,15 @@ def test_an_unsafe_item_is_left_out_and_a_last_meeting_with_none_left_is_not_men
     assert said(row(last_meeting_date=LAST, last_meeting_items=[unsafe])) == ([], None, [])
 
 
+@pytest.mark.parametrize("item", [
+    "Renewal of a part-time agreement for Donnalee Roewood - Personal Property Appraiser",
+    "Variance request for the home of Laura Roewood at 412 Maple Street",
+])  # fmt: skip
+def test_an_item_that_names_a_person_or_a_home_is_never_served(item: str) -> None:
+    assert said(row(agenda_url="https://example.gov/a.pdf", agenda_items=[item, "Paving"])) == (["Paving"], None, [])
+    assert said(row(last_meeting_date=LAST, last_meeting_items=[item])) == ([], None, [])
+
+
 @pytest.mark.parametrize("sql", [town.UPCOMING_SQL, nm.WITH_AGENDA_SQL, um.LIST_SQL])
 def test_each_list_reads_the_items_and_works_before_the_columns_are_published(sql: str) -> None:
     assert town.ABOUT in sql
