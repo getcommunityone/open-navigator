@@ -1,54 +1,37 @@
 ---
 pr: 5867
+issue: 5866
 branch: fix/5866-backup-c-drive-floor
-title: "fix(backups): give the C: drive its own floor, so the large tables are copied (#5866)"
+title: "fix(backups): give the C: drive its own floor, so the large tables are copied"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 71f96221e6115730a382290069a659b790fd843b
-verdict: approve
+reviewer: claude-code
+head_sha: af892a454f90ad900ad32a23405e9e453bb4ce41
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(backups): give the C: drive its own floor, so the large tables are copied (#5866)
+# PR 5867: the C: drive gets its own floor in the nightly backup
 
 ## Summary
-
-Automated review (#648) for PR #5867 on `fix/5866-backup-c-drive-floor`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+On 31 December the backup left out four large tables because 20 GB had to stay free on C:, which had 21 GB. C: now keeps 12 GB and the Linux disk still keeps 20 GB, so those tables fit.
 
 ## Scope of Change
-
-- `packages/hosting/src/hosting/backup/full_pieces.py`
-- `packages/hosting/tests/test_full_pieces_backup_5464.py`
-- `web_docs/docs/deployment/backups.md`
-
-## CI Status
-
-See the PR checks on `71f96221e611`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- `full_pieces.py`: `WINDOWS_MIN_FREE`, and `enough_room` checks each disk against its own floor.
+- Tests for both floors, with and without a Windows disk.
+- One paragraph in the backups page.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
+None.
 
-None from automated heuristics.
+### 🔵 Nits
+- C: is still 98% full. This buys room for one piece at a time, and doesn't free any. A smaller C: would leave tables out again, and the job's alert names them.
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Rules checked
+- Deletes nothing on Drive, on disk or in the warehouse.
+- No secrets, no personal data.
+- Docs changed in the same PR.
+- Tests cover the night that failed (21 GB free, a 6 GB piece).
