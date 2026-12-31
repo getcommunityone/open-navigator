@@ -5,7 +5,7 @@ title: "feat(reels): add Jev 2-4 mention topic-minute screen and dbt gate (#5743
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: b504a8a948d635c0a833ee02214e77c203a650c3
+head_sha: 2e6abfa30ed1e4359f246669a5d3ae43e17a74be
 verdict: approve
 ---
 
@@ -27,13 +27,14 @@ Automated review (#648) for PR #5849 on `feat/5743-jev-reel-minutes`. Heuristic 
 - `dbt_project/models/staging/stg_jev__reel_minute.sql`
 - `packages/llm/src/llm/typesafe/screen_reel_minutes.py`
 - `packages/llm/tests/test_screen_reel_minutes_5743.py`
+- `pull_requests/pr-5849-review.md`
 - `tests/test_reel_topic_rules_5698.py`
 - `web_docs/docs/development/jev-what-it-is-trusted-for.md`
 - `web_docs/docs/development/reels-design.md`
 
 ## CI Status
 
-See the PR checks on `b504a8a948d6`.
+See the PR checks on `2e6abfa30ed1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
