@@ -307,6 +307,8 @@ def test_a_business_at_its_address_stays_5889():
     "1. Besides zoning, it also allows for the creation of tax increment districts",
     "1. LVotion to approve the edits to the library policy",
     "1. Agreement with Roewood",
+    "1. Affordable Housing Trust",
+    "1. Conditional uses require review and final approval by the council after the commission",
     "1. Waive full reading and introduce by title only Ordinance No. 391 on the sign code",
     "1. Short-term rental regulations and proposing the addition of Chapter",
     "1. Ordinance No. . an Ordinance of the City Council of the City of Testville, Mill County, Florida, Amending the Code of Ordinances of the City of Testville to Reflect the changes made by the state in 2026",

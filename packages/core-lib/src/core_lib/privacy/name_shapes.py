@@ -43,7 +43,12 @@ _TITLED = re.compile(
 )
 
 #: "Roewood - Provide an update", "Grant update- Roewood", "Map amendment, Roewood": the first or the last word, cut off by a mark.
-_FIRST_OR_LAST = re.compile(rf"^({_WORD}) ?[-–—] |(?:[a-z)\d] ?[-–—] | [-–—] ?|, )({_WORD})$")
+_FIRST_OR_LAST = re.compile(rf"^({_WORD})(?: ?[-–—]|;) |(?:[a-z)\d] ?[-–—] | [-–—] ?|, )({_WORD})$")
+#: "Roewood rezone", "the Roewood annexation": a case called by its owner's name. "Youngroe's class": something of a person's.
+_WHOSE = re.compile(
+    rf"({_WORD}) (?:(?:Rezon(?:e|ing)|Annexation|Administrative|Replat|Lot Split|Short Plat)\b|(?:rezon(?:e|ing)|annexation|replat|lot split)\b)"
+    r"|([A-Z][a-z]+(?:-[A-Z][a-z]+)?)['’]s (?:class|request|proposal|presentation|report|letter|email|home|house|property|idea|suggestion|concerns?|complaint)\b"
+)
 #: "(GREG)" in a line that is not all in capitals.
 _CAPS_ASIDE = re.compile(r"\(([A-Z]{3,}(?:(?: ?[,/&] ?| AND | and )[A-Z]{3,})*)\)")
 #: "Rezoning request for Roewood, Town of ...": whose request it is.
@@ -159,6 +164,8 @@ def names_somebody(text: str) -> bool:
         if any(map(_names_something, each)) and not any(_low(w) in _PLACES_AND_FIRMS for w in each) and _low(each[0]) not in _STARTS_A_PLACE:
             return True
     if any(_names_something(m[1] or m[2]) for m in _FIRST_OR_LAST.finditer(said.strip(" ."))):
+        return True
+    if any(_names_something(m[1] or m[2]) for m in _WHOSE.finditer(said)):
         return True
     for m in _CAPS_ASIDE.finditer(said):
         # "Special Improvement District (SID)" is no Sid.

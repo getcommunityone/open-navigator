@@ -22,6 +22,9 @@ from core_lib.privacy.name_shapes import names_somebody
     "Rezoning Request for Schrock, Town of Testville, to Rezone 84 Acres",
     "Roewood - Provide an update on plans for the park",
     "Zoning Ordinance Map Amendment, Krzyroewood",
+    "Roewood; Conditional use for a shop on the mill road",
+    "COZ-2026-0005 Roewood Rezone",
+    "Send the subcommittee to Youngroe's class on art policy",
     "Healthy Brain Road Map Grant Update- Roewood",
     "Grant Funding: Jerry/Alex/Jensen",
     'Resolution - Antoinette "Macky" Roewood',
@@ -44,6 +47,7 @@ def test_a_persons_name_is_seen(text: str) -> None:
     "Public Hearing - Amendments to the Master Plan",
     "Grant from the State of New York for Fort Myers Beach (January)",
     "Resolution to join the water agreement with the state, Texas",
+    "Public hearing on the City of Mount Pleasant rezoning and the airport annexation",
     "Update on the paving budget (Fire Station)",
 ])  # fmt: skip
 def test_a_place_a_firm_or_a_heading_is_not_a_person(text: str) -> None:

@@ -130,7 +130,7 @@ _OPENS = re.compile(
     re.IGNORECASE,
 )
 #: Only the name of a group or a department, or a heading with nothing under it.
-_HEADING = re.compile(r"(?:committee|commission|subcommittee|council|board|department|division|authority|report|update|workshop|documents?|ordinances|resolutions|policy|zoning|plan)$|(?:board|commission|committee) of [a-z ]+$|^zoning cases", re.IGNORECASE)
+_HEADING = re.compile(r"(?:committee|commission|subcommittee|council|board|department|division|authority|report|update|workshop|documents?|ordinances|resolutions|policy|zoning|plan|trust)$|(?:board|commission|committee) of [a-z ]+$|^zoning cases", re.IGNORECASE)
 #: An agenda's own first and last lines: "Call to order" and "Adjournment". What stands before is the notice, what stands
 #: after is staff reports, forms and minutes (#5889).
 _LINE_START = rf"^[ \t]*(?:{_MARK}[ \t]*)?"
@@ -166,7 +166,7 @@ _SAYS_NOTHING = re.compile(
     r"\bdepositor(?:y|ies)\b|\bsignator(?:y|ies)\b|\bposting (?:place|location)|\bofficial newspaper|\blegal (?:publication|notices?)\b|\bcash management\b|\brules (?:and|of) procedures?\b|"
     r"\bencumber|\btransfer to reserve|"
     # Broken off, cut out of a report, or a form's line (#5889, on agendas of past meetings).
-    r"^(?:agreement|contract|lease) with [\w'’.-]+$|\b(?:containing|including|regarding|concerning|described as)$|\s[-–—]\s\d{1,5}$|\$-?0(?:\.00)?$|^fund \d|^site location\b|\bthereon\b|\bauthorized signatures?$|\bboiler ?plate\b|^waive (?:full |the |further )|\bchapter$|^\w+ §|\b(?:mr|mrs|ms|dr)$|\b(?:regular|special) meeting agenda\b|\b([a-z]{5,}) \1\b|"
+    r"^(?:agreement|contract|lease) with [\w'’.-]+$|\b(?:containing|including|regarding|concerning|described as)$|\s[-–—]\s\d{1,5}$|\$-?0(?:\.00)?$|^fund \d|^site location\b|\bthereon\b|\bauthorized signatures?$|\bboiler ?plate\b|^waive (?:full |the |further )|\bchapter$|\b(?:uses|applications|permits|plans|changes) require\b|^\w+ §|\b(?:mr|mrs|ms|dr)$|\b(?:regular|special) meeting agenda\b|\b([a-z]{5,}) \1\b|"
     r"(?-i:(?<!\bas )\b(?:[Ii]t|[Ww]e|[Tt]hey)\b(?!['’]?[A-Z]))|\b(?:helps?|shows)\b|^(?:thick|thin|black|red|dashed) |"
     # A file whose letters didn't come through, or not in English.
     r"[a-z]\([a-z]|[^\x00-\u017f\u2010-\u2122]|(?-i:\b[A-Z]{2}[a-z]{3,})|^[^\[]*\]",
