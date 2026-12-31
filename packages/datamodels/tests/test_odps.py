@@ -1,4 +1,4 @@
-"""ODPS data products for the public API's data contracts (#274).
+"""ODPS data products for our data contracts (#274, #5968).
 
 `python -m models.odcs --write` also writes dbt_project/contracts/products/<product>.odps.yaml:
 one ODPS v1.0.0 data product per `dataProduct` the ODCS contracts name, with one output port
@@ -83,14 +83,39 @@ def test_a_data_product_with_no_definition_fails():
 def test_products_validate_against_the_official_schema():
     contracts = odcs.build_contracts(DBT).contracts
     products = odps.products_for(contracts)
-    assert list(products) == [PRODUCT]
+    assert list(products) == [PRODUCT, odps.OPEN_DATA]
+    for product_id, product in products.items():
+        assert [p["contractId"] for p in product["outputPorts"]] == [
+            c["id"] for c in contracts.values() if c["dataProduct"] == product_id
+        ]
+        assert odps.validate(product) == []
     product = products[PRODUCT]
-    assert [p["contractId"] for p in product["outputPorts"]] == [
-        c["id"] for c in contracts.values()
-    ]
     assert odps.validate(product) == []
     assert odps.validate(dict(product, kind="DataContract"))
     assert odps.validate({k: v for k, v in product.items() if k != "status"})
+
+
+def test_the_open_data_product_lists_only_the_release_tables():
+    contracts = odcs.build_contracts(DBT).contracts
+    product = odps.products_for(contracts)[odps.OPEN_DATA]
+    assert [p["name"] for p in product["outputPorts"]] == [
+        "us_local_jurisdictions_portals",
+        "us_local_governing_bodies",
+        "us_local_officials_roster",
+        "local_action_index_flock_alpr",
+        "local_action_index_data_centers",
+        "local_action_index_health",
+    ]
+    # unreviewed leads: nothing may offer them as open data
+    assert not {"alpr_decision", "health_decision"} & set(contracts)
+    assert product["status"] == "draft"  # until the owner approves a release
+    assert "takes no position" in product["description"]["limitations"]
+    assert product["outputPorts"][0]["description"].startswith("One row per government")
+    for port in product["outputPorts"]:
+        contract = contracts[port["name"]]
+        assert (contract["status"], contract["dataProduct"]) == ("draft", odps.OPEN_DATA)
+        assert contract["schema"][0]["physicalName"] == f"gold.{port['name']}"
+        assert "public_serving" not in str(contract["description"])
 
 
 def test_dangling_ports():

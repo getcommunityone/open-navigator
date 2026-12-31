@@ -1,4 +1,4 @@
-"""Open Data Product Standard (ODPS v1.0.0) files for the public API's data contracts (#274).
+"""Open Data Product Standard (ODPS v1.0.0) files for our data contracts (#274, #5968).
 
 Every ODCS contract in dbt_project/contracts/ names the data product it belongs to
 (``dataProduct``). Each such product gets ``dbt_project/contracts/products/<product>.odps.yaml``:
@@ -24,6 +24,7 @@ SCHEMA_FILE = (
 )
 API_VERSION = "v1.0.0"
 PRODUCT_VERSION = "1.0.0"
+OPEN_DATA = "open-navigator-open-data"
 SUBDIR = "products"
 SUFFIX = ".odps.yaml"
 HEADER = (
@@ -50,12 +51,27 @@ PRODUCTS: dict[str, dict[str, Any]] = {
         },
         "tags": ["open-navigator", "public-api"],
     },
+    OPEN_DATA: {
+        "name": "CommunityOne open local government data",
+        "status": "draft",
+        "domain": "civic",
+        "description": {
+            "purpose": "Tables about local governments, their public bodies and officials, and decisions a person "
+            "has checked against the government's own record, for anyone to reuse.",
+            "usage": "Each output port is one table of a release; its contractId names the ODCS contract in "
+            "dbt_project/contracts/ that gives its columns, keys and quality rules.",
+            "limitations": "Draft: nothing has been released yet. For information and research only: CommunityOne "
+            "is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion. "
+            "Structure only: no row counts, freshness or service levels.",
+        },
+        "tags": ["open-navigator", "open-data"],
+    },
 }
 
 
 def _sentence(text: str) -> str:
-    """The first sentence of a dbt description, without its ``public.<model> —`` lead-in."""
-    text = re.sub(r"^public\.\w+\s*[—–-]+\s*", "", " ".join(str(text).split()))
+    """The first sentence of a dbt description, without its ``public.<model> —`` or ``Open data (#n):`` lead-in."""
+    text = re.sub(r"^(public\.\w+\s*[—–-]+|Open data \(#\d+\):)\s*", "", " ".join(str(text).split()))
     found = re.match(
         r"(.*?(?<!\b[A-Za-z])(?<!e\.g)(?<!i\.e)\.)(?:\s|$)", text + " ", re.DOTALL
     )
@@ -96,7 +112,7 @@ def products_for(contracts: dict[str, dict[str, Any]]) -> dict[str, dict[str, An
             "id": product_id,
             "name": info["name"],
             "version": PRODUCT_VERSION,
-            "status": "active",
+            "status": info.get("status", "active"),
             "domain": info["domain"],
             "description": dict(info["description"]),
             "tags": list(info["tags"]),

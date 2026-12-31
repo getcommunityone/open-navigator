@@ -90,6 +90,8 @@ one is left out but isn't listed here.
 | `meeting_headline.video_id` | `event_youtube_with_jurisdiction.video_id` | `event_youtube_with_jurisdiction` is a view, which Postgres can't reference; checked by a dbt relationships test instead (#1846) |
 | `entertainment_location.venue_id` | `public_venue.venue_id` | `public_venue` is built in gold but not published to `public`; enforced in gold and checked by a dbt relationships test (#4135) |
 | `meeting_openpublica.government_id` | `openpublica_jurisdiction_crosswalk.government_id` | never on purpose: the crosswalk is matching machinery and stays in gold; the served row already carries `jurisdiction_id` (#2190) |
+| `local_action_index_flock_alpr.alpr_decision_id` | `alpr_decision.alpr_decision_id` | never on purpose: `alpr_decision` holds leads nobody has checked, so it stays in gold; the release row carries the government's own link (#5968) |
+| `local_action_index_health.health_decision_id` | `health_decision.health_decision_id` | never on purpose: `health_decision` holds leads nobody has checked, so it stays in gold; the release row carries the government's own link (#5968) |
 
 ## What a contract holds
 
@@ -155,6 +157,27 @@ contracts by the same command. So there is one file today, `products/open-naviga
 
 `--check` fails when a product file is stale, missing, extra or not valid ODPS v1.0.0, or when one of its ports names a
 `contractId` that matches no contract file. `packages/datamodels/tests/test_odps.py` covers it.
+
+### The open data product (#5968)
+
+`products/open-navigator-open-data.odps.yaml` lists the six tables of an [open data release](open-data-release.md), one
+output port each. Their contracts come from `_schema_open_data.yml`, the same file a release is built and checked from.
+
+- `physicalName` is `gold.<table>`: the public API doesn't serve them.
+- The product and its contracts say `draft` until the first release.
+- `alpr_decision` and `health_decision` have no contract. They hold leads nobody has checked yet.
+
+## What we reuse from Ontos, and what we don't
+
+[Ontos](https://github.com/databrickslabs/ontos) is a catalog for data contracts and data products (owner, 2026-12-31:
+reuse as much of it as we can, and nothing specific to Databricks).
+
+| Part | License | Do we use it? |
+|---|---|---|
+| Open Data Contract Standard and its JSON Schema | Apache-2.0, from Bitol | Yes, every contract |
+| Open Data Product Standard and its JSON Schema | Apache-2.0, from Bitol | Yes, both data products |
+| Ontos's own code, screens and docs | [Databricks License](https://github.com/databrickslabs/ontos/blob/development/LICENSE.txt), checked 2026-12-31 | No. It allows use only with Databricks services, so never copy it here |
+| Testing data against a contract, finding breaking changes, contract web pages | Not taken from Ontos | Not yet. [datacontract-cli](https://github.com/datacontract/datacontract-cli) (MIT) does these on Postgres with the same files |
 
 ## Regenerate and check
 
