@@ -254,7 +254,7 @@ describe('the topic buttons (#5566)', () => {
   })
 })
 
-describe('My block and the town, signed in (#5624)', () => {
+describe('My block and the town (#5624, #5960)', () => {
   const signedIn = () => { reader.value = { ...SIGNED_OUT, signedIn: true } }
 
   it('are two tabs, the town first in effect', () => {
@@ -276,12 +276,18 @@ describe('My block and the town, signed in (#5624)', () => {
     expect(html).not.toContain('data-testid="feed-topics"')
   })
 
-  it('is not offered signed out, and its address then opens the town', () => {
+  it('are the same two tabs signed out', () => {
+    expect(hrefOf(nav(draw('').html, 'feed-own-tabs'), 'My block')).toBe('/?scope=block')
     const { html } = draw('scope=block')
+    expect(chosen(nav(html, 'feed-own-tabs'))).toEqual(['My block'])
+    expect(html).toContain('block feed beside')
+    expect(html).not.toContain('Test decision')
+  })
+
+  it('are not offered to a reader with no town, and the address then opens the list they have', () => {
+    const { html } = draw('scope=block', { from: [], lists: [[NATIONAL_KEY, [post]]] })
     expect(html).not.toContain('My block')
     expect(html).not.toContain('block feed')
-    expect(html).toContain('Test decision')
-    expect(hrefOf(nav(html, 'feed-topics'), 'Split votes')).toBe('/?feed=split')
   })
 })
 
@@ -371,14 +377,15 @@ describe('Back returns the reader to the feed as they left it (#5496)', () => {
   })
 })
 
-describe('the topics on a phone (#5863)', () => {
+describe('the topics on a phone (#5863, #5960)', () => {
   const row = (query: string) => nav(draw(query, { from: [], lists: [[NATIONAL_KEY, [post]], [['all', null, 'recent', {}], [post]]] }).html, 'feed-topics')
   const chips = (query: string) => [...row(query).matchAll(/<a [^>]*class="([^"]*)"[^>]*>([^<]*)</g)].map((m) => ({ classes: m[1]!.split(' '), label: m[2] }))
   const onPhone = (query: string) => chips(query).filter((c) => !c.classes.includes('hidden') && !c.classes.includes('max-[639px]:hidden')).map((c) => c.label)
 
-  it('are All, Split votes and the one picked, and the button for the rest', () => {
-    expect(onPhone('')).toEqual(['All', 'Split votes'])
-    expect(onPhone('feed=latest')).toEqual(['All', 'Split votes', 'Latest meetings'])
+  it('are All and the one picked, and the button for the rest', () => {
+    expect(onPhone('')).toEqual(['All'])
+    expect(onPhone('feed=split')).toEqual(['All', 'Split votes'])
+    expect(onPhone('feed=latest')).toEqual(['All', 'Latest meetings'])
     expect(row('')).toMatch(/<button [^>]*aria-expanded="false"[^>]*>More topics<\/button>/)
   })
 

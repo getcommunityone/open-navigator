@@ -165,7 +165,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     header is 1 px taller, not 7 px.
   - A signed-in reader on a phone narrower than 400 px has the bell, Saved and the profile button; the site's name
     beside the logo gives way there so nothing overlaps.
-- **Changed on 31 December 2026 (#5863):** a phone shows All, Split votes and **More topics**, whole. The next point is how it was.
+- **Changed on 31 December 2026 (#5863):** a phone shows All and **More topics**, whole (Split votes moved under it the same day, #5960). The next point is how it was.
 - **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
   inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
   from 1,355). The page itself never scrolls sideways. From 640 px the buttons wrap as before.
