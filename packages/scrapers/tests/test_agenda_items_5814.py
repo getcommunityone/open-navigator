@@ -138,6 +138,7 @@ def test_one_persons_case_is_left_out(item):
     ("26-1316 Resolution approving the 2027 paving budget", "Resolution approving the 2027 paving budget"),
     ("191 PH-Lease Agreement for the county airport", "Lease Agreement for the county airport"),
     ("Discuss and/or take action to accept the county waste policy for 2027", "Accept the county waste policy for 2027"),
+    ("Consideration of and action on an ordinance for the sign code downtown", "Ordinance for the sign code downtown"),
     (": Underground cable agreement with the power company", "Underground cable agreement with the power company"),
     ("202601587 ORDINANCE submitted by Jane Q. Roe, City Manager, on 5/20/2026, authorizing the paving contract",
      "ORDINANCE authorizing the paving contract"),
@@ -194,3 +195,163 @@ def test_minutes_and_form_fields_are_not_items(item):
 def test_an_everyday_matter_needs_its_own_number():
     assert agenda_items("1. New crosswalk at the Mill Road school\n") == ["New crosswalk at the Mill Road school"]
     assert agenda_items("Parks and streets of our lovely town\n") == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Next Regular Parks Advisory Board Meeting: Wednesday, February 3, 2027 | 6:30",
+    "1. Current Zoning: Mill Creek PUD",
+    "1. DETAILED DESCRIPTION OF REQUEST (Check all requests that apply to the zoning case)",
+    "1. Upcoming zoning code text amendments",
+    "1. Introducing amendments to the following ordinance chapters",
+    "1. Name of subdivision or development",
+    "1. Zoning Board of Appeals - Town of Testville",
+    "1. Zoning Board Matters",
+    "1. Discuss Budget Schedule",
+    "1. Ordinance Granting Rezone",
+    "1. Cemetery Management Software",
+    "1. Commission shall hold advertised public hearings on all proposed ordinances",
+    "1. Promote the creation of affordable rental housing for smaller households",
+    "1. Resolution of the City of Testville",
+    "1. Ordinance amending the authorized strength by abolishing two",
+    "1. Audible noise from cellphones or other electronic devices",
+    "1. RESOLUTION #254 RE: Encumber 2026 Funds",
+])
+def test_labels_headings_and_next_meeting_lines_are_no_items_5889(line):
+    assert agenda_items(line) == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Recycling Coordinator: Ahtziri Example",
+    "1. Rory Example Consultant Contract for the water plant",
+    "1. Cynthia and Sharon - research ordinances for sidewalk maintenance",
+    "1. Example, Jay & Ellen/Mill Land Surveying, Minor Subdivision Plat on Mill Road",
+    "1. Agreement for the mill lot to be signed by City Administrator Rameshwar Example",
+    "1. Pruning of the tree in front of the Mill Library Jane",
+    "1. Ordinance to rezone the property at 38 Garland Drive from R-3 to R-1",
+])
+def test_a_persons_name_or_a_house_number_leaves_the_item_out_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_who_presents_an_item_comes_off_it_5889():
+    got = agenda_items("1. Resolution to adopt the county paving calendar rules (Presenter: Dariana Example, City Clerk)\n")
+    assert got == ["Resolution to adopt the county paving calendar rules"]
+
+
+def test_only_what_stands_between_the_call_to_order_and_the_end_is_the_agenda_5889():
+    text = "\n".join([
+        "1. Ordinance on parking at the old mill, heard by this board every first week",
+        "CALL TO ORDER",
+        "2. Ordinance to amend the sign code downtown",
+        "3. ADJOURNMENT",
+        "4. Ordinance to amend the tree code uptown",
+    ])
+    assert agenda_items(text) == ["Ordinance to amend the sign code downtown"]
+
+
+def test_a_zoning_code_filed_as_an_agenda_gives_nothing_5889():
+    code = "TESTVILLE ZONING CODE\n" + "1. Ordinance to amend the sign code downtown\n\n" + "Lots face the street.\n" * 600
+    assert agenda_items(code) == []
+    assert agenda_items("ROLL CALL\n" + code) == ["Ordinance to amend the sign code downtown"]
+
+
+def test_a_name_in_an_aside_cut_in_half_is_left_off_5889():
+    said = tidy("Ordinance amending the utility tax code for the water, sewer and power lines of the old mill quarter and the new one by the lake (Example/Sample and others)")
+    assert said.endswith("…") and "Example" not in said
+
+
+@pytest.mark.parametrize("line", [
+    "1. Renewal of a part-time agreement for Donnalee Roewood - Personal Property Appraiser",
+    "1. Revised Purchasing Policy - Purchasing Manager, Taralynne Roewood",
+    "1. Notice of a contract at the mill – Mico Roewood – Construct new commercial building",
+    "1. RENEWAL OF A PART-TIME AGREEMENT FOR DONNALEE ROEWOOD",
+])
+def test_a_name_no_list_of_first_names_holds_leaves_the_item_out_5889(line):
+    assert agenda_items(line) == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Proposal for a weather station in the park (Greg)",
+    "1. Proposal for a weather station in the park (Roewood)",
+])
+def test_the_name_in_brackets_at_the_end_comes_off_5889(line):
+    assert agenda_items(line) == ["Proposal for a weather station in the park"]
+
+
+@pytest.mark.parametrize("line", [
+    # "business" here is the meeting's own, and says nothing about what stands at the address.
+    "1. 12 Mill Street-Request for Certificate of Compliance-DEP file #224 All business not reasonably anticipated to be discussed",
+    "1. 12 Mill Street - Certificate of Compliance for the drainage work, sent to the county by the engineers of the state office",
+    "1. Conditional use agreement for 221 South Mill",
+])
+def test_words_far_from_a_house_number_dont_make_it_a_business_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_a_business_at_its_address_stays_5889():
+    got = agenda_items("1. Conditional use for a restaurant at 4400 Mill Road, first reading\n")
+    assert got == ["Conditional use for a restaurant at 4400 Mill Road, first reading"]
+
+
+@pytest.mark.parametrize("line", [
+    "1. Opposing two-way traffic helps to control speed on the roadway",
+    "1. Thick black line shows the growth boundary around the mill road",
+    "1. Ordinance First Readings",
+    "1. Budget Adjustment Resolution",
+    "1. Site Plan Modification",
+    "1. Public Hearing and Action Thereon",
+    "1. Public Hearing – Zoning Map Amendment – 900",
+    "1. Fund 440 (Tax Abatement for the old mill) - $0",
+    "1. Site Location: 8409 zoning lot by the mill",
+    "1. Approve Annexation Request 391-26 for land containing",
+    "1. Besides zoning, it also allows for the creation of tax increment districts",
+    "1. LVotion to approve the edits to the library policy",
+    "1. Agreement with Roewood",
+    "1. Affordable Housing Trust",
+    "1. Conditional uses require review and final approval by the council after the commission",
+    "1. Waive full reading and introduce by title only Ordinance No. 391 on the sign code",
+    "1. Short-term rental regulations and proposing the addition of Chapter",
+    "1. Ordinance No. . an Ordinance of the City Council of the City of Testville, Mill County, Florida, Amending the Code of Ordinances of the City of Testville to Reflect the changes made by the state in 2026",
+    "1. Ordinance of the Borough of Testville, Mill County, Pennsylvania, to Amend Chapter 27 of the Code of Ordinances of the Borough of Testville",
+])
+def test_sentences_broken_lines_and_bare_titles_are_no_items_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_a_short_form_in_brackets_keeps_its_capitals_5889():
+    assert tidy("RESOLUTION TO JOIN THE UTILITY SERVICE AUTHORITY (USA) WATER PLAN") == "Resolution to Join the Utility Service Authority (USA) Water Plan"
+    assert "(LSA)" in tidy("RESOLUTION TO ACCEPT THE LOCAL SHARE ACCOUNT (LSA) GRANT")
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (  # two spaces in the address, as the city typed it
+            "5. Case P-27-02:  Consideration of an amended development plan for the townhome\nproject approved on July 6, 2026 (P-26-09) zoned Res-F. – 3793  Example Drive",
+            "Amended development plan for the townhome project approved on July 6, 2026 zoned Res-F",
+        ),
+        ("5. Request to rezone two lots located at 12 Example Street, Owner Name", "Request to rezone two lots"),
+        ("5. Ordinance for a Short-Term Rental in an area zoned Retail. The physical address is 204 E. Example Street", "Ordinance for a Short-Term Rental in an area zoned Retail"),
+        ("5. Rezoning application to rezone a parcel of land currently addressed 88 Example Road", None),  # breaks off without it
+        ("5. 88 Example Road, rezoning to residential", None),  # opens with it
+        ("5. Special Use Permit for an accessory dwelling on Lot 15, Block 2, Example Heights Subdivision, 9 Example Road", None),  # the lot is the house
+        ("5. Rezone to residential for a new lot on Mill Road; Example, et al. - 9 Example Road", None),  # an owner's last name
+        ("5. Ordinance to annex approximately 0.82 acre of real property at 9 Example Road", None),
+        ("5. Site plan for a parking lot replacement. Location: 9 Example Road", "Site plan for a parking lot replacement"),
+    ],
+)
+def test_a_home_address_goes_and_the_request_stays_5889(line: str, shown: str | None) -> None:
+    items = agenda_items(f"AGENDA\n1. Call to Order\n{line}\n6. Next Meeting: February 1\n7. Adjournment")
+    assert items == ([shown] if shown else [])
+    assert "Example" not in " ".join(items)
+
+
+def test_a_long_item_is_not_cut_in_the_middle_of_an_address_5889() -> None:
+    long = "Ordinance on the amended development plan for the townhome project that the commission approved on July 6, 2026 for the owners at 3793  Example  Drive"
+    assert "3793" not in " ".join(agenda_items(f"AGENDA\n1. Call to Order\n2. {long}\n3. Adjournment"))
+
+
+@pytest.mark.parametrize("who", ["by Susan Park, an agent for Example Holdings", "by Susan Park to the board", "by Example Person, attorney for the owners"])
+def test_a_last_name_that_is_also_a_place_is_a_name_after_by_5889(who: str) -> None:
+    assert agenda_items(f"AGENDA\n1. Call to Order\n2. Submission of Application for Major Subdivision - Final Review {who}\n3. Adjournment") == []
+    assert agenda_items("AGENDA\n1. Call to Order\n2. Contract for parking lot paving by Susan Park Road\n3. Adjournment") == []  # left out rather than guessed
