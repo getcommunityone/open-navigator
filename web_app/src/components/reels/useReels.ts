@@ -1,5 +1,5 @@
 // The Reels page's clips (`GET /api/reels`, #5432, #5580): the main feed, a page at a time, a Census block/neighborhood feed
-// with fallback, one list for each place and topic the reader follows, or the list they chose (#5589).
+// with fallback, the reader's own list (their places, then their topics, #5775), or the list they chose (#5589).
 import { useState } from 'react'
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
 import { fetchReels, type ReelList } from '../../api/reels'
@@ -103,8 +103,7 @@ function useOwnPages(sources: readonly ReelSource[]) {
   return {
     reels: pending ? [] : joinOwnPages(sources.map((_, i) => Array.from({ length: shown }, (__, k) => page(i, k)))),
     pending: pending || later.some((q) => q.isFetching && !q.data),
-    /** A number only for places alone: a place's clip can be a topic's too, so those lists can't be added up. */
-    total: !pending && !failed && sources.length > 0 && sources.every((s) => s.target_type === 'place') ? first.reduce((n, q) => n + (q.data?.total ?? 0), 0) : null,
+    total: !pending && !failed && sources.length > 0 ? first.reduce((n, q) => n + (q.data?.total ?? 0), 0) : null,
     matchedScope: null as ReelGeoScope | null,
     failed,
     moreFailed: lost.length > 0,
@@ -118,12 +117,34 @@ function useOwnPages(sources: readonly ReelSource[]) {
 }
 
 /**
+ * The reader's places first, taking turns, then the clips of their topics (#5775). A topic's clips come from every town, so
+ * none is asked for until the places' last page is in: a town's clip is never behind one from elsewhere, and none moves.
+ */
+function useOwnList(sources: readonly ReelSource[]) {
+  const places = useOwnPages(sources.filter((s) => s.target_type === 'place'))
+  const topicSources = sources.filter((s) => s.target_type !== 'place')
+  const topics = useOwnPages(!places.pending && !places.hasMore && !places.moreFailed ? topicSources : [])
+  return {
+    ...places,
+    reels: interleave([[...places.reels, ...topics.reels]]),
+    pending: places.pending || topics.pending,
+    /** A number only for places alone: a place's clip can be a topic's too, so those lists can't be added up. */
+    total: topicSources.length > 0 ? null : places.total,
+    failed: places.failed || topics.failed,
+    moreFailed: places.moreFailed || topics.moreFailed,
+    hasMore: places.hasMore || topics.hasMore,
+    loaded: places.loaded + (topics.reels.length > 0 ? topics.loaded : 0),
+    loadMore: () => (places.hasMore || places.moreFailed ? places.loadMore() : topics.loadMore()),
+  }
+}
+
+/**
  * `following` null: the chosen list, the `near` block/neighborhood feed when given, or the main feed. Otherwise the clips of
- * those followed places and topics. `orNational`: when those hold no clip (and none failed to load), the main feed, and
+ * those followed places, then topics. `orNational`: when those hold no clip (and none failed to load), the main feed, and
  * `fellBack` says so.
  */
 export function useReels(following: readonly ReelSource[] | null, choice: ReelChoice | null = null, near: NearBlockFilter | null = null, orNational = false) {
-  const own = useOwnPages(following ?? [])
+  const own = useOwnList(following ?? [])
   const fellBack = orNational && following !== null && !own.pending && !own.failed && !own.hasMore && own.reels.length === 0
   const national = following === null || fellBack
   const feed = useInfiniteQuery({ ...choiceFeed(choice), enabled: national && near === null })
