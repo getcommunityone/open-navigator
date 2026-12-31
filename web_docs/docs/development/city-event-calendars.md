@@ -89,3 +89,32 @@ widget's kept count and the dropped count by reason. A card and a widget entry f
 (the card wins, it carries the link).
 
 A new city's widget needs its own check of the dropped entries before its `read_method` is switched to `cards+widget`.
+
+## CivicPlus government calendars (#5780)
+
+Many governments run their website on CivicPlus, and each such site has a calendar at `/calendar.aspx`. It holds public
+meetings (board, start time, room, street address) as well as city events. We read it for the 1,993 governments with a
+CivicPlus Agenda Center on record.
+
+```bash
+python -m scrapers.venues.civicplus_calendar --jurisdiction-id mountain_brook_0151696 --show   # reads, saves nothing
+python -m scrapers.venues.civicplus_calendar --concurrency 30 --apply                          # every site, largest first
+```
+
+- **One request a month.** `/calendar.aspx?view=list&year=2027&month=1` gives the whole month with every entry's details,
+  so no entry is opened on its own. We read this month and the next two. `PoliteClient` reads robots.txt, waits at least 2
+  seconds between requests (many of these sites ask for more) and stops at a 403, 429 or bot check. The iCalendar feed,
+  which robots.txt disallows, is never asked.
+- **Speed:** 100 sites in 4 minutes at 30 sites at once (2026-12-30), about 1.4 hours for all. A site read in the last 6
+  days is skipped, so a stopped run carries on.
+- **What an entry gives:** title, day, start time, place and street address, as printed. "All Day" gives no time. Every entry
+  carries the city and ZIP by default, so only one with a street counts as an address.
+- **Meetings** of the government's own bodies have `drop_reason = 'public_meeting'`. They are not events: they go to
+  [Upcoming meetings](./upcoming-meetings.md). Another group's board on the city's calendar (the chamber of commerce, a
+  veterans' post, the school board on a city's site) has `other_organization` and is listed nowhere.
+- **Events** go through the rules in the table on this page, plus two for county calendars: anything about voting is
+  `political_event`, and holidays, court dockets, staff courses and road closures are `unclassified`.
+- **Rows** are in `bronze.bronze_city_event`, `city_calendar_id = 'civicplus:<jurisdiction_id>'`. Reading an unchanged entry
+  again renews its row. An entry gone from the newest read has left the calendar, and is not listed.
+
+Build: `stg_city_event int_city_event_calendar int_city_calendar_meeting city_event city_event_calendar local_event upcoming_meeting`.

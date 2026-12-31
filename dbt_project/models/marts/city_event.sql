@@ -63,8 +63,8 @@ select
         '\W+', ' ', 'g')))::text as city_event_id,
     f.city_calendar_id::text                 as city_calendar_id,
     c.jurisdiction_id::text                  as jurisdiction_id,
-    c.state_code::text                       as state_code,
-    c.state::text                            as state,
+    j.state_code::text                       as state_code,
+    j.state_name::text                       as state,
     c.operator::text                         as host_name,
     f.title::text                            as title,
     f.event_date::date                       as event_date,
@@ -79,7 +79,8 @@ select
     s.last_seen_at::timestamp                as last_seen_at,
     (s.last_seen_at = lt.latest_fetch)::boolean as on_calendar
 from first_read f
-join {{ ref('city_event_calendar_seed') }} c on c.city_calendar_id = f.city_calendar_id
+join {{ ref('int_city_event_calendar') }} c on c.city_calendar_id = f.city_calendar_id
+join {{ ref('jurisdictions') }} j on j.jurisdiction_id = c.jurisdiction_id
 join seen s on s.city_calendar_id = f.city_calendar_id and s.source_event_key = f.source_event_key
 join latest lt on lt.city_calendar_id = f.city_calendar_id
 join last_read l on l.city_calendar_id = f.city_calendar_id and l.source_event_key = f.source_event_key

@@ -5,7 +5,8 @@ version: 2
 models:
   - name: city_event_calendar
     description: >
-      City event calendar sites we read, one row per calendar (PK city_calendar_id), from city_event_calendar_seed.
+      City event calendar sites we read, one row per calendar (PK city_calendar_id): the curated city_event_calendar_seed and
+      each CivicPlus government calendar read (#5780).
       last_read_at is when the page was last read; events_listed is how many dated events the latest read lists.
     config:
       materialized: table
@@ -51,7 +52,7 @@ models:
           - type: not_null
       - name: read_method
         data_type: text
-        description: "How the page is read (cards)."
+        description: "How the page is read: cards, cards+widget, or civicplus_list (#5780)."
         constraints:
           - type: not_null
       - name: last_read_at

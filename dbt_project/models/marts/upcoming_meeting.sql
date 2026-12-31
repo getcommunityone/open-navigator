@@ -20,9 +20,13 @@ PK  upcoming_meeting_id = md5(source_key).
 FK  jurisdiction_id -> jurisdictions; platform_meeting_id -> platform_meeting;
     event_meeting_document_id -> event_meeting_document.
 
-Three sources, in order of preference when two describe the same meeting:
+Four sources, in order of preference when two describe the same meeting:
   platform    a meeting platform's calendar (platform_meeting: CivicClerk, CivicPlus, Legistar, Granicus, IQM2 ...).
   agenda      a future agenda with no platform meeting (event_meeting_document: SuiteOne, own-site agendas ...).
+  calendar    the government's own CivicPlus calendar (#5780: int_city_calendar_meeting), for a place that meets in person
+              and posts the time, room and address there. When a source above already has the meeting (same place, date
+              and body name), only its time and place are taken, where that source gives none. On a day such a source has
+              a file with no board named, a calendar meeting it doesn't match is left out: they may be one meeting.
   livestream  a government's scheduled YouTube livestream, filtered as topic_upcoming filters it. A livestream on a
               day the place already has a posted meeting is taken to be that meeting and left out.
 
@@ -124,7 +128,7 @@ livestream_rows as (
     select
         'youtube:' || v.video_id                                                    as source_key,
         'livestream'                                                                as source,
-        3                                                                           as preference,
+        4                                                                           as preference,
         v.jurisdiction_id,
         v.state_code,
         v.state,
@@ -166,13 +170,75 @@ posted as (
     )
 ),
 
-candidates as (
+calendar_meeting as (
+    select
+        m.*,
+        {{ upcoming_meeting_body_key('m.body_name') }}                              as body_key
+    from {{ ref('int_city_calendar_meeting') }} as m
+    where m.meeting_date between current_date and current_date + 365
+      and m.body_name !~* '{{ canceled_meeting_title_regex() }}'
+),
+
+-- The time and place the calendar prints, per place, day and body. Two sessions of one body on a day give neither.
+calendar_detail as (
+    select
+        jurisdiction_id,
+        meeting_date,
+        body_key,
+        min(meeting_time)                                                           as meeting_time,
+        min(location)                                                               as location
+    from calendar_meeting
+    where body_key is not null
+    group by 1, 2, 3
+    having count(*) = 1
+),
+
+calendar_rows as (
+    select
+        'calendar:' || m.city_calendar_meeting_id                                   as source_key,
+        'calendar'                                                                  as source,
+        3                                                                           as preference,
+        m.jurisdiction_id,
+        pl.state_code,
+        pl.state_name                                                               as state,
+        m.meeting_date,
+        m.meeting_time,
+        m.body_name,
+        m.body_name                                                                 as title,
+        m.location,
+        null::text                                                                  as agenda_url,
+        m.source_url,
+        'Calendar'                                                                  as source_label,
+        'civicplus_calendar'                                                        as platform,
+        null::text                                                                  as platform_meeting_id,
+        null::text                                                                  as event_meeting_document_id,
+        null::text                                                                  as video_id,
+        m.fetched_at::timestamptz                                                   as source_updated_at,
+        null::text                                                                  as file_key
+    from calendar_meeting as m
+    join place as pl on pl.jurisdiction_id = m.jurisdiction_id
+    where not exists (
+        select 1 from posted as p
+        where p.jurisdiction_id = m.jurisdiction_id
+          and p.meeting_date = m.meeting_date
+          and (coalesce(p.body_name, p.title) is null
+               or {{ upcoming_meeting_body_key('coalesce(p.body_name, p.title)') }} = m.body_key)
+    )
+),
+
+listed as (
     select * from posted
+    union all
+    select * from calendar_rows
+),
+
+candidates as (
+    select * from listed
     union all
     select l.*
     from livestream_rows as l
     where not exists (
-        select 1 from posted as p
+        select 1 from listed as p
         where p.jurisdiction_id = l.jurisdiction_id and p.meeting_date = l.meeting_date
     )
 ),
@@ -182,11 +248,7 @@ keyed as (
         c.*,
         -- "Board of Appeals Hearing - 12/17/2026" and "Board of Appeals Hearing Meeting" are one body. A row with no
         -- body or title keeps its own key: two untitled meetings the same day are not taken to be one.
-        coalesce(c.file_key, nullif(trim(regexp_replace(regexp_replace(regexp_replace(
-            lower(coalesce(c.body_name, c.title, '')),
-            '\s*[-–]?\s*\d{1,2}/\d{1,2}/\d{2,4}\s*$', ''),
-            '[^a-z0-9]+', ' ', 'g'),
-            '\s+meeting$', '')), ''), c.source_key)                                as same_key
+        coalesce(c.file_key, {{ upcoming_meeting_body_key("coalesce(c.body_name, c.title, '')") }}, c.source_key) as same_key
     from candidates as c
     inner join place as pl
         on pl.jurisdiction_id = c.jurisdiction_id
@@ -215,10 +277,10 @@ select
     coalesce(r.state_code, pl.state_code)                                           as state_code,
     coalesce(r.state, pl.state_name)                                                as state,
     r.meeting_date,
-    r.meeting_time,
+    coalesce(r.meeting_time, cd.meeting_time)                                       as meeting_time,
     r.body_name,
     coalesce(r.title, r.body_name)                                                  as title,
-    r.location,
+    coalesce(r.location, cd.location)                                               as location,
     r.group_agenda_url                                                              as agenda_url,
     r.source_url,
     r.source_label,
@@ -231,4 +293,8 @@ select
 from ranked as r
 inner join place as pl
     on pl.jurisdiction_id = r.jurisdiction_id
+left join calendar_detail as cd
+    on cd.jurisdiction_id = r.jurisdiction_id
+   and cd.meeting_date = r.meeting_date
+   and cd.body_key = {{ upcoming_meeting_body_key("coalesce(r.body_name, r.title, '')") }}
 where r.rn = 1

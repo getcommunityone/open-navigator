@@ -824,7 +824,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-upcoming_meeting
   type: table
-  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, the government''s own CivicPlus calendar (#5780), or its scheduled livestream.'
 - name: meeting_participation
   version: 1.0.0
   contractId: open-navigator-public-meeting_participation
