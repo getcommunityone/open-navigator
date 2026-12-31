@@ -100,7 +100,27 @@ government's name and state) → the sixth leg of `contact_official`, id `offici
 - **The mayor fills its own gap (#5906).** Where another source lists the council but no mayor, the mayor on the
   government's own page still shows.
 - **One place per name.** Officials are matched to places by state and name. A government that shares its name with
-  another of the same kind in its state is left out, so its council can't show on the other's page.
+  another of the same kind in its state is left out, so its council can't show on the other's page. One exception (#5943):
+  a city of 20,000 or more stays when every other place of that name has under 5,000 people. Springfield, Missouri
+  (168,873) would otherwise lose its council to a township of 312. The small place's page then shows the city's officials,
+  as it already did for officials from Open States.
+
+## Who counts as current (#5943)
+
+Until 31 December 2026 anyone whose Open States term ended after 1 January 2024 counted as current, so New York, Seattle,
+San Francisco and others showed a past mayor beside the new one.
+
+- **An ended term is over.** An official whose Open States term has ended is not current.
+- **A mayor can be confirmed.** Open States often keeps an old end date for a mayor who was re-elected. That mayor stays
+  current when the Conference of Mayors or the city's own website still names a mayor with the same last name there. We
+  could check 145 mayors with an ended term: 66 were still in office and 79 were not. So one nobody confirms isn't shown.
+- **One source, two mayors.** Where CivicPatch lists two people as the current mayor of one place, neither is shown.
+- **Empty seats aren't people.** "Position Vacant" and "Janesville City Council", written in a source's name field, are left out.
+- **A mayor needs no phone or email.** `GET /api/officials/contacts` names the mayor under `members` when we hold no
+  contact, and `source_name` says which list the name comes from.
+- **Census names.** The Census Bureau calls Nashville "Nashville-Davidson metropolitan government (balance)". The dbt macro
+  `city_match_key` and `place_names()` in `api/routes/official_contacts.py` both turn those names into the everyday one,
+  and treat "St." and "Saint" alike. Both are tested on the same names.
 
 ## Mayors from the U.S. Conference of Mayors (#5906)
 
@@ -112,7 +132,7 @@ The Conference's "Meet the Mayors" list covers cities of about 30,000 people and
   names a mayor.
 - **Only while the term lasts.** The list gives each city's next election. Once that date passes, the mayor stops showing,
   because the vote may have changed who holds the seat.
-- **One city per name.** A name shared by two cities or towns in a state is left out.
+- **One city per name.** A name shared by two cities or towns in a state is left out, with the exception above.
 - **The site now refuses automated reading.** On 31 December 2026 it answered 403 over the VPN and from the home line,
   so don't run `scrapers.uscm.download_uscm_mayors` again unless that changes. The download now stops at the first 403
   or 429 and never saves an empty list. The two copies on archive.org we opened (June and November 2026) hold no
