@@ -80,7 +80,7 @@ def test_one_bot_check_stops_every_portal_of_the_host_and_the_next_night_too(mon
     assert first["due"]["platforms_stopped"] == ["boardbook"] and first["due"]["platforms_waiting"] == []
 
     second, asked = _night(monkeypatch, tmp_path, answer)
-    assert "meetings.boardbook.org" not in asked and "town.iqm2.com" in asked
+    assert "meetings.boardbook.org" not in asked and asked.count("town.iqm2.com") >= 1
     assert second["due"]["portals_due"] == 1 and second["hosts_stopped"] == {}
     assert second["due"]["platforms_waiting"] == ["boardbook"] and second["due"]["portals_waiting"] == 3
 

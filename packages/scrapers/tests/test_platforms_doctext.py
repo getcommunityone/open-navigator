@@ -611,7 +611,7 @@ PRIMEGOV = [f"t{h}.primegov.com" for h in range(5)]
 
 
 def test_primegov_portals_are_read_one_at_a_time_with_the_pause_between_them_too(monkeypatch) -> None:
-    monkeypatch.setattr(doctext, "vendor_interval", lambda host: 0.05 if host.endswith("primegov.com") else 0.0)
+    monkeypatch.setattr(doctext, "vendor_interval", lambda host: 0.05 if host in PRIMEGOV else 0.0)
     started: list[float] = []
 
     class Client(_SlowClient):
@@ -641,7 +641,7 @@ def test_a_refusal_is_told_at_once_while_another_site_is_still_answering() -> No
 
     class Client(_SlowClient):
         def get(self, url: str) -> _Resp:
-            if "slow.gov" in url:
+            if httpx.URL(url).host == "slow.gov":
                 slow.wait(5)
             return super().get(url)
 
