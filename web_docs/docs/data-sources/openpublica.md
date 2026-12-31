@@ -82,8 +82,10 @@ the first time a page asks for it. Transcripts are never loaded to Neon.
 meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-than 7`, then
 `dbt seed -s openpublica_government_override && dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
 
-**Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
-because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
+**Production.** A publish to Lakebase, the production database, includes `meeting_openpublica` in full: it is on
+`LAKEBASE_SERVING` in `sync_public_to_neon.py`. As with any publish, the owner approves it first
+([Refreshing the data](../deployment/lakebase-production.md#refreshing-the-data)). Only a publish to Neon leaves it empty,
+because about 200 MB of summaries won't fit Neon's 0.5 GB budget.
 
 ## Speaker stills from archive.org (#4241)
 
