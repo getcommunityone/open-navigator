@@ -165,6 +165,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     header is 1 px taller, not 7 px.
   - A signed-in reader on a phone narrower than 400 px has the bell, Saved and the profile button; the site's name
     beside the logo gives way there so nothing overlaps.
+- **Changed on 31 December 2026 (#5863):** a phone shows All, Split votes and **More topics**, whole. The next point is how it was.
 - **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
   inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
   from 1,355). The page itself never scrolls sideways. From 640 px the buttons wrap as before.
@@ -176,7 +177,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     and the row is 296 px, so its last 16 px stay past the edge.
 
 Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
-`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`, `showChosenFilter`).
+`web_app/src/components/feed/Feed.tsx` (`TopicRow`, since #5863).
 
 ### The Maps tab opens the map (#5505)
 

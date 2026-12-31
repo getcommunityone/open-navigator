@@ -48,8 +48,8 @@ export default function ExplorerMapLayout({ map, state, onState, county, status,
       <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
         <div className="min-w-0 space-y-3 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-4">
           <div className={`flex gap-3 ${county ? 'sm:max-w-xl' : 'sm:max-w-xs'}`}>
-            <MapPicker label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES.filter((s) => s.value !== 'PR' || state === 'PR')]} onPick={(code) => onState(code || null)} />
-            {county?.options.length ? <MapPicker label="County" value={county.value} options={[{ value: '', label: 'All counties' }, ...county.options]} onPick={(id) => county.onPick(id || null)} /> : null}
+            <MapPicker quiet label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES.filter((s) => s.value !== 'PR' || state === 'PR')]} onPick={(code) => onState(code || null)} />
+            {county?.options.length ? <MapPicker quiet label="County" value={county.value} options={[{ value: '', label: 'All counties' }, ...county.options]} onPick={(id) => county.onPick(id || null)} /> : null}
           </div>
           <div ref={mapRef} tabIndex={-1} className="scroll-mt-20 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-4">
             {map(bar)}

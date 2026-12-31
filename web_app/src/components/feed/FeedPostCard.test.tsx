@@ -161,6 +161,15 @@ describe('what a card says about itself', () => {
     expect(badge('Referred to staff')[1]).toContain(TONE_CLASS.neutral)
   })
 
+  it('sets a long headline a size smaller on a phone, in the same words (#5863)', () => {
+    const long = `Test decision ${'about a very long matter '.repeat(5)}`.trim()
+    const size = (headline: string) => /<h3 class="([^"]*)"/.exec(draw({ ...post, headline }))![1]
+    expect(size('Test decision')).toContain('text-xl')
+    expect(size(long)).toContain('text-lg')
+    expect(size(long)).toContain('min-[640px]:text-2xl')
+    expect(draw({ ...post, headline: long })).toContain(long)
+  })
+
   it('opens the town’s own page from the town’s name, over the picture’s own link', () => {
     const html = draw(post)
     expect(html).toMatch(/<a [^>]*href="\/jurisdiction\/testville_0100001"[^>]*>Testville, AL<\/a>|<a [^>]*class="relative [^"]*"[^>]*href="\/jurisdiction\/testville_0100001"/)
