@@ -9,6 +9,7 @@ import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from hosting.backup import full_pieces as fp
@@ -596,3 +597,25 @@ def test_a_round_from_before_removed_tables_were_noted_can_be_checked(tmp_path):
     piece = {"name": "one", "status": "done", "rows": {}, "parts": [{"name": "one.dump.0000", "bytes": 4, "sha256": hashlib.sha256(part).hexdigest()}]}
     (tmp_path / "state.json").write_text(json.dumps({"finished_at": NOW.isoformat(), "pieces": [piece]}))
     assert fp.prove(tmp_path, None) == 0
+
+
+@pytest.mark.parametrize(
+    ("linux", "windows", "need", "fits"),
+    [
+        (400, 21, 6, True),  # C: on 31 December 2026, and the largest piece left out that night (#5866)
+        (400, 17, 6, False),  # the whole dump is counted as new on C:
+        (25, 100, 6, False),  # the Linux disk keeps its own, higher floor
+        (26, 18, 6, True),
+    ],
+)
+def test_each_disk_has_its_own_floor(monkeypatch, tmp_path, linux, windows, need, fits):
+    c_drive = tmp_path / "c"
+    c_drive.mkdir()
+    free = {tmp_path: linux * GB, c_drive: windows * GB}
+    monkeypatch.setattr(fp.shutil, "disk_usage", lambda d: SimpleNamespace(free=free[d]))
+    assert fp.enough_room(tmp_path, need * GB, 20 * GB, windows=c_drive) is fits
+
+
+def test_with_no_windows_disk_only_the_linux_floor_counts(monkeypatch, tmp_path):
+    monkeypatch.setattr(fp.shutil, "disk_usage", lambda d: SimpleNamespace(free=26 * GB))
+    assert fp.enough_room(tmp_path, 6 * GB, 20 * GB, windows=tmp_path / "none")
