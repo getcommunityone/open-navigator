@@ -17,12 +17,34 @@ describe('the words a topic is looked for by (#5835)', () => {
 
   it('finds singular, plural, hyphens and a longer word, and nothing that only looks alike', () => {
     expect(says('Two short-term rentals and a short term rental', 'Short Term Rentals')).toEqual(['short-term rentals', 'short term rental'])
-    expect(says('The rezoning was tabled', 'Zoning Regulation')).toEqual(['zoning'])
+    expect(says('The rezoning was tabled', 'Zoning Regulation')).toEqual(['rezoning'])
+    expect(says('Stormwater, wastewater and groundwater', 'Water Management')).toEqual(['Stormwater', 'wastewater', 'groundwater'])
+    expect(says('Rapid rehousing', 'Affordable Housing And Housing')).toEqual(['rehousing'])
     expect(says('Homeless services', 'Homelessness')).toEqual(['Homeless'])
     expect(says('The library opened', 'Libraries And Literacy')).toEqual(['library'])
     expect(says('Some parts of it', 'Arts And Culture')).toBeNull()
     expect(says('We parked downtown', 'Parks and Recreation')).toBeNull()
     expect(says('The motion carries', 'Procedural')).toBeNull()
+  })
+
+  it.each([
+    ['Yakima has worldclass agriculture', 'Arts And Culture'],
+    ['the site selection committee', 'Election Procedures'],
+    ['illegal dumping', 'Legal Affairs'],
+    ['immigrant families', 'Grant Management'],
+    ['managing and encouraging', 'Aging Services'],
+    ['constraining the budget', 'Training'],
+    ['highlighting the plan', 'Lighting'],
+    ['the warehousing district', 'Housing'],
+    ['environmental health', 'Mental Health Awareness'],
+  ])('does not find a word inside another one: “%s” is not %s', (text, topic) => {
+    expect(says(text, topic)).toBeNull()
+  })
+
+  it('still finds those words where they stand alone', () => {
+    expect(says('the culture grant', 'Arts And Culture')).toEqual(['culture'])
+    expect(says('an election, then legal advice', 'Elections')).toEqual(['election'])
+    expect(says('Mental health first', 'Mental Health Awareness')).toEqual(['Mental health'])
   })
 
   it('follows a phrase captions cut over two lines, and not one cut between two speakers', () => {

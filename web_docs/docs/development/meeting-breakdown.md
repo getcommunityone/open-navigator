@@ -25,6 +25,13 @@ Near the top of a meeting page, one card shows what the meeting was about and wh
 - A turn is timed to the start of the next one, so a recess is timed as the last words before it. A turn of more than 30
   seconds with under 2 characters a second is silence and isn't counted. Neither is a held-back turn of more than 5 minutes.
   On 31 December 2026, leaving these out brought most meetings to 12 to 15 characters a second, the speed of speech.
+- **Time left out for privacy.** The API leaves out whole turns for privacy (a possible minor, someone's own health or personal
+  case, and other turns by that person). A turn ends where the next one starts, so the gap between one served turn and the next
+  is time left out. A first turn that isn't `T1`, or a last turn that has an end, means the start or end is left out too, for a
+  time the record doesn't give.
+- With more than 1% left out, or a start or end left out, the title is "Who spoke at this meeting", with no shares, and a line on
+  the card says how much is left out. At 1% or less no share can be off by more than a point, and the ⓘ says it. On 31 December
+  2026, across 610 recordings, 58% of the time left out was residents speaking and 37% was officials and staff.
 - When more than 1 turn in 10 is silence, the times themselves are wrong, and no speaker shares show.
 - The Open Publica page has none: its transcript has voices, with no names or roles.
 
@@ -39,6 +46,9 @@ uses the topic's words, with those words marked.
   stays whole). There is no list of related words: a match is always one the reader can see.
 - A line under the topics says what is shown, how many decisions and transcript turns match, and which words were looked
   for, with links to both and a button back to the whole meeting. The counts are the ones in the lists.
+- **A word inside another word doesn't count.** "Culture" isn't found in "agriculture", nor "election" in "selection". The only
+  joined words that count are rezoning, upzoning and downzoning for "zoning"; stormwater, wastewater and groundwater for
+  "water"; and rehousing for "housing".
 - When nothing uses the words, the line says we can't show where the topic came up, and the whole meeting stays on the page.
   This is common for topics like "Procedural" or "Community Engagement", which nobody says aloud.
 - A link with a topic the meeting doesn't have says so and shows the whole meeting.

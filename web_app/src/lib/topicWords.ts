@@ -40,7 +40,10 @@ export function sayWords(words: readonly string[]): string {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** One word or phrase as a pattern: singular or plural, "short-term" or "short term", and "zoning" inside "rezoning". */
+/** Words that also count when joined to one of these: "rezoning" is zoning. Any other longer word is another word. */
+const JOINED: Record<string, string> = { zoning: 're|up|down', water: 'storm|waste|ground', housing: 're' }
+
+/** One word or phrase as a pattern: singular or plural, "short-term" or "short term", and "rezoning" for "zoning". */
 function phrase(words: string): string {
   const w = words.split(' ')
   const last = w[w.length - 1]
@@ -49,8 +52,8 @@ function phrase(words: string): string {
     : /ness$/.test(last)
       ? `${esc(last.slice(0, -4))}(?:ness)?`
       : `${esc(last.length > 3 ? last.replace(/([^s])s$/, '$1') : last)}(?:e?s)?`
-  // A short word has to start where a word starts: "arts" is not in "parts".
-  return `${words.length > 4 && w[0].length > 4 ? '' : '\\b'}${[...w.slice(0, -1).map(esc), end].join('[\\s-]+')}\\b`
+  // It starts where a word starts: "culture" is not in "agriculture".
+  return `\\b${JOINED[w[0]] ? `(?:${JOINED[w[0]]})?` : ''}${[...w.slice(0, -1).map(esc), end].join('[\\s-]+')}\\b`
 }
 
 /** Where the words stand in one line, as [start, end) pairs. */

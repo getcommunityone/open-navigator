@@ -42,6 +42,7 @@ const TURNS: SpeakerTurn[] = [
   { turn_id: 'T1', start_seconds: 0, end_seconds: 60, speaker_label: 's1:S1', speaker_role: 'official', speaker_display: 'Sam Smith', text: `We take up the land use plan${long}` },
   { turn_id: 'T2', start_seconds: 60, end_seconds: 80, speaker_label: 's1:S3', speaker_role: 'public', speaker_display: 'Jane D.', text: `I live nearby${long}` },
   { turn_id: 'T3', start_seconds: 80, end_seconds: 100, speaker_label: 's1:S4', speaker_role: 'public', speaker_display: null, text: `The zoning worries me${long}` },
+  { turn_id: 'T4', start_seconds: 100, end_seconds: null, speaker_label: 's1:S1', speaker_role: 'official', speaker_display: 'Sam Smith', text: 'We are adjourned.' },
 ]
 
 function render(search = '', over: object = {}, turns: SpeakerTurn[] = TURNS) {
@@ -83,6 +84,14 @@ describe('the share of the meeting, near the top of its page (#5835)', () => {
     expect(speakers).toContain('aria-label="How this was calculated"')
   })
 
+  it('says on the card how much is left out for privacy, and claims no share of the whole meeting', () => {
+    const card = part(render('', {}, TURNS.map((t) => (t.turn_id === 'T1' ? t : { ...t, start_seconds: t.start_seconds + 300, end_seconds: t.end_seconds == null ? null : t.end_seconds + 300 }))), 'data-testid="speaker-shares"', 'Decisions at this meeting')
+    expect(text(card)).toContain('Who spoke at this meeting')
+    expect(text(card)).toContain('About 5 minutes of the recording is left out for privacy, so these are not shares of the whole meeting.')
+    expect(text(card)).not.toContain('of the time')
+    expect(render()).not.toContain('data-testid="left-out"')
+  })
+
   it('names speakers only as the record serves them, never by a voice’s label', () => {
     const said = text(part(render(), 'data-testid="speaker-shares"', 'Decisions at this meeting'))
     expect(said).toContain('Sam Smith · Official')
@@ -121,9 +130,9 @@ describe('a meeting on one of its topics: ?topic= (#5835)', () => {
     expect(decisions).toContain('/decisions/d1')
     expect(decisions).toContain('/decisions/d3')
     expect(decisions).not.toContain('/decisions/d2')
-    expect(decisions).toMatch(/Re<mark[^>]*>zoning<\/mark> of a lot approved/)
+    expect(decisions).toMatch(/<mark[^>]*>Rezoning<\/mark> of a lot approved/)
     const transcript = part(html, 'data-testid="speaker-turn-transcript"', 'data-testid="machine-transcript-note"')
-    expect(text(transcript)).toContain('2 of 3 turns mention “zoning” or “land use”')
+    expect(text(transcript)).toContain('2 of 4 turns mention “zoning” or “land use”')
     expect(transcript).toMatch(/<mark[^>]*>land use<\/mark>/)
     expect(transcript).not.toContain('I live nearby')
     expect(html).toContain('Show the whole meeting')
@@ -146,7 +155,7 @@ describe('a meeting on one of its topics: ?topic= (#5835)', () => {
     expect(pressed(html)).toEqual(['procedural'])
     expect(text(html)).toContain('No decision or transcript turn here mentions “procedural”, so we can’t show where Procedural came up. The whole meeting is shown.')
     for (const d of DECISIONS) expect(html).toContain(`/decisions/${d.event_decision_id}`)
-    expect(html).toContain('3 turns')
+    expect(html).toContain('4 turns')
     expect(html).not.toContain('<mark')
   })
 

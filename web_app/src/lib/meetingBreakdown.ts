@@ -65,6 +65,10 @@ export interface SpeakerShares {
   roles: { role: SpeakerRole; pct: number }[]
   /** The speaking time the shares are of. */
   seconds: number
+  /** The recording between the turns we serve: what was said there is left out for privacy. */
+  leftOutSeconds: number
+  /** Turns before the first or after the last one served are left out too, and the record doesn't say for how long. */
+  leftOutUntimed: boolean
 }
 
 const ROLES: readonly SpeakerRole[] = ['official', 'staff', 'public', 'unknown']
@@ -87,7 +91,12 @@ export function speakerShares(turns: readonly SpeakerTurn[] | null | undefined):
   let total = 0
   let timed = 0
   let silences = 0
+  let leftOutSeconds = 0
+  // A turn ends where the next one starts, served or not. The first turn of a transcript is T1, and only its last has no end.
+  let end: number | null = null
   for (const t of turns ?? []) {
+    if (end !== null) leftOutSeconds += Math.max(0, t.start_seconds - end)
+    end = t.end_seconds ?? null
     const secs = t.end_seconds == null ? 0 : t.end_seconds - t.start_seconds
     if (!(secs > 0)) continue
     timed += 1
@@ -108,7 +117,8 @@ export function speakerShares(turns: readonly SpeakerTurn[] | null | undefined):
   const share = (seconds: number) => (seconds / total) * 100
   const rows = [...by.values()].map((r) => ({ ...r, pct: share(r.seconds) })).sort((a, b) => b.seconds - a.seconds || a.key.localeCompare(b.key))
   const roles = ROLES.map((role) => ({ role, pct: share(rows.reduce((n, r) => (r.role === role ? n + r.seconds : n), 0)) })).filter((r) => r.pct > 0)
-  return { rows, roles, seconds: total }
+  const leftOutUntimed = end !== null || /^T(?!1$)\d+$/.test(turns?.[0]?.turn_id ?? '')
+  return { rows, roles, seconds: total, leftOutSeconds, leftOutUntimed }
 }
 
 const UNNAMED: Record<SpeakerRole, string> = {
@@ -124,8 +134,28 @@ export function speakerName(row: Pick<SpeakerShare, 'role' | 'name'>): string {
 
 const WHO: Partial<Record<SpeakerRole, string>> = { official: 'officials', staff: 'staff', public: 'the public' }
 
-/** "Officials spoke for 78% of the time, the public for 9%". A plain title when we can't tell who spoke most. */
-export function speakersTitle({ roles }: SpeakerShares): string {
+/** With less than 1% left out, no share can be off by more than a point. */
+const LITTLE_LEFT_OUT = 0.01
+
+/** Enough is left out for privacy to change the shares: more of it is residents speaking than officials. */
+export function muchLeftOut({ seconds, leftOutSeconds, leftOutUntimed }: SpeakerShares): boolean {
+  return leftOutUntimed || leftOutSeconds > (seconds + leftOutSeconds) * LITTLE_LEFT_OUT
+}
+
+/** "About 5 minutes of the recording is left out for privacy", or null when nothing is. */
+export function leftOutText({ leftOutSeconds: s, leftOutUntimed }: SpeakerShares): string | null {
+  if (s <= 0 && !leftOutUntimed) return null
+  const amount = leftOutUntimed
+    ? s < 60 ? 'Part' : `At least ${speakingTime(Math.floor(s / 60) * 60)}`
+    : s < 60 ? 'Less than a minute' : `About ${speakingTime(s)}`
+  return `${amount} of the recording is left out for privacy`
+}
+
+/** "Officials spoke for 78% of the time, the public for 9%". A plain title when too much is left out, or we can't tell who
+ *  spoke most. */
+export function speakersTitle(shares: SpeakerShares): string {
+  const { roles } = shares
+  if (muchLeftOut(shares)) return 'Who spoke at this meeting'
   const pct = (role: SpeakerRole) => roles.find((r) => r.role === role)?.pct ?? 0
   const lead = [...roles].sort((a, b) => b.pct - a.pct)[0]
   const who = WHO[lead.role]

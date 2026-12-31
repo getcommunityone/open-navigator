@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { SpeakerRole, SpeakerTurn } from '../components/SpeakerTurnTranscript'
-import { pctText, pickTopic, pressTopic, speakerName, speakerShares, speakersTitle, speakingTime, topicShares, topicsTitle } from './meetingBreakdown'
+import { leftOutText, pctText, pickTopic, pressTopic, speakerName, speakerShares, speakersTitle, speakingTime, topicShares, topicsTitle } from './meetingBreakdown'
 
 // Test fixtures, not records.
 const words = (seconds: number) => 'x'.repeat(seconds * 14)
-let at = 0
-const turn = (role: SpeakerRole, name: string | null, seconds: number | null, text: string | null = words(seconds ?? 1), label = 's1:S1'): SpeakerTurn => {
-  at += 1000
-  return { turn_id: `T${at}`, start_seconds: at, end_seconds: seconds === null ? null : at + seconds, speaker_label: label, speaker_role: role, speaker_display: name, text }
+type Spec = [role: SpeakerRole, name: string | null, seconds: number | null, text?: string | null, label?: string]
+/** Left out for privacy, for so many seconds: the API serves no turn. */
+const leftOut = (seconds: number): number => seconds
+/** A meeting's turns as the API serves them: each ends where the next starts, and the last has no end. */
+const meeting = (...specs: (Spec | number)[]): SpeakerTurn[] => {
+  let at = 0
+  return [...specs, ['official', null, null, 'Adjourned.'] as Spec].flatMap((spec, i) => {
+    const start = at
+    if (typeof spec === 'number') {
+      at += spec
+      return []
+    }
+    const [role, name, seconds, text = words(seconds ?? 1), label = 's1:S1'] = spec
+    at += seconds ?? 0
+    return [{ turn_id: `T${i + 1}`, start_seconds: start, end_seconds: seconds === null ? null : at, speaker_label: label, speaker_role: role, speaker_display: name, text }]
+  })
 }
 
 describe('share of the meeting by topic (#5835)', () => {
@@ -52,7 +64,7 @@ describe('share of the meeting by topic (#5835)', () => {
 
 describe('share of the meeting by speaker (#5835)', () => {
   it('adds up the timed turns by the name the record serves', () => {
-    const s = speakerShares([turn('official', 'Sam Smith', 30), turn('public', 'Jane D.', 10), turn('official', 'Sam Smith', 30), turn('staff', null, 30)])
+    const s = speakerShares(meeting(['official', 'Sam Smith', 30], ['public', 'Jane D.', 10], ['official', 'Sam Smith', 30], ['staff', null, 30]))
     expect(s?.rows.map((r) => [speakerName(r), r.role, Math.round(r.pct)])).toEqual([
       ['Sam Smith', 'official', 60],
       ['Staff not named', 'staff', 30],
@@ -62,7 +74,7 @@ describe('share of the meeting by speaker (#5835)', () => {
   })
 
   it('never shows a voice’s label: speakers with no name are one group for each role', () => {
-    const s = speakerShares([turn('public', null, 20, undefined, 's1:S3'), turn('public', null, 20, undefined, 's2:S4'), turn('unknown', null, 5, undefined, 's1:S9')])
+    const s = speakerShares(meeting(['public', null, 20, undefined, 's1:S3'], ['public', null, 20, undefined, 's2:S4'], ['unknown', null, 5, undefined, 's1:S9']))
     expect(s?.rows.map(speakerName)).toEqual(['Public speakers not named', 'Unnamed speakers'])
     expect(JSON.stringify(s)).not.toMatch(/S\d/)
   })
@@ -70,21 +82,50 @@ describe('share of the meeting by speaker (#5835)', () => {
   it('has nothing to show with no turns, or none with an end', () => {
     expect(speakerShares(null)).toBeNull()
     expect(speakerShares([])).toBeNull()
-    expect(speakerShares([turn('official', 'Sam Smith', null)])).toBeNull()
+    expect(speakerShares(meeting())).toBeNull()
+  })
+
+  it('says how much is left out for privacy, and makes no claim about who spoke most when it matters', () => {
+    const some = speakerShares(meeting(['official', null, 210], leftOut(250), ['public', null, 30], leftOut(47), ['official', null, 40]))
+    expect(some).toMatchObject({ seconds: 280, leftOutSeconds: 297, leftOutUntimed: false })
+    expect(some && speakersTitle(some)).toBe('Who spoke at this meeting')
+    expect(some && leftOutText(some)).toBe('About 5 minutes of the recording is left out for privacy')
+
+    // Under 1%, the title's figures can't be off by more than a point.
+    const little = speakerShares(meeting(['official', null, 1500], leftOut(20), ['public', null, 500]))
+    expect(little && speakersTitle(little)).toBe('Officials spoke for 75% of the time, the public for 25%')
+    expect(little && leftOutText(little)).toBe('Less than a minute of the recording is left out for privacy')
+
+    const none = speakerShares(meeting(['official', null, 40], ['public', null, 10]))
+    expect(none && leftOutText(none)).toBeNull()
+  })
+
+  it('knows when the start or the end of the meeting is left out, which has no length on record', () => {
+    const start = speakerShares(meeting(leftOut(41), ['official', null, 60]))
+    const end = speakerShares(meeting(['official', null, 60], ['public', null, 30]).slice(0, 2))
+    for (const s of [start, end]) {
+      expect(s && speakersTitle(s)).toBe('Who spoke at this meeting')
+      expect(s && leftOutText(s)).toBe('Part of the recording is left out for privacy')
+    }
+    const both = speakerShares(meeting(leftOut(41), ['official', null, 60], leftOut(130), ['public', null, 30]))
+    expect(both && leftOutText(both)).toBe('At least 2 minutes of the recording is left out for privacy')
+    // A recording that starts before anyone speaks has nothing left out.
+    const late = meeting(['official', null, 60], ['public', null, 30]).map((t) => ({ ...t, start_seconds: t.start_seconds + 353, end_seconds: t.end_seconds == null ? null : t.end_seconds + 353 }))
+    expect(speakerShares(late)).toMatchObject({ leftOutSeconds: 0, leftOutUntimed: false })
   })
 
   it('leaves out a recess timed as the last words before it, and keeps a held-back turn', () => {
-    const s = speakerShares([turn('official', null, 30), turn('official', null, 11000, 'We are in recess.'), turn('public', null, 90, null)])
+    const s = speakerShares(meeting(['official', null, 30], ['official', null, 11000, 'We are in recess.'], ['public', null, 90, null]))
     expect(s?.seconds).toBe(120)
     expect(s && speakersTitle(s)).toBe('The public spoke for 75% of the time, officials for 25%')
   })
 
   it('shows nothing when many turns are near silent: the times are wrong', () => {
-    expect(speakerShares([turn('official', null, 30), turn('public', null, 700, 'Thank you.'), turn('public', null, 800, 'I object.')])).toBeNull()
+    expect(speakerShares(meeting(['official', null, 30], ['public', null, 700, 'Thank you.'], ['public', null, 800, 'I object.']))).toBeNull()
   })
 
   it('does not say who spoke most when it can’t tell their role', () => {
-    const s = speakerShares([turn('unknown', null, 30), turn('official', null, 10)])
+    const s = speakerShares(meeting(['unknown', null, 30], ['official', null, 10]))
     expect(s && speakersTitle(s)).toBe('Who spoke at this meeting')
   })
 

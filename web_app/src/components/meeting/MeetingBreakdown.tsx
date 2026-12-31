@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
 import {
+  leftOutText,
+  muchLeftOut,
   pctText,
   speakerName,
   speakerShares,
@@ -34,8 +36,15 @@ const FIRST_SPEAKERS = 4
 const TOPICS_METHOD =
   "Open Publica's AI sorted what was said at this meeting into topics and gave each its share of the conversation. We show its shares as it gives them. It doesn't say which minutes a topic covers, so pressing a topic shows the decisions and transcript lines that use the topic's own words. A computer made it, so it may contain errors."
 
+const leftOutNote = (shares: SpeakerShares) => {
+  const text = leftOutText(shares)
+  return text
+    ? `${text}: turns where someone may be a minor or a student, or spoke of their own health or personal case, and other turns by the same person. Across the meetings we have read, more of that time is residents speaking than officials, so the public's share here is more likely too low than too high. `
+    : ''
+}
+
 const speakersMethod = (shares: SpeakerShares) =>
-  `Each speaker's share of ${speakingTime(shares.seconds)} of speaking, timed in the transcript of the recording. A turn is timed to the start of the next one, so a short pause counts with the person before it. Long silences such as a recess, the last turn, and turns we leave out for privacy are not counted. Officials are named in full only when our list of the government's officials confirms the name. Other names show as first name and last initial, and speakers we have no name for are counted together. A computer worked out who spoke and in what role, so it may contain errors.`
+  `Each speaker's share of ${speakingTime(shares.seconds)} of speaking, timed in the transcript of the recording. A turn is timed to the start of the next one, so a short pause counts with the person before it. Long silences such as a recess, and the last turn, are not counted. ${leftOutNote(shares)}Officials are named in full only when our list of the government's officials confirms the name. Other names show as first name and last initial, and speakers we have no name for are counted together. A computer worked out who spoke and in what role, so it may contain errors.`
 
 /** Small on the screen, 44 px to a finger. */
 const TAP = "after:absolute after:-inset-x-2 after:-inset-y-4 after:content-['']"
@@ -144,18 +153,24 @@ function TopicRow({ filter }: { filter: TopicFilterState }) {
 
 function Speakers({ shares }: { shares: SpeakerShares }) {
   const [all, setAll] = useState(false)
+  const partial = muchLeftOut(shares)
   const shown = all ? shares.rows : shares.rows.slice(0, FIRST_SPEAKERS)
   return (
     <ChartFrame
       titleAs="h2"
       title={speakersTitle(shares)}
       titleClassName="text-lg font-bold"
-      caption="Share of the speaking time"
+      caption={partial ? 'Share of the speaking time we can show' : 'Share of the speaking time'}
       controls={<HowCalculated caption={{ basis: null, method: speakersMethod(shares) }} />}
       headClassName="!flex-nowrap !items-start"
       legend={shares.roles.map(({ role }) => ({ key: role, label: ROLE[role].label, color: ROLE[role].color }))}
       rootProps={{ 'data-testid': 'speaker-shares' }}
     >
+      {partial && (
+        <p className="m-0 mt-1 text-sm text-stone-700" data-testid="left-out">
+          {leftOutText(shares)}, so these are not shares of the whole meeting.
+        </p>
+      )}
       <ul className="m-0 my-2 list-none space-y-2 p-0">
         {shown.map((r) => (
           <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 text-sm sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
