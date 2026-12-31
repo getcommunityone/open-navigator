@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
@@ -354,6 +354,7 @@ def _moments(rows: Sequence[Any], town: str | None, roster: Sequence[Any]) -> tu
 
 @router.get("/overview", response_model=ReelsOverview)
 async def reels_overview(
+    response: Response,
     kinds: KindsParam = "decision",
     place: PlacesParam = None,
     theme: str | None = Query(
@@ -364,6 +365,9 @@ async def reels_overview(
     """Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first: every town's, or those of
     the places asked for. The themes and topics follow the places and the date, not the theme."""
     asked = parse_kinds(kinds)
+    # Several places are a reader's own list, and the answer repeats it: never stored anywhere (#5947).
+    if len(place or []) > 1:
+        response.headers["Cache-Control"] = "no-store"
     # The feed's own count, so the two can't differ.
     count_sql, _, count_params = _queries(None, one_or_all(place), theme, kinds=asked, since=since)
     with tracer.start_as_current_span("reels-overview") as span:

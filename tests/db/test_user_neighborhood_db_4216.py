@@ -6,7 +6,6 @@ Runs on a fresh database inside the throwaway cluster, with made-up readers, are
 from __future__ import annotations
 
 import asyncio
-from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit, urlunsplit
@@ -78,15 +77,11 @@ def _call(dsn: str, monkeypatch, method: str, path: str = "", user_id: int = 1, 
         return None
 
     async def go():
-        conn = await asyncpg.connect(dsn)
-
-        class Pool:
-            @asynccontextmanager
-            async def acquire(self):
-                yield conn
+        # A real pool: the kinds are read at the same time, each on its own connection (#5947).
+        connections = await asyncpg.create_pool(dsn, min_size=1, max_size=4)
 
         async def pool():
-            return Pool()
+            return connections
 
         monkeypatch.setattr(mn, "get_db_pool", pool)
         monkeypatch.setattr(nh, "get_db_pool", pool)
@@ -100,7 +95,7 @@ def _call(dsn: str, monkeypatch, method: str, path: str = "", user_id: int = 1, 
                 assert r.status_code == 200, r.text
                 return r.json()
         finally:
-            await conn.close()
+            await connections.close()
 
     return asyncio.run(go())
 

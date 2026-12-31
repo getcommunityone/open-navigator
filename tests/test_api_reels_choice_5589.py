@@ -72,7 +72,9 @@ def test_the_list_and_the_topic_map_count_the_same_clips() -> None:
     for asked in ({"theme": "Parks"}, {"place": "a_1"}, {"state": "AL"}, {"meeting": 7}):
         count_sql, items_sql, _ = reels._queries(None, **{"place": None, **asked})
         assert count_sql.split(" WHERE ")[0].startswith("SELECT count(*) FROM reel c") and SAFE in count_sql
-        assert count_sql.removeprefix("SELECT count(*) ") in items_sql
+        source, where = count_sql.removeprefix("SELECT count(*) ").split(f" WHERE {SAFE}", 1)
+        # The list adds only the decision's latest reading (a left join of at most one row), so it lists what is counted.
+        assert f"{source}{reels._DECISION_LATERAL} WHERE {SAFE}{where} ORDER BY " in items_sql
     assert reels.THEME_JOIN in reels._queries(None, None, "Parks")[0] and reels.THEME_JOIN in reel_map._themes_sql(False)
 
 

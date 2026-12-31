@@ -434,8 +434,8 @@ async def list_reels(
     Census area (or several), the newest meetings' clips; with a meeting, its clips in the order they happened. A filter or
     known topic with no clips is an empty list; an unknown topic is 404."""
     asked_kinds = parse_kinds(kinds)
-    # Defense in depth: never cache answers keyed by a reader's Census area or free-text search (#5947).
-    if any(x is not None for x in (block, block_group, tract, q)):
+    # Never stored anywhere: a reader's Census area, their own list of places, or a free-text search (#5947).
+    if len(place or []) > 1 or any(x is not None for x in (block, block_group, tract, q)):
         response.headers["Cache-Control"] = "no-store"
     geo_count = sum(x is not None for x in (block, block_group, tract))
     if geo_count > 1:
@@ -470,48 +470,46 @@ async def list_reels(
         matched_scope: GeoScope | None = None
         try:
             pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                if ref:
-                    # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+            if ref:
+                # The lookup GET /api/topics/{ref}/status uses: slug or id, a curated topic first (#4361).
+                async with pool.acquire() as conn:
                     found = await conn.fetchrow(_DETAIL_SQL, ref)
-                    if found is None:
-                        raise HTTPException(status_code=404, detail="Unknown topic.")
-                    slug, topic_id = found["query_id"], found["topic_id"]
-                chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds, "since": since}
-                # A search reads every clip the other filters leave, and pages and counts what matches.
-                page = (limit, offset) if q is None else (None, 0)
-                with tracer.start_as_current_span("reels-list.query"):
-                    if len(steps) == 1:
-                        label, census_scope, geoid, step_place = steps[0]
-                        words = search_words(q) if q is not None else []
-                        count_sql, items_sql, params = _queries(
-                            topic_id, step_place, theme, census_scope, geoid, words=words, **chosen
-                        )
-                        want_first = place is not None and offset == 0 and q is None
+                if found is None:
+                    raise HTTPException(status_code=404, detail="Unknown topic.")
+                slug, topic_id = found["query_id"], found["topic_id"]
+            chosen: dict[str, Any] = {"state": state, "meeting": meeting, "newest": q is not None, "kinds": asked_kinds, "since": since}
+            # A search reads every clip the other filters leave, and pages and counts what matches.
+            page = (limit, offset) if q is None else (None, 0)
+            # No connection is held here: each read takes its own, and one that waits for a second while holding a first
+            # can lock up the whole pool (#5947).
+            with tracer.start_as_current_span("reels-list.query"):
+                if len(steps) == 1:
+                    label, census_scope, geoid, step_place = steps[0]
+                    words = search_words(q) if q is not None else []
+                    count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, words=words, **chosen)
+                    want_first = place is not None and offset == 0 and q is None
 
-                        async def _fetch_count() -> tuple[int, date | None]:
-                            if q is not None:
-                                return 0, None
-                            sql = (
-                                count_sql.replace("count(*)", "count(*) AS total, min(c.meeting_date) AS first_date", 1)
-                                if want_first
-                                else count_sql
+                    async def _fetch_count() -> tuple[int, date | None]:
+                        if q is not None:
+                            return 0, None
+                        async with pool.acquire() as conn:
+                            if not want_first:
+                                return int(await conn.fetchval(count_sql, *params) or 0), None
+                            r = await conn.fetchrow(
+                                count_sql.replace("count(*)", "count(*) AS total, min(c.meeting_date) AS first_date", 1), *params
                             )
-                            async with pool.acquire() as c2:
-                                if want_first:
-                                    r = await c2.fetchrow(sql, *params)
-                                    t = int(r["total"] or 0) if r else 0
-                                    return t, (r["first_date"] if r and t > 0 else None)
-                                return int(await c2.fetchval(sql, *params) or 0), None
+                        t = int(r["total"] or 0) if r else 0
+                        return t, (r["first_date"] if t > 0 else None)
 
-                        async def _fetch_items() -> list:
-                            async with pool.acquire() as c2:
-                                return list(await c2.fetch(items_sql, *params, *page))
+                    async def _fetch_items() -> list:
+                        async with pool.acquire() as conn:
+                            return list(await conn.fetch(items_sql, *params, *page))
 
-                        (total, first_date), rows = await asyncio.gather(_fetch_count(), _fetch_items())
-                        if label is not None and (total > 0 or rows):
-                            matched_scope = label
-                    else:
+                    (total, first_date), rows = await asyncio.gather(_fetch_count(), _fetch_items())
+                    if label is not None and (total > 0 or rows):
+                        matched_scope = label
+                else:
+                    async with pool.acquire() as conn:
                         for label, census_scope, geoid, step_place in steps:
                             count_sql, items_sql, params = _queries(topic_id, step_place, theme, census_scope, geoid, **chosen)
                             step_total = int(await conn.fetchval(count_sql, *params) or 0)

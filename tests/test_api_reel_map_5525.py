@@ -327,7 +327,11 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
 def test_the_overview_of_a_readers_towns_counts_only_theirs(monkeypatch) -> None:
     conn = _Conn(total=3)
     towns = ["atown_0100001", "btown_1300002"]
-    body = _get(monkeypatch, conn, "overview?place=atown_0100001&place=btown_1300002&theme=Parks&since=2026-01-01").json()
+    answer = _get(monkeypatch, conn, "overview?place=atown_0100001&place=btown_1300002&theme=Parks&since=2026-01-01")
+    body = answer.json()
+    # Their own list, and the answer repeats it: no cache keeps it (#5947). One town is a page everybody sees.
+    assert answer.headers["cache-control"] == "no-store"
+    assert "cache-control" not in _get(monkeypatch, _Conn(), "overview?place=atown_0100001").headers
     assert body["places"] == towns
     # Every query is narrowed, and each parameter is the one its number names.
     assert len(conn.calls) == 4
