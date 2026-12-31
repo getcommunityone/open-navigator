@@ -45,6 +45,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Data center trackers &amp; inventories</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Data Center Fights, Siting Radar, PA Ordinance Tracker, Public Evidence Project, Compute Atlas, and more</span>
  </a>
+ <a href="#parking-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #546E7A'}}>
+ <strong> Parking data</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Geofabrik (OpenStreetMap), Data.gov, ArcGIS Hub, Parking Reform Network</span>
+ </a>
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams, Municode</span>
@@ -2172,6 +2176,82 @@ industrial, government and others), floor area, height and address. Checked for 
  publisher = {Esri Federal Data},
  url = {https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24},
  note = {CC BY 4.0. Building outlines over 450 sq ft for the United States and territories.}
+}
+```
+
+## Parking data
+
+Sources for where people can park. **None of these is loaded yet.** Our first parking data is planned from Overture Maps,
+which is made from OpenStreetMap ([#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Checked on
+30 December 2026.
+
+### Geofabrik (OpenStreetMap downloads)
+
+**Organization:** Geofabrik GmbH, from OpenStreetMap contributors' data
+**What they do:** Free bulk files of OpenStreetMap for the whole country or one state, normally updated every day.
+
+- **Downloads:** https://download.geofabrik.de/north-america/us.html
+- **What it has on parking:** lots, garages and street parking that volunteers have mapped, sometimes with the number of
+  spaces, the fee or who may park.
+- **Limits:** the same as OpenStreetMap. Some towns are mapped well and others hardly at all, and most lots have no number of
+  spaces: in Alabama, 759 of 25,444 parking areas do (Overture Maps, 16 December 2026 release).
+- **How we use it:** cited and linked, not loaded. Its
+  [robots.txt](https://download.geofabrik.de/robots.txt) keeps crawlers off the data files (`.osm.pbf`, `.shp.zip`).
+  For the same map data, use Overture Maps or
+  [OpenStreetMap US Layercake](#openstreetmap-us-layercake-venues-and-parks).
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors".
+
+### Data.gov (city parking inventories)
+
+**Organization:** U.S. General Services Administration; each dataset belongs to the city, county or agency that made it
+**What they do:** The federal catalog of public datasets, including parking lots, spaces, zones and meters that cities
+publish.
+
+- **Search:** https://catalog.data.gov/?q=parking
+- **What it has on parking:** official city records, such as Austin's parking spaces and zones, Bloomington, Indiana's street
+  parking rules and Washington, D.C.'s accessible parking zones.
+- **Limits:** only places that publish their data appear. Each uses its own columns and update schedule, and a search also
+  finds parking tickets and other records that aren't places to park.
+- **How we use it:** cited, not loaded. To load one, go to the city's own dataset, and wait 10 seconds between catalog
+  requests, as its robots.txt asks.
+- **License / use:** differs by dataset. Federal data is mostly free of restrictions; city, county and state data may not be
+  ([Data.gov policy](https://data.gov/privacy-policy/)). Read each dataset's license and credit its publisher.
+
+### ArcGIS Hub (city parking layers)
+
+**Organization:** Esri runs the catalog; each layer belongs to the government or group that published it
+**What they do:** A search across the open map layers that governments and others publish with Esri's tools.
+
+- **Search:** https://hub.arcgis.com/search?q=parking
+- **What it has on parking:** public parking lots, single spaces, garages and street parking.
+- **Limits:** every layer has its own columns, so each needs its own mapping. Results include other countries,
+  universities and old copies. Some cover only public lots: Ithaca, New York's says it left out private ones.
+- **How we use it:** cited, not loaded. Use a layer only when a government published it, and wait 60 seconds between
+  requests to the Hub site, as its robots.txt asks.
+- **License / use:** differs by layer, and some give none. With no license shown, ask the publisher before loading it.
+
+### Parking Reform Network (parking lot map)
+
+**Organization:** Parking Reform Network, a nonprofit that works to change parking rules
+**What they do:** Checked maps of the land used for parking in the centers of more than 100 cities, with the share of land it
+takes up.
+
+- **Map:** https://parkingreform.org/parking-lot-map/
+- **Code and data:** https://github.com/ParkingReformNetwork/parking-lot-map
+- **What it has on parking:** outlines of surface lots and above-ground garages, from OpenStreetMap, with missing ones added
+  by hand from satellite pictures.
+- **Limits:** city centers only, not whole cities. It shows land used for parking, not the number of spaces or who may park.
+- **How we use it:** cited and linked, not loaded. The website shows a bot check, so we don't read it with a program.
+- **License / use:** the GitHub project has an MIT license, and the outlines come from OpenStreetMap (ODbL). Ask them before
+  loading the outlines or the shares. Credit as: "Parking Reform Network; © OpenStreetMap contributors".
+- **Neutrality:** the group argues for changing parking rules. Use its map for facts about land, never as our view.
+
+```bibtex
+@misc{parking_reform_network_map,
+ author = {{Parking Reform Network}},
+ title = {Parking Lot Map},
+ url = {https://parkingreform.org/parking-lot-map/},
+ note = {Land used for parking in the centers of more than 100 cities. Cited and linked; not imported.}
 }
 ```
 
