@@ -321,3 +321,27 @@ def test_sentences_broken_lines_and_bare_titles_are_no_items_5889(line):
 def test_a_short_form_in_brackets_keeps_its_capitals_5889():
     assert tidy("RESOLUTION TO JOIN THE UTILITY SERVICE AUTHORITY (USA) WATER PLAN") == "Resolution to Join the Utility Service Authority (USA) Water Plan"
     assert "(LSA)" in tidy("RESOLUTION TO ACCEPT THE LOCAL SHARE ACCOUNT (LSA) GRANT")
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        (  # two spaces in the address, as the city typed it
+            "5. Case P-27-02:  Consideration of an amended development plan for the townhome\nproject approved on July 6, 2026 (P-26-09) zoned Res-F. – 3793  Example Drive",
+            "Amended development plan for the townhome project approved on July 6, 2026 zoned Res-F",
+        ),
+        ("5. Request to rezone two lots located at 12 Example Street, Owner Name", "Request to rezone two lots"),
+        ("5. Ordinance for a Short-Term Rental in an area zoned Retail. The physical address is 204 E. Example Street", "Ordinance for a Short-Term Rental in an area zoned Retail"),
+        ("5. Rezoning application to rezone a parcel of land currently addressed 88 Example Road", None),  # breaks off without it
+        ("5. 88 Example Road, rezoning to residential", None),  # opens with it
+    ],
+)
+def test_a_home_address_goes_and_the_request_stays_5889(line: str, shown: str | None) -> None:
+    items = agenda_items(f"AGENDA\n1. Call to Order\n{line}\n6. Next Meeting: February 1\n7. Adjournment")
+    assert items == ([shown] if shown else [])
+    assert "Example" not in " ".join(items)
+
+
+def test_a_long_item_is_not_cut_in_the_middle_of_an_address_5889() -> None:
+    long = "Ordinance on the amended development plan for the townhome project that the commission approved on July 6, 2026 for the owners at 3793  Example  Drive"
+    assert "3793" not in " ".join(agenda_items(f"AGENDA\n1. Call to Order\n2. {long}\n3. Adjournment"))

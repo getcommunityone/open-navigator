@@ -40,7 +40,7 @@ from loguru import logger
 from scrapers.suiteone.scrape import _resolve_dsn
 
 #: Raise it when a rule changes: every agenda is then read again.
-RULES_VERSION = 7
+RULES_VERSION = 8
 MAX_ITEMS = 3
 MAX_CHARS = 150
 MIN_CHARS = 18
@@ -60,7 +60,7 @@ _SUBSTANCE: tuple[tuple[int, re.Pattern[str]], ...] = tuple(
             r"license plate|affordable housing|homeless\w*|rate (?:increase|study|change)s?|tax (?:increment|abatement)|(?:fy|fiscal year|annual|"
             r"20\d\d) ?[\w\-/ ]{0,12}budget)\b"),
         (2, r"\b(?:public hearing (?:on|for|to|regarding|concerning|and)|ordinance|zoning|text amendment|comprehensive plan|master plan|"
-            r"general plan|subdivision|preliminary plat|site plan|development agreement|(?:conditional|special) use|variance|"
+            r"general plan|subdivision|preliminary plat|site plan|development (?:agreement|plan)s?|planned (?:unit )?development|(?:conditional|special) use|variance|"
             r"right[- ]of[- ]way)\b"),
         (3, r"\b(?:resolution|contracts?|agreements?|memorandum of understanding|award(?:ing)? (?:of )?(?:the )?bid|bids? for|purchase|"
             r"grant (?:application|agreement|award|funding)|lease (?:of|with|agreement)|construction (?:of|contract|services|project)|improvements? (?:project|program|plan|grant)|(?:roof|bridge|sewer|water|pipe|playground|equipment) \w* ?replacement|policy|franchise|"
@@ -188,6 +188,15 @@ _NOT_A_HOME = re.compile(
     r"\b(?:commercial|business|industrial|office|mixed[- ]use|multi-?family|apartments?|hotel|restaurant|store|warehouse|school|church|park|library|city hall|"
     r"town hall|fire station|police|plant)\b",
     re.IGNORECASE,
+)
+#: An address that ends an item, with what joins it on: "... development plan for the townhome project - 3793 Fairhaven Drive".
+_ADDRESS_LAST = re.compile(
+    r"[\s,;(]*(?:[-–—:]|\b(?:on |for )?(?:the )?(?:property |propert(?:y|ies) |parcel |lot )?(?:located |situated |known as )?(?:at|as)\b)?[\s(]*(?:the )?(?=" + _HOUSE.pattern + r").*$", re.DOTALL
+)
+#: A sentence that only led up to the address: "... for a Short-Term Rental. The physical address is".
+_ADDRESS_FOLLOWS = re.compile(r"\. ?(?:the )?(?:(?:physical |street |site )?(?:address|property|site|parcel)(?: is)?|located|site location)(?: located)?(?: at)?\s*:?$", re.IGNORECASE)
+_BROKEN_OFF = re.compile(
+    r"(?:\b(?:located|addressed|known|situated|portions?|property|parcel|near|at|is|are|be|and|or|of|the|a|an|to|for|from|on|in|by|with|as|be|between|owned|address)|&|\d)$", re.IGNORECASE
 )
 #: How far from a house number the words that say what stands there are looked for.
 NEAR_CHARS = 60
@@ -343,9 +352,10 @@ def _without_presenter(item: str) -> str:
 def tidy(item: str) -> str:
     """The item's own words, without the opening every item on the list shares, cut at a word when long."""
     said = re.sub(r"\s+", " ", item).strip(" .;:-–/")
-    said = re.sub(r"\s*\([A-Z]{2,5}-\s?\d{2,4}-\d+\)(?:\.? P\d+)?", "", said)  # a clerk's file code
+    said = re.sub(r"\s*\([A-Z]{1,5}-\s?\d{2,4}-\d+\)(?:\.? P\d+)?", "", said)  # a clerk's file code
     said = _without_presenter(said)
     said = _FILE_NUMBER.sub("", re.sub(r"(?:\.{4,}|…).*$", "", said).strip(" .;:-–/"))
+    said = re.sub(r"^case\s*(?:no\.?|number|#)?\s*[A-Z]{0,6}-?\d[\w\-./]*\s*[:–]\s*", "", said, flags=re.IGNORECASE)
     said = re.sub(r"^(?:item|subject|new business|old business|unfinished business)\s*[:–-]\s*", "", said, flags=re.IGNORECASE)
     short = re.sub(r"^(?:an?|the) ", "", _LEAD.sub("", _LEAD.sub("", said)).strip(), flags=re.IGNORECASE)
     if len(short) >= MIN_CHARS:
@@ -380,6 +390,17 @@ def _is_a_home(item: str) -> bool:
         if not _NOT_A_HOME.search(near) or re.search(r"\b(?:single[- ]family|dwelling|R-?\d)\b", near, re.IGNORECASE):
             return True
     return False
+
+
+def _without_address(item: str) -> str:
+    """The item up to the home address that ends it (#5889): the request can be told, the place can't. What follows an address
+    (an owner, an applicant) goes with it. An item that opens with its address, or that breaks off without it ("rezone a parcel
+    located"), keeps it, and is then left out."""
+    if not _is_a_home(item):
+        return item
+    end = _ADDRESS_LAST.search(item)
+    said = _ADDRESS_FOLLOWS.sub("", item[: end.start()]).rstrip(" ,;:-–—(") if end else ""
+    return item if len(said) < MIN_CHARS or _BROKEN_OFF.search(said) else said
 
 
 def _rank(item: str) -> int | None:
@@ -459,7 +480,9 @@ def _pick_items(text: str) -> list[str]:
     seen: set[str] = set()
     menu = bool(_WEBSITE_MENU.search(text[:3000]))
     for i, (numbered, item) in enumerate(split_items(text)):
+        item = re.sub(r"\s+", " ", item)  # an address with two spaces in it is an address
         item = _without_presenter(_AFTER_THE_ITEM.sub("", _CLERKS_NOTE.sub("", item)).strip())
+        item = _without_address(item)
         said = tidy(item)
         rank = _rank(said)
         if rank is None or _rank(item) is None or (not numbered and (rank == 4 or menu or not _OPENS.match(item))):
