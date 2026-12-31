@@ -649,6 +649,31 @@ def test_vimeo_archive_keeps_dated_videos_and_skips_junk():
     ]
 
 
+@pytest.mark.parametrize(
+    ("title", "uploaded", "expected"),
+    [
+        ("2026 Dec 2 - Special City Council Meeting", "2026-12-01 14:50:17", date(2026, 12, 2)),
+        ("2026 - December 14 - Committee on Finance", "2026-12-18 12:47:45", date(2026, 12, 14)),
+        ("(DPD) CPC Dec 17 2026", "2026-12-03 17:31:29", date(2026, 12, 17)),
+        ("City of Chicago Livestream 1", "2026-12-22 12:11:15", date(2026, 12, 22)),
+        ("2018 December 12 - City Council Meeting", "2023-05-23 10:49:15", date(2023, 5, 23)),
+        ("Meetings of Dec 2, 2026 and Dec 3, 2026", "2026-12-04 10:00:00", date(2026, 12, 4)),
+    ],
+)
+def test_vimeo_meeting_date_comes_from_the_title_when_near_the_upload(title, uploaded, expected):
+    from scrapers.platforms.public_video import meetings_from_vimeo
+
+    (meeting,) = meetings_from_vimeo([{"id": 1, "title": title, "upload_date": uploaded}], portal="user100351763")
+    assert meeting.meeting_date == expected
+
+
+def test_chicago_clerk_vimeo_is_registered():
+    from scrapers.platforms.discover import registered_targets
+
+    (target,) = registered_targets(state_code="IL", platforms=["vimeo"])
+    assert (target.portal, target.jurisdiction_id) == ("user100351763", "chicago_1714000")
+
+
 def test_vimeo_missing_clip_is_empty_and_bare_user_is_not_an_archive_3237():
     """#3237: /api/v2/video/<id>.json HTTP 404 is a clip that is not public, not a reader failure.
 
