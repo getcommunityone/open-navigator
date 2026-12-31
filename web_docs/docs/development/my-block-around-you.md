@@ -53,6 +53,20 @@ saved neighborhood, and on `/near-home` after "Use my location" or a ZIP code, s
 - The area is in the request's body and, between our own pages, in the browser's history step. It is never in an address, storage
   or analytics, and the page never prints it.
 
+## Finding your block on a map
+
+A browser doesn't always give a location: it refuses on a page that isn't https, and a reader may say no. After a ZIP code is
+looked up on `/near-home`, a map opens on it with the 2020 Census block outlines
+([#5965](https://github.com/getcommunityone/open-navigator/issues/5965), asked for by the owner on 31 December 2026). The reader
+taps their block, sees its tract, number and homes counted, and presses "This is my block". The answer is then "Within a mile
+of your block", from a point inside that block.
+
+- We hold no block shapes. The reader's browser asks the Census Bureau's map service (TIGERweb) where the ZIP code is, and for
+  the blocks in the area on screen. See [what that sends](./privacy-and-data-ethics.md#our-users-data).
+- Blocks are drawn from map zoom 15, the service's own limit. Further out the map says to zoom in.
+- The map and its library load only after a ZIP code is looked up
+  (`web_app/src/components/block/BlockPicker.tsx`, `web_app/src/utils/censusBlocks.ts`).
+
 ## Where the places come from
 
 | Table | Kinds |

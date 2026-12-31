@@ -1,6 +1,6 @@
 // #4216 (MAP-5.1): what our records hold within a mile of the device's location, or in a ZIP code. Never a street address
 // (owner, #4340). Both go in the body of `POST /api/near-home` and nowhere else: not the URL, not analytics, not storage.
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
@@ -19,7 +19,10 @@ import { directionsUrl, nearGroups, censusLine, noneLine, phoneHref, unavailable
 import { parseNearBlockState } from '../utils/reels'
 import { townPath } from '../utils/townPaths'
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome; zip?: string } | { kind: 'error'; message: string }
+// The map and its library load only for a reader who asks by ZIP code.
+const BlockPicker = lazy(() => import('../components/block/BlockPicker'))
+
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome; zip?: string; picked?: boolean } | { kind: 'error'; message: string }
 
 export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still use your location or your ZIP code.'
 export const UNMATCHED_POINT = 'We couldn’t tell which city or county you are in. Use your ZIP code instead.'
@@ -78,7 +81,7 @@ function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
   )
 }
 
-export function NearHomeResult({ data, around }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode }) {
+export function NearHomeResult({ data, around, picked = false }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode; /** The reader chose a block on the map. */ picked?: boolean }) {
   if (!data.matched) {
     return (
       <p className="text-gray-700" role="status" data-unmatched>
@@ -94,7 +97,7 @@ export function NearHomeResult({ data, around }: { data: NearHome; /** What our 
   return (
     <div data-answer>
       <div role="status">
-        <h2 className="text-2xl font-bold text-gray-900">{HEADING[data.scope ?? 'mile']}</h2>
+        <h2 className="text-2xl font-bold text-gray-900">{picked ? 'Within a mile of your block' : HEADING[data.scope ?? 'mile']}</h2>
         {data.scope === 'neighborhood' && (
           <p className="mt-1 text-gray-700">
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
@@ -201,15 +204,17 @@ function SavedNeighborhood() {
 export default function NearHomePage() {
   const [zip, setZip] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
+  // The ZIP code the block map is open on. It stays while a picked block is looked up, so another can be tapped.
+  const [mapZip, setMapZip] = useState<string | null>(null)
   // Reels hands the reader's area over in the history step, never the address (#5864).
   const fromReels = parseNearBlockState(useLocation().state)
   const loading = state.kind === 'loading'
   const ready = zip.length === 5 && !loading
 
-  const ask = async (where: { zip: string } | DevicePoint) => {
+  const ask = async (where: { zip: string } | DevicePoint, picked = false) => {
     try {
       const res = await withSpan('near_home.lookup', () => api.post<NearHome>('/near-home', where))
-      setState({ kind: 'done', data: res.data, zip: 'zip' in where ? where.zip : undefined })
+      setState({ kind: 'done', data: res.data, zip: 'zip' in where ? where.zip : undefined, picked })
     } catch {
       setState({ kind: 'error', message: UNAVAILABLE })
     }
@@ -219,7 +224,13 @@ export default function NearHomePage() {
     e.preventDefault()
     if (!ready) return
     setState({ kind: 'loading' })
+    setMapZip(zip)
     void ask({ zip })
+  }
+
+  const pickBlock = (point: DevicePoint) => {
+    setState({ kind: 'loading' })
+    void ask(point, true)
   }
 
   const answerMyLocation = async () => {
@@ -234,7 +245,7 @@ export default function NearHomePage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">What’s near my home?</h1>
-        <p className="mt-1 text-gray-700">Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code.</p>
+        <p className="mt-1 text-gray-700">Use your location to see the local decisions, food, shelter and health care within a mile of you. Or enter a ZIP code to see what is in that ZIP code and find your block on a map.</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-3">
         <button
@@ -283,7 +294,12 @@ export default function NearHomePage() {
         <AroundYou area={{ block: fromReels.block, block_group: fromReels.blockGroup, place: fromReels.place }} town={fromReels.placeName} />
       )}
       {state.kind === 'idle' && !fromReels && <SavedNeighborhood />}
-      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} />}
+      {mapZip && (
+        <Suspense fallback={<p role="status" className="text-gray-700">Opening the map…</p>}>
+          <BlockPicker zip={mapZip} busy={loading} onPick={pickBlock} />
+        </Suspense>
+      )}
+      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} />}
       {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (
         <NeighborhoodFollow geoid={state.data.block_group_geoid} />
       )}

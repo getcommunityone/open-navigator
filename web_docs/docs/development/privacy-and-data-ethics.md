@@ -425,6 +425,12 @@ in served data stay "First L." unless the person claims their comment and choose
   `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
   The one exception since 2026-12-29 is the search on Maps, in the next point. A form may still ask for a public place's address, such as where a
   service in an obituary is held.
+- **The block map on `/near-home` asks the Census Bureau from the reader's browser (#5965).** A reader who looks up a ZIP code
+  can tap their Census block on a map. To draw it, their browser asks the Census Bureau's map service where that ZIP code is and
+  for the block outlines in the area on screen, so the Bureau sees the ZIP code, that area and the reader's network address. The
+  map's street pictures come from OpenStreetMap, which sees the area too. Tapping a block sends nothing. "This is my block" sends
+  a point the Census gives inside that block, never where the reader tapped, in the body of `POST /api/near-home`, where it is
+  used once like a device's location. We keep neither the block nor the point.
 - **Maps can pin a street address (owner, 2026-12-29, #5639).** The owner asked to keep the old map's search by address, on
   every Maps view. It is the only place on the site that takes one, and the reader decides to use it:
   - Nothing is sent while an address is being typed. Enter or "Find this address" sends it once, in the body of
