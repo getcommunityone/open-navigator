@@ -216,6 +216,17 @@ def test_a_town_s_crashes_are_grouped_by_road_and_add_up(monkeypatch):
     assert d["first_year"] == "2020" and d["provisional_year"] == "2024"
 
 
+def test_a_town_s_crashes_are_the_ones_my_block_counts():
+    # Both count by the area nearby_place gives a crash, so a town has one number (#5869).
+    from api.routes import my_block
+
+    sql = " ".join(dc._STREETS_SQL.split())
+    for column in ("jurisdiction_id", "town_jurisdiction_id"):
+        assert f"n.{column} = (SELECT jurisdiction_id FROM place)" in sql
+        assert f"x.{column}" in my_block._WHERE["place"]
+    assert "WHERE NOT EXISTS (SELECT 1 FROM place)" in sql  # the written name only when no one place of ours has it
+
+
 def test_a_town_with_no_crash_still_says_the_years(monkeypatch):
     row = _street(None, None, None)
     d = _get(monkeypatch, _Conn([row]), STREETS, {"state": "GA", "city": "X"}).json()
@@ -261,5 +272,5 @@ def test_a_town_written_either_way_is_the_same_town():
     assert key("FORT WORTH") == key("Ft. Worth")
     assert key("MOUNT VERNON") == key("Mt Vernon")
     assert key("Fortville") == "fortville"  # whole words only
-    for side in ("c.city_name", "$2::text"):
+    for side in ("j.name", "f.city_name", "$2::text"):
         assert dc._city_key_sql(side) in dc._STREETS_SQL

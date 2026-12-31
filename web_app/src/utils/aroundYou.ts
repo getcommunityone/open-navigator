@@ -47,7 +47,7 @@ export const GROUPS: readonly Group[] = [
   g('shelter', 'Shelter', 'shelter or housing service', 'shelters and housing services', ['shelter'], '#9d174d', `From public lists of shelters and housing services. ${PRIVATE}`),
   g('health', 'Health care', 'hospital or health center', 'hospitals and health centers', ['health'], '#0e7490', 'Hospitals on the federal list, and health centers with federal funding, which see patients who can’t pay in full. The town’s page lists the health centers alone. Doctors’ offices are not counted.'),
   g('jobs', 'Job help', 'job center', 'job centers', ['jobs'], '#7c2d12', 'American Job Centers on the U.S. Department of Labor’s list.'),
-  g('crashes', 'Deadly crashes', 'deadly crash', 'deadly crashes', ['crash'], '#44403c', 'Crashes with a death in the federal record, counted by where they happened. Our street safety pages go by the town written in the record, so their count can differ.'),
+  g('crashes', 'Deadly crashes', 'deadly crash', 'deadly crashes', ['crash'], '#44403c', 'Crashes with a death in the federal record, counted by where they happened.'),
   g('nonprofits', 'Nonprofits', 'nonprofit', 'nonprofits', ['nonprofit'], '#1e3a8a', '501(c)(3) organizations on the newest IRS list, by the ZIP code and town of their mailing address. Other tax-exempt groups are not counted.'),
 ]
 
