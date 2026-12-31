@@ -6,7 +6,7 @@ title: "fix(reels): hide YouTube clips whose video is gone on card, strip, and s
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: claude-code
-head_sha: 24be7c93916f05e4c9a4aca0f2a174bddf7e88fd
+head_sha: 29ef60533ccaacc4e6c1bf52ef98effcf98ce698
 verdict: approve-with-nits
 ---
 
