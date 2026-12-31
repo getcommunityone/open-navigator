@@ -238,12 +238,13 @@ PLACE_PICK_DAYS = 365
 
 
 def build_local_news_query(
-    state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+    state_code: str | None, city: str | None, jurisdiction_id: str | None = None, topics: list[str] | None = None
 ) -> tuple[str, list] | None:
     """SQL and params for the local government stories from a place's own news site (``place_local_news``, #4916),
     from the last ``LOCAL_NEWS_DAYS`` days (``PLACE_PICK_DAYS`` for one a person added), newest first, capped. None for a national request: these stories are
     only ever shown for the place they serve. Rows have the same columns as ``build_news_query``'s, plus
-    ``archive_url``."""
+    ``archive_url``. With ``topics``, only a story ``news_story`` files under one of them: the table has no topic of its
+    own, so a story whose topic isn't known is left out (#5690)."""
     if not (state_code or city or jurisdiction_id):
         return None
     params: list = [state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP, LOCAL_NEWS_DAYS,
@@ -252,6 +253,12 @@ def build_local_news_query(
     if jurisdiction_id:
         params.append(jurisdiction_id)
         exact = "      AND l.jurisdiction_id = $6::text\n"
+    if topics:
+        params.append(topics)
+        exact += (
+            "      AND EXISTS (SELECT 1 FROM news_story t WHERE t.news_item_id = l.news_item_id "
+            f"AND t.topic_slug = ANY(${len(params)}::text[]))\n"
+        )
     sql = """
     SELECT l.place_local_news_id AS news_story_id, l.news_item_id, 'local-news' AS topic_slug, l.title, l.match_text,
            l.url, 'article' AS url_kind,
@@ -315,7 +322,7 @@ async def news(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
-                local = build_local_news_query(state_code, city_clean, place_id) if not topic_clean else None
+                local = build_local_news_query(state_code, city_clean, place_id, topics_list) if not topic_clean else None
                 if local:
                     try:
                         local_rows = await conn.fetch(local[0], *local[1])
