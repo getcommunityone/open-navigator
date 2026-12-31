@@ -138,6 +138,7 @@ def test_one_persons_case_is_left_out(item):
     ("26-1316 Resolution approving the 2027 paving budget", "Resolution approving the 2027 paving budget"),
     ("191 PH-Lease Agreement for the county airport", "Lease Agreement for the county airport"),
     ("Discuss and/or take action to accept the county waste policy for 2027", "Accept the county waste policy for 2027"),
+    ("Consideration of and action on an ordinance for the sign code downtown", "Ordinance for the sign code downtown"),
     (": Underground cable agreement with the power company", "Underground cable agreement with the power company"),
     ("202601587 ORDINANCE submitted by Jane Q. Roe, City Manager, on 5/20/2026, authorizing the paving contract",
      "ORDINANCE authorizing the paving contract"),
@@ -257,3 +258,64 @@ def test_a_zoning_code_filed_as_an_agenda_gives_nothing_5889():
 def test_a_name_in_an_aside_cut_in_half_is_left_off_5889():
     said = tidy("Ordinance amending the utility tax code for the water, sewer and power lines of the old mill quarter and the new one by the lake (Example/Sample and others)")
     assert said.endswith("…") and "Example" not in said
+
+
+@pytest.mark.parametrize("line", [
+    "1. Renewal of a part-time agreement for Donnalee Roewood - Personal Property Appraiser",
+    "1. Revised Purchasing Policy - Purchasing Manager, Taralynne Roewood",
+    "1. Notice of a contract at the mill – Mico Roewood – Construct new commercial building",
+    "1. RENEWAL OF A PART-TIME AGREEMENT FOR DONNALEE ROEWOOD",
+])
+def test_a_name_no_list_of_first_names_holds_leaves_the_item_out_5889(line):
+    assert agenda_items(line) == []
+
+
+@pytest.mark.parametrize("line", [
+    "1. Proposal for a weather station in the park (Greg)",
+    "1. Proposal for a weather station in the park (Roewood)",
+])
+def test_the_name_in_brackets_at_the_end_comes_off_5889(line):
+    assert agenda_items(line) == ["Proposal for a weather station in the park"]
+
+
+@pytest.mark.parametrize("line", [
+    # "business" here is the meeting's own, and says nothing about what stands at the address.
+    "1. 12 Mill Street-Request for Certificate of Compliance-DEP file #224 All business not reasonably anticipated to be discussed",
+    "1. 12 Mill Street - Certificate of Compliance for the drainage work, sent to the county by the engineers of the state office",
+    "1. Conditional use agreement for 221 South Mill",
+])
+def test_words_far_from_a_house_number_dont_make_it_a_business_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_a_business_at_its_address_stays_5889():
+    got = agenda_items("1. Conditional use for a restaurant at 4400 Mill Road, first reading\n")
+    assert got == ["Conditional use for a restaurant at 4400 Mill Road, first reading"]
+
+
+@pytest.mark.parametrize("line", [
+    "1. Opposing two-way traffic helps to control speed on the roadway",
+    "1. Thick black line shows the growth boundary around the mill road",
+    "1. Ordinance First Readings",
+    "1. Budget Adjustment Resolution",
+    "1. Site Plan Modification",
+    "1. Public Hearing and Action Thereon",
+    "1. Public Hearing – Zoning Map Amendment – 900",
+    "1. Fund 440 (Tax Abatement for the old mill) - $0",
+    "1. Site Location: 8409 zoning lot by the mill",
+    "1. Approve Annexation Request 391-26 for land containing",
+    "1. Besides zoning, it also allows for the creation of tax increment districts",
+    "1. LVotion to approve the edits to the library policy",
+    "1. Agreement with Roewood",
+    "1. Waive full reading and introduce by title only Ordinance No. 391 on the sign code",
+    "1. Short-term rental regulations and proposing the addition of Chapter",
+    "1. Ordinance No. . an Ordinance of the City Council of the City of Testville, Mill County, Florida, Amending the Code of Ordinances of the City of Testville to Reflect the changes made by the state in 2026",
+    "1. Ordinance of the Borough of Testville, Mill County, Pennsylvania, to Amend Chapter 27 of the Code of Ordinances of the Borough of Testville",
+])
+def test_sentences_broken_lines_and_bare_titles_are_no_items_5889(line):
+    assert agenda_items(line) == []
+
+
+def test_a_short_form_in_brackets_keeps_its_capitals_5889():
+    assert tidy("RESOLUTION TO JOIN THE UTILITY SERVICE AUTHORITY (USA) WATER PLAN") == "Resolution to Join the Utility Service Authority (USA) Water Plan"
+    assert "(LSA)" in tidy("RESOLUTION TO ACCEPT THE LOCAL SHARE ACCOUNT (LSA) GRANT")
