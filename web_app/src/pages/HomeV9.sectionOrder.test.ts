@@ -44,12 +44,12 @@ describe('Home with a town, or National', () => {
     expect(feed).toContain('asked={weeklyAsked} onAsk={onWeekly}')
   })
 
-  it('has beside it the next meetings, how officials voted (#5633), the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
-    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && first}', '{!narrow && second}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+  it('has beside it the next meetings, the weekly email (#5861), how officials voted (#5633), one card for the towns and topics followed (#5628), and the shortcuts', () => {
+    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && first}', '{!narrow && weekly}', '{!narrow && last}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
   })
 
   it('has the next meetings first, and the votes first when there is no meeting on record (#5798)', () => {
-    expect(feed).toContain('const [first, second] = coming.none ? [votes, next] : [next, votes]')
+    expect(feed).toContain('const [first, last] = coming.none ? [votes, next] : [next, votes]')
   })
 
   it('draws the weekly email and the next meetings once: on a phone, under the first decision, and the votes under the second', () => {

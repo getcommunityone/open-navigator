@@ -70,10 +70,14 @@ neighborhood saved with their account, and says how far that reaches ("within a 
 
 ## Fewer filters, no dead end: 30 December 2026 (#5798)
 
-- **No meeting on record.** The next meetings' card says so in one line and goes under **How your officials voted**. Its one link
+- **No meeting on record.** The next meetings' card says so in one line and goes last, under the weekly email, which stands second
+  beside the feed so its button is on the first screen (#5861). Its one link
   is the town's own schedule (`participation.meetings_page_url` in `GET /api/places/{id}/upcoming-meetings`), else the town's
   Meetings page.
 - **One row of topic buttons** on a computer: All, Split votes and three topics, then **More topics** (`TOP_TOPICS`).
+- **On a phone** (31 December 2026, #5863): All, Split votes and the topic picked, each whole, then **More topics**. Until then
+  the row scrolled sideways and was cut through a word. A headline over 90 letters is one size smaller, in the same words, and
+  the summary has two lines, so the weekly email's button is nearer the first screen. The card says the email is free.
 - **"Because you follow Tuscaloosa"** is on a card only when the list has more than one town. With one, the heading names it.
 
 ## How much is on record: 30 December 2026 (#5815)
@@ -127,7 +131,9 @@ All three pass through `redact_response`.
   address `?feed=contested` opens it.
 - **Followed topics stay in the reader's towns.** The country's meetings on those topics are in everyone's list, **Topics you
   follow**.
-- **Result badges** have one look for every result, and the word is always there. "Not stated" and the like get no badge.
+- **Result badges** use the site's result colours (`TONE_CLASS`), the same as Reels and a decision's page, and the word is
+  always there. Until 31 December 2026 every result had one colour, so "Denied" looked like "Approved" (#5861). "Not stated"
+  and the like get no badge.
 - **Watch at 7:26** shows only when we hold the moment. Otherwise the button says **Watch meeting**.
 - **A card with no recording** shows the town's own photo with its credit, or a drawing marked as an illustration.
 - **The count in What people are talking about** is the count of the page it opens, `/what-people-say`

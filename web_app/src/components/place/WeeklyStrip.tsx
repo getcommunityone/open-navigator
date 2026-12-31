@@ -17,7 +17,7 @@ export default function WeeklyStrip({ place, own }: {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-b-md border border-t-0 border-teal-200 bg-[#ecfdf5] px-4 py-3 max-sm:gap-x-2 max-sm:px-3 max-sm:py-2" data-testid="town-weekly-strip">
       <p className="m-0 min-w-[8rem] flex-1 text-[15px] leading-snug text-gray-900 max-sm:basis-full">
-        <strong>One email a week</strong> about {place.name}.
+        <strong>One free email a week</strong> about {place.name}.
       </p>
       {own}
       <Link

@@ -28,6 +28,9 @@ const FULL_NAME = "[A-Z][a-z'’-]+ [A-Z][a-z'’-]+"
 /** Words that name a part in the meeting, not a person: "University Commercial Applicant is requesting" (#5837). */
 const ROLE = '(Applicants?|Petitioners?|Owners?|Developers?|Staff|Commission|Council|Board|Department|Committee|Company)'
 const AND = ',?( and)?( uh| um)? '
+/** What stands on a street without being a person: "the Library on 10th Avenue", "Work on Example Road" (#5861). */
+const THING = '(Bridge|Building|Center|Church|Construction|Crossing|Developments?|Hospital|Hotel|House|Houses|Improvements?|Library|Lights?|Lot|Lots|Market|Park|Parking|Paving|Plaza|Projects?|Property|Properties|Rentals?|Repairs?|School|Sidewalks?|Signs?|Site|Speeding|Station|Store|Tower|Traffic|Village|Work|And|But|Down|Is|It|Off|Or|Out|Over|So|That|There|This|Those|Up)'
+const ON_A_STREET = `(\\d+(st|nd|rd|th)|[A-Z][a-z'’-]+) ${STREET.replace(/[a-z]+/g, (w) => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`)}\\b`
 
 /**
  * What gives a resident away in a minute of a meeting where speakers are called up one after another. Below the first, each
@@ -41,6 +44,8 @@ const GIVES_AWAY: readonly { says: (text: string) => boolean; before?: number; a
   { says: found(/\b[A-Z][a-z]+[.,]? (\d{5}|\d{2},\d{3})\b/), before: 2 },
   // "2987, Example Street"
   { says: found(new RegExp(`\\b\\d{1,6}, ([\\w.'’]+,? ){1,3}${STREET}\\b`, 'i')) },
+  // A person by the street they live on: "Jane on 10th Avenue" (#5861).
+  { says: found(new RegExp(`\\b(?!${ROLE}\\b|${THING}\\b)[A-Z][a-z'’-]+( [A-Z]\\.)? (over )?(on|at|off|from) ${ON_A_STREET}`)) },
   // A surname spelled out letter by letter.
   { says: found(/\b([a-z][\s.,-]+){3}[a-z]\b/i) },
   // Someone's family, and what is said of it: who is ill, how old they are, where they live.
