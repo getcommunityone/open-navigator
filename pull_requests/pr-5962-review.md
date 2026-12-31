@@ -5,7 +5,7 @@ title: "feat(web_app): Reels play on by themselves and swipe by meeting"
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: ac2d9f2479ec60a7f61f696617532ea9f1aa53fd
+head_sha: 531d1317bb3cf76aa34e2cdbe2617a0deca240da
 verdict: approve
 ---
 
@@ -18,10 +18,13 @@ Automated review (#648) for PR #5962 on `feat/5900-reels-next-clip`. Heuristic r
 
 ## Scope of Change
 
+- `pull_requests/pr-5962-review.md`
+- `web_app/src/components/reels/ClipCaptions.tsx`
 - `web_app/src/components/reels/ClipEnd.test.tsx`
 - `web_app/src/components/reels/ClipEnd.tsx`
 - `web_app/src/components/reels/FileReelPlayer.skip.test.tsx`
 - `web_app/src/components/reels/FileReelPlayer.tsx`
+- `web_app/src/components/reels/ReelDetails.tsx`
 - `web_app/src/components/reels/ReelPager.tsx`
 - `web_app/src/components/reels/ReelStage.fileClip.test.tsx`
 - `web_app/src/components/reels/ReelStage.tsx`
@@ -32,7 +35,9 @@ Automated review (#648) for PR #5962 on `feat/5900-reels-next-clip`. Heuristic r
 - `web_app/src/components/reels/useClipPlayer.test.ts`
 - `web_app/src/components/reels/useClipPlayer.ts`
 - `web_app/src/components/reels/wholeMeeting.test.tsx`
+- `web_app/src/pages/ReelsPage.test.tsx`
 - `web_app/src/pages/ReelsPage.tsx`
+- `web_app/src/utils/meetingTrack.test.ts`
 - `web_app/src/utils/meetingTrack.ts`
 - `web_app/src/utils/reelChoice.test.ts`
 - `web_app/src/utils/reelChoice.ts`
@@ -42,7 +47,7 @@ Automated review (#648) for PR #5962 on `feat/5900-reels-next-clip`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `ac2d9f2479ec`.
+See the PR checks on `531d1317bb3c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
