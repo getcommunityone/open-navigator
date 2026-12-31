@@ -40,7 +40,7 @@ from loguru import logger
 from scrapers.suiteone.scrape import _resolve_dsn
 
 #: Raise it when a rule changes: every agenda is then read again.
-RULES_VERSION = 8
+RULES_VERSION = 9
 MAX_ITEMS = 3
 MAX_CHARS = 150
 MIN_CHARS = 18
@@ -98,7 +98,7 @@ _NOTICE = re.compile(
 #: ("Scott and Lee Doe - Variance"), so these are left out whole.
 _ONE_PERSONS_CASE = re.compile(
     r"\b(?:variances?|applicants?|petition(?:er|ed)?s?|appellants?|claimants?|appeal(?:s|ing)? (?:of|by|from)|filed by|submitted by|"
-    r"appli(?:cation|ed) (?:from|of|by)|request(?:s|ed|ing)? (?:of|by|from)|on behalf of|property owners?|owners?:|owned by|"
+    r"appli(?:cation|ed) (?:from|of|by)|request(?:s|ed|ing)? (?:of|by|from)|on behalf of|property owners?|et al|owners?:|owned by|"
     r"home occupation|special exceptions?|certificates? of appropriateness|setbacks?|easements?|demoli\w+|nuisances?|liens?|code enforcement|abatement of)\b",
     re.IGNORECASE,
 )
@@ -194,10 +194,17 @@ _ADDRESS_LAST = re.compile(
     r"[\s,;(]*(?:[-–—:]|\b(?:on |for )?(?:the )?(?:property |propert(?:y|ies) |parcel |lot )?(?:located |situated |known as )?(?:at|as)\b)?[\s(]*(?:the )?(?=" + _HOUSE.pattern + r").*$", re.DOTALL
 )
 #: A sentence that only led up to the address: "... for a Short-Term Rental. The physical address is".
-_ADDRESS_FOLLOWS = re.compile(r"\. ?(?:the )?(?:(?:physical |street |site )?(?:address|property|site|parcel)(?: is)?|located|site location)(?: located)?(?: at)?\s*:?$", re.IGNORECASE)
-_BROKEN_OFF = re.compile(
-    r"(?:\b(?:located|addressed|known|situated|portions?|property|parcel|near|at|is|are|be|and|or|of|the|a|an|to|for|from|on|in|by|with|as|be|between|owned|address)|&|\d)$", re.IGNORECASE
+_ADDRESS_FOLLOWS = re.compile(
+    r"(?:\. ?(?:the )?(?:(?:physical |street |site )?(?:address|property|site|parcel)(?: is)?|located)(?: located)?(?: at)?|[.\s–-]*\b(?:(?:general|site|property) )?(?:location|located generally|generally located))\s*:?$",
+    re.IGNORECASE,
 )
+_BROKEN_OFF = re.compile(
+    r"(?:\b(?:located|addressed|known|situated|portions?|property|parcel|near|behind|at|is|are|be|and|or|of|the|a|an|to|for|from|on|in|by|with|as|between|owned|cityowned|address|real|rezone|rezoning|"
+    r"acquire|lease|multi|single|city|generally)|&|\d)$",
+    re.IGNORECASE,
+)
+#: A lot in a subdivision or a parcel number finds the house as an address does.
+_LOT = re.compile(r"\b(?:lots?|block|parcel(?: (?:no\.?|number|id))?|tax map|apn)[ #:]*\d", re.IGNORECASE)
 #: How far from a house number the words that say what stands there are looked for.
 NEAR_CHARS = 60
 #: "All business not reasonably anticipated to be discussed": the meeting's business, not one at the address before it.
@@ -249,6 +256,11 @@ _NAMED_AFTER = re.compile(
     r"Subdivision|Addition|Estates|Acres|Manor|Commons|Crossing|Station|Airport|Cemetery|Church|Building|Hall|House|Tower|Mill|Dam|Reservoir|Basin|"
     r"Company|Co|Corporation|Corp|Inc|Llc|Group|Partners|Associates|Engineering|Construction|Foundation|Trust|Fund|Act|Code|Department|Police|Fire|Water|"
     r"Public|Independent|Unified|Community|Municipal|Regional|Housing|Economic|Development|Zoning|Planning|Avenue|Resolution|Ordinance|Texas|North|South|East|West)$"
+)
+#: "Final Review by Jane Park, an agent for ...": after "by", a last name that is also a kind of place is a last name.
+_BY_SOMEBODY = re.compile(
+    r"\bby ([A-Z][a-z]+) (?:[A-Z]\.? )?(?:Park|Hall|Hills?|Fields?|House|Church|Lake|Forest|Woods|Bridge|Mill|Pond|Bay|Falls|West|North|East|South|Lane|Court|Way|Place|Point|Farm|Station)\b"
+    r"|, (?:an? )?(?:agent|attorney|representative) (?:for|of)\b"
 )
 #: The government's own name says nothing about the item ("Resolution of the City of Testville").
 _GOVERNMENT = re.compile(r"\b(?:City|Town|Village|County|Borough|Township) of (?:the )?(?:(?:City|Town|Village|County|Borough|Township) of )?[A-Z][\w'’.]*(?: [A-Z][\w'’]*)?(?:, [A-Z][a-z]+(?: County)?)*|\b[A-Z][a-z]+ County\b")
@@ -395,12 +407,12 @@ def _is_a_home(item: str) -> bool:
 def _without_address(item: str) -> str:
     """The item up to the home address that ends it (#5889): the request can be told, the place can't. What follows an address
     (an owner, an applicant) goes with it. An item that opens with its address, or that breaks off without it ("rezone a parcel
-    located"), keeps it, and is then left out."""
+    located"), or that still gives the lot, keeps it, and is then left out."""
     if not _is_a_home(item):
         return item
     end = _ADDRESS_LAST.search(item)
     said = _ADDRESS_FOLLOWS.sub("", item[: end.start()]).rstrip(" ,;:-–—(") if end else ""
-    return item if len(said) < MIN_CHARS or _BROKEN_OFF.search(said) else said
+    return item if len(said) < MIN_CHARS or _BROKEN_OFF.search(said) or _BROKEN_OFF.search(tidy(said)) or _LOT.search(said) else said
 
 
 def _rank(item: str) -> int | None:
@@ -430,6 +442,9 @@ def is_private(item: str) -> bool:
     if couple and any(name.lower() in given_names() for name in couple.groups()):
         return True
     if any(m[1].lower() in given_names() for m in _LAST_NAME_FIRST.finditer(item)):
+        return True
+    by = _BY_SOMEBODY.search(item)
+    if by and (by[1] is None or by[1].lower() in given_names()):
         return True
     last = _LAST_WORD.search(item)
     if last and last[1].lower() in given_names() - _ALSO_WORDS:

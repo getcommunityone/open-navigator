@@ -334,6 +334,10 @@ def test_a_short_form_in_brackets_keeps_its_capitals_5889():
         ("5. Ordinance for a Short-Term Rental in an area zoned Retail. The physical address is 204 E. Example Street", "Ordinance for a Short-Term Rental in an area zoned Retail"),
         ("5. Rezoning application to rezone a parcel of land currently addressed 88 Example Road", None),  # breaks off without it
         ("5. 88 Example Road, rezoning to residential", None),  # opens with it
+        ("5. Special Use Permit for an accessory dwelling on Lot 15, Block 2, Example Heights Subdivision, 9 Example Road", None),  # the lot is the house
+        ("5. Rezone to residential for a new lot on Mill Road; Example, et al. - 9 Example Road", None),  # an owner's last name
+        ("5. Ordinance to annex approximately 0.82 acre of real property at 9 Example Road", None),
+        ("5. Site plan for a parking lot replacement. Location: 9 Example Road", "Site plan for a parking lot replacement"),
     ],
 )
 def test_a_home_address_goes_and_the_request_stays_5889(line: str, shown: str | None) -> None:
@@ -345,3 +349,9 @@ def test_a_home_address_goes_and_the_request_stays_5889(line: str, shown: str | 
 def test_a_long_item_is_not_cut_in_the_middle_of_an_address_5889() -> None:
     long = "Ordinance on the amended development plan for the townhome project that the commission approved on July 6, 2026 for the owners at 3793  Example  Drive"
     assert "3793" not in " ".join(agenda_items(f"AGENDA\n1. Call to Order\n2. {long}\n3. Adjournment"))
+
+
+@pytest.mark.parametrize("who", ["by Susan Park, an agent for Example Holdings", "by Susan Park to the board", "by Example Person, attorney for the owners"])
+def test_a_last_name_that_is_also_a_place_is_a_name_after_by_5889(who: str) -> None:
+    assert agenda_items(f"AGENDA\n1. Call to Order\n2. Submission of Application for Major Subdivision - Final Review {who}\n3. Adjournment") == []
+    assert agenda_items("AGENDA\n1. Call to Order\n2. Contract for parking lot paving by Susan Park Road\n3. Adjournment") == []  # left out rather than guessed

@@ -104,7 +104,7 @@ last-meeting group had 34 of 40, below the bar of 36.
 No person's name was found in the 3,176 different items the table holds, by reading every word in them that could be a
 name. A rule can still miss one: a name made only of ordinary words is not told from the words.
 
-**A home address goes, the request stays (rules version 8).** An item that ends in a home address is shown up to the address:
+**A home address goes, the request stays (rules version 9).** An item that ends in a home address is shown up to the address:
 "Amended development plan for the townhome project approved on July 6, 2026 zoned Res-F" for Mountain Brook's Planning
 Commission of 4 January 2027. The address, and anything after it, is left off. An item that opens with its address, or
 breaks off without it, is still left out whole. On the 2,378 agendas of the next 14 days this added 34 items and took away
