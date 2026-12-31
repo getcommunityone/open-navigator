@@ -17,7 +17,8 @@ from api.content_safety import safe_sql
 
 DBT = Path(__file__).resolve().parents[2] / "dbt_project"
 PLATFORM = "civicplus_agenda_center"
-MACROS = ("meeting_title_terms", "platform_meeting_body_key", "platform_meeting_file_key", "canceled_meeting_title_regex")
+MACROS = ("meeting_title_terms", "platform_meeting_body_key", "platform_meeting_file_key", "canceled_meeting_title_regex",
+          "upcoming_meeting_body_key")
 
 TABLES = """
     CREATE TEMP TABLE tmp_jurisdictions (
@@ -49,6 +50,10 @@ TABLES = """
     CREATE TEMP TABLE tmp_bronze_event_youtube (
         video_id text, jurisdiction_id text, state_code text, state text, title text, event_date date, video_url text,
         duration_minutes int, last_updated timestamp, loaded_at timestamp
+    );
+    CREATE TEMP TABLE tmp_int_city_calendar_meeting (
+        city_calendar_meeting_id text, jurisdiction_id text, body_name text, meeting_date date, meeting_time text,
+        location text, source_url text, fetched_at timestamptz
     );
 """
 
@@ -205,6 +210,66 @@ def test_the_coming_up_list_keeps_every_civicplus_file(cur) -> None:
     kept = {r[0].removeprefix("platform:") for r in cur.fetchall()}
     assert kept - {"legistar", "granicus"} == KEPT | {"cp-finance", "agenda:own", "youtube:v2"}
     assert len(kept & {"legistar", "granicus"}) == 1
+
+
+def _calendar(cur, key: str, body: str, days: int, at: str = "7:00 PM", place: str = "City Hall, 56 Church Street") -> None:
+    cur.execute(
+        "INSERT INTO tmp_int_city_calendar_meeting VALUES (%s, 'j1', %s, current_date + %s, %s, %s, 'https://a.gov/c', now())",
+        (key, body, days, at, place),
+    )
+
+
+def _coming_up(cur) -> dict[str, tuple]:
+    cur.execute(f"SELECT source_key, meeting_time, location FROM ({_render('models/marts/upcoming_meeting.sql')}) u")
+    return {r[0]: r[1:] for r in cur.fetchall()}
+
+
+@pytest.mark.db
+def test_a_place_with_no_video_is_listed_from_its_own_calendar(cur) -> None:
+    """#5780: the calendar's meetings are coming up, with time and place; past, canceled and far-off ones aren't."""
+    _calendar(cur, "council", "City Council", 5)
+    _calendar(cur, "canceled", "Planning Commission - CANCELED", 5)
+    _calendar(cur, "held", "City Council", -5)
+    _calendar(cur, "typo", "City Council", 4000)
+    assert _coming_up(cur) == {"calendar:council": ("7:00 PM", "City Hall, 56 Church Street")}
+
+
+@pytest.mark.db
+def test_a_meeting_on_the_calendar_and_an_agenda_page_counts_once(cur) -> None:
+    """#5780: the agenda's row stays and takes the calendar's time and place; another board that day is its own row."""
+    _meeting(cur, "council-file", "current_date + 5", body="City Council", title="City Council Agenda", agenda=_file(1))
+    _calendar(cur, "council", "City Council Meeting", 5)
+    _calendar(cur, "planning", "Planning Commission", 5, "5:30 PM", "Room 2")
+    assert _coming_up(cur) == {
+        "platform:council-file": ("7:00 PM", "City Hall, 56 Church Street"),
+        "calendar:planning": ("5:30 PM", "Room 2"),
+    }
+
+
+@pytest.mark.db
+def test_two_sessions_of_one_board_give_the_agenda_neither_time(cur) -> None:
+    """#5780: which of the two the agenda is for can't be told, so nothing is guessed."""
+    _meeting(cur, "council-file", "current_date + 5", body="City Council", agenda=_file(1))
+    _calendar(cur, "early", "City Council", 5, "4:00 PM")
+    _calendar(cur, "late", "City Council", 5, "7:00 PM")
+    assert _coming_up(cur) == {"platform:council-file": (None, None)}
+
+
+@pytest.mark.db
+def test_a_file_with_no_board_named_may_be_the_calendars_meeting(cur) -> None:
+    """#5780: counted once, as the file, rather than twice."""
+    _meeting(cur, "unnamed", "current_date + 5", body=None, agenda=_file(1))
+    _calendar(cur, "council", "City Council", 5)
+    _calendar(cur, "next", "City Council", 12)
+    assert set(_coming_up(cur)) == {"platform:unnamed", "calendar:next"}
+
+
+@pytest.mark.db
+def test_a_livestream_on_a_calendar_meetings_day_is_that_meeting(cur) -> None:
+    _calendar(cur, "council", "City Council", 5)
+    cur.execute("INSERT INTO tmp_bronze_event_youtube VALUES ('v1', 'j1', 'MA', 'Massachusetts', 'City Council Meeting', "
+                "current_date + 5, NULL, 0, now(), now())")
+    assert set(_coming_up(cur)) == {"calendar:council"}
 
 
 @pytest.mark.db

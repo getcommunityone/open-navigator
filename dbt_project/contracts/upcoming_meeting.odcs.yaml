@@ -19,7 +19,7 @@ schema:
   name: upcoming_meeting
   physicalName: public.upcoming_meeting
   logicalType: object
-  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream. One row per (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id). The place''s "Coming up" list and "Add to calendar" read it. Rule and coverage: web_docs/docs/development/upcoming-meetings.md.'
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, the government''s own CivicPlus calendar (#5780), or its scheduled livestream. One row per (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id). The place''s "Coming up" list and "Add to calendar" read it. Rule and coverage: web_docs/docs/development/upcoming-meetings.md.'
   dataGranularityDescription: 'One row per (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id).'
   properties:
   - id: upcoming_meeting_id
@@ -46,13 +46,13 @@ schema:
     name: source_key
     logicalType: string
     physicalType: text
-    description: 'The meeting''s source and id: ''platform:<platform_meeting_id>'', ''agenda:<event_meeting_document_id>'' or ''youtube:<video_id>''.'
+    description: 'The meeting''s source and id: ''platform:<platform_meeting_id>'', ''agenda:<event_meeting_document_id>'', ''calendar:<city_calendar_meeting_id>'' or ''youtube:<video_id>''.'
     required: true
   - id: source
     name: source
     logicalType: string
     physicalType: text
-    description: platform (a meeting platform calendar), agenda (a posted agenda with no platform meeting) or livestream (a scheduled government livestream).
+    description: platform (a meeting platform calendar), agenda (a posted agenda with no platform meeting), calendar (the government's own website calendar) or livestream (a scheduled government livestream).
     required: true
     quality:
     - type: library
@@ -61,6 +61,7 @@ schema:
         validValues:
         - platform
         - agenda
+        - calendar
         - livestream
       mustBe: 0
       dimension: conformity
@@ -99,7 +100,7 @@ schema:
     name: meeting_time
     logicalType: string
     physicalType: text
-    description: Start time as the source wrote it; null when it gives none (CivicClerk and livestreams give none).
+    description: Start time as the source wrote it, or as the government's own calendar prints it for the same meeting; null when neither gives one.
   - id: body_name
     name: body_name
     logicalType: string
@@ -114,7 +115,7 @@ schema:
     name: location
     logicalType: string
     physicalType: text
-    description: Where it is held, when the source says.
+    description: Where it is held, when the source or the government's own calendar says.
   - id: agenda_url
     name: agenda_url
     logicalType: string
@@ -130,7 +131,7 @@ schema:
     name: source_label
     logicalType: string
     physicalType: text
-    description: 'What source_url is: Agenda, Meeting page or Livestream.'
+    description: 'What source_url is: Agenda, Meeting page, Calendar or Livestream.'
     required: true
   - id: platform
     name: platform

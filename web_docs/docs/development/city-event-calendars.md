@@ -57,7 +57,7 @@ lands one row per card in `bronze.bronze_city_event` (PK `city_calendar_id`, `so
 Build with named models only:
 
 ```bash
-~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select city_event_calendar_seed stg_city_event city_event city_event_calendar local_event
+~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select city_event_calendar_seed stg_city_event int_city_event_calendar int_city_calendar_meeting city_event city_event_calendar local_event upcoming_meeting
 ```
 
 ## The calendar widget: what is kept and dropped (#4426)
@@ -89,3 +89,39 @@ widget's kept count and the dropped count by reason. A card and a widget entry f
 (the card wins, it carries the link).
 
 A new city's widget needs its own check of the dropped entries before its `read_method` is switched to `cards+widget`.
+
+## CivicPlus government calendars (#5780)
+
+Many governments run their website on CivicPlus, and each such site has a calendar at `/calendar.aspx`. It holds public
+meetings (board, start time, room, street address) as well as city events. We read it for the 1,993 governments with a
+CivicPlus Agenda Center on record.
+
+```bash
+python -m scrapers.venues.civicplus_calendar --jurisdiction-id mountain_brook_0151696 --show   # reads, saves nothing
+python -m scrapers.venues.civicplus_calendar --apply                                           # every site, largest first
+```
+
+- **One request a month.** `/calendar.aspx?view=list&year=2027&month=1` gives the whole month with every entry's details,
+  so no entry is opened on its own. We read this month and the next two. `PoliteClient` reads robots.txt, waits at least 2
+  seconds between requests (many of these sites ask for more) and stops at a 403, 429 or bot check. The iCalendar feed,
+  which robots.txt disallows, is never asked.
+- **Speed and the brake:** these sites share CivicPlus's servers. At 30 sites at once (2026-12-30) the first 600 went
+  well, then one site after another answered "too many requests" (429), and we stopped by hand after about 1,100 of 1,995.
+  So a run now asks 8 sites at once, and stops by itself when 10 of the last 50 sites answer 429. A site read in the last
+  6 days is skipped, so the next run carries on where this one stopped. Leave it for another day; don't start it again
+  the same day.
+- **What an entry gives:** title, day, start time, place and street address, as printed. "All Day" gives no time. Every entry
+  carries the city and ZIP by default, so only one with a street counts as an address.
+- **Meetings** of the government's own bodies have `drop_reason = 'public_meeting'`. They are not events: they go to
+  [Upcoming meetings](./upcoming-meetings.md). Another group's board on the city's calendar (the chamber of commerce, a
+  veterans' post, the school board on a city's site) has `other_organization` and is listed nowhere.
+- **A school district on its town's website** lists only the school board's own meetings (a title with "school" or
+  "education"). The town lists every board.
+- **Left out of `city_event` by title:** anything not for a general audience (`not_for_a_general_audience_regex`), and
+  notices such as trash or tree collection, a closed office or the holiday itself (`not_a_city_event_regex`).
+- **Events** go through the rules in the table on this page, plus two for county calendars: anything about voting is
+  `political_event`, and holidays, court dockets, staff courses and road closures are `unclassified`.
+- **Rows** are in `bronze.bronze_city_event`, `city_calendar_id = 'civicplus:<jurisdiction_id>'`. Reading an unchanged entry
+  again renews its row. An entry gone from the newest read has left the calendar, and is not listed.
+
+Build: `stg_city_event int_city_event_calendar int_city_calendar_meeting city_event city_event_calendar local_event upcoming_meeting`.

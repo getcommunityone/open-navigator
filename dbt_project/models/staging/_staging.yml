@@ -2413,7 +2413,8 @@ sources:
           source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.city_calendar`. A card that prints
           a range keeps both ends (event_date, event_end_date); a card with no calendar date is not landed.
           linked_url is where the card links, ticket_url the same link when the card's button is a ticket button;
-          neither is fetched.
+          neither is fetched. CivicPlus government calendars (#5780, `python -m scrapers.venues.civicplus_calendar`) land here
+          too, city_calendar_id 'civicplus:<jurisdiction_id>', with the entry's street address in address_text.
       - name: bronze_venue_candidate
         description: >
           Venue candidates found for a state's cities (#3380 part 2), one row per source and candidate (PK source,
