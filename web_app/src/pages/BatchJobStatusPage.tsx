@@ -47,7 +47,7 @@ import MeetingPlacesPanel from '../components/batch/MeetingPlacesPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
 import SpeakerSources from '../components/batch/SpeakerSources'
 import { DiscoverPaceDetails } from '../components/batch/DiscoverPaceDetails'
-import { discoverPaceLabel, latestIso } from '../components/batch/discoverPaceLogic'
+import { discoverPaceLabel, latestIso, stageActivityTitle } from '../components/batch/discoverPaceLogic'
 import {
   MAX_DAYS,
   MAX_VIDEOS_PER_PLACE,
@@ -2415,15 +2415,22 @@ export default function BatchJobStatusPage() {
                     videosDone: videosDoneCount,
                   })
                   const running = runningStages.has(st.stage)
-                  // #4593: a running Discover's Last activity also follows its log, so the column moves even while the
-                  // page shows a saved copy (from_saved) or the searches are used up and no search stamp lands.
+                  // #4593, #5893: keep each stage's recorded last_at visible even while showing a saved copy
+                  // (from_saved) so rows show their real age instead of "No recent timestamp"; while running,
+                  // also follow the outside log.
                   const outsideLogAt =
                     st.stage === 'discover' && running && discoverStep?.state === 'running'
                       ? discoverStep.last_at
                       : st.stage === 'transcripts_diarized' && running && geminiStep?.state === 'running'
                         ? geminiStep.last_at
                         : ''
-                  const activityIso = latestIso(data.from_saved ? '' : r?.last_at, outsideLogAt)
+                  const activityIso = latestIso(r?.last_at, outsideLogAt)
+                  const activityTitle = stageActivityTitle({
+                    running,
+                    fromSaved: data.from_saved,
+                    rowLastAt: r?.last_at,
+                    activityIso,
+                  })
                   const ago = agoFromIso(activityIso || undefined)
                   const summary24h = stage24hSummary({
                     stage: st.stage,
@@ -2540,7 +2547,7 @@ export default function BatchJobStatusPage() {
                             className={
                               running ? 'font-medium tabular-nums text-emerald-700' : 'tabular-nums text-slate-600'
                             }
-                            title={running ? 'Last activity (stage is running)' : 'Last activity'}
+                            title={activityTitle}
                           >
                             {ago ?? '—'}
                           </span>
