@@ -3,9 +3,9 @@ pr: 5739
 branch: feat/5700-archive-meetings-on-site
 title: "feat(meetings): archive.org meetings are on the site, with their words, counted once (#5700)"
 author: jcbowyer
-reviewed_at: 2026-12-30
+reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: b86174c6f05e74c77eb364f159267bb221d374f8
+head_sha: eaf070c0b74ae4bf6fbec33ad12344b9a6e47590
 verdict: approve-with-nits
 ---
 
@@ -62,7 +62,7 @@ Automated review (#648) for PR #5739 on `feat/5700-archive-meetings-on-site`. He
 
 ## CI Status
 
-See the PR checks on `b86174c6f05e`.
+See the PR checks on `eaf070c0b74a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
