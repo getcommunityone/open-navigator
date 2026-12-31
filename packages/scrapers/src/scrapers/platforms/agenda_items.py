@@ -36,7 +36,7 @@ from loguru import logger
 from scrapers.suiteone.scrape import _resolve_dsn
 
 #: Raise it when a rule changes: every agenda is then read again.
-RULES_VERSION = 4
+RULES_VERSION = 5
 MAX_ITEMS = 3
 MAX_CHARS = 150
 MIN_CHARS = 18
@@ -57,7 +57,7 @@ _SUBSTANCE: tuple[tuple[int, re.Pattern[str]], ...] = tuple(
             r"20\d\d) ?[\w\-/ ]{0,12}budget)\b"),
         (2, r"\b(?:public hearing (?:on|for|to|regarding|concerning|and)|ordinance|zoning|text amendment|comprehensive plan|master plan|"
             r"general plan|subdivision|preliminary plat|site plan|development agreement|(?:conditional|special) use|variance|"
-            r"right[- ]of[- ]way|easement)\b"),
+            r"right[- ]of[- ]way)\b"),
         (3, r"\b(?:resolution|contracts?|agreements?|memorandum of understanding|award(?:ing)? (?:of )?(?:the )?bid|bids? for|purchase|"
             r"grant (?:application|agreement|award|funding)|lease (?:of|with|agreement)|construction (?:of|contract|services|project)|improvements? (?:project|program|plan|grant)|(?:roof|bridge|sewer|water|pipe|playground|equipment) \w* ?replacement|policy|franchise|"
             r"budget (?:amendment|adjustment|workshop|hearing))\b"),
@@ -74,7 +74,7 @@ _ROUTINE = re.compile(
     r"closed (?:session|meeting)|executive session|attorney[- ]client|litigation|legal counsel|"
     r"real property|real estate|exchange,|claims|accounts payable|payroll|warrants?|vouchers?|check register|pay(?:ment of)? (?:the )?bills|treasurer'?s|financial (?:report|statement)s?|"
     r"proclamations?|recogni\w+|presentation of (?:colors|awards?)|swear\w*|oath|"
-    r"personnel|employ(?:ee|ment)s?|resignations?|retirements?|retire[ed]*|hir(?:e|ed|ing)|appoint\w*|re-?appoint\w*|nominat\w*|interviews?|"
+    r"personnel|confirm\w*|classifications?|certif(?:y|ies|ied)|employ(?:ee|ment)s?|resignations?|retirements?|retire[ed]*|hir(?:e|ed|ing)|appoint\w*|re-?appoint\w*|nominat\w*|interviews?|"
     r"leave of absence|terminations?|transfers? of (?:personnel|staff)|volunteers?|substitutes?|stipends?|salar(?:y|ies) (?:of|for)|"
     r"students?|expulsions?|suspensions?|field trips?|scholarships?|"
     r"damages?|invoices?|code of conduct|americans with disabilities|accommodations?|pursuant to (?:the )?(?:texas|open)|livestream|zoom|webinar|"
@@ -95,7 +95,7 @@ _NOTICE = re.compile(
 _ONE_PERSONS_CASE = re.compile(
     r"\b(?:variances?|applicants?|petition(?:er|ed)?s?|appellants?|claimants?|appeal(?:s|ing)? (?:of|by|from)|filed by|submitted by|"
     r"appli(?:cation|ed) (?:from|of|by)|request(?:s|ed|ing)? (?:of|by|from)|on behalf of|property owners?|owners?:|owned by|"
-    r"home occupation|setbacks?)\b",
+    r"home occupation|setbacks?|easements?|demoli\w+|nuisances?|liens?|code enforcement|abatement of)\b",
     re.IGNORECASE,
 )
 #: "... by Jane Roe" and "Zoning update - Jane Roe" end in the name of whoever asked or speaks.
@@ -251,7 +251,7 @@ def is_private(item: str) -> bool:
     """The shared filter would take something out of it, or it touches a sensitive matter. Read as written and, for an item in
     capitals, in title case too: a name in capitals doesn't look like one."""
     couple = re.search(r"\b([A-Z][a-z]+) (?:and|&) ([A-Z][a-z]+) [A-Z]", item)
-    if couple and all(name.lower() in given_names() for name in couple.groups()):
+    if couple and any(name.lower() in given_names() for name in couple.groups()):
         return True
     ends = _ENDS_IN_A_NAME.search(item)
     if ends and (ends.group(0).lower().startswith("by") or ends.group(1).lower() in given_names()):

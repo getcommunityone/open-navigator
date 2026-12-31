@@ -121,6 +121,10 @@ def test_no_text_no_items():
     "Public hearing on a conditional use permit filed by Todd Example",
     "Resolution relating to the appeal of Belinda Example for property damage",
     "Rezoning of Lot 4 on Mill Road by Rameshwar Example",
+    "Resolution to sign an easement agreement between the city and Mark and Steffanya Example",
+    "Contract with Laura and Rameshwar Example for the mill lot",
+    "Confirmation of Karalynne Example as a regular police officer",
+    "Ordinance ordering demolition of a structure on Mill Road",
     "Applicant/Owner: William & Melissa Example public hearing on a rezoning",
 ])
 def test_one_persons_case_is_left_out(item):
@@ -134,7 +138,7 @@ def test_one_persons_case_is_left_out(item):
     ("26-1316 Resolution approving the 2027 paving budget", "Resolution approving the 2027 paving budget"),
     ("191 PH-Lease Agreement for the county airport", "Lease Agreement for the county airport"),
     ("Discuss and/or take action to accept the county waste policy for 2027", "Accept the county waste policy for 2027"),
-    (": Underground easement agreement with the power company", "Underground easement agreement with the power company"),
+    (": Underground cable agreement with the power company", "Underground cable agreement with the power company"),
     ("202601587 ORDINANCE submitted by Jane Q. Roe, City Manager, on 5/20/2026, authorizing the paving contract",
      "ORDINANCE authorizing the paving contract"),
     ("RESOLUTION NO. 2026-12, A RESOLUTION ADOPTING THE PAVING BUDGET", "Resolution Adopting the Paving Budget"),
