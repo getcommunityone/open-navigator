@@ -80,6 +80,13 @@ describe('towns with the very name searched for (#5806)', () => {
     expect(draw('bees')).not.toContain('Beesville')
     expect(draw('bee')).toBe('')
   })
+  it('say whose page a community opens, with the reader’s own state first (#5825)', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['search-towns', 'bees'], [town, { label: 'Bees, AL', detail: 'Community in Sample County, Alabama', icon: 'town', url: '/jurisdiction/sample_01', kind: 'Community' }])
+    const out = renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><TownsNamed q="bees" state="AL" /></MemoryRouter></QueryClientProvider>)
+    expect(out).toContain('community in Sample County, Alabama')
+    expect(out.indexOf('Bees, AL')).toBeLessThan(out.indexOf('Bees, GA'))
+  })
   it('are not offered a second time under Nothing found', () => {
     const qc = new QueryClient()
     qc.setQueryData(['search-towns', 'bees'], [town, TOWN])

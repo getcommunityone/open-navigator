@@ -2453,7 +2453,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
               </div>
             )}
 
-            {selectedState && <TownsNamed q={activeQuery} />}
+            {selectedState && <TownsNamed q={activeQuery} state={selectedState} />}
 
             {/* No matches at all (counts came back empty). */}
             {nothingFound && nothing}
