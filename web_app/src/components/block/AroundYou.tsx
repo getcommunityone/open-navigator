@@ -1,7 +1,7 @@
 // What our maps hold around the reader (#5864, owner 2026-12-30): how many of each kind, then one kind on a map and in a list. They
 // zoom out from their neighborhood to their ZIP code and town. The area goes in the request's body alone: never in the address,
 // storage, analytics or a log, and the page never prints it.
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import api from '../../lib/api'
@@ -175,6 +175,12 @@ export function AroundView({ heading, town, picks, onPick, data, pending, failed
 }) {
   const { level, groups, group } = settle(data, picks)
   const { since } = picks
+  // On a phone the map is under all the kinds: a press brings it into view.
+  const shown = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!picks.group || !window.matchMedia('(max-width: 639px)').matches) return
+    shown.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [picks.group])
   const at = data?.levels?.find((l) => l.level === level)
   const where = level ? areaWords(level, town) : ''
   const times = sinceChoices(data?.newest?.crash)
@@ -222,7 +228,7 @@ export function AroundView({ heading, town, picks, onPick, data, pending, failed
             {groups.widerOnly.length > 0 && <p className="m-0">Nonprofits are known by ZIP code and town only. Pick a wider area to see them.</p>}
             {groups.unread.length > 0 && <p role="alert" className="m-0">Could not be loaded right now: {groups.unread.map((x) => x.label.toLowerCase()).join(', ')}.</p>}
           </div>
-          <div className="mt-4">
+          <div ref={shown} className="mt-4 scroll-mt-20">
             {group ? (
               <PickedView key={`${group.id}-${level}-${since ?? ''}`} data={data} group={group} level={level} town={town} items={items} pending={listPending} failed={listFailed} controls={group.id === 'crashes' ? when : undefined} />
             ) : since ? (
