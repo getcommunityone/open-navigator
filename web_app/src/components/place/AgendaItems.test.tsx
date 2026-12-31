@@ -29,11 +29,11 @@ describe('what a meeting still to come is about (#5889)', () => {
   })
   it('without an agenda says so, then gives the last meeting’s items under its own date, quieter', () => {
     const html = draw(last)
-    expect(html).toMatch(/Agenda not posted yet.*At its last meeting, Dec 14:.*Paving of Mill Road.*Library roof/s)
+    expect(html).toMatch(/No agenda on file yet.*At its last meeting, Dec 14:.*Paving of Mill Road.*Library roof/s)
     expect(html).not.toContain('A third')
     // Never read as what is coming.
     expect(html).not.toContain('On the agenda')
-    expect(draw({})).toContain('Agenda not posted yet')
+    expect(draw({})).toContain('No agenda on file yet')
     expect(draw({})).not.toContain('last meeting')
   })
   it('says nothing of an agenda we could pick no item from, nor of a canceled meeting', () => {

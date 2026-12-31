@@ -64,8 +64,8 @@ same thing about a meeting, from the same three columns (#5889):
 |---|---|
 | The agenda, with items we could pick (`agenda_items`) | "On the agenda" and at most two items, then "View the agenda" |
 | The agenda, with none we could pick | The link only |
-| No agenda, and the board's last meeting has items (`last_meeting_date`, `last_meeting_items`) | "Agenda not posted yet", then "At its last meeting, Dec 14:" and at most two items, lighter |
-| No agenda, nothing from the last meeting | "Agenda not posted yet" |
+| No agenda, and the board's last meeting has items (`last_meeting_date`, `last_meeting_items`) | "No agenda on file yet", then "At its last meeting, Dec 14:" and at most two items, lighter |
+| No agenda, nothing from the last meeting | "No agenda on file yet" |
 
 A canceled meeting gets none of these. For the country or a state, the home page takes meetings in the next two weeks that
 have items first.
@@ -85,7 +85,7 @@ have items first.
   Council Special" and "City Council Meeting - 3rd Tuesday" are one board; a work session or a committee is not. It is given only on the board's
   next meeting, as the one after it has another meeting in between. If that last meeting has no items we could pick, nothing
   older stands in for it.
-- **"Not posted yet" means we hold no agenda link.** The place may have posted one since we last looked.
+- **"No agenda on file yet" means we hold no agenda link.** The place may have posted one since we last looked.
 
 ### How good the items are
 
@@ -94,8 +94,8 @@ version 7, an agent read 40 meetings of the next 14 days drawn at random from ea
 
 | Group | Meetings in the next 14 days | Clear and right |
 |---|---|---|
-| The board's last meeting | 934 | 37 of 40 |
-| The posted agenda | 401 | 36 of 40 |
+| The board's last meeting | 954 | 37 of 40 |
+| The posted agenda | 415 | 36 of 40 |
 
 The misses were a heading with nothing under it, a standing sentence about the board, a line cut before it said anything, the
 same item said twice and a scan with wrong letters. Three small rules were added after that reading. Under version 6 the
@@ -104,11 +104,17 @@ last-meeting group had 34 of 40, below the bar of 36.
 No person's name was found in the 3,176 different items the table holds, by reading every word in them that could be a
 name. A rule can still miss one: a name made only of ordinary words is not told from the words.
 
-Stricter rules pick from fewer agendas: 17,886 of the 52,170 read (34%). Mountain Brook's Planning Commission agenda of
-4 January 2027 is one with none: both its cases are at a street address, which the rules leave out.
+**A home address goes, the request stays (rules version 8).** An item that ends in a home address is shown up to the address:
+"Amended development plan for the townhome project approved on July 6, 2026 zoned Res-F" for Mountain Brook's Planning
+Commission of 4 January 2027. The address, and anything after it, is left off. An item that opens with its address, or
+breaks off without it, is still left out whole. On the 2,378 agendas of the next 14 days this added 34 items and took away
+5 (a rezoning or a site plan now comes before a routine resolution). All 34 were read: no person's name and no home
+address. The two samples in the table are from version 7 and were not drawn again.
 
-On 2026-12-31 the next 14 days had 7,658 meetings: 401 show their agenda's items, 1,982 only the agenda link, 934 the
-board's last meeting, and 4,341 "Agenda not posted yet" alone. Before, none said what it was about.
+Stricter rules pick from fewer agendas: 18,207 of the 52,170 read (35%).
+
+On 2026-12-31 the next 14 days had 7,658 meetings at 2,222 places: 415 show their agenda's items, 1,968 only the agenda
+link, 954 the board's last meeting, and 4,321 "No agenda on file yet" alone. Before, none said what it was about.
 
 ## How it stays current
 

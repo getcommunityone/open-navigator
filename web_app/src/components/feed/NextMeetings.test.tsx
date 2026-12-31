@@ -40,7 +40,7 @@ describe('the next public meetings', () => {
       meeting('b', '2026-12-31', { last_meeting_date: '2026-12-14', last_meeting_items: ['Paving of Mill Road'] }),
     ]
     for (const shown of [3, 1]) expect(draw({ answers: [{ items, total: 2 }], shown })).toMatch(/On the agenda.*Rezoning of the old mill.*View the agenda/s)
-    expect(draw({ answers: [{ items, total: 2 }] })).toMatch(/Board b.*Agenda not posted yet.*At its last meeting, Dec 14:.*Paving of Mill Road/s)
+    expect(draw({ answers: [{ items, total: 2 }] })).toMatch(/Board b.*No agenda on file yet.*At its last meeting, Dec 14:.*Paving of Mill Road/s)
   })
 
   it('has the number the town’s Meetings tab shows, and opens that tab', () => {

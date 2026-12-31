@@ -34,8 +34,8 @@ describe('TownComingUpList', () => {
 
   it('says what each meeting is about, or that its agenda is not posted (#5889)', () => {
     expect(html([m({ agenda_url: 'https://example.gov/a.pdf', agenda_items: ['Rezoning of the old mill'] })])).toMatch(/On the agenda.*Rezoning of the old mill/s)
-    expect(html([m({ last_meeting_date: '2031-03-18', last_meeting_items: ['Paving of Mill Road'] })])).toMatch(/Agenda not posted yet.*At its last meeting, Mar 18:.*Paving of Mill Road/s)
-    expect(html([m({ canceled: true })])).not.toContain('Agenda not posted yet')
+    expect(html([m({ last_meeting_date: '2031-03-18', last_meeting_items: ['Paving of Mill Road'] })])).toMatch(/No agenda on file yet.*At its last meeting, Mar 18:.*Paving of Mill Road/s)
+    expect(html([m({ canceled: true })])).not.toContain('No agenda on file yet')
   })
 
   it('marks a canceled meeting and offers no calendar entry for it', () => {

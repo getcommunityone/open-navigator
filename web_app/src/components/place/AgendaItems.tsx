@@ -41,7 +41,7 @@ export function ComingAgenda({ meeting: m }: {
   const last = badgeDateParts(m.last_meeting_date)
   return (
     <>
-      <p className="m-0 mt-1 text-sm text-gray-600">Agenda not posted yet</p>
+      <p className="m-0 mt-1 text-sm text-gray-600">No agenda on file yet</p>
       {last && <AgendaItems quiet heading={`At its last meeting, ${last.month} ${last.day}:`} items={m.last_meeting_items?.slice(0, COMING_ITEMS)} />}
     </>
   )

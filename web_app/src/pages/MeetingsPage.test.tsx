@@ -114,8 +114,8 @@ describe('coming up', () => {
 
   it('says what is on the agenda, or that none is posted yet (#5889)', () => {
     expect(text(rows[0]!)).toMatch(/On the agenda\s*Rezoning of the old mill/)
-    expect(text(rows[1]!)).not.toContain('Agenda not posted yet')
-    expect(text(rows[2]!)).toContain('Agenda not posted yet')
+    expect(text(rows[1]!)).not.toContain('No agenda on file yet')
+    expect(text(rows[2]!)).toContain('No agenda on file yet')
   })
 
   it('names the source link for what it opens', () => {
