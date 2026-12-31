@@ -18,7 +18,7 @@ def _render(path: str) -> str:
         "ref": lambda name: f"tmp_{name}",
         "source": lambda _schema, name: f"tmp_{name}",
     }
-    for macro in ("normalize_jurisdiction_label_for_match", "is_mayor_title"):
+    for macro in ("normalize_jurisdiction_label_for_match", "city_match_key", "is_mayor_title"):
         module = env.from_string((DBT / f"macros/{macro}.sql").read_text(encoding="utf-8")).make_module(ctx)
         ctx[macro] = getattr(module, macro)
     return env.from_string(path if "{{" in path else (DBT / path).read_text(encoding="utf-8")).render(**ctx)
