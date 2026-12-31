@@ -55,6 +55,19 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 
 `homeState` in `web_app/src/utils/feed.ts` gives the state for the two counts. On National, and with no town, it gives none.
 
+## My block: 31 December 2026 (#5624)
+
+Signed in, a reader with a town has a **My block** tab beside it (`/?scope=block`,
+[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). It lists the newest decisions on record around the
+neighborhood saved with their account, and says how far that reaches ("within a mile of the middle of your neighborhood").
+
+- The saved neighborhood is read from the account (`GET /api/me/neighborhood`). It is never in the address, browser storage or a
+  log. Only the Census block group is kept, never a street address.
+- With none saved, it offers to choose one, and says what is kept first. With no decisions there, it says so and links to the
+  town's. It never fills in with another place's.
+- **Watch Reels near you** opens the same neighborhood in [Reels](./reels-design.md#my-block).
+- Signed out, there is no tab, and the address shows the town's list.
+
 ## Fewer filters, no dead end: 30 December 2026 (#5798)
 
 - **No meeting on record.** The next meetings' card says so in one line and goes under **How your officials voted**. Its one link
