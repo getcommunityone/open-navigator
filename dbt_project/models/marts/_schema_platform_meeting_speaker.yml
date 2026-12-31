@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: platform_meeting_speaker
+    description: >
+      Who the lettered voices ("A", "B") of a meeting platform's transcript are, in the form we may show (#5903). One row
+      per meeting and named voice. An official or staff member is named in full only when that meeting's own agenda lists
+      them; everyone else is "First L.". Students, school bodies' meetings and voices nothing points to have no row.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: platform_meeting_speaker_id
+        description: "PK: md5(platform_meeting_id | speaker_label)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: platform_meeting_id
+        description: "FK -> platform_meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('platform_meeting')
+            to_columns: [platform_meeting_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('platform_meeting')
+                field: platform_meeting_id
+      - name: video_id
+        description: "The recording, as event_documents.video_id: '<platform>:<meeting_uid>'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: speaker_label
+        description: "The voice's letter in the transcript's cues (segments[].speaker)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: speaker_role
+        description: "official | staff (both on that meeting's agenda) | public | unknown."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['official', 'staff', 'public', 'unknown']
+      - name: speaker_display_name
+        description: "Official or staff: the full name on the agenda. Anyone else: 'First L.'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: speaker_title
+        description: "The title the agenda gives an official or staff member; null for everyone else."
+        data_type: text
+      - name: name_basis
+        description: "The kind of words the name came from, e.g. my_name (said it), called (the chair called on them), roll."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: first_heard_second
+        description: "Seconds into the recording when this voice is first heard."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: word_count
+        description: "Words this voice says in the meeting."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: named_at
+        description: "When the rules named this voice."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
