@@ -23,13 +23,17 @@ latest_source as (
 linked as (
     select
         j.*,
-        case when w.website_status between 200 and 399 then j.website_url end          as working_website_url,
-        case when w.website_status between 200 and 399 and j.website_url is not null
-             then w.website_checked_at end                                              as website_day,
+        case when w.jurisdiction_id is not null then j.website_url end                  as working_website_url,
+        w.website_checked_at                                                            as website_day,
         agenda.url as agenda_portal_url, agenda.platform, agenda.last_ok_at as agenda_day,
         video.url as video_archive_url, video.last_ok_at as video_day
     from {{ ref('jurisdictions') }} as j
-    left join {{ ref('int_jurisdiction_website_check_latest') }} as w on w.jurisdiction_id = j.jurisdiction_id
+    -- the check may have opened another address than the one jurisdictions shows now (a neighbour's site, an old one):
+    -- it counts only when it asked for this address or landed on it
+    left join {{ ref('int_jurisdiction_website_check_latest') }} as w
+        on w.jurisdiction_id = j.jurisdiction_id
+        and w.website_status between 200 and 399
+        and {{ bare_url('j.website_url') }} in ({{ bare_url('w.checked_url') }}, {{ bare_url('w.latest_working_url') }})
     left join latest_source as agenda on agenda.jurisdiction_id = j.jurisdiction_id and not agenda.is_video
     left join latest_source as video on video.jurisdiction_id = j.jurisdiction_id and video.is_video
     where j.geoid is not null

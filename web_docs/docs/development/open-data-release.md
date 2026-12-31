@@ -73,7 +73,8 @@ topic tables are too.
   people outside look for. After the first release no name changes.
 - **`fips` is always the 5-digit county code.** The warehouse's `fips_code` mostly repeats the GEOID. A state row has no `fips`.
 - **`verified_date` on a place is its oldest link check**, so a row never looks fresher than its stalest link. A link
-  that failed its last check is left out.
+  that failed its last check is left out. So is a website when the check opened a different address from the one we
+  show, because that check says nothing about it.
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.

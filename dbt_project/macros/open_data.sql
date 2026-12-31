@@ -3,6 +3,11 @@
 (substring(lower({{ value }}) from '^(?:https?://)?(?:[^/@]*@)?([^/:?#]+)') ~ '(\.gov|\.mil|\.[a-z]{2}\.us)$')
 {%- endmacro %}
 
+{# A URL as compared with another: no scheme, "www." or closing slash, lower case. (#5964) #}
+{% macro bare_url(value) -%}
+regexp_replace(lower({{ value }}), '^https?://(www\.)?|/+$', '', 'g')
+{%- endmacro %}
+
 {#
     One topic's open data table (#5964): the decisions a person has checked against the government's own record
     (seed decision_review), with place and body keys. An unchecked decision never gets here, and neither does one whose

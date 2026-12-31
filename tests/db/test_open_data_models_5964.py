@@ -22,12 +22,17 @@ CREATE TEMP TABLE jurisdictions (jurisdiction_id text, geoid text, display_name 
 INSERT INTO jurisdictions VALUES
     ('testville_9900001', '9900001', 'Testville', 'city', 'ZZ', 'Testland', 'https://testville.gov', true),
     ('deadlink_9900002', '9900002', 'Deadlink', 'city', 'ZZ', 'Testland', 'https://deadlink.gov', true),
-    ('cdp_9900003', '9900003', 'Crossroads', 'city', 'ZZ', 'Testland', 'https://crossroads.gov', false);
+    ('cdp_9900003', '9900003', 'Crossroads', 'city', 'ZZ', 'Testland', 'https://crossroads.gov', false),
+    ('neighbour_9900004', '9900004', 'Neighbour', 'city', 'ZZ', 'Testland', 'https://neighbour.gov', true),
+    ('moved_9900005', '9900005', 'Moved', 'city', 'ZZ', 'Testland', 'https://moved.gov/', true);
 CREATE TEMP TABLE int_jurisdiction_website_check_latest (jurisdiction_id text, website_checked_at timestamptz,
-    website_status integer);
+    website_status integer, checked_url text, latest_working_url text);
 INSERT INTO int_jurisdiction_website_check_latest VALUES
-    ('testville_9900001', '2026-12-20T00:00Z', 200), ('deadlink_9900002', '2026-12-20T00:00Z', 404),
-    ('cdp_9900003', '2026-12-20T00:00Z', 200);
+    ('testville_9900001', '2026-12-20T00:00Z', 200, 'http://www.Testville.gov/', 'https://testville.gov/home'),
+    ('deadlink_9900002', '2026-12-20T00:00Z', 404, 'https://deadlink.gov', null),
+    ('cdp_9900003', '2026-12-20T00:00Z', 200, 'https://crossroads.gov', 'https://crossroads.gov'),
+    ('neighbour_9900004', '2026-12-20T00:00Z', 200, 'https://nexttown.gov', 'https://nexttown.gov'),
+    ('moved_9900005', '2026-12-20T00:00Z', 200, 'http://moved.example.com', 'https://www.moved.gov');
 CREATE TEMP TABLE jurisdiction_meeting_source (jurisdiction_id text, platform text, url text, last_ok_at timestamptz,
     last_status text);
 INSERT INTO jurisdiction_meeting_source VALUES
@@ -146,8 +151,10 @@ def _rows(cur, sql):
 
 @pytest.mark.db
 def test_only_governments_with_a_working_link(built):
+    # Neighbour's check opened another town's site, so its own address was never seen to work; Moved's landed on the new one.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
-                        "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals") == [
+                        "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
+        ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
         ("testville_9900001", "ocd-division/country:us/state:zz/place:testville", "99001", "https://testville.gov",
          "https://testville.legistar.com", "legistar", None, "2026-12-10")]
 
