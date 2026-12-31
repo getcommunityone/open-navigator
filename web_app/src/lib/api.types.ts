@@ -38785,7 +38785,7 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
-                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. persons/grants with no query or place; leaders is counted unscoped in counts_only mode, #5884) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
                 /** @description The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only. */
                 name_starts?: boolean;
