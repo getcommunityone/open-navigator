@@ -31,6 +31,11 @@ def test_the_brief_says_how_many_sites_were_read_and_what_came_in(tmp_path):
     assert "still due" not in msg and "You need to: nothing" in msg
 
 
+def test_the_files_read_are_counted_when_the_night_counted_them(tmp_path):
+    _runs(tmp_path, _run(5, files_read=3100))
+    assert "Read 3,100 agenda and minutes files." in daily_brief.build_message(tmp_path, now=NOW)
+
+
 def test_sites_left_for_another_night_are_counted(tmp_path):
     _runs(tmp_path, _run(5, portals_left=2400))
     assert "2,400 sites are still due." in daily_brief.build_message(tmp_path, now=NOW)

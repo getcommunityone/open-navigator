@@ -1,8 +1,10 @@
 [Unit]
-Description=Platform nightly at 12:30 a.m. Central, before the 7:05 brief (#5725)
+Description=Platform nightly at 1:55 a.m. Central, after the warehouse backup and before topic-nightly (#5725)
 
+# The backup's dumps hold the dbt build lock until 1:50, and topic-nightly at 5:30 reads what this job rebuilds. The read
+# needs neither the lock nor YouTube, so it can run beside the jobs of 2:00 to 4:39.
 [Timer]
-OnCalendar=*-*-* 00:30:00 America/Chicago
+OnCalendar=*-*-* 01:55:00 America/Chicago
 Persistent=true
 
 [Install]

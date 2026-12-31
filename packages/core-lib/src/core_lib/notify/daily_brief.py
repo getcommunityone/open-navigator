@@ -408,6 +408,8 @@ def _platform_line(cache_root: Path, now: datetime, *, active_units: set[str] | 
             f"{last.get('minutes_links_new') or 0:,} new minutes, {last.get('meetings_new') or 0:,} new meetings"
         )
     parts = [f"Meeting sites: last ran {_fmt_age(last.get('finished_at'), now)}{how}, {what}."]
+    if last.get("files_read") is not None:
+        parts.append(f"Read {last['files_read']:,} agenda and minutes files.")
     if last.get("portals_left"):
         parts.append(f"{last['portals_left']:,} sites are still due.")
     if running:
