@@ -99,13 +99,13 @@ const HERO_CSS = `
 .home-hero .hh-title { margin: 0; max-width: 20em; font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; color: #fff; text-wrap: balance; }
 .home-hero .hh-search { position: relative; display: flex; align-items: stretch; box-sizing: border-box; height: 52px; max-width: 700px; margin-top: 16px; border: 2px solid #fff; border-radius: 12px; background: #fff; }
 .home-hero .hh-search:focus-within { box-shadow: 0 0 0 3px rgba(94,234,212,0.85); }
-/* The type list stays on a phone, kept narrow while it says All, so the box's words still fit beside it. */
-.home-hero .hh-search select { flex: none; width: 58px; padding: 0 0 0 8px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 10px 0 0 10px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: 118px; }
-.home-hero .hh-search input { flex: 1; width: 0; min-width: 0; padding: 0 8px; border: 0; outline: 0; background: transparent; color: ${INK}; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.home-hero .hh-search > .search-kind { align-self: center; flex: none; min-height: 40px; margin-left: 6px; padding: 0 12px; border: 0; border-radius: 8px; background: #ccfbf1; color: #115e59; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search > .search-kind:hover { background: #99f6e4; }
+.home-hero .hh-search > .search-kind span { margin-left: 6px; }
+.home-hero .hh-search input { flex: 1; width: 0; min-width: 0; padding: 0 12px; border: 0; outline: 0; background: transparent; color: ${INK}; font: inherit; font-size: 16px; text-overflow: ellipsis; }
 .home-hero .hh-search input::placeholder { color: #57534e; opacity: 1; }
-.home-hero .hh-search > button { flex: none; padding: 0 10px; border: 0; border-radius: 0 10px 10px 0; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.home-hero .hh-search > button:hover { background: #115e59; }
+.home-hero .hh-search > [type="submit"] { flex: none; padding: 0 14px; border: 0; border-radius: 0 10px 10px 0; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.home-hero .hh-search > [type="submit"]:hover { background: #115e59; }
 .home-hero .hh-search > [role="listbox"] { top: 100%; }
 .home-hero .hh-panel { box-sizing: border-box; max-width: 700px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #fff; color: ${INK}; }
 .home-hero .hh-panel > div:first-child { margin-top: 0; }
@@ -128,9 +128,8 @@ const HERO_CSS = `
 @media (min-width: 640px) {
   .home-hero .hh-title { font-size: 40px; }
   .home-hero .hh-search { height: 56px; }
-  .home-hero .hh-search select, .home-hero .hh-search:not([data-kind="all"]) select { width: auto; max-width: none; padding: 0 4px 0 14px; }
-  .home-hero .hh-search input { padding: 0 12px; }
-  .home-hero .hh-search > button { padding: 0 18px; }
+  .home-hero .hh-search input { padding: 0 16px; }
+  .home-hero .hh-search > [type="submit"] { padding: 0 18px; }
 }
 @media (min-width: 900px) {
   .home-hero-wrap { padding: 16px 24px 0; }
