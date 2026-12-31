@@ -16244,7 +16244,7 @@ export interface components {
             /** Vote No */
             vote_no?: number | null;
             /** Vote Text */
-            vote_text?: string | null;
+            vote_text?: ("Unanimous" | "Voice vote") | null;
             /** Vote Yes */
             vote_yes?: number | null;
         };

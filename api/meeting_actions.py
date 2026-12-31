@@ -53,6 +53,8 @@ SPOKEN_VOTES_SQL = """
     ORDER BY vote_no
 """
 
+VoteWords = Literal["Unanimous", "Voice vote"]
+
 TITLE_MAX = 220
 _OUTCOME_WORDS = {"approved": "Approved", "failed": "Denied", "postponed": "Postponed", "referred": "Referred"}
 _RESULT = re.compile(
@@ -79,8 +81,9 @@ class MeetingAction(BaseModel):
     action_id: str
     title: str
     outcome: str
-    # The vote in the record's own words when it isn't a count ("Unanimous", "Voice vote"); null when it says nothing.
-    vote_text: str | None = None
+    # How the vote went when the record gives no count; null when it says nothing. One of our own two labels, never the
+    # record's words, so it can't carry a person's name.
+    vote_text: VoteWords | None = None
     vote_yes: int | None = None
     vote_no: int | None = None
     source: Literal["recording", "openpublica"]
@@ -94,7 +97,7 @@ def _tally(text: str | None) -> tuple[int | None, int | None]:
     return (yes, no) if 2 <= yes + no <= 60 else (None, None)
 
 
-def _vote_words(text: str | None) -> str | None:
+def _vote_words(text: str | None) -> VoteWords | None:
     t = (text or "").lower()
     if "unanimous" in t:
         return "Unanimous"
