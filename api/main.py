@@ -220,8 +220,12 @@ response_cache_config = ResponseCacheConfig.from_env(
     short_prefixes=(
         "/api/meetings/platform/",
     ),
+    # A town's bodies depend on today's date: the last 365 days of meetings, and who is mayor today.
+    short_patterns=(r"^/api/jurisdictions/[^/]+/bodies$",),
     # #5947: never store responses carrying Census area GEOIDs or free-text queries (checked before cache_key()).
     bypass_query_params=("block", "block_group", "tract", "q"),
+    # Several places in one request are a reader's own list (/api/reels?place=a&place=b); one is a town's public page.
+    bypass_repeated_params=("place",),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     # /api/meeting/{id}/comparison reads meeting_document_gap_cache (written at runtime), so keep it out of long-TTL cache.
     exclude=(

@@ -383,7 +383,7 @@ def test_lines_go_through_the_privacy_filter(monkeypatch) -> None:
     by_place, by_state = pr.build_official_index(
         [{"state_code": "MA", "jurisdiction": "Sherborn", "full_name": "Alex Thistlewood", "office": "government"}]
     )
-    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": by_place, "by_state": by_state})
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "loaded_at": pr.time.monotonic(), "ok": True, "by_place": by_place, "by_state": by_state})
     place = {"state_code": "MA", "jurisdiction_name": "Sherborn"}
     lines = [
         {
@@ -408,7 +408,7 @@ def test_a_school_districts_lines_give_no_name_at_all(monkeypatch) -> None:
     """#5551: the government's type says school even when its name doesn't. The name is made up."""
     from api import privacy_redaction as pr
 
-    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "ok": True, "by_place": {}, "by_state": {}})
+    monkeypatch.setattr(pr, "_cache", {"at": pr.time.monotonic(), "loaded_at": pr.time.monotonic(), "ok": True, "by_place": {}, "by_state": {}})
     line = {
         **_line("decisions", "decision", 1, "d1", title="Transfer approved for Dana Quillfeather"),
         "state_code": "MA", "jurisdiction_name": "Sherborn", "jurisdiction_type": "school_district",

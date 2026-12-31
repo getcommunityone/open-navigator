@@ -148,7 +148,7 @@ def test_errors_cookies_and_non_json_are_never_stored():
 
 def test_cache_control_is_added_for_a_cdn_unless_the_route_set_one():
     _, h, _ = call(mw(App(), ttl_s=300), scope())
-    assert h["cache-control"] == "public, max-age=60, s-maxage=300"
+    assert h["cache-control"] == "public, max-age=60, s-maxage=300, stale-while-revalidate=300"
     _, h, _ = call(mw(App(extra=[(b"cache-control", b"no-store")])), scope())
     assert h["cache-control"] == "no-store"
 
@@ -252,7 +252,7 @@ def test_known_version_keeps_answers_past_the_plain_ttl():
     _, h, _ = call(m, scope())
     assert app.calls == 1 and h["x-cache"] == "HIT"
     # Browsers and CDNs can't see the version: their header keeps the plain ttl.
-    assert h["cache-control"] == "public, max-age=60, s-maxage=300"
+    assert h["cache-control"] == "public, max-age=60, s-maxage=300, stale-while-revalidate=300"
 
 
 def test_a_changed_version_drops_every_answer():
@@ -562,3 +562,42 @@ def test_shared_disk_cache_ops_do_not_block_event_loop(tmp_path, monkeypatch):
     assert ticks == 8
     assert seen_threads.keys() == {"get", "put", "prune"}
     assert all(tid != loop_thread_id for tid in seen_threads.values())
+
+
+def test_an_answer_read_before_a_version_change_is_never_stored_5947(tmp_path):
+    """A publish while an answer is being read: its reader gets it, and nobody else does, from memory or disk."""
+    app = App(delay=0.05)
+    m = mw(app, shared_dir=str(tmp_path / "shared"))
+    m.set_version("v1")
+
+    async def go():
+        first = asyncio.create_task(_run(m, scope()))
+        await asyncio.sleep(0.01)
+        waiting = asyncio.create_task(_run(m, scope()))
+        await asyncio.sleep(0.01)
+        m.set_version("v2")
+        return await first, await waiting, await _run(m, scope())
+
+    (_, h1, b1), (_, _, b2), (_, h3, b3) = asyncio.run(go())
+    assert h1["x-cache"] == "MISS" and json.loads(b1)["n"] == 1
+    assert json.loads(b2)["n"] == 2  # it waited for the first, and asked again itself
+    assert h3["x-cache"] == "MISS" and json.loads(b3)["n"] == 3
+
+
+def test_a_parameter_given_twice_is_a_readers_own_list_and_is_never_stored_5947():
+    app = App()
+    m = mw(app, bypass_repeated_params=("place",))
+    for qs in (b"place=a&place=b", b"place=a&kinds=topic&pl%61ce=b", b"place=&place=b"):
+        for _ in range(2):
+            _, h, _ = call(m, scope(qs=qs))
+            assert "x-cache" not in h and "cache-control" not in h, qs
+    assert app.calls == 6
+    call(m, scope(qs=b"place=a&kinds=topic"))
+    _, h, _ = call(m, scope(qs=b"place=a&kinds=topic"))
+    assert h["x-cache"] == "HIT" and app.calls == 7
+
+
+def test_a_short_pattern_inside_a_long_prefix_keeps_the_plain_ttl_5947():
+    c = ResponseCacheConfig(prefixes=("/api/j/",), short_patterns=(r"^/api/j/[^/]+/bodies$",))
+    assert c.is_short("/api/j/x/bodies") and c.matches("/api/j/x/bodies")
+    assert c.matches("/api/j/x/districts") and not c.is_short("/api/j/x/districts")

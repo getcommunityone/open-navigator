@@ -112,8 +112,13 @@ _TTL_S = 3600.0
 _RETRY_S = 300.0
 _LOAD_TIMEOUT_S = 5.0
 _REFRESH_TIMEOUT_S = 15.0
+# The longest a list may be used while its hourly refresh fails: as long as a stored answer may be kept (#5947). Past it
+# the list is dropped, the next answer waits for a new one, and without one every name is shortened.
+_MAX_AGE_S = 6 * 3600.0
 
-_cache: dict[str, Any] = {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}}
+# at: the last try. loaded_at: when the lists were read.
+_cache: dict[str, Any] = {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}, "loaded_at": 0.0}
+_generation = 0  # goes up when the lists are dropped, so a read begun before that is not kept
 _lock = asyncio.Lock()
 
 
@@ -150,11 +155,26 @@ async def _read_officials() -> tuple[list[Any], list[Any]]:
 async def _load(timeout: float | None = None) -> None:
     # The time limit is for the database only: once the rows are here, a busy machine must not throw them away.
     limit = _LOAD_TIMEOUT_S if timeout is None else timeout
-    officials, members = await asyncio.wait_for(_read_officials(), timeout=limit)
-    # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
-    by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
-    _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state)
+    while True:
+        generation, started = _generation, time.monotonic()
+        officials, members = await asyncio.wait_for(_read_officials(), timeout=limit)
+        # About a second of work for every official in the country: in a thread, so other requests go on meanwhile.
+        by_place, by_state = await asyncio.to_thread(build_official_index, officials, members)
+        if generation == _generation:
+            break
+        # The data changed while the old list was being read: read it again.
+    _cache.update(at=time.monotonic(), ok=True, by_place=by_place, by_state=by_state, loaded_at=started)
     logger.info("redaction: {:,} governments and {:,} states of officials loaded", len(by_place), len(by_state))
+
+
+def clear_officials() -> int:
+    """Drop the lists when the data changes (#3551, #5947): a name that may have left them is never shown in full from the old
+    ones. The next answer waits for the new list. Returns how many entries were dropped."""
+    global _generation
+    _generation += 1
+    dropped = len(_cache["by_place"]) + len(_cache["by_state"])
+    _cache.update(at=0.0, ok=False, by_place={}, by_state={}, loaded_at=0.0)
+    return dropped
 
 
 def officials_loaded() -> bool:
@@ -172,8 +192,12 @@ _refreshing: Optional[asyncio.Task[None]] = None
 
 async def ensure_officials() -> None:
     """Load the officials index, or refresh it. Only the first load is waited for: once we hold a list, the hourly refresh
-    runs in the background and the answer uses the list we have (#5547). On failure keep it and retry in a few minutes."""
+    runs in the background and the answer uses the list we have (#5547). On failure keep it, up to ``_MAX_AGE_S``, and retry in
+    a few minutes. A data change drops the list (``clear_officials``), so it is never refreshed this way."""
     global _refreshing
+    if officials_loaded() and time.monotonic() - _cache["loaded_at"] > _MAX_AGE_S:
+        logger.warning("redaction: the officials list is too old to use; names are shortened until it loads")
+        clear_officials()
     if _fresh():
         return
     if not officials_loaded():
@@ -187,13 +211,7 @@ async def _refresh(*, background: bool = False) -> None:
         if _fresh():
             return
         try:
-            if background:
-                await _load(timeout=_REFRESH_TIMEOUT_S)
-            else:
-                await _load()
-        except TypeError:
-            # Test monkeypatches may define `async def load() -> None` without a timeout parameter.
-            await _load()
+            await _load(timeout=_REFRESH_TIMEOUT_S if background else None)
         except Exception as e:
             logger.warning("redaction: officials not loaded ({}); keeping what we have", e or type(e).__name__)
             _cache.update(at=time.monotonic(), ok=False)

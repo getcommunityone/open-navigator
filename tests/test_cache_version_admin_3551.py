@@ -183,11 +183,11 @@ def test_push_clears_response_cache_and_inner_caches(
     assert captured[0].current_version == "v2"
     assert stamp.read_text(encoding="utf-8").strip() == "v2"
 
-    # Officials cache is marked stale-while-revalidate (#5947) so callers don't stall on reload.
+    # Every inner cache is empty now. The officials are not kept while a new list loads (#5947).
     assert privacy_redaction._cache["at"] == 0.0
     assert privacy_redaction._cache["ok"] is False
-    assert privacy_redaction._cache["by_place"] == {("AL", "Tuscaloosa"): {"Mayor"}}
-    assert privacy_redaction._cache["by_state"] == {"AL": {"Gov"}}
+    assert privacy_redaction._cache["by_place"] == {}
+    assert privacy_redaction._cache["by_state"] == {}
     assert seo._stories_cache["value"] is None
     assert seo_detail._sitemap_cache == {}
     assert seo_detail._detail_cache == {}
@@ -352,3 +352,55 @@ def test_warm_api_push_cache_version(monkeypatch: pytest.MonkeyPatch) -> None:
         "header": "abc",
         "body": {"version": "v9"},
     }
+
+
+@pytest.mark.parametrize("new_list_loads", [True, False])
+def test_a_name_taken_off_the_officials_list_is_never_served_or_stored_in_full_after_a_push_5947(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, new_list_loads: bool
+) -> None:
+    """The first answer after a publish waits for the new list; when that can't load, every name is shortened. The old list
+    is used for neither, so the stored copy is right too. The people here are made up."""
+    from api import privacy_redaction as pr
+
+    monkeypatch.setenv("API_CACHE_ADMIN_SECRET", "s3cr3t")
+    listed = [["Pat Example", "Sam Sample"]]
+
+    async def read() -> tuple[list[dict[str, str]], list[Any]]:
+        await asyncio.sleep(0.05)
+        if listed[0] is None:
+            raise RuntimeError("the database is away")
+        return [{"state_code": "AL", "jurisdiction": "Exampleton", "full_name": n, "office": "government"} for n in listed[0]], []
+
+    monkeypatch.setattr(pr, "_cache", {"at": 0.0, "ok": False, "by_place": {}, "by_state": {}, "loaded_at": 0.0})
+    monkeypatch.setattr(pr, "_lock", asyncio.Lock())
+    monkeypatch.setattr(pr, "_refreshing", None)
+    monkeypatch.setattr(pr, "_read_officials", read)
+
+    app = FastAPI()
+    app.include_router(cache_admin.router, prefix="/api")
+
+    @app.get("/api/topics/said")
+    async def said() -> Any:
+        row = {"state_code": "AL", "jurisdiction_name": "Exampleton", "excerpt": "My name is Pat Example. I agree with Sam Sample."}
+        return await pr.redact_response({"items": [row]})
+
+    app.add_middleware(
+        ResponseCacheMiddleware,
+        config=ResponseCacheConfig(prefixes=("/api/topics",), shared_dir=str(tmp_path / "shared")),
+        initial_version="v1",
+        on_init=cache_admin.register_response_cache_middleware,
+    )
+    with TestClient(app) as client:
+
+        def ask() -> tuple[str, str]:
+            r = client.get("/api/topics/said")
+            return r.headers["x-cache"], r.json()["items"][0]["excerpt"]
+
+        assert "Pat Example" in ask()[1]  # an official, shown in full
+        listed[0] = ["Sam Sample"] if new_list_loads else None
+        pushed = client.post("/api/admin/cache-version", headers={"X-Cache-Admin": "s3cr3t"}, json={"version": "v2"})
+        assert pushed.status_code == 200
+        for state in ("MISS", "HIT"):
+            got, text = ask()
+            assert got == state and "Pat Example" not in text and "Pat E." in text
+            assert ("Sam Sample" in text) == new_list_loads

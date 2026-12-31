@@ -59,15 +59,11 @@ def clear_inner_caches() -> int:
             return n
         return 0
 
-    # 1. Officials index (api/privacy_redaction.py): stale-while-revalidate (#5947).
-    # Keep existing by_place/by_state in place so the next request triggers a non-blocking
-    # background refresh instead of stalling every caller for 5–14s while reloading 127k rows.
+    # 1. Officials index (api/privacy_redaction.py). Emptied, not kept while a new one loads (#5947): a name that has left
+    # the list would be shown in full, and that answer stored for hours under the new version.
     pr = sys.modules.get("api.privacy_redaction")
-    if pr is not None and isinstance(getattr(pr, "_cache", None), dict):
-        c: dict[str, Any] = pr._cache
-        dropped += len(c.get("by_place") or {}) + len(c.get("by_state") or {})
-        c["at"] = 0.0
-        c["ok"] = False
+    if pr is not None:
+        dropped += pr.clear_officials()
 
     # 1b. Decision home areas cache (api/home_words.py, #5947) and shared TTL cache.
     hw = sys.modules.get("api.home_words")
