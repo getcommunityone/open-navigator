@@ -43,8 +43,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The sites matched to a place (int_ia_local_news_site__place), 12 in December 2026. Add a site here when it is matched.
-  NIGHTLY_SITES: aberdeennews.com,ajc.com,baltimoresun.com,bemidjipioneer.com,caller.com,chillicothegazette.com,dailyamerican.com,roughdraftatlanta.com,seattletimes.com,tuscaloosanews.com,tuscaloosathread.com,wvua23.com
+  # The sites matched to a place (int_ia_local_news_site__place), 13 in December 2026. Add a site here when it is matched.
+  NIGHTLY_SITES: aberdeennews.com,ajc.com,baltimoresun.com,bemidjipioneer.com,caller.com,chillicothegazette.com,dailyamerican.com,roughdraftatlanta.com,seattletimes.com,tuscaloosanews.com,tuscaloosathread.com,villagelivingonline.com,wvua23.com
 
 jobs:
   read:
@@ -66,7 +66,7 @@ jobs:
         run: pip install httpx loguru
       - name: Read the sites' captures from the Wayback Machine
         env:
-          PYTHONPATH: packages/ingestion/src
+          PYTHONPATH: packages/ingestion/src:packages/scrapers/src
           SINCE_DAYS: ${{ inputs.since_days || '28' }}
           LIMIT: ${{ inputs.limit || '0' }}
           SITES: ${{ inputs.sites || '' }}

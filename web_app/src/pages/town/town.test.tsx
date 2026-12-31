@@ -292,7 +292,9 @@ describe('the masthead', () => {
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
-    expect(html).toContain('href="/your-town?find=1"') // TownLinks (#5595)
+    // One button for choosing a town, and no menu (#5803).
+    expect(html.match(/data-testid="(make-my-town|change-town)"/g)).toHaveLength(1)
+    for (const gone of ['>Map<', 'Find another town', 'Manage towns and topics', 'aria-label="Save Testville']) expect(html).not.toContain(gone)
     // Follow and topic alerts are in the box Get weekly updates opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
@@ -659,6 +661,25 @@ describe('what each tab ends in', () => {
     expect(draw(<ContactOfficials contacts={{ ...contacts, officials: [], office_contact: office }} place={town} />)).toContain('tel:2055550199')
     expect(draw(<ContactOfficials contacts={{ ...contacts, officials: [] }} place={town} />)).toBe('')
     expect(draw(<ContactOfficials contacts={{ ...contacts, available: false }} place={town} />)).toBe('')
+  })
+
+  it('Government: the council is named when we hold no phone or email for its members (#5794)', () => {
+    const members = [
+      { official_id: 'official_page:1', name: 'Lee Sample', office: 'Council Member - Place 2', contact_url: 'https://example.gov' },
+      { official_id: 'official_page:2', name: 'Ann Example', office: null, contact_url: null },
+    ]
+    const html = draw(<ContactOfficials contacts={{ ...contacts, officials: [], members }} place={town} />)
+    expect(html).toContain('Who represents you')
+    expect(html).toContain('Lee Sample')
+    expect(html).toContain('Council Member - Place 2')
+    expect(html).toContain('We have no official phone or email for these members')
+    expect(html).toContain('https://example.gov')
+    expect(html).not.toContain('Contact your officials')
+    expect(html).not.toMatch(/tel:|mailto:/)
+    // both lists when some officials do have a contact
+    const both = draw(<ContactOfficials contacts={{ ...contacts, members }} place={town} />)
+    expect(both).toContain('Who represents you')
+    expect(both).toContain('Contact your officials')
   })
 
   it('asks only the list that covers the place: a county its officers, a town its own', () => {

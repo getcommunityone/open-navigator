@@ -5,6 +5,8 @@ import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid'
 import { type HeadlineDecision } from './HeadlineSummary'
 import { outcomeLabel } from '../utils/decisionOutcome'
 import MeetingThumbnail from './MeetingThumbnail'
+import StoryPicture, { PictureNote } from './StoryPicture'
+import { pickDistinctPicture, storyPicture, type StoryPictureName } from '../utils/storyPictures'
 import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { highlightSnippet } from '../lib/highlight'
@@ -186,6 +188,19 @@ export interface RenderCard {
   speakers?: Speaker[]
   /** Meeting type label shown next to the date; undefined ⇒ omitted (never guessed). */
   meetingType?: string
+  /** One of our subject pictures, for a card in a row with no recording (#5824), so it isn't a blank card between pictures. */
+  picture?: StoryPictureName
+}
+
+/** Gives each card with no recording a subject picture by its title, with no picture twice in the row (#5824). */
+export function withPictures(cards: RenderCard[]): RenderCard[] {
+  const used = new Set<StoryPictureName>()
+  return cards.map((c) => {
+    if (c.videoId) return c
+    const picture = pickDistinctPicture(storyPicture({ title: c.h, source_kind: 'meeting', subject: null }), used)
+    used.add(picture)
+    return { ...c, picture }
+  })
 }
 
 // Census place names carry a *lowercase* generic type suffix ("Douglas city",
@@ -263,6 +278,9 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
           kind={c.kind ?? inferThumbnailKind(c.h, 'decision')}
           accent={lens.clr}
         />
+      )}
+      {!c.videoId && c.picture && (
+        <StoryPicture name={c.picture} sizes="340px" className="w-full" />
       )}
       <span className="h-1 w-full" style={{ background: lens.clr }} aria-hidden />
       <div className="flex flex-1 flex-col p-[18px]">
@@ -514,6 +532,9 @@ function StoryCarousel({ cards, lens, savedKeys, onToggleSave, onOpen, cardKey }
         })}
       </div>
 
+      {/* They look like photos, so the row says which cards' pictures are not (#5824). */}
+      {cards.some((c) => c.picture) && <PictureNote className="px-1" of="No-video card" />}
+
       {cards.length > 1 && (
         <div className="mt-1 flex justify-center">
           {/* Each dot sits in a 24px target (WCAG 2.2 target size, #1146); the visible dot is the inner span. */}
@@ -620,7 +641,7 @@ export function LensCarousel({
   // A card for one of our decision pages is saved on this device, in the list Reels and the Home cards share (#5475).
   // Any other card keeps its star for this visit only.
   const savedDecisions = useSavedDecisions()
-  const rendered = useMemo(() => toRenderCards(cards, unscoped), [cards, unscoped])
+  const rendered = useMemo(() => withPictures(toRenderCards(cards, unscoped)), [cards, unscoped])
   const cardKey = (c: RenderCard, i: number) => c.url || `${lens.id}-${c.h}-${c.juris}-${i}`
   if (rendered.length === 0) return null
   const shownSaved = new Set(savedKeys)

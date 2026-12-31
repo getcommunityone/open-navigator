@@ -25,7 +25,7 @@ import { useMeetingMap } from './useMeetingMap'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 const served: ReelClip = {
-  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk',
+  reel_id: 'topic-1', kind: 'topic', event_decision_id: null, event_meeting_id: null, video_id: 'abcdefghijk', player: 'youtube',
   start_seconds: 600, end_seconds: 660, headline: 'Data center', jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02',
   topics: [{ slug: 'data-center', name: 'Data center' }], topic_mentions: 6, matched_phrases: ['data center'],
@@ -184,7 +184,7 @@ describe('the lists', () => {
   })
   it('the search offers each topic with its count, and a press plays it', () => {
     const qc = new QueryClient()
-    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 9, themes: [], towns: [], topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }] } satisfies ReelsOverview)
+    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 9, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [], towns: [], topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }] } satisfies ReelsOverview)
     const onPlay = vi.fn()
     let tree: ReactNode = null
     const Capture = () => <>{(tree = ReelSearch({ currentId: '', onPlay, onClose: () => {} }))}</>
@@ -197,7 +197,7 @@ describe('the lists', () => {
   it('a town with no meeting page to open plays its own clips', () => {
     const town: TownCount = { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: 3, meetings: 2, latest_meeting_id: null, latest_video_id: 'abcdefghijk' }
     const qc = new QueryClient()
-    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 3, themes: [], topics: [], towns: [town] } satisfies ReelsOverview)
+    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 3, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [], topics: [], towns: [town] } satisfies ReelsOverview)
     const onChoose = vi.fn()
     const onTown = vi.fn()
     let tree: ReactNode = null
@@ -220,6 +220,11 @@ describe('what is asked for', () => {
     expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic', topic: 'data-center' }) })
     await fetchReelsOverview()
     expect(asked()).toEqual(['/reels/overview', { params: { kinds: 'decision,topic' } }])
+    // The reader's towns, in both: one number for one list (#5710).
+    await fetchReels({ place: ['a_1', 'b_2'] })
+    expect(asked()[1]).toEqual({ params: expect.objectContaining({ kinds: 'decision,topic', place: ['a_1', 'b_2'] }) })
+    await fetchReelsOverview({ places: ['a_1', 'b_2'] })
+    expect(asked()[1]).toEqual({ params: { kinds: 'decision,topic', place: ['a_1', 'b_2'] } })
   })
   it('one meeting is its decisions, in its map and in “Play all”', async () => {
     await fetchReels({ meeting: 5 })

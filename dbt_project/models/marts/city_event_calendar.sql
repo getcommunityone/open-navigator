@@ -2,7 +2,8 @@
 
 /*
     city_event_calendar (#4397): the registry of city event calendar sites we read, one row per calendar, with when
-    it was last read and how many events it lists now. The curated seed (city_event_calendar_seed) is the source.
+    it was last read and how many events it lists now. From int_city_event_calendar: the curated seed, and the CivicPlus
+    government calendars (#5780).
 */
 
 with read as (
@@ -28,7 +29,7 @@ select
     c.read_method::text                      as read_method,
     r.last_read_at::timestamp                as last_read_at,
     coalesce(l.events_listed, 0)::integer    as events_listed
-from {{ ref('city_event_calendar_seed') }} c
+from {{ ref('int_city_event_calendar') }} c
 join {{ ref('jurisdictions') }} j on j.jurisdiction_id = c.jurisdiction_id
 left join read r on r.city_calendar_id = c.city_calendar_id
 left join listed l on l.city_calendar_id = c.city_calendar_id

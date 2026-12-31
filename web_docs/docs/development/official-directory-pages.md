@@ -45,11 +45,54 @@ One row per page and person: `jurisdiction_id`, `source_url`, `full_name`, `titl
 `extractor`, `fetched_at`. Primary key (`jurisdiction_id`, `source_url`, `full_name`). The DDL is
 `read_pages.CREATE_TABLE_SQL`.
 
+### `bronze.bronze_official_page_read`
+
+One row per page asked for, whether or not it named anyone: `jurisdiction_id`, `source_url`, `outcome`, `body_heading`,
+`members_found`, `detail`, `fetched_at`. Primary key (`jurisdiction_id`, `source_url`). The outcome is `members`,
+`no_members` (a council page the rules can't read), `not_governing_body`, `blocked`, `robots`, `error`, or `no_page` (the
+site links no council page we could find). Count `no_members` by site layout to see which rule to write next.
+
+## Council members (built 2026-12-30)
+
+Mountain Brook, Alabama lists its council on [its own page](https://www.mtnbrook.org/1213/City-Council), and we held
+nobody: the job that reads these pages had never been built, and the rules couldn't read that layout.
+
+`scrapers.officials.roster` reads a page whose heading names a governing body (a council, commission, board of
+supervisors, select board and so on) and returns its members, with `extractor` `cms:governing_body_roster`:
+
+- At least three members, each with a seat title ("Council Member - Place 2", "Mayor", "District 3"). Fewer is not a
+  roster.
+- Staff, past members, other committees and people who only appear in the text are left out.
+- An email is kept only when it carries the member's own last name. No phone is kept.
+
+## The job
+
+```bash
+python -m scrapers.officials.read_pages --limit 100                                       # reads and counts, saves nothing
+python -m scrapers.officials.read_pages --jurisdiction-id mountain_brook_0151696 --show --apply
+python -m scrapers.officials.read_pages --concurrency 30 --apply                          # every place, largest first
+```
+
+- **Which page:** the council links the site survey saved, then the home page and its "Government" page. At most 5
+  requests a place.
+- **How it asks:** through `PoliteClient`: it names `open-navigator`, reads robots.txt, asks one page at a time per site
+  at least 2 seconds apart, tries the home line once when a site refuses the VPN, and stops at a 403, 429 or bot check.
+- **Which places:** cities, towns, townships and counties. A place read in the last 90 days is skipped, so a stopped run
+  carries on. Sites that refused us or no longer exist are skipped.
+- **What it found:** in a random sample of 120 places (2026-12-30), 23 gave council members, 38 had a council page the
+  rules can't read yet, and 45 had no council page we could find.
+
+## Into `contact_official`
+
+`stg_official_page__council` (the newest read of each government, roster rows only) → `int_official_page__council` (the
+government's name and state) → the sixth leg of `contact_official`, id `official_page:<md5>`.
+
+- **Gaps only.** A place where another source already lists a council member gets none of these rows. Two sources of
+  different dates would otherwise mix two councils into one.
+- **One place per name.** Officials are matched to places by state and name. A government that shares its name with
+  another of the same kind in its state is left out, so its council can't show on the other's page.
+
 ## Still to do
 
-- The CLI `python -m scrapers.officials.read_pages [--states] [--limit] --apply`. It fetches the saved links under
-  #3048 (robots.txt, per-host pacing, identifying as `open-navigator`, stopping at a 403, 429 or bot check), calls
-  `page_people` and writes the table.
-- A count of the most common page layouts the rules can't read, so the rules can be extended for them.
-- The dbt path to `contact_official` (bronze to staging to intermediate), and the count of governments with at least
-  one official before and after.
+- Rules for the council page layouts that gave `no_members`.
+- A mayor on a page of their own (Mountain Brook's is `/1193/Mayor`).

@@ -14,8 +14,8 @@ export interface ReelQuery {
   offset?: number
   /** A topic slug. An unknown one answers 404. */
   topic?: string
-  /** A place's jurisdiction_id. */
-  place?: string
+  /** A place's jurisdiction_id, or several: the clips of any of them. */
+  place?: string | readonly string[]
   /** A theme as `GET /api/reels/overview` lists it. */
   theme?: string
   /** Two capital letters. */
@@ -26,14 +26,31 @@ export interface ReelQuery {
   since?: string
   /** Words, 2 to 80 characters: every one is in the clips that come back. */
   q?: string
-  /** A 15-digit 2020 Census block GEOID. */
+}
+
+/** One area around the reader and how many clips it holds. "block_group" is never a word on the page. */
+export type ReelLevel = 'block' | 'block_group' | 'tract' | 'zip' | 'place'
+export interface ReelLevelTotal {
+  level: ReelLevel
+  total: number
+}
+/** `level`: the area these clips are from, null when no area has one. `levels`: the areas that can be asked for, narrowest first. */
+export type NearReelList = ReelList & { level: ReelLevel | null; levels: ReelLevelTotal[] }
+
+export interface NearReelQuery {
   block?: string
-  /** A 12-digit Census block group GEOID. */
   block_group?: string
-  /** An 11-digit Census tract GEOID. */
-  tract?: string
-  /** Widen through parent Census areas (and place, if given) when narrower levels have no clips. */
-  fallback?: boolean
+  place?: string
+  /** Left out: the narrowest area with a clip. */
+  level?: ReelLevel
+  limit?: number
+  offset?: number
+}
+
+/** Clips near the reader's saved area (#5841). The area is in the body, never the address or a log. */
+export async function fetchReelsNear(near: NearReelQuery): Promise<NearReelList> {
+  const { data } = await api.post<NearReelList>('/reels/near', near)
+  return data
 }
 
 export async function fetchReels({
@@ -46,15 +63,11 @@ export async function fetchReels({
   meeting,
   since,
   q,
-  block,
-  block_group,
-  tract,
-  fallback,
 }: ReelQuery = {}): Promise<ReelList> {
   // One meeting's list is its decisions, as its Topic map counts them, so "Play all" plays the number it says.
   const kinds = (meeting === undefined ? REEL_KINDS : ['decision']).join()
   const { data } = await api.get<ReelList>('/reels', {
-    params: { kinds, limit, offset, topic, place, theme, state, meeting, since, q, block, block_group, tract, fallback },
+    params: { kinds, limit, offset, topic, place, theme, state, meeting, since, q },
   })
   return data
 }

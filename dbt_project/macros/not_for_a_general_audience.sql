@@ -4,5 +4,5 @@
     an item out. Use case-insensitively: title ~* '{{ not_for_a_general_audience_regex() }}'.
 #}
 {% macro not_for_a_general_audience_regex() -%}
-\m(porn\w*|obscen\w*|erotic\w*|nude|nudity|sex(?:ual)? (?:acts?|abuse|assaults?|offen\w+|toys?)|rapes?|raped|molest\w*|incest|behead\w*|mutilat\w*|dismember\w*|suicides?|minor child\w*|juveniles?|expulsions?|expell?ed|student disciplin\w*)\M
+\m(porn\w*|burlesque|strip ?tease|strippers?|obscen\w*|erotic\w*|nude|nudity|sex(?:ual)? (?:acts?|abuse|assaults?|offen\w+|toys?)|rapes?|raped|molest\w*|incest|behead\w*|mutilat\w*|dismember\w*|suicides?|minor child\w*|juveniles?|expulsions?|expell?ed|student disciplin\w*)\M
 {%- endmacro %}

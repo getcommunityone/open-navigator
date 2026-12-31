@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 
 import httpx
@@ -74,7 +75,10 @@ class _Net:
 
 
 @pytest.fixture(autouse=True)
-def _reset(monkeypatch: pytest.MonkeyPatch):
+def _reset(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    # The home line has its own tests below; the others pin what happens without it.
+    monkeypatch.setenv("YOUTUBE_HOME_FALLBACK", "0")
+    monkeypatch.setenv("YOUTUBE_HOME_PAUSE_FILE", str(tmp_path / "youtube_home_refused"))
     monkeypatch.delenv("YOUTUBE_REQUIRE_VPN", raising=False)
     # Existing tests pin the fail-fast verdict; flap tests below opt back in.
     monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "0")
@@ -566,3 +570,90 @@ def test_scrape_http_city_site_still_retries_on_home(monkeypatch):
         assert calls == ["https://www.tuscaloosa.com/x"]
     finally:
         sh._DIRECT_FIRST_HOSTS.clear()
+
+
+# --- the home line while the VPN is down (#5807) --------------------------------------
+
+
+@pytest.fixture
+def home_line(monkeypatch, clock):
+    """The home line allowed, and a clock that moves while the guard sleeps."""
+    monkeypatch.setenv("YOUTUBE_HOME_FALLBACK", "1")
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "90")
+
+    def sleep(seconds):
+        clock.t += seconds
+
+    monkeypatch.setattr(vg, "_sleep", sleep)
+    return clock
+
+
+def test_a_vpn_down_for_90_seconds_uses_the_home_line_and_says_so_once(monkeypatch, home_line, warnings):
+    net = _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    start = home_line.t
+    vg.require_vpn()
+    assert home_line.t - start >= 90 and vg.using_home_line()
+    waited = home_line.t
+    vg.require_vpn()
+    vg.require_vpn()
+    assert home_line.t == waited  # no second wait
+    assert net.public_calls == 0
+    assert len([w for w in warnings if "home line" in w]) == 1
+
+
+def test_a_short_blip_never_uses_the_home_line(monkeypatch, home_line):
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "0")
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    with pytest.raises(vg.VpnRequiredError):
+        vg.require_vpn()
+    assert not vg.using_home_line()
+
+
+def test_it_goes_back_to_the_vpn_when_the_tunnel_returns(monkeypatch, home_line):
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    vg.require_vpn()
+    net = _Net().install(monkeypatch)
+    vg.require_vpn()
+    assert not vg.using_home_line() and net.public_calls == 1
+
+
+def test_a_tunnel_that_is_up_but_fails_its_check_still_stops(monkeypatch, home_line):
+    _Net(public=HOME_IP, home=HOME_IP).install(monkeypatch)
+    with pytest.raises(vg.VpnRequiredError):
+        vg.require_vpn()
+
+
+def test_a_refusal_on_the_home_line_rests_it_for_12_hours_in_every_process(monkeypatch, home_line):
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    vg.require_vpn()
+    vg.note_youtube_refusal("HTTP 429")
+    for _ in range(2):
+        with pytest.raises(vg.VpnRequiredError):
+            vg.require_vpn()
+        vg.reset_cache()  # as a new process starts
+    path = vg._home_pause_file()
+    old = path.stat().st_mtime - 12 * 3600 - 60
+    os.utime(path, (old, old))
+    vg.require_vpn()
+    assert vg.using_home_line()
+
+
+def test_a_refusal_on_the_vpn_never_touches_the_home_line(monkeypatch, home_line):
+    _Net().install(monkeypatch)
+    vg.require_vpn()
+    vg.note_youtube_refusal("HTTP 429")
+    assert not vg._home_pause_file().exists()
+
+
+def test_waiting_for_the_vpn_ends_on_the_home_line(monkeypatch, home_line):
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    start = home_line.t
+    vg.wait_until_vpn_up("test", poll_seconds=30)
+    assert vg.using_home_line() and 90 <= home_line.t - start <= 120
+
+
+@pytest.mark.usefixtures("stdout_log_sink")
+def test_cli_exits_0_when_the_home_line_would_be_used(monkeypatch, capsys, home_line):
+    _Net(routes=ROUTES_VPN_DOWN, public=HOME_IP, home=HOME_IP).install(monkeypatch)
+    assert vg.main([]) == 0
+    assert json.loads(capsys.readouterr().out)["home_line"] is True

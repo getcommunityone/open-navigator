@@ -15,14 +15,14 @@ export interface RowProps {
   /** The clip the reader was on when they opened the map. */
   currentId: string
   onPlay: (reel: Reel) => void
+  /** The town and date over the clip's time, for a list that mixes meetings. */
+  showPlace?: boolean
 }
 
 export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, search }: RowProps & {
   clip: ReelClip & { theme?: string | null }
   /** A line over the headline; the clip's theme when none is given. */
   note?: string | null
-  /** The town and date instead of the time, for a list that mixes meetings. */
-  showPlace?: boolean
   still?: boolean
   /** The words searched: marked in the headline and the place, with the decision's sentence when it is what matched. */
   search?: string
@@ -48,9 +48,11 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
         data-testid="map-moment"
         className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${current ? 'border-amber-300 bg-[#2b2413]' : 'border-[#2c3a38] bg-[#16211f] hover:bg-[#1d2b29]'}`}
       >
-        {still && picture.idx === 0 && (
+        {still && (
           <span className="relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900" aria-hidden="true">
-            <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            {reel.player === 'youtube' && picture.idx === 0 && (
+              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            )}
             <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
           </span>
         )}
@@ -70,7 +72,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   )
 }
 
-export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean; search?: string }) {
+export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; still?: boolean; search?: string }) {
   return (
     <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0">
       {clips.map((c) => <MomentRow key={c.reel_id} clip={c} {...row} />)}

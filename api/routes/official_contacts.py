@@ -6,6 +6,9 @@ Official contacts for a place (#2360, part of #2305): who to call or email about
     ``public.contact_official``) who have an official phone or email on record, mayor first. Fields the record doesn't
     hold are ``null``; an official with no phone and no email is left out, because there is nothing to act on.
 
+    ``members`` names the council members the government's own page lists, when we hold no phone or email for them (#5794, read by #3052):
+    there is no contact to act on, but a reader should see who sits on the council.
+
 Officials are public in their role (AGENTS.md "Privacy and data ethics"): only the official contact the source
 publishes is served, and the site never contacts anyone itself. State legislators aren't returned: which one is yours
 depends on your address, which we don't ask for. A relation that is not published yet answers 200 with
@@ -69,11 +72,24 @@ class OfficeContact(BaseModel):
     source_url: str | None = None
 
 
+class OfficialMember(BaseModel):
+    """A council member the government's own page lists, when we hold no phone or email for them (#5794)."""
+
+    official_id: str
+    name: str
+    #: The seat as the page prints it ("Council Member - Place 2").
+    office: str | None = None
+    #: The government's own website.
+    contact_url: str | None = None
+
+
 class OfficialContacts(BaseModel):
     state_code: str
     city: str
     available: bool = True
     officials: list[OfficialContact] = []
+    #: Council members we hold no phone or email for, from the government's own page (#5794).
+    members: list[OfficialMember] = []
     #: City hall's phone and email; null when we hold none for the place.
     office_contact: OfficeContact | None = None
 
@@ -93,6 +109,38 @@ _SQL = """
              district NULLS LAST, full_name
     LIMIT $3
 """
+
+
+# The rows read from a government's own council page (#3052) carry this id. Only they are named without a contact: other
+# sources also hold committee members and past seats with none.
+_MEMBERS_FROM = """
+    SELECT id, full_name, title, website_url
+    FROM contact_official
+    WHERE state_code = $1
+      AND is_current IS NOT FALSE
+      AND id LIKE 'official\\_page:%'
+      AND nullif(trim(phone), '') IS NULL
+      AND nullif(trim(email), '') IS NULL
+"""
+_MEMBERS_ORDER = """
+    ORDER BY CASE WHEN title ~* 'mayor' THEN 0 WHEN title ~* 'president|chair' AND title !~* 'vice|pro.?tem' THEN 1
+                  WHEN title ~* 'president|chair' THEN 2 ELSE 3 END, title, full_name
+    LIMIT 25
+"""
+_MEMBERS_SQL = _MEMBERS_FROM + "      AND office = 'government' AND lower(jurisdiction) = lower($2)" + _MEMBERS_ORDER
+_COUNTY_MEMBERS_SQL = (
+    _MEMBERS_FROM
+    + "      AND office = 'county' AND lower(regexp_replace(jurisdiction, '\\s+(county|parish)$', '', 'i')) = lower($2)"
+    + _MEMBERS_ORDER
+)
+
+
+async def council_members(conn: Any, sql: str, state_code: str, place: str) -> list[OfficialMember]:
+    return [
+        OfficialMember(official_id=str(r["id"]), name=name, office=_clean(r["title"]), contact_url=_clean(r["website_url"]))
+        for r in await conn.fetch(sql, state_code, place)
+        if (name := _clean(r["full_name"]))
+    ]
 
 
 # City hall for the same place (#2481): the city or town whose name is the city as given, or "<city> city|town|village"
@@ -128,6 +176,8 @@ class CountyOfficialContacts(BaseModel):
     county: str
     available: bool = True
     officials: list[OfficialContact] = []
+    #: Members of the county's governing body we hold no phone or email for, from its own page (#5794).
+    members: list[OfficialMember] = []
 
 
 # The county name is the jurisdiction without "County of " / " County" / " County Government" / " Government"
@@ -208,6 +258,7 @@ async def official_contacts(
                 office = await office_contact(conn, state_code, city_name)
                 try:
                     rows = list(await conn.fetch(_SQL, state_code, city_name, limit))
+                    members = await council_members(conn, _MEMBERS_SQL, state_code, city_name)
                 except asyncpg.exceptions.UndefinedTableError:
                     logger.warning("contact_official is not published yet")
                     return OfficialContacts(
@@ -219,7 +270,9 @@ async def official_contacts(
         officials = shape(rows)
         span.set_attribute("officials.count", len(officials))
         span.set_attribute("officials.office_contact", office is not None)
-        return OfficialContacts(state_code=state_code, city=city_name, officials=officials, office_contact=office)
+        return OfficialContacts(
+            state_code=state_code, city=city_name, officials=officials, members=members, office_contact=office
+        )
 
 
 @router.get("/county-contacts", response_model=CountyOfficialContacts)
@@ -241,9 +294,10 @@ async def county_official_contacts(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = list(await conn.fetch(_COUNTY_SQL, state_code, key, limit))
+                members = await council_members(conn, _COUNTY_MEMBERS_SQL, state_code, key)
         except asyncpg.exceptions.UndefinedTableError:
             logger.warning("contact_official is not published yet")
             return CountyOfficialContacts(state_code=state_code, county=county_name, available=False)
         officials = shape(rows)
         span.set_attribute("officials.count", len(officials))
-        return CountyOfficialContacts(state_code=state_code, county=county_name, officials=officials)
+        return CountyOfficialContacts(state_code=state_code, county=county_name, officials=officials, members=members)

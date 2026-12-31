@@ -4,7 +4,7 @@
 // under the headline it belongs to; Save and Follow are in Details (#5787). Map, Officials, Topics and Timeline open the Topic
 // map of the clip's meeting (#5525). On a computer the whole meeting is beside the card, so Timeline isn't on it; on a phone
 // Pause is beside Prev and Next while a clip plays (#5590).
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import { formatDateOnly } from '../../lib/dates'
@@ -14,6 +14,7 @@ import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisio
 import { CLIP_DATE, topicSaid, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import ClipCaptions from './ClipCaptions'
+import FileReelPlayer, { type FilePlayerState, type FileReelPlayerHandle } from './FileReelPlayer'
 import ReelDetails from './ReelDetails'
 import ReelStill from './ReelStill'
 import { ReelPeek, SwipeStamp } from './ReelSwipe'
@@ -63,7 +64,16 @@ export default function ReelStage({ reel, playing, following, position = null, c
   onMoment?: (reel: Reel) => void
 }) {
   const [details, setDetails] = useState(false)
-  const player = useClipPlayer(playing, onPlay)
+  const isFile = reel.player === 'file' && Boolean(reel.mediaUrl)
+  const filePlayerRef = useRef<FileReelPlayerHandle>(null)
+  const [fileState, setFileState] = useState<FilePlayerState>('running')
+  const player = useClipPlayer(playing && !isFile, onPlay)
+  const running = playing && (isFile ? fileState === 'running' : player.running)
+  const togglePlay = () => {
+    if (!playing) return onPlay()
+    if (isFile) filePlayerRef.current?.toggle()
+    else player.toggle()
+  }
   const topic = themeLabel(reel.theme)
   const { drag, handlers } = useCardSwipe({
     canPrevious,
@@ -99,7 +109,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
           aria-label={`Clip: ${summary}`}
           data-testid="reel"
         >
-          {!playing && <ReelStill videoId={reel.videoId} />}
+          {!playing && <ReelStill videoId={reel.videoId} player={reel.player} />}
           <SwipeStamp drag={drag} town={town} following={following} />
           <div className="relative flex min-h-[44px] shrink-0 items-start justify-between gap-2 px-4 pt-2" data-testid="reel-row">
             {topic && reel.theme ? (
@@ -136,17 +146,29 @@ export default function ReelStage({ reel, playing, following, position = null, c
             // Where the card is too short for all of it the player gives way, down to 180 px, so no button is cut off below it.
             <>
               <div className="relative mb-auto mt-auto aspect-video min-h-[180px] w-full shrink bg-black has-[+[data-testid=reel-captions]]:mb-0" data-testid="reel-player">
-                <iframe
-                  key={`${reel.id}-${player.take}`}
-                  ref={player.frame}
-                  title={`Video clip: ${summary}`}
-                  src={clipPlayerUrl(reel)}
-                  className="h-full w-full border-0"
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
+                {isFile ? (
+                  <FileReelPlayer
+                    key={reel.id}
+                    ref={filePlayerRef}
+                    src={reel.mediaUrl!}
+                    start={reel.start}
+                    end={reel.end}
+                    title={`Video clip: ${summary}`}
+                    onStateChange={setFileState}
+                  />
+                ) : (
+                  <iframe
+                    key={`${reel.id}-${player.take}`}
+                    ref={player.frame}
+                    title={`Video clip: ${summary}`}
+                    src={clipPlayerUrl(reel)}
+                    className="h-full w-full border-0"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                  />
+                )}
               </div>
-              <ClipCaptions key={reel.id} reel={reel} clock={player.clock} running={player.running} showOwnCaptions={player.showOwnCaptions} />
+              {!isFile && <ClipCaptions key={reel.id} reel={reel} clock={player.clock} running={player.running} showOwnCaptions={player.showOwnCaptions} />}
             </>
           ) : (
             <div className="relative grid min-h-[72px] flex-1 place-items-center">
@@ -204,9 +226,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
               )}
               {/* At rest the picture's own Play button is the only one (#5787). */}
               {playing && (
-                <button type="button" onClick={player.toggle} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
-                  {player.running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
-                  {player.running ? 'Pause' : 'Play'}
+                <button type="button" onClick={togglePlay} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
+                  {running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
+                  {running ? 'Pause' : 'Play'}
                 </button>
               )}
               <button type="button" onClick={() => setDetails(true)} aria-haspopup="dialog" className={`${step} bg-[#0f766e] hover:bg-[#115e59]`}>Details</button>

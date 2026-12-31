@@ -2040,6 +2040,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coverage/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Record Totals
+         * @description How much is on record nationwide: local governments, meetings and local officials, for the top of the Places page and
+         *     of Home (#5815). Each figure is null, never zero, when it can't be read. Kept for an hour.
+         *
+         *     Example:
+         *         GET /api/coverage/totals
+         */
+        get: operations["record_totals_api_coverage_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cpi/annual": {
         parameters: {
             query?: never;
@@ -6345,10 +6369,31 @@ export interface paths {
         };
         /**
          * Reels Overview
-         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first. The themes and topics
-         *     follow the date, not the theme.
+         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first: every town's, or those of
+         *     the places asked for. The themes and topics follow the places and the date, not the theme.
          */
         get: operations["reels_overview_api_reels_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/towns/{jurisdiction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reels Town
+         * @description One town's clips from all its meetings, with their themes, checked addresses and the officials on record (#5710). 404
+         *     when it has no clip of the kinds and dates asked.
+         */
+        get: operations["reels_town_api_reels_towns__jurisdiction_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10979,6 +11024,11 @@ export interface components {
             /** County */
             county: string;
             /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
+            /**
              * Officials
              * @default []
              */
@@ -15130,6 +15180,19 @@ export interface components {
             /** Source Url */
             source_url: string;
         };
+        /** KindTotal */
+        KindTotal: {
+            /**
+             * Governments
+             * @description Governments of this kind with at least one meeting on record.
+             */
+            governments: number;
+            /**
+             * Kind
+             * @description `city`, `town`, `county` or `school_district` (jurisdictions.jurisdiction_type).
+             */
+            kind: string;
+        };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
             /**
@@ -16942,6 +17005,8 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Officials */
@@ -16949,6 +17014,12 @@ export interface components {
             /** Outcome */
             outcome?: string | null;
             place?: components["schemas"]["MomentPlace"] | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -17400,7 +17471,7 @@ export interface components {
             severity_score?: number | null;
             /**
              * Source
-             * @description Where the story came from: 'paste' (a person pasted it) or the feed's name.
+             * @description Where the story came from: 'paste' (a person pasted it), 'place_pick' (a person added it to this place, #5796) or the feed's name.
              */
             source?: string | null;
             /** State Code */
@@ -17756,6 +17827,11 @@ export interface components {
             available: boolean;
             /** City */
             city: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
             office_contact?: components["schemas"]["OfficeContact"] | null;
             /**
              * Officials
@@ -17787,6 +17863,20 @@ export interface components {
             opens_here: boolean;
             /** Source Label */
             source_label?: string | null;
+        };
+        /**
+         * OfficialMember
+         * @description A council member the government's own page lists, when we hold no phone or email for them (#5794).
+         */
+        OfficialMember: {
+            /** Contact Url */
+            contact_url?: string | null;
+            /** Name */
+            name: string;
+            /** Office */
+            office?: string | null;
+            /** Official Id */
+            official_id: string;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {
@@ -20891,6 +20981,34 @@ export interface components {
             /** Role */
             role?: string | null;
         };
+        /** RecordTotalsResponse */
+        RecordTotalsResponse: {
+            /**
+             * Available
+             * @description False when none of the figures could be read.
+             */
+            available: boolean;
+            /**
+             * Governments
+             * @description Local governments with at least one meeting on record: an agenda, minutes, a video or a transcript. The sum of `governments_by_kind`. Larger than recorded-meetings' `governments`, which needs a transcript.
+             */
+            governments?: number | null;
+            /**
+             * Governments By Kind
+             * @description The same governments by kind, most first.
+             */
+            governments_by_kind?: components["schemas"]["KindTotal"][];
+            /**
+             * Meetings
+             * @description Meetings we hold a transcript of, all years: the same figure as recorded-meetings' `meetings`.
+             */
+            meetings?: number | null;
+            /**
+             * Officials
+             * @description People now holding a local office on record (government, school board and county offices).
+             */
+            officials?: number | null;
+        };
         /** RecordedCoverageByCountyResponse */
         RecordedCoverageByCountyResponse: {
             /**
@@ -21073,10 +21191,18 @@ export interface components {
             matched_phrases?: string[];
             /** Matched Text */
             matched_text?: string | null;
+            /** Media Url */
+            media_url?: string | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Outcome */
             outcome?: string | null;
+            /**
+             * Player
+             * @default youtube
+             * @enum {string}
+             */
+            player: "youtube" | "file";
             /** Reel Id */
             reel_id: string;
             /** Start Seconds */
@@ -21136,8 +21262,16 @@ export interface components {
         };
         /** ReelsOverview */
         ReelsOverview: {
+            /** First Date */
+            first_date?: string | null;
             /** Kinds */
             kinds: ("decision" | "topic")[];
+            /** Latest Date */
+            latest_date?: string | null;
+            /** Meetings */
+            meetings: number;
+            /** Places */
+            places: string[];
             /** Themes */
             themes: components["schemas"]["ThemeCount"][];
             /** Topics */
@@ -25863,6 +25997,28 @@ export interface components {
             meetings: number;
             /** Moments */
             moments: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /**
+         * TownMap
+         * @description One town's clips from every meeting (#5710).
+         */
+        TownMap: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Moments */
+            moments: components["schemas"]["Moment"][];
+            /** Roster */
+            roster: components["schemas"]["MapOfficial"][];
             /** State */
             state?: string | null;
             /** State Code */
@@ -30633,6 +30789,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordedCoverageByStateResponse"];
+                };
+            };
+        };
+    };
+    record_totals_api_coverage_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTotalsResponse"];
                 };
             };
         };
@@ -37601,8 +37777,8 @@ export interface operations {
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
-                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
-                place?: string | null;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
                 /** @description Optional state, two capital letters, e.g. AL. */
@@ -37691,6 +37867,8 @@ export interface operations {
             query?: {
                 /** @description Which clips: a comma list of decision and topic. */
                 kinds?: string;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
                 /** @description Optional theme, as this route lists it: narrows the total and the towns. */
                 theme?: string | null;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
@@ -37709,6 +37887,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReelsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_town_api_reels_towns__jurisdiction_id__get: {
+        parameters: {
+            query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TownMap"];
                 };
             };
             /** @description Validation Error */

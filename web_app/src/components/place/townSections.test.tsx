@@ -15,7 +15,6 @@ import MemberCards from '../bodies/MemberCards'
 import PhoneFold from '../PhoneFold'
 import DecisionTopics, { DecisionTopicsView, topicChips, topicsBasis } from './DecisionTopics'
 import LatestResults, { latestResults, LatestResultsView } from './LatestResults'
-import TownLinks from './TownLinks'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { localIsoDate } from '../../utils/townFront'
 import WhereTaxesGo, { largestShares, taxesTitle, WhereTaxesGoView } from './WhereTaxesGo'
@@ -275,22 +274,6 @@ describe('a section that starts folded on a phone', () => {
   it('folds on a phone only: the button is hidden on a wider screen, and nothing else is', () => {
     expect(html).toMatch(/<button[^>]*class="[^"]*\bsm:hidden\b/)
     expect(html).toContain('inside')
-  })
-})
-
-describe('the links under a town’s name', () => {
-  const links = () => [...draw(<TownLinks place={place} />).matchAll(/href="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'))
-  it('opens the map on this state and county, and the town finder', () => {
-    const [map, find, ...rest] = links()
-    expect(map).toContain('map_state=AL')
-    expect(map).toContain('county=01125')
-    expect(find).toBe('/your-town?find=1')
-    expect(rest).toEqual([])
-  })
-  it('adds the towns and topics a signed-in reader follows', () => {
-    auth.isAuthenticated = true
-    expect(links()[2]).toBe('/alerts')
-    auth.isAuthenticated = false
   })
 })
 

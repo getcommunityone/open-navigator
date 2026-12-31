@@ -1,17 +1,19 @@
-// The header's search box (owner's design, 2026-12-26): a type, the words, and a drop-down of types and suggestions. It
+// The header's search box (owner's design, 2026-12-26): the words, and a drop-down of types and suggestions. It
 // searches the reader's place when there is one, and the whole country otherwise. On Home the same box is drawn in the
 // band at the top of the page instead of the header (#5484), so Home has one search box.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
+import { townsKey, useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { internalMeetingUrl } from '../lib/meetingHref'
 import { expandStateName } from '../utils/formatters'
 import { typedZip } from '../utils/findMyTown'
 import { addRecent, clearRecent, readRecent } from '../utils/recentSearches'
 import { optionKey, stepOption, type PanelOption } from '../utils/searchPanel'
 import type { SearchPlace } from '../utils/searchSection'
+import { fetchTowns, townToOpen } from '../utils/townSuggestions'
 import SearchPanel from './search/SearchPanel'
 
 /** What the reader can look for, and the search page's own filter for each. */
@@ -68,6 +70,18 @@ export function startTopic(words: string, kind: LookingFor, topicId?: number): n
   return !words && (kind === 'meetings' || kind === 'decisions') ? (topicId ?? null) : null
 }
 
+/** The type a search is kept to, as one button that takes it off; nothing while the reader searches everything. */
+export function ChosenType({ kind, onClear }: { kind: LookingFor; onClear: () => void }) {
+  const choice = LOOKING_FOR.find((o) => o.id === kind)
+  if (!choice) return null
+  return (
+    <button type="button" className="search-kind" data-testid="search-kind" aria-label={`Searching ${choice.label}. Search everything instead`} onClick={onClear}>
+      {choice.label}
+      <span aria-hidden="true">×</span>
+    </button>
+  )
+}
+
 /** The words in the box before the reader types, in the header. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const HEADER_SEARCH_WORDS = 'Search towns, meetings, officials…'
@@ -92,6 +106,10 @@ export default function HeaderSearch({
   onEdit?: () => void
 }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  // Which Enter is the latest: a town that comes back after the reader typed on, or left, opens nothing.
+  const latest = useRef(0)
+  useEffect(() => () => void (latest.current += 1), [])
   const box = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -122,6 +140,11 @@ export default function HeaderSearch({
     setOpen(false)
     setHighlighted(null)
   }
+  /** Choose a type, and go back to the words. */
+  const chooseKind = (next: LookingFor) => {
+    setKind(next)
+    box.current?.focus()
+  }
   const searchFor = (words: string) => {
     const params = new URLSearchParams(words ? { q: words } : {})
     // Looking for towns searches every place.
@@ -150,12 +173,32 @@ export default function HeaderSearch({
     } else if (option.words) searchFor(option.words)
   }
 
+  /** "stockbridge, ga" is a town, wherever the reader is: its page opens. Any other words are searched for (#5806). */
+  const searchOrOpenTown = async (words: string) => {
+    const mine = (latest.current += 1)
+    const town = kind === 'all' || kind === 'towns'
+      ? await townToOpen(words, (t) => queryClient.fetchQuery({ queryKey: townsKey(t), queryFn: () => fetchTowns(t), staleTime: 5 * 60_000 }))
+      : null
+    if (mine !== latest.current) return
+    if (town) pick(town)
+    else searchFor(words)
+  }
+
   return (
     <form
       role="search"
       className={variant === 'hero' ? 'hh-search' : 'sh-search'}
       data-testid={variant === 'hero' ? 'home-hero-search' : undefined}
       data-kind={kind}
+      // Tab goes on from the words into the panel, so the types are reached without a mouse; leaving the box closes it.
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) close()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !expanded) return
+        box.current?.focus()
+        close()
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         const chosen = options[active]
@@ -164,17 +207,11 @@ export default function HeaderSearch({
         if (action.do === 'focus') return box.current?.focus()
         close()
         if (action.do === 'zip') return onZip?.(action.zip)
-        searchFor(action.words)
+        void searchOrOpenTown(action.words)
       }}
     >
-      <select aria-label="Search by type" value={kind} onChange={(e) => setKind(e.target.value as LookingFor)}>
-        <option value="all">All</option>
-        {LOOKING_FOR.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      {/* A chosen type shows here as one button that takes it off; the types themselves are in the panel below (#5817). */}
+      <ChosenType kind={kind} onClear={() => chooseKind('all')} />
       <input
         ref={box}
         type="text"
@@ -188,6 +225,7 @@ export default function HeaderSearch({
         placeholder={placeholder}
         value={query}
         onChange={(e) => {
+          latest.current += 1
           setQuery(e.target.value)
           setOpen(true)
           setHighlighted(null)
@@ -195,9 +233,7 @@ export default function HeaderSearch({
         }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
-        onBlur={close}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') return close()
           if (!expanded || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
           e.preventDefault()
           setHighlighted(stepOption(options, highlighted, e.key === 'ArrowDown' ? 1 : -1))
@@ -209,22 +245,22 @@ export default function HeaderSearch({
       {expanded && (
         <SearchPanel
           groups={groups}
-          // Once the reader types, what matches comes first; the type stays in the drop-down beside the words.
+          // Once the reader types, what matches comes first; a chosen type stays beside the words.
           header={!typing && (
             <div className="px-4 pb-3 pt-1">
               <div className="flex items-center justify-between">
                 <span className={heading}>Search by type</span>
-                <button type="button" onClick={() => setKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
+                <button type="button" onClick={() => chooseKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
                   All
                 </button>
               </div>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div role="group" aria-label="Search by type" className="mt-2 flex flex-wrap gap-2">
                 {LOOKING_FOR.map((o) => (
                   <button
                     key={o.id}
                     type="button"
                     aria-pressed={kind === o.id}
-                    onClick={() => setKind(o.id)}
+                    onClick={() => chooseKind(o.id)}
                     className={`${chip} ${kind === o.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}
                   >
                     {o.label}

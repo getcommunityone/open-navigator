@@ -97,7 +97,7 @@ side cards, How it works and the search section below are unchanged.
 - **A picture band is the first thing under the header, on every screen.** It holds the headline "What is your local
   government deciding?", one line saying who runs the site, the search box and the weekly email. The picture is our own
   `city-hall` story picture with its credit ([brand kit](./brand-kit.md)).
-- **Home has one search box.** It is the header's own box (the type list, suggestions and recent searches), drawn in the
+- **Home has one search box.** It is the header's own box (types, suggestions and recent searches), drawn in the
   band with the words "Town, ZIP, topic or decision". The header draws no box on `/`, so a phone has room there for the
   site's name. Every other page keeps the box in the header. This replaces "the header search … on every page" in the
   final design of 27 December for Home only.
@@ -110,7 +110,8 @@ side cards, How it works and the search section below are unchanged.
     again, is dropped: it never moves them to a town (`runTownLookup`).
   - With no town chosen, the box searches the state the address or the saved place names, as the header's box did, and
     the whole country for National or a first visit (`heroSearchPlace`).
-  - The type list stays beside the words on a phone, kept narrow while it says All, so a keyboard reaches it.
+  - The box starts with the words, with no type list in front of them (30 December 2026, #5817). The types are in the panel
+    under the box. Tab goes from the words into it, and Escape closes it and returns to the words.
 - **The weekly email is in the band.** This replaces the line of 25 December below that kept it out of the top.
   - No town chosen: one button, **Get your town's weekly email**, which opens the town picker. No email address is asked
     for before a town is known.

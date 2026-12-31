@@ -101,11 +101,13 @@ async def search_clips(clips: list[Any], q: str, limit: int, offset: int) -> tup
     # The filter leaves an initial ("Johnathan P.") where the record has a surname, so the first look can't judge one letter.
     first = [w for w in words if len(w) > 1]
     near = [c for c in clips if (not first or is_match(c, first)) and not is_unsafe(c.decision_statement)]
+    # Topic clips hold only curated topic and government names (never resident text), so skip _filter on them here;
+    # list_reels still runs redact_response on the served page.
     # "Mobile" or "city council" is found by where the clip is from, whatever the filter does to its words.
-    await _filter([c for c in near if not is_match(c, words, _WHERE)])
+    await _filter([c for c in near if getattr(c, "kind", "decision") != "topic" and not is_match(c, words, _WHERE)])
     found = [c for c in near if is_match(c, words)]
     page = found[offset : offset + limit]
-    await _filter([c for c in page if is_match(c, words, _WHERE)])
+    await _filter([c for c in page if getattr(c, "kind", "decision") != "topic" and is_match(c, words, _WHERE)])
     for c in page:
         c.matched_text = matched_text(c, words)
     return page, len(found)

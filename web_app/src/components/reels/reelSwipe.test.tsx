@@ -21,7 +21,7 @@ vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} 
 
 const clip = (id: string, headline: string) =>
   reelFromClip({
-    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 5,
+    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 5,
     end_seconds: 65, headline, jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL',
     state: 'Alabama', body_name: 'City Council', meeting_date: '2026-09-02', topics: [], topic_mentions: null, matched_phrases: [],
   } as Parameters<typeof reelFromClip>[0])!
@@ -181,7 +181,7 @@ describe('the wheel over the card', () => {
 
 describe('the Topic map narrowed by topic and date', () => {
   const overview: ReelsOverview = {
-    kinds: ['decision', 'topic'], total: 2, themes: [{ theme: 'Parks', moments: 2 }], topics: [],
+    kinds: ['decision', 'topic'], total: 2, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [{ theme: 'Parks', moments: 2 }], topics: [],
     towns: [{ jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', latest_date: '2026-12-20', latest_meeting_id: 1, latest_video_id: 'abcdefghijk', meetings: 1, moments: 2, state: 'Alabama', state_code: 'AL' }],
   } as unknown as ReelsOverview
 

@@ -265,9 +265,17 @@ links to meetings has to drop it.
 ### Wayback Machine
 
 `python -m ingestion.internet_archive.government_documents` asks, for each government website, which addresses
-captured from 2025 on say agenda or minutes. It runs in GitHub Actions (`ia-government-documents.yml`) because this
-machine can't reach web.archive.org. One request at a time, at least 2.5 seconds apart. A 403, a second 429 or three
-refused connections in a row stop the run and keep what it read.
+captured from 2025 on say agenda or minutes. One request at a time, at least 2.5 seconds apart. A 403, a second 429 or
+three refused connections in a row stop the run and keep what it read.
+
+**Run it on this machine first.** With the VPN on, this machine looks up web.archive.org as an address that isn't
+archive.org's, so the readers ask public DNS for it (`scrapers.net.public_dns`, #5812). A failed connection gets one try
+over the home line (`scrapers.net.direct`, owner, 30 December 2026, #5804). A 403 or 429 never does. It can also run in GitHub
+Actions (`ia-government-documents.yml`), where 19 of 27 places failed that day.
+
+**Signing in doesn't help.** On 30 December 2026 the same towns were asked signed out and signed in with an archive.org
+account's keys: 4 of 8 answered signed out, and 2 of those 4 signed in. The rest got 503, 504 or timeouts both ways. The readers
+stay signed out.
 
 A website recorded as a folder (`in.gov/towns/argos/`) is asked about that folder only, never the whole domain. That
 can miss files elsewhere on a government's own domain; put the bare host in the list when the domain is theirs. A

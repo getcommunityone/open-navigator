@@ -27,7 +27,7 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (over: Partial<ReelClip> = {}): ReelClip => ({
-  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
+  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
   jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: '2026-01-02', ...over,
 })
 const COUNT = { theme: 411, place: 399, state: 505, meeting: 9 }
@@ -35,6 +35,7 @@ const overview: ReelsOverview = {
   kinds: ['decision', 'topic'],
   topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }],
   total: 2325,
+  places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02',
   themes: [{ theme: 'Zoning and Land Use', moments: COUNT.theme }],
   towns: [
     { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.place, meetings: 9, latest_meeting_id: 5, latest_video_id: 'abcdefghijk', latest_date: '2026-01-02' },
@@ -145,7 +146,7 @@ describe('one number in every place it shows', () => {
   })
   it('a place: its row, Play all, the bar and the counter', async () => {
     const map = towns(null)
-    expect(words(map)).toContain(`Testville, AL${COUNT.place} moments`)
+    expect(words(map)).toContain(`Testville, AL${COUNT.place} clips`)
     expect(playAlls(map)[0]).toBe(`Play all ${COUNT.place}: Testville, AL`)
     const html = await page('/reels?place=testville_1', [clip()], COUNT.place)
     expect(words(html)).toContain(`Testville, AL, ${COUNT.place} clips`)

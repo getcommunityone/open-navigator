@@ -49,3 +49,17 @@ export async function fetchRecordedCoverageByState(): Promise<RecordedCoverageBy
     async () => (await api.get<RecordedCoverageByStateResponse>('/coverage/recorded-meetings/by-state')).data,
   )
 }
+
+/** What is on record nationwide (#5815). A figure that can't be read is null. */
+export interface RecordTotalsResponse {
+  available: boolean
+  governments: number | null
+  governments_by_kind: { kind: string; governments: number }[]
+  meetings: number | null
+  officials: number | null
+}
+
+/** Governments, meetings and local officials on record: `GET /api/coverage/totals`. */
+export async function fetchRecordTotals(): Promise<RecordTotalsResponse> {
+  return withSpan('coverage.totals.load', async () => (await api.get<RecordTotalsResponse>('/coverage/totals')).data)
+}

@@ -5,7 +5,7 @@ import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
 import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextOffset, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
 
 const clip: ReelClip = {
-  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10.7, end_seconds: 70.7,
+  reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10.7, end_seconds: 70.7,
   headline: 'Council approves a test item', outcome: 'Approved', vote_yes: 4, vote_no: 0, jurisdiction_id: 'testville_1',
   jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   theme: 'Zoning and Land Use', summary: 'The council approved a test item.',
@@ -14,7 +14,7 @@ const clip: ReelClip = {
 describe('a served clip as a reel', () => {
   it('maps the record, in whole seconds, with links to the meeting and the decision', () => {
     expect(reelFromClip(clip)).toEqual({
-      id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
+      id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', player: 'youtube', mediaUrl: null, start: 10, end: 70, headline: 'Council approves a test item', outcome: 'Approved',
       voteYes: 4, voteNo: 0, jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL',
       bodyName: 'City Council', date: '2026-01-02', theme: 'Zoning and Land Use', summary: 'The council approved a test item.', meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
     })
@@ -50,6 +50,31 @@ describe('a served clip as a reel', () => {
   it('is no reel when too short or without a video id', () => {
     expect(reelFromClip({ ...clip, end_seconds: 24.9 })).toBeNull()
     expect(reelFromClip({ ...clip, video_id: 'openpublica:1' })).toBeNull()
+    expect(reelFromClip({ ...clip, video_id: 'openpublica:1', player: 'file', media_url: null })).toBeNull()
+    expect(reelFromClip({ ...clip, video_id: 'openpublica:1', player: 'file', media_url: 'javascript:alert(1)' })).toBeNull()
+  })
+  it('accepts an Open Publica file clip with a safe http(s) media_url and opens its meeting page (#5702)', () => {
+    const fileClip: ReelClip = {
+      ...clip,
+      reel_id: 'topic-op1',
+      kind: 'topic',
+      event_decision_id: null,
+      event_meeting_id: null,
+      video_id: 'openpublica:abc123',
+      player: 'file',
+      media_url: 'https://archive.org/download/test-item/video.mp4',
+      headline: 'Housing',
+      topics: [{ slug: 'housing', name: 'Housing' }],
+      topic_mentions: 5,
+      matched_phrases: ['housing'],
+    }
+    expect(reelFromClip(fileClip)).toMatchObject({
+      id: 'topic-op1',
+      player: 'file',
+      mediaUrl: 'https://archive.org/download/test-item/video.mp4',
+      meetingUrl: '/meetings/openpublica/abc123',
+      decisionUrl: null,
+    })
   })
   it('has a tally only with both counts', () => {
     expect(voteTally(4, 0)).toBe('4–0')

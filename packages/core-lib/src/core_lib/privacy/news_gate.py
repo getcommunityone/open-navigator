@@ -75,11 +75,12 @@ _PLACE_SUFFIX = r"\s+(?:county|parish|borough)\b"
 # A city or town name in a place phrase (#3251). Second rule, same as the dbt macro ``news_gate``, both conditions
 # required: (1) the given-name word is, alone or joined with its neighbours, a city or town name of the story's state
 # (``place_names``, loaded by the caller from public.jurisdictions); (2) that name sits in a place phrase: preceded by
-# "city of" or "town of", or directly followed by city, council, commission, mayor, board, police, schools or
-# planning. "Jackson council approves data center" (MS) passes; "Jackson Smith speaks at council" and
+# "city of" or "town of", or directly followed by city, council, commission, mayor, board, police, schools,
+# planning, zoning or school board (#5796). "Jackson council approves data center" (MS) passes; "Jackson Smith speaks at council" and
 # "Jackson Smith arrested" are withheld, because the name alone would excuse a private person.
 _PLACE_BEFORE = ("city of", "town of")
-_PLACE_AFTER = ("city", "council", "commission", "mayor", "board", "police", "schools", "planning")
+_PLACE_AFTER = ("city", "council", "commission", "mayor", "board", "police", "schools", "planning", "zoning",
+                "school board")
 
 
 def normalize_place_words(text: str) -> str:

@@ -22,5 +22,7 @@ select
     first_fetched_at::timestamptz           as first_fetched_at,
     coalesce(kept, true)::boolean           as kept,
     nullif(btrim(drop_reason), '')::text    as drop_reason,
-    nullif(btrim(location_text), '')::text  as location_text
+    nullif(btrim(location_text), '')::text  as location_text,
+    nullif(btrim(address_text), '')::text   as address_text,
+    read_method::text                       as read_method
 from {{ source('bronze', 'bronze_city_event') }}

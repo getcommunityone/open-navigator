@@ -194,10 +194,11 @@ describe('Make this my town', () => {
   })
   it('isn’t on the active town’s page, a state’s or a school district’s', () => {
     at.location = { state: 'GA', city: 'Otherton', county: '' }
-    expect(draw(<MakeMyTown place={place} />)).toBe('')
+    expect(draw(<MakeMyTown place={place} />)).toContain('Change town</button>')
+    expect(draw(<MakeMyTown place={place} />)).not.toContain('Make this my town')
     at.location = null
-    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'state' }} />)).toBe('')
-    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'school_district' }} />)).toBe('')
+    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'state' }} />)).toContain('data-testid="change-town"')
+    expect(draw(<MakeMyTown place={{ ...place, jurisdiction_type: 'school_district' }} />)).toContain('data-testid="change-town"')
   })
   it('stays while the account saves, then says how it went, and is back once another town is active', () => {
     const id = 'otherton_1300002'

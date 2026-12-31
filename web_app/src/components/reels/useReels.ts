@@ -2,13 +2,14 @@
 // with fallback, the reader's own list (their places, then their topics, #5775), or the list they chose (#5589).
 import { useState } from 'react'
 import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
-import { fetchReels, type ReelList } from '../../api/reels'
+import { fetchReels, fetchReelsNear, type ReelLevel, type ReelLevelTotal, type ReelList } from '../../api/reels'
 import type { FollowItem } from '../../lib/follows'
 import { choiceQuery, type ReelChoice } from '../../utils/reelChoice'
-import { interleave, nextOffset, reelFromClip, type NearBlockFilter, type Reel, type ReelGeoScope } from '../../utils/reels'
+import { interleave, nextOffset, reelFromClip, type NearBlockFilter, type Reel } from '../../utils/reels'
 
 const PAGE = 12
 const STALE = 10 * 60_000
+const NO_LEVELS: readonly ReelLevelTotal[] = []
 
 export type ReelSource = Pick<FollowItem, 'target_type' | 'target_id'>
 
@@ -26,20 +27,20 @@ export function choiceFeed(choice: ReelChoice | null) {
   if (!choice) return feedQuery
   return {
     ...feedQuery,
-    queryKey: ['reels', 'choice', choice.kind, choice.value],
+    queryKey: ['reels', 'choice', choice.kind, choice.value, ...(choice.place ? [choice.place] : [])],
     queryFn: ({ pageParam }: { pageParam: number }) => fetchReels({ ...choiceQuery(choice), limit: PAGE, offset: pageParam }),
   }
 }
 
 export function nearBlockQuery(near: NearBlockFilter) {
   return {
-    queryKey: ['reels', 'near-block', near.block ?? '', near.blockGroup ?? '', near.place ?? ''],
+    queryKey: ['reels', 'near-block', near.block ?? '', near.blockGroup ?? '', near.place ?? '', near.level ?? ''],
     queryFn: ({ pageParam }: { pageParam: number }) =>
-      fetchReels({
+      fetchReelsNear({
         block: near.block,
         block_group: near.block ? undefined : near.blockGroup,
         place: near.place,
-        fallback: true,
+        level: near.level,
         limit: PAGE,
         offset: pageParam,
       }),
@@ -104,7 +105,8 @@ function useOwnPages(sources: readonly ReelSource[]) {
     reels: pending ? [] : joinOwnPages(sources.map((_, i) => Array.from({ length: shown }, (__, k) => page(i, k)))),
     pending: pending || later.some((q) => q.isFetching && !q.data),
     total: !pending && !failed && sources.length > 0 ? first.reduce((n, q) => n + (q.data?.total ?? 0), 0) : null,
-    matchedScope: null as ReelGeoScope | null,
+    matchedScope: null as ReelLevel | null,
+    levels: NO_LEVELS,
     failed,
     moreFailed: lost.length > 0,
     hasMore,
@@ -153,13 +155,14 @@ export function useReels(following: readonly ReelSource[] | null, choice: ReelCh
   if (!national) return { ...own, fellBack }
   const active = near !== null ? nearFeed : feed
   const pages = active.data?.pages ?? []
-  const matchedScope: ReelGeoScope | null = near !== null ? (pages[0]?.matched_scope ?? null) : null
+  const nearest = near !== null ? nearFeed.data?.pages[0] : undefined
   return {
     reels: interleave([pages.flatMap(clipsOf)]),
     pending: active.isPending || active.isFetchingNextPage,
     /** The list's own count: the number on the topic, place or state it was chosen by, or on Home's Watch Reels link. */
     total: pages[0]?.total ?? null,
-    matchedScope,
+    matchedScope: nearest?.level ?? null,
+    levels: nearest?.levels ?? NO_LEVELS,
     failed: active.isError,
     moreFailed: active.isFetchNextPageError,
     hasMore: active.hasNextPage,
