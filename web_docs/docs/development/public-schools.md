@@ -54,20 +54,27 @@ card opens that district's page, where the school board's meetings are
 ([#5832](https://github.com/getcommunityone/open-navigator/issues/5832)). Buildings and offices only: no principal, teacher or
 student is read or shown.
 
-- **When it shows:** the words have to name a school, with a school word ("elementary", "middle", "high", "school", "academy")
-  after a word of its own. "elementary", "parks", "high school" and "new high school" show none. Neither does a name alone
+- **When it shows:** the words have to name a school, with a school word ("elementary", "middle", "high", "school", "academy",
+  "secondary", "charter", "montessori", "preparatory", "preschool", "learning center") after a word of its own. A New York City
+  number does too ("P.S. 12"). "elementary", "parks", "high school" and "new high school" show none. Neither does a name alone
   ("Lincoln"), nor a school named only in everyday words ("Community High School").
+- **What that leaves out:** 10,607 of the 100,237 schools (31 December 2026) show nothing when the directory's own name is
+  typed, because it has no such word ("Golden Ridge", "Riley Early Childhood Center"); 5,985 of them are regular schools. Many
+  such names are also towns, parks or programs. Most are found with "school" added: "Golden Ridge School".
 - **What matches:** whole words from the start of the name, however either side is written: "Lincoln El Sch" is Lincoln Elementary
-  School, "St. Mary's" is Saint Marys. "Buhl School" finds Buhl with any ending: elementary, middle or high.
+  School, "St. Mary's" is Saint Marys, "S T E M Academy" is STEM Academy, and "Senior High" is a high school. "Buhl School"
+  finds Buhl with any ending: elementary, middle or high.
 - **Where:** a search held to a state or a town lists the whole state's schools, and the heading says "in Alabama". A state typed
   after the name ("Buhl High School, Idaho") does the same. Without either, it is the whole country.
 - **How many:** three at first, up to 50 with **Show more**. The heading's number counts every match. Names that match in full
-  come first, then the reader's own town, then their state.
+  come first, then the reader's own town, then their state. When the words say only "school" ("Central School"), every ending is
+  the same name, so the reader's town and state come first.
 - **No district page:** 8,277 of the 100,237 schools (31 December 2026) are run by a charter group or another operator we have no
   page for. The card names who runs it, says we have no page, and links nowhere.
 
 The table has a trigram index on the name in small letters for this lookup, built the next time dbt builds `public_school`. Until
-then a lookup reads the whole table: about 0.05 to 0.11 seconds on a busy local database, and 0.5 when the table isn't in memory yet.
+then a lookup reads the whole table: about 0.06 to 0.16 seconds on a busy local database, and 0.5 or more when the table isn't
+in memory yet.
 
 ## Older recordings
 
