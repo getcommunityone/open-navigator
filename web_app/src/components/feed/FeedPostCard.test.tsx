@@ -24,6 +24,7 @@ vi.mock('../FollowTargetButton', () => ({
   ),
 }))
 
+import { TONE_CLASS } from '../record/recordText'
 import FeedPostCard, { watchLabel } from './FeedPostCard'
 
 const post: FeedPost = {
@@ -150,12 +151,14 @@ describe('what a card says about itself', () => {
     expect(draw(post)).not.toContain('>Summary<')
   })
 
-  it('gives approved and denied the same colour: the word says which it is', () => {
+  it('gives each result the site’s own colour for it, with the word always there (#5861)', () => {
     const badge = (outcome: string) => /<span class="([^"]*)" data-testid="card-outcome">([^<]*)</.exec(draw({ ...post, outcome }))!
     const [approved, denied] = [badge('Approved'), badge('Denied')]
     expect([approved[2], denied[2]]).toEqual(['Approved', 'Denied'])
-    expect(approved[1]).toBe(denied[1])
-    expect(approved[1]).not.toMatch(/red|green|rose|emerald/)
+    expect(approved[1]).toContain(TONE_CLASS.approved)
+    expect(denied[1]).toContain(TONE_CLASS.denied)
+    expect(badge('On hold')[1]).toContain(TONE_CLASS.held)
+    expect(badge('Referred to staff')[1]).toContain(TONE_CLASS.neutral)
   })
 
   it('opens the town’s own page from the town’s name, over the picture’s own link', () => {

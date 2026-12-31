@@ -236,7 +236,11 @@ From 1,024 px wide the card is on the left and one panel is on the right
 - **The list** has the same numbers, with each moment's headline, time and topic. The clip on screen is marked in both, and
   its row has the decision's sentence, marked **Summary**.
 - **Pressing a mark or a row** plays that moment right after the clip on screen, so **Prev** goes back to it.
-- **One clip:** "This is the only clip we have from this meeting." Every panel links to the full meeting and the town.
+- **The result** on the record, with its vote when both sides were counted, stands over that sentence (#5861).
+- **One clip:** the rest of the space has the words said in it (**Said in this clip**, without opening Details) and the
+  next three clips in the reader's list, each of which plays in its own place there. With no captions, or no next clip, that
+  part isn't drawn (#5861). On a phone, Details says "This is the only decision clip we have from this meeting."
+- Every panel links to the full meeting and the town.
 
 The search and the end of a list are about no one meeting, so there the page is one column.
 

@@ -68,6 +68,9 @@ describe('the next public meetings', () => {
     expect(one).toContain('>Next public meeting</h2>')
     expect(one).not.toContain('Board b')
     expect(draw({})).toContain('We have no upcoming meetings on record for Testville, AL.')
+    // That line names the town, so the scope isn't said twice (#5861). A state's empty list keeps it.
+    expect(draw({})).not.toContain('next-meetings-scope')
+    expect(draw({ towns: [], stateName: 'Alabama' })).toContain('next-meetings-scope')
     expect(draw({ failed: true })).toMatch(/role="alert"[^>]*>The next meetings could not be loaded right now\./)
   })
 })

@@ -13,6 +13,7 @@ vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} }))
 import api from '../lib/api'
 import { fetchComingMeetings, fetchMeetings, fetchNextMeetings, type MeetingCard, type PlacedMeeting } from '../api/meetings'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
+import { TONE_CLASS } from '../components/record/recordText'
 import MeetingsPage from './MeetingsPage'
 
 const coming = (n: number, over: Partial<PlacedMeeting> = {}): PlacedMeeting => ({
@@ -157,10 +158,9 @@ describe('past meetings', () => {
     expect(text(cards[3]!)).toContain('Sent back to staff with a request for more drawings')
   })
 
-  it('gives every result one colour, whichever it is', () => {
+  it('gives a result the site’s own colour for it (#5861)', () => {
     const pill = (card: string) => /<span class="([^"]*)" data-testid="past-result"/.exec(card.length ? `<span${card.split('<span').find((s) => s.includes('data-testid="past-result"'))}` : '')?.[1]
-    expect(pill(cards[0]!)).toBe(pill(cards[2]!))
-    expect(pill(cards[0]!)).toBeTruthy()
+    expect(pill(cards[0]!)).toContain(TONE_CLASS.approved)
   })
 })
 
