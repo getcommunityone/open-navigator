@@ -48,7 +48,7 @@ jobs:
         run: pip install httpx loguru
       - name: Ask the Wayback Machine about each place's website
         env:
-          PYTHONPATH: packages/ingestion/src
+          PYTHONPATH: packages/ingestion/src:packages/scrapers/src
           PLACES: ${{ inputs.places || 'packages/ingestion/tests/fixtures/internet_archive/government_documents_sample_40.csv' }}
           LIMIT: ${{ inputs.limit || '0' }}
           START_AT: ${{ inputs.start_at || '0' }}

@@ -66,7 +66,7 @@ jobs:
         run: pip install httpx loguru
       - name: Read the sites' captures from the Wayback Machine
         env:
-          PYTHONPATH: packages/ingestion/src
+          PYTHONPATH: packages/ingestion/src:packages/scrapers/src
           SINCE_DAYS: ${{ inputs.since_days || '28' }}
           LIMIT: ${{ inputs.limit || '0' }}
           SITES: ${{ inputs.sites || '' }}

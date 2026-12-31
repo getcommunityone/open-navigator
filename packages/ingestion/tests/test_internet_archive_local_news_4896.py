@@ -10,6 +10,12 @@ import pytest
 from ingestion.internet_archive import local_news as ln
 
 
+@pytest.fixture(autouse=True)
+def _no_home_line(monkeypatch):
+    """A made-up refused connection never sends a real request over the home line."""
+    monkeypatch.setenv("OPEN_NAVIGATOR_DIRECT_FALLBACK", "0")
+
+
 def test_seed_list_keys_hosts_and_excludes_competitors():
     lines = [
         "http://aberdeennews.com/",

@@ -46,6 +46,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 from loguru import logger
+from scrapers.net.direct import get_with_direct_fallback
 
 SOURCE = "ia_local_news"
 SEED_LIST = "local-news-us-seedlist-2025-07-17.txt"
@@ -393,7 +394,8 @@ class Wayback:
             self.sleep(gap)
         self._last = time.monotonic()
         try:
-            resp = self.client.get(url, params=params)
+            # Over the VPN, a failed connection gets one try on the home line. With no VPN this is a plain get.
+            resp = get_with_direct_fallback(self.client, url, params=params)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             self._refused(url, exc)
             raise
