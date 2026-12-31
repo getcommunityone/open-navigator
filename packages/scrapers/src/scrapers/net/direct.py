@@ -24,6 +24,8 @@ from typing import Any
 import httpx
 from loguru import logger
 
+from scrapers.net.public_dns import connect_address
+
 _ROUTE_TABLE = Path("/proc/net/route")
 _CATCH_ALL_VPN = {"00000000/00000080", "00000080/00000080"}  # 0.0.0.0/1 and 128.0.0.0/1
 
@@ -87,8 +89,8 @@ def direct_transport(iface: str) -> httpx.BaseTransport:
             import httpcore
 
             try:
-                af, st, pr, _, sa = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0]
-                s = socket.socket(af, st, pr)
+                sa = connect_address(host, port)
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 try:
                     s.settimeout(timeout)
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, iface.encode())
