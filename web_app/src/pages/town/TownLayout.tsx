@@ -6,6 +6,7 @@ import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import MakeMyTown from '../../components/place/MakeMyTown'
+import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
 import TownMoreTabs from '../../components/place/TownMoreTabs'
 import TownLinks from '../../components/place/TownLinks'
@@ -33,7 +34,7 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { sameTabPath, townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
@@ -248,6 +249,8 @@ export default function TownLayout() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-4 sm:px-6">
+        {/* A reader with two or more towns moves between them here (#5776). It is there while the town loads. */}
+        <MyTownsRow hrefOf={(town) => sameTabPath(pathname, town)} shown={{ id: jurisdictionId, name: place.data?.name ?? '', stateCode: place.data?.state_code ?? '' }} />
         {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />

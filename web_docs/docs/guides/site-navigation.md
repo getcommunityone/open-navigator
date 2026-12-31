@@ -98,9 +98,10 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
   `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
 - **The menu** says **My Town**, and **My Towns** with two or more, in the tabs, the phone bar and the account menu. It
   opens the reader's own town, from every page. A reader who has chosen no town stays on the town the page is about.
-- **The row** (`MyTownsRow`) is over every town page and weekly edition once there are two towns. Pressing one opens it on
-  the same tab and makes it the active town: the header, Home and later visits use it. The check mark shows which one
-  is active. The town kept with the account doesn't change, so it stays in the list.
+- **The row** (`MyTownsRow`) is over every town page once there are two towns
+  ([#5776](https://github.com/getcommunityone/open-navigator/issues/5776)). Pressing one opens it on the same tab and makes
+  it the active town: the header, Home and later visits use it. The check mark is on the town the page is about, and on
+  none when that town isn't one of theirs. On a phone the row scrolls sideways. The town kept with the account doesn't change, so it stays in the list.
 - **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside **Save**. It makes the
   town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
   no email.
