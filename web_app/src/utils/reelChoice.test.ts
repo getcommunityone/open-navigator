@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choiceKey, choiceLabel, choiceQuery, clipCount, LIST_START, markWords, placeIn, playAllLabel, readChoice, reelKey } from './reelChoice'
+import { choiceKey, choiceLabel, choiceParams, choiceQuery, clipCount, LIST_START, markWords, placeIn, playAllLabel, readChoice, reelKey } from './reelChoice'
 
 const read = (search: string) => readChoice(new URLSearchParams(search))
 
@@ -12,8 +12,17 @@ describe('the choice in the address (#5589)', () => {
     expect(choiceQuery(read('q=+water+main+')!)).toEqual({ q: 'water main' })
   })
   it('has one on at a time, and leaves the addresses Reels always had alone', () => {
-    expect(read('theme=Parks&place=mobile_0150000')).toEqual({ kind: 'place', value: 'mobile_0150000' })
+    expect(read('state=AL&place=mobile_0150000')).toEqual({ kind: 'place', value: 'mobile_0150000' })
+    expect(read('q=water&theme=Parks&place=mobile_0150000')).toEqual({ kind: 'q', value: 'water' })
     for (const old of ['', 'tab=following', 'map=topics', 'reel=d1']) expect(read(old)).toBeNull()
+  })
+  it('takes a theme of one place, and writes it back the same (#5710)', () => {
+    const both = read('theme=Parks&place=mobile_0150000')!
+    expect(both).toEqual({ kind: 'theme', value: 'Parks', place: 'mobile_0150000' })
+    expect(choiceQuery(both)).toEqual({ theme: 'Parks', place: 'mobile_0150000' })
+    expect(readChoice(choiceParams(both))).toEqual(both)
+    expect(choiceKey(both)).not.toBe(choiceKey({ kind: 'theme', value: 'Parks' }))
+    expect(choiceLabel(both, { place: 'Mobile, AL', date: null }).name).toBe('Parks · Mobile, AL')
   })
   it('ignores a value the API would refuse', () => {
     for (const bad of ['state=al', 'state=Alabama', 'meeting=0', 'meeting=x', 'meeting=2147483648', 'q=a', `q=${'x'.repeat(81)}`, 'theme=', 'place=']) expect(read(bad)).toBeNull()

@@ -1,6 +1,7 @@
 // The Topic map of Reels (#5525), kept pure so it is tested: which tab is open, and one meeting's clips by place, official
 // and theme. Everything is counted from the clips themselves; nothing is estimated and no vote is worked out.
-import type { Moment, TownCount } from '../api/reelMap'
+import type { Moment, ReelsOverview, TownCount } from '../api/reelMap'
+import { formatDateOnly } from '../lib/dates'
 import { themeLabel } from '../lib/themeLabel'
 
 export const MAP_TABS = ['map', 'officials', 'topics', 'timeline'] as const
@@ -14,6 +15,35 @@ export function readMapTab(value: string | null): MapTab | null {
 }
 
 export const moments = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'moment' : 'moments'}`
+
+const MONTH = { month: 'short', year: 'numeric' } as const
+
+/** "163 clips from 99 meetings, Jan 2025 to Dec 2026" (#5710): how much the list holds, and of when. */
+export function clipsHeld({ total, meetings, first_date, latest_date }: Pick<ReelsOverview, 'total' | 'meetings' | 'first_date' | 'latest_date'>): string {
+  const n = (count: number, one: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : `${one}s`}`
+  const [first, last] = [first_date, latest_date].map((d) => formatDateOnly(d, MONTH))
+  const when = first && last && first !== last ? `${first} to ${last}` : (last ?? first)
+  return `${n(total, 'clip')} from ${n(meetings, 'meeting')}${when ? `, ${when}` : ''}`
+}
+
+export interface MeetingClips {
+  id: number
+  date: string | null
+  body: string | null
+  moments: Moment[]
+}
+/** A town's clips by meeting, in the order given. A clip with no meeting page is in none. */
+export function byMeeting(all: readonly Moment[]): MeetingClips[] {
+  const meetings = new Map<number, MeetingClips>()
+  for (const m of all) {
+    const id = m.event_meeting_id
+    if (id == null) continue
+    const one = meetings.get(id) ?? { id, date: m.meeting_date ?? null, body: m.body_name ?? null, moments: [] }
+    one.moments.push(m)
+    meetings.set(id, one)
+  }
+  return [...meetings.values()]
+}
 
 export interface MapPin {
   /** The number on the pin and on its row. */
@@ -113,13 +143,16 @@ export function byState(towns: readonly Pick<TownCount, 'state' | 'state_code' |
   return [...states.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+// Only a decision has a theme, so these aren't all of the clips (#5710).
+const decided = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'decision' : 'decisions'}`
+
 /** What the theme circles show: the one theme with the most clips, or a plain count when two or more tie. */
 export function themesTitle(counts: readonly { label: string; count: number }[], total: number, topics = counts.length): string {
   const [first, second] = counts
   if (!first) return 'No topics on record'
-  if (!second) return `${first.label}: ${moments(first.count)}`
-  if (first.count === second.count) return `${topics} topics in ${moments(total)}`
-  return `${first.label} has the most: ${first.count.toLocaleString('en-US')} of ${moments(total)}`
+  if (!second) return `${first.label}: ${decided(first.count)}`
+  if (first.count === second.count) return `${topics} topics in ${decided(total)}`
+  return `${first.label} has the most: ${first.count.toLocaleString('en-US')} of ${decided(total)}`
 }
 
 /** A circle's width in pixels: its area follows the count, between a size that takes a finger and one that fits a phone. */

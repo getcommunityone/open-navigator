@@ -5,14 +5,16 @@ import { useReelsOverview } from './useReelsOverview'
 
 const select = 'min-h-[44px] rounded-lg border border-[#44524f] bg-[#16211f] px-2 text-[14px] sm:px-3 sm:text-[15px] font-semibold text-white'
 
-export default function AllFilter({ theme, onTheme, when, onWhen }: {
+export default function AllFilter({ theme, onTheme, when, onWhen, places }: {
   theme: string | null
   onTheme: (theme: string | null) => void
   when: When
   onWhen: (when: When) => void
+  /** The towns counted; left out, every town. */
+  places?: readonly string[]
 }) {
   // The topics and their counts follow the dates, whatever topic is chosen.
-  const { data, isPlaceholderData } = useReelsOverview(null, sinceFor(when))
+  const { data, isPlaceholderData } = useReelsOverview(null, sinceFor(when), places)
   const themes = (data?.themes ?? []).flatMap((t) => {
     const label = themeLabel(t.theme)
     return label ? [{ theme: t.theme, label, count: t.moments as number }] : []

@@ -64,6 +64,10 @@ class _Conn:
         self.calls.append((sql, params))
         return self.answers.get("total", 0)
 
+    async def fetchrow(self, sql: str, *params: Any) -> dict[str, Any]:
+        self.calls.append((sql, params))
+        return self.answers.get("held", {"meetings": 0, "first_date": None, "latest_date": None})
+
     async def __aenter__(self) -> Self:
         return self
 
@@ -304,10 +308,12 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
         "moments": 3, "meetings": 2, "latest_meeting_id": 7, "latest_video_id": "abcdefghijk", "latest_date": date(2026, 12, 1),
     }  # fmt: skip
     topic = {"slug": "parks-funding", "name": "Parks funding", "moments": 2}
-    conn = _Conn(total=3, themes=[{"theme": "Parks", "moments": 2}], topics=[topic], towns=[town])
+    held = {"meetings": 2, "first_date": date(2025, 1, 27), "latest_date": date(2026, 12, 1)}
+    conn = _Conn(total=3, held=held, themes=[{"theme": "Parks", "moments": 2}], topics=[topic], towns=[town])
     body = _get(monkeypatch, conn, "overview").json()
     assert body == {
-        "kinds": ["decision"], "total": 3, "themes": [{"theme": "Parks", "moments": 2}], "topics": [topic],
+        "kinds": ["decision"], "places": [], "total": 3, "meetings": 2, "first_date": "2025-01-27",
+        "latest_date": "2026-12-01", "themes": [{"theme": "Parks", "moments": 2}], "topics": [topic],
         "towns": [{**town, "latest_date": "2026-12-01"}],
     }  # fmt: skip
     # The feed's own total and its theme filter read the same rows with the same rules.
@@ -317,7 +323,52 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
     assert all(SAFE in sql for sql, _ in conn.calls)
 
 
-@pytest.mark.parametrize("path", ["overview", "meetings/7"])
+def test_the_overview_of_a_readers_towns_counts_only_theirs(monkeypatch) -> None:
+    conn = _Conn(total=3)
+    towns = ["atown_0100001", "btown_1300002"]
+    body = _get(monkeypatch, conn, "overview?place=atown_0100001&place=btown_1300002&theme=Parks&since=2026-01-01").json()
+    assert body["places"] == towns
+    # Every query is narrowed, and each parameter is the one its number names.
+    assert len(conn.calls) == 5
+    for sql, params in conn.calls:
+        n = next(i for i, p in enumerate(params, 1) if p == towns)
+        assert f"c.jurisdiction_id = ANY(${n}::text[])" in sql
+        assert f"c.meeting_date >= ${params.index(date(2026, 1, 1)) + 1}::date" in sql
+    # The clips counted are the ones the feed lists for the same towns, and the meetings and dates are of those clips.
+    count_sql, _, params = reels._queries(None, towns, "Parks", since=date(2026, 1, 1))
+    assert conn.calls[0] == (count_sql, tuple(params))
+    assert conn.calls[1][0].partition(" FROM ")[2] == count_sql.partition(" FROM ")[2] and conn.calls[1][1] == tuple(params)
+
+
+def test_a_long_list_of_places_is_refused(monkeypatch) -> None:
+    many = "&".join(f"place=p{i}" for i in range(reels.MOST_PLACES + 1))
+    assert _get(monkeypatch, _Conn(), f"overview?{many}").status_code == 422
+
+
+def test_one_towns_clips_come_from_all_its_meetings(monkeypatch) -> None:
+    rows = [_row("d2", event_meeting_id=8, competing_views=_views("jim_testrell_mayor")), _row("d1")]
+    conn = _Conn(meeting=rows, roster=ROSTER)
+    body = _get(monkeypatch, conn, "towns/testville_2500000?since=2026-01-01").json()
+    assert [m["event_meeting_id"] for m in body["moments"]] == [8, 7]
+    assert body["jurisdiction_name"] == "Testville" and body["moments"][0]["officials"][0]["name"] == "Jim Testrell"
+    # A clip has a confirmed name, so the town's own list is not needed.
+    assert body["roster"] == []
+    sql, params = conn.calls[0]
+    assert "c.jurisdiction_id = $1::text" in sql and SAFE in sql
+    assert params == ("testville_2500000", ["decision"], date(2026, 1, 1))
+
+
+def test_a_town_shows_no_address_that_could_be_a_home_and_no_unsafe_clip(monkeypatch) -> None:
+    rows = [_row(place_label="12 Test Street", latitude=1.0, longitude=1.0, headline="Variance for a home"), _row("bad", headline="Watch free porn videos")]
+    moments = _get(monkeypatch, _Conn(meeting=rows), "towns/testville_2500000").json()["moments"]
+    assert [(m["event_decision_id"], m["place"]) for m in moments] == [("d1", None)]
+
+
+def test_a_town_with_no_clip_is_404(monkeypatch) -> None:
+    assert _get(monkeypatch, _Conn(), "towns/nowhere_0100000").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["overview", "meetings/7", "towns/testville_2500000"])
 def test_a_failed_query_is_unavailable_not_empty(monkeypatch, path) -> None:
     assert _get(monkeypatch, _Conn(fail=True), path).status_code == 503
 
