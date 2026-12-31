@@ -39,7 +39,14 @@
         twice. YouTube beats file, then the first video id stays.
 */
 
-with allowed as (
+with jev_screen as (
+    select distinct on (video_id, topic_id, start_seconds)
+        video_id, topic_id, start_seconds, about_topic_p
+    from {{ ref('stg_jev__reel_minute') }}
+    order by video_id, topic_id, start_seconds, screened_at desc, question_version desc
+),
+
+allowed as (
     select
         m.video_id, m.topic_id, m.n_mentions, m.matched_phrases, m.start_seconds, m.end_seconds,
         case when m.video_id like 'openpublica:%' then 'file'::text else 'youtube'::text end as player,
@@ -63,6 +70,10 @@ with allowed as (
     inner join {{ ref('jurisdictions') }} as j
         on j.jurisdiction_id = case when m.video_id like 'openpublica:%' then mo.jurisdiction_id else g.jurisdiction_id end
     inner join {{ ref('meeting_body_type') }} as b on b.video_id = m.video_id
+    left join jev_screen as jv
+        on jv.video_id = m.video_id
+       and jv.topic_id = m.topic_id
+       and jv.start_seconds = m.start_seconds
     where (
           m.video_id ~ '^[A-Za-z0-9_-]{11}$'
           or (
@@ -72,7 +83,16 @@ with allowed as (
               and not coalesce(mo.in_our_archive, false)
           )
       )
-      and {{ reel_topic_said_enough('m.n_mentions', 'm.matched_phrases') }}
+      -- Accept by word count (reel_topic_said_enough) OR Jev blind-checked probability (#5743).
+      -- Every safety rule below still applies equally; Jev never overrides one, and minute_text must be present.
+      and (
+          {{ reel_topic_said_enough('m.n_mentions', 'm.matched_phrases') }}
+          or (
+              m.n_mentions >= {{ reel_topic_screen_min_mentions() }}
+              and coalesce(jv.about_topic_p, -1) >= {{ reel_minute_jev_cutoff() }}
+          )
+      )
+      and m.minute_text is not null
       and m.topic_id not in ({{ reel_held_topic_ids() }})
       and m.end_seconds - m.start_seconds >= 15
       and b.body_type is distinct from 'school_board'

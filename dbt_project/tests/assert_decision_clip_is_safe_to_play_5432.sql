@@ -6,6 +6,7 @@ or is not a meeting, shorter than 15 seconds, or without a YouTube video id. Pla
 starts and never past the window; no moment appears twice; each meeting's clips are numbered 1, 2, 3 with no gap.
 #5591: playback starts inside the window, never after the recording's last caption, and never more than 12 hours into a
 recording we hold no timed captions for.
+#5949: playing on past the clip's own minute (discussion_end_seconds) never enters a youth moment.
 
 It repeats every exclusion the model applies, reading the meeting and its linked government afresh, with the word
 patterns from macros/decision_clip_minor_filters.sql.
@@ -24,7 +25,7 @@ with numbered as (
 ),
 
 youth_moment as (
-    select m.video_id, a.window_start_seconds
+    select m.video_id, a.window_start_seconds, a.window_end_seconds
     from {{ ref('stg_decision_media_anchor') }} as a
     inner join {{ ref('event_decision') }} as d
         on d.analysis_id = a.analysis_id and d.decision_id = a.decision_id
@@ -51,6 +52,14 @@ where concat_ws(' ', c.jurisdiction_name, j.name, m.jurisdiction_name, c.body_na
        select 1 from youth_moment as y
        where y.video_id = c.video_id and y.window_start_seconds = c.window_start_seconds
    )
+   or exists (
+       select 1 from youth_moment as y
+       where y.video_id = c.video_id
+         and c.discussion_end_seconds > c.clip_end_seconds
+         and y.window_start_seconds < c.discussion_end_seconds
+         and y.window_end_seconds > c.clip_end_seconds
+   )
+   or c.discussion_end_seconds not between c.clip_end_seconds and c.window_end_seconds
    or c.video_id in (select video_id from {{ ref('int_school_board_recording') }})
    or c.video_id in (select video_id from {{ ref('meeting_body_type') }} where body_type = 'school_board')
    or c.video_id in (select video_id from {{ ref('student_event_video') }})

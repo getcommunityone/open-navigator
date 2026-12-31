@@ -17411,6 +17411,8 @@ export interface components {
         Moment: {
             /** Body Name */
             body_name?: string | null;
+            /** Discussion End Seconds */
+            discussion_end_seconds?: number | null;
             /** End Seconds */
             end_seconds: number;
             /** Event Decision Id */
@@ -21859,6 +21861,8 @@ export interface components {
         ReelClip: {
             /** Body Name */
             body_name?: string | null;
+            /** Discussion End Seconds */
+            discussion_end_seconds?: number | null;
             /** End Seconds */
             end_seconds: number;
             /** Event Decision Id */

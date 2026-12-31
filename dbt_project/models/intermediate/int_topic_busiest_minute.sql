@@ -114,6 +114,8 @@ pending as (
           and x.event_document_id = d.event_document_id and x.phrase_key = l.phrase_key
           -- the id is made from the video, so captions fetched again keep it: their length tells them apart
           and x.transcript_length is not distinct from d.content_length
+          -- opt-in backfill of minute_text for existing 2-3 mention rows (#5743)
+          and (not {{ var('backfill_screen_minute_text', false) }} or x.n_mentions < {{ reel_topic_screen_min_mentions() }} or x.minute_text is not null)
     )
     {% endif %}
 ),
@@ -237,7 +239,7 @@ spoken as (
     from clip as c
     inner join cue_place as q
         on q.video_id = c.video_id and q.at between c.start_seconds - 6 and c.end_seconds
-    where c.n_mentions >= {{ reel_topic_min_mentions() }}
+    where c.n_mentions >= {{ reel_topic_screen_min_mentions() }}
     group by c.video_id, c.topic_id
 )
 
