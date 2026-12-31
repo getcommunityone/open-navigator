@@ -67,8 +67,7 @@ student is read or shown.
   page for. The card names who runs it, says we have no page, and links nowhere.
 
 The table has a trigram index on the name in small letters for this lookup, built the next time dbt builds `public_school`. Until
-then a lookup reads the whole table: about 0.06 to 0.14 seconds on a busy local database, against 0.001 to 0.13 with the index on
-a test copy.
+then a lookup reads the whole table: about 0.05 to 0.11 seconds on a busy local database, and 0.5 when the table isn't in memory yet.
 
 ## Older recordings
 
