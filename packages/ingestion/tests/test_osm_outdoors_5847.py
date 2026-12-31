@@ -17,7 +17,12 @@ def con():
     try:
         c.execute("LOAD spatial")
     except duckdb.Error:
-        pytest.skip("DuckDB's spatial extension isn't on this machine")
+        try:
+            c.execute("INSTALL spatial; LOAD spatial")
+        except duckdb.Error:
+            pytest.skip(
+                "DuckDB's spatial extension isn't on this machine and can't be fetched"
+            )
     return c
 
 
@@ -115,14 +120,19 @@ def test_a_second_load_updates_and_never_removes():
 
 
 class _Flaky:
-    def __init__(self, errors):
-        self.errors, self.calls = list(errors), 0
+    def __init__(self, errors, found=5):
+        self.errors, self.calls, self.found = list(errors), 0, found
 
     def execute(self, sql):
+        if sql.startswith("SELECT count"):
+            return self
         self.calls += 1
         if self.errors:
             raise RuntimeError(self.errors.pop(0))
         o.Path(sql.rsplit("TO '", 1)[1].split("'")[0]).write_bytes(b"x")
+
+    def fetchone(self):
+        return (self.found,)
 
 
 def test_a_passing_error_is_tried_again_and_a_refusal_is_not(tmp_path, monkeypatch):
@@ -133,3 +143,70 @@ def test_a_passing_error_is_tried_again_and_a_refusal_is_not(tmp_path, monkeypat
     with pytest.raises(RuntimeError):
         o.extract(refused, _layer("parking"), "r", tmp_path)
     assert refused.calls == 1 and not (tmp_path / "outdoor-parking-r.parquet").exists()
+
+
+def test_an_empty_cut_never_takes_the_finished_name(tmp_path):
+    with pytest.raises(ValueError, match="no places"):
+        o.extract(_Flaky([], found=0), _layer("parks"), "r", tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+class _Pg:
+    """A Postgres stand-in: ``last`` is the size of the last load; ``fail_on`` is the batch that breaks."""
+
+    def __init__(self, last=0):
+        self.last, self.commits = last, 0
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
+    def execute(self, sql, params=None):
+        pass
+
+    def fetchone(self):
+        return (self.last,)
+
+    def commit(self):
+        self.commits += 1
+
+
+def test_a_layer_much_smaller_than_its_last_load_is_refused():
+    o.check_size(_Pg(1000), "parks", 900)
+    o.check_size(_Pg(0), "parks", 1)
+    o.check_size(_Pg(1000), "parks", 10, allow_drop=True)
+    with pytest.raises(ValueError, match="allow-drop"):
+        o.check_size(_Pg(1000), "parks", 700)
+
+
+def test_a_load_that_breaks_part_way_commits_nothing(monkeypatch, tmp_path):
+    import psycopg2.extras
+
+    row = ("overture", "a", "park", "P", "w1", 33.2, -87.5, None, None, None, "{}")
+
+    class Cur:
+        batches = [[row], [row]]
+
+        def execute(self, sql):
+            return self
+
+        def fetchmany(self, n):
+            return self.batches.pop(0) if self.batches else []
+
+    calls = []
+
+    def values(pg, sql, rows, page_size):
+        calls.append(rows)
+        if len(calls) == 2:
+            raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", values)
+    pg = _Pg()
+    with pytest.raises(RuntimeError):
+        o.load(pg, Cur(), tmp_path / "x", layer="parks", release="r", seen_at=AT)
+    assert len(calls) == 2 and pg.commits == 0

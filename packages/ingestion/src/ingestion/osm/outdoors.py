@@ -43,6 +43,8 @@ HIGHWAYS_URL = "https://data.openstreetmap.us/layercake/highways.parquet"
 HEADERS = {"User-Agent": "open-navigator"}
 TRIES = 4
 RETRY_SECONDS = 20
+MIN_SHARE_OF_LAST_LOAD = 0.8
+LAST_LOAD_SQL = f"SELECT count(*) FROM {TABLE} WHERE layer = %s AND last_seen_at = (SELECT max(last_seen_at) FROM {TABLE} WHERE layer = %s)"
 _RELEASE_RE = re.compile(r"<Prefix>release/(\d{4}-\d{2}-\d{2}\.\d+)/</Prefix>")
 
 #: The tags kept from an Overture record. The rest (lighting, surface, who mapped it) is not used.
@@ -72,6 +74,7 @@ _OVERTURE_SQL = """
     WHERE {box} AND class IN ({classes})
 """
 
+# Layercake has no cycleway:both, so a road tagged only with it is missed.
 # A path is for bikes when it is mapped as one, or a shared path is signed for them. A lane or a track is on or beside a road.
 _BIKE_SQL = """
     SELECT 'layercake' AS source, type || '/' || id AS source_id,
@@ -144,6 +147,26 @@ def fetch_release() -> str:
     return newest_release(r.text)
 
 
+def rows_in(con: Any, path: Path) -> int:
+    return int(
+        con.execute(f"SELECT count(*) FROM read_parquet('{path}')").fetchone()[0]
+    )
+
+
+def check_size(conn: Any, layer: str, count: int, *, allow_drop: bool = False) -> None:
+    """Refuse an extract much smaller than the layer's last load: staging shows only the newest load, so a release that is
+    still being uploaded would take most places off the map."""
+    with conn.cursor() as pg:
+        pg.execute(CREATE_SQL)
+        pg.execute(LAST_LOAD_SQL, (layer, layer))
+        last = int(pg.fetchone()[0])
+    conn.commit()
+    if count < last * MIN_SHARE_OF_LAST_LOAD and not allow_drop:
+        raise ValueError(
+            f"{layer}: {count:,} places, against {last:,} in the last load; check the release, or pass --allow-drop"
+        )
+
+
 def extract(con: Any, layer: Layer, release: str, out_dir: Path, **where: Any) -> Path:
     """Write one layer's extract, unless this release's is already there. A half-written file never takes the name."""
     path = out_dir / f"outdoor-{layer.name}-{release}.parquet"
@@ -165,6 +188,12 @@ def extract(con: Any, layer: Layer, release: str, out_dir: Path, **where: Any) -
                 "{}: try {} failed ({}); waiting", layer.name, attempt, type(e).__name__
             )
             time.sleep(RETRY_SECONDS * attempt)
+    # Named only once it is known to hold something: a later run trusts any file with this name.
+    if not rows_in(con, part):
+        part.unlink(missing_ok=True)
+        raise ValueError(
+            f"no places in the {layer.name} layer; the file may have changed"
+        )
     part.replace(path)
     return path
 
@@ -283,6 +312,11 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Postgres URL for bronze (default: the local warehouse).",
     )
+    parser.add_argument(
+        "--allow-drop",
+        action="store_true",
+        help="Load even when a layer is much smaller than its last load.",
+    )
     args = parser.parse_args(argv)
 
     layers = [x for x in LAYERS if not args.layer or x.name in args.layer]
@@ -321,8 +355,12 @@ def main(argv: list[str] | None = None) -> int:
     conn = psycopg2.connect(_dsn(args.dsn))
     try:
         for name, path in paths.items():
+            check_size(conn, name, rows_in(con, path), allow_drop=args.allow_drop)
             n = load(conn, con, path, layer=name, release=release, seen_at=seen_at)
             logger.success("Loaded {:,} {} places into {} ({})", n, name, TABLE, CREDIT)
+    except ValueError as e:
+        logger.error("{}", e)
+        return 4
     finally:
         conn.close()
     return 0

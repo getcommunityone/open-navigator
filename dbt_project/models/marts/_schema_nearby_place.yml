@@ -6,7 +6,7 @@ models:
     description: >
       One row per license plate camera, data center site, food, shelter, health or job service, fatal crash and 501(c)(3)
       nonprofit, with the block group, tract, ZIP and town it is in. A shelter that keeps its location private is never here. A
-      nonprofit has no address and no point.
+      nonprofit is counted by the ZIP and town of its mailing address, with no address and no point.
     config:
       materialized: table
       on_schema_change: fail
@@ -21,6 +21,10 @@ models:
         to_columns: [jurisdiction_id]
       - type: foreign_key
         columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [town_jurisdiction_id]
         to: ref('jurisdictions')
         to_columns: [jurisdiction_id]
     columns:
@@ -51,13 +55,13 @@ models:
         description: "A nonprofit's page on our site (mdm_organization), null when it has none."
         data_type: text
       - name: latitude
-        description: "WGS84 latitude; null for a nonprofit."
+        description: "WGS84 latitude; null when is_exact is false."
         data_type: double precision
       - name: longitude
-        description: "WGS84 longitude; null for a nonprofit."
+        description: "WGS84 longitude; null when is_exact is false."
         data_type: double precision
       - name: is_exact
-        description: "True when the record's own point is known, so it can be counted for a neighborhood."
+        description: "True when the record's own point is known, so it can be counted for a neighborhood. False for a record known by ZIP or town alone."
         data_type: boolean
         constraints: [{type: not_null}]
       - name: day
@@ -81,8 +85,11 @@ models:
       - name: county_jurisdiction_id
         description: "FK -> jurisdictions: the county."
         data_type: text
+      - name: town_jurisdiction_id
+        description: "FK -> jurisdictions: the county subdivision (a New England town, a township) the point is in."
+        data_type: text
       - name: jurisdiction_id
-        description: "FK -> jurisdictions: the city or town the point is in, else the county. A nonprofit's is the town of its mailing address."
+        description: "FK -> jurisdictions: the city the point is in, else the county. For a record with no point, its ZIP or town's."
         data_type: text
       - name: source_url
         description: "The record at its source."
@@ -90,3 +97,4 @@ models:
       - name: attribution
         description: "Credit to show with the record."
         data_type: text
+        constraints: [{type: not_null}]

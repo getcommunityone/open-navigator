@@ -5,6 +5,8 @@
         {'columns': ['tract_geoid']},
         {'columns': ['zip', 'kind']},
         {'columns': ['jurisdiction_id', 'kind']},
+        {'columns': ['town_jurisdiction_id', 'kind']},
+        {'columns': ['county_jurisdiction_id', 'kind']},
         {'columns': ['longitude', 'latitude']},
     ],
 ) }}
@@ -16,7 +18,8 @@
 
     Placed by its middle point on the Census block groups, so a long path counts once, where its middle is. The tract, county and
     state come from the block group's code; the ZIP is the tract's main one (census_tract_zip), as for the clips of Reels.
-    jurisdiction_id is the city or town the point is in, else the county. A place with no U.S. block group is left out.
+    jurisdiction_id is the city the point is in, else the county; town_jurisdiction_id is the county subdivision (a New England
+    town, a township), as in nearby_place. A place with no U.S. block group is left out.
 
     Mapped by volunteers: a count is what is mapped, not what exists. parking_spaces is null unless the map records it.
 */
@@ -40,6 +43,13 @@ in_place as (
     order by p.outdoor_place_id, b.geoid
 ),
 
+in_town as (
+    select distinct on (p.outdoor_place_id) p.outdoor_place_id, b.geoid
+    from place as p
+    join {{ ref('stg_census_boundary') }} as b on b.layer = 'cousub' and st_intersects(b.geom, p.pt)
+    order by p.outdoor_place_id, b.geoid
+),
+
 county_j as (
     select geoid, min(jurisdiction_id) as jurisdiction_id
     from {{ ref('jurisdictions') }} where jurisdiction_type = 'county' group by geoid
@@ -48,6 +58,11 @@ county_j as (
 place_j as (
     select geoid, min(jurisdiction_id) as jurisdiction_id
     from {{ ref('jurisdictions') }} where jurisdiction_type = 'city' group by geoid
+),
+
+town_j as (
+    select geoid, min(jurisdiction_id) as jurisdiction_id
+    from {{ ref('jurisdictions') }} where jurisdiction_type = 'town' group by geoid
 )
 
 select
@@ -72,6 +87,7 @@ select
     g.state_code::text                                      as state_code,
     {{ state_code_to_name('g.state_code') }}::text          as state,
     cj.jurisdiction_id::text                                as county_jurisdiction_id,
+    tj.jurisdiction_id::text                                as town_jurisdiction_id,
     coalesce(pj.jurisdiction_id, cj.jurisdiction_id)::text  as jurisdiction_id,
     p.source_url::text                                      as source_url,
     '© OpenStreetMap contributors, Overture Maps Foundation'::text as attribution,
@@ -81,4 +97,6 @@ join in_group as g on g.outdoor_place_id = p.outdoor_place_id
 left join in_place as pl on pl.outdoor_place_id = p.outdoor_place_id
 left join county_j as cj on cj.geoid = left(g.geoid, 5)
 left join place_j as pj on pj.geoid = pl.geoid
+left join in_town as tw on tw.outdoor_place_id = p.outdoor_place_id
+left join town_j as tj on tj.geoid = tw.geoid
 left join {{ ref('census_tract_zip') }} as z on z.tract_geoid = left(g.geoid, 11)

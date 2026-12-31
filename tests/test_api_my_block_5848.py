@@ -59,8 +59,8 @@ class _Conn:
         return self
 
 
-def _n(kind: str, total: int) -> dict[str, Any]:
-    return {"kind": kind, "total": total}
+def _n(kind: str, total: int, loose: int = 0) -> dict[str, Any]:
+    return {"kind": kind, "total": total, "loose": loose}
 
 
 def _o(kind: str, total: int, spaces=None, with_spaces=0, meters=None) -> dict[str, Any]:
@@ -86,7 +86,7 @@ def test_every_level_has_its_own_count_and_an_empty_one_says_zero(monkeypatch):
     d = r.json()
     assert [x["level"] for x in d["levels"]] == ["block_group", "tract", "zip", "place"]
     group, tract, zipped, _ = d["levels"]
-    assert group["counts"]["camera"] == 0 and set(group["counts"]) == set(my_block.KINDS)
+    assert group["counts"]["camera"] == 0 and set(group["counts"]) == set(my_block.KINDS) - {"nonprofit"}
     assert tract["counts"]["camera"] == 2 and d["level"] == "tract"
     assert (zipped["parking_spaces"], zipped["parking_areas_with_spaces"], zipped["bike_miles"]) == (120, 2, 2.0)
     # no recorded number is null, never 0
@@ -99,13 +99,48 @@ def test_a_level_asked_for_is_never_filled_from_further_out(monkeypatch):
     assert d["level"] == "block_group" and d["items"] == []
 
 
-def test_a_nonprofit_is_counted_but_not_named_for_a_few_blocks(monkeypatch):
+def test_a_nonprofit_is_known_by_zip_and_town_never_by_neighborhood(monkeypatch):
     rows = {"nearby_place": [_near("nonprofit", latitude=None, longitude=None, master_org_id="000000001")]}
-    counts = {("nearby_place", GROUP): [_n("nonprofit", 1)], ("nearby_place", TRACT): [_n("nonprofit", 4)]}
-    d = _post(monkeypatch, _Conn(counts, rows), block_group=GROUP, kinds=["nonprofit"]).json()
-    assert d["level"] == "block_group" and d["items"] == [] and d["count_only"] == ["nonprofit"]
+    # A row that should not be there is not even asked for at the narrow levels.
+    counts = {("nearby_place", code): [_n("nonprofit", 4, 4)] for code in (GROUP, TRACT, ZIP)}
+    conn = _Conn(counts, rows)
+    d = _post(monkeypatch, conn, block_group=GROUP, kinds=["nonprofit"]).json()
+    assert [x["counts"] for x in d["levels"]] == [{}, {}, {"nonprofit": 4}] and d["wider_only"] == ["nonprofit"]
+    assert d["level"] == "zip" and d["items"][0]["organization_id"] == "000000001" and d["items"][0]["latitude"] is None
+    assert {c[2][0] for c in conn.calls} == {ZIP}
     d = _post(monkeypatch, _Conn(counts, rows), block_group=GROUP, level="tract", kinds=["nonprofit"]).json()
-    assert d["items"][0]["organization_id"] == "000000001" and d["items"][0]["latitude"] is None and d["count_only"] == []
+    assert d["items"] == []
+
+
+def test_records_known_only_by_town_are_said(monkeypatch):
+    conn = _Conn({("nearby_place", PLACE): [_n("data_center", 5, 3), _n("nonprofit", 9, 9)]})
+    d = _post(monkeypatch, conn, place=PLACE).json()
+    assert d["levels"][0]["known_by_town_only"] == {"data_center": 3}
+
+
+def test_a_town_a_township_and_a_county_are_all_matched():
+    assert all(c in my_block._WHERE["place"] for c in ("x.jurisdiction_id", "x.town_jurisdiction_id", "x.county_jurisdiction_id"))
+
+
+def test_a_time_filter_keeps_whole_months():
+    # A crash is stored on the first of its month: June 15 must not drop the crashes of June 20.
+    assert "x.day >= date_trunc('month', $3::date)::date" in my_block._PLACE_COUNT
+    assert "x.day >= date_trunc('month', $3::date)::date" in my_block._PLACE_ITEMS
+
+
+def test_a_link_that_is_not_one_is_left_out(monkeypatch):
+    rows = {"nearby_place": [_near("health", source_url="NOT AVAILABLE"), _near("health", source_url="www.example.org")]}
+    d = _post(monkeypatch, _Conn({("nearby_place", ZIP): [_n("health", 2)]}, rows), zip=ZIP).json()
+    assert [x["source_url"] for x in d["items"]] == [None, "https://www.example.org"]
+
+
+def test_the_newest_crash_failing_leaves_the_counts(monkeypatch):
+    class Conn(_Conn):
+        async def fetchval(self, sql, *params):
+            raise RuntimeError("no")
+
+    d = _post(monkeypatch, Conn({("nearby_place", ZIP): [_n("crash", 2)]}), zip=ZIP, kinds=["crash"]).json()
+    assert d["levels"][0]["counts"] == {"crash": 2} and d["newest"] == {} and d["unavailable"] == []
 
 
 def test_a_time_filter_says_which_kinds_have_no_date(monkeypatch):

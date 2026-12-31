@@ -22,6 +22,10 @@ models:
         columns: [county_jurisdiction_id]
         to: ref('jurisdictions')
         to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [town_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
     columns:
       - name: outdoor_place_id
         description: "Primary key: '<source>:<source_id>:<kind>'."
@@ -97,6 +101,9 @@ models:
         data_type: text
       - name: county_jurisdiction_id
         description: "FK -> jurisdictions: the county."
+        data_type: text
+      - name: town_jurisdiction_id
+        description: "FK -> jurisdictions: the county subdivision (a New England town, a township) the point is in."
         data_type: text
       - name: jurisdiction_id
         description: "FK -> jurisdictions: the city or town the middle is in, else the county."
