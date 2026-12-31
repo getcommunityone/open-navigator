@@ -5,7 +5,7 @@ title: "feat(reels): curated viral full-segment clips on Reels and Home (#5959)"
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 5713d8b7b8719bd6d95a854e452916d5654e4426
+head_sha: c6889c654807645b130bc0259c2ac5e443745b8d
 verdict: approve
 ---
 
@@ -29,15 +29,18 @@ Automated review (#648) for PR #5970 on `feat/5959-curated-viral-reels`. Heurist
 - `dbt_project/seeds/curated_viral_reel_seed.csv`
 - `packages/scrapers/src/scrapers/youtube/viral_categories.py`
 - `packages/scrapers/tests/test_viral_categories_5959.py`
+- `pull_requests/pr-5970-review.md`
 - `tests/test_api_reels_5432.py`
 - `tests/test_api_reels_viral_5959.py`
 - `web_app/src/api/reels.ts`
 - `web_app/src/components/reels/ReelDetails.tsx`
 - `web_app/src/components/reels/ReelSearch.tsx`
+- `web_app/src/components/reels/ReelStage.topicClip.test.tsx`
 - `web_app/src/components/reels/ReelStage.tsx`
 - `web_app/src/components/reels/ReelStage.viralClip.test.tsx`
 - `web_app/src/components/reels/ReelStill.tsx`
 - `web_app/src/components/reels/ReelsStrip.tsx`
+- `web_app/src/components/reels/reelSwipe.test.tsx`
 - `web_app/src/lib/api.types.ts`
 - `web_app/src/lib/meetingHref.ts`
 - `web_app/src/utils/reelChoice.ts`
@@ -48,7 +51,7 @@ Automated review (#648) for PR #5970 on `feat/5959-curated-viral-reels`. Heurist
 
 ## CI Status
 
-See the PR checks on `5713d8b7b871`.
+See the PR checks on `c6889c654807`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
