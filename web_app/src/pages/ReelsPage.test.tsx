@@ -40,6 +40,12 @@ const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
 const draw = (over: Partial<ReelClip> = {}, playing = false) =>
   wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />)
 
+/** What Details holds for the clip, given a Follow only when the record names its town, as the card does. */
+const sheet = (over: Partial<ReelClip> = {}) => {
+  const reel = reelFromClip({ ...clip, ...over })!
+  return wrap(new QueryClient(), '/reels', <ReelDetails reel={reel} onFollow={reel.jurisdictionId ? () => {} : undefined} onClose={() => {}} onSkip={() => {}} />)
+}
+
 /** The Following tab with the given follows, each already answered with `items`. */
 async function following(follows: (ReelSource & { label?: string; place_type?: string })[], items: ReelClip[] = []) {
   reader.signedIn = true
@@ -57,10 +63,12 @@ beforeEach(() => {
 })
 
 describe('the Topic map’s buttons (#5525)', () => {
-  it('offers Map, Officials, Topics and Timeline on every card, still or playing', () => {
+  it('offers Map, Officials and Topics in one row, and Timeline at the top, still or playing (#5787)', () => {
     for (const html of [draw(), draw({}, true)]) {
       const row = html.slice(html.indexOf('reel-map-buttons'), html.indexOf('Prev: the clip before'))
-      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics', 'Timeline'])
+      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics'])
+      expect(html.indexOf('reel-timeline')).toBeGreaterThan(-1)
+      expect(html.indexOf('reel-timeline')).toBeLessThan(html.indexOf('reel-words'))
     }
   })
 })
@@ -96,12 +104,13 @@ describe('/reels', () => {
     expect(draw({}, true)).toContain('start=10&amp;end=50')
   })
   it('follows the clip’s town, and says that turns its weekly email on', () => {
-    const html = draw()
+    const html = sheet()
     expect(html).toContain('aria-label="Follow Testville"')
     expect(html).toContain('Following Testville turns on its weekly email')
   })
   it('has no follow button, and no weekly email line, for a clip with no town id', () => {
-    const html = draw({ jurisdiction_id: null })
+    const html = sheet({ jurisdiction_id: null })
+    expect(html).toContain('aria-label="Save: ')
     expect(html).not.toContain('Follow Testville')
     expect(html).not.toContain('turns on its weekly email')
   })

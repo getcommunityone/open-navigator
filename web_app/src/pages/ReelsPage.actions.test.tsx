@@ -1,8 +1,7 @@
 // @vitest-environment node
-// What the page's controls do. Without a DOM, the clip's stage is drawn as itself and its element tree is kept, so a test
-// can press a real button's handler. Every record here is a test stand-in.
+// What the page's controls do. Without a DOM, the clip's stage is drawn as itself and what the page gave it is kept, so a
+// test can ask what its buttons ask. Every record here is a test stand-in.
 import { readFileSync } from 'node:fs'
-import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { InfiniteQueryObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -59,18 +58,6 @@ const clip = (id: string, over: Partial<ReelClip> = {}): ReelClip => ({
   headline: 'A test item', jurisdiction_id: `${id}_place`, jurisdiction_name: 'Testville city', state_code: 'AL', ...over,
 })
 
-/** The handler of the button with this accessible name in the drawn stage. */
-function press(label: string): void {
-  const find = (node: ReactNode): (() => void) | undefined => {
-    if (Array.isArray(node)) return node.map(find).find(Boolean)
-    if (!isValidElement<{ 'aria-label'?: string; onClick?: () => void; children?: ReactNode }>(node)) return undefined
-    return node.props['aria-label'] === label ? node.props.onClick : find(node.props.children)
-  }
-  const onClick = find(stage.tree as ReactNode)
-  if (!onClick) throw new Error(`no button named ${label}`)
-  onClick()
-}
-
 /** The page with the feed's first page already loaded. */
 async function open(items: ReelClip[], url = '/reels', total = items.length) {
   vi.mocked(fetchReels).mockResolvedValue({ items, total, kinds: [], limit: 12, offset: 0 })
@@ -104,7 +91,8 @@ describe('Follow on a clip', () => {
   it('follows that clip’s town, once', async () => {
     const { draw } = await open([clip('d1'), clip('d2')], '/reels?reel=d2')
     draw()
-    press('Follow Testville')
+    // What the Follow button in Details asks for (#5787): follow, and stay on the clip.
+    stage.onAction!('follow', true)
     await settle()
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(api.post).toHaveBeenCalledWith('/follows', { target_type: 'place', target_id: 'd2_place' })
@@ -112,7 +100,8 @@ describe('Follow on a clip', () => {
   it('says what it turned on, in the page’s own line, and Undo takes the town out again (#5593)', async () => {
     const { draw } = await open([clip('d1')])
     draw()
-    press('Follow Testville')
+    // What the Follow button in Details asks for (#5787): follow, and stay on the clip.
+    stage.onAction!('follow', true)
     await settle()
     expect(draw()).toContain('<div role="status" class="notice-at-line"><div class="notice" data-testid="notice"><p>Following Testville. Its weekly email is on.</p>')
     await undoNotice(currentNotice()!)
@@ -123,7 +112,8 @@ describe('Follow on a clip', () => {
     vi.mocked(api.post).mockRejectedValue(new Error('down'))
     const { draw } = await open([clip('d1')])
     draw()
-    press('Follow Testville')
+    // What the Follow button in Details asks for (#5787): follow, and stay on the clip.
+    stage.onAction!('follow', true)
     await settle()
     expect(currentNotice()!.text).toBe('That follow didn’t save. Please try again.')
   })
@@ -135,14 +125,14 @@ describe('Follow on a clip', () => {
     reader.signedIn = false
     const { draw } = await open([clip('d1')])
     draw()
-    press('Follow Testville')
+    // What the Follow button in Details asks for (#5787): follow, and stay on the clip.
+    stage.onAction!('follow', true)
     await settle()
     expect(api.post).not.toHaveBeenCalled()
   })
   it('is absent, and a right swipe follows nothing, on a clip with no town id', async () => {
     const { draw } = await open([clip('d1', { jurisdiction_id: null })])
     draw()
-    expect(() => press('Follow Testville')).toThrow('no button')
     stage.onAction!('follow')
     await settle()
     expect(api.post).not.toHaveBeenCalled()

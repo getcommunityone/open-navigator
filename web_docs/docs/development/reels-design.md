@@ -127,25 +127,28 @@ it, on a dark page.
 
 From the top of the card:
 
-1. **One row:** the decision's outcome (with its vote, when the record counts one), **Save** and **Follow [town]**
-   ([#5475](https://github.com/getcommunityone/open-navigator/issues/5475)). When a long outcome meets a long town name,
-   the two buttons go on a second line so neither is cut.
-2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button. After Play, YouTube's
-   own player takes its place at its own shape (16:9), and nothing covers it.
-3. **The words:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
-   list, and no tag for a clip without a topic); then place and date, the clip's number ("3 of 6,504"), the headline,
-   which opens the decision, then the body and "Summary". A value the record lacks is left out.
-4. **Four map buttons:** **Map**, **Officials**, **Topics** and **Timeline** open [the Topic map](#the-topic-map). From
-   1,024 px there is no Timeline button: the panel beside the card is the timeline.
-5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
-   clip. Pause is a command to YouTube's own player, and the button follows what the player says it is doing.
+1. **The top row:** the clip's topic, as a small tag that plays that topic's clips (plain words when they are already the
+   list, and no tag for a clip without a topic), and **Timeline** on the right. From 1,024 px there is no Timeline button:
+   the panel beside the card is the timeline.
+2. **The picture:** YouTube's still of the recording fills the card, with a round **Play** button, the only one at rest.
+   After Play, YouTube's own player takes its place at its own shape (16:9), and nothing covers it.
+3. **The words:** place and date, the headline, which opens the decision, then the result with its vote, the body and
+   "Summary". A value the record lacks is left out.
+4. **Three map buttons:** **Map**, **Officials** and **Topics** open [the Topic map](#the-topic-map), as Timeline does.
+5. **Prev**, **Details** and **Next**. While a clip plays on a phone, **Pause** (or **Play**) comes after Prev (#5590). Prev
+   is off on the first clip. Pause is a command to YouTube's own player, and the button follows what the player says it is
+   doing.
 
-On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body.
-The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
-While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**, **Pause**, **Details**, **Next** and
-the line that says what **Follow** turns on are not cut off.
+**Save** and **Follow [town]** are the first buttons in **Details** ([#5787](https://github.com/getcommunityone/open-navigator/issues/5787),
+from the ChatGPT prototype of 30 December 2026; they were on the card before, #5475). The line under them says that following
+turns on the weekly email. Follow closes Details, so the page's answer is in sight. A right swipe still follows, and its
+stamp says the same.
 
-The number is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all (N)** on
+On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body. The
+result and its vote always stay. While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**,
+**Pause**, **Details** and **Next** are not cut off.
+
+The clip's number ("3 of 6,504") is for screen readers only. It is the clip's place in the list, out of `total` from `GET /api/reels`, which the Reels tile and **See all (N)** on
 Home read too. A skipped clip keeps its number, so the count never jumps back. The reader's own tab joins several lists and
 has no total, so it shows no number.
 
