@@ -5,7 +5,7 @@ title: "fix(officials): past mayors no longer show as current, and mayors with n
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 8470b9cc7d1ae4c5bf4c62641ed37a0e21890287
+head_sha: 6d6532de867003ac29cb72d4e03b8ed0c7c3ffe4
 verdict: approve
 ---
 
@@ -33,13 +33,14 @@ Automated review (#648) for PR #5951 on `fix/5943-current-mayors`. Heuristic rub
 - `dbt_project/tests/assert_one_current_mayor_per_place.sql`
 - `dbt_project/tests/assert_open_states_ended_term_not_current.sql`
 - `pull_requests/pr-5951-review.md`
+- `tests/db/test_uscm_mayor_5906.py`
 - `tests/test_api_governing_body_officials_245.py`
 - `tests/test_api_official_contacts.py`
 - `web_docs/docs/development/official-directory-pages.md`
 
 ## CI Status
 
-See the PR checks on `8470b9cc7d1a`.
+See the PR checks on `6d6532de8670`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
