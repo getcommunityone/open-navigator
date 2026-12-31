@@ -188,7 +188,7 @@ def test_the_overview_narrowed_by_theme_and_date_counts_what_the_list_holds(monk
     since = date(2026, 12, 1)
     count_sql, _, params = reels._queries(None, None, "Parks", kinds=DECISIONS, since=since)
     assert conn.calls[0] == (count_sql, tuple(params)) and since in params
-    (themes, themes_sent), (topics, topics_sent), (towns, towns_sent) = conn.calls[1:]
+    (themes, themes_sent), (topics, topics_sent), (towns, towns_sent) = conn.calls[2:]
     assert "c.meeting_date >= $2::date" in themes and themes_sent == (DECISIONS, since)
     assert "c.meeting_date >= $2::date" in topics and topics_sent == (DECISIONS, since)
     assert "d.primary_theme = $2::text" in towns and "c.meeting_date >= $3::date" in towns

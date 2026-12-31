@@ -84,7 +84,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `limit` | 1 to 60, 12 by default |
 | `offset` | Clips to skip |
 | `topic` | A topic's slug or id. An unknown topic is a 404 |
-| `place` | A government's `jurisdiction_id`, the same id a place follow uses. A place with no clips returns an empty list |
+| `place` | A government's `jurisdiction_id`, the same id a place follow uses. Repeat it for the clips of any of several places (50 at most). A place with no clips returns an empty list |
 | `theme` | A theme as `GET /api/reels/overview` lists it ("Zoning and Land Use"). It is the decision's own theme from the AI read, not a followed topic |
 | `state` | Two capital letters, such as `AL` |
 | `meeting` | An `event_meeting_id`: that meeting's clips |
@@ -169,6 +169,9 @@ the meeting's other moments, each a button that plays it. Escape, Close or a tap
 **Captions that light up each word** ([#5749](https://github.com/getcommunityone/open-navigator/issues/5749), 30 December
 2026). While a clip plays, the words being said are large under the video, up to four at a time, with the one being said in
 yellow (`ClipCaptions.tsx`).
+A line left out to protect a resident shows "…" for as long as it is said, and words stay up through a pause of up to 3
+seconds. A few planning words that YouTube's automatic captions keep getting wrong ("multif family", "reszone") are put
+right ([#5837](https://github.com/getcommunityone/open-navigator/issues/5837)). Every other word is as YouTube heard it.
 
 - They are under the player, never on it: YouTube doesn't allow anything over its player.
 - Our transcripts time each caption (about 2 seconds, 6 words), not each word. A caption's words share its time by their
@@ -246,7 +249,8 @@ a reload or a shared link gives the same clips and the same label.
 | Choice | Address | Where it is made |
 |---|---|---|
 | Topic | `/reels?theme=Zoning+and+Land+Use` | The topic on the card; Topic map, All meetings, Topics |
-| Place | `/reels?place=<jurisdiction id>` | Topic map, All meetings, Map: in the list of places |
+| Topic in one town | `/reels?theme=Parks&place=<jurisdiction id>` | Topic map, All meetings, for one of the reader's towns (#5710) |
+| Place | `/reels?place=<jurisdiction id>` | A town's pill over the card; Topic map, All meetings, Map: in the list of places |
 | State | `/reels?state=AL` | Topic map, All meetings, Map: press a state, or choose it in the **State** menu |
 | Meeting | `/reels?meeting=<event_meeting_id>` | Topic map, One meeting |
 | Words | `/reels?q=water+main` | Search reels |
@@ -265,7 +269,7 @@ a reload or a shared link gives the same clips and the same label.
 - **Clips near the reader's block** ([#5580](https://github.com/getcommunityone/open-navigator/issues/5580)) come from
   `/near-home` in the browser's history step, never in the address. Opening the map or the search, and clearing a choice made
   there, come back to those clips. **Show all**, **Back to** the town, **National** and **My town** leave them.
-- A link with two choices uses one, in this order: words, meeting, place, state, topic. The label names the one used.
+- A topic can be of one town. Of any other two choices a link uses one, in this order: words, meeting, place, state, topic. The label names the one used.
 
 ### Search reels
 
@@ -295,8 +299,22 @@ doesn't scroll while it is open (#5623).
 | **Topics** | A circle for each theme, bigger with more clips, and the clips of the one chosen | The same over every clip |
 | **Timeline** | The clips in the order they happened | Each meeting's first clip, newest meeting first |
 
+**All meetings is about the reader's own towns** ([#5710](https://github.com/getcommunityone/open-navigator/issues/5710); owner,
+30 December 2026: "I can't really tell that we are following Tuscaloosa, or how many reels are in Tuscaloosa, during what
+time periods").
+
+- **A pill for each town, and All my towns.** The map opens on the town of the clip the reader was on, when it is one of
+  theirs. With one town there is nothing to switch to, so its name alone heads the list.
+- **The same line heads every tab:** whose clips these are, how many, from how many meetings, and of which months
+  ("Tuscaloosa, AL: 163 clips from 99 meetings, Jan 2025 to Dec 2026"). A meeting is a recording.
+- **One town:** Map has its places and its meetings to choose from, and Officials has who spoke in any of them.
+  **All my towns:** Map and Officials list the towns, and pressing one turns on its pill.
+- **Never the whole country by itself.** When a reader's towns have no clip, the map says so and offers **Look in every town**.
+  A reader with no town sees the national map in the table, headed **Every town**.
+- A topic's circles count decisions, since only a decision has a theme, so they add up to less than the clips.
+
 **All meetings can be narrowed** by a topic and by date (any date, or the past 30 days, 3 months or 12 months). It opens on the
-topic Reels is playing. `GET /api/reels/overview` and `GET /api/reels` take the same `theme` and `since`, so the counts match.
+topic Reels is playing. `GET /api/reels/overview` and `GET /api/reels` take the same `place`, `theme` and `since`, so the counts match.
 Reels plays one choice at a time and a date isn't one, so a view narrowed by date has no **Play all**.
 
 A moment pressed in any tab plays in Reels, right after the clip the reader was on, so **Prev** goes back to it. Another
@@ -362,7 +380,8 @@ the towns' lists confirm two people in all, in two towns, so without names as he
 
 | API | What it answers |
 |---|---|
-| `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `themes` with their number of clips, and `towns` with theirs and their newest meeting |
+| `GET /api/reels/overview` | `total` (the same as `GET /api/reels`), `meetings`, `first_date` and `latest_date` of those clips, `themes` with their number of clips, and `towns` with theirs and their newest meeting |
+| `GET /api/reels/towns/{jurisdiction_id}` | One town's `moments` from all its meetings, newest first, its own point and its `roster`, as below. It takes `kinds` and `since`. No clip: 404 |
 | `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`: `role`, `name`, null for an office alone, and `heard`, true for a name our list of the town's officials doesn't confirm), the town's `roster` when that list confirms no name, and the town's meetings with clips (300 at most). No clip: 404 |
 
 ### Whose clips
@@ -373,12 +392,12 @@ everyone's clips).
 
 | Reader | Over the card | `/reels` opens on |
 |---|---|---|
-| **With a town** (picked or followed) | The town's name, or **My towns** with two or more, and the search button. No tabs | Their own list |
+| **With a town** (picked or followed) | The town's name, or with two or more a pill for each and **All my towns**, which is on; under it, how many clips, from how many meetings and of which months (#5710); and the search button. No tabs | Their own list |
 | **With no town** | **My town** (**My topics** when they follow topics) and **National** tabs, and the search button | **National**, or their topics' clips when they follow any |
 
 | Address | Clips | Words for a reader with a town |
 |---|---|---|
-| `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or **My towns** |
+| `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or the pills |
 | `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places they follow, one clip from each in turn, then the clips of the topics they follow, which come from every town (#5775). It needs no account when the reader has chosen a town | The same |
 | `/reels?tab=national` | Every town's clips | **Everywhere**, and **Back to** the town (**Back to my towns**) |
 

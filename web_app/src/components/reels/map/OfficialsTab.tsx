@@ -136,8 +136,15 @@ export function Beside({ web, total, picked, onPick, ...row }: RowProps & { web:
   )
 }
 
+type Props = RowProps & {
+  data: { moments: MeetingMap['moments']; roster: MeetingMap['roster'] }
+  town: string
+  /** The clips are from all the town's meetings (#5710), not one. */
+  across?: boolean
+}
+
 /** Fewer than two people named: the clips under each, then the town's own list when we have one. */
-function ShortList({ data, town, ...row }: RowProps & { data: MeetingMap; town: string }) {
+function ShortList({ data, town, across, ...row }: Props) {
   const people = byOfficial(data.moments)
   if (people.length === 0 && data.roster.length === 0) {
     return <p className="text-[15px] text-stone-200">The record of these clips doesn’t say which officials spoke, and we have no list of {town}’s officials yet.</p>
@@ -169,7 +176,7 @@ function ShortList({ data, town, ...row }: RowProps & { data: MeetingMap; town: 
           <h3 className={`${title}${people.length > 0 ? ' !mt-8' : ''}`}>{town}’s officials today</h3>
           <p className={`${note} !mt-1`}>
             {people.length === 0 && 'The record of these clips doesn’t say which officials spoke. '}
-            These are the officials we have on record for {town} now. They may not have been at this meeting.
+            These are the officials we have on record for {town} now. They may not have been at {across ? 'these meetings' : 'this meeting'}.
           </p>
           <ul className="m-0 mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 p-0" data-testid="map-roster">
             {data.roster.map((p) => (
@@ -188,11 +195,11 @@ function ShortList({ data, town, ...row }: RowProps & { data: MeetingMap; town: 
   )
 }
 
-export default function OfficialsTab({ data, town, ...row }: RowProps & { data: MeetingMap; town: string }) {
+export default function OfficialsTab({ data, town, across = false, ...row }: Props) {
   const web = officialWeb(data.moments)
   const [picked, setPicked] = useState<Pick>({ key: null, from: 'picture' })
   const now = chosen(web, picked.key)
-  if (web.ring.length < 2) return <ShortList data={data} town={town} {...row} />
+  if (web.ring.length < 2) return <ShortList data={data} town={town} across={across} {...row} />
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0">

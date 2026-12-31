@@ -29,6 +29,7 @@ const data: MeetingMap = {
 }
 const overview: ReelsOverview = {
   total: 1200,
+  places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02',
   kinds: ['decision', 'topic'],
   topics: [],
   themes: [{ theme: 'Parks', moments: 700 }, { theme: 'Housing', moments: 500 }],
@@ -86,12 +87,12 @@ it('frames the street map with a title and a key, and lists an address it can’
 
 it('shows every town’s counts from the overview', () => {
   expect(townsTitle(overview.towns)).toBe('Clips from 1 place in 1 state')
-  expect(towns('map')).toContain('1,200 moments · newest Jan 2, 2026')
+  expect(towns('map')).toContain('1,200 clips · newest Jan 2, 2026')
   expect(towns('officials')).toContain('Choose a place to see the officials')
   const topics = towns('topics')
-  expect(topics).toContain('Parks has the most: 700 of 1,200 moments')
+  expect(topics).toContain('Parks has the most: 700 of 1,200 decisions')
   expect(topics).toContain('Press a topic to see its clips.')
-  expect(towns('timeline')).toContain('All meetings · 1,200 moments')
+  for (const tab of ['map', 'officials', 'topics', 'timeline'] as const) expect(towns(tab)).toMatch(/Every town<\/h3><p[^>]*>1,200 clips from 9 meetings, Jan 2025 to Jan 2026</)
 })
 
 it('loads on a dark ground: no white panel flashes in the sheet (#5589)', () => {

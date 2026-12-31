@@ -24,7 +24,7 @@ from typing import Annotated, Any, Literal, get_args
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from api.content_safety import is_unsafe, safe_sql
 from api.privacy_redaction import SNIPPET_FIELDS, WithDecisionSentence, redact_response
@@ -39,6 +39,15 @@ ReelKind = Literal["decision", "topic"]
 REEL_KINDS: tuple[ReelKind, ...] = get_args(ReelKind)
 ReelPlayer = Literal["youtube", "file"]
 KindsParam = Annotated[str, Query(description="Which clips: a comma list of decision and topic.")]
+#: More places than a reader follows; a list this long still fits a web address.
+MOST_PLACES = 50
+PlacesParam = Annotated[
+    list[Annotated[str, StringConstraints(min_length=1, max_length=120)]] | None,
+    Query(
+        max_length=MOST_PLACES,
+        description="Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places.",
+    ),
+]
 
 GeoScope = Literal["block", "block_group", "tract", "place"]
 _CensusScope = Literal["block", "block_group", "tract"]
@@ -87,7 +96,7 @@ THEME_JOIN = """ JOIN LATERAL (
 
 def _queries(
     topic_id: int | None,
-    place: str | None,
+    place: str | Sequence[str] | None,
     theme: str | None = None,
     geo_scope: _CensusScope | None = None,
     geo_id: str | None = None,
@@ -110,9 +119,12 @@ def _queries(
         params.append(topic_id)
         source += " JOIN reel_topic t ON t.reel_id = c.reel_id"
         where.append(f"t.topic_id = ${len(params)}::int")
-    if place is not None:
+    if isinstance(place, str):
         params.append(place)
         where.append(f"c.jurisdiction_id = ${len(params)}::text")
+    elif place is not None:
+        params.append(list(place))
+        where.append(f"c.jurisdiction_id = ANY(${len(params)}::text[])")
     if theme is not None:
         params.append(theme)
         source += THEME_JOIN
@@ -191,18 +203,23 @@ ORDER BY {order} {page}"""
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
 
+def one_or_all(places: Sequence[str] | None) -> str | Sequence[str] | None:
+    """A lone place as itself, so its query stays the one its index and plan are made for."""
+    return places[0] if places and len(places) == 1 else places or None
+
+
 def _geo_steps(
     block: str | None,
     block_group: str | None,
     tract: str | None,
-    place: str | None,
+    place: str | Sequence[str] | None,
     fallback: bool,
-) -> list[tuple[GeoScope | None, _CensusScope | None, str | None, str | None]]:
+) -> list[tuple[GeoScope | None, _CensusScope | None, str | None, str | Sequence[str] | None]]:
     """Ordered ``(label, census_scope, geoid, place_filter)`` steps to try for a request."""
     if block is not None:
         if not fallback:
             return [("block", "block", block, place)]
-        steps: list[tuple[GeoScope | None, _CensusScope | None, str | None, str | None]] = [
+        steps: list[tuple[GeoScope | None, _CensusScope | None, str | None, str | Sequence[str] | None]] = [
             ("block", "block", block, None),
             ("block_group", "block_group", block[:12], None),
             ("tract", "tract", block[:11], None),
@@ -292,7 +309,7 @@ class ReelList(BaseModel):
     kinds: list[ReelKind]
     #: The slug the ``topic`` filter resolved to; null when no topic was asked.
     topic: str | None = None
-    #: The ``place`` filter as asked; null when no place was asked.
+    #: The ``place`` filter as asked; null when no place, or more than one, was asked.
     place: str | None = None
     #: The ``theme``, ``state``, ``meeting`` and ``q`` filters as asked; null when not asked.
     theme: str | None = None
@@ -355,9 +372,7 @@ def add_summary(clips: Sequence[ReelClip]) -> None:
 async def list_reels(
     kinds: KindsParam = "decision",
     topic: str | None = Query(None, description="Optional topic slug (query_id) or numeric id."),
-    place: str | None = Query(
-        None, min_length=1, max_length=120, description="Optional jurisdiction_id of one place, e.g. mobile_0150000."
-    ),
+    place: PlacesParam = None,
     theme: str | None = Query(
         None, min_length=1, max_length=120, description="Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use."
     ),
@@ -399,12 +414,14 @@ async def list_reels(
     requested_scope: _CensusScope | None = (
         "block" if block is not None else "block_group" if block_group is not None else "tract" if tract is not None else None
     )
-    steps = _geo_steps(block, block_group, tract, place, fallback)
+    steps = _geo_steps(block, block_group, tract, one_or_all(place), fallback)
     ref = (topic or "").strip()
     with tracer.start_as_current_span("reels-list") as span:
         span.set_attribute("reels.topic", ref)
         span.set_attribute("reels.kinds", ",".join(asked_kinds))
-        span.set_attribute("reels.place", place or "")
+        # One place is a page's own. Several are a reader's own list: only how many (reader privacy).
+        span.set_attribute("reels.place", place[0] if place and len(place) == 1 else "")
+        span.set_attribute("reels.places", len(place or []))
         span.set_attribute("reels.theme", theme or "")
         span.set_attribute("reels.state", state or "")
         span.set_attribute("reels.meeting", meeting or 0)
@@ -481,7 +498,7 @@ async def list_reels(
                 total=total,
                 kinds=asked_kinds,
                 topic=slug,
-                place=place,
+                place=place[0] if place and len(place) == 1 else None,
                 theme=theme,
                 state=state,
                 meeting=meeting,
