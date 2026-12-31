@@ -138,6 +138,15 @@ export function sayCounts(slug: string, m: DataCenterCommentMetrics | undefined,
   }
 }
 
+/** The line in the count's place when there is none. The data center count is one year of our own recordings, while the sides are
+ *  every year and Open Publica's too: "on record" is said only when we know both are empty. */
+export function noneLine(s: Pick<SayScope, 'topic' | 'town' | 'stateName'>, m: DataCenterCommentMetrics | undefined, d: TopicSides | undefined): string {
+  const where = placeWords(s)
+  const none = `We don’t have any speakers on ${s.topic.label.toLowerCase()}${where ? ` in ${where}` : ''}`
+  const onlyTheYear = s.topic.slug === DATA_CENTERS && !(d?.available && sideRows(d).length === 0)
+  return onlyTheYear ? `${none} from our own recordings in ${m?.year ?? COMMENT_YEAR}.` : `${none} on record yet.`
+}
+
 /** "2,297 speakers at 430 meetings of 149 local governments". */
 export const countsLine = (c: SayCounts): string => {
   const [a, b, g] = c.parts.map(([n, w]) => `${n} ${w}`)

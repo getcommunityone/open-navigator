@@ -20,7 +20,7 @@ import SayMeetings from '../components/say/SayMeetings'
 import SayPicture from '../components/say/SayPicture'
 import SayQuotes from '../components/say/SayQuotes'
 import SaySides from '../components/say/SaySides'
-import { atTown, companiesTitle, concernsTitle, DATA_CENTERS, governmentsWords, placeWords, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope, type TopicSides } from '../components/say/sayWords'
+import { atTown, companiesTitle, concernsTitle, DATA_CENTERS, governmentsWords, noneLine, placeWords, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope, type TopicSides } from '../components/say/sayWords'
 import HowCalculated from '../components/stance/HowCalculated'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 
@@ -145,7 +145,7 @@ function Body({ s }: { s: SayScope }) {
             {c.note && <p className="m-0 mt-0.5 text-sm text-stone-700">{c.note}</p>}
           </>
         ) : (
-          <p className="m-0 text-base text-stone-800">We don’t have any speakers on {subject} {where ? `in ${where} ` : ''}on record yet.</p>
+          <p className="m-0 text-base text-stone-800">{noneLine(s, m, reads.data)}</p>
         )}
         {s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">{governments && `This page covers ${governmentsWords(governments)}. `}{wider}</p>}
         {s.city && !s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">We have no record of {s.city}, so this page shows all of {s.stateName}.</p>}
@@ -160,7 +160,7 @@ function Body({ s }: { s: SayScope }) {
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] min-[1100px]:grid-rows-[auto_1fr]">
           <section className={`${CARD} min-[1100px]:col-start-2 min-[1100px]:row-start-1`} data-testid="wps-sides" aria-labelledby="wps-sides-h">
             <h2 id="wps-sides-h" className={H2}>Which side speakers took</h2>
-            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides key={at} d={reads.data} subject={subject} topIsYear={m && m.meetings > 0 ? (m.year ?? null) : null} />}
+            {reads.isPending ? <PanelSkeleton what="the meetings" minHeight={300} /> : reads.isError ? <LoadError what="the meetings" onRetry={() => void reads.refetch()} /> : <SaySides key={at} d={reads.data} subject={subject} topIsYear={m?.year ?? null} />}
           </section>
 
           <section className={`${CARD} min-[1100px]:col-start-1 min-[1100px]:row-span-2 min-[1100px]:row-start-1`} data-testid="wps-quotes" aria-labelledby="wps-quotes-h">

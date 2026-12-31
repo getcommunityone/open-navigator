@@ -73,7 +73,8 @@ and the page says so.
   the line under the count names the question.
 - **Two totals for data centers.** The line at the top is 2026 only, from the captions of our own recordings. The sides
   chart is every meeting we have read, of any year, and some that Open Publica read, so the two give different numbers of
-  meetings. The page says so under the chart.
+  meetings. The page says so under the chart. Many towns have speakers in the sides chart and none in the 2026 count. There
+  the top line says we have none "from our own recordings in 2026". It says "on record yet" only when both are empty.
 - **The chart's first question is the one the top line counts**, so on the other topics both give the same meetings.
 - **Subjects are named without a complaint** the matched words don't prove
   ([names](data-center-comment-level.md#what-the-page-calls-each-subject)).

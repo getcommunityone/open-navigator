@@ -29,6 +29,7 @@ const town = {
 const record = { jurisdiction_id: ID, name: 'Testville', state_code: 'AL' }
 const subjects = { concerns: [{ key: 'noise', label: 'Test noise', count: 4 }], companies: [{ key: 'co', label: 'Test Co', count: 2 }] }
 const metrics = { year: '2026', comments: 10, meetings: 2, governments: 1, town, ...subjects }
+const noComments = { ...metrics, comments: 0, meetings: 0, governments: 0, concerns: [], companies: [] }
 const state = { year: '2026', comments: 51, meetings: 6, governments: 3, ...subjects }
 const SITE = 'test.site'
 const sides = {
@@ -91,11 +92,26 @@ describe('/what-people-say on a town (#5831)', () => {
   })
 
   it('says there are none on record, without the state’s, and leaves the way to the state', () => {
-    const empty = text(draw(FULL, seeded({ ...metrics, comments: 0, meetings: 0, governments: 0, concerns: [], companies: [] })).html)
+    const empty = text(draw(FULL, seeded(noComments, 'data-centers', { ...sides, sided_by_question: {}, sides_by_question: {}, totals: { ...sides.totals, meetings_read: 0 } })).html)
     expect(empty).toContain('We don’t have any speakers on data centers in Testville, Alabama on record yet.')
     expect(empty).toContain('We don’t have a quote we can show on data centers in Testville, Alabama yet.')
     expect(empty).toContain('See all of Alabama')
     expect(empty).not.toContain('51')
+  })
+
+  it('says only that our 2026 recordings have none, when the sides of every year have speakers', () => {
+    const page = text(draw(FULL, seeded(noComments)).html)
+    expect(page).toContain('We don’t have any speakers on data centers in Testville, Alabama from our own recordings in 2026.')
+    expect(page).toContain('From the 5 meetings we’ve read on data centers')
+    expect(page).toContain('They are from every year. The line at the top of the page is 2026 only, from the captions of our own recordings, so the two don’t count the same meetings.')
+    expect(page).not.toContain('speakers on data centers in Testville, Alabama on record yet')
+    // Until the sides are read, or when they can't be, we don't know there are none.
+    const waiting = text(draw(FULL, seeded(noComments).filter(([k]) => k[0] !== 'topic-town-sides')).html)
+    const unread = text(draw(FULL, seeded(noComments, 'data-centers', { ...sides, available: false, questions: [] })).html)
+    for (const p of [waiting, unread]) {
+      expect(p).toContain('from our own recordings in 2026.')
+      expect(p).not.toContain('on record yet')
+    }
   })
 
   it('finds a town named without its id, as the header’s links name it', () => {
