@@ -36,6 +36,7 @@ from typing import Any
 SESSION = "speakers"
 REPO = "https://github.com/getcommunityone/open-navigator.git"
 RESULTS = "/content/results"
+VENV = "/content/speakers"
 POLL_SECONDS = 180
 PILOT_ITEMS = 2
 MAX_POLL_FAILURES = 10              # half an hour out of reach
@@ -87,11 +88,14 @@ def setup_code(ref: str) -> str:
 import subprocess, sys
 def sh(*a):
     r = subprocess.run(a, capture_output=True, text=True)
-    if r.returncode: raise SystemExit(' '.join(a[:4]) + ' failed: ' + r.stderr[-600:])
+    if r.returncode: raise RuntimeError(' '.join(a[:4]) + ' failed: ' + r.stderr[-600:])
 sh('git', 'clone', '-q', '--depth', '1', '--branch', {ref!r}, {REPO!r}, '/content/open-navigator')
 sys.path[:0] = ['/content/open-navigator/packages/core-lib/src', '/content/open-navigator/packages/llm/src']
 from llm.gpu.diarize_common import WHISPERX_PACKAGES
-sh(sys.executable, '-m', 'pip', 'install', '-q', *WHISPERX_PACKAGES, 'python-dotenv')
+# A clean environment: Colab's own torch, torchvision and transformers don't match the ones WhisperX pins.
+sh(sys.executable, '-m', 'pip', 'install', '-q', 'uv')
+sh('uv', 'venv', '-q', '--python', '3.12', {VENV!r})
+sh('uv', 'pip', 'install', '-q', '--python', {VENV + '/bin/python'!r}, *WHISPERX_PACKAGES, 'python-dotenv')
 import os; os.makedirs({RESULTS!r}, exist_ok=True)
 print('ready')
 """
@@ -103,10 +107,10 @@ def start_code(urls: list[str], run_date: str, cu_per_hour: float) -> str:
     if cu_per_hour > 0:
         args += ["--cu-per-hour", str(cu_per_hour)]
     return f"""
-import os, subprocess, sys
+import os, subprocess
 env = dict(os.environ, LLM_USAGE_LOG_DIR='/content/llm_usage',
            PYTHONPATH='/content/open-navigator/packages/core-lib/src:/content/open-navigator/packages/llm/src')
-job = subprocess.Popen([sys.executable, '-m', 'llm.gpu.colab_diarize', *{args!r}], env=env,
+job = subprocess.Popen([{VENV + '/bin/python'!r}, '-m', 'llm.gpu.colab_diarize', *{args!r}], env=env,
                        stdout=open('/content/job.log', 'a'), stderr=subprocess.STDOUT, start_new_session=True)
 print('started')
 """
@@ -228,9 +232,11 @@ def supervise(colab: Any, items: dict[str, float], out: Path, *, ref: str, run_d
         return max(balance_before - colab.usage().paid_compute_units_balance, (clock() - began) / 3600 * rate)
 
     say("setting up the GPU machine (a few minutes)")
-    colab.run(setup_code(ref), 1200)
+    if "ready" not in colab.run(setup_code(ref), 1200):
+        return "stopped: the GPU machine did not finish setting up"
     colab.run(f"import os; os.environ['HF_TOKEN'] = {os.environ['HF_TOKEN']!r}", 60)
     colab.run(start_code(todo, run_date, rate), 60)
+    say(f"started {len(todo)} meetings")
     setup = used_so_far()
     total = sum(items[u] for u in todo)
     by_name = {result_name(u): u for u in todo}

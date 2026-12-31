@@ -29,7 +29,7 @@ class FakeColab:
     def run(self, code, timeout):
         self.codes.append(code)
         if "POLL" not in code:
-            return ""
+            return "ready"
         if self.fail_polls:
             self.fail_polls -= 1
             raise ConnectionError("dropped")
