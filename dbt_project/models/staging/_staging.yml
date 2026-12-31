@@ -1095,8 +1095,8 @@ sources:
 
       - name: bronze_jurisdictions_municipalities_uscm
         description: |
-          US Conference of Mayors « Meet the Mayors » directory (cities 30k+). Loaded via
-          scripts/datasources/uscm/load_uscm_mayors_to_bronze.py after download_uscm_mayors.py.
+          US Conference of Mayors « Meet the Mayors » directory (cities 30k+). Loaded by ingestion.uscm.mayors after
+          scrapers.uscm.download_uscm_mayors.
           (Older installs: migrations/016_rename_bronze_jurisdictions_municipalities_uscm.sql.)
         columns:
           - name: state_code
