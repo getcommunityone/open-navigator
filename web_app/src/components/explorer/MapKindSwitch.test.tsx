@@ -102,10 +102,10 @@ describe('the map page draws the switch for both kinds of map (#5508)', () => {
   })
 
   it('draws it as the first row of the meeting view and of the Census view', () => {
-    expect(page.match(/\{kindSwitch\}/g)).toHaveLength(2)
+    expect(page.match(/<MapTopRow kind=\{kindSwitch\}/g)).toHaveLength(2)
     expect(page).toMatch(/<MapKindSwitch kind=\{mapKindOf\(searchParams\)\} onPick=\{onPickKind\} \/>/)
-    expect(meetingView).toMatch(/^if \(meeting \|\| places\) \{\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
-    expect(censusView).toMatch(/^\s*return \(\s*<div className="[^"]*">\s*\{kindSwitch\}/)
+    expect(meetingView).toMatch(/^if \(meeting \|\| places\) \{\s*return \(\s*<div className="[^"]*">\s*<MapTopRow kind=\{kindSwitch\}/)
+    expect(censusView).toMatch(/^\s*return \(\s*<div className="[^"]*">\s*<MapTopRow kind=\{kindSwitch\}/)
   })
 
   it('opens the first topic for local government and the Census measure for community data', () => {

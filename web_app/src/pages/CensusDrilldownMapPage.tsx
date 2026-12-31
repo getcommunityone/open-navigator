@@ -46,6 +46,7 @@ import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
 import PlacesMapView from '../components/explorer/PlacesMapView'
 import { OLD_CAMERAS_PARAM, PLACES_PARAM, placesMapFor, placesMapOf, type PlacesLayer } from '../components/explorer/placesMaps'
+import MapTopRow from '../components/explorer/MapTopRow'
 import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
 import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
 import MapStatusBar from '../components/explorer/MapStatusBar'
@@ -1474,7 +1475,7 @@ export default function CensusDrilldownMapPage() {
   if (meeting || places) {
     return (
       <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-        {kindSwitch}
+        <MapTopRow kind={kindSwitch} search={phone ? null : <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />} />
         <div className="grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[17.5rem_minmax(0,1fr)]">
           <nav aria-label="Topics" className="hidden rounded-xl border border-slate-200 bg-white xl:block">
             <p className="m-0 border-b border-slate-200 px-3 py-3 text-[15px] font-semibold text-slate-900">Topics</p>
@@ -1488,9 +1489,11 @@ export default function CensusDrilldownMapPage() {
               {phone ? searchButton : null}
             </div>
             {/* Hidden, never taken away: an address pinned on the map stays pinned. */}
-            <div hidden={phone && !searchOpen && topicPin == null}>
-              <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />
-            </div>
+            {phone ? (
+              <div hidden={!searchOpen && topicPin == null}>
+                <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} />
+              </div>
+            ) : null}
             {topicPin ? (
               <Suspense fallback={STREETS_LOADING}>
                 <PinnedView spot={topicPin} places={places ?? placesMapFor(meeting!.slug)} onBack={closeTopicPin} />
@@ -1506,7 +1509,7 @@ export default function CensusDrilldownMapPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-      {kindSwitch}
+      <MapTopRow kind={kindSwitch} />
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">The figures for this map could not be loaded.</p>

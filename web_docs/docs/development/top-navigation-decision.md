@@ -196,6 +196,13 @@ and how votes went. So nothing was rebuilt; the tab now points at it
   `?meeting=data-centers` with none. Data centers is the first topic of the list, the one the **Local issues** button
   already opened. **Community data** is one press away, on the same state. The header, the phone bar, the account menu, the
   shortcuts and Home's tile all use `mapsEntryHref`. The next two lines say what came before.
+- **Changed 31 December 2026 ([#5858](https://github.com/getcommunityone/open-navigator/issues/5858)):** one row stands over
+  the map: the **Local issues / Community data** switch, the address search on a computer, and **More**, which opens
+  Analysis, Scorecard and Data stories. Those pages keep their own row of tabs. The word "Maps" over the map is for screen
+  readers, since the menu already says it. The map starts about 80 px higher.
+  On the map of the reader's own state, their county has an outline, a line in the key and its own count in the dark bar,
+  with a button that opens it. It comes from the saved town's county, and is never put in the address. The title still
+  speaks for the whole state. Outside that state, or with another county open, nothing is marked.
 - **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.

@@ -38,7 +38,11 @@ vi.mock('./TopPlaces', () => ({
 }))
 
 // The reader's own town (#5791) has its own test; this map has no reader.
-vi.mock('../../hooks/useMyTowns', () => ({ useOwnTowns: () => ({ towns: [], pending: false, failed: false }) }))
+let home: { state: string; county: string; city: string } | null = null
+vi.mock('../../hooks/useMyTowns', () => ({
+  useOwnTowns: () => ({ towns: [], pending: false, failed: false }),
+  useReaderPlace: () => ({ place: home, pending: false }),
+}))
 
 const openState = vi.fn()
 const openCounty = vi.fn()
@@ -300,6 +304,39 @@ describe('the map, its panel and the list under it speak for the same area (#559
     const html = renderLoaded({ url: base, mapState: 'AL', county: '01073', readings: NO_READS, states: STATES, places: PLACES, facts: { meetings: 91 }, counted: { ids: 'testville_1,testville_2', total: 18 } })
     expect(mentionedIt(html)).toBe('12')
     expect(listHeading(html)[2]).toBeUndefined()
+  })
+})
+
+describe('the reader\'s own county (#5858)', () => {
+  const draw = (own: typeof home, o: { mapState: string | null; county?: string | null }) => {
+    home = own
+    try {
+      return renderLoaded({ url: base, readings: NO_READS, states: STATES, places: PLACES, facts: { meetings: 91 }, ...o })
+    } finally {
+      home = null
+    }
+  }
+  const jefferson = { state: 'AL', county: 'Jefferson County', city: 'Birmingham' }
+
+  it('is outlined and named in the key and the dark bar, while the map still speaks for the state', () => {
+    const html = draw(jefferson, { mapState: 'AL' })
+    expect(capturedStageProps!.pinnedCountyGeoid).toBe('01073')
+    expect(plain(html)).toContain('Jefferson County, your county')
+    expect(plain(html)).toMatch(/Your county\s*Jefferson County\s*: came up in 12 of 60 recorded meetings/)
+    expect(plain(html)).toContain('by county in Alabama, all time.')
+  })
+
+  it.each([
+    ['no saved town', null, { mapState: 'AL' }],
+    ['another state', { state: 'GA', county: 'Jefferson County', city: 'Louisville' }, { mapState: 'AL' }],
+    ['a county the map does not draw', { ...jefferson, county: 'Testville County' }, { mapState: 'AL' }],
+    ['a town saved without its county', { ...jefferson, county: '' }, { mapState: 'AL' }],
+    ['the whole country', jefferson, { mapState: null }],
+    ['another county open', jefferson, { mapState: 'AL', county: '01101' }],
+  ] as [string, typeof home, { mapState: string | null; county?: string }][])('is not marked with %s', (_, own, o) => {
+    const html = draw(own, o)
+    expect(plain(html).toLowerCase()).not.toContain('your county')
+    expect(capturedStageProps!.pinnedCountyGeoid ?? null).toBe(o.county ?? null)
   })
 })
 

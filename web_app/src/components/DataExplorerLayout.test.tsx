@@ -11,7 +11,7 @@ const draw = (path: string) => renderToStaticMarkup(<MemoryRouter initialEntries
 
 describe('the map explorer\'s row of tabs', () => {
   it('has a Data stories link to the page of story cards, in the same tab', () => {
-    for (const path of [DATA_EXPLORER_ENTRY, '/data-explorer/scorecard', '/data-explorer/matrix']) {
+    for (const path of ['/data-explorer/scorecard', '/data-explorer/matrix']) {
       const html = draw(path)
       const link = /<a [^>]*data-testid="explorer-stories-link"[^>]*>([^<]*)<\/a>/.exec(html)!
       expect(link[0]).toContain('href="/maps"')
@@ -23,11 +23,17 @@ describe('the map explorer\'s row of tabs', () => {
   })
 
   it('keeps the three views, in order, before it', () => {
-    const nav = /<nav[^>]*aria-label="Community data views"[\s\S]*?<\/nav>/.exec(draw(DATA_EXPLORER_ENTRY))![0]
+    const nav = /<nav[^>]*aria-label="Community data views"[\s\S]*?<\/nav>/.exec(draw('/data-explorer/matrix'))![0]
     const hrefs = [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1])
     expect(hrefs).toEqual(['/data-explorer/map', '/data-explorer/matrix', '/data-explorer/scorecard', '/maps'])
-    // The view the reader is on is marked; here it is the map.
-    expect(nav).toMatch(/<a aria-current="page"[^>]*href="\/data-explorer\/map"/)
+    // The view the reader is on is marked; here it is the comparison.
+    expect(nav).toMatch(/<a aria-current="page"[^>]*href="\/data-explorer\/matrix"/)
+  })
+
+  it('leaves the map its own one row, and keeps the page\'s name for a screen reader (#5858)', () => {
+    const html = draw(DATA_EXPLORER_ENTRY)
+    expect(html).not.toContain('Community data views')
+    expect(html).toMatch(/<header class="sr-only"><h1[^>]*>Maps<\/h1>/)
   })
 
   it('the Maps tab is the current tab on the map and on the page of story cards', () => {
