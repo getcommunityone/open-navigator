@@ -150,6 +150,10 @@ function InvalidateOnResize() {
   return null
 }
 
+/** `focusKey` with no state and no city chosen. */
+const WHOLE_COUNTRY = '|'
+const LOWER_48: [[number, number], [number, number]] = [[24.5, -125], [49.4, -66.9]]
+
 /** Fits the viewport to the pins of the currently-selected levels, so the map
  *  zooms into the selection. Re-fires whenever the selected levels (`enabledKey`)
  *  or the page's state focus (`focusKey`) change — including the initial seed —
@@ -173,7 +177,10 @@ function FitToSelection({
       if (!enabled.has(lvl.level)) continue
       for (const p of lvl.pins) pts.push([p.latitude, p.longitude])
     }
-    if (pts.length) {
+    if (focusKey === WHOLE_COUNTRY && pts.length) {
+      // Alaska, Hawaii and the territories would zoom the country out to the whole world (#5815).
+      map.fitBounds(LOWER_48, { padding: [0, 0] })
+    } else if (pts.length) {
       map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 9 })
     }
     // enabledKey / focusKey drive the re-fit; levels/enabled are read fresh.
@@ -292,7 +299,7 @@ export default function PlaceClusterMap({
     <ChartFrame
       className="bg-white rounded-lg shadow-sm p-5 mb-6"
       titleAs="h2"
-      title={isLoading || error ? 'Explore the places we index' : `${totalPins.toLocaleString()} indexed places in selected levels`}
+      title={isLoading || error ? 'Places with a meeting transcript' : `${totalPins.toLocaleString()} places with a meeting transcript on the map`}
       legendFirst
       legend={
         <div className="flex flex-wrap items-center gap-2 mb-4">

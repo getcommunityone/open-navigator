@@ -63,6 +63,21 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 - **One row of topic buttons** on a computer: All, Split votes and three topics, then **More topics** (`TOP_TOPICS`).
 - **"Because you follow Tuscaloosa"** is on a card only when the list has more than one town. With one, the heading names it.
 
+## How much is on record: 30 December 2026 (#5815)
+
+Before a town is known, three figures sit under the question on Home, in place of a sentence about the site: local
+governments, meeting transcripts and local officials. The same figures open the Places page (`/jurisdictions`), with the number
+of each kind of government.
+
+- Both pages draw `components/coverage/RecordTotals.tsx`, from `GET /api/coverage/totals`, so they always agree.
+- **Governments** have at least one meeting on record in `meeting_source_map` or `place_platform_meeting`. This is more than the
+  governments behind a story, which need a transcript.
+- **Transcripts** are the same query as `GET /api/coverage/recorded-meetings`. **Officials** follow `coverage_daily`'s
+  `officials_local`.
+- A figure we can't read is left out, never shown as zero. The ⓘ says what each one counts.
+- The kinds are plain words, not buttons: the page's own list also holds places with no meeting on record, so a button's number
+  would not match the list it opened.
+
 ## The weekly email is one button
 
 We never ask for an email address before a town is known and the reader has pressed the button (`WeeklyBox.tsx`).

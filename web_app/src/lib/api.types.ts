@@ -2040,6 +2040,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coverage/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Record Totals
+         * @description How much is on record nationwide: local governments, meetings and local officials, for the top of the Places page and
+         *     of Home (#5815). Each figure is null, never zero, when it can't be read. Kept for an hour.
+         *
+         *     Example:
+         *         GET /api/coverage/totals
+         */
+        get: operations["record_totals_api_coverage_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cpi/annual": {
         parameters: {
             query?: never;
@@ -15135,6 +15159,19 @@ export interface components {
             /** Source Url */
             source_url: string;
         };
+        /** KindTotal */
+        KindTotal: {
+            /**
+             * Governments
+             * @description Governments of this kind with at least one meeting on record.
+             */
+            governments: number;
+            /**
+             * Kind
+             * @description `city`, `town`, `county` or `school_district` (jurisdictions.jurisdiction_type).
+             */
+            kind: string;
+        };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
             /**
@@ -20922,6 +20959,34 @@ export interface components {
             person_id?: string | null;
             /** Role */
             role?: string | null;
+        };
+        /** RecordTotalsResponse */
+        RecordTotalsResponse: {
+            /**
+             * Available
+             * @description False when none of the figures could be read.
+             */
+            available: boolean;
+            /**
+             * Governments
+             * @description Local governments with at least one meeting on record: an agenda, minutes, a video or a transcript. The sum of `governments_by_kind`. Larger than recorded-meetings' `governments`, which needs a transcript.
+             */
+            governments?: number | null;
+            /**
+             * Governments By Kind
+             * @description The same governments by kind, most first.
+             */
+            governments_by_kind?: components["schemas"]["KindTotal"][];
+            /**
+             * Meetings
+             * @description Meetings we hold a transcript of, all years: the same figure as recorded-meetings' `meetings`.
+             */
+            meetings?: number | null;
+            /**
+             * Officials
+             * @description People now holding a local office on record (government, school board and county offices).
+             */
+            officials?: number | null;
         };
         /** RecordedCoverageByCountyResponse */
         RecordedCoverageByCountyResponse: {
@@ -30673,6 +30738,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordedCoverageByStateResponse"];
+                };
+            };
+        };
+    };
+    record_totals_api_coverage_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTotalsResponse"];
                 };
             };
         };
