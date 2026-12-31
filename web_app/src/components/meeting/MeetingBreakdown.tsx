@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  FIRST_TOPICS,
   firstTopics,
   leftOutText,
   muchLeftOut,
@@ -121,7 +120,11 @@ function TopicNotice({ filter }: { filter: TopicFilterState }) {
 function TopicTiles({ filter }: { filter: TopicFilterState }) {
   const [all, setAll] = useState(false)
   const { shares, picked } = filter
-  const shown = all ? shares : firstTopics(shares, picked)
+  // A topic from further down stays once its filter is cleared: the keyboard goes back to it.
+  const [last, setLast] = useState(picked)
+  if (picked && picked.key !== last?.key) setLast(picked)
+  const first = firstTopics(shares, picked ?? last)
+  const shown = all ? shares : first
   return (
     <>
       <div role="group" aria-label="Topics" data-testid="topic-tiles" className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -138,19 +141,20 @@ function TopicTiles({ filter }: { filter: TopicFilterState }) {
                 on ? 'border-[#0f766e] bg-teal-50 text-stone-900 ring-2 ring-inset ring-[#0f766e]' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
               }`}
             >
-              <span className="flex w-full items-start justify-between gap-2 leading-snug">
-                <span className="min-w-0 break-words">{s.label}</span>
-                <span className="shrink-0 font-semibold tabular-nums">{pctText(s.pct)}</span>
-              </span>
-              {/* Every button is as wide as the next, so the bars compare: the whole width is the whole meeting. */}
-              <span aria-hidden="true" className="block h-2 w-full rounded-sm bg-stone-200">
-                <span className="block h-2 rounded-sm" style={{ width: `${Math.min(100, s.pct)}%`, background: TOPIC_BAR }} />
+              {/* The name has the whole width, so a long word fits on a small phone. */}
+              <span className="break-words leading-snug">{s.label}</span>
+              {/* Every bar is as wide as the next, so they compare: the whole width is the whole meeting. */}
+              <span className="flex w-full items-center gap-2">
+                <span aria-hidden="true" className="block h-2 min-w-0 flex-1 rounded-sm bg-stone-200">
+                  <span className="block h-2 rounded-sm" style={{ width: `${Math.min(100, s.pct)}%`, background: TOPIC_BAR }} />
+                </span>
+                <span className="w-9 shrink-0 text-right font-semibold tabular-nums">{pctText(s.pct)}</span>
               </span>
             </button>
           )
         })}
       </div>
-      {shares.length > FIRST_TOPICS && (
+      {shares.length > first.length && (
         <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className="mb-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline">
           {all ? 'Show fewer' : `Show all ${shares.length} topics`}
         </button>
