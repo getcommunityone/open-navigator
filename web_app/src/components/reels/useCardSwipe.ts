@@ -1,14 +1,12 @@
-// The clip card follows the finger (owner, 2026-12-29: a swipeable page, as in the mockup's Reels). Up and down page through
-// the clips; left skips and right follows, as before (#5520), and the card shows which before the finger lifts. A mouse drag
-// does the same, and one wheel or trackpad gesture moves one clip.
+// The clip card follows the finger (owner, 2026-12-29: a swipeable page, as in the mockup's Reels). Left and right go through
+// a meeting's clips, up and down from meeting to meeting (owner, 2026-12-31), and the card shows which before the finger
+// lifts. A mouse drag does the same, and one wheel or trackpad gesture moves one meeting. Skip and Follow are in Details.
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { swipeAction, type Swipe } from '../../utils/reels'
 
-/** How far a slow drag up or down must go to change the clip. */
+/** How far a slow drag must go to change the clip. */
 export const SWIPE_DISTANCE = 72
-/** Sideways is further, with no shortcut for a flick: right follows a town, which turns on its weekly email. */
-export const SIDE_DISTANCE = 90
-/** A quick flick up or down acts from here, at this speed or faster (px a millisecond). */
+/** A quick flick acts from here, at this speed or faster (px a millisecond). */
 const FLICK_DISTANCE = 30
 const FLICK_SPEED = 0.45
 /** A press that has gone this far is a drag: lifting it presses nothing, even if it came back. */
@@ -30,14 +28,14 @@ export const SLIDE_AWAY = `transform ${LEAVE_MS}ms ease-out`
 const SETTLE = 'transform 240ms cubic-bezier(0.34, 1.4, 0.64, 1)'
 
 /** Where the dragged card is. */
-export function cardStyle(drag: CardDrag | null) {
+export function cardStyle(drag: CardDrag | null, landed = false) {
   const base = { touchAction: 'none' } as const
-  if (!drag) return { ...base, transition: SETTLE }
+  // Just swiped to another clip: a card that stays is put back at once, not sprung back from where it left.
+  if (!drag) return { ...base, transition: landed ? 'none' : SETTLE }
   const { axis, dx, dy, leaving } = drag
   const transition = leaving ? SLIDE_AWAY : 'none'
-  if (axis === 'y') return { ...base, transform: leaving ? `translateY(${leaving === 'next' ? '-' : ''}100%)` : `translateY(${dy}px)`, transition }
-  const away = leaving === 'follow' ? 120 : -120
-  return { ...base, transform: leaving ? `translateX(${away}%) rotate(${away / 10}deg)` : `translateX(${dx}px) rotate(${dx * 0.04}deg)`, transition }
+  if (axis === 'y') return { ...base, transform: leaving ? `translateY(${leaving === 'nextMeeting' ? '-' : ''}100%)` : `translateY(${dy}px)`, transition }
+  return { ...base, transform: leaving ? `translateX(${leaving === 'next' ? '-' : ''}100%)` : `translateX(${dx}px)`, transition }
 }
 
 /** When a drag last changed the clip: the new card is then already where the finger left it, so it doesn't slide in again. */
@@ -55,14 +53,19 @@ interface Press {
   far: boolean
 }
 
-export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
+export function useCardSwipe({ canPrevious, canNext, canPreviousMeeting = canPrevious, canNextMeeting = canNext, onAction, onTap }: {
+  /** A clip before or after: a swipe right or left. */
   canPrevious: boolean
   canNext: boolean
+  /** A meeting before or after: a swipe down or up. */
+  canPreviousMeeting?: boolean
+  canNextMeeting?: boolean
   onAction: (action: Exclude<Swipe, null>) => void
   /** A press on the picture that didn't move. */
   onTap: () => void
 }) {
   const [drag, setDrag] = useState<CardDrag | null>(null)
+  const [landed, setLanded] = useState(false)
   const from = useRef<Press | null>(null)
   /** The click that may follow a drag begun on a link or button isn't a press of it. */
   const swallow = useRef(false)
@@ -80,6 +83,7 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
     // The main button and one finger: a second finger starts nothing. A first pointer pressing again means the last press
     // was let go out of sight.
     if (leaving.current || e.button > 0 || (from.current && !e.isPrimary)) return
+    setLanded(false)
     const at = e.target as HTMLElement
     const onControl = Boolean(at.closest('a,button'))
     const onPicture = !onControl && !at.closest('[data-testid="reel-words"],[data-testid="reel-row"]')
@@ -103,9 +107,10 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
       // The drag goes on when the pointer leaves the card.
       e.currentTarget.setPointerCapture?.(e.pointerId)
     }
-    // At the first and the last clip the card gives only a little, so the reader feels there is nothing that way.
-    const end = dy > 0 ? !canPrevious : !canNext
-    setDrag({ axis: start.axis, dx: start.axis === 'x' ? dx : 0, dy: start.axis === 'y' ? (end ? dy * 0.25 : dy) : 0, leaving: null })
+    // At an end the card gives only a little, so the reader feels there is nothing that way.
+    const end = start.axis === 'x' ? (dx > 0 ? !canPrevious : !canNext) : dy > 0 ? !canPreviousMeeting : !canNextMeeting
+    const give = end ? 0.25 : 1
+    setDrag({ axis: start.axis, dx: start.axis === 'x' ? dx * give : 0, dy: start.axis === 'y' ? dy * give : 0, leaving: null })
   }
 
   const onPointerUp = (e: PointerEvent) => {
@@ -117,9 +122,10 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
     swallow.current = far
     const side = start.axis ? start.axis === 'x' : Math.abs(x) > Math.abs(y)
     const [dx, dy] = side ? [x, 0] : [0, y]
-    const flick = start.axis === 'y' && Math.abs(dy) / Math.max(1, e.timeStamp - start.time) >= FLICK_SPEED
-    const action = swipeAction(dx, dy, side ? SIDE_DISTANCE : flick ? FLICK_DISTANCE : SWIPE_DISTANCE)
-    if (!action || (action === 'next' && !canNext) || (action === 'previous' && !canPrevious)) {
+    const flick = start.axis !== null && Math.abs(side ? dx : dy) / Math.max(1, e.timeStamp - start.time) >= FLICK_SPEED
+    const action = swipeAction(dx, dy, flick ? FLICK_DISTANCE : SWIPE_DISTANCE)
+    const allowed = { next: canNext, previous: canPrevious, nextMeeting: canNextMeeting, previousMeeting: canPreviousMeeting, follow: true, skip: true }
+    if (!action || !allowed[action]) {
       setDrag(null)
       if (!far && start.onPicture) onTap()
       return
@@ -134,7 +140,8 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
     leaving.current = window.setTimeout(() => {
       leaving.current = undefined
       draggedAt = performance.now()
-      // Both at once: a card that stays (a sign-in prompt) comes back, and a new one takes its place without a jump.
+      // All at once: a card that stays, or a new one, is in its place without a jump.
+      setLanded(true)
       setDrag(null)
       latest.current(action)
     }, LEAVE_MS)
@@ -155,7 +162,7 @@ export function useCardSwipe({ canPrevious, canNext, onAction, onTap }: {
   // A mouse drag from the headline moves the card, not a copy of the link.
   const onDragStart = (e: DragEvent) => e.preventDefault()
 
-  return { drag, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClickCapture, onDragStart } }
+  return { drag, landed, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClickCapture, onDragStart } }
 }
 
 /** The window is too short for the page (a small window, or a page made larger): then the wheel and Page Down scroll it. */

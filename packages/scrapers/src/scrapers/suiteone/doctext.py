@@ -33,6 +33,7 @@ from scrapers.suiteone.portal import (
     ensure_same_host,
 )
 from scrapers.suiteone.scrape import _TABLE, _census_geoid, _resolve_dsn
+from scrapers.youtube.schema_guard import is_base_table, set_local_lock_timeout
 from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _TEXT_TABLE = "bronze.bronze_meeting_document_text"
@@ -226,8 +227,10 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
     try:
         # Idempotent schema — created even on a dry run so the resumability
         # NOT IN subquery has a table to reference (creates nothing else).
-        with conn, conn.cursor() as cur:
-            cur.execute(_DDL)
+        if not is_base_table(conn, _TEXT_TABLE):  # no DDL on a table others are reading (#5725)
+            with conn, conn.cursor() as cur:
+                set_local_lock_timeout(cur)
+                cur.execute(_DDL)
         with conn.cursor() as cur:
             cur.execute(_SELECT, (jurisdiction_id, doc_types, jurisdiction_id))
             rows = cur.fetchall()

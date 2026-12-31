@@ -110,7 +110,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
         "items": [
             {
                 "event_decision_id": "d1", "event_meeting_id": 7, "video_id": "abcdefghijk", "player": "youtube",
-                "media_url": None, "start_seconds": 12.5, "end_seconds": 72.5,
+                "media_url": None, "start_seconds": 12.5, "end_seconds": 72.5, "discussion_end_seconds": None,
                 "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
@@ -121,6 +121,15 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
         "total": 9, "first_meeting_date": None, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
         "matched_scope": None, "limit": 12, "offset": 0, "kinds": DECISIONS,
     }  # fmt: skip
+
+
+def test_a_clip_says_when_its_discussion_ends(monkeypatch) -> None:
+    """#5949: read through the row's JSON (text there), so a table built before the column gives null, not an error."""
+    conn = _Conn([_row(discussion_end_seconds="399.500"), _row("d2", discussion_end_seconds=None)], total=2)
+    first, second = _get(monkeypatch, conn).json()["items"]
+    assert (first["end_seconds"], first["discussion_end_seconds"]) == (72.5, 399.5)
+    assert second["discussion_end_seconds"] is None
+    assert "to_jsonb(c) ->> 'discussion_end_seconds' AS discussion_end_seconds" in conn.calls[1][0]
 
 
 def test_a_topic_joins_the_clip_topics_on_its_integer_id(monkeypatch) -> None:

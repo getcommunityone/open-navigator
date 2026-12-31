@@ -1,4 +1,5 @@
-// "My block" on Home (#5624): what our maps hold around the reader (#5864), then the decisions on record around the neighborhood a signed-in reader saved, newest first. The saved
+// "My block" on Home (#5624): what our maps hold around the reader (#5864), then the decisions on record around the neighborhood a signed-in reader saved, newest first.
+// Signed out, it opens the one-time look on /near-home, which offers to save the area after signing in (#5960). The saved
 // area is read from the reader's account (`GET /api/me/neighborhood`): it is never in the address, a log or this browser's storage.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,16 +22,31 @@ const Heading = ({ children }: { children: ReactNode }) => (
 )
 
 /** The drawing, apart from its request, so it is tested without one. */
-export function BlockFeedView({ saved, failed, town, around }: {
+export function BlockFeedView({ saved, failed, town, around, signedOut = false }: {
   saved: Neighborhood | undefined
   failed: boolean
   /** "Testville", or "my towns". */
   town: string
   /** What our maps hold there (#5864), over the decisions. */
   around?: ReactNode
+  signedOut?: boolean
 }) {
   const near = saved?.near
   const back = <Link to="/" className={link}>See decisions in {town}</Link>
+  if (signedOut) {
+    return (
+      <>
+        <Heading>My block</Heading>
+        <div className={box} data-testid="block-signed-out">
+          <p className="m-0 text-base font-semibold text-stone-900">See what is around your home.</p>
+          <p className="m-0 mb-3 mt-1 text-[15px] text-stone-700">
+            Your ZIP code shows parks, cameras, food help and health care. Your location adds decisions within a mile. No account needed.
+          </p>
+          <Link to={NEAR_HOME} className={button}>See what’s near me</Link>
+        </div>
+      </>
+    )
+  }
   if (failed) {
     return (
       <>
@@ -103,11 +119,11 @@ export function BlockFeedView({ saved, failed, town, around }: {
 }
 
 export default function BlockFeed({ town }: { town: string }) {
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
   const { data, isError } = useMyNeighborhood(user?.id, 'decision')
   const near = data?.near?.governing
   const around = data?.block_group_geoid && (
     <AroundYou area={{ block_group: data.block_group_geoid, place: near?.jurisdiction_id ?? undefined }} town={near?.name} heading="What is around your block" />
   )
-  return <BlockFeedView saved={data} failed={isError} town={town} around={around} />
+  return <BlockFeedView saved={data} failed={isError} town={town} around={around} signedOut={!user && !isLoading} />
 }

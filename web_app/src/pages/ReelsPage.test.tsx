@@ -250,7 +250,7 @@ describe('a reader with a town has its name in the tabs’ place (#5637)', () =>
     const html = wrap(qc, '/reels?tab=following', <ReelsPage />)
     expect(fetchReels).toHaveBeenCalledWith({ place: 'testville_1', limit: 12, offset: 0 })
     expect(html).toContain('Council approves a test item')
-    expect(scopeOf(html)).toBe('Testville, AL')
+    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
   })
 })
 
@@ -368,7 +368,7 @@ describe('where /reels opens (#5637)', () => {
 
   it('opens on the reader’s town, with its count', async () => {
     const html = await at('/reels', [clip], 106)
-    expect(scopeOf(html)).toBe('Testville, AL')
+    expect(pillsOf(html)).toEqual(['My block', 'Testville, AL*'])
     expect(html).toContain('Council approves a test item')
     expect(html).toContain('>1 of 106<')
     expect(html).not.toContain('Back to')
@@ -380,7 +380,7 @@ describe('where /reels opens (#5637)', () => {
     expect(html).toContain('A test item from elsewhere')
     expect(tabs(html)).toEqual([['/reels', 'Back to Testville']])
     // The address it goes back to is the town's list.
-    expect(scopeOf(await at('/reels'))).toBe('Testville, AL')
+    expect(pillsOf(await at('/reels'))).toEqual(['My block', 'Testville, AL*'])
   })
   it('shows everyone’s clips with a note when the town has none, and its own message at its own address', async () => {
     const html = await at('/reels', [])
@@ -388,8 +388,10 @@ describe('where /reels opens (#5637)', () => {
     expect(html).toContain('No clips from Testville, AL yet. These are from everywhere.')
     expect(html).toContain('A test item from elsewhere')
     expect(html).not.toContain('Back to')
+    // With no way back to the town's pills, My block is still there.
+    expect(html).toContain('>My block</button>')
     const own = await at('/reels?tab=following', [])
-    expect(scopeOf(own)).toBe('Testville, AL')
+    expect(pillsOf(own)).toEqual(['My block', 'Testville, AL*'])
     expect(own).toContain('No clips yet from your towns and topics.')
     expect(own).not.toContain('from everywhere')
   })
@@ -454,8 +456,8 @@ describe('where /reels opens (#5637)', () => {
   })
   it('keeps the clips near the reader’s block ahead of their town', async () => {
     const html = await at({ pathname: '/reels', search: '', state: { nearBlock: { block: '011250101001002' } } })
-    expect(scopeOf(html)).toBe('Near you')
-    expect(html).toContain('Back to Testville')
+    // My block is pressed; the town's pill is the way back.
+    expect(pillsOf(html)).toEqual(['My block*', 'Testville, AL'])
     expect(fetchReels).not.toHaveBeenCalledWith(expect.objectContaining({ place: 'farville_1' }))
   })
 })

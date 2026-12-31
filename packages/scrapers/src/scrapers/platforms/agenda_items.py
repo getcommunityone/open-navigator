@@ -4,10 +4,13 @@
 for out of an agenda's text (an ordinance, a public hearing, a rezoning, a contract) with plain rules, no model:
 
 1. The text is split into items at its own numbering ("8.", "E.1.", "(a)") and blank lines.
-2. An item is kept only when it names something to decide or hear. Roll call, minutes, reports, public comment, closed
-   sessions, bills to pay and anything about one person's job are left out.
-3. An item the shared privacy filter would change (a person's name, a home address), or that touches health or another
-   sensitive matter, is left out whole. The full text stays in bronze; only what passes is written here.
+   Only what stands between "Call to order" and "Adjournment" is read when the text has them (#5889).
+2. An item is kept only when it names something to decide or hear, in words of its own ("Ordinance Granting Rezone" has none).
+   Form fields, the board's own duties, the next meeting's date, headings, lines broken off by a page, roll call, minutes,
+   reports, public comment, closed sessions, bills to pay and anything about one person's job are left out.
+3. An item the shared privacy filter would change (a person's name, a home address), one with a name or a house number that
+   filter lets by, or one that touches health or another sensitive matter, is left out whole. The full text stays in bronze;
+   only what passes is written here.
 
 An agenda whose items can't be told apart gives none. Nothing is guessed, summed up or filled in: words are only taken off the
 front ("Discuss and take action on") and the end, and an item in capitals is set in title case.
@@ -29,14 +32,16 @@ from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
 from core_lib.privacy.given_names import given_names
+from core_lib.privacy.name_shapes import names_somebody
 from core_lib.privacy.names import default_redactor
 from core_lib.privacy.sensitive import is_sensitive
 from loguru import logger
 
 from scrapers.suiteone.scrape import _resolve_dsn
+from scrapers.youtube.schema_guard import is_base_table, set_local_lock_timeout
 
 #: Raise it when a rule changes: every agenda is then read again.
-RULES_VERSION = 5
+RULES_VERSION = 9
 MAX_ITEMS = 3
 MAX_CHARS = 150
 MIN_CHARS = 18
@@ -56,7 +61,7 @@ _SUBSTANCE: tuple[tuple[int, re.Pattern[str]], ...] = tuple(
             r"license plate|affordable housing|homeless\w*|rate (?:increase|study|change)s?|tax (?:increment|abatement)|(?:fy|fiscal year|annual|"
             r"20\d\d) ?[\w\-/ ]{0,12}budget)\b"),
         (2, r"\b(?:public hearing (?:on|for|to|regarding|concerning|and)|ordinance|zoning|text amendment|comprehensive plan|master plan|"
-            r"general plan|subdivision|preliminary plat|site plan|development agreement|(?:conditional|special) use|variance|"
+            r"general plan|subdivision|preliminary plat|site plan|development (?:agreement|plan)s?|planned (?:unit )?development|(?:conditional|special) use|variance|"
             r"right[- ]of[- ]way)\b"),
         (3, r"\b(?:resolution|contracts?|agreements?|memorandum of understanding|award(?:ing)? (?:of )?(?:the )?bid|bids? for|purchase|"
             r"grant (?:application|agreement|award|funding)|lease (?:of|with|agreement)|construction (?:of|contract|services|project)|improvements? (?:project|program|plan|grant)|(?:roof|bridge|sewer|water|pipe|playground|equipment) \w* ?replacement|policy|franchise|"
@@ -94,15 +99,15 @@ _NOTICE = re.compile(
 #: ("Scott and Lee Doe - Variance"), so these are left out whole.
 _ONE_PERSONS_CASE = re.compile(
     r"\b(?:variances?|applicants?|petition(?:er|ed)?s?|appellants?|claimants?|appeal(?:s|ing)? (?:of|by|from)|filed by|submitted by|"
-    r"appli(?:cation|ed) (?:from|of|by)|request(?:s|ed|ing)? (?:of|by|from)|on behalf of|property owners?|owners?:|owned by|"
-    r"home occupation|setbacks?|easements?|demoli\w+|nuisances?|liens?|code enforcement|abatement of)\b",
+    r"appli(?:cation|ed) (?:from|of|by)|request(?:s|ed|ing)? (?:of|by|from)|on behalf of|property owners?|et al|owners?:|owned by|"
+    r"home occupation|special exceptions?|certificates? of appropriateness|setbacks?|easements?|demoli\w+|nuisances?|liens?|code enforcement|abatement of)\b",
     re.IGNORECASE,
 )
 #: "... by Jane Roe" and "Zoning update - Jane Roe" end in the name of whoever asked or speaks.
 _ENDS_IN_A_NAME = re.compile(r"(?:\bby|[-–—:,(])\s*([A-Z][a-z]+)(?: [A-Z]\.)? [A-Z][A-Za-z'’\-]+\)?$")
 #: Who put the item on the list ("submitted by Jane Roe, City Manager, on 5/20/2026,"): a clerk's note, not the item.
 _CLERKS_NOTE = re.compile(r",?\s*\(?submitted by [^,]{3,40}, [A-Za-z ]{3,40},(?: (?:on|dated))? \d{1,2}/\d{1,2}/\d{2,4},?", re.IGNORECASE)
-_AFTER_THE_ITEM = re.compile(r"\s+(?:[\w-]+\s+)?Sponsors?:.*$|\s+Page \d+ .*$", re.DOTALL)
+_AFTER_THE_ITEM = re.compile(r"(?-i:\s[A-Z][a-z]+ (?:[A-Z]\. )?[A-Z][a-z'’\-]+, (?:[A-Z]{2,5}, )?(?:[A-Z][a-z]+ ){0,3}(?:Director|Manager|Clerk|Chief|Engineer|Attorney|Administrator|Planner|Superintendent|Officer|Coordinator)\b).*$|\s*[(,;–-]?\s*(?:Presenters?|Sponsors?|Sponsored by|Presented by|Presentation by|Requested by|Staff contact|Contact)\b\s*:?.*$|\s+o\s.*$|\s+(?:View Item Details|See attached|Motion (?:by|made)|Moved by|Documents?:)\b.*$|\.? ?\.(?:pdf|docx?)$|\s+(?:[\w-]+\s+)?Sponsors?:.*$|\s+Page \d+ .*$", re.DOTALL | re.IGNORECASE)
 #: The file's own number in front of the words ("25 - 407 ", "260974 ", "26-1316 ", "191 PH-"). A year, a size or a time stays.
 _FILE_NUMBER = re.compile(
     r"^(?:(?!(?:19|20)\d\d(?:\s?[-–/]\s?(?:19|20)?\d\d)?\s)(?!(?:19|20)\d\d\s?[-–/])(?:\d{4,}|\d{2,4}(?:\s?[-–]\s?\d{2,})+)|"
@@ -116,6 +121,8 @@ _PAPERS_BEHIND = re.compile(r"\bWHEREAS\b|^\s*MINUTE BOOK\b|^\s*(?:DRAFT )?MINUT
 _AFTERWARDS = re.compile(r"^(?:requested|discussed|approved|suggested|presented|stated|explained|this (?:ordinance|resolution|policy))\b|\b(?:suggested|requested|recommended|agreed) that\b", re.IGNORECASE)
 #: "- Steve Doe, City Manager" at the end: who presents the item.
 _PRESENTER = re.compile(r"\s*[-–—(]\s*([A-Z][a-z]+)(?: [A-Z]\.?)? [A-Z][A-Za-z'’\-]+(?:, [A-Z][A-Za-z ]{2,40})?\)?$")
+#: "Utility rate change (Roewood)" at the end: the same.
+_LAST_ASIDE = re.compile(r"\s*\([A-Z][A-Za-z'’ /&,-]{1,40}\)$")
 #: How an item with no number of its own begins. Other loose lines are headings, menus and notices.
 _OPENS = re.compile(
     r"^(?:(?:an?|the|first|second|third|final|proposed) )*(?:ordinance|resolution|public hearing|hearing on|approv|adopt|consider|discuss|award|amend|"
@@ -124,12 +131,149 @@ _OPENS = re.compile(
     re.IGNORECASE,
 )
 #: Only the name of a group or a department, or a heading with nothing under it.
-_HEADING = re.compile(r"(?:committee|commission|subcommittee|council|board|department|division|authority|report|update|workshop|documents?|ordinances|resolutions|policy|zoning|plan)$|(?:board|commission|committee) of [a-z ]+$|^zoning cases", re.IGNORECASE)
+_HEADING = re.compile(r"(?:committee|commission|subcommittee|council|board|department|division|authority|report|update|workshop|documents?|ordinances|resolutions|policy|zoning|plan|trust)$|(?:board|commission|committee) of [a-z ]+$|^zoning cases", re.IGNORECASE)
+#: An agenda's own first and last lines: "Call to order" and "Adjournment". What stands before is the notice, what stands
+#: after is staff reports, forms and minutes (#5889).
+_LINE_START = rf"^[ \t]*(?:{_MARK}[ \t]*)?"
+_CALLED_TO_ORDER = re.compile(rf"{_LINE_START}(?:meeting )?call(?:ed)?(?: meeting)? to order\b", re.IGNORECASE | re.MULTILINE)
+_ADJOURNED = re.compile(rf"{_LINE_START}(?:motion (?:to|for) )?adjourn(?:ment)?(?: of (?:the )?meeting)?[ \t]*[^A-Za-z\n]{{0,30}}$", re.IGNORECASE | re.MULTILINE)
+#: Says nothing about this meeting: a form's field, the board's own duties, its name or address, its calendar, who works there, or a
+#: heading over the items (#5889).
+_SAYS_NOTHING = re.compile(
+    r"^(?:(?:current|existing|present|proposed|requested) (?:zoning|land use|use|district)s?\s*:|(?:name|type|number|size|location|date|description) of\b|"
+    r"detailed description|upcoming\b|introducing\b|in[- ]person\b|remote (?:participation|access)|referrals?\b|thank|matters\b|related to\b|"
+    r"(?:the )?[\w &,]*(?:board|commission|committee|council)\b(?: of [\w ]+)?(?:\s*[-–—,/|]\s*(?:town|city|village|county|township|chair\w*)\b.*| (?:matters|business|items|reports?|agenda\b.*|members?.*|meetings?.*|bylaws?.*))$)|"
+    r"\bcheck (?:all|one|here)\b|\bthat apply\b|\bas (?:presented|required|applicable)$|\b(?:as|if) (?:needed|necessary)\b|^any\b|^how to\b|^sign up\b|\bcompl(?:y|ies) with\b|"
+    r"(?-i:\bmay [a-z]|\bwould\b|\bpertaining thereto\b|^[A-Z]\. ?[a-z]|\b[A-Z]?[a-z]+E[a-z]+|[A-Za-z]0[A-Z]|[A-Z]{2,}[a-z][A-Z]{2,})|\brelated thereto\b|\bnext (?:\w+ ){0,5}meeting\b|"
+    r"\b(?:meeting|hearing) (?:dates?|schedules?|calendar)\b|\bschedule of meetings\b|\bmeets\b|\bshall\b|\btook (?:part|place)\b|"
+    r"\bfollowing (?:ordinance|resolution|chapter|item|section|application|case|matter)s?\b|\bnon-substantive\b|\bofficers?\b|\belection of\b|"
+    r"\bfinancial totals\b|\b(?:first|second|third|fourth) (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b\d{1,2}:\d\d\b|\[(?!amend)|"
+    r"(?:coordinator|engineer|solicitor|attorney|manager|clerk|auditor|consultant|inspector|secretary|liaison)s?[\w &]*:|"
+    r"\b(?:subject to|conditions? of approval)\b.{0,60}$|"
+    # A plan's goals and a packet's own words, not something on this agenda.
+    r"^(?:provid|promot|expand|encourag|increas|develop|coordinat|support|ensur|improv(?!ements?\b)|maintain|preserv|protect|minimi[sz]|continu|identif|creat|secur|bring|foster|enhanc|reduc|strengthen|deliver|engag|achiev|address|shar|examin|schedul)(?:e|es|ing|s)?\b|"
+    r"^[“\"]|\bprepared by\b|\b(?:new|old|unfinished) business$|\b(?:director|chair\w*|staff)['’]s?\b|[\u2192à]|\?$|^council on aging\b|\bcouncil on aging,|\b(?:and|&) recreation$|^short course|^from:|^needed\b|\bphotos?\b|^includ(?:e|es|ing)\b|â€|^uses\. |^(?:section|chapter|article) [\d.]+ ?[:(]|\bremote attendance\b|\bpayments? (?:finalized|list)|\bexpenditures? (?:detail|report)|\brev(?:enues?)? (?:&|and) exp|\blot[- ]line\b|^bills for\b|\*? ?\bapproved$|\bextended to \d|^sec\. ?\d|^reports? from\b|^(?:installation and maintenance of|line(?:al|ar) feet)\b|\*\*|\battachments?\b|\bincluding but not limited\b|"
+    r"\b(?:regarding|concerning) the same$|\bweb ?(?:page|site)\b|\bdue today\b|^type\s*:|\b\d+ feet$|(?:\d+ ){3,}\d+$|\bper section\b|\bnewspapers?\b|^introductions\b|\b\d{2}-\d{3}-\d{3}\b|\b(?:committee|meeting) notes\b|\bfigures\b|\bchair(?:man|woman|person)?$|\bvacanc(?:y|ies)\b|\bwith (?:the )?(?:city|town|county|village) attorney\b|\badvice from\b|\bcondemnation\b|"
+    r"\bupdates?\b.*\bupdates?\b|^amended,|\bapproximately [\d.]+$|\bcommittee to\b|\bfor posting\b|\b(?:board|commission|council|committee) calendar\b|\bthis (?:ordinance|resolution|item)\b|\bsite (?:walk|visit)s?\b|\bliaisons?\b|\breminders?\b|^(?:new|old) and (?:new|old) business|§ ?24-6-402|\bthe (?:Texas|State|North|South|New)$|^(?:acres?|tour|recitation|roles?|details|guidelines|findings|statistics|status|effectiveness|decisions?)\b|\bstatistics\b|\bdate certain\b|\bto be (?:on|held)\b|"
+    r"\b(?:\w+[- ]year|unexpired) terms?\b|\b(?:solicitor|attorney|engineer|auditor|director|coordinator|manager|clerk|reports?|statements?)$|_{2,}|"
+    r"\b\d+ ?min(?:ute)?s?\b|\bno items\b|\bno (?:possible |formal )?action\b|\bas defined in\b|\bstaff report\b|\battachment\b|\binformational\b|^zoning\s*:|"
+    r"\bas shown on\b|\bby calling\b|\(\d{3}\) ?\d{3}[-.]\d{4}|\bat[- ]large\b|^recite\b|\bland (?:of such|necessary)\b|\btraining\b|\bcell ?phones?\b|\bordered that\b|^[A-Z]{1,2}\d{3,4}\.\d|"
+    # Broken off by a page or a column.
+    r"\b(?:an?|the|of|for|and|to|or|with|by|one|two|in|on|from|as|current|revised|codified|certain|various|authorizing|ratifying|adopting|approving|amending|providing|establishing)$|['’]s 20\d\d$|\((?:none|n/a)\)|\bform$|"
+    # "Jane Roe 2026-40/C": a register's line, which starts with whoever asked.
+    r"(?-i:^[A-Z][a-z]+ [A-Z][a-z]+,? #?\d{2,4}-\d)|^, |"
+    r"\brecruitment\b|\bholidays?\b|\b(?:if|see|note)$|"
+    # Set the same way every January.
+    r"\bdepositor(?:y|ies)\b|\bsignator(?:y|ies)\b|\bposting (?:place|location)|\bofficial newspaper|\blegal (?:publication|notices?)\b|\bcash management\b|\brules (?:and|of) procedures?\b|"
+    r"\bencumber|\btransfer to reserve|"
+    # Broken off, cut out of a report, or a form's line (#5889, on agendas of past meetings).
+    r"^(?:agreement|contract|lease) with [\w'’.-]+$|\b(?:containing|including|regarding|concerning|described as)$|\s[-–—]\s\d{1,5}$|\$-?0(?:\.00)?$|^fund \d|^site location\b|\bthereon\b|\bauthorized signatures?$|\bboiler ?plate\b|^waive (?:full |the |further )|\bchapter$|\b(?:uses|applications|permits|plans|changes) require\b|^\w+ §|\b(?:mr|mrs|ms|dr)$|\b(?:regular|special) meeting agenda\b|\b([a-z]{5,}) \1\b|"
+    r"(?-i:(?<!\bas )\b(?:[Ii]t|[Ww]e|[Tt]hey)\b(?!['’]?[A-Z]))|\b(?:helps?|shows)\b|^(?:thick|thin|black|red|dashed) |"
+    # A file whose letters didn't come through, or not in English.
+    r"[a-z]\([a-z]|[^\x00-\u017f\u2010-\u2122]|(?-i:\b[A-Z]{2}[a-z]{3,})|^[^\[]*\]",
+    re.IGNORECASE,
+)
+#: An official by title and name ("Commissioner Doe"): no name of a person goes on a card.
+_TITLED_NAME = re.compile(
+    r"\b(?:Ald\.|Commissioner|Council(?:or|lor|man|woman|person|member)|Council Member|Alder(?:man|woman|person)?|Mayor|Supervisor|Trustee|Selectman|Chief|Sheriff|"
+    r"Director|Manager|Administrator|Secretary|President|Chair(?:man|woman|person)?|Officer|Superintendent|Senator|Representative|Judge|Mr\.?|Mrs\.?|Ms\.?|Dr\.?) (?!of\b|to\b|for\b|and\b|or\b|Office|Dep|Services|Position|Contract|Vehicle|Agreement|Report)(?:[A-Z]\. ?)?[A-Z][a-z]{2,}"
+    r"|\b[A-Z]\. ?[A-Z][a-z]{2,}\b(?! (?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Blvd|Boulevard|Ln|Lane|Way|Park|Hwy|Highway)\b)"
+)
+#: A house number and its street. It can be somebody's home, so it stays only when the words say it is a business or a public place.
+_HOUSE = re.compile(
+    r"(?<![\w$.])\d{1,5}(?:[-–]\d{1,5})? (?:[NSEW]\.? |North |South |East |West )?(?:[A-Z0-9][\w.'’]* ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Blvd|Boulevard|"
+    r"Ln|Lane|Ct|Court|Cir|Circle|Pl|Place|Ter|Terrace|Way|Trail|Pike|Hwy|Highway|Pkwy|Parkway)\b"
+)
+_AT_A_NUMBER = re.compile(r"\b(?:property|located|home|house|residence|address|lot|parcel)(?: is)?(?: located)?(?: at|:) \d|(?<![\w$.])(?!(?:19|20)\d\d )\d{2,5} (?-i:(?:North|South|East|West) [A-Z][a-z]+)", re.IGNORECASE)
+_NOT_A_HOME = re.compile(
+    r"\b(?:commercial|business|industrial|office|mixed[- ]use|multi-?family|apartments?|hotel|restaurant|store|warehouse|school|church|park|library|city hall|"
+    r"town hall|fire station|police|plant)\b",
+    re.IGNORECASE,
+)
+#: An address that ends an item, with what joins it on: "... development plan for the townhome project - 3793 Fairhaven Drive".
+_ADDRESS_LAST = re.compile(
+    r"[\s,;(]*(?:[-–—:]|\b(?:on |for )?(?:the )?(?:property |propert(?:y|ies) |parcel |lot )?(?:located |situated |known as )?(?:at|as)\b)?[\s(]*(?:the )?(?=" + _HOUSE.pattern + r").*$", re.DOTALL
+)
+#: A sentence that only led up to the address: "... for a Short-Term Rental. The physical address is".
+_ADDRESS_FOLLOWS = re.compile(
+    r"(?:\. ?(?:the )?(?:(?:physical |street |site )?(?:address|property|site|parcel)(?: is)?|located)(?: located)?(?: at)?|[.\s–-]*\b(?:(?:general|site|property) )?(?:location|located generally|generally located))\s*:?$",
+    re.IGNORECASE,
+)
+_BROKEN_OFF = re.compile(
+    r"(?:\b(?:located|addressed|known|situated|portions?|property|parcel|near|behind|at|is|are|be|and|or|of|the|a|an|to|for|from|on|in|by|with|as|between|owned|cityowned|address|real|rezone|rezoning|"
+    r"acquire|lease|multi|single|city|generally)|&|\d)$",
+    re.IGNORECASE,
+)
+#: A lot in a subdivision or a parcel number finds the house as an address does.
+_LOT = re.compile(r"\b(?:lots?|block|parcel(?: (?:no\.?|number|id))?|tax map|apn)[ #:]*\d", re.IGNORECASE)
+#: How far from a house number the words that say what stands there are looked for.
+NEAR_CHARS = 60
+#: "All business not reasonably anticipated to be discussed": the meeting's business, not one at the address before it.
+_BUSINESS_OF_THE_MEETING = re.compile(r"\b(?:all|any|other|new|old|unfinished|such|no) (?:other )?(?:business|matters?)\b.*", re.IGNORECASE)
+#: Words every agenda uses. An item made only of these ("Ordinance Granting Rezone", "Discuss Budget Schedule") tells nobody what it is about.
+_COMMON_WORDS = frozenset(
+    """
+    a accept acknowledgement action activities adding additional adjustment adjustments administrative adopt adopting adoption advocacy agenda agreement agreements
+    all allocation amend amending amendment amendments an and annual any application applications appropriating approval approvals approve
+    approved approving april article articles as at attorney august authorize authorizing award bid bids bill blanket board boards budget
+    budgets business by bylaw bylaws calendar capital case cases central certain certificate certificates change changes changing citizens
+    chapter chapters city code commercial commissioners commission committee communication communications comprehensive concerning conditional consent consider
+    consideration consistent continued contract contracts council county current dated december decision declare definitive department
+    departments development dimensional discuss discussion district documents draft entering entitled environmental execute executing execution
+    exhibit exhibits february final
+    finalization find finding finance financial first fiscal for force form four framework from funding funds general goals grant granting grants group
+    hearing hearings held hold improvement improvements in information inter introduce introducing introduction issues item items january july june known land law
+    laws legislative less letter list local located lot lots making march master materials matter matters meet meeting meetings memo mid
+    modification modifications modify money month more motion municipal name names naming needed new notice november number numbers october of official old on only or order orders
+    ordinance ordinances other outreach overall packet parcel permit permits pertaining plan planning plans plat point policies policy
+    position possible potential preliminary presentation presented previous procedures process professional program project projects
+    properties property proposal proposed providing public purchase purpose pursuant ratifying reading readings recommendation recommendations recommended recommending recommends
+    regarding regional regular regulation regulations regulatory related relating repeal replace report reports request requests
+    requirements resolution resolutions review reviews revision revisions rewrite rezone rezoning right rule rules schedule second section
+    sections senior september services session set site special staff state status subcommittee subdivision subject submitted sums take task
+    text that the third thru timeline title to town township tract transfer transfers unified update updated updates use various village
+    vote waive waiving walks way whole with work workshop year zoning
+    """.split()  # noqa: SIM905
+)
+#: An everyday matter says where or for what ("Parking times on Lane Park Road"); a bare name ("Cemetery Management Software") doesn't.
+_PLACED = re.compile(r"\b(?:on|at|for|near|along|between|from|to|in|with|street|road|lane|drive|avenue|boulevard|lake)\b", re.IGNORECASE)
+#: "Jane Roe": a first name and a word that isn't a place or a thing named after somebody.
+_FIRST_AND_LAST = re.compile(r"\b(?=([A-Z][a-z]+) (?:[A-Z]\.? )?(?:and |& )?([A-Z][a-z'’]+))")
+_FIRST_NAME_ALONE = re.compile(r"^([A-Z][a-z]+)(?: ?[-–—:,(]| (?:to|will|and|has|is)\b)")
+#: "... in front of the library Jane": a note of who will do it. A place reads "in Jackson" or "of Madison".
+_LAST_WORD = re.compile(r"(?<!\bof)(?<!\bin)(?<!\bat)(?<!\bto)(?<!\bthe)(?<!\bby)(?<!\bfor)(?<!\bfrom)(?<!\bwith)(?<!\bnear) ([A-Z][a-z]+)$")
+_ALSO_WORDS = frozenset(
+    """
+    grant will may art mark charity brook dale glen lane bill hunter summer april june august autumn harbor north south east west royal park
+    major case van rose ivy olive hope faith grace joy melody penny sandy ray gene pat gay sky ocean chance price chase cliff heath miles
+    rich skip rusty merit rock stone reed cash justice precious destiny trinity unity honor liberty legacy golden kelly star sunny sterling
+    santa san saint st la el de del los las
+    """.split()  # noqa: SIM905
+)
+_NAMED_AFTER = re.compile(
+    r"^(?:Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Lane|Ln|Court|Ct|Place|Way|Boulevard|Blvd|Highway|Pike|Trail|Circle|Terrace|Square|Plaza|Parkway|Bridge|"
+    r"County|City|Town|Township|Village|Parish|Borough|District|Park|School|Elementary|Middle|High|College|University|Library|Hospital|Center|Centre|"
+    r"Creek|River|Lake|Pond|Bay|Beach|Island|Hill|Hills|Mountain|Valley|Farm|Farms|Ranch|Field|Fields|Woods|Forest|Springs|Falls|Point|Landing|Heights|"
+    r"Subdivision|Addition|Estates|Acres|Manor|Commons|Crossing|Station|Airport|Cemetery|Church|Building|Hall|House|Tower|Mill|Dam|Reservoir|Basin|"
+    r"Company|Co|Corporation|Corp|Inc|Llc|Group|Partners|Associates|Engineering|Construction|Foundation|Trust|Fund|Act|Code|Department|Police|Fire|Water|"
+    r"Public|Independent|Unified|Community|Municipal|Regional|Housing|Economic|Development|Zoning|Planning|Avenue|Resolution|Ordinance|Texas|North|South|East|West)$"
+)
+#: "Final Review by Jane Park, an agent for ...": after "by", a last name that is also a kind of place is a last name.
+_BY_SOMEBODY = re.compile(
+    r"\bby ([A-Z][a-z]+) (?:[A-Z]\.? )?(?:Park|Hall|Hills?|Fields?|House|Church|Lake|Forest|Woods|Bridge|Mill|Pond|Bay|Falls|West|North|East|South|Lane|Court|Way|Place|Point|Farm|Station)\b"
+    r"|, (?:an? )?(?:agent|attorney|representative) (?:for|of)\b"
+)
+#: The government's own name says nothing about the item ("Resolution of the City of Testville").
+_GOVERNMENT = re.compile(r"\b(?:City|Town|Village|County|Borough|Township) of (?:the )?(?:(?:City|Town|Village|County|Borough|Township) of )?[A-Z][\w'’.]*(?: [A-Z][\w'’]*)?(?:, [A-Z][a-z]+(?: County)?)*|\b[A-Z][a-z]+ County\b")
+#: "Doe, Jane & John/Mill Surveying": a register's way of writing a person's name.
+_LAST_NAME_FIRST = re.compile(r"\b[A-Z][A-Za-z'’\-]+, ([A-Z][a-z]+)\b")
+#: Enough by itself: everybody knows what a year's budget or fee schedule is.
+_KNOWN_BY_NAME = re.compile(r"\b(?:20\d\d|fy ?\d\d)[\w /–-]{0,24}\b(?:budget(?! ?/?(?:schedule|calendar|format|discussion|update|review|status|sub))|fee schedule|tax levy)\b", re.IGNORECASE)
 _WEBSITE_MENU = re.compile(r"skip to (?:main )?(?:content|menu|navigation)", re.IGNORECASE)
 _LEAD = re.compile(
     r"^(?:[/,&]\s*|(?:recommend(?:ation|ed|s)?|introduction of|presentation|review|discussion?|discuss|consider(?:ation)?|hold|conduct|receive|deliberat\w+|possible|and|or|"
     r"(?:possible |take |any |appropriate |potential )*(?:action|vote)|take|approval|approve|adopt(?:ion)?|motion to|request(?: for)?|"
-    r"staff recommends)(?![A-Za-z])\s*)*"
+    r"staff recommends)(?![A-Za-z])[\s,/&]*)*"
     r"(?:(?:regarding|relating to|concerning|related to|on|of|to|for)\b|[:\-–])?\s*(?:(?:the approval of|approving|approval of|approve|the adoption of|adoption of|adopting|a|an|the)\b)?\s*",
     re.IGNORECASE,
 )
@@ -200,7 +344,8 @@ def _title_case(text: str) -> str:
 
     def word(m: re.Match[str]) -> str:
         w, low = m.group(0), m.group(0).lower()
-        if low in _CAPS_KEPT or (len(w) > 1 and not re.search(r"[aeiouy]", low) and low not in {"st", "mr", "ms", "dr", "nd", "rd", "th"}):
+        in_brackets = len(w) <= 5 and text[m.start() - 1 : m.start()] == "(" and text[m.end() : m.end() + 1] == ")"
+        if in_brackets or low in _CAPS_KEPT or (len(w) > 1 and not re.search(r"[aeiouy]", low) and low not in {"st", "mr", "ms", "dr", "nd", "rd", "th"}):
             return w
         if low in _SMALL and m.start() > 0 and text[m.end() : m.end() + 1] != ".":
             return low
@@ -209,15 +354,23 @@ def _title_case(text: str) -> str:
     return re.sub(r"[A-Z][A-Z'’]*", word, text)
 
 
+def _without_presenter(item: str) -> str:
+    aside = _LAST_ASIDE.search(item)
+    if aside and len(item) - len(aside[0]) >= MIN_CHARS and names_somebody(aside[0]):
+        item = item[: aside.start()]
+    who = _PRESENTER.search(item)
+    return item[: who.start()] if who and who.group(1).lower() in given_names() else item
+
+
 def tidy(item: str) -> str:
     """The item's own words, without the opening every item on the list shares, cut at a word when long."""
     said = re.sub(r"\s+", " ", item).strip(" .;:-–/")
-    said = re.sub(r"\s*\([A-Z]{2,5}-\s?\d{2,4}-\d+\)(?:\.? P\d+)?", "", said)  # a clerk's file code
-    who = _PRESENTER.search(said)
-    if who and who.group(1).lower() in given_names():
-        said = said[: who.start()]
-    said = _FILE_NUMBER.sub("", re.sub(r"\.{4,}.*$", "", said).strip(" .;:-–/"))
-    short = re.sub(r"^(?:an?|the) ", "", _LEAD.sub("", said).strip(), flags=re.IGNORECASE)
+    said = re.sub(r"\s*\([A-Z]{1,5}-\s?\d{2,4}-\d+\)(?:\.? P\d+)?", "", said)  # a clerk's file code
+    said = _without_presenter(said)
+    said = _FILE_NUMBER.sub("", re.sub(r"(?:\.{4,}|…).*$", "", said).strip(" .;:-–/"))
+    said = re.sub(r"^case\s*(?:no\.?|number|#)?\s*[A-Z]{0,6}-?\d[\w\-./]*\s*[:–]\s*", "", said, flags=re.IGNORECASE)
+    said = re.sub(r"^(?:item|subject|new business|old business|unfinished business)\s*[:–-]\s*", "", said, flags=re.IGNORECASE)
+    short = re.sub(r"^(?:an?|the) ", "", _LEAD.sub("", _LEAD.sub("", said)).strip(), flags=re.IGNORECASE)
     if len(short) >= MIN_CHARS:
         said = short
     # "Resolution No. 2026-12, a Resolution adopting ..." says it twice.
@@ -228,15 +381,46 @@ def tidy(item: str) -> str:
     said = said[:1].upper() + said[1:]
     if len(said) > MAX_CHARS:
         first = re.match(rf"^(.{{40,{MAX_CHARS}}}?[^A-Z. ]{{3}})[.;] ", said)
-        said = first.group(1) if first else said[: MAX_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:-–") + "…"
-    return re.sub(r"[\s,;]+(?:and|or|of|the|to|for|with|by|in|on)?$", "", said)
+        said = first.group(1) if first else said[: MAX_CHARS - 1].rsplit(" ", 1)[0]
+        # An aside cut in half ("(Doe/…") is left off: it often starts with who asked.
+        said = re.sub(r"\s*\([^)]{0,40}$", "", said).rstrip(" ,;:-–") + "…"
+    return re.sub(r"[\s,;]+(?:and|or|of|the|to|for|with|by|in|on)?$", "", said).lstrip(" :;,*")
+
+
+def _own_words(item: str) -> int:
+    """How many different words say what this item, and no other, is about."""
+    return len(set(re.findall(r"[a-z]{3,}", _GOVERNMENT.sub(" ", item).lower())) - _COMMON_WORDS)
+
+
+def _is_a_home(item: str) -> bool:
+    """A house number whose own words don't say it is a business or a public place. Words farther off are about something else."""
+    item = _BUSINESS_OF_THE_MEETING.sub(" ", item)
+    for m in _AT_A_NUMBER.finditer(item):
+        if not _NOT_A_HOME.search(item[max(0, m.start() - NEAR_CHARS) : m.end() + NEAR_CHARS]):
+            return True
+    for m in _HOUSE.finditer(item):
+        near = _HOUSE.sub("", item[max(0, m.start() - NEAR_CHARS) : m.start()] + " " + item[m.end() : m.end() + NEAR_CHARS])
+        if not _NOT_A_HOME.search(near) or re.search(r"\b(?:single[- ]family|dwelling|R-?\d)\b", near, re.IGNORECASE):
+            return True
+    return False
+
+
+def _without_address(item: str) -> str:
+    """The item up to the home address that ends it (#5889): the request can be told, the place can't. What follows an address
+    (an owner, an applicant) goes with it. An item that opens with its address, or that breaks off without it ("rezone a parcel
+    located"), or that still gives the lot, keeps it, and is then left out."""
+    if not _is_a_home(item):
+        return item
+    end = _ADDRESS_LAST.search(item)
+    said = _ADDRESS_FOLLOWS.sub("", item[: end.start()]).rstrip(" ,;:-–—(") if end else ""
+    return item if len(said) < MIN_CHARS or _BROKEN_OFF.search(said) or _BROKEN_OFF.search(tidy(said)) or _LOT.search(said) else said
 
 
 def _rank(item: str) -> int | None:
     if len(item) < MIN_CHARS or len(item) > 900 or _ROUTINE.search(item) or _NOTICE.search(item[:300]):
         return None
     words = len(re.findall(r"[A-Za-z]{3,}", item))
-    if item.count("(") < item.count(")") or item.startswith("("):
+    if item.count("(") < item.count(")") or (item[-1:] != "…" and item.count("(") > item.count(")")) or item.startswith(("(", "* *")):
         return None
     if _AFTERWARDS.search(item) or re.search(r"^zoning district:|\bbeing a resurvey|property line|square feet$|^[\w ]+ \((?:\w+ \d{1,2}, )?\d{4}\)$", item, re.IGNORECASE):
         return None
@@ -244,7 +428,12 @@ def _rank(item: str) -> int | None:
         return None
     if words < 3 or _CASE_NUMBER_ONLY.match(item) or (words < 6 and _HEADING.search(item)) or re.search(r"\d [NSEW]$", item):
         return None
-    return next((rank for rank, pattern in _SUBSTANCE if pattern.search(item)), None)
+    if _SAYS_NOTHING.search(item) or _TITLED_NAME.search(item) or _is_a_home(item):
+        return None
+    rank = next((rank for rank, pattern in _SUBSTANCE if pattern.search(item)), None)
+    if rank is None or (_own_words(item) < (3 if rank == 4 else 2 if item.endswith("…") else 1) and not _KNOWN_BY_NAME.search(item)):
+        return None
+    return None if rank == 4 and not _PLACED.search(item) else rank
 
 
 def is_private(item: str) -> bool:
@@ -253,22 +442,53 @@ def is_private(item: str) -> bool:
     couple = re.search(r"\b([A-Z][a-z]+) (?:and|&) ([A-Z][a-z]+) [A-Z]", item)
     if couple and any(name.lower() in given_names() for name in couple.groups()):
         return True
+    if any(m[1].lower() in given_names() for m in _LAST_NAME_FIRST.finditer(item)):
+        return True
+    by = _BY_SOMEBODY.search(item)
+    if by and (by[1] is None or by[1].lower() in given_names()):
+        return True
+    last = _LAST_WORD.search(item)
+    if last and last[1].lower() in given_names() - _ALSO_WORDS:
+        return True
+    alone = _FIRST_NAME_ALONE.search(item)
+    if alone and alone[1].lower() in given_names() - _ALSO_WORDS:
+        return True
+    if any(m[1].lower() in given_names() and m[1].lower() not in _ALSO_WORDS and not _NAMED_AFTER.match(m[2]) for m in _FIRST_AND_LAST.finditer(item)):
+        return True
     ends = _ENDS_IN_A_NAME.search(item)
     if ends and (ends.group(0).lower().startswith("by") or ends.group(1).lower() in given_names()):
         return True
     redactor = default_redactor()
     for said in {item, _title_case(item) if item.upper() == item else item}:
-        if is_sensitive(said) or redactor.redact(said) != said:
+        if is_sensitive(said) or names_somebody(said) or redactor.redact(said) != said:
             return True
     return False
 
 
 def agenda_items(text: str | None) -> list[str]:
     """Up to three items, in the agenda's order; empty when none can be told from the notices around them."""
-    whole = text or ""
-    behind = _PAPERS_BEHIND.search(whole)
-    # The agenda first; what is behind it only when the agenda itself gives nothing.
-    return (behind and _pick_items(whole[: behind.start()])) or _pick_items(whole)
+    whole = (text or "").replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\u200b", "")
+    if not _is_an_agenda(whole):
+        return []
+    opened = _CALLED_TO_ORDER.search(whole[:READ_CHARS])
+    whole = whole[opened.end() :] if opened else whole
+    for ends in (_ADJOURNED, _PAPERS_BEHIND):
+        if behind := ends.search(whole):
+            whole = whole[: behind.start()]
+    return _pick_items(whole)
+
+
+#: What only an agenda has. A zoning code, a plan or an application form filed as an agenda has none of it (#5889).
+_RUNS_A_MEETING = re.compile(
+    r"\b(?:call(?:ed)? (?:the meeting )?to order|roll call|pledge of allegiance|invocation|adjourn(?:ment)?|(?:approv\w+|review|reading|acceptance) (?:of )?(?:the )?(?:[\w,/]+ ){0,5}minutes|"
+    r"minutes (?:of|from)|(?:public|citizens?'?|audience|visitors?'?) (?:comments?|participation|forum|input)|consent (?:agenda|calendar)|(?:new|old|unfinished|other) business|executive session)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_an_agenda(text: str) -> bool:
+    """A long text shows one of the things every meeting does. A short one is a notice or a bare list, and is read."""
+    return len(text) < 10_000 or _RUNS_A_MEETING.search(text[:READ_CHARS]) is not None or "agenda" in text[:3000].lower()
 
 
 def _pick_items(text: str) -> list[str]:
@@ -276,7 +496,9 @@ def _pick_items(text: str) -> list[str]:
     seen: set[str] = set()
     menu = bool(_WEBSITE_MENU.search(text[:3000]))
     for i, (numbered, item) in enumerate(split_items(text)):
-        item = _AFTER_THE_ITEM.sub("", _CLERKS_NOTE.sub("", item)).strip()
+        item = re.sub(r"\s+", " ", item)  # an address with two spaces in it is an address
+        item = _without_presenter(_AFTER_THE_ITEM.sub("", _CLERKS_NOTE.sub("", item)).strip())
+        item = _without_address(item)
         said = tidy(item)
         rank = _rank(said)
         if rank is None or _rank(item) is None or (not numbered and (rank == 4 or menu or not _OPENS.match(item))):
@@ -343,8 +565,10 @@ def run(dsn: str, limit: int | None = None, redo: bool = False, workers: int = 1
     started = time.monotonic()
     reading, writing = psycopg2.connect(dsn), psycopg2.connect(dsn)
     try:
-        with writing, writing.cursor() as w:
-            w.execute(_DDL)
+        if not is_base_table(writing, _TABLE):  # no DDL on a table others are reading (#5725)
+            with writing, writing.cursor() as w:
+                set_local_lock_timeout(w)
+                w.execute(_DDL)
         with reading.cursor("agenda_text") as cur:
             cur.itersize = 200
             cur.execute(_TODO_SQL + (" LIMIT %(limit)s" if limit else ""), {"redo": redo, "version": RULES_VERSION, "limit": limit})

@@ -59,11 +59,12 @@ _GEO_COLUMNS: dict[_CensusScope, str] = {
     "tract": "tract_geoid",
 }
 
-# ``clip_start_seconds`` came with #5591. Read through the row's JSON it is null, not an error, where the table was built before.
+# ``clip_start_seconds`` came with #5591 and ``discussion_end_seconds`` with #5949. Read through the row's JSON they are null, not an error, where the table was built before.
 _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     to_jsonb(c) ->> 'player' AS player, to_jsonb(c) ->> 'media_url' AS media_url,
     c.window_start_seconds,
     c.clip_end_seconds, to_jsonb(c) ->> 'clip_start_seconds' AS clip_start_seconds,
+    to_jsonb(c) ->> 'discussion_end_seconds' AS discussion_end_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     (SELECT json_agg(json_build_object('slug', ct.query_id, 'name', ct.name) ORDER BY ct.name)
@@ -206,6 +207,7 @@ SELECT c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.video_id,
     cj.j ->> 'player' AS player, cj.j ->> 'media_url' AS media_url,
     c.window_start_seconds,
     c.clip_end_seconds, cj.j ->> 'clip_start_seconds' AS clip_start_seconds,
+    cj.j ->> 'discussion_end_seconds' AS discussion_end_seconds,
     c.headline, c.jurisdiction_id, c.jurisdiction_name, c.state_code, c.state, c.body_name, c.meeting_date,
     c.outcome, c.vote_yes, c.vote_no, c.topic_mentions, c.matched_phrases,
     ta.topics, dec.decision_statement, dec.primary_theme
@@ -286,8 +288,11 @@ class ReelClip(WithDecisionSentence):
     media_url: str | None = None
     #: Where the page starts playing: ``reel.clip_start_seconds``, or the window's start when that is missing.
     start_seconds: float
-    #: Where the page stops playing: at most 60 seconds after ``start_seconds``.
+    #: Where the clip's own minute ends: at most 60 seconds after ``start_seconds``.
     end_seconds: float
+    #: How far the page may play on to hear the discussion out (#5949). Never before ``end_seconds``, into a moment that may
+    #: show a young person, or past the meeting's next clip. Null on a topic clip, and when the end isn't known.
+    discussion_end_seconds: float | None = None
     #: The decision's headline, or the topic's own name on a topic clip.
     headline: str
     jurisdiction_id: str | None = None
@@ -361,6 +366,7 @@ def _clip(r) -> ReelClip:
         media_url=r.get("media_url") if player == "file" else None,
         start_seconds=float(r.get("clip_start_seconds") or r["window_start_seconds"]),
         end_seconds=float(r["clip_end_seconds"]),
+        discussion_end_seconds=float(said) if (said := r.get("discussion_end_seconds")) is not None else None,
         headline=r["headline"],
         decision_statement=r["decision_statement"],
         jurisdiction_id=r["jurisdiction_id"],

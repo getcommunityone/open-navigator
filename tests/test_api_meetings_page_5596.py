@@ -172,7 +172,7 @@ def test_a_state_that_is_none_lists_nothing(get) -> None:  # noqa: F811
 DAY = date.today() + timedelta(days=40)
 COLS = [
     "upcoming_meeting_id", "jurisdiction_id", "jurisdiction_name", "state_code", "state", "meeting_date", "meeting_time",
-    "body_name", "title", "location", "agenda_url", "source_url",
+    "body_name", "title", "location", "agenda_url", "source_url", "agenda_items", "last_meeting_date", "last_meeting_items",
 ]  # fmt: skip
 
 
@@ -181,6 +181,7 @@ def _entry(n: int, town_no: int = 1, title: str | None = "City Council Meeting",
         "upcoming_meeting_id": f"{n:032d}", "jurisdiction_id": f"testville_010000{town_no}", "jurisdiction_name": f"Testville {town_no}",
         "state_code": "AL", "state": "Alabama", "meeting_date": day.isoformat(), "meeting_time": None, "body_name": None,
         "title": title, "location": None, "agenda_url": None, "source_url": "https://example.gov/calendar",
+        "agenda_items": None, "last_meeting_date": None, "last_meeting_items": None,
     }  # fmt: skip
     return base | over
 
@@ -254,6 +255,7 @@ def test_each_meeting_to_come_is_one_row_with_its_town(coming) -> None:
             "upcoming_meeting_id": f"{1:032d}", "date": DAY.isoformat(), "time": "6:00 PM", "body_name": None,
             "title": "City Council Meeting", "location": "Test Hall", "source_url": "https://example.gov/calendar",
             "agenda_url": "https://example.gov/a.pdf", "tentative": False, "canceled": False,
+            "agenda_items": [], "last_meeting_date": None, "last_meeting_items": [],
             "jurisdiction_id": "testville_0100001", "jurisdiction_name": "Testville 1", "state_code": "AL", "state": "Alabama",
         }],
     }  # fmt: skip

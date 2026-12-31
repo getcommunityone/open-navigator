@@ -340,13 +340,16 @@ could not be loaded, and a failed load never counts as "no clips".
 Home has this list when a town is known, or when a reader with no town picks **National**
 ([Home, decisions first](../development/home-decisions-first.md)).
 
-- **A reader with a town has no tabs** ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). The list is the
+- **A reader with a town has two tabs: My block and their town**, signed in or not
+  ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624), [#5960](https://github.com/getcommunityone/open-navigator/issues/5960)).
+  There is no National tab ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)). The town's list is the
   newest decisions of their own towns, and the topics they follow in those towns, and the heading names the towns. With two
   or more there is a button for each. **Decisions from everywhere**, at the end of the list, opens everyone's: it reads
   "Everywhere" and has **Back to Tuscaloosa** over it.
 - **A reader with no town has two tabs.** **My town** (or **My topics**) opens the town picker, or the topics they follow.
   **National** lists decisions across the country.
-- **Topic buttons** filter the list by a short topic, or by **Split votes** (at least one No vote on record). The list of everyone's decisions also has
+- **Topic buttons** filter the list by a short topic, or by **Split votes** (at least one No vote on record; on a phone, under
+  **More topics**). The list of everyone's decisions also has
   Latest meetings, and Minutes compared with our video summary. The heading names the filter and the place in effect.
 - **A card** shows a picture with **Public meeting**, the topic, the headline, the place, public body and date, and the result with
   its vote. The place opens the town's page. Under the picture are one sentence of summary, marked as written by AI, why the

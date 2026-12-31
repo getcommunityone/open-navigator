@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SpeakerRole, SpeakerTurn } from '../components/SpeakerTurnTranscript'
-import { leftOutText, pctText, pickTopic, pressTopic, speakerName, speakerShares, speakersTitle, speakingTime, topicShares, topicsTitle } from './meetingBreakdown'
+import { FIRST_TOPICS, firstTopics, leftOutText, pctText, pickTopic, pressTopic, speakerName, speakerShares, speakersTitle, speakingTime, topicShares, topicsTitle } from './meetingBreakdown'
 
 // Test fixtures, not records.
 const words = (seconds: number) => 'x'.repeat(seconds * 14)
@@ -21,6 +21,20 @@ const meeting = (...specs: (Spec | number)[]): SpeakerTurn[] => {
     return [{ turn_id: `T${i + 1}`, start_seconds: start, end_seconds: seconds === null ? null : at, speaker_label: label, speaker_role: role, speaker_display: name, text }]
   })
 }
+
+describe('the topics shown first (#5945)', () => {
+  const shares = topicShares(Array.from({ length: 12 }, (_, i) => ({ topic: `Topic ${i}`, conversation_percentage: 40 - i })))
+
+  it('are the largest, with the one the page is filtered to added when it is further down', () => {
+    expect(firstTopics(shares, null)).toEqual(shares.slice(0, FIRST_TOPICS))
+    expect(firstTopics(shares, shares[2]!)).toEqual(shares.slice(0, FIRST_TOPICS))
+    expect(firstTopics(shares, shares[10]!)).toEqual([...shares.slice(0, FIRST_TOPICS), shares[10]])
+  })
+
+  it('are all of them at a meeting with few', () => {
+    expect(firstTopics(shares.slice(0, 3), null)).toHaveLength(3)
+  })
+})
 
 describe('share of the meeting by topic (#5835)', () => {
   it('shows Open Publica’s shares as given, largest first, one row for a topic written two ways', () => {

@@ -13,7 +13,8 @@
         state:/territory:/district: tokens (so PR + DC resolve, not just states),
         AND state (full name) via the state_code_to_name macro.
       - title: a cleaned, title-cased role.
-      - is_current: term still open or ending on/after the current-term cutoff.
+      - is_current: the term is open-ended or hasn't ended yet. Bronze keeps terms that ended since 2024, for the
+        record; they are not current (#5943).
 
     Keep only rows that name a real official (full_name + role) AND resolve to a
     state — the ~21k jurisdiction-less committee memberships (chair/member/ex
@@ -112,10 +113,10 @@ final as (
             then substring(end_date_raw from 1 for 10)::date
         end                                                    as end_date,
 
-        -- open-ended term, or one ending on/after the current-term cutoff
+        -- Open-ended, or not over yet. A date may be only a year or a month ("2027", "2027-06"), so compare that much.
         (
             end_date_raw is null
-            or end_date_raw >= '2024-01-01'
+            or end_date_raw >= left(to_char(current_date, 'YYYY-MM-DD'), length(end_date_raw))
         )                                                      as is_current,
 
         synced_at

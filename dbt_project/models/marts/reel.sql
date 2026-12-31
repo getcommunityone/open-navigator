@@ -50,7 +50,7 @@ with decision as (
         event_decision_id, event_meeting_id, jurisdiction_id, video_id,
         'youtube'::text   as player,
         null::text        as media_url,
-        window_start_seconds, clip_start_seconds, clip_end_seconds,
+        window_start_seconds, clip_start_seconds, clip_end_seconds, discussion_end_seconds,
         headline, outcome, vote_yes, vote_no,
         null::integer     as topic_mentions,
         null::text[]      as matched_phrases,
@@ -85,6 +85,7 @@ topic as (
         c.start_seconds                           as window_start_seconds,
         c.start_seconds                           as clip_start_seconds,
         c.end_seconds                             as clip_end_seconds,
+        null::numeric(12, 3)                      as discussion_end_seconds,
         t.name::text                              as headline,
         null::text                                as outcome,
         null::integer                             as vote_yes,
@@ -105,8 +106,18 @@ topic as (
     left join meeting as m on c.player = 'youtube' and m.video_id = c.video_id
     left join decided as d on d.video_id = c.video_id
     where c.is_clip
+),
+
+all_clips as (
+    select * from decision
+    union all
+    select * from topic
 )
 
-select * from decision
-union all
-select * from topic
+select a.*
+from all_clips as a
+-- Leave out YouTube videos confirmed removed or private without deleting any recording or transcript (#5785).
+where not (
+    a.player = 'youtube'
+    and exists (select 1 from {{ ref('stg_youtube__video_gone') }} as g where g.video_id = a.video_id)
+)

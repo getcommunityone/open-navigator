@@ -128,6 +128,11 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: discussion_end_seconds
+    name: discussion_end_seconds
+    logicalType: number
+    physicalType: numeric(12, 3)
+    description: 'How far the page may play on past clip_end_seconds: window_end_seconds, cut at the first held-out moment and at the recording''s next clip, never before clip_end_seconds. Null where the window is over two hours (#5949).'
   - id: headline
     name: headline
     logicalType: string
