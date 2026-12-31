@@ -5,7 +5,7 @@ title: "feat(frames): leader pros/cons by Boydstun frame and cross-jurisdiction 
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 6e9929bdfa82685a69a95ceb0ec57ab6a9698e58
+head_sha: 3fd28f29eb1d7866252448ab03f30ac4aeaf7582
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #5942 on `feat/5938-leader-frame-analysis`. Heuri
 
 - `api/policy_frames.py`
 - `api/routes/policy_questions.py`
+- `pull_requests/pr-5942-review.md`
 - `tests/test_api_leader_frame_analysis_5938.py`
 - `web_app/src/api/policyQuestions.ts`
 - `web_app/src/components/frames/ArgumentLeadersPanel.tsx`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #5942 on `feat/5938-leader-frame-analysis`. Heuri
 
 ## CI Status
 
-See the PR checks on `6e9929bdfa82`.
+See the PR checks on `3fd28f29eb1d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
