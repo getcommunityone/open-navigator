@@ -4,6 +4,7 @@
 // place in the address (`?state=&city=`) is on neither. Signed in, a reader with a town has "My block" beside it (#5624). Every filter is in the address, and the heading names the one in effect.
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { HOW_WE_USE_AI_URL } from '../../utils/docsLinks'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchDecisionTopics, fetchMeetings, type DecisionTopic, type MeetingListParams } from '../../api/meetings'
 import { fetchTopicMeetings } from '../../api/topics'
@@ -480,7 +481,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
       )}
       {/* Said once for every card above (#5566); each card's sentence carries the short label too. */}
       <p className="m-0 mt-4 text-center text-sm text-stone-600" data-testid="feed-ai-note">
-        AI helped write these summaries and can make mistakes. <Link to="/how-it-works/ai" className="font-semibold text-teal-800 underline">How it works</Link>
+        AI helped write these summaries and can make mistakes. <a href={HOW_WE_USE_AI_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-teal-800 underline">Details</a>
       </p>
     </section>
   )

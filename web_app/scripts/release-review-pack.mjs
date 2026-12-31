@@ -51,8 +51,7 @@ const PAGES = [
   { title: 'Officials', path: '/people' },
   { title: 'Take action', path: '/explore' },
   { title: 'Chat and contact', path: '/chat' },
-  { title: 'How it works', path: '/how-it-works' },
-  { title: 'About', path: '/about' },
+  { title: 'Our mission', path: '/about' },
   { title: 'Corrections', path: '/corrections' },
   { title: 'Developers', path: '/developers' },
 ]

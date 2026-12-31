@@ -12,6 +12,10 @@ describe('EXPLORE_LINKS', () => {
     expect(new Set(EXPLORE_LINKS.map((l) => l.href)).size).toBe(EXPLORE_LINKS.length)
   })
 
+  it('has no How it works (owner, 2026-12-30, #5845)', () => {
+    expect(EXPLORE_LINKS.some((l) => l.href.startsWith('/how-it-works'))).toBe(false)
+  })
+
   it('leads to the Meetings page (#5596)', () => {
     expect(EXPLORE_LINKS).toContainEqual({ label: 'Meetings', href: '/meetings' })
   })

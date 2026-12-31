@@ -152,7 +152,7 @@ All three pass through `redact_response`.
 
 | Was on Home | Now |
 | --- | --- |
-| How it works (`/#how-it-works`) | `/how-it-works`, also linked under the feed |
+| How it works (`/#how-it-works`) | `/about`, Our mission (#5845) |
 | Our mission (`/#impact`) and the strategic plan | `/about#impact` and `/about` |
 | The search section (`/#search`, `/?q=`) | `/search`, with the same words and place |
 | Government spending | Beside the feed only, not before a town is known |
