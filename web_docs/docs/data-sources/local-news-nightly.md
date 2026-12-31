@@ -51,6 +51,12 @@ it reports a local government acting, and it passes the private-name gate (`news
 (`not_for_a_general_audience_regex`). The API runs the name gate again. A feed story has no saved copy at the
 Internet Archive.
 
+**The county's stories too** ([#5937](https://github.com/getcommunityone/open-navigator/issues/5937), 31 December 2026).
+A story about the county government is filed under the county. A town's front page and Local News tab ask for
+`GET /api/news?jurisdiction_id=…&include_county=true`, so they show it as well, newest first with the town's own and marked
+with the county's name (`county_name`). The county comes from `jurisdiction_county`. A headline held for both shows once,
+as the town's. A county's own page, and a request without `include_county`, hold that government alone.
+
 A feed reaches a town page only when its outlet has a home place (`home_jurisdiction_id` in
 `dbt_project/seeds/news_outlet.csv`, or an Internet Archive site match). On December 30 two switched-on feeds
 have one: the Tuscaloosa Thread's, and Village Living's for Mountain Brook, AL (#5796). The other feeds' headlines stay in bronze.

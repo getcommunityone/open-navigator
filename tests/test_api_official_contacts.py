@@ -108,7 +108,7 @@ def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
     body = _get(monkeypatch, conn, {"state": "AL", "city": "Sampleton"}).json()
     assert body["officials"] == []
     assert body["members"] == [{"official_id": "official_page:1", "name": "Lee Sample", "office": "Council Member - Place 2",
-                                "contact_url": "https://example.gov"}]
+                                "contact_url": "https://example.gov", "source_name": None}]
     [(sql, params)] = conn.member_calls
     assert params == ("AL", "Sampleton")
     assert "nullif(trim(phone), '') IS NULL" in sql and "nullif(trim(email), '') IS NULL" in sql and "is_current IS NOT FALSE" in sql
@@ -117,6 +117,20 @@ def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
     r = _get(monkeypatch, county, {"state": "AL", "county": "Sample County"}, "/api/officials/county-contacts")
     assert [m["name"] for m in r.json()["members"]] == ["Lee Sample"]
     assert county.member_calls[0][1] == ("AL", "Sample")
+
+
+def test_a_mayor_from_the_conference_of_mayors_is_named_with_the_source(monkeypatch) -> None:
+    """#5934: those rows hold no phone or email, so the town page showed none of them."""
+    mayor = {"id": "uscm:1", "full_name": "Pat Sample", "title": "Mayor", "website_url": None}
+    winner = {"id": "uscm_election:1", "full_name": "Kim Sample", "title": "Mayor, elected November 2026", "website_url": None}
+    conn = _Conn(members=[mayor, winner])
+    body = _get(monkeypatch, conn, {"state": "NM", "city": "Sampleton"}).json()
+    assert body["members"] == [{"official_id": "uscm:1", "name": "Pat Sample", "office": "Mayor", "contact_url": None,
+                                "source_name": "U.S. Conference of Mayors"},
+                               {"official_id": "uscm_election:1", "name": "Kim Sample", "office": "Mayor, elected November 2026",
+                                "contact_url": None, "source_name": "U.S. Conference of Mayors"}]
+    sql = conn.member_calls[0][0]
+    assert "id LIKE 'uscm:%'" in sql and "id LIKE 'uscm\\_election:%'" in sql
 
 
 def test_sql_serves_only_current_local_officials_with_a_contact() -> None:

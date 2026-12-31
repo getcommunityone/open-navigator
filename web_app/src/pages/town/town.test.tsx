@@ -688,7 +688,8 @@ describe('what each tab ends in', () => {
     expect(html).toContain('Who represents you')
     expect(html).toContain('Lee Sample')
     expect(html).toContain('Council Member - Place 2')
-    expect(html).toContain('We have no official phone or email for these members')
+    expect(html).toContain('We have no official phone or email for these officials')
+    expect(html).not.toContain('Source:')
     expect(html).toContain('https://example.gov')
     expect(html).not.toContain('Contact your officials')
     expect(html).not.toMatch(/tel:|mailto:/)
@@ -696,6 +697,14 @@ describe('what each tab ends in', () => {
     const both = draw(<ContactOfficials contacts={{ ...contacts, members }} place={town} />)
     expect(both).toContain('Who represents you')
     expect(both).toContain('Contact your officials')
+  })
+
+  it('Government: a mayor from an outside list shows with its source (#5934)', () => {
+    const members = [{ official_id: 'uscm:1', name: 'Pat Sample', office: 'Mayor', contact_url: null, source_name: 'U.S. Conference of Mayors' }]
+    const html = draw(<ContactOfficials contacts={{ ...contacts, officials: [], members }} place={town} />)
+    expect(html).toContain('Pat Sample')
+    expect(html).toContain('Source: U.S. Conference of Mayors')
+    expect(html).toContain('for this official')
   })
 
   it('asks only the list that covers the place: a county its officers, a town its own', () => {

@@ -4946,6 +4946,10 @@ export interface paths {
          * @description Return the timed transcript for a meeting recording so the client can render
          *     clickable cues that seek the embedded player.
          *
+         *     For ``openpublica:<id>`` recordings whose ``event_documents.segments`` is null
+         *     or empty, falls back to Open Publica's transcript endpoint (#5801), redacting
+         *     personal info and omitting unsafe spoken cues.
+         *
          *     Returns has_transcript=false with an empty segment list (HTTP 200) when no
          *     transcript row exists — the player still embeds, just without cues.
          */
@@ -5286,7 +5290,7 @@ export interface paths {
          *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
          *     (``place_local_news``, #4916), with the government word marked and, when the story was found there, a link to the
          *     Internet Archive's saved copy. A request by ``jurisdiction_id`` also says when those sites were last read
-         *     (``checked_at``, #5673).
+         *     (``checked_at``, #5673). With ``include_county`` it also returns its county's stories (#5937).
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -17831,6 +17835,11 @@ export interface components {
              */
             author?: string | null;
             /**
+             * County Name
+             * @description With include_county: the county's name when the story is about the place's county, else null (#5937).
+             */
+            county_name?: string | null;
+            /**
              * Is Policy Or Budget P
              * @description Jev probability (0-1) that the item is about policy, budget, or staffing (#5009).
              */
@@ -18266,7 +18275,8 @@ export interface components {
         };
         /**
          * OfficialMember
-         * @description A council member the government's own page lists, when we hold no phone or email for them (#5794).
+         * @description A council member or mayor we hold no phone or email for (#5794): from the government's own page, or a mayor from
+         *     the U.S. Conference of Mayors (#5934).
          */
         OfficialMember: {
             /** Contact Url */
@@ -18277,6 +18287,8 @@ export interface components {
             office?: string | null;
             /** Official Id */
             official_id: string;
+            /** Source Name */
+            source_name?: string | null;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {
@@ -36660,6 +36672,8 @@ export interface operations {
                 city?: string | null;
                 /** @description One government exactly, by its id (#4219). */
                 jurisdiction_id?: string | null;
+                /** @description With jurisdiction_id: also the stories of the county that place is in, each with county_name set (#5937). */
+                include_county?: boolean;
                 limit?: number;
             };
             header?: never;
