@@ -1,40 +1,28 @@
 ---
 pr: 5871
+issue: 5690
 branch: fix/5690-news-topics-local-stories
 title: "fix(news): local stories keep to the topics a news tab asks for"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
+reviewer: claude-code (self-review)
 head_sha: 0d6cc85cc3cfe2ea898cd2277b6f277c802520a5
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(news): local stories keep to the topics a news tab asks for
+# PR Review: local stories keep to the topics a news tab asks for
 
 ## Summary
 
-Automated review (#648) for PR #5871 on `fix/5690-news-topics-local-stories`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A news tab that asks for topics now gets only the local stories known to be about them. Without topics nothing changes.
 
-## Scope of Change
+## Checked
 
-- `api/routes/news.py`
-- `tests/db/test_news_topics_local_stories_5690.py`
-- `tests/test_api_news.py`
-- `web_docs/docs/data-sources/internet-archive-local-news.md`
-
-## CI Status
-
-See the PR checks on `0d6cc85cc3cf`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The db test (the route's own SQL) and the route test failed before the fix and pass now.
+- Whole suite: 14,933 passed, 118 skipped.
+- `EXISTS` keeps one row per story, also when it has two of the asked topics.
+- No route, field or parameter changes, so the API types are the same.
+- Scans: no secrets, no served made-up data (test data is invented), no personal data.
 
 ## Findings
 
@@ -44,12 +32,8 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None in the code. How many local stories are left per topic tab was not measured: this session can't reach the warehouse.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A local story kept under a topic is still labelled `local-news` in `topic_slug`, as before.
