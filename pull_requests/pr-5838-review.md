@@ -5,7 +5,7 @@ title: "feat(web_app): a meeting's page lists everything it decided, with the vo
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 0c8fe15bfae9aba1f4a034aa54f65517aac5f383
+head_sha: 863095526dd40560f1b663548251671124f95d7b
 verdict: approve
 ---
 
@@ -41,7 +41,7 @@ Automated review (#648) for PR #5838 on `fix/5821-meeting-page-all-actions`. Heu
 
 ## CI Status
 
-See the PR checks on `0c8fe15bfae9`.
+See the PR checks on `863095526dd4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
