@@ -78,7 +78,7 @@ export function MeetingChatSidebar({ scopeLabel }: { scopeLabel: string }) {
                     e.stopPropagation()
                     deleteThread(t.id)
                   }}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-700 sm:p-1 sm:text-slate-400 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-700 sm:p-1 sm:text-slate-400 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 [@media(pointer:coarse)]:!opacity-100"
                 >
                   <TrashIcon className="h-3.5 w-3.5" />
                 </button>
