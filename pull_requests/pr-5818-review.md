@@ -5,7 +5,7 @@ title: "fix(web_app): the search box starts with the words, not an \"All\" list 
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 155e967bf74bd7fe913b1e81ecf94c70b2e5849b
+head_sha: 7719e0f58691bea242a255f2c6221ed6129e2cec
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5818 on `fix/5817-search-box-no-all-list`. Heuri
 
 ## Scope of Change
 
+- `pull_requests/pr-5818-review.md`
 - `web_app/src/components/HeaderSearch.test.tsx`
 - `web_app/src/components/HeaderSearch.tsx`
 - `web_app/src/components/HeaderSearchTypes.test.tsx`
@@ -29,7 +30,7 @@ Automated review (#648) for PR #5818 on `fix/5817-search-box-no-all-list`. Heuri
 
 ## CI Status
 
-See the PR checks on `155e967bf74b`.
+See the PR checks on `7719e0f58691`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
