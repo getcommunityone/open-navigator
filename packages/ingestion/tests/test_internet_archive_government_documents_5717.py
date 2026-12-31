@@ -17,6 +17,12 @@ SAMPLE = (
 HEADER = ["original", "timestamp", "mimetype"]
 
 
+@pytest.fixture(autouse=True)
+def _no_home_line(monkeypatch):
+    """A made-up refused connection never sends a real request over the home line."""
+    monkeypatch.setenv("OPEN_NAVIGATOR_DIRECT_FALLBACK", "0")
+
+
 def _wayback(handler, sleeps: list[float] | None = None) -> g.StrictWayback:
     client = httpx.Client(
         transport=httpx.MockTransport(handler), headers={"User-Agent": g.USER_AGENT}
@@ -163,6 +169,45 @@ def test_three_refused_connections_in_a_row_stop(tmp_path):
     assert len(calls) == 3
     assert not [s for s in sleeps if s > g.DELAY]  # no cool-down and second run
     assert _summary(tmp_path)["places_failed"] == 2
+
+
+def _home_line(monkeypatch, handler):
+    from scrapers.net import direct
+
+    monkeypatch.setattr(direct, "direct_interface", lambda: "home0")
+    home = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(direct, "_direct_client", lambda iface, client, kw: home)
+
+
+def test_a_failed_vpn_connection_gets_one_try_on_the_home_line(tmp_path, monkeypatch):
+    seen = []
+
+    def vpn(request):
+        raise httpx.ConnectTimeout("timed out")
+
+    def home(request):
+        seen.append(request)
+        return httpx.Response(200, json=[])
+
+    _home_line(monkeypatch, home)
+    assert g.run(PLACES, tmp_path, _wayback(vpn)) == 0
+    assert _summary(tmp_path)["places_read"] == 3 and len(seen) == 3
+    assert seen[0].headers["user-agent"].startswith("open-navigator/")
+
+
+def test_a_home_line_that_fails_too_still_stops_the_run(tmp_path, monkeypatch):
+    def refused(request):
+        raise httpx.ConnectError("refused")
+
+    _home_line(monkeypatch, refused)
+    assert g.run(PLACES, tmp_path, _wayback(refused)) == 3
+
+
+def test_a_403_is_never_asked_again_on_the_home_line(tmp_path, monkeypatch):
+    seen = []
+    _home_line(monkeypatch, lambda request: seen.append(1) or httpx.Response(200, json=[]))
+    assert g.run(PLACES, tmp_path, _wayback(lambda request: httpx.Response(403))) == 3
+    assert seen == []
 
 
 def test_requests_are_spaced(tmp_path):
