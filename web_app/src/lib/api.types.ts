@@ -6360,6 +6360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels/near": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reels Near
+         * @description Clips about the reader's block, neighborhood, ZIP or town, newest meeting first, with the count at every level.
+         */
+        post: operations["reels_near_api_reels_near_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reels/overview": {
         parameters: {
             query?: never;
@@ -17345,6 +17365,16 @@ export interface components {
             /** Source Url */
             source_url?: string | null;
         };
+        /** NearLevelCount */
+        NearLevelCount: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block" | "block_group" | "tract" | "zip" | "place";
+            /** Total */
+            total: number;
+        };
         /**
          * NearbySiteOut
          * @description A tracked Epoch AI site near the decision's government (#445 mapping). Nearby only.
@@ -21259,6 +21289,73 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /** ReelsNear */
+        ReelsNear: {
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
+            /** Kinds */
+            kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["NearLevelCount"][];
+            /** Limit */
+            limit: number;
+            /** Matched Scope */
+            matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
+            /** Offset */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ReelsNearRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        ReelsNearRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "decision",
+             *       "topic"
+             *     ]
+             */
+            kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 12
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
         };
         /** ReelsOverview */
         ReelsOverview: {
@@ -37849,6 +37946,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingMap"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_near_api_reels_near_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReelsNearRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelsNear"];
                 };
             };
             /** @description Validation Error */

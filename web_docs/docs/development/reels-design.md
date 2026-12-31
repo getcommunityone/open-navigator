@@ -384,6 +384,28 @@ the towns' lists confirm two people in all, in two towns, so without names as he
 | `GET /api/reels/towns/{jurisdiction_id}` | One town's `moments` from all its meetings, newest first, its own point and its `roster`, as below. It takes `kinds` and `since`. No clip: 404 |
 | `GET /api/reels/meetings/{event_meeting_id}` | The meeting, its `moments` (each a clip with `theme`, `place` and `officials`: `role`, `name`, null for an office alone, and `heard`, true for a name our list of the town's officials doesn't confirm), the town's `roster` when that list confirms no name, and the town's meetings with clips (300 at most). No clip: 404 |
 
+### Clips near the reader
+
+`POST /api/reels/near` ([#5841](https://github.com/getcommunityone/open-navigator/issues/5841)) lists the clips about a reader's
+block and says how many there are further out. The body holds the narrowest area the reader's device or saved neighborhood gives:
+one of `block` (15 digits), `block_group` (12) or `tract` (11), with an optional `zip` and `place` (the town's
+`jurisdiction_id`). It takes `level`, `kinds`, `limit` and `offset`. An area is never in the address, a log, a trace or the answer.
+
+| Level | On screen | What counts |
+|---|---|---|
+| `block` | Block | Clips about a place in that Census block |
+| `block_group`, `tract` | Neighborhood | The few blocks around it, then the Census tract |
+| `zip` | ZIP | The ZIP given, else the main ZIP of the tract (`public.census_tract_zip`) |
+| `place` | Town | The same clips as `GET /api/reels?place=` |
+
+The answer is `GET /api/reels`'s, with `level` and `levels` (`level`, `total`), narrowest first. With no `level` asked, it shows
+the narrowest one that has a clip. A level with none says 0 and is never filled from further out.
+
+`public.reel_area` has one row per clip, level and area. A home counts for its block only where the site already names that block
+(10 or more homes in it); any other home counts from its tract up. A home somebody only mentioned is left out, and so is a numbered
+address nobody has checked. `dbt_project/tests/reel_area_homes.sql` fails the build if a home breaks this rule. `area_key` is an
+index value, not a way to hide an area. On 30 December 2026, 135 clips had a block, 189 a block group and 282 a tract and a ZIP.
+
 ### Whose clips
 
 Where the page opens, and what stands over the card ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637);
