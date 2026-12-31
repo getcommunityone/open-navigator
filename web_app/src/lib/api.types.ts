@@ -20871,6 +20871,8 @@ export interface components {
             for_label?: string | null;
             /** Label */
             label: string;
+            /** Question Kind */
+            question_kind?: ("general" | "decision") | null;
             /** Slug */
             slug: string;
         };
@@ -21403,11 +21405,11 @@ export interface components {
             video_url?: string | null;
             /**
              * Voice
-             * @description resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).
+             * @description resident, applicant (the applicant, developer or someone speaking for them), or official (a sitting official speaking in their public role, #5967).
              * @default resident
              * @enum {string}
              */
-            voice: "resident" | "applicant";
+            voice: "resident" | "applicant" | "official";
         };
         /** ReadReviewFieldIn */
         ReadReviewFieldIn: {
@@ -21643,11 +21645,11 @@ export interface components {
             quote?: string | null;
             /**
              * Role
-             * @description resident, or applicant (the applicant, developer or someone speaking for them).
+             * @description resident, applicant (the applicant, developer or someone speaking for them), or official (sitting official in their public role, #5967).
              * @default resident
              * @enum {string}
              */
-            role: "resident" | "applicant";
+            role: "resident" | "applicant" | "official";
             /** Start Seconds */
             start_seconds?: number | null;
             /** Video Id */
@@ -26269,6 +26271,11 @@ export interface components {
              * @default all
              */
             question: string;
+            /**
+             * Question Kind
+             * @description Whether this is a general topic question ('general') or a specific project, site, permit, or tax-break decision ('decision') (#5967).
+             */
+            question_kind?: ("general" | "decision") | null;
             /** Question Label */
             question_label?: string | null;
             /**

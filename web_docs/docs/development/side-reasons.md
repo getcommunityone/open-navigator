@@ -63,8 +63,8 @@ old `argument_reason.csv` is no longer read and its seed is disabled.
 `python -m llm.claude.side_reasons` (`packages/llm/src/llm/claude/side_reasons.py`, `side-reasons-v2` since #3595,
 Haiku `claude-haiku-5-5`):
 
-- reads the public side rows of `public.meeting_reading_side` and that speaker's stored turns in
-  `public.meeting_reading_turn`. It never reads audio and never re-judges the side;
+- reads the public and official side rows of `public.meeting_reading_side` (`--speaker-groups`, default `public,official`, #5967) and that speaker's stored turns in
+  `public.meeting_reading_turn`. It never reads audio and never re-judges the side. Officials stay strictly in `voice = 'official'`, residents in `'resident'`, and applicants in `'applicant'`, with zero cross-contamination; `topic_question.question_kind` distinguishes `'general'` topic questions from specific `'decision'` items (permits, named projects, siting, and tax breaks);
 - sends the question, the side's reason list with its include and exclude rules, and up to 2,500 characters of the
   speaker's speech, with the list part cached;
 - checks every answer: a reason slug not on that question and side's list becomes `other` and is reported; an evidence

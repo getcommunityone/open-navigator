@@ -320,11 +320,11 @@ models:
         constraints:
           - type: not_null
       - name: voice
-        description: "resident, or applicant (the applicant or someone speaking for them, shown on their own line)."
+        description: "resident, applicant (the applicant or someone speaking for them, shown on their own line), or official (a sitting official speaking in their public role, #5967)."
         data_type: text
         constraints:
           - type: not_null
-        tests: [{accepted_values: {values: ['resident', 'applicant']}}]
+        tests: [{accepted_values: {values: ['resident', 'applicant', 'official']}}]
       - name: reason_key
         description: "The reason_id, other, or no_reason_given."
         data_type: text
@@ -456,7 +456,7 @@ models:
           - type: not_null
         tests: [{accepted_values: {values: ['for', 'against']}}]
       - name: voice
-        description: "resident or applicant (the card's)."
+        description: "resident, applicant, or official (the card's)."
         data_type: text
         constraints:
           - type: not_null

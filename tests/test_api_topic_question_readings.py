@@ -940,3 +940,17 @@ def test_people_are_capped_per_card() -> None:
     row["people"] = [_person("c1", i, f"P{i} Q.") for i in range(1, 30)]
     out = tqr.shape_reasons([row])["reasons"][0]
     assert len(out.people) == tqr.PEOPLE_PER_REASON and out.people_count == 40
+
+
+def test_official_voice_and_question_kind_served() -> None:
+    q = "data-centers.p2-siting"
+    row = _card("national", "US", "against", f"{q}:against:r", 1, "c-off", voice="official", moral="Grid strain.")
+    row["people"] = [_person("c-off", 1, "Mayor Smith", voice="official")]
+    shaped = tqr.shape_reasons([row])
+    reason = shaped["reasons"][0]
+    assert reason.voice == "official"
+    assert reason.people[0].role == "official"
+    assert reason.people[0].display == "Mayor Smith"
+    assert shaped["no_reason_speakers"].against == 0
+    ref = tqr.QuestionRef(slug=q, label="allow siting", question_kind="decision")
+    assert ref.question_kind == "decision"

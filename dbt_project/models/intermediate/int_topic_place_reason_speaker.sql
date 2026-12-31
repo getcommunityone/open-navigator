@@ -26,8 +26,8 @@ with places as (
 
 side as (
     select
-        s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.video_url, s.proposition_slug,
-        s.side, s.state_code, pl.jurisdiction_name,
+        s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.speaker_group, s.video_url,
+        s.proposition_slug, s.side, s.state_code, pl.jurisdiction_name,
         case
             when pl.jurisdiction_type = 'county' then pl.geoid
             when pl.jurisdiction_type in ('city', 'town', 'municipality') then x.county_fips
@@ -36,7 +36,7 @@ side as (
     join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
     left join places as pl on pl.jurisdiction_id = s.jurisdiction_id
     left join {{ ref('jurisdiction_county_crosswalk') }} as x on x.geoid = pl.geoid and x.state_code = pl.state_code
-    where s.speaker_group = 'public' and s.side in ('for', 'against')
+    where s.speaker_group in ('public', 'official') and s.side in ('for', 'against')
 ),
 
 tagged as (
@@ -44,10 +44,18 @@ tagged as (
         s.*,
         r.reason_rank, r.reason_kind, r.reason_id, r.evidence_quote_served, r.evidence_start_seconds, r.list_version,
         r.cause, r.moral_evaluation,
-        case when r.speaker_check = 'applicant_or_agent' then 'applicant' else 'resident' end as voice
+        case
+            when s.speaker_group = 'official' then 'official'
+            when r.speaker_check = 'applicant_or_agent' then 'applicant'
+            else 'resident'
+        end as voice
     from side as s
     join {{ ref('meeting_reading_side_reason') }} as r on r.meeting_reading_side_id = s.meeting_reading_side_id
-    where r.speaker_check <> 'official_or_staff' and r.reason_kind <> 'off_topic'
+    where r.reason_kind <> 'off_topic'
+      and (
+          (s.speaker_group = 'public' and r.speaker_check <> 'official_or_staff')
+          or (s.speaker_group = 'official' and r.speaker_check not in ('resident', 'applicant_or_agent'))
+      )
 ),
 
 -- a speaker in a meeting is "no reason given" on a question and side only when none of their tagged sides gave one

@@ -94,3 +94,24 @@ schema:
     logicalType: string
     physicalType: text
     description: 'The topic''s problem statement (step 1 of a frame, #3595): one neutral sentence from the curated_topics seed, the same on every question of the topic; null where none is written (only active topics have one).'
+  - id: question_kind
+    name: question_kind
+    logicalType: string
+    physicalType: text
+    description: 'Whether the question is a general policy question (''general'') or a specific project, site, permit, or tax-break decision (''decision'') (#5967).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - general
+        - decision
+      mustBe: 0
+      dimension: conformity
+      severity: error

@@ -86,7 +86,7 @@ schema:
     name: voice
     logicalType: string
     physicalType: text
-    description: resident, or applicant (the applicant or someone speaking for them, shown on their own line).
+    description: resident, applicant (the applicant or someone speaking for them, shown on their own line), or official (a sitting official speaking in their public role, #5967).
     required: true
     quality:
     - type: library
@@ -95,6 +95,7 @@ schema:
         validValues:
         - resident
         - applicant
+        - official
       mustBe: 0
       dimension: conformity
       severity: error
