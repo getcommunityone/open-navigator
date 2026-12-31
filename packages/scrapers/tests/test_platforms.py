@@ -674,6 +674,67 @@ def test_chicago_clerk_vimeo_is_registered():
     assert (target.portal, target.jurisdiction_id) == ("user100351763", "chicago_1714000")
 
 
+def _vimeo_read(answers: dict[str, httpx.Response], videos: list[dict]):
+    """Read one Vimeo user with stand-in answers; returns the result and the paths asked for."""
+    from scrapers.platforms.public_video import read_portal
+
+    asked: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        asked.append(req.url.path)
+        if req.url.path.endswith("/videos.json"):
+            return httpx.Response(200, json=videos)
+        return answers[req.url.path]
+
+    async def go():
+        async with polite(handler) as http:
+            return await read_portal(http, url="https://vimeo.com/testville")
+
+    return asyncio.run(go()), asked
+
+
+def _vimeo_video(clip: int, day: str, **kw) -> dict:
+    return {"id": clip, "title": "City Council", "upload_date": f"{day} 10:00:00", "embed_privacy": "anywhere", **kw}
+
+
+def test_vimeo_captions_come_with_the_meeting_5919():
+    auto = {"lang": "en-x-autogen", "url": "https://captions.vimeo.com/captions/1.vtt?expires=9&sig=x", "provenance": "ai_generated"}
+    made = {"lang": "en", "url": "/texttrack/2.vtt?token=y"}
+    spanish = {"lang": "es", "url": "https://captions.vimeo.com/captions/3.vtt"}
+    vtt = "WEBVTT\n\n1\n00:47:32.379 --> 00:47:35.138\nAll right.\nThank you.\n\n2\n00:47:35.319 --> 00:47:38.619\nGood morning.\n"
+    result, asked = _vimeo_read(
+        {
+            "/video/1/config": httpx.Response(200, json={"request": {"text_tracks": [spanish, auto]}}),
+            "/captions/1.vtt": httpx.Response(200, text=vtt),
+            "/video/2/config": httpx.Response(200, json={"request": {"text_tracks": [auto, made]}}),
+            "/texttrack/2.vtt": httpx.Response(200, text=vtt),
+            "/video/3/config": httpx.Response(200, json={"request": {"text_tracks": [spanish]}}),
+            "/video/4/config": httpx.Response(200, json={"request": {}}),
+        },
+        [_vimeo_video(1, "2026-12-01"), _vimeo_video(2, "2026-12-02"), _vimeo_video(3, "2026-12-03"),
+         _vimeo_video(4, "2026-12-04"), _vimeo_video(5, "2026-12-05", embed_privacy="whitelist")],
+    )
+    by_clip = {m.video_clip_id: m for m in result.meetings}
+    cap = by_clip["1"].caption
+    assert (cap.caption_source, cap.caption_url) == ("vimeo_vtt", "https://captions.vimeo.com/captions/1.vtt")
+    assert cap.raw_text == "All right. Thank you. Good morning."
+    assert cap.cues[0].start == 2852.379
+    assert by_clip["1"].transcription_status == "captions"
+    assert by_clip["2"].caption.caption_url == "https://player.vimeo.com/texttrack/2.vtt"
+    assert {by_clip[c].transcription_status for c in "345"} == {"queued_whisper"}
+    assert "/video/5/config" not in asked
+
+
+def test_vimeo_block_on_captions_stops_them_and_keeps_the_meetings_5919():
+    result, asked = _vimeo_read(
+        {"/video/2/config": httpx.Response(403)}, [_vimeo_video(1, "2026-12-01"), _vimeo_video(2, "2026-12-02")],
+    )
+    assert result.status == "ok" and len(result.meetings) == 2
+    assert asked[-1] == "/video/2/config"
+
+
 def test_vimeo_missing_clip_is_empty_and_bare_user_is_not_an_archive_3237():
     """#3237: /api/v2/video/<id>.json HTTP 404 is a clip that is not public, not a reader failure.
 
