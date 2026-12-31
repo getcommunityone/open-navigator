@@ -2655,6 +2655,20 @@ sources:
           ``llm.typesafe.screen_news_headlines`` (#1803): the probability that the headline reports a local
           government body acting. A classifier's probability only; Jev writes no text. A story is screened once:
           a reworded question does not resend it.
+      - name: bronze_reel_minute_jev
+        description: >
+          Jev (TypeSafe) screen of 2-to-4-mention Reels topic minutes (#5743), one row per
+          (video_id, topic_id, start_seconds, question_version), landed by ``llm.typesafe.screen_reel_minutes``:
+          the probability that the spoken minute is genuinely about the named topic. A classifier's probability
+          only; Jev never overrides any safety, privacy, school, or meeting-kind rule.
+        columns:
+          - name: video_id
+          - name: topic_id
+          - name: start_seconds
+          - name: question_version
+          - name: about_topic_p
+          - name: model
+          - name: screened_at
       - name: bronze_public_safety_news_jev
         description: >
           Jev (TypeSafe) public-safety topic classification and structured rationale signals, one row per story

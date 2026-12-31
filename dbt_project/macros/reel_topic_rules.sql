@@ -39,6 +39,14 @@
 4
 {%- endmacro %}
 
+{% macro reel_topic_screen_min_mentions() -%}
+2
+{%- endmacro %}
+
+{% macro reel_minute_jev_cutoff() -%}
+{{ var('reel_minute_jev_cutoff', 1.01) }}
+{%- endmacro %}
+
 {% macro reel_topic_said_enough(mentions, phrases) -%}
 ({{ mentions }} >= 5 or ({{ mentions }} >= {{ reel_topic_min_mentions() }} and cardinality({{ phrases }}) >= 3))
 {%- endmacro %}
