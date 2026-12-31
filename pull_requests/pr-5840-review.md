@@ -1,54 +1,32 @@
 ---
 pr: 5840
+issue: 5837
 branch: fix/5837-reel-words-gaps
 title: "fix(reels): the large words have no gaps, and planning words are put right"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 3d2d456c268dba04a32a862dd924bec4c826131d
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: claude-code
+head_sha: 664ed3eb40998ba86a6498acaf20c56bf3edc453
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(reels): the large words have no gaps, and planning words are put right
+# PR 5840: no gaps in the large words under a clip
 
 ## Summary
-
-Automated review (#648) for PR #5840 on `fix/5837-reel-words-gaps`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+On the clip the owner reported, 12.4 of 60 seconds had no words; 0.2 now. Three planning words that YouTube's captions get wrong are put right.
 
 ## Scope of Change
-
-- `web_app/src/components/reels/ClipCaptions.test.tsx`
-- `web_app/src/components/reels/clipWords.ts`
-- `web_docs/docs/development/reels-design.md`
-
-## CI Status
-
-See the PR checks on `3d2d456c268d`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+`clipWords.ts`, its tests and `reels-design.md`. No API or data change.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
+### 🟡 Should fix
+None.
+### 🔵 Nits
+- The words are still timed from whole caption lines, so a word can light up a fraction of a second early or late.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Rules checked
+- Privacy: the hold-out rules are unchanged but for one false alarm (a role word such as "Applicant" is not a surname). New tests check that a real name in the same sentence is still held out, and that "…" stands for held-out lines.
+- No made-up words: only three known mistakes of the source are corrected, and the docs say so.
+- 33 tests pass.
