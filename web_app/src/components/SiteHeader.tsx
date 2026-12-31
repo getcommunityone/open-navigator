@@ -139,12 +139,13 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 /* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
 .site-header .sh-search { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
 .site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
-.site-header .sh-search select { flex: none; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid #d6d3d1; border-radius: 999px 0 0 999px; background: #f0efea; color: ${INK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
-.site-header .sh-search > button { display: grid; place-items: center; flex: none; width: 42px; height: 100%; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: ${INK}; cursor: pointer; }
+.site-header .sh-search > .search-kind { flex: none; height: 30px; margin-left: 6px; padding: 0 10px; border: 0; border-radius: 999px; background: #ccfbf1; color: #115e59; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.site-header .sh-search > .search-kind:hover { background: #99f6e4; }
+.site-header .sh-search > .search-kind span { margin-left: 6px; }
+.site-header .sh-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 10px 0 16px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; text-overflow: ellipsis; }
+.site-header .sh-search > [type="submit"] { display: grid; place-items: center; flex: none; width: 42px; height: 100%; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: ${INK}; cursor: pointer; }
 .site-header .sh-search > [role="listbox"] { top: 100%; right: auto; width: max(100%, 440px); }
 @media (max-width: 767px) {
-  .site-header .sh-search select { max-width: 88px; padding-left: 10px; font-size: 13px; }
   /* On a phone the drop-down spans the screen, measured from the header row rather than the narrow box. */
   .site-header .sh-search { position: static; }
   .site-header .sh-search > [role="listbox"] { left: 8px; right: 8px; width: auto; }

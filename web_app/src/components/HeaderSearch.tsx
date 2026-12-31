@@ -1,4 +1,4 @@
-// The header's search box (owner's design, 2026-12-26): a type, the words, and a drop-down of types and suggestions. It
+// The header's search box (owner's design, 2026-12-26): the words, and a drop-down of types and suggestions. It
 // searches the reader's place when there is one, and the whole country otherwise. On Home the same box is drawn in the
 // band at the top of the page instead of the header (#5484), so Home has one search box.
 import { useEffect, useRef, useState } from 'react'
@@ -128,6 +128,11 @@ export default function HeaderSearch({
     setOpen(false)
     setHighlighted(null)
   }
+  /** Choose a type, and go back to the words. */
+  const chooseKind = (next: LookingFor) => {
+    setKind(next)
+    box.current?.focus()
+  }
   const searchFor = (words: string) => {
     const params = new URLSearchParams(words ? { q: words } : {})
     // Looking for towns searches every place.
@@ -173,6 +178,15 @@ export default function HeaderSearch({
       className={variant === 'hero' ? 'hh-search' : 'sh-search'}
       data-testid={variant === 'hero' ? 'home-hero-search' : undefined}
       data-kind={kind}
+      // Tab goes on from the words into the panel, so the types are reached without a mouse; leaving the box closes it.
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) close()
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !expanded) return
+        box.current?.focus()
+        close()
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         const chosen = options[active]
@@ -184,14 +198,13 @@ export default function HeaderSearch({
         void searchOrOpenTown(action.words)
       }}
     >
-      <select aria-label="Search by type" value={kind} onChange={(e) => setKind(e.target.value as LookingFor)}>
-        <option value="all">All</option>
-        {LOOKING_FOR.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      {/* A chosen type shows here as one button that takes it off; the types themselves are in the panel below (#5817). */}
+      {choice && (
+        <button type="button" className="search-kind" data-testid="search-kind" aria-label={`Searching ${choice.label}. Search everything instead`} onClick={() => chooseKind('all')}>
+          {choice.label}
+          <span aria-hidden="true">×</span>
+        </button>
+      )}
       <input
         ref={box}
         type="text"
@@ -213,9 +226,7 @@ export default function HeaderSearch({
         }}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
-        onBlur={close}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') return close()
           if (!expanded || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
           e.preventDefault()
           setHighlighted(stepOption(options, highlighted, e.key === 'ArrowDown' ? 1 : -1))
@@ -227,22 +238,22 @@ export default function HeaderSearch({
       {expanded && (
         <SearchPanel
           groups={groups}
-          // Once the reader types, what matches comes first; the type stays in the drop-down beside the words.
+          // Once the reader types, what matches comes first; a chosen type stays beside the words.
           header={!typing && (
             <div className="px-4 pb-3 pt-1">
               <div className="flex items-center justify-between">
                 <span className={heading}>Search by type</span>
-                <button type="button" onClick={() => setKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
+                <button type="button" onClick={() => chooseKind('all')} aria-pressed={kind === 'all'} className="min-h-[32px] text-sm font-bold text-teal-700 hover:underline">
                   All
                 </button>
               </div>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div role="group" aria-label="Search by type" className="mt-2 flex flex-wrap gap-2">
                 {LOOKING_FOR.map((o) => (
                   <button
                     key={o.id}
                     type="button"
                     aria-pressed={kind === o.id}
-                    onClick={() => setKind(o.id)}
+                    onClick={() => chooseKind(o.id)}
                     className={`${chip} ${kind === o.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'}`}
                   >
                     {o.label}
