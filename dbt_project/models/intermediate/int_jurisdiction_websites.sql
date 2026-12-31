@@ -15,6 +15,9 @@
   {%- set wikidata_enriched = "(select null::text as geoid, null::text as state_code, null::text as official_website, null::text as wikidata_id, null::text as jurisdiction_name, null::timestamptz as wikidata_fetched_at, null::timestamptz as source_ingested_at, null::text as jurisdiction_type where false)" -%}
 {%- endif %}
 {%- set lookup_rel = load_relation(source('bronze', 'bronze_website_lookup_answer')) if execute else none -%}
+{#- #5754: the save-a-page table is made by the first use of that page, and has correct_url since #5754. -#}
+{%- set saved_page_rel = load_relation(source('bronze', 'bronze_saved_page_task')) if execute else none -%}
+{%- set has_correct_url = saved_page_rel is not none and 'correct_url' in (adapter.get_columns_in_relation(saved_page_rel) | map(attribute='name') | list) -%}
 {%- set carry_wikidata = execute and wikidata_rel is none and load_relation(this) is not none %}
 
 -- Relation in Postgres: intermediate.int_jurisdiction_websites (see dbt intermediate +schema).
@@ -1018,6 +1021,21 @@ jurisdiction_url_override_seed AS (
       AND TRIM(ob.jurisdiction_id) <> ''
       AND ob.website_url IS NOT NULL
       AND TRIM(ob.website_url) <> ''
+{%- if has_correct_url %}
+    -- #5754: the address a government's old page names as its official website, or that a person gave on the
+    -- save-a-page queue. A row in the seed wins.
+    UNION ALL
+    SELECT t.jurisdiction_id, t.correct_url
+    FROM (
+        SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, correct_url
+        FROM {{ source('bronze', 'bronze_saved_page_task') }}
+        WHERE jurisdiction_id IS NOT NULL AND correct_url IS NOT NULL AND status = 'done'
+        ORDER BY jurisdiction_id, submitted_at DESC, task_id DESC
+    ) t
+    WHERE NOT EXISTS (
+        SELECT 1 FROM {{ ref('jurisdiction_website_url_overrides') }} o WHERE TRIM(o.jurisdiction_id) = t.jurisdiction_id
+    )
+{%- endif %}
 ),
 
 -- Census GEOIDs embed 2-digit state FIPS at the left; map to USPS for orphan overrides (no int_jurisdictions row).

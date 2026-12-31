@@ -23,6 +23,7 @@ import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import JustDecided from '../../components/place/JustDecided'
 import LawsAndBills from '../../components/place/LawsAndBills'
+import { officialVotesQuery } from '../../components/place/OfficialVotes'
 import VotesCard from '../../components/place/VotesCard'
 import LatestMeetingsList from '../../components/place/LatestMeetingsList'
 import NextUp from '../../components/place/NextUp'
@@ -516,6 +517,8 @@ export default function TownFrontPage() {
     queryFn: () => fetchMeetings({ jurisdictionId: id, sort: 'recent', limit: LATEST }).then((r) => r.items),
     staleTime: 5 * 60_000,
   })
+  const votes = useQuery(officialVotesQuery(id))
+  const hasVotes = (votes.data?.items?.length ?? 0) > 0
   const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
@@ -543,7 +546,7 @@ export default function TownFrontPage() {
   const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing =
     !storiesPending && !storiesFailed && !comingUp.isPending && !comingUpFailed && !showStories && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
-  const side = upcoming.length > 0 || eventCount > 0 || events.isError || comingUp.isPending || comingUpFailed || hasNews
+  const side = hasVotes || upcoming.length > 0 || eventCount > 0 || events.isError || comingUp.isPending || comingUpFailed || hasNews
 
   return (
     <div data-testid="town-front">
@@ -597,12 +600,13 @@ export default function TownFrontPage() {
                 )}
               </>
             )}
-            <VotesCard key={id} placeId={id} placeName={place.name} section />
           </div>
         )}
         {side && (
           <div className={`min-w-0 space-y-8 ${nothing ? '' : 'lg:col-start-2 lg:row-span-2 lg:row-start-1'}`}>
-            {/* News first (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
+            {/* The votes first (#5765): who voted which way is what the page is opened for. Then the news. */}
+            {hasVotes && <div className="[&>section]:mt-0"><VotesCard key={id} placeId={id} placeName={place.name} section /></div>}
+            {/* News before what's coming up (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
             {hasNews && <LatestNews data={news.data} place={place} first />}
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
             {comingUpFailed && (

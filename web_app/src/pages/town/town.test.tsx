@@ -86,28 +86,30 @@ const edition = (sections: Partial<Record<'decisions' | 'meetings' | 'next_week'
   ({ week_start: '2026-01-05', edition_kind: 'place', sections: { decisions: [], meetings: [], next_week: [], ...sections }, ...over }) as unknown as EditionDetail
 
 describe('addresses and tabs', () => {
-  it('names the tabs in the site map order, each with its own address', () => {
+  it('names six tabs at most and keeps the rest behind More, each with its own address (#5765)', () => {
     const tabs = townTabs('testville_0100001')
-    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
+    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Meetings', 'Government', 'Taxes', 'Community', 'Our Town Weekly'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
     expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
-    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
+    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Government', 'Events', 'Taxes'])
     // Owner, 2026-12-29 (#5628): News is second, and only when we hold a story about the town.
     expect(tabs.map((t) => t.label)).not.toContain('News')
     expect(townTabs('testville_0100001', { news: true }).slice(0, 2)).toMatchObject([{ label: 'Front Page' }, { label: 'News', to: '/jurisdiction/testville_0100001/news' }])
     // #4221: and the Schools tab only when it has public schools on file.
     expect(tabs.map((t) => t.label)).not.toContain('Schools')
-    expect(townTabs('testville_0100001', { schools: true }).map((t) => t.label).slice(1, 4)).toEqual(['Government', 'Schools', 'Community'])
+    expect(townTabs('testville_0100001', { schools: true }).filter((t) => t.more).map((t) => t.label)).toEqual(['Schools', 'Community', 'Our Town Weekly'])
     // #4225: and the Public Safety tab only when it has a fire, EMS or police station on file.
     expect(tabs.map((t) => t.label)).not.toContain('Public Safety')
-    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).map((t) => t.label).slice(1, 5)).toEqual([
-      'Government',
+    expect(townTabs('testville_0100001', { schools: true, publicSafety: true }).filter((t) => t.more).map((t) => t.label)).toEqual([
       'Schools',
       'Public Safety',
       'Community',
+      'Our Town Weekly',
     ])
+    const all = townTabs('testville_0100001', { events: true, news: true, schools: true, publicSafety: true })
+    expect(all.filter((t) => !t.more).map((t) => t.label)).toEqual(['Front Page', 'News', 'Meetings', 'Government', 'Events', 'Taxes'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -294,6 +296,15 @@ describe('the masthead', () => {
     // Follow and topic alerts are in the box Get weekly updates opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
+  })
+
+  it('names the open section on More when it is one of those behind it (#5765)', () => {
+    const at0 = at
+    const more = (at: string) => draw(<TownMasthead place={town} photo={null} front={false} today={at0} />, at).split('data-testid="town-more"')[1]!
+    const front = more('/jurisdiction/testville_0100001')
+    expect(front).toMatch(/aria-expanded="false"[^>]*>More</)
+    expect(front).toMatch(/<ul id="town-more-list" hidden=""/)
+    expect(more('/jurisdiction/testville_0100001/community')).toMatch(/More, open: <\/span>Community</)
   })
 
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {

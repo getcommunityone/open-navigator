@@ -89,6 +89,24 @@ describe('the banner', () => {
     expect(list.split(/<[^>]*>/).join('')).not.toMatch(/\d/)
   })
 
+  it('asks a question on each topic’s card, beside its picture, with the pictures credited', () => {
+    const live = ['data-centers', 'license-plate-readers', 'short-term-rentals', 'guns', 'pickleball', 'water-fluoridation'].map((id) => ({ id, title: id })) as unknown as LiveStory[]
+    const html = draw(<HomeTalking topics={live} />)
+    expect(html.match(/<li/g)).toHaveLength(6)
+    // Three real meetings, and an illustration for each topic with no still chosen.
+    expect(html.match(/data-topic-still=/g)).toHaveLength(3)
+    expect(html.match(/data-story-picture=/g)).toHaveLength(3)
+    expect(html.match(/font-display text-\[17px\][^>]*>[^<]+\?</g)).toHaveLength(6)
+    expect(html).toContain('data-testid="picture-note"')
+  })
+
+  it('credits the meetings, and says nothing of AI when every picture is a real one', () => {
+    const live = ['data-centers', 'license-plate-readers', 'short-term-rentals'].map((id) => ({ id, title: id })) as unknown as LiveStory[]
+    const html = draw(<HomeTalking topics={live} />)
+    expect(html).toContain('Pictures: public meetings in Barron County, Wisconsin; Tuscaloosa, Alabama; Orem, Utah')
+    expect(html).not.toContain('AI illustration')
+  })
+
   it('holds the topics’ room while the list is read, and never shows part of it', () => {
     const html = draw(<HomeTalking topics={topics.slice(0, 1)} waiting />)
     expect(html).toContain('data-testid="home-talking-waiting"')

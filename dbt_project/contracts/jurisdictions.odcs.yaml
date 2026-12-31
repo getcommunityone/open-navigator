@@ -119,7 +119,7 @@ schema:
     name: website_url
     logicalType: string
     physicalType: text
-    description: Best single official website (ranked by source quality from int_jurisdiction_websites). NULL where unknown.
+    description: 'The government''s main website: the address at least two sources agree on, before a single source''s word (int_jurisdiction_best_website). NULL where unknown.'
   - id: is_government
     name: is_government
     logicalType: boolean

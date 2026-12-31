@@ -77,7 +77,7 @@ models:
         description: "Centroid longitude."
         data_type: numeric
       - name: website_url
-        description: "Best single official website (ranked by source quality from int_jurisdiction_websites). NULL where unknown."
+        description: "The government's main website: the address at least two sources agree on, before a single source's word (int_jurisdiction_best_website). NULL where unknown."
         data_type: text
       - name: is_government
         description: >

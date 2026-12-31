@@ -79,9 +79,10 @@ import re
 import socket
 import time
 from collections import Counter, defaultdict, deque
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +102,7 @@ from scrapers.discovery.municode_sweep import (
     core_name,
     name_index,
 )
+from scrapers.discovery.scrape_http import _direct_get
 from scrapers.discovery.survey_meeting_sources import (
     STATE_NAMES,
     Government,
@@ -108,6 +110,7 @@ from scrapers.discovery.survey_meeting_sources import (
     names_state,
     vendor_host_agrees_with_state,
 )
+from scrapers.net.direct import direct_interface
 from scrapers.platforms.http import (
     _SEARCH_ENGINES,
     ROBOT_NAME,
@@ -116,6 +119,7 @@ from scrapers.platforms.http import (
     robots_allows,
     robots_crawl_delay,
 )
+from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
@@ -592,16 +596,33 @@ def judge(place: Place, guess: Guess, text: str, index: dict[tuple[str, bool, st
     return "found", "the address is the place's own name and state" + ("; its events name it" if named else "")
 
 
-async def probe(client: httpx.AsyncClient, vendor: Vendor, tenant: str) -> str | None:
+def www_twin(resp: httpx.Response, url: str) -> str | None:
+    """The host this answer forwards the same page to, when it differs only by ``www.`` (one in four own sites does)."""
+    if not 300 <= resp.status_code < 400:
+        return None
+    asked, to = httpx.URL(url), httpx.URL(url).join(resp.headers.get("location", ""))
+    same_page = to.path.rstrip("/").lower() == asked.path.rstrip("/").lower()
+    if to.scheme != "https" or not same_page or to.host == asked.host:
+        return None
+    return to.host if to.host.removeprefix("www.") == asked.host.removeprefix("www.") else None
+
+
+async def probe(
+    client: httpx.AsyncClient, vendor: Vendor, tenant: str, twins: dict[str, str] | None = None,
+    get: Callable[[str], Awaitable[httpx.Response]] | None = None,
+) -> str | None:
+    """The portal page's text, or None. ``twins`` notes the ``www.`` twin a government's own site forwards to."""
     url = vendor.probe_url(tenant)
     try:
-        resp = await client.get(url)
+        resp = await (get or client.get)(url)
     except httpx.HTTPError as exc:
         raise VendorError(repr(exc)[:200]) from exc
     ctype = resp.headers.get("content-type", "")
     reason = challenge_reason(resp.text if "html" in ctype else "", resp.status_code)
     if resp.status_code in (403, 429) or reason:
         raise VendorBlocked(f"{url}: {reason or resp.status_code}")
+    if vendor.trust_own_site and twins is not None and (twin := www_twin(resp, url)):
+        twins[tenant] = twin
     return vendor.read(resp)
 
 
@@ -735,9 +756,39 @@ class Session:
     resolved: dict[str, bool | None] | None = None
     pages: dict[str, str | None] | None = None
     robots: dict[str, bool] | None = None
+    home_line_get: Callable[[str], Awaitable[httpx.Response]] | None = None  # a GET outside the VPN, when there is one
+    home_line: dict[str, bool] | None = None  # host -> whether the home line was let in
 
     def __post_init__(self) -> None:
-        self.resolved, self.pages, self.robots = {}, {}, {}
+        self.resolved, self.pages, self.robots, self.home_line = {}, {}, {}, {}
+
+
+def refused(resp: httpx.Response) -> str | None:
+    """Why this answer is a refusal (a 403, a 429 or a bot check), or None."""
+    html = "html" in resp.headers.get("content-type", "")
+    reason = challenge_reason(resp.text if html else "", resp.status_code)
+    return reason or (str(resp.status_code) if resp.status_code in (403, 429) else None)
+
+
+async def own_site_get(s: Session, url: str) -> httpx.Response:
+    """GET a page on a government's own site. A 403 or a bot check over the VPN gets one try from the home line (#2555),
+    once per host; a host that lets the home line in is read that way from then on. A 429 is never retried."""
+    host = httpx.URL(url).host
+    if s.home_line_get and s.home_line.get(host):
+        return await s.home_line_get(url)
+    resp = await s.client.get(url)
+    if not s.home_line_get or host in s.home_line or resp.status_code == 429 or not refused(resp):
+        return resp
+    s.home_line[host] = False
+    await s.pacer.wait()
+    try:
+        again = await s.home_line_get(url)
+    except httpx.HTTPError:
+        return resp
+    if refused(again):
+        return again
+    s.home_line[host] = True
+    return again
 
 
 def _effective_crawl_delay(parser: Any, vendor: Vendor) -> float:
@@ -747,13 +798,16 @@ def _effective_crawl_delay(parser: Any, vendor: Vendor) -> float:
     return max((robots_crawl_delay(parser, a) for a in agents), default=0.0)
 
 
+MAX_OWN_SITE_DELAY_S = 60.0  # a site that asks for longer waits is left out
+
+
 async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
     host = vendor.host(tenant)
     if host not in s.robots:
         await s.pacer.wait()
         url = f"https://{host}/robots.txt"
         try:
-            resp = await s.client.get(url)
+            resp = await (own_site_get(s, url) if vendor.trust_own_site else s.client.get(url))
         except httpx.HTTPError as exc:
             raise VendorError(f"robots.txt: {exc!r}"[:200]) from exc
         ctype = resp.headers.get("content-type", "")
@@ -762,10 +816,17 @@ async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
             raise VendorBlocked(f"{url}: {reason or resp.status_code}")
         parser = parse_robots(url, resp.status_code, resp.text)
         delay = _effective_crawl_delay(parser, vendor)
-        if delay > s.pacer.gap and not vendor.trust_own_site:
+        if vendor.trust_own_site:  # each host is another government's: its delay is waited here, not set for all
+            if delay > MAX_OWN_SITE_DELAY_S:
+                s.robots[host] = False
+                return False
+            if delay > s.pacer.gap:
+                await asyncio.sleep(delay - s.pacer.gap)
+        elif delay > s.pacer.gap:
             logger.info("{}: honouring Crawl-delay of {}s (raising gap from {}s)", host, delay, s.pacer.gap)
             s.pacer.gap = delay
-        if not vendor.respect_robots_disallow:
+        # A government's own .gov, .mil or .us site is public record: its Disallow doesn't stop us (owner, #2736).
+        if not vendor.respect_robots_disallow or (vendor.trust_own_site and is_government_host(host)):
             s.robots[host] = True
         else:
             s.robots[host] = robots_allows(parser, vendor.probe_url(tenant), ROBOT_NAME)
@@ -777,7 +838,9 @@ async def check_place(
 ) -> Outcome:
     tried: list[str] = []
     last: Outcome | None = None
-    for g in vendor.guesses(place):
+    guesses = vendor.guesses(place)
+    twins: dict[str, str] = {}
+    for g in guesses:  # grows by one when the place's own site forwards to its www. twin
         tried.append(g.host)
         host = vendor.host(g.host)
         try:
@@ -794,8 +857,11 @@ async def check_place(
                 continue
             if host not in s.pages:
                 await s.pacer.wait()
-                s.pages[host] = await probe(s.client, vendor, g.host)
+                s.pages[host] = await probe(
+                    s.client, vendor, g.host, twins, partial(own_site_get, s) if vendor.trust_own_site else None)
             text = s.pages[host]
+            if text is None and (twin := twins.get(g.host)) and twin not in tried:
+                guesses.append(Guess(twin, g.kind))
         except VendorBlocked as exc:
             return Outcome(place.jurisdiction_id, "blocked", g.host, tried, str(exc)[:300])
         except VendorError as exc:
@@ -971,6 +1037,8 @@ async def sweep(
         if crawl_delay > args.gap:
             logger.info("{}: honouring Crawl-delay of {}s (overriding --gap {}s)", vendor.name, crawl_delay, args.gap)
         session = Session(client, Pacer(gap), Pacer(DNS_GAP_S), resolver)
+        if own and vendor.trust_own_site and direct_interface():
+            session.home_line_get = lambda url: _direct_get(client, url, {})
         errors_in_a_row = 0
         refusals: deque[bool] = deque(maxlen=REFUSALS_OF_LAST)
         # A site that refused us is settled only if the search doesn't end because every site refuses.
