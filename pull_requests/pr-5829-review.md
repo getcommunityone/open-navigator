@@ -1,62 +1,46 @@
 ---
 pr: 5829
+issue: 5824
 branch: fix/5824-meeting-card-pictures
 title: "fix(web_app): meeting cards with no video get a picture, and Disputed decisions widens on its own"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 6194a1eb5b78d72dd2b76f2f0b6fa45b3b510c20
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: claude-code
+head_sha: 2843926cfb826404f0a2551439a55d8ac8c59d47
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): meeting cards with no video get a picture, and Disputed decisions widens on its own
+# PR 5829: pictures on cards with no video, and Disputed decisions
 
 ## Summary
 
-Automated review (#648) for PR #5829 on `fix/5824-meeting-card-pictures`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A meeting card with no video now has a picture of its subject instead of an empty box. "Disputed decisions" said there were
+none for Tuscaloosa because the row stopped at the first window; it now widens until it has some, and says which window it is.
 
 ## Scope of Change
 
-- `pull_requests/assets/5824/h-pc-disputed.png`
-- `pull_requests/assets/5824/h-pc-latest.png`
-- `pull_requests/assets/5824/h-ph-latest.png`
-- `web_app/src/components/StoryLenses.tsx`
-- `web_app/src/components/storyLensesPictures.test.tsx`
-- `web_app/src/hooks/useMeetingHighlights.test.ts`
-- `web_app/src/hooks/useMeetingHighlights.ts`
-- `web_app/src/utils/homeWindow.test.ts`
-- `web_app/src/utils/homeWindow.ts`
-- `web_docs/docs/development/code-walkthrough.md`
-- `web_docs/docs/development/story-pictures.md`
-
-## CI Status
-
-See the PR checks on `6194a1eb5b78`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+`StoryLenses.tsx` (the picture and its one note), `homeWindow.ts` and `useMeetingHighlights.ts` (when to widen), their
+tests, and two docs pages. No API or data change.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- The side card "How your officials voted" holds newer split votes that this row's list doesn't use. That is how the data is
+  built and was so before this change.
 
-## Verdict
+## Rules checked
 
-**approve**
+- No made-up data: the cards are real decisions, the window is named on the row, and the pictures are marked as pictures of
+  the subject, not of the meeting.
+- 32 tests in the changed files pass, the type check is clean, and the row was photographed on computer and phone
+  (`pull_requests/assets/5824/`).
+- Privacy, neutrality and content safety: no new text or personal data is served.
