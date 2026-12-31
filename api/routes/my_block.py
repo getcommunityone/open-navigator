@@ -66,6 +66,8 @@ _PLACE_ITEMS = (
 )
 _OUTDOOR_COUNT = (
     "SELECT x.kind, count(*) AS total, sum(x.parking_spaces) AS spaces, count(x.parking_spaces) AS with_spaces, "
+    "sum(x.parking_spaces) FILTER (WHERE x.access = 'permit') AS permit, "
+    "sum(x.parking_spaces) FILTER (WHERE x.access = 'customers') AS customers, "
     "sum(x.length_m) AS meters FROM outdoor_place x WHERE {where} AND x.kind = ANY($2::text[]) GROUP BY 1"
 )
 _OUTDOOR_ITEMS = (
@@ -75,7 +77,7 @@ _OUTDOOR_ITEMS = (
     "NULLS LAST, x.outdoor_place_id) AS n FROM outdoor_place x WHERE {where} AND x.kind = ANY($2::text[])) i "
     "WHERE i.n <= $3 ORDER BY i.kind, i.n"
 )
-_NEWEST_SQL = "SELECT max(day) FROM nearby_place WHERE kind = 'crash'"
+_SPAN_SQL = "SELECT min(day) AS oldest, max(day) AS newest FROM nearby_place WHERE kind = 'crash'"
 
 
 class MyBlockRequest(BaseModel):
@@ -95,7 +97,7 @@ class MyBlockRequest(BaseModel):
     kinds: list[Kind] = Field(default=list(KINDS), min_length=1)
     since: date | None = Field(None, description="Crashes are filtered by whole month. Other kinds have no date: see undated.")
     #: How many of each kind are listed.
-    limit: int = Field(5, ge=1, le=100)
+    limit: int = Field(5, ge=1, le=500)
 
     @model_validator(mode="after")
     def _one_area(self) -> MyBlockRequest:
@@ -130,6 +132,8 @@ class MyBlockLevel(BaseModel):
     )
     parking_spaces: int | None = Field(None, description="Spaces in the parking areas that record a number; null when none does.")
     parking_areas_with_spaces: int = 0
+    parking_spaces_by_permit: int = Field(0, description="Of parking_spaces, those the map marks as by permit.")
+    parking_spaces_for_customers: int = Field(0, description="Of parking_spaces, those the map marks as for customers.")
     bike_miles: float | None = Field(None, description="Miles of mapped bike paths and lanes, each side of a road counted once.")
 
 
@@ -145,6 +149,7 @@ class MyBlock(BaseModel):
     )
     unavailable: list[Kind] = Field(default_factory=list, description="Kinds that couldn't be read. Not the same as none.")
     newest: dict[Kind, str] = Field(default_factory=dict, description="The newest day a dated kind has anywhere.")
+    oldest: dict[Kind, str] = Field(default_factory=dict, description="The oldest day a dated kind has anywhere.")
 
 
 def _outdoor_detail(r: Any) -> str | None:
@@ -215,14 +220,17 @@ async def my_block(body: MyBlockRequest, response: Response) -> MyBlock:
                             for r in rows:
                                 if r["kind"] == "parking" and r["with_spaces"]:
                                     lv.parking_spaces, lv.parking_areas_with_spaces = int(r["spaces"]), int(r["with_spaces"])
+                                    lv.parking_spaces_by_permit = int(r["permit"] or 0)
+                                    lv.parking_spaces_for_customers = int(r["customers"] or 0)
                             meters = sum(float(r["meters"] or 0) for r in rows if r["kind"] in ("bike_path", "bike_lane"))
                             lv.bike_miles = round(meters / METERS_PER_MILE, 1) if meters else None
                 if "crash" in asked["nearby"]:
                     try:
-                        if newest := await conn.fetchval(_NEWEST_SQL):
-                            answer.newest["crash"] = newest.isoformat()
+                        span_row = await conn.fetchrow(_SPAN_SQL)
+                        if span_row and span_row["newest"]:
+                            answer.newest["crash"], answer.oldest["crash"] = span_row["newest"].isoformat(), span_row["oldest"].isoformat()
                     except Exception as exc:  # noqa: BLE001 - the counts stand without it
-                        logger.warning("my block: the newest crash could not be read ({})", type(exc).__name__)
+                        logger.warning("my block: the years of the crashes could not be read ({})", type(exc).__name__)
                 answer.level = body.level or next((lv.level for lv in answer.levels if any(lv.counts.values())), None)
                 if answer.level in areas:
                     for table in asked:

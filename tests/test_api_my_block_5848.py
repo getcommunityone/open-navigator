@@ -38,7 +38,10 @@ class _Conn:
         self.counts, self.items, self.fail, self.calls = counts, items or {}, fail, []
 
     async def fetchval(self, sql: str, *params: Any) -> Any:
-        return ZIP if "census_tract_zip" in sql else date(2024, 12, 1)
+        return ZIP
+
+    async def fetchrow(self, sql: str, *params: Any) -> Any:
+        return {"oldest": date(2020, 1, 1), "newest": date(2024, 12, 1)}
 
     async def fetch(self, sql: str, *params: Any) -> list[dict]:
         table = "outdoor_place" if "outdoor_place" in sql else "nearby_place"
@@ -63,8 +66,8 @@ def _n(kind: str, total: int, loose: int = 0) -> dict[str, Any]:
     return {"kind": kind, "total": total, "loose": loose}
 
 
-def _o(kind: str, total: int, spaces=None, with_spaces=0, meters=None) -> dict[str, Any]:
-    return {"kind": kind, "total": total, "spaces": spaces, "with_spaces": with_spaces, "meters": meters}
+def _o(kind: str, total: int, spaces=None, with_spaces=0, meters=None, permit=None, customers=None) -> dict[str, Any]:
+    return {"kind": kind, "total": total, "spaces": spaces, "with_spaces": with_spaces, "meters": meters, "permit": permit, "customers": customers}
 
 
 def _post(monkeypatch: pytest.MonkeyPatch, conn: _Conn, **body: Any):
@@ -128,6 +131,12 @@ def test_a_time_filter_keeps_whole_months():
     assert "x.day >= date_trunc('month', $3::date)::date" in my_block._PLACE_ITEMS
 
 
+def test_parking_says_whose_spaces_they_are(monkeypatch):
+    rows = {("outdoor_place", ZIP): [_o("parking", 9, spaces=100, with_spaces=3, permit=60, customers=10)]}
+    lv = _post(monkeypatch, _Conn(rows), zip=ZIP, kinds=["parking"]).json()["levels"][0]
+    assert (lv["parking_spaces"], lv["parking_spaces_by_permit"], lv["parking_spaces_for_customers"]) == (100, 60, 10)
+
+
 def test_a_link_that_is_not_one_is_left_out(monkeypatch):
     rows = {"nearby_place": [_near("health", source_url="NOT AVAILABLE"), _near("health", source_url="www.example.org")]}
     d = _post(monkeypatch, _Conn({("nearby_place", ZIP): [_n("health", 2)]}, rows), zip=ZIP).json()
@@ -136,17 +145,17 @@ def test_a_link_that_is_not_one_is_left_out(monkeypatch):
 
 def test_the_newest_crash_failing_leaves_the_counts(monkeypatch):
     class Conn(_Conn):
-        async def fetchval(self, sql, *params):
+        async def fetchrow(self, sql, *params):
             raise RuntimeError("no")
 
     d = _post(monkeypatch, Conn({("nearby_place", ZIP): [_n("crash", 2)]}), zip=ZIP, kinds=["crash"]).json()
-    assert d["levels"][0]["counts"] == {"crash": 2} and d["newest"] == {} and d["unavailable"] == []
+    assert d["levels"][0]["counts"] == {"crash": 2} and d["newest"] == d["oldest"] == {} and d["unavailable"] == []
 
 
 def test_a_time_filter_says_which_kinds_have_no_date(monkeypatch):
     conn = _Conn({("nearby_place", ZIP): [_n("crash", 1)]}, {"nearby_place": [_near("crash", day=date(2024, 6, 1))]})
     d = _post(monkeypatch, conn, zip=ZIP, since="2024-01-01", kinds=["crash", "camera", "park"]).json()
-    assert d["undated"] == ["camera", "park"] and d["newest"] == {"crash": "2024-12-01"}
+    assert d["undated"] == ["camera", "park"] and d["newest"] == {"crash": "2024-12-01"} and d["oldest"] == {"crash": "2020-01-01"}
     assert d["items"][0]["day"] == "2024-06-01"
     assert all(c[2][2] == date(2024, 1, 1) for c in conn.calls if c[0] == "nearby_place")
     assert _post(monkeypatch, conn, zip=ZIP, kinds=["camera"]).json()["undated"] == []
