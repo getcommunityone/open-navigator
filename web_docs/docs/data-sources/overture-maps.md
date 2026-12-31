@@ -57,8 +57,8 @@ python -m ingestion.osm.outdoors --write   # and load them into bronze
 - A count is what volunteers have mapped, not what exists. Coverage differs by town, so never compare towns by it.
 - About 1 parking area in 18 records its number of spaces (96,701 of 1,756,468 in the December 2026 release, with parts of Canada
   and Mexico in the box). Where none is recorded we say so. We never work one out from the size of the lot.
-- Bike lanes are undercounted: the bulk file has no column for lanes mapped as "on both sides" in one tag (about 1 in 20 of
-  Alabama's on-road lanes).
+- Bike lanes are undercounted: the bulk file has no column for lanes mapped as "on both sides" in one tag. We haven't measured
+  how many that leaves out.
 - Places marked private or closed to the public are left out.
 - A path or a large park is placed by its middle, so it counts for one neighborhood even when it crosses several.
 
@@ -70,4 +70,5 @@ Show **"© OpenStreetMap contributors, Overture Maps Foundation"** wherever a pl
 ## Related
 
 - [Citations](./citations.md)
+- [My block: what is around a reader](../development/my-block-around-you.md)
 - [Venues and parks on the Entertainment map](../development/entertainment-locations-layer.md)

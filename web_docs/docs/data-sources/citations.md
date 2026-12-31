@@ -47,7 +47,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#parking-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #546E7A'}}>
  <strong> Parking data</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>Geofabrik (OpenStreetMap), Data.gov, ArcGIS Hub, Parking Reform Network</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Overture Maps, Geofabrik (OpenStreetMap), Data.gov, ArcGIS Hub, Parking Reform Network</span>
  </a>
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
@@ -2124,17 +2124,6 @@ more than 8,000 community reports by later in the year.
   from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
 
-### Overture Maps (parks, parking, bus stops and sports fields)
-
-**Organization:** Overture Maps Foundation, from OpenStreetMap contributors' data
-**What they do:** Publish a free map of the world as monthly bulk files.
-
-- **Files:** https://docs.overturemaps.org/ (attribution: https://docs.overturemaps.org/attribution/)
-- **How we use it:** parks, playgrounds, sports fields, parking, bike racks, bus stops and car chargers in the United States
-  (`python -m ingestion.osm.outdoors`, [#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Bike paths and
-  lanes come from Layercake, below. See [the source page](./overture-maps.md).
-- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors, Overture Maps Foundation".
-
 ### OpenStreetMap US Layercake (venues and parks)
 
 **Organization:** OpenStreetMap US, from OpenStreetMap contributors' data
@@ -2192,9 +2181,19 @@ industrial, government and others), floor area, height and address. Checked for 
 
 ## Parking data
 
-Sources for where people can park. **None of these is loaded yet.** Our first parking data is planned from Overture Maps,
-which is made from OpenStreetMap ([#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Checked on
-30 December 2026.
+Sources for where people can park. **Only Overture Maps is loaded** ([#5847](https://github.com/getcommunityone/open-navigator/issues/5847)).
+The rest are cited and linked. Checked on 30 December 2026.
+
+### Overture Maps (parks, parking, bus stops and sports fields)
+
+**Organization:** Overture Maps Foundation, from OpenStreetMap contributors' data
+**What they do:** Publish a free map of the world as monthly bulk files.
+
+- **Files:** https://docs.overturemaps.org/ (attribution: https://docs.overturemaps.org/attribution/)
+- **How we use it:** parks, playgrounds, sports fields, parking, bike racks, bus stops and car chargers in the United States
+  (`python -m ingestion.osm.outdoors`, [#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Bike paths and
+  lanes come from [Layercake](#openstreetmap-us-layercake-venues-and-parks). See [the source page](./overture-maps.md).
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors, Overture Maps Foundation".
 
 ### Geofabrik (OpenStreetMap downloads)
 
