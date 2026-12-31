@@ -5,7 +5,7 @@ title: "feat(web_app): on a phone, nothing is cut off and the weekly email's but
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 9a5fa4779cf28bf9eae9bf51d4fc3df47e98bcea
+head_sha: 50c5315bb8b4ab887ea3a8a057efcf617840fa2c
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5865 on `feat/5863-phone-first-screen`. Heuristi
 
 ## Scope of Change
 
+- `pull_requests/pr-5865-review.md`
 - `web_app/src/components/explorer/ExplorerMapLayout.tsx`
 - `web_app/src/components/explorer/MapPickers.tsx`
 - `web_app/src/components/feed/Feed.test.tsx`
@@ -26,18 +27,21 @@ Automated review (#648) for PR #5865 on `feat/5863-phone-first-screen`. Heuristi
 - `web_app/src/components/feed/FeedPostCard.tsx`
 - `web_app/src/components/feed/WeeklyBox.test.tsx`
 - `web_app/src/components/feed/WeeklyBox.tsx`
+- `web_app/src/components/meeting-chat/MeetingChatSidebar.tsx`
 - `web_app/src/components/place/TownMoreTabs.tsx`
 - `web_app/src/components/place/WeeklyStrip.tsx`
 - `web_app/src/components/place/townFrontPage.test.tsx`
 - `web_app/src/pages/town/TownLayout.tsx`
 - `web_app/src/pages/town/town.test.tsx`
+- `web_app/src/styles/hoverForMouseOnly.test.ts`
+- `web_app/tailwind.config.js`
 - `web_docs/docs/development/home-decisions-first.md`
 - `web_docs/docs/development/top-navigation-decision.md`
 - `web_docs/docs/development/your-town-pages.md`
 
 ## CI Status
 
-See the PR checks on `9a5fa4779cf2`.
+See the PR checks on `50c5315bb8b4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
