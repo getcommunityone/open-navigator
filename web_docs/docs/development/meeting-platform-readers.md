@@ -772,6 +772,29 @@ Facebook and Instagram.
 - A private group, and a resident's, campaign or news post, is never a source, even when it shows the meeting.
 - Where Facebook is all there is, the site shows no recording rather than a guess.
 
+## Videos with no captions: VidNavigator, with speakers
+
+Some platforms host the video and no captions (CivicClerk, for example). VidNavigator, our sponsor, reads the city's own
+video link and returns the words with speaker letters, so nothing is downloaded here
+([#5890](https://github.com/getcommunityone/open-navigator/issues/5890)). One credit covers 3 hours of video, speakers
+included. Credits are paid compute: a run needs the owner's yes and a cap.
+
+```bash
+python -m scrapers.platforms.vidnavigator_transcripts --portal stockbridgega.portal.civicclerk.com \
+  --body "City Council" --cap-credits 40 --out data/cache/vidnavigator_platform/stockbridge
+```
+
+That lists what it would do. Add `--apply` to spend credits and load the rows.
+
+- **Left out:** meetings that already have captions, and meetings archive.org already gives us a transcript for (same
+  town, same day). Newest meetings go first, three at a time.
+- **Never paid twice:** each answer, and the id of each job in progress, is kept in the `--out` folder. The same command
+  carries on a run that stopped. VidNavigator deletes an answer one hour after it finishes, so carry on within the hour.
+- **Rows:** `bronze.bronze_platform_meeting_caption` with `caption_source` `vidnavigator`. Speakers are letters (`A`, `B`),
+  never names, and the same letter in two meetings is not the same person. VidNavigator designs this for up to 8 speakers,
+  so in a crowded meeting two people may share a letter.
+- **Uploaded files get no speaker letters**, by VidNavigator's own docs. Only a link does.
+
 ## Swagit: bare host versus view page (#5113)
 
 A bare Swagit address (`https://<city>.new.swagit.com/`) can answer with a demo listing from 2014. The source survey now keeps the
