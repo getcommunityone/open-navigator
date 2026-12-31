@@ -34,6 +34,7 @@ from core_lib.privacy.sensitive import is_sensitive
 from loguru import logger
 
 from scrapers.suiteone.scrape import _resolve_dsn
+from scrapers.youtube.schema_guard import is_base_table, set_local_lock_timeout
 
 #: Raise it when a rule changes: every agenda is then read again.
 RULES_VERSION = 5
@@ -343,8 +344,10 @@ def run(dsn: str, limit: int | None = None, redo: bool = False, workers: int = 1
     started = time.monotonic()
     reading, writing = psycopg2.connect(dsn), psycopg2.connect(dsn)
     try:
-        with writing, writing.cursor() as w:
-            w.execute(_DDL)
+        if not is_base_table(writing, _TABLE):  # no DDL on a table others are reading (#5725)
+            with writing, writing.cursor() as w:
+                set_local_lock_timeout(w)
+                w.execute(_DDL)
         with reading.cursor("agenda_text") as cur:
             cur.itersize = 200
             cur.execute(_TODO_SQL + (" LIMIT %(limit)s" if limit else ""), {"redo": redo, "version": RULES_VERSION, "limit": limit})

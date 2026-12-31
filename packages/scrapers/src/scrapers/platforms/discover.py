@@ -473,13 +473,16 @@ def load_candidates(cur: Any, exclude_jurisdictions: Iterable[str], limit: int) 
 # The nightly list (#5725)
 # --------------------------------------------------------------------------------
 
-#: The platforms ``--due`` reads. Left out of ``run.READABLE_PLATFORMS``, because no reader or another command reads
-#: them: cablecast (no portal has ever listed a meeting) and primegov (robots.txt refuses them). novusagenda is dropped
-#: (#3237), and own_website and parentsquare have their own commands.
+#: The platforms ``--due`` reads. Left out of ``run.READABLE_PLATFORMS``: cablecast (no portal has ever listed a meeting).
+#: novusagenda is dropped (#3237), and own_website and parentsquare have their own commands.
 DUE_PLATFORMS: tuple[str, ...] = (
     "boardbook", "civicclerk", "civicplus_agenda_center", "civicweb", "eboard", "escribe", "granicus", "iqm2",
-    "legistar", "municode_meetings", "powerdms", "swagit", "vimeo",
+    "legistar", "municode_meetings", "powerdms", "primegov", "swagit", "vimeo",
 )
+#: Platforms neither ``--due`` nor the text read (``doctext``) asks for now. eBoard: every school board shares one host,
+#: which answered one board with an Incapsula page on 2026-12-31. A person has to look first whether that was a bot check
+#: (#5885); take it off this list when that issue is settled.
+PAUSED_PLATFORMS: tuple[str, ...] = ("eboard",)
 #: Vendors that serve every government from one host, the portal being "host/id": one site when it refuses us.
 ONE_HOST_PLATFORMS: tuple[str, ...] = ("boardbook", "eboard", "powerdms")
 #: A portal is active with a meeting dated this many days back to this many days ahead.
@@ -487,8 +490,10 @@ ACTIVE_BACK_DAYS = 14
 ACTIVE_AHEAD_DAYS = 7
 #: The groups, in the order they are read.
 DUE_GROUPS: tuple[str, ...] = ("week", "active", "quiet", "error", "refused")
-#: How long ago a portal of each group must have been read to be due. 30 days for a site that refused us.
-DUE_AFTER_HOURS: dict[str, int] = {"week": 20, "active": 20, "quiet": 7 * 24, "error": 30 * 24, "refused": 30 * 24}
+#: How long ago a portal of each group must have been read to be due: every night, every third, every seventh, and 30 days
+#: for one that failed or refused us. A few hours short of the full days, because a portal read late in one night has to be
+#: due when the night a week later starts.
+DUE_AFTER_HOURS: dict[str, int] = {"week": 20, "active": 68, "quiet": 7 * 24 - 4, "error": 30 * 24, "refused": 30 * 24}
 
 # A CivicClerk tenant can be stored under two addresses (x.civicclerk.com and x.portal.civicclerk.com); its meetings are
 # always under the second, so ``held_as`` is one per tenant. ``site`` is what a refusal closes: the same host with and
@@ -560,17 +565,18 @@ def due_targets(
 ) -> list[PortalTarget]:
     """The portals due for a read tonight, in the order to read them (#5725).
 
-    - **week** / **active**: a portal that answered, with a meeting from 14 days ago to 7 days ahead, not read for 20
-      hours. ``week`` has one today or in the next 7 days, and goes first.
-    - **quiet**: any other portal that answered, not read for 7 days.
+    - **week**: a portal that answered, with a meeting today or in the next 7 days, not read for 20 hours.
+    - **active**: a portal that answered, with a meeting in the last 14 days, not read for 68 hours (every third night).
+    - **quiet**: any other portal that answered, not read for 164 hours (every seventh night).
     - **error**: not read for 30 days.
     - **refused**: not read for 30 days; no portal of a site is listed while the site, with or without ``www.``, refused
       us in the last 30 days.
 
-    A portal robots.txt disallows is never listed. Within a group, the one read longest ago comes first. Each target
+    A portal robots.txt disallows is never listed, nor one of :data:`PAUSED_PLATFORMS`. Within a group, the one read longest ago comes first. Each target
     keeps its portal row's page, government and ``found_via``.
     """
-    wanted = [p for p in DUE_PLATFORMS if platforms is None or p in {x.lower() for x in platforms}]
+    wanted = [p for p in DUE_PLATFORMS
+              if p not in PAUSED_PLATFORMS and (platforms is None or p in {x.lower() for x in platforms})]
     if not wanted:
         return []
     cur.execute(

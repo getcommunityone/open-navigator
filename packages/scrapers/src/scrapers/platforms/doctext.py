@@ -51,6 +51,7 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -59,9 +60,13 @@ from loguru import logger
 
 from scrapers.discovery.scrape_http import prefers_direct, remember_direct_host
 from scrapers.net.direct import get_direct, get_with_direct_fallback, is_connection_failure
+from scrapers.discovery.meeting_source_fingerprints import challenge_reason
+from scrapers.platforms import refused
+from scrapers.platforms.discover import DUE_AFTER_HOURS, PAUSED_PLATFORMS
 from scrapers.platforms.http import vendor_interval
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
+from scrapers.youtube.schema_guard import set_local_lock_timeout
 
 # #3180: every platform whose meetings land in bronze_platform_meeting with document links. The default run reads them
 # all; it used to read only the first five, so CivicWeb, eScribe, IQM2, PrimeGov, NovusAGENDA, Municode Meetings and
@@ -136,13 +141,15 @@ def build_select_sql(
         if skip_done
         else ""
     )
-    platforms = "AND m.platform = ANY(%(platforms)s)" if with_platforms else ""
+    platforms = f"AND m.platform {'= ANY(%(platforms)s)' if with_platforms else '<> ALL(%(paused)s)'}"
     if with_places:
         platforms += "\n      AND m.jurisdiction_id = ANY(%(places)s)"
     # #3180: "Coming up" needs only the agendas of meetings today or later; a full catch-up of past minutes can wait.
     upcoming = "AND k.meeting_date >= current_date" if upcoming_only else ""
     since = "AND k.meeting_date BETWEEN current_date - %(days)s AND current_date + %(ahead)s" if recent else ""
     order = "k.meeting_date DESC, k.platform" if recent else "k.platform, k.meeting_date DESC"
+    if upcoming_only:  # #5725: the soonest meeting first, so a run that ends early has read the agendas that matter most
+        order = "k.meeting_date, k.platform"
     source_cols = ",\n       s.source_etag, s.source_last_modified" if with_source else ""
     source_join = (
         f"\nLEFT JOIN {_TEXT_TABLE} s ON s.jurisdiction_id = k.jurisdiction_id AND s.url_sha256 = k.url_sha256"
@@ -255,7 +262,7 @@ class PoliteFetcher:
         min_interval: float = 1.0,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
-        stopped_hosts: dict[str, int] | None = None,
+        stopped_hosts: dict[str, int | str] | None = None,
         home_line: Callable[..., Any | None] | None = None,
     ) -> None:
         self.client = client
@@ -265,7 +272,7 @@ class PoliteFetcher:
         self._clock = clock
         self._last: dict[str, float] = {}
         # Shared between the fetchers of one run (#5814), so a host that refused one of them is left alone by all.
-        self.stopped_hosts: dict[str, int] = {} if stopped_hosts is None else stopped_hosts
+        self.stopped_hosts: dict[str, int | str] = {} if stopped_hosts is None else stopped_hosts
 
     def _fetch(self, url: str, **kw: Any) -> Any:
         """One GET over the VPN, with one retry from the home line when the VPN is cut off or refused (403).
@@ -316,7 +323,7 @@ class PoliteFetcher:
 
         Follows redirects manually (expecting a client with ``follow_redirects=False``) so
         underscore-bucket S3 redirects can be rewritten to path-style before the TLS handshake
-        (#2022). A 403/429 stops the host for the rest of the run and returns None.
+        (#2022). A 403, a 429 or a bot-check page (#5725) stops the host for the rest of the run and returns None.
         Other HTTP errors raise (the caller records ``error``).
         """
         host = host_of(url)
@@ -344,9 +351,20 @@ class PoliteFetcher:
                 return None
             if resp.status_code == NOT_MODIFIED:
                 return resp
+            if reason := bot_check(resp):
+                self.stopped_hosts[hop_host] = reason
+                logger.warning("Bot check ({}) from {}: no more requests to this host in this run", reason, hop_host)
+                return None
             resp.raise_for_status()
             return resp
         raise httpx.TooManyRedirects(f"Exceeded {MAX_REDIRECTS} redirects for {url}")
+
+
+def bot_check(resp: Any) -> str | None:
+    """What kind of bot-check page this is, or None for anything else (#5725)."""
+    if "html" not in resp.headers.get("content-type", "").lower() or 400 <= resp.status_code != 503:
+        return None
+    return challenge_reason(resp.content.decode("utf-8", "replace"), resp.status_code)
 
 
 def html_visible_text(markup: bytes | str) -> str:
@@ -441,7 +459,7 @@ class _Refusals:
 
 
 def read_sites(
-    docs: Sequence[PortalDoc], client: _Getter, *, concurrency: int, min_interval: float, stopped_hosts: dict[str, int],
+    docs: Sequence[PortalDoc], client: _Getter, *, concurrency: int, min_interval: float, stopped_hosts: dict[str, int | str],
     home_line: Callable[..., Any | None] | None = None,
 ) -> Iterator[tuple[PortalDoc, Result]]:
     """Read ``concurrency`` sites at once, one request at a time each, and yield each document as it is read (#5814).
@@ -573,6 +591,16 @@ WHERE jurisdiction_id = %s AND url_sha256 = %s
 """
 
 
+def refused_sites(cur: Any) -> set[str]:
+    """The hosts of portals that refused the portal reader within its own wait (#5725)."""
+    cur.execute(
+        "SELECT DISTINCT split_part(portal, '/', 1) FROM bronze.bronze_platform_portal "
+        "WHERE status = 'blocked' AND checked_at > now() - make_interval(hours => %s)",
+        (DUE_AFTER_HOURS["refused"],),
+    )
+    return {refused.bare(row[0]) for row in cur.fetchall()}
+
+
 def select_docs(
     cur: Any,
     *,
@@ -589,7 +617,7 @@ def select_docs(
         skip_done=skip_done, with_platforms=bool(platforms), upcoming_only=upcoming_only, with_source=with_source,
         recent=days is not None, with_places=bool(places),
     )
-    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours, "days": days, "ahead": AHEAD_DAYS, "places": list(places)})
+    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours, "days": days, "ahead": AHEAD_DAYS, "places": list(places), "paused": list(PAUSED_PLATFORMS)})
     return [PortalDoc(*row) for row in cur.fetchall()]
 
 
@@ -605,12 +633,18 @@ def run(
     days: int | None = None,
     concurrency: int = 1,
     places: Sequence[str] = (),
+    refused_file: Path | None = None,
 ) -> tuple[int, int]:
-    """Extract portal documents. Returns (processed, with_text)."""
+    """Extract portal documents. Returns (processed, with_text).
+
+    A host that refused us lately, here (``refused_file``) or in the portal read, is not asked (#5725).
+    """
     import psycopg2
 
     conn = psycopg2.connect(dsn)
     processed = with_text = upcoming_read = unchanged = 0
+    left_alone: dict[str, str] = {}
+    stopped: dict[str, int | str] = {}
     today = date.today()
     try:
         if dry_run:
@@ -621,14 +655,26 @@ def run(
                 docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done, upcoming_only=upcoming_only, days=days, places=places)
         else:
             with conn, conn.cursor() as cur:
-                cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
-                if not _has_source_columns(cur):  # the ALTER waits for every reader of the table, so only when needed
+                # DDL waits for every reader of the table and the next readers wait behind it, so only when needed, and
+                # never for long (#5725).
+                set_local_lock_timeout(cur)
+                if not _table_exists(cur):
+                    cur.execute(_DDL)
+                if not _has_source_columns(cur):
                     cur.execute(_SOURCE_DDL)
             with conn.cursor() as cur:
                 docs = select_docs(
                     cur, platforms=platforms, doc_types=doc_types, skip_done=True, upcoming_only=upcoming_only,
                     with_source=True, days=days, places=places,
                 )
+        if refused_file:
+            left_alone = refused.recent(refused_file)
+        with conn, conn.cursor() as cur:
+            sites = refused_sites(cur) | {refused.bare(h) for h in left_alone}
+        listed = len(docs)
+        docs = [d for d in docs if refused.bare(host_of(d.url)) not in sites]
+        if len(docs) < listed:
+            logger.info("{:,} documents left out: their sites refused us lately", listed - len(docs))
         if limit:
             docs = docs[:limit]
         by_host = Counter((d.platform, host_of(d.url)) for d in docs)
@@ -642,7 +688,7 @@ def run(
         # follow_redirects=False so PoliteFetcher follows redirects hop-by-hop and can rewrite
         # underscore-bucket S3 redirects to path-style before Python's TLS check (#2022).
         with httpx.Client(follow_redirects=False, timeout=45.0, headers={"User-Agent": _UA}) as client:
-            stopped: dict[str, int] = {}
+            stopped.update(left_alone)  # a redirect to one of them isn't followed either
             started = time.monotonic()
             for n, (doc, result) in enumerate(
                 read_sites(docs, client, concurrency=concurrency, min_interval=min_interval, stopped_hosts=stopped,
@@ -668,10 +714,13 @@ def run(
                     ))
         logger.info("Documents of meetings today or later read this run (new or re-read, #2026): {}", upcoming_read)
         logger.info("Documents unchanged since their last read (304 Not Modified, kept as they were, #3183): {}", unchanged)
-        if stopped:
-            logger.warning("Hosts stopped this run (rerun later): {}", stopped)
         return processed, with_text
     finally:
+        new = {h: why for h, why in stopped.items() if h not in left_alone}
+        if new:
+            logger.warning("Hosts stopped this run (rerun later): {}", new)
+            if refused_file:  # also when the run is stopped halfway
+                refused.note(refused_file, new)
         conn.close()
 
 
@@ -698,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
 
     processed, with_text = run(
         dsn=args.dsn or _resolve_dsn(),
-        platforms=args.platform or (),  # no --platform: every platform (no filter), #3180
+        platforms=args.platform or (),  # no --platform: every platform but the paused ones, #3180, #5725
         limit=args.limit,
         min_interval=args.min_interval,
         dry_run=args.dry_run,
@@ -707,6 +756,7 @@ def main(argv: list[str] | None = None) -> int:
         days=args.days,
         concurrency=args.concurrency,
         places=args.jurisdiction_id or (),
+        refused_file=refused.default_path(),
     )
     if not args.dry_run:
         logger.success(

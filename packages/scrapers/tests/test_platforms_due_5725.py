@@ -63,7 +63,7 @@ class _Night:
 
 
 def test_the_platforms_read_are_the_ones_with_a_reader_that_reads_something():
-    assert set(DUE_PLATFORMS) == run_mod.READABLE_PLATFORMS - {"cablecast", "primegov"}
+    assert set(DUE_PLATFORMS) == run_mod.READABLE_PLATFORMS - {"cablecast"}
 
 
 def test_five_refusals_in_a_row_stop_that_platform_only():

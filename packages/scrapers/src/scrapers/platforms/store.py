@@ -21,6 +21,8 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
+from loguru import logger
+
 from scrapers.platforms.model import PlatformMeeting, PortalResult
 
 MEETING_TABLE = "bronze.bronze_platform_meeting"
@@ -61,8 +63,6 @@ CREATE TABLE IF NOT EXISTS {MEETING_TABLE} (
         transcription_status IN ('captions', 'queued_whisper', 'video_url_unknown', 'no_video')
     )
 );
-CREATE INDEX IF NOT EXISTS bronze_platform_meeting_jurisdiction_idx ON {MEETING_TABLE} (jurisdiction_id, meeting_date);
-CREATE INDEX IF NOT EXISTS bronze_platform_meeting_status_idx ON {MEETING_TABLE} (transcription_status);
 
 -- Existing warehouses created before #633 lack votes_json.
 ALTER TABLE {MEETING_TABLE} ADD COLUMN IF NOT EXISTS votes_json jsonb;
@@ -99,6 +99,15 @@ CREATE TABLE IF NOT EXISTS {PORTAL_TABLE} (
     CONSTRAINT bronze_platform_portal_pkey PRIMARY KEY (platform, portal)
 );
 """
+
+#: Made one by one, and only when missing: an index on a table that is whole never brings the ``ALTER`` above with it.
+INDEXES = {
+    "bronze_platform_meeting_jurisdiction_idx": "(jurisdiction_id, meeting_date)",
+    "bronze_platform_meeting_status_idx": "(transcription_status)",
+    # #5725: each portal read counts what is held for the portal. Without this it read the whole table (2.3 s on
+    # 2026-12-31) while every other portal waited.
+    "bronze_platform_meeting_portal_idx": "(platform, portal)",
+}
 
 MEETING_COLS = (
     "platform", "meeting_uid", "portal", "jurisdiction_id", "state_code", "body_name", "title", "meeting_date",
@@ -247,9 +256,29 @@ class PlatformStore:
         self._conn = psycopg2.connect(dsn or warehouse_dsn())
         self._conn.autocommit = True
 
-    def ensure_tables(self) -> None:
-        with self._conn.cursor() as cur:
-            cur.execute(DDL)
+    def ensure_tables(self) -> bool:
+        """Create what is missing; True when something was.
+
+        The ``ALTER`` and ``CREATE INDEX`` in :data:`DDL` wait for every reader of the table even when there is nothing to
+        add, and the readers after them wait too: on 2026-12-31 one waited behind a dbt build and the local site with it.
+        So the catalog is read first, and any DDL gives up after a few seconds (#5725).
+        """
+        import psycopg2.errors
+
+        from scrapers.youtube.schema_guard import create_if_missing
+
+        made = create_if_missing(
+            self._conn,
+            DDL,
+            {MEETING_TABLE: (*MEETING_COLS, "first_seen_at"), CAPTION_TABLE: CAPTION_COLS, PORTAL_TABLE: PORTAL_COLS},
+        )
+        for name, on in INDEXES.items():
+            ddl = f"CREATE INDEX IF NOT EXISTS {name} ON {MEETING_TABLE} {on}"  # waits for writers only, not for readers
+            try:
+                made |= create_if_missing(self._conn, ddl, indexes=(f"bronze.{name}",))
+            except psycopg2.errors.LockNotAvailable:  # it only makes the run faster
+                logger.warning("Index {} not made: another job is writing to the table; the next run tries again", name)
+        return made
 
     def known_modified(self, platform: str, portal: str) -> dict[str, Optional[datetime]]:
         """``meeting_uid -> source_modified_at`` already landed for a portal (for incremental reads)."""

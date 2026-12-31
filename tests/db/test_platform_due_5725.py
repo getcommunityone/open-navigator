@@ -75,10 +75,12 @@ def test_the_list_is_grouped_and_each_group_has_its_own_wait(store) -> None:
         ("soon.gov", "ok", 21, 3),
         ("today.gov", "empty", 30, 0),
         ("fresh.gov", "ok", 19, 3),  # read under 20 hours ago
-        ("recent.gov", "ok", 21, -14),
+        ("recent.gov", "ok", 69, -14),
+        ("recent-fresh.gov", "ok", 67, -14),  # a recent meeting: every third night
         ("old-meeting.gov", "ok", 21, -15),  # quiet, and not a week since the read
         ("quiet-older.gov", "ok", 400, 8),
         ("quiet.gov", "empty", 200, None),
+        ("quiet-seventh-night.gov", "ok", 165, None),
         ("quiet-fresh.gov", "ok", 160, None),
         ("error.gov", "error", 31 * 24, 2),
         ("error-fresh.gov", "error", 29 * 24, 2),
@@ -94,7 +96,8 @@ def test_the_list_is_grouped_and_each_group_has_its_own_wait(store) -> None:
 
     assert [(t.portal, t.due_group) for t in due] == [
         ("today.gov", "week"), ("soon.gov", "week"), ("recent.gov", "active"),
-        ("quiet-older.gov", "quiet"), ("quiet.gov", "quiet"), ("error.gov", "error"), ("refused.gov", "refused"),
+        ("quiet-older.gov", "quiet"), ("quiet.gov", "quiet"),
+        ("quiet-seventh-night.gov", "quiet"), ("error.gov", "error"), ("refused.gov", "refused"),
     ]
     assert [t.portal for t in _due(store)] == [t.portal for t in due]  # the same list each time
 
@@ -117,8 +120,41 @@ def test_a_site_that_refused_waits_a_month_under_every_name(store) -> None:
 
 
 @pytest.mark.db
+def test_starting_a_read_waits_for_nobody_when_the_tables_are_there(store) -> None:
+    reader = psycopg2.connect(store._conn.dsn)
+    try:
+        with reader.cursor() as cur:  # a dbt build in the middle of reading the table
+            cur.execute(f"SELECT count(*) FROM {MEETING_TABLE}")
+        with store._conn.cursor() as cur:
+            cur.execute("SET statement_timeout = '2s'")
+        assert store.ensure_tables() is False
+        with store._conn.cursor() as cur:
+            cur.execute("SET statement_timeout = 0")
+    finally:
+        reader.close()
+
+
+@pytest.mark.db
+def test_a_missing_column_is_not_waited_for_long(store, monkeypatch) -> None:
+    from scrapers.youtube import schema_guard
+
+    monkeypatch.setattr(schema_guard.set_local_lock_timeout, "__defaults__", ("200ms",))
+    with store._conn.cursor() as cur:
+        cur.execute(f"ALTER TABLE {MEETING_TABLE} DROP COLUMN votes_json")
+    reader = psycopg2.connect(store._conn.dsn)
+    try:
+        with reader.cursor() as cur:
+            cur.execute(f"SELECT count(*) FROM {MEETING_TABLE}")
+        with pytest.raises(psycopg2.errors.LockNotAvailable):
+            store.ensure_tables()
+    finally:
+        reader.close()
+    assert store.ensure_tables() is True and store.ensure_tables() is False
+
+
+@pytest.mark.db
 def test_only_platforms_with_a_reader_are_listed(store) -> None:
-    for platform in ("own_website", "cablecast", "primegov", "novusagenda", "parentsquare", "iqm2"):
+    for platform in ("own_website", "cablecast", "eboard", "novusagenda", "parentsquare", "iqm2"):
         _portal(store, platform, f"{platform}.example.org")
 
     assert [t.platform for t in _due(store)] == ["iqm2"]

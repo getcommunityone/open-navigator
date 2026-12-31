@@ -29,7 +29,7 @@ no name is cleared. It stops after 5 portals in a row refuse, or 10 in all, and 
 stopped.
 
 ``--due`` reads the portals the nightly job should read tonight (``discover.due_targets``: those with a meeting near
-today once a day, the others once a week), the last 45 days and everything ahead. It never empties a held value or link,
+this week every night, a recent one every third night, the others once a week), the last 45 days and everything ahead. It never empties a held value or link,
 and counts what it added from the warehouse. See :mod:`scrapers.platforms.due` for when it stops.
 
 Up to ``--concurrency`` portals (default 16, or 4 with ``--missing-board``) are read at once, each on a different host, and
@@ -49,9 +49,10 @@ import json
 import re
 import time
 from collections import Counter
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, AsyncIterator, Container, Mapping, Optional, Sequence
 
 from loguru import logger
 
@@ -65,6 +66,7 @@ from scrapers.platforms import (
     primegov,
     public_portals,
     public_video,
+    refused,
 )
 from scrapers.platforms.discover import (
     PortalTarget,
@@ -335,6 +337,23 @@ def board_line(board: dict[str, Any], *, applied: bool) -> str:
     )
 
 
+@asynccontextmanager
+async def remembering_client(min_interval: float, file: Path, refused_lately: Mapping[str, str]) -> AsyncIterator[PoliteClient]:
+    """A client that asks nothing of the hosts in ``refused_lately`` and adds the ones that refuse it to ``file``, also when
+    the run is stopped halfway (#5725)."""
+    async with PoliteClient(min_interval_s=min_interval) as http:
+        http.stopped_hosts.update(refused_lately)
+        try:
+            yield http
+        finally:
+            refused.note(file, {h: why for h, why in http.stopped_hosts.items() if h not in refused_lately})
+
+
+def left_alone(t: PortalTarget, refused_hosts: Container[str]) -> bool:
+    """The portal's reads or its own pages go to a host that refused us lately (#5725)."""
+    return any(refused.bare(h) in refused_hosts for h in (target_host(t), pace_key(t.url or t.portal)))
+
+
 def write_due(store: Any, res: PortalResult, t: PortalTarget) -> due.Added:
     """Write one ``--due`` read without taking anything from a held row; returns what the warehouse gained (#5725)."""
     due.keep_board_note(res, t)
@@ -553,10 +572,18 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         before = store.board_counts(BOARD_PLATFORM, [t.portal for t in targets])
         logger.info("{:,} portals hold meetings with no board and are not read yet; reading {:,}", listed, len(targets))
     due_listed: list[PortalTarget] = []
+    refused_file = (args.report_dir or report_dir()) / refused.FILE_NAME
+    refused_lately: dict[str, str] = {}
     if due_run:
         if cur is None:
             raise SystemExit("--due needs the warehouse (it reads when each portal was last read)")
-        due_listed = due_targets(cur, platforms=args.platform, state_code=args.state_code)
+        listed_due = due_targets(cur, platforms=args.platform, state_code=args.state_code)
+        refused_lately = refused.recent(refused_file)
+        hosts = {refused.bare(h) for h in refused_lately}
+        due_listed = [t for t in listed_due if not left_alone(t, hosts)]
+        if len(due_listed) < len(listed_due):
+            logger.info("{:,} portals left out: their hosts refused us in the last {} days",
+                        len(listed_due) - len(due_listed), refused.WAIT_DAYS)
         targets = due.spread(due_listed, args.sample)
         if args.limit:
             targets = targets[: args.limit]
@@ -636,7 +663,7 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     concurrency = getattr(args, "concurrency", None)
     if concurrency is None:
         concurrency = BOARD_CONCURRENCY if board_run else DEFAULT_CONCURRENCY
-    async with PoliteClient(min_interval_s=args.min_interval) as http:
+    async with remembering_client(args.min_interval, refused_file, refused_lately) as http:
         started = time.monotonic()
         if due_run:
             import psycopg2
@@ -679,7 +706,7 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
                 if store is not None and args.apply:
                     store.write_portal(res)
         requests = http.requests
-        stopped = dict(http.stopped_hosts)
+        stopped = {h: why for h, why in http.stopped_hosts.items() if h not in refused_lately}
 
     summary = summarize(results)
     if board_run:
