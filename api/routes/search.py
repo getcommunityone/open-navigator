@@ -2563,8 +2563,9 @@ async def unified_search(
             )))
 
         # Accurate per-type counts for the paginated people categories whenever
-        # the result set is filtered (query and/or location scope).
-        if is_filtered and 'leaders' in requested_types:
+        # the result set is filtered (query and/or location scope). Leaders is also
+        # counted unscoped in counts_only mode (#5884) for the search panel chips.
+        if (is_filtered or counts_only) and 'leaders' in requested_types:
             count_tasks.append(('leaders', count_leaders(query=q, state=state, city=city, county_fips=county_fips)))
         if is_filtered and 'persons' in requested_types:
             count_tasks.append(('persons', count_persons(

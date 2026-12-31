@@ -89,6 +89,27 @@ def test_counts_only_keeps_org_type_facets(monkeypatch):
     assert body["org_type_totals"] == {"nonprofit": 10, "church": 2}
 
 
+def test_counts_only_returns_unscoped_leaders_total_and_skips_row_leg(monkeypatch):
+    row_calls: list[str] = []
+
+    async def row_leg(*a, **k):
+        row_calls.append("row")
+        return []
+
+    async def leaders_count(*a, **k):
+        return 92058
+
+    monkeypatch.setattr(search_postgres, "search_officials_pg", row_leg)
+    monkeypatch.setattr(search, "count_leaders", leaders_count)
+
+    res = _get({"types": "leaders", "limit": 1, "counts_only": "true"})
+    assert res.status_code == 200
+    body = res.json()
+    assert row_calls == []
+    assert body["type_totals"] == {"leaders": 92058}
+    assert all(v == [] for v in body["results"].values())
+
+
 def test_without_counts_only_the_row_legs_still_run(monkeypatch):
     calls: list[str] = []
 

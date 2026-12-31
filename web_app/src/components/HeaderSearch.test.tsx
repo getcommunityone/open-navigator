@@ -6,8 +6,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
 vi.mock('../hooks/useSearchSuggestions', () => ({ townsKey: (t: string) => [t], useSearchSuggestions: () => ({ panel: [], loading: false }) }))
+vi.mock('../hooks/useHeaderSearchCounts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useHeaderSearchCounts')>()
+  return { ...actual, useHeaderSearchCounts: () => ({}) }
+})
 
-import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, startTopic, submitAction, zipHandOff } from './HeaderSearch'
+import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, TypeChips, startTopic, submitAction, zipHandOff } from './HeaderSearch'
 
 const draw = (props: Partial<Parameters<typeof HeaderSearch>[0]> = {}) =>
   renderToStaticMarkup(
@@ -22,6 +26,24 @@ describe('search by type', () => {
   it('offers the types in the order of the design, officials never as all persons', () => {
     expect(LOOKING_FOR.map((o) => o.label)).toEqual(['Officials', 'Meetings', 'Events', 'Decisions', 'Towns', 'Topics', 'Nonprofits'])
     expect(LOOKING_FOR.map((o) => o.params.types)).not.toContain('persons')
+  })
+
+  it('shows live counts beside chips, omits missing ones, keeps genuine 0, and puts no count on All (#5884)', () => {
+    const html = renderToStaticMarkup(
+      <TypeChips
+        kind="meetings"
+        counts={{ officials: 92058, meetings: 934, events: 0 }}
+        onChoose={() => {}}
+      />,
+    )
+    expect(html).toContain('>Officials<span class="ml-1.5 font-normal text-teal-900">92,058</span>')
+    expect(html).toContain('>Meetings<span class="ml-1.5 font-normal text-white">934</span>')
+    expect(html).toContain('>Events<span class="ml-1.5 font-normal text-teal-900">0</span>')
+    // Unavailable counts are omitted rather than shown as 0.
+    expect(html).toContain('>Decisions</button>')
+    expect(html).toContain('>Nonprofits</button>')
+    // "All" stays label-only.
+    expect(html).toMatch(/>All<\/button>/)
   })
 })
 
