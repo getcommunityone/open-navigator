@@ -61,6 +61,7 @@ from hosting.topic_nightly import (
 #: ``news_item`` drops its foreign key.
 NIGHTLY_MODELS: tuple[str, ...] = (
     "int_ia_local_news_site__place",
+    "stg_news_item__place_pick",  # stories a person added to one town (#5796)
     "news_item",
     "news_item_jurisdiction",
     "news_story",

@@ -121,6 +121,7 @@ def test_a_feed_story_reaches_the_town_page_and_unsafe_or_private_ones_do_not(ow
 
     _rows(own_db, SERVED_INPUTS)
     _rows(own_db, f"CREATE VIEW stg_news_item AS {_model_sql('staging/stg_news_item.sql')}")
+    _rows(own_db, f"CREATE VIEW stg_news_item__place_pick AS {_model_sql('staging/stg_news_item__place_pick.sql')}")
     for name in ("news_item", "place_local_news", "place_local_news_check"):
         _rows(own_db, f"CREATE TABLE {name} AS {_model_sql(f'marts/{name}.sql')}")
 

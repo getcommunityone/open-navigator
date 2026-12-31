@@ -61,7 +61,7 @@ schema:
     name: site_key
     logicalType: string
     physicalType: text
-    description: 'The news site: its host, or host/state/town on Patch.'
+    description: 'The news site: its host, or host/state/town on Patch. ''place_pick'' for a story a person added to the town (#5796).'
   - id: title
     name: title
     logicalType: string

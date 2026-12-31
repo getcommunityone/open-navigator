@@ -41,7 +41,7 @@ models:
         data_type: text
         constraints: [{type: not_null}]
       - name: site_key
-        description: "The news site: its host, or host/state/town on Patch."
+        description: "The news site: its host, or host/state/town on Patch. 'place_pick' for a story a person added to the town (#5796)."
         data_type: text
       - name: title
         description: "The headline as the site printed it (link text, the headline field of its page data, or its feed's title)."
@@ -116,6 +116,10 @@ unit_tests:
   - name: place_local_news_keeps_local_government_headlines_only
     model: place_local_news
     given:
+      - input: ref('stg_news_item__place_pick')
+        format: sql
+        rows: |
+          select null::text as news_item_id, null::text as jurisdiction_id, null::text as url, null::text as title, null::text as publisher, null::timestamptz as published_at where false
       - input: ref('stg_news_item')
         format: sql
         rows: |
@@ -198,6 +202,10 @@ unit_tests:
   - name: place_local_news_reassigns_jurisdiction_from_headline
     model: place_local_news
     given:
+      - input: ref('stg_news_item__place_pick')
+        format: sql
+        rows: |
+          select null::text as news_item_id, null::text as jurisdiction_id, null::text as url, null::text as title, null::text as publisher, null::timestamptz as published_at where false
       - input: ref('stg_news_item')
         format: sql
         rows: |
@@ -279,6 +287,10 @@ unit_tests:
   - name: place_local_news_takes_feed_stories_the_word_rule_passes
     model: place_local_news
     given:
+      - input: ref('stg_news_item__place_pick')
+        format: sql
+        rows: |
+          select null::text as news_item_id, null::text as jurisdiction_id, null::text as url, null::text as title, null::text as publisher, null::timestamptz as published_at where false
       - input: ref('stg_news_item')
         format: sql
         rows: |
@@ -366,6 +378,76 @@ unit_tests:
         - {news_item_id: r6, publisher: Tuscaloosa Thread, archive_url: null, story_at_precision: exact}
         - {news_item_id: r7, publisher: Tuscaloosa Thread, archive_url: null, story_at_precision: exact}
         - {news_item_id: r8, publisher: Tuscaloosa Thread, archive_url: "https://web.archive.org/web/2/x", story_at_precision: exact}
+
+  # #5796: a story a person added to a town. Expected: p1, with no government word asked for. Left out: unsafe text (p2)
+  # and a private name (p3).
+  - name: place_local_news_keeps_a_story_added_by_hand
+    model: place_local_news
+    given:
+      - input: ref('stg_news_item__place_pick')
+        format: sql
+        rows: |
+          select 'p1' as news_item_id, 'mountain_brook_0151696' as jurisdiction_id, 'https://www.youtube.com/watch?v=aaaaaaaaaaa' as url, 'City of Mountain Brook to stop streaming public meetings' as title, 'CBS 42' as publisher, '2026-01-30'::timestamptz as published_at
+          union all select 'p2', 'mountain_brook_0151696', 'https://x.example/unsafe', 'City to close porn shop', 'CBS 42', '2026-01-30'::timestamptz
+          union all select 'p3', 'mountain_brook_0151696', 'https://x.example/name', 'Mary Jones speaks at the meeting', 'CBS 42', '2026-01-30'::timestamptz
+      - input: ref('news_item')
+        format: sql
+        rows: |
+          select 'p1' as news_item_id, 'https://www.youtube.com/watch?v=aaaaaaaaaaa' as url
+          union all select 'p2', 'https://x.example/unsafe'
+          union all select 'p3', 'https://x.example/name'
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select null::text as news_item_id, null::text as source, null::text as outlet_key, null::text as url, null::text as title, null::text as archive_url, null::text as author, null::timestamptz as published_at, null::timestamptz as story_at where false
+      - input: ref('stg_jev__news_headline_screen')
+        format: sql
+        rows: |
+          select null::text as news_item_id, null::boolean as is_local_government_action where false
+      - input: ref('int_ia_local_news_site__place')
+        format: sql
+        rows: |
+          select null::text as site_key, null::text as jurisdiction_id where false
+      - input: ref('news_outlet')
+        format: sql
+        rows: |
+          select null::text as website_url, null::text as outlet_name, null::text as outlet_key where false
+      - input: ref('stg_ia_local_news__site')
+        format: sql
+        rows: |
+          select null::text as site_key, null::text as home_site_name where false
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'mountain_brook_0151696' as jurisdiction_id, 'AL' as state_code, 'Alabama' as state_name, 'Mountain Brook' as name, 'city' as jurisdiction_type
+      - input: ref('news_given_names')
+        format: sql
+        rows: |
+          select 'mary' as name
+      - input: ref('news_given_name_ordinary_words')
+        format: sql
+        rows: |
+          select 'grace' as name
+      - input: ref('news_non_person_names')
+        format: sql
+        rows: |
+          select 'rural king' as phrase
+      - input: ref('news_withhold_terms')
+        format: sql
+        rows: |
+          select 'arrested' as term, false as case_sensitive
+          union all select 'DUI' as term, true as case_sensitive
+      - input: ref('person_government')
+        format: sql
+        rows: |
+          select 'Walt Maddox' as full_name, 'AL' as state_code, true as is_current
+      - input: ref('trending_term_public_figure')
+        format: sql
+        rows: |
+          select 'nobody listed' as term
+    expect:
+      rows:
+        - {news_item_id: p1, jurisdiction_id: mountain_brook_0151696, site_key: place_pick, publisher: CBS 42, match_text: null, story_at_precision: exact}
 
   # A place's sites: its home site (read by feed and by the Internet Archive) and a site with a story about it.
   - name: place_local_news_check_takes_the_newest_read_of_a_places_sites
