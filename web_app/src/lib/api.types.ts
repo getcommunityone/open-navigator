@@ -5290,7 +5290,7 @@ export interface paths {
          *     topic and a place, the place's own local news sites' local government stories from the last four weeks come too
          *     (``place_local_news``, #4916), with the government word marked and, when the story was found there, a link to the
          *     Internet Archive's saved copy. A request by ``jurisdiction_id`` also says when those sites were last read
-         *     (``checked_at``, #5673).
+         *     (``checked_at``, #5673). With ``include_county`` it also returns its county's stories (#5937).
          *
          *     Example:
          *         GET /api/news?topic=data-centers&state=AL&limit=5
@@ -17834,6 +17834,11 @@ export interface components {
              * @description Journalist byline when available (#4991).
              */
             author?: string | null;
+            /**
+             * County Name
+             * @description With include_county: the county's name when the story is about the place's county, else null (#5937).
+             */
+            county_name?: string | null;
             /**
              * Is Policy Or Budget P
              * @description Jev probability (0-1) that the item is about policy, budget, or staffing (#5009).
@@ -36622,6 +36627,8 @@ export interface operations {
                 city?: string | null;
                 /** @description One government exactly, by its id (#4219). */
                 jurisdiction_id?: string | null;
+                /** @description With jurisdiction_id: also the stories of the county that place is in, each with county_name set (#5937). */
+                include_county?: boolean;
                 limit?: number;
             };
             header?: never;

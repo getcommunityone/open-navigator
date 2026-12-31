@@ -47,6 +47,11 @@ describe('PlaceNewsList', () => {
     expect(html).toContain('>Archived</a>')
   })
 
+  it('marks a story about the county with its name, and no other story (#5937)', () => {
+    expect(render(<PlaceNewsList items={[{ ...base, county_name: 'DeKalb County' }]} />)).toContain('data-testid="news-county">DeKalb County</span>')
+    expect(render(<PlaceNewsList items={[base]} />)).not.toContain('news-county')
+  })
+
   it('renders direct publisher favicon for outlets with valid icons', () => {
     const html = render(<PlaceNewsList items={[{ ...base, url: 'https://ajc.com/2026/12/14/story', publisher: 'Atlanta Journal-Constitution' }]} />)
     expect(html).toContain('data-testid="news-publisher-favicon"')
