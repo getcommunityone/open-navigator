@@ -15,14 +15,14 @@ export interface RowProps {
   /** The clip the reader was on when they opened the map. */
   currentId: string
   onPlay: (reel: Reel) => void
+  /** The town and date over the clip's time, for a list that mixes meetings. */
+  showPlace?: boolean
 }
 
 export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, search }: RowProps & {
   clip: ReelClip & { theme?: string | null }
   /** A line over the headline; the clip's theme when none is given. */
   note?: string | null
-  /** The town and date instead of the time, for a list that mixes meetings. */
-  showPlace?: boolean
   still?: boolean
   /** The words searched: marked in the headline and the place, with the decision's sentence when it is what matched. */
   search?: string
@@ -72,7 +72,7 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   )
 }
 
-export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; showPlace?: boolean; still?: boolean; search?: string }) {
+export function MomentList({ clips, label, ...row }: RowProps & { clips: readonly (ReelClip & { theme?: string | null })[]; label: string; note?: string | null; still?: boolean; search?: string }) {
   return (
     <ul aria-label={label} className="m-0 flex list-none flex-col gap-2 p-0">
       {clips.map((c) => <MomentRow key={c.reel_id} clip={c} {...row} />)}

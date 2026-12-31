@@ -30,6 +30,8 @@ import { ReelSlide } from '../components/reels/ReelSwipe'
 import { pageScrolls } from '../components/reels/useCardSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
+import { useReelsOverview } from '../components/reels/map/useReelsOverview'
+import TownPills from '../components/reels/TownPills'
 import { useAuth } from '../contexts/AuthContext'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useMyTowns, useOwnTowns } from '../hooks/useMyTowns'
@@ -40,8 +42,8 @@ import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { emptyReelsText, followStep, myReelSources, nearBlockBanner, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
-import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
-import { readMapTab, type MapTab } from '../utils/reelMap'
+import { choiceKey, choiceLabel, choiceParams, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
+import { clipsHeld, readMapTab, type MapTab } from '../utils/reelMap'
 
 const TopicMap = lazy(() => import('../components/reels/map/TopicMap'))
 
@@ -140,6 +142,12 @@ export default function ReelsPage() {
   // town followed on this page joins it later.
   const townReader = towns.length > 0
   const listedPlaces = reelPlaces(own.towns, reader.follows.filter((f) => !followedHere.includes(f.target_id)))
+  // Two or more: a pill for each and one for all of them (#5710). One of theirs chosen keeps the pills, with its own pressed.
+  const ownChoice = choice?.kind === 'place' ? listedPlaces.find((p) => p.id === choice.value) : undefined
+  const pills = townReader && !waiting && listedPlaces.length > 1 && (ownChoice !== undefined || (!choice && followingTab))
+  const counted = pills && ownChoice ? [ownChoice.id] : listedPlaces.map((p) => p.id)
+  const counting = townReader && !waiting && counted.length > 0 && (pills || (!choice && followingTab))
+  const { data: held, isPlaceholderData: heldBefore } = useReelsOverview(null, undefined, counted, counting)
   const listedTopics = sources.filter((s) => s.target_type === 'topic').length
   // A town we hold no record of has no list to ask for.
   const noRecord = townReader && !waiting && !choice && !tabParam && !nearHome && sources.length === 0 && followedHere.length === 0
@@ -314,8 +322,16 @@ export default function ReelsPage() {
     setPlayingIn(to ? key : 'tabs')
     // The map or the search was a step of its own: the choice takes its place, so Back goes to the clips the reader left.
     const overlay = searching || (mapTab !== null && mapOpenedHere.current)
-    navigate(to ? `/reels?${new URLSearchParams({ [to.kind]: to.value })}` : '/reels?tab=national', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
+    navigate(to ? `/reels?${choiceParams(to)}` : '/reels?tab=national', { replace: overlay, state: to ? { ...kept, from: tabAddress() } : null })
     document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+  /** A pill: one of the reader's towns, or all of them. */
+  const pickTown = (id: string | null) => {
+    clearNotice()
+    setPrompt(null)
+    setPlayingIn(null)
+    setFollowedHere([])
+    navigate(id ? `/reels?${choiceParams({ kind: 'place', value: id })}` : '/reels', { state: id ? { from: '/reels' } : null })
   }
   const clear = () => {
     clearNotice()
@@ -397,7 +413,7 @@ export default function ReelsPage() {
             <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} everywhere={townReader} />
           ) : (
             <>
-              {choice && label ? (
+              {choice && label && !pills ? (
                 <ReelFilterBar
                   {...label}
                   total={total}
@@ -411,6 +427,8 @@ export default function ReelsPage() {
                   {/* Held empty until the reader's towns are read, so a tab never shows to a reader who has one. */}
                   {waiting ? (
                     <span className="flex-1" />
+                  ) : pills ? (
+                    <TownPills places={listedPlaces} picked={ownChoice?.id ?? null} onPick={pickTown} className="flex-1" />
                   ) : scopeWords ? (
                     <>
                       <p role="status" data-testid="reels-scope" className="m-0 min-w-0 flex-1 px-2 text-[15px] font-bold leading-tight text-white">{scopeWords}</p>
@@ -430,6 +448,10 @@ export default function ReelsPage() {
                     <Search size={22} aria-hidden="true" />
                   </button>
                 </nav>
+              )}
+              {/* Its line is kept while it loads, so the card under it doesn't move. */}
+              {counting && !emptyNote && (
+                <p data-testid="reels-held" className="m-0 min-h-[24px] shrink-0 px-5 pb-1 text-[13px] text-stone-300">{held && !heldBefore && held.total > 0 && clipsHeld(held)}</p>
               )}
               {emptyNote && (
                 <p role="status" className="shrink-0 px-3 pb-1 text-center text-xs text-stone-300">{emptyNote}</p>
@@ -467,7 +489,7 @@ export default function ReelsPage() {
       </main>
       {mapTab && near && !searching && (
         <Suspense fallback={null}>
-          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playFromMap} onChoose={choose} choice={choice} startAll={mapOnAll} />
+          <TopicMap reel={near} tab={mapTab} onTab={openMap} onClose={closeMap} onPlay={playFromMap} onChoose={choose} choice={choice} startAll={mapOnAll} own={townReader ? listedPlaces : undefined} />
         </Suspense>
       )}
       <footer>

@@ -213,22 +213,29 @@ describe('a reader with no town keeps the two tabs (#5520)', () => {
   })
 })
 
+/** The pills in order, the one that is on with a star. */
+const pillsOf = (html: string) =>
+  [...(/data-testid="town-pills".*?<\/div>/.exec(html)?.[0] ?? '').matchAll(/aria-pressed="(true|false)"[^>]*>([^<]*)</g)].map(([, on, name]) => `${name}${on === 'true' ? '*' : ''}`)
+
 describe('a reader with a town has its name in the tabs’ place (#5637)', () => {
-  it('names one town, and says “My towns” with two or more', async () => {
+  it('names one town; with two or more, has a pill for each and one for all, which is on (#5710)', async () => {
     const one = await following([city('a_0100001', 'Atown')])
     expect(scopeOf(one)).toBe('Atown, AL')
     expect(tabs(one)).toEqual([])
     expect(one).toContain('aria-label="Search reels"')
-    expect(scopeOf(await following([city('a_0100001', 'Atown'), city('b_0100002', 'Btown')]))).toBe('My towns')
+    expect(one).not.toContain('town-pills')
+    const two = await following([city('a_0100001', 'Atown'), city('b_0100002', 'Btown')])
+    expect(pillsOf(two)).toEqual(['All my towns*', 'Atown, AL', 'Btown, AL'])
+    expect(scopeOf(two)).toBeUndefined()
   })
   it('says the followed topics and other places too, since their clips play there', async () => {
     expect(scopeOf(await following([city('a_0100001', 'Atown'), { target_type: 'topic', target_id: 'test-topic' }]))).toBe('Atown, AL and your topics')
     // A school district followed is no second town: the menu's rule (#5524).
-    expect(scopeOf(await following([city('a_0100001', 'Atown'), { target_type: 'place', target_id: 'a_public_schools_0100030', label: 'A School District', place_type: 'school_district' }]))).toBe('Atown, AL and your places')
+    expect(pillsOf(await following([city('a_0100001', 'Atown'), { target_type: 'place', target_id: 'a_public_schools_0100030', label: 'A School District', place_type: 'school_district' }]))).toEqual(['All my places*', 'Atown, AL', 'A School District, AL'])
   })
   it('counts the reader’s own town with the ones they follow, as the menu does', async () => {
     saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_0100001' }
-    expect(scopeOf(await following([city('b_0100002', 'B')]))).toBe('My towns')
+    expect(pillsOf(await following([city('b_0100002', 'B')]))).toEqual(['All my towns*', 'Testville, AL', 'B, AL'])
     expect(scopeOf(await following([city('testville_0100001', 'Testville')]))).toBe('Testville, AL')
   })
   it('plays the reader’s own town with no follow and no sign-in', async () => {

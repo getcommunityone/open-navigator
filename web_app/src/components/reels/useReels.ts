@@ -26,7 +26,7 @@ export function choiceFeed(choice: ReelChoice | null) {
   if (!choice) return feedQuery
   return {
     ...feedQuery,
-    queryKey: ['reels', 'choice', choice.kind, choice.value],
+    queryKey: ['reels', 'choice', choice.kind, choice.value, ...(choice.place ? [choice.place] : [])],
     queryFn: ({ pageParam }: { pageParam: number }) => fetchReels({ ...choiceQuery(choice), limit: PAGE, offset: pageParam }),
   }
 }

@@ -14,8 +14,8 @@ export interface ReelQuery {
   offset?: number
   /** A topic slug. An unknown one answers 404. */
   topic?: string
-  /** A place's jurisdiction_id. */
-  place?: string
+  /** A place's jurisdiction_id, or several: the clips of any of them. */
+  place?: string | readonly string[]
   /** A theme as `GET /api/reels/overview` lists it. */
   theme?: string
   /** Two capital letters. */
