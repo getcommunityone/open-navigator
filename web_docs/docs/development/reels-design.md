@@ -273,10 +273,17 @@ a reload or a shared link gives the same clips and the same label.
 
 ### Search reels
 
-The magnifier beside the tabs, or beside the town's name, opens it in the card's place. Before a word is typed it lists the
-main feed. A result shows its still, headline, place and date with the words marked, and plays at its own number in the
-list. A reader with a town has **Clips from everywhere** at the top, with how many there are
-([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
+The magnifier beside the tabs, or beside the town's name, opens it in the card's place
+([#5834](https://github.com/getcommunityone/open-navigator/issues/5834)).
+
+- **What to choose, with the number of clips:** the reader's own towns that have a clip, **Clips from everywhere**
+  ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)), then every topic. One is on at a time. Pressing one
+  shows its clips there and keeps the search open; pressing it again clears it. Typing words clears it too.
+- **It opens on** the reader's first town that has a clip, else on everyone's clips.
+- **From 1024 px** the choices are a column at the left and the clips a grid of pictures beside it, each with its own scroll bar.
+  **On a phone** four topics show, and **All topics** unfolds the rest. Nothing scrolls sideways.
+- **A clip** shows its still, headline, place and date, with the words marked, and plays at its own number in the list. It doesn't
+  show where it starts in its meeting, which says nothing in a list of many meetings. **Play all** plays the list.
 
 - **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
