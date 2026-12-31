@@ -118,7 +118,7 @@ describe('the card', () => {
 describe('Save', () => {
   it('keeps a topic clip as its meeting’s page at that second, never as a decision', () => {
     const saved = (meeting: number | null) => {
-      const tree = treeOf(() => ReelStage({ reel: topicReel({ event_meeting_id: meeting }), playing: false, following: false, onPlay: () => {}, onAction: () => {}, onMap: () => {} }))
+      const tree = treeOf(() => ReelDetails({ reel: topicReel({ event_meeting_id: meeting }), onClose: () => {}, onSkip: () => {} }))
       return savedPath(all(tree, (_, type) => type === SaveDecisionButton)[0]!.props.entry as { id: string })
     }
     expect(saved(null)).toBe(RECORDING)
