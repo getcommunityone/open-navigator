@@ -104,6 +104,7 @@ openstates as (
             )
         )                                                     as is_current
     from {{ ref('stg_openstates__official') }} as o
+    where {{ names_a_person('o.full_name') }}
 ),
 
 -- Scraped municipal council members (ingestion.municipal.load_council_officials)
@@ -181,6 +182,7 @@ tml as (
         is_current,
         website_url
     from {{ ref('stg_tml__official') }}
+    where {{ names_a_person('full_name') }}
     order by tml_individual_id, title
 ),
 

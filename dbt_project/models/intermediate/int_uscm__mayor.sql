@@ -28,8 +28,8 @@ with place as (
         count(*) filter (where coalesce(population, 5000) >= 5000)
             over (partition by state_code, {{ city_match_key('name') }}) as same_name_large_places
     from {{ ref('jurisdictions') }}
-    where jurisdiction_type in ('city', 'town')
-      and (is_government or (state_code, name) in (('DC', 'Washington'), ('HI', 'Urban Honolulu')))
+    where (is_government and jurisdiction_type in ('city', 'town'))
+       or (jurisdiction_type = 'city' and (state_code, name) in (('DC', 'Washington'), ('HI', 'Urban Honolulu')))
 ),
 
 listed as (

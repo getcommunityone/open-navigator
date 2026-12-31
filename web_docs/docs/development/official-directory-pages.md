@@ -115,6 +115,7 @@ San Francisco and others showed a past mayor beside the new one.
   current when the Conference of Mayors or the city's own website still names a mayor with the same last name there. We
   could check 145 mayors with an ended term: 66 were still in office and 79 were not. So one nobody confirms isn't shown.
 - **One source, two mayors.** Where CivicPatch lists two people as the current mayor of one place, neither is shown.
+- **Empty seats aren't people.** "Position Vacant" and "Janesville City Council", written in a source's name field, are left out.
 - **A mayor needs no phone or email.** `GET /api/officials/contacts` names the mayor under `members` when we hold no
   contact, and `source_name` says which list the name comes from.
 - **Census names.** The Census Bureau calls Nashville "Nashville-Davidson metropolitan government (balance)". The dbt macro
