@@ -9,6 +9,7 @@ import {
   type QuestionFrameProfile,
 } from '../api/policyQuestions'
 import ArgumentLeadersPanel from '../components/frames/ArgumentLeadersPanel'
+import { everydayReasonLabel } from '../components/frames/everydayReasonLabels'
 import QuestionFrameProfileView from '../components/frames/QuestionFrameProfile'
 import { expandStateName, titleCaseCity } from '../utils/formatters'
 import { themeLabel } from '../lib/themeLabel'
@@ -89,11 +90,14 @@ function ArgumentCard({ questionId, a }: { questionId: string; a: CanonicalArgum
       {a.summary && <p className="mt-1 text-sm text-gray-600">{a.summary}</p>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex flex-wrap gap-1">
-          {a.frame_label && (
-            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-800">
-              {a.frame_label}
-            </span>
-          )}
+          {(() => {
+            const reasonLabel = everydayReasonLabel(a.frame_id, a.frame_label)
+            return reasonLabel ? (
+              <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-800">
+                {reasonLabel}
+              </span>
+            ) : null
+          })()}
           {a.source_role && (
             <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{a.source_role}</span>
           )}

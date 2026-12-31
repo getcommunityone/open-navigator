@@ -75,7 +75,7 @@ export function ArgumentLeadersView({ data }: { data: ArgumentLeaders }) {
       {data.similar_arguments.length > 0 && (
         <div>
           <h3 className="text-xs font-semibold text-gray-700">
-            Same frame on other questions
+            Similar reasons on other questions
           </h3>
           <ul className="mt-1.5 space-y-1.5">
             {data.similar_arguments.map((sa) => (

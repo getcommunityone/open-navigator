@@ -72,6 +72,10 @@ people who agree with each other share, even when they put it in different words
 Below the reason sits the speaker's own words: one short quote per reason, with the speaker shown as "First L." and a
 Watch video button that starts at that moment.
 
+## Reader-facing wording (owner, 2026-12-31, #5958)
+
+We keep these underlying concepts (problem, cause, judgment, fix, and the 15 everyday categories), and we **never show the word "frame" or "frames"** or academic codebook names to readers. Internal code, schema, and research notes may still use the technical term, while every heading, tag, tooltip, and label on the site uses plain words (`"Why people spoke for and against"`, `"Reasons on the record"`, `"Money and taxes"`, etc.).
+
 ## The 15 frames in everyday words
 
 The everyday names, stored in `policy_frame.csv` as the `everyday_label` column (#3595).

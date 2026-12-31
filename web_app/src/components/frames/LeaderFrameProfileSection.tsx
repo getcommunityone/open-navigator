@@ -16,7 +16,7 @@ export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfil
       data-testid="leader-frame-profile"
     >
       <h2 id="leader-frame-profile-heading" className="text-lg font-bold text-gray-900">
-        Arguments &amp; frames on the record
+        Reasons on the record
       </h2>
       <NeutralLineNote className="mt-1 text-xs text-gray-600" />
 
@@ -29,7 +29,7 @@ export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfil
             >
               {f.everyday_frame}
               <span className="ml-1.5 font-normal text-teal-900">
-                For: {f.pro_count} · Against: {f.con_count}
+                For: {f.pro_count} · Against: {f.con_count} recorded
               </span>
             </li>
           ))}
