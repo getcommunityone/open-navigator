@@ -1,12 +1,17 @@
-"""Refuse to contact YouTube unless the full-tunnel VPN is up (issue #488).
+"""Send YouTube requests through the VPN, or over the home line while the VPN is down (#488, #5807).
 
-The owner's home IP must never reach youtube.com, youtu.be, ytimg or googlevideo:
-YouTube bans IPs that fetch captions in bulk. Surfshark runs on the Windows host
-as a full-tunnel VPN; WSL sees it as an extra interface carrying the split-default
+The VPN comes first: YouTube bans IPs that fetch captions in bulk. When the tunnel has been
+down for ``YOUTUBE_HOME_AFTER_SECONDS``, :func:`require_vpn` lets YouTube use the home line
+(owner, 2026-12-30), and goes back to the VPN as soon as it is up and passes its check. This
+is for a VPN that is *down* only. A refusal by YouTube is never retried on the other line:
+callers report it with :func:`note_youtube_refusal`, and one that happens on the home line
+stops all YouTube requests from home for ``YOUTUBE_HOME_PAUSE_HOURS``, in every process.
+
+Surfshark runs on the Windows host as a full-tunnel VPN; WSL sees it as an extra interface carrying the split-default
 routes ``0.0.0.0/1`` and ``128.0.0.0/1``. When Surfshark disconnects, those routes
 go away and traffic silently leaves through the home connection.
 
-:func:`require_vpn` passes only when
+:func:`require_vpn` passes on the VPN only when
 
 1. ``/proc/net/route`` has a ``0.0.0.0/1`` route on a tunnel interface (parsed the
    same way as :func:`scrapers.discovery.scrape_http.parse_direct_interface`), and
@@ -14,7 +19,7 @@ go away and traffic silently leaves through the home connection.
    socket bound (``SO_BINDTODEVICE``) to the home interface.
 
 Anything else, including an IP lookup that fails after retries, raises
-:class:`VpnRequiredError`: the check fails closed. The route table is read on
+:class:`VpnRequiredError`, except the home line above: the check fails closed. The route table is read on
 every call (it's a local file); the two IP lookups run at most every
 ``recheck_seconds`` while the check keeps passing.
 
@@ -26,6 +31,10 @@ instead of ending the crawl.
 Environment:
   YOUTUBE_REQUIRE_VPN — ``1`` (default). ``0`` turns the check off and logs a
     warning on every run; YouTube is then reached on whatever route is up.
+  YOUTUBE_HOME_FALLBACK — ``1`` (default) allows the home line while the VPN is down; ``0`` stops instead.
+  YOUTUBE_HOME_AFTER_SECONDS — how long the tunnel must be down first (default ``90``).
+  YOUTUBE_HOME_PAUSE_HOURS — how long the home line rests after YouTube refuses it (default ``12``).
+  YOUTUBE_HOME_PAUSE_FILE — where that rest is kept, shared by every process.
   VPN_IP_LOOKUP_ATTEMPTS — how many times to try each public-IP echo before
     treating the lookup as failed (default ``3``). Softens one-shot ifconfig
     blips that used to abort overnight crawls (#644).
@@ -67,6 +76,9 @@ DEFAULT_IP_LOOKUP_DELAY_SECONDS = 2.0
 DEFAULT_FLAP_GRACE_SECONDS = 90.0
 DEFAULT_FLAP_POLL_SECONDS = 15.0
 DEFAULT_WAIT_POLL_SECONDS = 30.0
+DEFAULT_HOME_AFTER_SECONDS = 90.0
+DEFAULT_HOME_PAUSE_HOURS = 12.0
+HOME_PAUSE_FILE = Path.home() / ".local/state/open-navigator/youtube_home_refused"
 ROUTE_TABLE = Path("/proc/net/route")
 OFF_MESSAGE = "Surfshark is off: connect it, then re-run"
 
@@ -307,6 +319,8 @@ _lock = threading.Lock()
 _last_pass: Optional[float] = None
 _last_routes: Optional[RouteInfo] = None
 _opt_out_warned = False
+_down_since: Optional[float] = None
+_on_home = False
 _clock: Callable[[], float] = time.monotonic
 _sleep: Callable[[float], None] = time.sleep
 _wait_loop_state = threading.local()
@@ -314,11 +328,57 @@ _wait_loop_state = threading.local()
 
 def reset_cache() -> None:
     """Forget the last passing check and the opt-out warning (tests, new runs)."""
-    global _last_pass, _last_routes, _opt_out_warned
+    global _last_pass, _last_routes, _opt_out_warned, _down_since, _on_home
     with _lock:
         _last_pass = None
         _last_routes = None
         _opt_out_warned = False
+        _down_since = None
+        _on_home = False
+
+
+def _home_pause_file() -> Path:
+    return Path(os.getenv("YOUTUBE_HOME_PAUSE_FILE") or HOME_PAUSE_FILE)
+
+
+def _home_paused() -> bool:
+    """True while the home line rests after a refusal. An unreadable date counts as a refusal just now."""
+    path = _home_pause_file()
+    hours = _env_seconds("YOUTUBE_HOME_PAUSE_HOURS", DEFAULT_HOME_PAUSE_HOURS)
+    try:
+        return time.time() - path.stat().st_mtime < hours * 3600
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def _home_allowed(routes: RouteInfo) -> bool:
+    """May YouTube use the home line now? Only with no tunnel at all, a home route, and no rest under way."""
+    if (os.getenv("YOUTUBE_HOME_FALLBACK") or "1").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    return not routes.tunnel_interface and bool(routes.home_interface) and not _home_paused()
+
+
+def using_home_line() -> bool:
+    """True when the last :func:`require_vpn` passed on the home line, not the VPN."""
+    return _on_home
+
+
+def note_youtube_refusal(reason: str) -> None:
+    """YouTube refused a request (403, 429 or a block). On the home line, rest it; on the VPN, nothing."""
+    global _on_home
+    if not _on_home:
+        return
+    path = _home_pause_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{reason[:200]}\n", encoding="utf-8")
+    _on_home = False
+    logger.warning(
+        "vpn_guard: YouTube refused the home line ({}); no YouTube from home for {:g} hours, only over the VPN",
+        reason[:200],
+        _env_seconds("YOUTUBE_HOME_PAUSE_HOURS", DEFAULT_HOME_PAUSE_HOURS),
+    )
 
 
 def _error(status: dict[str, Any]) -> VpnRequiredError:
@@ -331,13 +391,13 @@ def _error(status: dict[str, Any]) -> VpnRequiredError:
 
 
 def require_vpn(*, recheck_seconds: float = DEFAULT_RECHECK_SECONDS) -> None:
-    """Raise :class:`VpnRequiredError` unless YouTube traffic would leave through the VPN.
+    """Raise :class:`VpnRequiredError` unless YouTube may be reached: over the VPN, or from home while it is down.
 
     Call it at the start of every run that contacts YouTube and before each YouTube
     request in long runs: the route table is checked every call, the public-IP
     comparison at most every ``recheck_seconds`` while it keeps passing.
     """
-    global _last_pass, _last_routes, _opt_out_warned
+    global _last_pass, _last_routes, _opt_out_warned, _down_since, _on_home
     if not vpn_required():
         with _lock:
             if not _opt_out_warned:
@@ -358,13 +418,30 @@ def require_vpn(*, recheck_seconds: float = DEFAULT_RECHECK_SECONDS) -> None:
             and now - _last_pass < recheck_seconds
         ):
             return
+        if _on_home and _home_allowed(routes):
+            return
         status = _check(routes)
         if not status["vpn_up"]:
             _last_pass = None
+            if _down_since is None:
+                _down_since = now
             status, routes = _recheck_through_flap(status)
         if not status["vpn_up"]:
             _last_pass = None
+            after = _env_seconds("YOUTUBE_HOME_AFTER_SECONDS", DEFAULT_HOME_AFTER_SECONDS)
+            if _home_allowed(routes) and _clock() - _down_since >= after:
+                _on_home = True
+                logger.warning(
+                    "vpn_guard: the VPN has been down for {:.0f}s; YouTube goes over the home line until it is back",
+                    _clock() - _down_since,
+                )
+                return
+            _on_home = False
             raise _error(status)
+        if _on_home:
+            logger.info("vpn_guard: the VPN is back; YouTube goes through it again")
+        _on_home = False
+        _down_since = None
         if _last_pass is None:
             logger.info(
                 "vpn_guard: VPN up via {} (public {} vs home {} on {})",
@@ -539,13 +616,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not vpn_required():
         print("YOUTUBE_REQUIRE_VPN=0: the VPN check is OFF", file=sys.stderr)
         return 0
-    status = vpn_status()
+    routes = read_routes()
+    status = vpn_status(routes=routes)
+    home = not status["vpn_up"] and _home_allowed(routes)
     shown = {
         **status,
+        "home_line": home,
         "public_ip": mask_ip(status["public_ip"]),
         "home_ip": mask_ip(status["home_ip"]),
     }
     print(json.dumps(shown), file=sys.stdout)
+    if home:
+        print("The VPN is down: YouTube would use the home line", file=sys.stderr)
+        return 0
     if not status["vpn_up"]:
         print(_error(status), file=sys.stderr)
         return VPN_EXIT_CODE

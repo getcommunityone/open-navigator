@@ -30,7 +30,7 @@ from loguru import logger
 
 from scrapers.discovery.channel_government_mismatch import STATE_NAMES
 from scrapers.youtube.channel_about_links import parse_channel_about_page
-from scrapers.youtube.vpn_guard import require_vpn_for_url
+from scrapers.youtube.vpn_guard import note_youtube_refusal, require_vpn_for_url
 
 METHOD = "channel_page_proof"
 # The search gate's reason for refusing a right-name channel; only these are worth a page read.
@@ -149,6 +149,7 @@ def read_channel_page(channel_id: str, session: requests.Session, *, timeout_s: 
         require_vpn_for_url(url)  # YouTube only through the VPN (#488)
         response = session.get(url, timeout=timeout_s, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US"})
         if response.status_code in (403, 429):
+            note_youtube_refusal(f"HTTP {response.status_code} on a channel page")
             raise PageRefused(f"HTTP {response.status_code}")
         if response.status_code != 200:
             return None
