@@ -44,3 +44,19 @@ The **Viral** curated topic (`topic_id = 100902`, `query_id = 'viral'`) surfaces
 - `public.viral_meeting_signal` is published via `publish_public_serving`.
 - `int_browse_entity_transcripts` includes `topic_id = 100902` (`Viral`) so `browse_*_transcript_count` reflects real counts per scope.
 - `GET /api/topics/100902/meetings` serves `viral_meeting_signal` ordered by `viral_level DESC, view_z_score DESC`.
+
+## Curated Viral Reels & Discovery Priority Categories (#5959)
+
+Audited, owner-approved full-segment viral meeting moments are tracked in `dbt_project/seeds/curated_viral_reel_seed.csv` and served through `public.reel` (`kind = 'viral'`, 15–360 seconds, with `player` in `youtube`, `file`, `vimeo`). Every row must have `speaker_adult_verified = true`, `safety_approved = true`, clean listing/speech checks, and no minor or private resident full names.
+
+`packages/scrapers/src/scrapers/youtube/viral_categories.py` defines the five owner-prioritized categories used when automatically identifying candidate viral reels:
+
+| Slug | Category | Owner priority weight\* |
+| --- | --- | --- |
+| `challenging_officials` | Residents challenging elected officials | 10/10 |
+| `development_projects` | Controversial development projects | 9/10 |
+| `humor_unusual` | Humor and unusual public comments | 9/10 |
+| `taxes_spending_salaries` | Taxes, spending and government salaries | 9/10 |
+| `meeting_confrontations` | Unexpected meeting confrontations | 9/10 |
+
+\* Internal owner assessment for automated candidate discovery only — never displayed on the public site as a measured rating or statistic (`CLAUDE.md`, "No Fabricated Data").

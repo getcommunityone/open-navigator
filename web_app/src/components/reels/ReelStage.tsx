@@ -10,8 +10,9 @@ import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, RotateCw, Undo2 } from '
 import { formatDateOnly } from '../../lib/dates'
 import { themeLabel } from '../../lib/themeLabel'
 import { formatTimestamp } from '../../lib/timestamp'
+import { vimeoEmbedUrl } from '../../lib/vimeoEmbed'
 import { outcomeLabel, outcomeTone, type OutcomeTone } from '../../utils/decisionOutcome'
-import { CLIP_DATE, topicSaid, voteTally, type Reel, type Swipe } from '../../utils/reels'
+import { CLIP_DATE, topicSaid, VIRAL_CATEGORY_LABEL, voteTally, type Reel, type Swipe } from '../../utils/reels'
 import { MAP_TAB_LABEL, MAP_TABS, type MapTab } from '../../utils/reelMap'
 import ClipCaptions from './ClipCaptions'
 import ClipEnd from './ClipEnd'
@@ -82,6 +83,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
 }) {
   const [details, setDetails] = useState(false)
   const isFile = reel.player === 'file' && Boolean(reel.mediaUrl)
+  const vimeoSrc = reel.player === 'vimeo' ? vimeoEmbedUrl(reel.mediaUrl, reel.start) : null
+  const isVimeo = Boolean(vimeoSrc)
   const filePlayerRef = useRef<FileReelPlayerHandle>(null)
   const fileClock = useRef<PlayerClock | null>(null)
   const [fileState, setFileState] = useState<FilePlayerState>('running')
@@ -96,8 +99,8 @@ export default function ReelStage({ reel, playing, following, position = null, c
     setWentOn(false)
   }
   if (!playing && wentOn) setWentOn(false)
-  const player = useClipPlayer(playing && !isFile, onPlay, reel)
-  const running = playing && (isFile ? fileState === 'running' : player.running)
+  const player = useClipPlayer(playing && !isFile && !isVimeo, onPlay, reel)
+  const running = playing && (isFile ? fileState === 'running' : isVimeo ? true : player.running)
   // Cleared before the captions read it: the card stays from clip to clip, and this time is the last clip's.
   useLayoutEffect(() => {
     fileClock.current = null
@@ -138,13 +141,17 @@ export default function ReelStage({ reel, playing, following, position = null, c
   })
   const outcome = outcomeLabel(reel.outcome)
   const tally = voteTally(reel.voteYes, reel.voteNo)
-  // A topic clip is not a decision: its headline is the topic's name, never called a summary.
-  const summary = reel.kind === 'topic' ? reel.headline : `Summary: ${reel.headline}`
+  // Topic and viral clips are not decisions: their headlines are never called summaries.
+  const summary = reel.kind === 'decision' ? `Summary: ${reel.headline}` : reel.headline
+  const viralLabel = reel.viralCategory ? VIRAL_CATEGORY_LABEL[reel.viralCategory] ?? null : null
   // Its own topic is that headline, so the name isn't said again: a small button plays the topic, unless its clips are
-  // the ones playing. Its other topics keep their names. A decision clip shows no topics of this kind.
+  // the ones playing. Its other topics keep their names. A decision or viral clip shows no topic buttons of this kind.
   const own = reel.kind === 'topic' ? (reel.topics.find((t) => t.name === reel.headline) ?? reel.topics[0]) : undefined
   const clipTopics = reel.kind === 'topic' ? reel.topics.filter((t) => t !== own || (onTopicSlug && t.slug !== topicSlug)) : []
-  const under = [reel.bodyName, reel.kind === 'topic' ? topicSaid(reel) : 'Summary'].filter(Boolean).join(' · ')
+  const under = [
+    reel.bodyName,
+    reel.kind === 'topic' ? topicSaid(reel) : reel.kind === 'viral' ? viralLabel : 'Summary',
+  ].filter(Boolean).join(' · ')
   const Timeline = TAB_ICON.timeline
   // Following is for the clip's town; a clip whose record names none has no follow button.
   const town = reel.jurisdictionId ? reel.townName : null
@@ -173,6 +180,10 @@ export default function ReelStage({ reel, playing, following, position = null, c
                 ) : (
                   <span className={tag}>{topic}</span>
                 )}
+              </div>
+            ) : reel.kind === 'viral' ? (
+              <div className="flex min-h-[44px] min-w-0 flex-wrap items-center gap-2" data-testid="reel-viral-badge">
+                <Link to="/reels?kinds=viral" className={`${tag} border-amber-300/80 text-amber-200 hover:bg-[#451a03] no-underline`}>Widely shared</Link>
               </div>
             ) : clipTopics.length > 0 ? (
               <div className="flex min-h-[44px] min-w-0 flex-wrap items-center gap-x-2" data-testid="reel-topic">
@@ -209,6 +220,16 @@ export default function ReelStage({ reel, playing, following, position = null, c
                     title={`Video clip: ${summary}`}
                     onStateChange={setFileState}
                   />
+                ) : isVimeo ? (
+                  <iframe
+                    key={reel.id}
+                    title={`Video clip: ${summary}`}
+                    src={vimeoSrc!}
+                    className="h-full w-full border-0"
+                    allow="autoplay; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    data-testid="reel-vimeo-player"
+                  />
                 ) : (
                   <iframe
                     key={player.take}
@@ -221,15 +242,17 @@ export default function ReelStage({ reel, playing, following, position = null, c
                     allowFullScreen
                   />
                 )}
-                {ended && onUpNext && <ClipEnd key={reel.id} next={upNext?.reel ?? null} inMeeting={upNext?.inMeeting ?? false} hold={holdNext || details || drag !== null} onNext={onUpNext} onKeep={keepWatching} onAgain={again} />}
+                {ended && onUpNext && !isVimeo && <ClipEnd key={reel.id} next={upNext?.reel ?? null} inMeeting={upNext?.inMeeting ?? false} hold={holdNext || details || drag !== null} onNext={onUpNext} onKeep={keepWatching} onAgain={again} />}
               </div>
-              <ClipCaptions
-                key={reel.id}
-                reel={wentOn ? { ...reel, start: 0, end: Infinity } : reel}
-                clock={isFile ? fileClock : player.clock}
-                running={running}
-                showOwnCaptions={isFile ? NOOP : player.showOwnCaptions}
-              />
+              {!isVimeo && (
+                <ClipCaptions
+                  key={reel.id}
+                  reel={wentOn ? { ...reel, start: 0, end: Infinity } : reel}
+                  clock={isFile ? fileClock : player.clock}
+                  running={running}
+                  showOwnCaptions={isFile ? NOOP : player.showOwnCaptions}
+                />
+              )}
             </>
           ) : (
             <div className="relative grid min-h-[72px] flex-1 place-items-center">
@@ -244,9 +267,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
             </div>
           )}
           {/* Under the video, never on it: 15 seconds back and on, and the way back to what was on before. */}
-          {(playing || (backTo && onBack)) && (
+          {((playing && !isVimeo) || (backTo && onBack)) && (
             <div className="relative flex shrink-0 items-center gap-2 px-4" data-testid="reel-under">
-              {playing && (
+              {playing && !isVimeo && (
                 <button type="button" onClick={() => skip(-15)} aria-label="Back 15 seconds" className={skipBy}>
                   <RotateCcw size={16} aria-hidden="true" />15s
                 </button>
@@ -259,7 +282,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                   </button>
                 )}
               </div>
-              {playing && (
+              {playing && !isVimeo && (
                 <button type="button" onClick={() => skip(15)} aria-label="Forward 15 seconds" className={skipBy}>
                   15s<RotateCw size={16} aria-hidden="true" />
                 </button>
@@ -308,7 +331,7 @@ export default function ReelStage({ reel, playing, following, position = null, c
                 <ArrowLeft size={18} aria-hidden="true" />Prev
               </button>
               {/* At rest the picture's own Play button is the only one (#5787). */}
-              {playing && (
+              {playing && !isVimeo && (
                 <button type="button" onClick={togglePlay} className={`${step} ${quiet} md:hidden`} data-testid="reel-play-pause">
                   {running ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
                   {running ? 'Pause' : 'Play'}

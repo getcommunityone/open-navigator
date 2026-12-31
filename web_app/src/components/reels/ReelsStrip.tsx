@@ -50,10 +50,10 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
   return tally ? `${reel.outcome} ${tally}` : reel.outcome
 }
 
-const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : archiveStill(reel.mediaUrl))
+const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : reel.player === 'file' ? archiveStill(reel.mediaUrl) : null)
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
-// A decision clip's headline is our summary and is named as one; a topic clip's is the topic's own name.
-const clipName = (r: Reel) => [r.place, r.kind === 'topic' ? `Clip: ${r.headline}` : `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
+// A decision clip's headline is our summary and is named as one; topic and viral clips use their own headlines.
+const clipName = (r: Reel) => [r.place, r.kind === 'decision' ? `Clip: Summary: ${r.headline}` : `Clip: ${r.headline}`, r.kind === 'viral' ? 'Widely shared' : clipOutcome(r)].filter(Boolean).join(', ')
 // Two across on a phone, so the words on a clip can be read; four across from there.
 const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hidden rounded-xl bg-[#134e4a]'
 
@@ -81,7 +81,9 @@ function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; name
         )}
         <Play size={18} fill="currentColor" aria-hidden="true" className="absolute left-2.5 top-2.5 text-white drop-shadow" />
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-2.5 pb-2.5 pt-10 text-white">
-          {outcome && <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
+          {reel.kind === 'viral'
+            ? <span className="mb-1 inline-block rounded bg-amber-300 px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900" data-testid="strip-viral-badge">Widely shared</span>
+            : outcome && <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
           <span className="line-clamp-3 text-sm font-bold leading-snug min-[640px]:line-clamp-5">{reel.headline}</span>
           {named && reel.place && <span className="mt-1 line-clamp-1 text-xs font-semibold">{reel.place}</span>}
           {date && <span className="mt-0.5 block text-xs">{date}</span>}
@@ -118,14 +120,25 @@ export function ReelsStripView({ reels, pool, total, pending = false, label = ST
     <section className="rounded-2xl border border-stone-200 bg-white p-4" aria-labelledby="feed-reels-h" data-testid="home-reels-strip">
       <div className="flex items-center justify-between gap-2">
         <h3 id="feed-reels-h" className="m-0 flex items-center gap-2 font-display text-lg font-bold text-stone-900"><Clapperboard size={20} aria-hidden="true" />Reels</h3>
-        <Link
-          to={allTo}
-          data-testid="home-reels-all"
-          className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-bold text-teal-800 underline underline-offset-4 hover:text-teal-950"
-        >
-          {reelsAllLabel(pending ? null : total)}
-          <span aria-hidden="true">&nbsp;→</span>
-        </Link>
+        <div className="flex items-center gap-3">
+          {!pending && visible.some((r) => r.kind === 'viral') && (
+            <Link
+              to="/reels?kinds=viral"
+              data-testid="home-reels-viral"
+              className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-bold text-stone-700 underline underline-offset-4 hover:text-stone-950"
+            >
+              Widely shared
+            </Link>
+          )}
+          <Link
+            to={allTo}
+            data-testid="home-reels-all"
+            className="inline-flex min-h-[44px] shrink-0 items-center text-sm font-bold text-teal-800 underline underline-offset-4 hover:text-teal-950"
+          >
+            {reelsAllLabel(pending ? null : total)}
+            <span aria-hidden="true">&nbsp;→</span>
+          </Link>
+        </div>
       </div>
       {/* While the reader's places are being read the line is held empty, so National never shows first. */}
       <p className="m-0 text-xs font-semibold text-stone-600">{label || '\u00a0'}{!pending && visible.some((r) => r.kind === 'decision') && ' Headlines are AI summaries.'}</p>
@@ -143,6 +156,15 @@ export function ReelsStripView({ reels, pool, total, pending = false, label = ST
 export const stripQuery = {
   queryKey: ['reels', 'strip'] as const,
   queryFn: () => fetchReels({ limit: STRIP_ASKS }),
+  staleTime: 10 * 60_000,
+  retry: 1,
+}
+
+/** Curated viral clips surfaced first on the National/Everywhere Home strip (#5959). Separate cache root so ['reels', 'strip'] remains the one shared count query (#5103). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const viralStripQuery = {
+  queryKey: ['reels-viral', 'strip'] as const,
+  queryFn: () => fetchReels({ kinds: ['viral'], limit: STRIP_CLIPS }),
   staleTime: 10 * 60_000,
   retry: 1,
 }
@@ -167,11 +189,13 @@ interface Answer {
  * as "no clips", so it doesn't bring National in.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function stripState({ places, own, all, waiting = false, hasList = false, hasTown = false, noRecord = null, reading = false }: {
+export function stripState({ places, own, all, viral, waiting = false, hasList = false, hasTown = false, noRecord = null, reading = false }: {
   /** The places asked for, with `own` their answers in the same order. Empty: National. */
   places: readonly ReelPlace[]
   own: readonly Answer[]
   all: Answer
+  /** Curated viral clips, prepended on National/Everywhere without altering `total` (#5959). */
+  viral?: Answer
   /** The reader's places are still being read. */
   waiting?: boolean
   /** The reader has a list of their own on /reels, so everyone's list has to be named in its address. */
@@ -206,8 +230,11 @@ export function stripState({ places, own, all, waiting = false, hasList = false,
     empty = true
   }
   const none = empty ? placesName(places) : noRecord
+  const viralClips = clipsOf(viral?.data)
   const allClips = clipsOf(all.data)
-  const pool = variedClips(allClips, (r) => r.place, allClips.length)
+  const seen = new Set(viralClips.map((r) => r.id))
+  const combined = [...viralClips, ...allClips.filter((r) => !seen.has(r.id))]
+  const pool = variedClips(combined, (r) => r.place, combined.length)
   return {
     reels: pool.slice(0, STRIP_CLIPS),
     pool,
@@ -237,11 +264,13 @@ export function useReelStrip() {
   const own = useQueries({ queries: places.map((p) => followQuery({ target_type: 'place', target_id: p.id })) })
   const empty = places.length > 0 && own.every((q) => !q.isPending && !q.isError && clipsOf(q.data).length === 0)
   const all = useQuery({ ...stripQuery, enabled: !waiting && (places.length === 0 || empty) })
+  const viral = useQuery({ ...viralStripQuery, enabled: !waiting && (places.length === 0 || empty) })
   const unknown = !national && !waiting && hasTown && !town.failed && town.towns.length === 0 && places.length === 0
   return stripState({
     places,
     own,
     all,
+    viral,
     waiting,
     // Before the follows are read, everyone's list is named in the address: it is right with a list of their own and without one.
     hasList: hasList || hasTown || stillReading,
