@@ -554,7 +554,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-reel
   type: table
-  description: 'One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event or youth word, no speaker''s own status or home address, no strong language).'
+  description: 'One row per clip Reels can play: every decision_clip row, one clip per topic minute of a recent recording that passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959).'
 - name: reel_topic
   version: 1.0.0
   contractId: open-navigator-public-reel_topic

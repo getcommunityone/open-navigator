@@ -1,0 +1,53 @@
+version: 2
+
+seeds:
+  - name: curated_viral_reel_seed
+    description: >
+      Owner-approved, audited full-segment viral meeting moments surfaced in Reels as kind='viral' (#5959, #5926).
+      No minor or private resident full names are permitted. Every row must pass adult verification, safety review,
+      and the 15-360 second full-segment bounds before entering public.reel.
+    columns:
+      - name: reel_id
+        description: "Primary key for the curated viral reel."
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: video_id
+        description: "Recording identifier (11-character YouTube id, 'vimeo:<id>', or 'openpublica:<id>')."
+        data_tests:
+          - not_null
+      - name: player
+        description: "Playback engine: youtube, file, or vimeo."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'file', 'vimeo']
+      - name: viral_category
+        description: "One of the five owner-prioritized viral discovery categories."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - 'challenging_officials'
+                  - 'development_projects'
+                  - 'humor_unusual'
+                  - 'taxes_spending_salaries'
+                  - 'meeting_confrontations'
+      - name: speaker_adult_verified
+        description: "True only when the featured speaker(s) are confirmed adults (never minors/students under 18)."
+        data_tests:
+          - not_null
+      - name: safety_approved
+        description: "True only after passing automated and human content-safety review."
+        data_tests:
+          - not_null

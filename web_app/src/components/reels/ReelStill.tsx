@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { archiveStill, INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad, youtubeThumbnailCandidates } from '../../lib/youtubeThumbnail'
 
-export default function ReelStill({ videoId, player = 'youtube', mediaUrl = null }: { videoId: string; player?: 'youtube' | 'file'; mediaUrl?: string | null }) {
+export default function ReelStill({ videoId, player = 'youtube', mediaUrl = null }: { videoId: string; player?: 'youtube' | 'file' | 'vimeo'; mediaUrl?: string | null }) {
   const [state, setState] = useState(INITIAL_THUMBNAIL_STATE)
   const archive = player === 'file' ? archiveStill(mediaUrl) : null
   const src = (player === 'youtube' ? youtubeThumbnailCandidates(videoId) : archive ? [archive] : [])[state.idx]
