@@ -1,57 +1,44 @@
 ---
 pr: 5805
+issue: 5804
 branch: fix/5804-archive-home-line
 title: "fix(ingestion): archive.org readers try the home line when the VPN connection fails (#5804)"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 833ded73e06ec47e604b49efed4003463c66199b
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: Claude Opus 5.6 (author of the change)
+head_sha: 90be0c5081e1c0e8c7ebd47dad7c844fae147d6b
+verdict: approve-with-nits
 ---
-
-# PR Review: fix(ingestion): archive.org readers try the home line when the VPN connection fails (#5804)
 
 ## Summary
 
-Automated review (#648) for PR #5805 on `fix/5804-archive-home-line`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A connection web.archive.org drops over the VPN gets one try over the home line, with the helper civic sites already use. Nothing changes with no VPN or on GitHub.
 
 ## Scope of Change
 
-- `.github/workflows/ia-government-documents.yml`
-- `.github/workflows/ia-local-news-wayback.yml`
-- `packages/ingestion/src/ingestion/internet_archive/local_news.py`
-- `packages/ingestion/tests/test_internet_archive_government_documents_5717.py`
-- `packages/ingestion/tests/test_internet_archive_local_news_4896.py`
-- `web_docs/docs/development/internet-archive-community-media.md`
-
-## CI Status
-
-See the PR checks on `833ded73e06e`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- `local_news.py`: one call in `Wayback.get`; the government documents reader inherits it.
+- Both `ia-*` workflows: `packages/scrapers/src` on the path, since the module now imports the helper.
+- Tests: the retry, a home line that fails too, and no retry after a 403. Tests never send a real request over the home line.
+- Docs: where to run it, and the signed-in comparison.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- A dropped connection can also mean the archive is busy. The run still stops after three in a row, and the home line is tried once per request, still at least 2.5 seconds apart.
+- The signed-in comparison is 8 towns, one try each way. It shows no gain, not that signing in is worse.
 
-## Verdict
+## Rules checked
 
-**approve**
+- Identifies as `open-navigator`; one request at a time; 403 and 429 are never retried on another line.
+- Google and YouTube stay excluded in the helper.
+- No key, token or home address is in the code, the docs or the logs quoted.
+- 72 tests pass, `ruff check` is clean, and the import was tried with the workflows' own path.
