@@ -12,7 +12,7 @@ short ``lock_timeout`` so a missing column can never stall the warehouse either.
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 
 DDL_LOCK_TIMEOUT = "5s"
 
@@ -61,6 +61,37 @@ def is_base_table(conn: Any, relation: str) -> bool:
     finally:
         cur.close()
     return bool(row) and row[0] in ("r", "p")
+
+
+def create_if_missing(
+    conn: Any, ddl: str, columns: Mapping[str, Iterable[str]] | None = None, indexes: Iterable[str] = ()
+) -> bool:
+    """Run ``ddl`` only when a table ("schema.name"), one of its columns or an index is missing (#5725).
+
+    Nothing missing: two or three catalog reads and no lock, so a dbt build reading the table is never waited for.
+    Something missing: one transaction under the short lock timeout, which fails rather than holding up the readers
+    behind it. Call it before other work on ``conn``: it ends the open transaction. True when the DDL ran.
+    """
+    missing = any(missing_columns(conn, *name.split(".", 1), cols) for name, cols in (columns or {}).items()) or any(
+        not index_exists(conn, *index.split(".", 1)) for index in indexes
+    )
+    if not missing:
+        return False
+    autocommit = conn.autocommit
+    if autocommit:
+        conn.autocommit = False
+    try:
+        with conn.cursor() as cur:
+            set_local_lock_timeout(cur)
+            cur.execute(ddl)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if autocommit:
+            conn.autocommit = True
+    return True
 
 
 def set_local_lock_timeout(cur: Any, timeout: str = DDL_LOCK_TIMEOUT) -> None:

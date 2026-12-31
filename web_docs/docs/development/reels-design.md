@@ -137,6 +137,14 @@ is newest meeting first. A meeting's clips come in the order they happened.
 - **Private names.** Headlines and outcomes pass through the serve-time name filter (`api/privacy_redaction.py`).
   [#5471](https://github.com/getcommunityone/open-navigator/issues/5471) covers a gap in that filter: a full name after
   "Presentation by" isn't shortened yet.
+- **Removed or private YouTube videos** ([#5785](https://github.com/getcommunityone/open-navigator/issues/5785)). YouTube
+  answers with a small grey picture (120×90) in place of the still of a video that is gone. `/reels` looks at the stills of the
+  clip on the card and the two after it, playing or not, and takes out a gone clip without saying "skipped". Home's strip drops
+  the clip and fills its place from its pool. A picture that can't be fetched says nothing about the video, so the clip stays: a
+  reader whose connection drops still sees every clip.
+  `python -m scrapers.youtube.check_reel_thumbnails` keeps each video's newest answer in `bronze.bronze_youtube_video_check`,
+  and `reel.sql` leaves out the gone ones (`stg_youtube__video_gone`) without deleting any recording or transcript. It asks for
+  one picture a second and stops at a 403 or 429, and the next run goes on from there. A video that comes back returns.
 
 The video is the government's public recording, shown as the record shows it.
 

@@ -4,8 +4,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import { ArgumentLeadersView } from './ArgumentLeadersPanel'
+import { EVERYDAY_REASON_LABELS, everydayReasonLabel } from './everydayReasonLabels'
 import { LeaderFrameProfileView } from './LeaderFrameProfileSection'
 import QuestionFrameProfileView from './QuestionFrameProfile'
+
+const visibleTextOf = (html: string) =>
+  html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 const wrap = (node: React.ReactElement) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
 
@@ -34,12 +38,17 @@ describe('Leader frame analysis components (#5938)', () => {
         }}
       />,
     )
+    expect(html).toContain('Why people spoke for and against')
     expect(html).toContain('Money and taxes')
+    expect(html).not.toContain('(Economic)')
+    expect(html).not.toContain('canonical_argument')
+    expect(html).not.toContain('competing_views')
     expect(html).toContain('For: 4 snippets')
     expect(html).toContain('Against: 9 snippets')
     expect(html).toContain('5 places')
     expect(html).toContain(NEUTRAL_LINE)
     expect(html).toContain('data-neutral-line=""')
+    expect(visibleTextOf(html)).not.toMatch(/\bframes?\b/i)
 
     const empty = wrap(
       <QuestionFrameProfileView
@@ -105,8 +114,10 @@ describe('Leader frame analysis components (#5938)', () => {
     expect(html).toContain('Recorded point:')
     expect(html).toContain('Operating cost exceeds projected revenue.')
     expect(html).not.toContain('“Operating cost')
+    expect(html).toContain('Similar reasons on other questions')
     expect(html).toContain('href="/policy-question/q9"')
     expect(html).toContain('Strains capital budget')
+    expect(visibleTextOf(html)).not.toMatch(/\bframes?\b/i)
   })
 
   it('renders LeaderFrameProfileView with NEUTRAL_LINE, aggregate frames, and cross-jurisdiction peers, and hides when empty', () => {
@@ -162,6 +173,8 @@ describe('Leader frame analysis components (#5938)', () => {
         }}
       />,
     )
+    expect(html).toContain('Reasons on the record')
+    expect(html).toContain('For: 0 · Against: 2 recorded')
     expect(html).toContain(NEUTRAL_LINE)
     expect(html).toContain('data-neutral-line=""')
     expect(html).toContain('Officials in other places who raised this same point')
@@ -169,6 +182,7 @@ describe('Leader frame analysis components (#5938)', () => {
     expect(html).toContain('href="/person/off-ann"')
     expect(html).toContain('Ann Cole')
     expect(html).toContain('Ohio')
+    expect(visibleTextOf(html)).not.toMatch(/\bframes?\b/i)
 
     const empty = wrap(
       <LeaderFrameProfileView
@@ -186,5 +200,21 @@ describe('Leader frame analysis components (#5938)', () => {
       />,
     )
     expect(empty).toBe('')
+  })
+
+  it('maps all 15 category IDs to plain everyday labels without academic words (#5958)', () => {
+    expect(Object.keys(EVERYDAY_REASON_LABELS)).toHaveLength(15)
+    expect(everydayReasonLabel('economic', 'Economic')).toBe('Money and taxes')
+    expect(
+      everydayReasonLabel(
+        'policy_prescription_and_evaluation',
+        'Policy Prescription and Evaluation',
+      ),
+    ).toBe('Does the plan work?')
+    expect(everydayReasonLabel('unknown_id', 'Custom label')).toBe('Custom label')
+    expect(everydayReasonLabel(null, null)).toBeNull()
+    for (const label of Object.values(EVERYDAY_REASON_LABELS)) {
+      expect(label).not.toMatch(/\bframes?\b/i)
+    }
   })
 })

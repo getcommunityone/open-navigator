@@ -123,7 +123,7 @@ def test_city_limits_list_the_city_officials(monkeypatch) -> None:
     sql, args = calls[0]
     assert "office IN ('government', 'executive')" in sql
     # The state comes from the GEOID when we don't hold the body; the Census "city" word is dropped.
-    assert args[:2] == ("AL", "Testville")
+    assert args[0] == "AL" and args[1][:2] == ["testville", "city of testville"]
     assert "district your home" in body["note"]
 
 
@@ -157,7 +157,7 @@ def test_our_state_code_wins_over_the_geoid(monkeypatch) -> None:
         }
     }
     _res, calls = _get(monkeypatch, match, ours=ours)
-    assert calls[0][1][:2] == ("AL", "Testville")
+    assert calls[0][1][0] == "AL" and "testville" in calls[0][1][1]
 
 
 def test_no_officials_says_so_and_invents_none(monkeypatch) -> None:

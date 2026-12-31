@@ -60,8 +60,8 @@ speakers. On National, and with no town, both give the whole country.
 
 ## My block: 31 December 2026 (#5624)
 
-Signed in, a reader with a town has a **My block** tab beside it (`/?scope=block`,
-[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). It lists the newest decisions on record around the
+A reader with a town has a **My block** tab beside it (`/?scope=block`,
+[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)), signed in or not. Signed in, it lists the newest decisions on record around the
 neighborhood saved with their account, and says how far that reaches ("within a mile of the middle of your neighborhood").
 
 - The saved neighborhood is read from the account (`GET /api/me/neighborhood`). It is never in the address, browser storage or a
@@ -69,7 +69,10 @@ neighborhood saved with their account, and says how far that reaches ("within a 
 - With none saved, it offers to choose one, and says what is kept first. With no decisions there, it says so and links to the
   town's. It never fills in with another place's.
 - **Watch Reels near you** opens the same neighborhood in [Reels](./reels-design.md#my-block).
-- Signed out, there is no tab, and the address shows the town's list.
+- Signed out ([#5960](https://github.com/getcommunityone/open-navigator/issues/5960)), it opens `/near-home` for a one-time look.
+  It says what each way gives: a ZIP code lists places, and the device's location also lists decisions within a mile and can be
+  kept by signing in. Before #5960 there was no tab signed
+  out, so a reader on a phone never learned it exists.
 
 ## Fewer filters, no dead end: 30 December 2026 (#5798)
 
@@ -78,7 +81,8 @@ neighborhood saved with their account, and says how far that reaches ("within a 
   is the town's own schedule (`participation.meetings_page_url` in `GET /api/places/{id}/upcoming-meetings`), else the town's
   Meetings page.
 - **One row of topic buttons** on a computer: All, Split votes and three topics, then **More topics** (`TOP_TOPICS`).
-- **On a phone** (31 December 2026, #5863): All, Split votes and the topic picked, each whole, then **More topics**. Until then
+- **On a phone** (31 December 2026, #5863, #5960): All and the topic picked, each whole, then **More topics**, which holds Split
+  votes (owner: it doesn't need to be at the top on a phone). Until then
   the row scrolled sideways and was cut through a word. A headline over 90 letters is one size smaller, in the same words, and
   the summary has two lines, so the weekly email's button is nearer the first screen. The card says the email is free.
 - **"Because you follow Tuscaloosa"** is on a card only when the list has more than one town. With one, the heading names it.

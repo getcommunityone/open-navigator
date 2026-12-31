@@ -7,8 +7,11 @@ Official contacts for a place (#2360, part of #2305): who to call or email about
     hold are ``null``; an official with no phone and no email is left out, because there is nothing to act on.
 
     ``members`` names the council members the government's own page lists, when we hold no phone or email for them (#5794, read by #3052):
-    there is no contact to act on, but a reader should see who sits on the council. A mayor from the U.S. Conference of
-    Mayors is named there too, with ``source_name`` saying so (#5934).
+    there is no contact to act on, but a reader should see who sits on the council. The mayor is named there too when no
+    phone or email is on record, whatever the source, with ``source_name`` saying which list it is (#5934, #5943).
+
+    ``city`` may be the name the Census Bureau uses for a joint city-county government ("Nashville-Davidson metropolitan
+    government (balance)"), and "St." matches "Saint" (#5943).
 
 Officials are public in their role (AGENTS.md "Privacy and data ethics"): only the official contact the source
 publishes is served, and the site never contacts anyone itself. State legislators aren't returned: which one is yours
@@ -29,6 +32,7 @@ depends on your address, which we don't ask for. A relation that is not publishe
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import asyncpg
@@ -106,17 +110,52 @@ _SQL = """
     WHERE state_code = $1
       AND is_current IS NOT FALSE
       AND office IN ('government', 'executive')
-      AND lower(regexp_replace(trim(jurisdiction), '\\s+government$', '', 'i'))
-          IN (lower($2), 'city of ' || lower($2), 'town of ' || lower($2), 'village of ' || lower($2))
+      AND regexp_replace(lower(regexp_replace(trim(jurisdiction), '\\s+government$', '', 'i')),
+                         '^((city|town|village) of )?st\\.? ', '\\1saint ') = ANY($2::text[])
       AND (nullif(trim(phone), '') IS NOT NULL OR nullif(trim(email), '') IS NOT NULL)
     ORDER BY CASE WHEN title ~* 'mayor' THEN 0 WHEN title ~* 'president|chair' THEN 1 ELSE 2 END,
              district NULLS LAST, full_name
     LIMIT $3
 """
 
+# The Census Bureau's names for a city that runs one government with its county. dbt does the same in the macro
+# city_match_key; both are tested on the same names.
+_JOINT_ENDINGS = tuple(
+    f" {kind}{government}"
+    for kind in ("metropolitan", "metro", "consolidated", "unified")
+    for government in (" government", "")
+) + (" urban county",)
+_JOINT_NAMES = {"macon-bibb county", "anaconda-deer lodge county", "hartsville/trousdale county", "butte-silver bow"}
 
-# Only two sources are named without a contact, known by their ids: a government's own council page (#3052) and the
-# mayors from the U.S. Conference of Mayors (#5906). Other sources also hold committee members and past seats with none.
+
+def _with_saint(name: str) -> str:
+    """"st. paul" and "st paul" -> "saint paul", after "city of", "town of" or "village of" too, as the SQL does."""
+    kind = next((k for k in ("city of ", "town of ", "village of ") if name.startswith(k)), "")
+    rest = name.removeprefix(kind)
+    st = next((k for k in ("st. ", "st ") if rest.startswith(k)), None)
+    return f"{kind}saint {rest.removeprefix(st)}" if st else name
+
+
+def place_names(city: str) -> list[str]:
+    """Every name, lower case, a source may file this city under: as given, and its everyday name when the Census Bureau's
+    is longer ("Macon-Bibb County" -> "macon"), each also as "city of", "town of" and "village of", "St." as "Saint"."""
+    given = " ".join(city.lower().split())
+    names = [given, given.removesuffix(" government")]
+    # Plain string work, no regex on a reader's input.
+    short = given.removesuffix("(balance)").strip()
+    if short in _JOINT_NAMES or short.endswith(_JOINT_ENDINGS):
+        names.append(re.split(r"[-/,]", short, maxsplit=1)[0].strip())
+    elif given == "urban honolulu":
+        names.append("honolulu")
+    else:
+        names.append(short.removesuffix(" municipality"))
+    unique = list(dict.fromkeys(_with_saint(n) for n in names))
+    return unique + [f"{kind} of {n}" for n in unique for kind in ("city", "town", "village")]
+
+
+# Two sources are named in full without a contact, known by their ids: a government's own council page (#3052) and the
+# mayors from the U.S. Conference of Mayors (#5906). From the others only the mayor is (#5943): they also hold committee
+# members and seats that say nothing without a contact.
 #: The list's ids ("uscm:…") and the election winners' ("uscm_election:…", #5913).
 _USCM_IDS = ("uscm:", "uscm_election:")
 _USCM_NAME = "U.S. Conference of Mayors"
@@ -125,7 +164,8 @@ _MEMBERS_FROM = """
     FROM contact_official
     WHERE state_code = $1
       AND is_current IS NOT FALSE
-      AND (id LIKE 'official\\_page:%' OR id LIKE 'uscm:%' OR id LIKE 'uscm\\_election:%')
+      AND (id LIKE 'official\\_page:%' OR id LIKE 'uscm:%' OR id LIKE 'uscm\\_election:%'
+           OR title ~* '^mayor(,.*)?$')
       AND nullif(trim(phone), '') IS NULL
       AND nullif(trim(email), '') IS NULL
 """
@@ -134,7 +174,13 @@ _MEMBERS_ORDER = """
                   WHEN title ~* 'president|chair' THEN 2 ELSE 3 END, title, full_name
     LIMIT 25
 """
-_MEMBERS_SQL = _MEMBERS_FROM + "      AND office = 'government' AND lower(jurisdiction) = lower($2)" + _MEMBERS_ORDER
+_MEMBERS_SQL = (
+    _MEMBERS_FROM
+    + """      AND office = 'government'
+      AND regexp_replace(lower(regexp_replace(trim(jurisdiction), '\\s+government$', '', 'i')),
+                         '^((city|town|village) of )?st\\.? ', '\\1saint ') = ANY($2::text[])"""
+    + _MEMBERS_ORDER
+)
 _COUNTY_MEMBERS_SQL = (
     _MEMBERS_FROM
     + "      AND office = 'county' AND lower(regexp_replace(jurisdiction, '\\s+(county|parish)$', '', 'i')) = lower($2)"
@@ -142,18 +188,52 @@ _COUNTY_MEMBERS_SQL = (
 )
 
 
-async def council_members(conn: Any, sql: str, state_code: str, place: str) -> list[OfficialMember]:
+#: The outside list each id comes from. Ids of the government's own pages ("official_page:", "ocd-membership/scraped-")
+#: aren't here: their source is the government.
+_SOURCE_NAMES = (
+    (_USCM_IDS, _USCM_NAME),
+    ("civicpatch:", "CivicPatch"),
+    ("tml:", "Texas Municipal League"),
+)
+
+
+def source_name(official_id: str) -> str | None:
+    if official_id.startswith("ocd-membership/"):
+        return None if official_id.startswith("ocd-membership/scraped-") else "Open States"
+    return next((name for ids, name in _SOURCE_NAMES if official_id.startswith(ids)), None)
+
+
+async def council_members(conn: Any, sql: str, state_code: str, place: str | list[str]) -> list[OfficialMember]:
     return [
         OfficialMember(
             official_id=str(r["id"]),
             name=name,
             office=_clean(r["title"]),
             contact_url=_clean(r["website_url"]),
-            source_name=_USCM_NAME if str(r["id"]).startswith(_USCM_IDS) else None,
+            source_name=source_name(str(r["id"])),
         )
         for r in await conn.fetch(sql, state_code, place)
         if (name := _clean(r["full_name"]))
     ]
+
+
+_MAYOR = re.compile(r"^mayor(,|$)", re.IGNORECASE)
+
+
+def not_listed_yet(members: list[OfficialMember], officials: list[OfficialContact]) -> list[OfficialMember]:
+    """The members the contacts don't already show. A second source may spell a name another way, so once a mayor has a
+    contact, no other row for that one seat is listed (#5943)."""
+    shown = {o.name.lower() for o in officials}
+    has_mayor = any(_MAYOR.match(o.office or "") for o in officials)
+    out: list[OfficialMember] = []
+    for m in members:
+        is_mayor = bool(_MAYOR.match(m.office or ""))
+        if m.name.lower() in shown or (is_mayor and has_mayor):
+            continue
+        shown.add(m.name.lower())
+        has_mayor = has_mayor or is_mayor
+        out.append(m)
+    return out
 
 
 # City hall for the same place (#2481): the city or town whose name is the city as given, or "<city> city|town|village"
@@ -262,6 +342,7 @@ async def official_contacts(
     if not state_code:
         raise HTTPException(status_code=422, detail="state must be a 2-letter state code")
     city_name = city.strip()
+    names = place_names(city_name)
     with tracer.start_as_current_span("officials.contacts") as span:
         span.set_attribute("officials.state", state_code)
         span.set_attribute("officials.city", city_name)
@@ -270,8 +351,8 @@ async def official_contacts(
             async with pool.acquire() as conn:
                 office = await office_contact(conn, state_code, city_name)
                 try:
-                    rows = list(await conn.fetch(_SQL, state_code, city_name, limit))
-                    members = await council_members(conn, _MEMBERS_SQL, state_code, city_name)
+                    rows = list(await conn.fetch(_SQL, state_code, names, limit))
+                    members = await council_members(conn, _MEMBERS_SQL, state_code, names)
                 except asyncpg.exceptions.UndefinedTableError:
                     logger.warning("contact_official is not published yet")
                     return OfficialContacts(
@@ -281,6 +362,7 @@ async def official_contacts(
             logger.warning("contact_official is not published yet")
             return OfficialContacts(state_code=state_code, city=city_name, available=False)
         officials = shape(rows)
+        members = not_listed_yet(members, officials)
         span.set_attribute("officials.count", len(officials))
         span.set_attribute("officials.office_contact", office is not None)
         return OfficialContacts(

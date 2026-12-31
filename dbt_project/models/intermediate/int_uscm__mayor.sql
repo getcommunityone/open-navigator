@@ -11,6 +11,8 @@
     - a winner counts for a year after the vote, and comes before the list. The page doesn't say when a winner takes
       office, so the title gives the month of the election and never says they are in office yet.
     - a name matches a place only when exactly one city or town in the state has it, and only one row of the source does.
+      A city of 20,000 or more also matches when every other place of that name has under 5,000 people (#5943).
+    - Washington DC and Honolulu are cities here although the Census Bureau doesn't count them as city governments.
 */
 
 with place as (
@@ -20,18 +22,21 @@ with place as (
         state_code,
         state_name,
         website_url,
-        {{ normalize_jurisdiction_label_for_match('name') }} as name_key,
-        count(*) over (partition by state_code, {{ normalize_jurisdiction_label_for_match('name') }}) as same_name_places
+        population,
+        {{ city_match_key('name') }} as name_key,
+        count(*) over (partition by state_code, {{ city_match_key('name') }}) as same_name_places,
+        count(*) filter (where coalesce(population, 5000) >= 5000)
+            over (partition by state_code, {{ city_match_key('name') }}) as same_name_large_places
     from {{ ref('jurisdictions') }}
-    where is_government
-      and jurisdiction_type in ('city', 'town')
+    where (is_government and jurisdiction_type in ('city', 'town'))
+       or (jurisdiction_type = 'city' and (state_code, name) in (('DC', 'Washington'), ('HI', 'Urban Honolulu')))
 ),
 
 listed as (
     select
         *,
-        {{ normalize_jurisdiction_label_for_match('municipality_name') }} as name_key,
-        count(*) over (partition by state_code, {{ normalize_jurisdiction_label_for_match('municipality_name') }}) as same_name_rows
+        {{ city_match_key('municipality_name') }} as name_key,
+        count(*) over (partition by state_code, {{ city_match_key('municipality_name') }}) as same_name_rows
     from {{ ref('stg_uscm__mayor') }}
 ),
 
@@ -40,7 +45,7 @@ election as (
     select distinct on (state_code, name_key)
         *
     from (
-        select *, {{ normalize_jurisdiction_label_for_match('municipality_name') }} as name_key
+        select *, {{ city_match_key('municipality_name') }} as name_key
         from {{ ref('stg_uscm__mayor_election') }}
         where election_date <= current_date
     ) as held
@@ -81,4 +86,5 @@ select distinct on (p.jurisdiction_id)
 from mayor as m
 join place as p on p.state_code = m.state_code and p.name_key = m.name_key
 where p.same_name_places = 1
+   or (p.population >= 20000 and p.same_name_large_places = 1)
 order by p.jurisdiction_id, m.preference

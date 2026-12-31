@@ -78,7 +78,7 @@ function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: OwnTab }) {
   )
 }
 
-/** A signed-in reader's two lists: what is decided close to home, and in their town (#5624). There is no National (#5637). */
+/** The two lists of a reader with a town, signed in or not (#5960): what is decided close to home, and in their town (#5624). There is no National (#5637). */
 function OwnTabs({ block, town }: { block: boolean; town: string }) {
   const press = (id: string) => () => pressed('feed.tab', { 'feed.tab': id })
   return (
@@ -120,8 +120,8 @@ function TownButtons({ towns, params }: { towns: readonly PlaceSource[]; params:
 
 /** How many topic buttons a computer shows before "More topics": as many as fit one row (#5798). */
 const TOP_TOPICS = 3
-/** How many buttons a phone shows before it: All and Split votes. */
-const PHONE_TOPICS = 2
+/** How many buttons a phone shows before it: All. Split votes is under it (owner, #5960). */
+const PHONE_TOPICS = 1
 
 interface TopicButton {
   id: string
@@ -146,8 +146,8 @@ export function topicButtons(topics: readonly DecisionTopic[], scope: FeedScope,
 }
 
 /**
- * The topics over the cards. A phone shows All, Split votes and the topic picked, each whole, and a computer three topics
- * more; the button opens the rest (#5863). Until then a phone's row ran off the screen, cut through a word.
+ * The topics over the cards. A phone shows All and the one picked, each whole (#5960), and a computer Split votes and three
+ * topics more; the button opens the rest (#5863). Until then a phone's row ran off the screen, cut through a word.
  */
 function TopicRow({ buttons: { first, rest }, chosen, params }: { buttons: ReturnType<typeof topicButtons>; chosen: string; params: URLSearchParams }) {
   const [open, setOpen] = useState(false)
@@ -409,7 +409,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   const oneTown = scope.mode === 'following' && placeSources(scope.sources).length === 1 ? placeSources(scope.sources)[0]! : null
   const { asks, newest } = feedAsks(scope, view, topic, sources)
   const listKey = `${label}|${topic ?? view}`
-  const block = Boolean(own.town) && signedIn && isBlock(params)
+  const block = Boolean(own.town) && isBlock(params)
   const under = between.afterFirst && <div className="mt-4 flex flex-col gap-4">{between.afterFirst}{between.afterSecond}</div>
   const nothing = (
     <>
@@ -431,7 +431,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   }
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
-      {own.town && signedIn && at === 'mine' && <OwnTabs block={false} town={own.town} />}
+      {own.town && at === 'mine' && <OwnTabs block={false} town={own.town} />}
       {/* No way back from everyone's list standing in for a town we have no record of: it would only open itself. */}
       {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}
       {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}

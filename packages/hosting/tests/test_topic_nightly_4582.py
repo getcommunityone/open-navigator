@@ -94,6 +94,7 @@ def test_the_clips_of_reels_come_after_what_they_read():
     for read in ("stg_jev__reel_minute", "int_school_board_recording", "int_not_a_meeting_recording", "int_meeting_copy__youtube", "meeting_video_jurisdiction"):
         assert order(read) < order("int_reel_topic_clip")
     assert order("int_reel_topic_clip") < order("reel") < order("reel_topic")
+    assert order("stg_youtube__video_gone") < order("reel")
     assert "assert_school_board_recording_held_out_of_data_center" in tn.TOPICS_EXCLUDED_TESTS
 
 
