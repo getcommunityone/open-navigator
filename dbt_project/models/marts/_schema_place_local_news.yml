@@ -134,6 +134,17 @@ unit_tests:
           select 'd', 'gdelt_gkg', 'tuscaloosa-example.org', 'https://example.com/mayor-signs-order', 'Mayor signs new order on parking', null, null, null, '2026-12-16'::timestamptz
           union all
           select 'f', 'ia_local_news', 'patch.com/alabama/tuscaloosa', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget', 'City Council approves budget', null, null, null, '2026-12-16'::timestamptz
+          -- #5823: no answer from Jev, so the free rules decide: g to i are public works and services, j and k are not
+          union all
+          select 'g', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/bridge', 'ALDOT Starts $167M Example Bridge Replacement Monday', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'h', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/warm', 'Tuscaloosa County Provides Warm Shelter for Those in Need', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'i', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/animals', 'Metro Animal Shelter Reopens Christmas Eve After Distemper Scare', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'j', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/crash', 'County closes road after crash', null, null, null, '2026-12-16'::timestamptz
+          union all
+          select 'k', 'ia_local_news', 'tuscaloosa-example.org', 'https://tuscaloosa-example.org/season', 'Example City begins season with a loss', null, null, null, '2026-12-16'::timestamptz
       - input: ref('news_item')
         format: sql
         rows: |
@@ -143,6 +154,11 @@ unit_tests:
           union all select 'd', 'https://example.com/mayor-signs-order'
           union all select 'e', 'https://tuscaloosa-example.org/mary-jones-joins-city-council-race'
           union all select 'f', 'https://patch.com/alabama/tuscaloosa/city-council-approves-budget'
+          union all select 'g', 'https://tuscaloosa-example.org/bridge'
+          union all select 'h', 'https://tuscaloosa-example.org/warm'
+          union all select 'i', 'https://tuscaloosa-example.org/animals'
+          union all select 'j', 'https://tuscaloosa-example.org/crash'
+          union all select 'k', 'https://tuscaloosa-example.org/season'
       - input: ref('stg_jev__news_headline_screen')
         format: sql
         rows: |
@@ -198,6 +214,9 @@ unit_tests:
     expect:
       rows:
         - {news_item_id: a, match_text: City Council, publisher: "Tuscaloosa Example News", author: "Jane Reporter", story_at_precision: exact}
+        - {news_item_id: g, match_text: null, publisher: "Tuscaloosa Example News", author: null, story_at_precision: about}
+        - {news_item_id: h, match_text: null, publisher: "Tuscaloosa Example News", author: null, story_at_precision: about}
+        - {news_item_id: i, match_text: Animal Shelter, publisher: "Tuscaloosa Example News", author: null, story_at_precision: about}
 
   - name: place_local_news_reassigns_jurisdiction_from_headline
     model: place_local_news

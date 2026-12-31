@@ -489,7 +489,8 @@ Each step is its own issue and pull request.
    and passes them to `headline_withheld(..., place_names)`; core-lib never queries the database. Business and building
    names that hold a given name are a short reviewed list of exact phrases (seed `news_non_person_names`, the same list
    in `core_lib.privacy.news_gate`; #5295): only the words inside a matched phrase are excused, so "Rural King" passes
-   and "John King" in the same headline is withheld. A list was chosen over a broader rule because this is a privacy
+   and "John King" in the same headline is withheld. Holidays that hold a given name ("Christmas Eve", "New Year's Eve") are on the
+   list too (#5928). A list was chosen over a broader rule because this is a privacy
    filter. The gate also withholds an initial before a space, mostly capitals, a school topic, or a non-http link. It is conservative and does not
    look for bare surnames, so a surname with no other cue can pass. `GET /api/news?topic=&state=&city=&limit=` runs the
    same rules again with the place's own officials, plus `NameRedactor`. On the 178 candidates of December 4, 2026, 135

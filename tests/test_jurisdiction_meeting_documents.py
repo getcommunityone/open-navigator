@@ -126,3 +126,16 @@ def test_one_meeting_listed_with_and_without_the_word_meeting_is_one_group_5714(
         ("City Council", ["https://a.gov/1", "https://a.gov/3"]),
         ("Urban Redevelopment Agency", ["https://a.gov/2"]),
     ]
+
+
+def test_a_saved_copy_says_so_and_a_file_we_cannot_draw_opens_where_it_is_5880():
+    saved = "https://web.archive.org/web/20260201000000"
+    groups = _group_meeting_documents([
+        _row(date(2026, 1, 5), "council", "agenda", f"{saved}if_/https://a.gov/agenda.pdf", "web_archive", None),
+        _row(date(2026, 1, 5), "council", "minutes", f"{saved}/https://a.gov/minutes.doc", "web_archive", None),
+        _row(date(2026, 1, 5), "council", "minutes", "https://a.gov/minutes.docx", "own_website", None),
+    ])
+    label = "The government's own website, saved by archive.org"
+    assert [(d.opens_here, d.source_label) for d in groups[0].documents] == [
+        (True, label), (False, label), (False, "The government's own website"),
+    ]

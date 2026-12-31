@@ -433,11 +433,14 @@ export async function fetchDataCenterCommentMetrics(params: {
   year?: number
   state?: string
   city?: string
+  /** Only this town, its county and its school boards (#5831). */
+  townId?: string
 }): Promise<DataCenterCommentMetrics> {
   return withSpan('fetch-data-center-comment-metrics', async () => {
     const q: Record<string, string> = { year: String(params.year ?? 2026) }
     if (params.state) q.state = params.state
     if (params.city) q.city = params.city
+    if (params.townId) q.town_id = params.townId
     const res = await api.get<DataCenterCommentMetrics>('/data-centers/comment-metrics', { params: q })
     return res.data
   })
@@ -446,9 +449,10 @@ export async function fetchDataCenterCommentMetrics(params: {
 export type DataCenterCommentMeetings = Schemas['CommentMeetingsResponse']
 
 /** The meetings behind one concern or company of the comment metrics, most speakers first (#5567). */
-export async function fetchDataCenterCommentMeetings(o: { kind: 'concern' | 'company'; key: string; year: number; state?: string | null; limit?: number }): Promise<DataCenterCommentMeetings> {
+export async function fetchDataCenterCommentMeetings(o: { kind: 'concern' | 'company'; key: string; year: number; state?: string | null; townId?: string | null; limit?: number }): Promise<DataCenterCommentMeetings> {
   const q: Record<string, string> = { [o.kind]: o.key, year: String(o.year) }
-  if (o.state) q.state = o.state
+  if (o.townId) q.town_id = o.townId
+  else if (o.state) q.state = o.state
   if (o.limit) q.limit = String(o.limit)
   const res = await api.get<DataCenterCommentMeetings>('/data-centers/comment-meetings', { params: q })
   return res.data

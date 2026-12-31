@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type ReactPlayer from 'react-player/youtube'
 import { firstPlayJump, jumpAndPlay } from '../lib/youtubeEmbed'
-import { useQuery } from '@tanstack/react-query'
 import { VideoCameraIcon, MagnifyingGlassIcon, PlayIcon, MapPinIcon } from '@heroicons/react/24/outline'
-import api from '../lib/api'
 import { isOnScreen } from '../lib/recordingPopup'
 import { extractKeywords, findBestMatch, isConfidentMatch, itemMoment } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
@@ -11,8 +9,11 @@ import { archiveIdentifier, archivePageAt } from '../lib/archiveOrg'
 import { useMeetingVideo } from './MeetingVideoContext'
 import RecordingPlayer from './RecordingPlayer'
 import ReportMistake from './ReportMistake'
-import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
+import SpeakerTurnTranscript from './SpeakerTurnTranscript'
+import { MarkedText, useTopicFilter } from './meeting/TopicFilter'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { useMeetingWords } from '../hooks/useMeetingWords'
+import { findWords, sayWords } from '../lib/topicWords'
 import { SUMMARY_HEIGHT, TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 
 /**
@@ -34,19 +35,6 @@ import { SUMMARY_HEIGHT, TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/u
  * On a meeting page whose meeting Claude Pass 2 read (`transcriptKind === 'speaker_turns'`), the transcript is the
  * speaker-turn one from /meeting/{id}/turns instead (#3090 part 2); if that comes back empty, the caption cues show.
  */
-
-interface TranscriptCue {
-  start: number
-  text: string
-}
-
-interface MeetingTranscript {
-  video_id: string
-  has_transcript: boolean
-  language?: string | null
-  segment_count: number
-  segments: TranscriptCue[]
-}
 
 interface MeetingPlayerProps {
   videoId: string
@@ -92,9 +80,6 @@ export function linkTab(hash: string | null | undefined): PlayerTab | null {
   return hash === '#summary' ? 'summary' : hash === '#transcript' ? 'transcript' : null
 }
 
-const NO_TURNS: SpeakerTurn[] = []
-const NO_CUES: TranscriptCue[] = []
-
 export default function MeetingPlayer({
   videoId,
   caption,
@@ -135,39 +120,7 @@ export default function MeetingPlayer({
   // The player is built with the cited moment, so its first play is already there.
   const [firstStart] = useState(() => (startAt != null && startAt > 0 ? Math.floor(startAt) : 0))
 
-  const wantTurns = transcriptKind === 'speaker_turns' && meetingId != null && meetingId !== ''
-  const { data: turnsData, isLoading: turnsLoading } = useQuery<SpeakerTurn[]>({
-    queryKey: ['meeting-turns', meetingId],
-    queryFn: async () => {
-      const response = await api.get(`/meeting/${meetingId}/turns`)
-      return Array.isArray(response.data) ? response.data : []
-    },
-    enabled: wantTurns,
-    staleTime: 5 * 60 * 1000,
-  })
-  const turns = turnsData ?? NO_TURNS
-  const showTurns = wantTurns && turns.length > 0
-
-  const { data, isLoading: captionsLoading } = useQuery<MeetingTranscript>({
-    queryKey: ['meeting-transcript', videoId],
-    queryFn: async () => {
-      const response = await api.get(`/meeting/${videoId}/transcript`)
-      return response.data
-    },
-    // Captions only when there is no speaker-turn transcript to show.
-    enabled: !!videoId && (!wantTurns || (!turnsLoading && turns.length === 0)),
-    staleTime: 5 * 60 * 1000,
-  })
-  const isLoading = wantTurns ? turnsLoading || (!showTurns && captionsLoading) : captionsLoading
-
-  // With speaker turns, their served text stands in for the cues, so "jump to where this was discussed" still works.
-  const cues = useMemo<TranscriptCue[]>(
-    () =>
-      showTurns
-        ? turns.filter((t) => !!t.text).map((t) => ({ start: t.start_seconds, text: t.text as string }))
-        : (data?.segments ?? NO_CUES),
-    [showTurns, turns, data],
-  )
+  const { turns, showTurns, cues, isLoading } = useMeetingWords({ video_id: videoId, event_meeting_id: meetingId, transcript_kind: transcriptKind })
 
   // Best-guess location of *this* decision/bill within the transcript, derived
   // by IDF-weighted keyword matching against the page's target text.
@@ -204,16 +157,21 @@ export default function MeetingPlayer({
   }, [cues, playedSeconds])
 
   // Filtered view of the transcript (case-insensitive substring on cue text).
+  // A meeting's page can also be on one of its topics (#5835): then only the lines that use the topic's words.
+  const topicWords = useTopicFilter()?.words ?? null
+  const topicMarks = useMemo(() => (topicWords ? findWords(cues.map((c) => c.text), topicWords, true) : null), [cues, topicWords])
+  const topicCount = topicMarks?.filter(Boolean).length ?? 0
   const visibleCues = useMemo(() => {
-    if (!query.trim()) return cues.map((cue, idx) => ({ cue, idx }))
     const q = query.trim().toLowerCase()
-    return cues.map((cue, idx) => ({ cue, idx })).filter(({ cue }) => cue.text.toLowerCase().includes(q))
-  }, [cues, query])
+    return cues
+      .map((cue, idx) => ({ cue, idx }))
+      .filter(({ cue, idx }) => (!topicMarks || topicMarks[idx]) && (!q || cue.text.toLowerCase().includes(q)))
+  }, [cues, query, topicMarks])
 
   // The line being spoken stays in view inside the list, but not while the reader searches it (it may not be there).
   const hasTabs = !!summary
   const reading = !hasTabs || tab === 'transcript'
-  const followCue = useFollowRow(activeIndex, reading && !query.trim())
+  const followCue = useFollowRow(activeIndex, reading && !query.trim() && !topicMarks)
   const cueListRef = followCue.ref
   useEffect(() => {
     const list = cueListRef.current
@@ -259,7 +217,10 @@ export default function MeetingPlayer({
             <h3 className="text-sm font-semibold text-gray-900">
               Transcript
               <span className="ml-2 font-normal text-gray-500">
-                {cues.length.toLocaleString()} lines · press one to play it
+                {topicWords
+                  ? `${topicCount.toLocaleString()} of ${cues.length.toLocaleString()} lines mention ${sayWords(topicWords)}`
+                  : `${cues.length.toLocaleString()} lines`}{' '}
+                · press one to play it
               </span>
             </h3>
           </div>
@@ -281,7 +242,7 @@ export default function MeetingPlayer({
             className={`${TRANSCRIPT_LIST_HEIGHT} overflow-y-auto rounded-md border border-gray-100 divide-y divide-gray-50`}
           >
             {visibleCues.length === 0 ? (
-              <div className="p-4 text-sm text-gray-500">No cues match “{query}”.</div>
+              <div className="p-4 text-sm text-gray-500">{query.trim() ? `No cues match “${query}”.` : `No line mentions ${sayWords(topicWords ?? [])}.`}</div>
             ) : (
               visibleCues.map(({ cue, idx }) => {
                 const isActive = idx === activeIndex
@@ -307,7 +268,7 @@ export default function MeetingPlayer({
                       {formatTimestamp(cue.start)}
                     </span>
                     <span className={`text-sm leading-relaxed ${isActive ? 'text-gray-900' : 'text-gray-700'}`}>
-                      {cue.text}
+                      <MarkedText text={cue.text} marks={topicMarks?.[idx]} />
                     </span>
                   </button>
                 )

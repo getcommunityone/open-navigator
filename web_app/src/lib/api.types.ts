@@ -4473,6 +4473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookup/school": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup School
+         * @description The open public schools a search names, each with the district that runs it.
+         */
+        get: operations["lookup_school_api_lookup_school_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookup/zip/{zip_code}": {
         parameters: {
             query?: never;
@@ -4926,6 +4946,10 @@ export interface paths {
          * @description Return the timed transcript for a meeting recording so the client can render
          *     clickable cues that seek the embedded player.
          *
+         *     For ``openpublica:<id>`` recordings whose ``event_documents.segments`` is null
+         *     or empty, falls back to Open Publica's transcript endpoint (#5801), redacting
+         *     personal info and omitting unsafe spoken cues.
+         *
          *     Returns has_transcript=false with an empty segment list (HTTP 200) when no
          *     transcript row exists — the player still embeds, just without cues.
          */
@@ -5012,6 +5036,28 @@ export interface paths {
          *         GET /api/meetings/next?jurisdiction_id=tuscaloosa_0177256
          */
         get: operations["next_meetings_api_meetings_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/platform/{platform_meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Platform Meeting
+         * @description One meeting read from a meeting platform (#5915), as its card in ``GET /api/meetings`` has it.
+         *
+         *     Its own page plays a Vimeo recording. Nothing here is transcribed or analyzed. 404 when we hold no such meeting.
+         */
+        get: operations["get_platform_meeting_api_meetings_platform__platform_meeting_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5185,6 +5231,26 @@ export interface paths {
         get: operations["money_programs_api_money_programs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * My Block
+         * @description What our maps hold around the reader, counted at every level and listed for one.
+         */
+        post: operations["my_block_api_my_block_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7653,6 +7719,27 @@ export interface paths {
          *     minimum turns were read or the topic has no concern list.
          */
         get: operations["topic_top_concern_api_topics__topic__top_concern_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic}/town-sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Town Sides
+         * @description Which side public speakers took on a topic's questions, in one town, its county and its school boards (#5831), from
+         *     the rows and the pick of ``question-readings?window=all``. Counts only.
+         */
+        get: operations["topic_town_sides_api_topics__topic__town_sides_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10450,6 +10537,8 @@ export interface components {
              * @description Speakers by how they state a position (stance shape), each counted once, never as both sides.
              */
             shapes?: components["schemas"]["CountItem"][];
+            /** @description With town_id: the town and the governments counted (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
             /**
              * Year
              * @description Calendar year filter as a string; null for all years.
@@ -16313,6 +16402,29 @@ export interface components {
             name: string;
         };
         /**
+         * MeetingAction
+         * @description One thing the meeting decided that isn't one of its debated decisions.
+         */
+        MeetingAction: {
+            /** Action Id */
+            action_id: string;
+            /** Outcome */
+            outcome: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "recording" | "openpublica";
+            /** Title */
+            title: string;
+            /** Vote No */
+            vote_no?: number | null;
+            /** Vote Text */
+            vote_text?: ("Unanimous" | "Voice vote") | null;
+            /** Vote Yes */
+            vote_yes?: number | null;
+        };
+        /**
          * MeetingBill
          * @description One state bill a meeting named, with the words that name it.
          */
@@ -16599,6 +16711,11 @@ export interface components {
             /** Meeting Type */
             meeting_type?: string | null;
             openpublica?: components["schemas"]["MeetingOpenPublicaCopy"] | null;
+            /**
+             * Other Actions
+             * @default []
+             */
+            other_actions: components["schemas"]["MeetingAction"][];
             provenance?: components["schemas"]["Provenance"] | null;
             /** State */
             state?: string | null;
@@ -16623,8 +16740,15 @@ export interface components {
             document_type: string;
             /** Document Url */
             document_url: string;
+            /**
+             * Opens Here
+             * @default true
+             */
+            opens_here: boolean;
             /** Source */
             source?: string | null;
+            /** Source Label */
+            source_label?: string | null;
         };
         /**
          * MeetingDocumentGroup
@@ -17296,6 +17420,193 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** MyBlock */
+        MyBlock: {
+            /** Items */
+            items?: components["schemas"]["MyBlockItem"][];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["MyBlockLevel"][];
+            /**
+             * Newest
+             * @description The newest day a dated kind has anywhere.
+             */
+            newest?: {
+                [key: string]: string;
+            };
+            /**
+             * Oldest
+             * @description The oldest day a dated kind has anywhere.
+             */
+            oldest?: {
+                [key: string]: string;
+            };
+            /**
+             * Unavailable
+             * @description Kinds that couldn't be read. Not the same as none.
+             */
+            unavailable?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Undated
+             * @description Kinds ``since`` can't filter, because they have no date.
+             */
+            undated?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /**
+             * Wider Only
+             * @description Kinds asked that are counted by ZIP and town, never for a block group or a tract.
+             */
+            wider_only?: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+        };
+        /** MyBlockItem */
+        MyBlockItem: {
+            /** Accessible Spaces */
+            accessible_spaces?: number | null;
+            /** Attribution */
+            attribution?: string | null;
+            /**
+             * Day
+             * @description YYYY-MM-DD. A crash's is the first of its month.
+             */
+            day?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: ("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging");
+            /**
+             * Latitude
+             * @description Null when only the ZIP or town is known, as for every nonprofit and most data centers.
+             */
+            latitude?: number | null;
+            /**
+             * Line Geojson
+             * @description A bike path's or lane's line.
+             */
+            line_geojson?: string | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Name
+             * @description Null when the source has none, as for most cameras and parking areas.
+             */
+            name?: string | null;
+            /**
+             * Organization Id
+             * @description A nonprofit's page on our site.
+             */
+            organization_id?: string | null;
+            /**
+             * Parking Spaces
+             * @description Only where the map records it. Never estimated.
+             */
+            parking_spaces?: number | null;
+            /** Source Url */
+            source_url?: string | null;
+        };
+        /** MyBlockLevel */
+        MyBlockLevel: {
+            /**
+             * Bike Miles
+             * @description Miles of mapped bike paths and lanes, each side of a road counted once.
+             */
+            bike_miles?: number | null;
+            /**
+             * Counts
+             * @description Every kind asked and read; 0 is none. See wider_only.
+             */
+            counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Known By Town Only
+             * @description How many of counts are known by ZIP or town alone, so the narrower levels leave them out.
+             */
+            known_by_town_only?: {
+                [key: string]: number;
+            };
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block_group" | "tract" | "zip" | "place";
+            /**
+             * Parking Areas With Spaces
+             * @default 0
+             */
+            parking_areas_with_spaces: number;
+            /**
+             * Parking Spaces
+             * @description Spaces in the parking areas that record a number; null when none does.
+             */
+            parking_spaces?: number | null;
+            /**
+             * Parking Spaces By Permit
+             * @description Of parking_spaces, those the map marks as by permit.
+             * @default 0
+             */
+            parking_spaces_by_permit: number;
+            /**
+             * Parking Spaces For Customers
+             * @description Of parking_spaces, those the map marks as for customers.
+             * @default 0
+             */
+            parking_spaces_for_customers: number;
+        };
+        /**
+         * MyBlockRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        MyBlockRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "camera",
+             *       "data_center",
+             *       "food",
+             *       "shelter",
+             *       "health",
+             *       "jobs",
+             *       "crash",
+             *       "nonprofit",
+             *       "park",
+             *       "playground",
+             *       "dog_park",
+             *       "nature_reserve",
+             *       "sports_field",
+             *       "bike_path",
+             *       "bike_lane",
+             *       "bike_parking",
+             *       "parking",
+             *       "bus_stop",
+             *       "ev_charging"
+             *     ]
+             */
+            kinds: (("camera" | "data_center" | "food" | "shelter" | "health" | "jobs" | "crash" | "nonprofit") | ("park" | "playground" | "dog_park" | "nature_reserve" | "sports_field" | "bike_path" | "bike_lane" | "bike_parking" | "parking" | "bus_stop" | "ev_charging"))[];
+            /** Level */
+            level?: ("block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
+            /** Place */
+            place?: string | null;
+            /**
+             * Since
+             * @description Crashes are filtered by whole month. Other kinds have no date: see undated.
+             */
+            since?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
         /** NationalCell */
         NationalCell: {
             /** Available */
@@ -17944,7 +18255,8 @@ export interface components {
         };
         /**
          * OfficialMember
-         * @description A council member the government's own page lists, when we hold no phone or email for them (#5794).
+         * @description A council member or mayor we hold no phone or email for (#5794): from the government's own page, or a mayor from
+         *     the U.S. Conference of Mayors (#5934).
          */
         OfficialMember: {
             /** Contact Url */
@@ -17955,6 +18267,8 @@ export interface components {
             office?: string | null;
             /** Official Id */
             official_id: string;
+            /** Source Name */
+            source_name?: string | null;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {
@@ -22188,6 +22502,63 @@ export interface components {
             /** Website Url */
             website_url?: string | null;
         };
+        /** SchoolLookupResponse */
+        SchoolLookupResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SchoolNamed"][];
+            /**
+             * State Code
+             * @description The state the schools are held to; null for the whole country.
+             */
+            state_code?: string | null;
+            /**
+             * Total
+             * @description Every open public school that matches, not only the ones listed.
+             * @default 0
+             */
+            total: number;
+        };
+        /** SchoolNamed */
+        SchoolNamed: {
+            /**
+             * City
+             * @description The town in its address.
+             */
+            city?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /**
+             * Run By
+             * @description The district or other operator that runs it.
+             */
+            run_by?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /**
          * ScopeOut
          * @description The place scope every figure in a response is counted over.
@@ -25696,6 +26067,8 @@ export interface components {
             topic_name: string;
             /** Topic Slug */
             topic_slug: string;
+            /** @description With town_id: the town and the governments read (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
         };
         /**
          * TopicRecordedPlace
@@ -26059,6 +26432,52 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * TopicTownSides
+         * @description #5831: the counts of ``TopicQuestionReadings`` for one town, its county and its school boards, every year.
+         */
+        TopicTownSides: {
+            /**
+             * Available
+             * @description False when the reads aren't in this database: nothing is known, not none.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Question
+             * @default all
+             */
+            question: string;
+            /** Question Label */
+            question_label?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["QuestionRef"][];
+            /** Sided By Question */
+            sided_by_question?: {
+                [key: string]: number;
+            };
+            /** Sides By Question */
+            sides_by_question?: {
+                [key: string]: components["schemas"]["QuestionSides"];
+            };
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * @default {
+             *       "includes_openpublica": false,
+             *       "meetings_read": 0,
+             *       "public_speakers_against": 0,
+             *       "public_speakers_for": 0
+             *     }
+             */
+            totals: components["schemas"]["TownSideTotals"];
+            town?: components["schemas"]["TownGovernments"] | null;
+        };
         /** TopicUpcoming */
         TopicUpcoming: {
             /** As Of */
@@ -26151,6 +26570,34 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /** TownGovernment */
+        TownGovernment: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Type */
+            jurisdiction_type: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TownGovernments
+         * @description The town an answer is about and every government it counts.
+         */
+        TownGovernments: {
+            /**
+             * Governments
+             * @description The town, each county we know it has residents in, and its school boards. All were looked at; not all have something on record.
+             */
+            governments: components["schemas"]["TownGovernment"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /**
          * TownMap
          * @description One town's clips from every meeting (#5710).
@@ -26183,6 +26630,36 @@ export interface components {
             meeting_date?: string | null;
             /** Moments */
             moments: number;
+        };
+        /**
+         * TownSideTotals
+         * @description The totals of a town's own governments. ``ReadCounts``' other figures aren't worked out for a town, so none is here.
+         */
+        TownSideTotals: {
+            /**
+             * Includes Openpublica
+             * @description True where some of the counts come from Open Publica.
+             * @default false
+             */
+            includes_openpublica: boolean;
+            /**
+             * Meetings Read
+             * @description Meetings read at these governments that are on the topic.
+             * @default 0
+             */
+            meetings_read: number;
+            /**
+             * Public Speakers Against
+             * @description Public speakers against, on the question.
+             * @default 0
+             */
+            public_speakers_against: number;
+            /**
+             * Public Speakers For
+             * @description Public speakers for, on the question.
+             * @default 0
+             */
+            public_speakers_for: number;
         };
         /** TractClip */
         TractClip: {
@@ -31105,6 +31582,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -31144,6 +31623,8 @@ export interface operations {
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
                 jurisdiction_id?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -34837,6 +35318,45 @@ export interface operations {
             };
         };
     };
+    lookup_school_api_lookup_school_get: {
+        parameters: {
+            query: {
+                /** @description A school's name, with or without its state: 'buhl elementary, al' */
+                q: string;
+                /** @description Only schools in this state. */
+                state?: string | null;
+                /** @description The reader's own state, whose schools come first. */
+                near_state?: string | null;
+                /** @description The reader's own town in that state, before the rest of it. */
+                near_city?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_zip_api_lookup_zip__zip_code__get: {
         parameters: {
             query?: never;
@@ -35292,6 +35812,8 @@ export interface operations {
                 topic: string;
                 /** @description 2-letter state code. Absent: every state. */
                 state?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 /** @description Quotes for each side of a question. */
                 limit?: number;
             };
@@ -35549,7 +36071,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id, or 'ia:<archive.org identifier>', of the meeting recording */
+                /** @description YouTube video id, 'openpublica:<id>', or 'ia:<archive.org identifier>', of the meeting recording */
                 video_id: string;
             };
             cookie?: never;
@@ -35700,6 +36222,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextMeetings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_meeting_api_meetings_platform__platform_meeting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description platform_meeting_id of a card. */
+                platform_meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCard"];
                 };
             };
             /** @description Validation Error */
@@ -35978,6 +36532,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyPrograms"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_block_api_my_block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBlock"];
                 };
             };
             /** @description Validation Error */
@@ -38261,7 +38848,7 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
-                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. persons/grants with no query or place; leaders is counted unscoped in counts_only mode, #5884) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
                 /** @description The words are a place name still being typed (#5568): jurisdictions match when their name starts with them ('tusca', 'auburn, a'), and Census areas that aren't a government are left out. Jurisdictions only. */
                 name_starts?: boolean;
@@ -40269,6 +40856,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicTopConcern"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_town_sides_api_topics__topic__town_sides_get: {
+        parameters: {
+            query: {
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description Topic slug or numeric id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicTownSides"];
                 };
             };
             /** @description Validation Error */

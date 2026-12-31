@@ -121,7 +121,7 @@ def test_quotes_are_grouped_by_question_and_side_with_both_sides_first(monkeypat
     assert both["for_quotes"][0]["meeting_date"] == "2026-12-07" and both["for_quotes"][0]["start_seconds"] == 63
     # A question with one side is kept, and says the other side has none.
     assert (one["for_total"], one["for_quotes"], one["against_total"]) == (0, [], 9)
-    assert conn.calls == [(mq.TOPIC_SQL, (100004, "AL", 5))]
+    assert conn.calls == [(mq.TOPIC_SQL, (100004, "AL", 5, None))]
 
 
 def test_the_topic_query_keeps_every_rule_homes_row_has() -> None:

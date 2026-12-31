@@ -1,7 +1,8 @@
 // The words and numbers of /what-people-say (#5567), apart from the drawing so they can be tested. Every number is one the
 // API sent: nothing is worked out here beyond adding and dividing.
 import type { DataCenterCommentMetrics } from '../../api/dataCenters'
-import type { TopicQuestionReadings } from '../../api/questionReadings'
+import type { PlaceIdentity } from '../../api/places'
+import type { TopicQuestionReadings, TopicTownSides } from '../../api/questionReadings'
 import { MEETING_TOPICS, type MeetingTopic } from '../../utils/meetingTopics'
 import { PLAIN_NAMES } from '../../utils/plainNames'
 import { restrictsTopic } from '../../utils/propositionColor'
@@ -29,12 +30,19 @@ export const SAY_TOPICS: MeetingTopic[] = ['data-centers', 'license-plate-reader
 
 export const STATE_CHOICES = STATE_CODES.map((code) => ({ code, name: STATE_CODE_TO_NAME[code] ?? code })).sort((a, b) => a.name.localeCompare(b.name))
 
+/** A topic's questions and sides: a state's or the country's, or one town's (#5831). */
+export type TopicSides = TopicQuestionReadings | TopicTownSides
+type TownGovernments = NonNullable<DataCenterCommentMetrics['town']>
+
 export interface SayScope {
   topic: MeetingTopic
   state: string | null
   stateName: string | null
-  /** The town the address names with its state. The page counts by state: this is only said, and carried to its links. */
+  /** The town the address names with its state, and its record's id when the address has it. */
   city: string | null
+  townId: string | null
+  /** The town the page is held to (`atTown`): it, its county and its school boards. Null counts by state, or the country. */
+  town: { id: string; name: string } | null
 }
 
 /** What the URL picks. A topic or state we don't know is the default, and the page's words are made from this alone. */
@@ -42,17 +50,49 @@ export function sayScope(sp: Pick<URLSearchParams, 'get'>): SayScope {
   const code = (sp.get('state') ?? '').trim().toUpperCase()
   const state = STATE_CHOICES.find((s) => s.code === code) ?? null
   const topic = SAY_TOPICS.find((t) => t.slug === sp.get('topic')) ?? SAY_TOPICS[0]!
-  return { topic, state: state?.code ?? null, stateName: state?.name ?? null, city: (state && sp.get('city')?.trim()) || null }
+  const city = (state && sp.get('city')?.trim()) || null
+  return { topic, state: state?.code ?? null, stateName: state?.name ?? null, city, townId: (city && sp.get('town')?.trim()) || null, town: null }
 }
 
-export function sayHref(topic: string, state?: string | null, city?: string | null): string {
+/** A name without what a record adds in brackets: "Nashville (Metro Nashville and Davidson County)". */
+const plainName = (name: string): string => name.split(' (')[0]!
+
+/** The scope held to the town the address names, once its record is read. Every word then comes from the record. A town we have
+ *  no record of leaves the state, and the page says so. */
+export function atTown(s: SayScope, place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name' | 'state_code'> | null | undefined): SayScope {
+  if (!s.city || !place?.state_code) return s
+  const name = plainName(place.name)
+  return { ...s, state: place.state_code, stateName: STATE_CODE_TO_NAME[place.state_code] ?? place.state_code, city: name, townId: place.jurisdiction_id, town: { id: place.jurisdiction_id, name } }
+}
+
+/** "Athens, Alabama", "Alabama", or null for the whole country. */
+export const placeWords = (s: Pick<SayScope, 'town' | 'stateName'>): string | null => (s.town ? `${s.town.name}, ${s.stateName}` : s.stateName)
+
+const listed = (parts: string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))
+
+/** Whose meetings a town's count is made of: "Athens, Limestone County and 2 school districts". Empty when it has no
+ *  government on our record. */
+export function governmentsWords(t: TownGovernments): string {
+  const boards = t.governments.filter((g) => g.jurisdiction_type === 'school_district')
+  const rest = t.governments.filter((g) => g.jurisdiction_type !== 'school_district').map((g) => g.name)
+  return listed([...rest, ...(boards.length > 1 ? [`${fmt(boards.length)} school districts`] : boards.map((b) => b.name))])
+}
+
+/** What a city's list of governments can leave out, or null: a town or a county is never in two counties. */
+export const cityCountyNote = (t: TownGovernments): string | null =>
+  t.governments.some((g) => g.jurisdiction_type === 'city')
+    ? 'A city can lie in more than one county. We count another county only when census figures by ZIP code show that some of the city’s residents live there, so a small part of a city can be missed.'
+    : null
+
+export function sayHref(topic: string, state?: string | null, city?: string | null, townId?: string | null): string {
   const q = new URLSearchParams({ topic })
   if (state) q.set('state', state)
   if (state && city) q.set('city', city)
+  if (state && city && townId) q.set('town', townId)
   return `${SAY_PATH}?${q}`
 }
 
-export const scopeLabel = (s: SayScope): string => `${s.topic.label} · ${s.stateName ?? 'National'}`
+export const scopeLabel = (s: SayScope): string => `${s.topic.label} · ${placeWords(s) ?? 'National'}`
 
 export const fmtShare = (share: number): string => `${Math.round(share * 100)}% of speakers`
 
@@ -76,7 +116,7 @@ const HOW_COMMENTS =
   'Each speaker is counted once a meeting, from the captions of our recordings, when their comment is about a data center. Someone who spoke at two meetings counts twice. We have not recorded every meeting, so these are the ones we have read, not all there were.'
 
 /** How many people, meetings and governments: the numbers the topic page and the map's topic view print. */
-export function sayCounts(slug: string, m: DataCenterCommentMetrics | undefined, d: TopicQuestionReadings | undefined): SayCounts | null {
+export function sayCounts(slug: string, m: DataCenterCommentMetrics | undefined, d: TopicSides | undefined): SayCounts | null {
   if (slug === DATA_CENTERS) {
     if (!m || m.comments <= 0) return null
     return {
@@ -103,6 +143,15 @@ export function sayCounts(slug: string, m: DataCenterCommentMetrics | undefined,
     note: `On one question: ${asQuestion(d.question_label)}`,
     how: `AI read the meetings, and it makes mistakes. These are the public speakers who took a side on this question. Someone who spoke at two meetings counts twice.${d.totals?.includes_openpublica ? ` ${OPENPUBLICA_NOTE}` : ''}`,
   }
+}
+
+/** The line in the count's place when there is none. The data center count is one year of our own recordings, while the sides are
+ *  every year and Open Publica's too: "on record" is said only when we know both are empty. */
+export function noneLine(s: Pick<SayScope, 'topic' | 'town' | 'stateName'>, m: DataCenterCommentMetrics | undefined, d: TopicSides | undefined): string {
+  const where = placeWords(s)
+  const none = `We don’t have any speakers on ${s.topic.label.toLowerCase()}${where ? ` in ${where}` : ''}`
+  const onlyTheYear = s.topic.slug === DATA_CENTERS && !(d?.available && sideRows(d).length === 0)
+  return onlyTheYear ? `${none} from our own recordings in ${m?.year ?? COMMENT_YEAR}.` : `${none} on record yet.`
 }
 
 /** "2,297 speakers at 430 meetings of 149 local governments". */
@@ -170,7 +219,7 @@ export const BOTH_COLOR = readingColor('neutral')
 
 /** One row a question. The question the line at the top counts leads, so the chart's title and that line give the same meetings;
  *  then the most sided first. A question nobody took a side on is left out. */
-export function sideRows(d: TopicQuestionReadings | undefined): SideRow[] {
+export function sideRows(d: TopicSides | undefined): SideRow[] {
   return (d?.questions ?? [])
     .flatMap((q) => {
       const s = d!.sides_by_question?.[q.slug]

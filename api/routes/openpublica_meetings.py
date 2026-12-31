@@ -48,7 +48,7 @@ ATTRIBUTION = (
     "the official record is authoritative."
 )
 _ALLOWED_HOST_RE = re.compile(r"^(openpublica\.s3[.a-z0-9-]*\.amazonaws\.com|([a-z0-9-]+\.)*openpublica\.com)$")
-_MEETING_ID_RE = re.compile(r"^[a-z0-9]{24}$")
+_MEETING_ID_RE = re.compile(r"^[a-z0-9]{24}\Z")
 _MIN_INTERVAL_S = 1.0
 _PREVIEW_CHARS = 280
 
@@ -252,7 +252,13 @@ def reduce_transcript(raw: Any) -> list[dict[str, Any]]:
 
 
 def _cache_path(meeting_id: str) -> Path:
-    return CACHE_DIR / f"{meeting_id}.json.gz"
+    if not _MEETING_ID_RE.fullmatch(meeting_id):
+        raise ValueError("Invalid Open Publica meeting id")
+    base = os.path.normpath(str(CACHE_DIR.resolve()))
+    full = os.path.normpath(os.path.join(base, f"{meeting_id}.json.gz"))
+    if not full.startswith(base + os.sep):
+        raise ValueError("Invalid Open Publica cache path")
+    return Path(full)
 
 
 def _read_cache(meeting_id: str) -> Optional[list[dict[str, Any]]]:
@@ -270,10 +276,11 @@ def _read_cache(meeting_id: str) -> Optional[list[dict[str, Any]]]:
 def _write_cache(meeting_id: str, segments: list[dict[str, Any]]) -> None:
     try:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = _cache_path(meeting_id).with_suffix(".tmp")
+        target = _cache_path(meeting_id)
+        tmp = target.with_suffix(".tmp")
         with gzip.open(tmp, "wt", encoding="utf-8") as fh:
             json.dump({"segments": segments}, fh)
-        tmp.replace(_cache_path(meeting_id))
+        tmp.replace(target)
     except OSError as e:  # a full disk must not break the page
         logger.warning("Open Publica transcript cache write failed for {}: {}", meeting_id, e)
 
@@ -299,7 +306,7 @@ async def _fetch_upstream(url: str) -> Any:
 
 
 async def _get_row(meeting_id: str, cols: str) -> Any:
-    if not _MEETING_ID_RE.match(meeting_id):
+    if not _MEETING_ID_RE.fullmatch(meeting_id):
         raise HTTPException(status_code=404, detail="Meeting not found")
     pool = await get_db_pool()
     async with pool.acquire() as conn:
@@ -448,7 +455,9 @@ async def get_openpublica_transcript(meeting_id: str) -> OpenPublicaTranscript:
             "m.meeting_id, m.jurisdiction_name, m.state_code, m.body_name, m.transcript_url, "
             "m.openpublica_url, m.source_url",
         )
-        segments = _read_cache(meeting_id)
+        # Use the database row's stored meeting_id, never the request string (#2144, CodeQL path-injection).
+        canonical_id = str(row["meeting_id"])
+        segments = _read_cache(canonical_id)
         span.set_attribute("openpublica.cache_hit", segments is not None)
         if segments is None:
             url = row["transcript_url"]
@@ -460,12 +469,12 @@ async def get_openpublica_transcript(meeting_id: str) -> OpenPublicaTranscript:
                 raise
             except Exception as e:  # noqa: BLE001
                 span.record_exception(e)
-                logger.warning("Open Publica transcript fetch failed for {}: {}", meeting_id, e)
+                logger.warning("Open Publica transcript fetch failed for {}: {}", canonical_id, e)
                 raise HTTPException(status_code=502, detail="Transcript source unavailable")
             if raw is None:
                 raise HTTPException(status_code=404, detail="No transcript for this meeting")
             segments = reduce_transcript(raw)
-            _write_cache(meeting_id, segments)
+            _write_cache(canonical_id, segments)
         span.set_attribute("openpublica.segments", len(segments))
 
     payload = OpenPublicaTranscript(

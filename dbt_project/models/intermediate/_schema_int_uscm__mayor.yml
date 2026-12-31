@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: int_uscm__mayor
+    description: >
+      Mayors from the U.S. Conference of Mayors with the government they lead, one row per government: its list (#5906) and
+      the winners on its election results page (#5913). A listed mayor whose next election date has come is left out, and so
+      is a name that fits more than one city or town in the state.
+    columns:
+      - name: uscm_mayor_id
+        description: "Key, from stg_uscm__mayor or, for a winner, stg_uscm__mayor_election."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: full_name
+        description: "The mayor's name as the source prints it."
+        tests: [not_null]
+      - name: next_election_date
+        description: "The city's next mayoral election on the list, always in the future when the view is read. Null for a winner."
+      - name: elected_on
+        description: "The day of the election a winner won. Null for a mayor from the list."
+      - name: source_url
+        description: "The list's page, or the archive.org copy of the results page."
+        tests: [not_null]
+      - name: read_at
+        description: "When the list was read, or when archive.org saved the results page."

@@ -25,7 +25,7 @@ import os
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from core_lib.db.lock_safe import ensure_columns
@@ -38,7 +38,7 @@ from llm.typesafe.episodes import (
     _privacy_reasons,
 )
 
-EXTRACTOR_VERSION = "votes-v2"
+EXTRACTOR_VERSION = "votes-v3"
 TABLE = "bronze.bronze_meeting_vote"
 MOTION_MAX = 600
 CALL_MAX = 400
@@ -159,6 +159,17 @@ _OPPOSE_ASK = re.compile(
 _NONE_HEARD = re.compile(r"\b(?:hearing\s+none|seeing\s+none|none)\b", re.IGNORECASE)
 _MOTION_CARRIES = re.compile(r"\bmotion\s+(?:carries|carried|passes|passed)\b", re.IGNORECASE)
 NO_OPPOSITION_WINDOW = 100  # chars after the ask in which "none" or a nay is read
+
+# A roll the chair calls with "voting", where each answer is heard and the result follows (#5821): "Voting, Mr. P. >> Yes.
+# >> No. >> Yes. >> Yes. >> No. >> Petition fails." Only answers, titles with a name and caption marks may stand between.
+_ANSWER = r"(?:yes|no|aye|yea|nay)"
+_BETWEEN = r"(?:[\s.,>:;-]|\[[^\]]{0,30}\]|\b(?:mr|mrs|ms|miss|dr|chairman|chair|member)\b\.?\s+[a-z'-]+)*"
+_ANSWERED_ROLL = re.compile(
+    rf"\bvoting\b(?:\s+(?:with|on|for))?{_BETWEEN}(?P<answers>\b{_ANSWER}\b(?:{_BETWEEN}\b{_ANSWER}\b){{2,14}}){_BETWEEN}"
+    r"\b(?:the\s+)?(?:petition|motion|request|variance|application|item|case)\s+(?:is\s+|has\s+|was\s+)?"
+    r"(?:(?P<carried>approved|granted|passes|passed|carries|carried)|(?P<failed>fails|failed|denied|defeated))\b",
+    re.IGNORECASE,
+)
 
 _Cue = tuple[int, int, str]
 
@@ -367,16 +378,43 @@ def _no_opposition(zone: str) -> bool | None:
     return True if cues else None
 
 
+def _answered_rolls(t: _Text) -> list[tuple[int, int, Vote]]:
+    """The votes called with "voting" and answered one by one: (start, end, vote), numbered later.
+
+    Each answer was heard, so the count stands even when a motion with more yes votes than no failed: some boards need
+    more than a simple majority."""
+    out: list[tuple[int, int, Vote]] = []
+    for m in _ANSWERED_ROLL.finditer(t.text):
+        said = re.findall(rf"\b{_ANSWER}\b", m.group("answers"), re.IGNORECASE)
+        nays = sum(a.lower() in ("no", "nay") for a in said)
+        ayes = len(said) - nays
+        if m.group("carried") and ayes <= nays:
+            continue  # the answers were not heard right
+        call = _trim_words(m.group(0), CALL_MAX, keep_end=True)
+        if _privacy_reasons(call):
+            continue
+        passage = _trim_words(t.text[max(m.start() - CONTEXT, 0) : m.end()], PASSAGE_MAX, keep_end=True)
+        out.append((m.start(), m.end(), Vote(
+            vote_no=0, start_seconds=t.seconds(m.start()), motion_text=None,
+            result="carried" if m.group("carried") else "failed", ayes=ayes, nays=nays, abstentions=None, unanimous=None,
+            call_text=call, passage=call if _privacy_reasons(passage) else passage,
+        )))  # fmt: skip
+    return out
+
+
 def extract_votes(
     segments: Sequence[dict[str, Any]], *, timed: bool = True
 ) -> list[Vote]:
     """The votes spoken in a transcript, in order, numbered 1..n. Pure: no database, no network."""
     t = _Text(segments, timed=timed)
     text = t.text
-    votes: list[Vote] = []
+    rolls = _answered_rolls(t)
+    votes: list[tuple[int, Vote]] = [(start, vote) for start, _end, vote in rolls]
     for group in _clusters(text, _cues(text)):
         first = min(c[0] for c in group)
         last = max(c[1] for c in group)
+        if any(first < end and last > start for start, end, _vote in rolls):
+            continue  # the same vote, already read answer by answer
         results = [c for c in group if c[2] == "result"]
         carried = any(_CARRIED.match(text, c[0]) for c in results)
         failed = any(_FAILED.match(text, c[0]) for c in results)
@@ -417,9 +455,10 @@ def extract_votes(
             logger.debug("vote dropped: privacy pre-screen")
             continue
         pos = mstart if motion_text and mstart is not None else first
-        votes.append(
+        votes.append((
+            first,
             Vote(
-                vote_no=len(votes) + 1,
+                vote_no=0,
                 start_seconds=t.seconds(pos),
                 motion_text=motion_text,
                 result=result,
@@ -430,9 +469,10 @@ def extract_votes(
                 no_opposition=no_opposition,
                 call_text=call_text,
                 passage=passage,
-            )
-        )
-    return votes
+            ),
+        ))
+    votes.sort(key=lambda v: v[0])
+    return [replace(v, vote_no=n) for n, (_at, v) in enumerate(votes, start=1)]
 
 
 MEETINGS_SQL = f"""

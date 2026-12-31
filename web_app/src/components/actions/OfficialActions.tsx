@@ -32,11 +32,11 @@ interface Props {
 
 const SHOWN = 3
 
-/** The first few officials, each with its actions. */
+/** The first few officials, each with its actions; the rest open on request (#5820). */
 export function OfficialList({ officials, topic, stateCode, city, subject, lead = false }: Props & { officials: OfficialContact[] }) {
-  const [all, setAll] = useState(!lead)
-  const shown = officials.slice(0, all ? SHOWN : 1)
-  const more = Math.min(officials.length, SHOWN) - shown.length
+  const [all, setAll] = useState(false)
+  const shown = all ? officials : officials.slice(0, lead ? 1 : SHOWN)
+  const more = officials.length - shown.length
   return (
     <>
       <ul className="np-list" data-testid="official-actions">

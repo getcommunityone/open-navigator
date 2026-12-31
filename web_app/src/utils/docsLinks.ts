@@ -12,6 +12,9 @@ export function docsUrl(path: string): string {
 
 export const DOCS_INTRO = docsUrl('/intro')
 
+/** How we use AI, our sources and how we count: a technical page beside the Terms (#5845). */
+export const HOW_WE_USE_AI_URL = docsUrl('/legal/how-we-use-ai-and-records')
+
 /**
  * Admin app path → docs path (no `/docs` prefix; `docsUrl` adds the origin).
  * Lighthouse intentionally omitted until a dedicated page exists.

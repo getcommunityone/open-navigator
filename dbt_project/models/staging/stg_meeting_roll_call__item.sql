@@ -5,7 +5,8 @@ staging.stg_meeting_roll_call__item (#5632): each action with a vote in a clerk'
 (meeting_key, item_key), the bronze key. Each record keeps its newest reading only: a later reader_version replaces an
 earlier one here, and the earlier rows stay in bronze.
 
-SOURCE: bronze.bronze_meeting_roll_call_item (python -m ingestion.meetings.clerk_record).
+SOURCE: bronze.bronze_meeting_roll_call_item (python -m ingestion.meetings.clerk_record, and
+python -m ingestion.meetings.minutes_votes for minutes that write each vote out, #5826).
 */
 select
     md5('clerk_record|' || meeting_key || '|' || item_key)  as roll_call_item_id,

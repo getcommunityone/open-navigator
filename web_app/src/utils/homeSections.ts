@@ -1,9 +1,9 @@
 import { asksForSearch } from './searchSection'
 
-// Home sections that are pages of their own: the Data Stories tiles and the map (#4138) on /maps, and How it works, our mission
-// and Search (#5566), which Home no longer repeats.
+// Home sections that are pages of their own: the Data Stories tiles and the map (#4138) on /maps, and our mission (which took
+// How it works' place, #5845) and Search (#5566), which Home no longer repeats.
 const MOVED: Record<string, string> = { '#national': '/maps', '#data-stories': '/maps', '#search': '/search' }
-const MOVED_PLAIN: Record<string, string> = { '#how-it-works': '/how-it-works', '#impact': '/about#impact' }
+const MOVED_PLAIN: Record<string, string> = { '#how-it-works': '/about', '#impact': '/about#impact' }
 /** Parameters only the old home map read. A link carrying one, with no section named, opens /maps. */
 const MAP_PARAMS = ['map_state', 'story']
 

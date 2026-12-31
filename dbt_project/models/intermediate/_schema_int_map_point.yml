@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_map_point
+    description: >
+      The point of every record that nearby_place and outdoor_place put in an area (#5847, #5848). One row per record_id. Not served.
+    columns:
+      - name: record_id
+        description: "The record's id in nearby_place or outdoor_place."
+        data_tests: [not_null, unique]
+      - name: geom
+        description: "Its point (SRID 4326)."
+        data_tests: [not_null]
+
+  - name: int_map_point_area
+    description: >
+      The Census block group, city and county subdivision each point of int_map_point is in. One row per record_id inside a U.S.
+      block group. Not served.
+    columns:
+      - name: record_id
+        description: "The record's id in nearby_place or outdoor_place."
+        data_tests: [not_null, unique]
+      - name: block_group_geoid
+        description: "Census block group, 12 digits."
+        data_tests: [not_null]
+      - name: state_code
+        description: "2-letter state code."
+      - name: place_geoid
+        description: "The city, 7 digits; null outside every city."
+      - name: town_geoid
+        description: "The county subdivision, 10 digits."

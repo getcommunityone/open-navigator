@@ -49,13 +49,14 @@ const quotes: TopicQuotes = {
   ],
 }
 
-const draw = (o: { search?: string; topic?: string; state?: string; metrics?: unknown; reads?: unknown; quotes?: unknown } = {}) => {
+const draw = (o: { search?: string; topic?: string; state?: string; metrics?: unknown; reads?: unknown; quotes?: unknown; place?: [string[], unknown] } = {}) => {
   const client = new QueryClient()
   const topic = o.topic ?? 'data-centers'
   const state = o.state ?? ''
   if (o.metrics) client.setQueryData(commentMetricsQuery(state || null).queryKey, o.metrics as DataCenterCommentMetrics)
   if (o.reads) client.setQueryData(['meeting-topic-reads', topic, state, ''], o.reads)
   if (o.quotes) client.setQueryData(['say-quotes', topic, state, 12], o.quotes)
+  if (o.place) client.setQueryData(['place', ...o.place[0]], o.place[1])
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/what-people-say${o.search ?? ''}`]}>
@@ -92,9 +93,9 @@ describe('/what-people-say (#5567)', () => {
     expect(ga).toContain('href="/what-people-say?topic=traffic-safety&amp;state=GA"')
   })
 
-  it('says so when the link names a town: it counts by state', () => {
-    const town = draw({ ...all, search: '?state=GA&city=Testville', state: 'GA' })
-    expect(text(town)).toContain('it shows all of Georgia, not Testville alone')
+  it('shows the whole state, and says so, for a town we have no record of', () => {
+    const town = draw({ ...all, search: '?state=GA&city=Testville', state: 'GA', place: [['by-name', 'GA', 'Testville'], null] })
+    expect(text(town)).toContain('We have no record of Testville, so this page shows all of Georgia.')
     // The town goes on to the next topic.
     expect(town).toContain('href="/what-people-say?topic=traffic-safety&amp;state=GA&amp;city=Testville"')
   })

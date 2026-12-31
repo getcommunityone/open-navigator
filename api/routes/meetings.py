@@ -24,6 +24,7 @@ json.loads() it here.
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, List, Literal, Optional
 
@@ -32,6 +33,18 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.meeting_actions import (
+    OPENPUBLICA_VOTES_SQL,
+    SPOKEN_VOTES_SQL,
+    UNCONTESTED_SQL,
+    MeetingAction,
+    from_openpublica,
+    from_recording,
+    item_keys,
+    openpublica_count,
+    with_spoken_counts,
+)
+from api.content_safety import is_unsafe_speech
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.meeting_type import (
     meeting_type_available,
@@ -40,6 +53,7 @@ from api.meeting_type import (
 )
 from api.provenance import Provenance, build_provenance
 from api.record_place import record_place, recording_details
+from api.routes import openpublica_meetings
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
 from api.privacy_redaction import (
@@ -131,13 +145,71 @@ def _coerce_segments(value: Any) -> List[TranscriptCue]:
     return cues
 
 
+async def _openpublica_transcript_fallback(
+    video_id: str,
+    row: Any,
+    span: Any,
+) -> MeetingTranscript:
+    """Fall back to Open Publica's transcript route when event_documents lacks timed segments (#5801)."""
+    op_id = video_id.split(":", 1)[1]
+    if not openpublica_meetings._MEETING_ID_RE.fullmatch(op_id):
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    span.set_attribute("meeting.openpublica_fallback", True)
+    try:
+        op = await openpublica_meetings.get_openpublica_transcript(op_id)
+    except HTTPException as exc:
+        span.set_attribute("meeting.openpublica_fallback_status", exc.status_code)
+        if exc.status_code == 503:
+            logger.warning("Open Publica transcript rate-limited for {}", op_id)
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    raw_cues: list[TranscriptCue] = []
+    for s in op.segments:
+        if s.start is None or not isinstance(s.text, str) or not s.text.strip():
+            continue
+        start_f = float(s.start)
+        if not math.isfinite(start_f):
+            continue
+        raw_cues.append(TranscriptCue(start=start_f, text=s.text.strip()))
+    if not raw_cues:
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    state_code = (row.get("state_code") if row is not None else None) or op.state_code
+    jurisdiction_name = (row.get("jurisdiction_name") if row is not None else None) or op.jurisdiction_name
+    jurisdiction_type = row.get("jurisdiction_type") if row is not None else None
+    event_title = (row.get("event_title") if row is not None else None) or op.body_name
+    await ensure_officials()
+    cleaned = default_redactor().redact_segments(
+        [c.text for c in raw_cues],
+        official_names=officials_for(state_code, jurisdiction_name),
+        school=is_school_board(jurisdiction_name, jurisdiction_type, event_title),
+    )
+    segments = [
+        TranscriptCue(start=c.start, text=t)
+        for c, t in zip(raw_cues, cleaned)
+        if t.strip() and not is_unsafe_speech(t)
+    ]
+    span.set_attribute("meeting.segment_count", len(segments))
+    return MeetingTranscript(
+        video_id=video_id,
+        has_transcript=len(segments) > 0,
+        language=row.get("language") if row is not None else None,
+        segment_count=len(segments),
+        segments=segments,
+    )
+
+
 @router.get("/{video_id}/transcript", response_model=MeetingTranscript)
 async def get_meeting_transcript(
-    video_id: str = Path(..., description="YouTube video id, or 'ia:<archive.org identifier>', of the meeting recording"),
+    video_id: str = Path(
+        ..., description="YouTube video id, 'openpublica:<id>', or 'ia:<archive.org identifier>', of the meeting recording"
+    ),
 ) -> MeetingTranscript:
     """
     Return the timed transcript for a meeting recording so the client can render
     clickable cues that seek the embedded player.
+
+    For ``openpublica:<id>`` recordings whose ``event_documents.segments`` is null
+    or empty, falls back to Open Publica's transcript endpoint (#5801), redacting
+    personal info and omitting unsafe spoken cues.
 
     Returns has_transcript=false with an empty segment list (HTTP 200) when no
     transcript row exists — the player still embeds, just without cues.
@@ -152,10 +224,14 @@ async def get_meeting_transcript(
 
             if row is None:
                 span.set_attribute("meeting.found", False)
+                if video_id.startswith("openpublica:"):
+                    return await _openpublica_transcript_fallback(video_id, None, span)
                 return MeetingTranscript(video_id=video_id, has_transcript=False)
 
             span.set_attribute("meeting.found", True)
             segments = _coerce_segments(row["segments"])
+            if not segments and video_id.startswith("openpublica:"):
+                return await _openpublica_transcript_fallback(video_id, row, span)
             # Private residents' full names -> "First L.", home addresses -> "(address removed)" (#1468, #4420).
             await ensure_officials()
             cleaned = default_redactor().redact_segments(
@@ -285,6 +361,8 @@ class MeetingDetail(HeadlineFields):
     has_minutes: bool = False
     documents: List[MeetingDocument] = []
     decisions: List[MeetingDecision] = []
+    # What else the meeting decided, with little or no debate (#5821); the page counts these with its decisions.
+    other_actions: List[MeetingAction] = []
     financial_items: List[MeetingFinancialItem] = []
     # How the meeting's AI summary was made (#1099), the same facts as the decision page's footer (#798).
     provenance: Optional[Provenance] = None
@@ -475,6 +553,24 @@ def openpublica_copy(row: Any) -> MeetingOpenPublicaCopy | None:
     )
 
 
+async def _action_rows(
+    conn: Any, event_meeting_id: int, op_id: str | None, video_id: str | None
+) -> tuple[list[Any], list[Any]]:
+    """The items our reading lists as undebated, and Open Publica's outcomes with the counts heard in the recording
+    (#5821). Never fails the page."""
+    out: list[list[Any]] = []
+    spoken_of = video_id if op_id else None
+    for sql, key in (
+        (UNCONTESTED_SQL, event_meeting_id), (OPENPUBLICA_VOTES_SQL, op_id), (SPOKEN_VOTES_SQL, spoken_of),
+    ):
+        try:
+            out.append(list(await conn.fetch(sql, key)) if key is not None else [])
+        except Exception as err:  # noqa: BLE001 - a table not published yet lists nothing
+            logger.warning("Other actions unavailable for meeting {}: {}", event_meeting_id, err)
+            out.append([])
+    return out[0], with_spoken_counts(out[1], out[2])
+
+
 async def _openpublica_row(conn: Any, video_id: str, event_meeting_id: int) -> Any:
     """Open Publica's copy of the meeting: by meeting_key, else by their source video. Never fails the page."""
     try:
@@ -608,6 +704,9 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                 op = None
                 if row["video_id"]:
                     op = openpublica_copy(await _openpublica_row(conn, row["video_id"], event_meeting_id))
+                undebated, op_votes = await _action_rows(
+                    conn, event_meeting_id, op.meeting_id if op else None, row["video_id"]
+                )
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -627,6 +726,15 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
         logger.info(
             "🏛️ Meeting {} -> {} decisions, {} financial items, {} documents",
             event_meeting_id, len(decisions), len(financial), len(doc_models),
+        )
+        counts = [
+            openpublica_count(op_votes, d["outcome"], d["headline"], d["decision_statement"])
+            if d.get("vote_yes") is None and d.get("vote_no") is None else (d.get("vote_yes"), d.get("vote_no"))
+            for d in decisions
+        ]
+        other_actions = from_recording(undebated) or from_openpublica(
+            op_votes, op.summary if op else None,
+            item_keys(*(d[k] for d in decisions for k in ("headline", "decision_statement"))), bool(decisions),
         )
         return await redact_response(MeetingDetail(
             event_meeting_id=row["event_meeting_id"],
@@ -651,11 +759,12 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     decision_statement=d["decision_statement"],
                     outcome=d["outcome"],
                     primary_theme=d["primary_theme"],
-                    vote_yes=d.get("vote_yes"),
-                    vote_no=d.get("vote_no"),
+                    vote_yes=yes,
+                    vote_no=no,
                 )
-                for d in decisions
+                for d, (yes, no) in zip(decisions, counts, strict=True)
             ],
+            other_actions=other_actions,
             financial_items=[
                 MeetingFinancialItem(
                     event_financial_item_id=f["event_financial_item_id"],
@@ -673,7 +782,7 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             transcript_kind="speaker_turns" if has_turns else "captions",
             openpublica=op,
             **headline_fields(row),
-        ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS, one_record=True)
+        ), SNIPPET_FIELDS | {"event_description", "outcome"}, deep_fields=DECISION_JSON_FIELDS, one_record=True)
 
 
 @router.get("/{event_meeting_id}/turns", response_model=list[MeetingTurn])

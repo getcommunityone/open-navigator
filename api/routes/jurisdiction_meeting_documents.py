@@ -26,6 +26,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.content_safety import is_unsafe
+from api.routes.meeting_official_documents import SOURCE_LABELS, opens_here
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/jurisdiction", tags=["jurisdiction"])
@@ -39,6 +40,8 @@ class MeetingDocumentFile(BaseModel):
     document_type: str          # 'agenda' | 'minutes'
     document_url: str
     source: Optional[str] = None
+    source_label: str | None = None  # where it is published, in a reader's words (#5880)
+    opens_here: bool = True             # False for a file our viewer can't draw: a Word file, a web page
 
 
 class MeetingDocumentGroup(BaseModel):
@@ -150,6 +153,8 @@ def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocument
             document_type=row["document_type"],
             document_url=row["document_url"],
             source=row.get("source"),
+            source_label=SOURCE_LABELS.get(row.get("source")),
+            opens_here=opens_here(row["document_url"]),
         )
         group = groups.get(key)
         if group is None:

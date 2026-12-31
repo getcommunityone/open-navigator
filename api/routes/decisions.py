@@ -22,6 +22,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.meeting_actions import OPENPUBLICA_VOTES_BY_VIDEO_SQL, openpublica_count
 from api.meeting_type import (
     meeting_type_available,
     meeting_type_by_video_sql,
@@ -562,6 +563,16 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                 except Exception as cl_err:  # noqa: BLE001 — decision_clip not published: no clip
                     logger.warning("clip lookup failed for {}: {}", event_decision_id, cl_err)
 
+                # No count in our record: the one Open Publica gives for the same case, as the meeting's page shows (#5821).
+                op_votes: list = []
+                tally = _parse_json(row["vote_tally"]) or {}
+                no_count = not isinstance(tally, dict) or (tally.get("yes") is None and tally.get("no") is None)
+                if row["meeting_video_id"] and no_count:
+                    try:
+                        op_votes = await conn.fetch(OPENPUBLICA_VOTES_BY_VIDEO_SQL, row["meeting_video_id"])
+                    except Exception as ov_err:  # noqa: BLE001 — not published: no count
+                        logger.warning("Open Publica vote lookup failed for {}: {}", event_decision_id, ov_err)
+
                 prov_row = None
                 if row["meeting_video_id"]:
                     try:
@@ -587,6 +598,10 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
             data["clip_start_seconds"] = float(clip_rows[0]["window_start_seconds"]) if clip_rows else None
             for field in _JSON_FIELDS:
                 data[field] = _parse_json(data.get(field))
+            yes, no = openpublica_count(op_votes, data["outcome"], data["headline"], data["decision_statement"])
+            if yes is not None:
+                kept = data["vote_tally"] if isinstance(data["vote_tally"], dict) else {}
+                data["vote_tally"] = {**kept, "yes": yes, "no": no}
             # "Why it matters" / "The big picture" never state a goal or judgement in our voice (release review rc.1).
             data["smart_brevity"] = drop_site_voice_sentences(data.get("smart_brevity"))
             extracted = data.get("extracted_at")

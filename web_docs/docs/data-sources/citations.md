@@ -47,7 +47,7 @@ This page documents all data sources, standards, and research contributions used
  </a>
  <a href="#parking-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #546E7A'}}>
  <strong> Parking data</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>Geofabrik (OpenStreetMap), Data.gov, ArcGIS Hub, Parking Reform Network</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Overture Maps, Geofabrik (OpenStreetMap), Data.gov, ArcGIS Hub, Parking Reform Network</span>
  </a>
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
@@ -2181,9 +2181,19 @@ industrial, government and others), floor area, height and address. Checked for 
 
 ## Parking data
 
-Sources for where people can park. **None of these is loaded yet.** Our first parking data is planned from Overture Maps,
-which is made from OpenStreetMap ([#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Checked on
-30 December 2026.
+Sources for where people can park. **Only Overture Maps is loaded** ([#5847](https://github.com/getcommunityone/open-navigator/issues/5847)).
+The rest are cited and linked. Checked on 30 December 2026.
+
+### Overture Maps (parks, parking, bus stops and sports fields)
+
+**Organization:** Overture Maps Foundation, from OpenStreetMap contributors' data
+**What they do:** Publish a free map of the world as monthly bulk files.
+
+- **Files:** https://docs.overturemaps.org/ (attribution: https://docs.overturemaps.org/attribution/)
+- **How we use it:** parks, playgrounds, sports fields, parking, bike racks, bus stops and car chargers in the United States
+  (`python -m ingestion.osm.outdoors`, [#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Bike paths and
+  lanes come from [Layercake](#openstreetmap-us-layercake-venues-and-parks). See [the source page](./overture-maps.md).
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors, Overture Maps Foundation".
 
 ### Geofabrik (OpenStreetMap downloads)
 
@@ -2447,6 +2457,7 @@ Known gaps across the group, as of that review:
 - [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
 - [Open States / Plural Policy](#open-states--plural-policy)
 - [LegiScan](#legiscan)
+- [U.S. Conference of Mayors](#us-conference-of-mayors)
 
 ### U.S. Census Bureau
 
@@ -2457,6 +2468,22 @@ Known gaps across the group, as of that review:
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
 - **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
+
+### U.S. Conference of Mayors
+
+**Organization:** The United States Conference of Mayors
+**What they do:** The nonpartisan organization of cities with 30,000 or more people. It lists each city's mayor and next
+mayoral election.
+
+- **Website:** https://www.usmayors.org/mayors/meet-the-mayors/
+- **How we use it:** the name of the mayor, for cities where no other source names one, until the city's next mayoral
+  election ([#5906](https://github.com/getcommunityone/open-navigator/issues/5906)). 1,431 mayors, read 10 May 2026.
+  Winners of recent mayoral elections come from archive.org's copy of
+  https://www.usmayors.org/elections/election-results-2/ saved on 12 November 2026
+  ([#5913](https://github.com/getcommunityone/open-navigator/issues/5913)).
+  See [Officials from their own pages](../development/official-directory-pages.md).
+- **robots.txt / access (checked 31 Dec 2026):** robots.txt allows these pages, but the site answers automated reading with a
+  403, so we no longer read it.
 
 ### Census Geocoder (U.S. Census Bureau)
 

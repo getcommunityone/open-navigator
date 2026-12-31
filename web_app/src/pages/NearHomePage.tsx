@@ -1,10 +1,11 @@
 // #4216 (MAP-5.1): what our records hold within a mile of the device's location, or in a ZIP code. Never a street address
 // (owner, #4340). Both go in the body of `POST /api/near-home` and nowhere else: not the URL, not analytics, not storage.
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEditionList } from '../api/editions'
+import AroundYou from '../components/block/AroundYou'
 import { HomeWeekly } from '../components/home/HomeYourTown'
 import NeighborhoodFollow, { StopFollowing } from '../components/NeighborhoodFollow'
 import { useAuth } from '../contexts/AuthContext'
@@ -15,9 +16,10 @@ import { formatDay } from '../lib/governingBodies'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH, type DevicePoint } from '../utils/devicePoint'
 import { directionsUrl, nearGroups, censusLine, noneLine, phoneHref, unavailableLine, whereLabel, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
+import { parseNearBlockState } from '../utils/reels'
 import { townPath } from '../utils/townPaths'
 
-type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome } | { kind: 'error'; message: string }
+type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome; zip?: string } | { kind: 'error'; message: string }
 
 export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still use your location or your ZIP code.'
 export const UNMATCHED_POINT = 'We couldn’t tell which city or county you are in. Use your ZIP code instead.'
@@ -76,7 +78,7 @@ function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
   )
 }
 
-export function NearHomeResult({ data }: { data: NearHome }) {
+export function NearHomeResult({ data, around }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode }) {
   if (!data.matched) {
     return (
       <p className="text-gray-700" role="status" data-unmatched>
@@ -132,6 +134,7 @@ export function NearHomeResult({ data }: { data: NearHome }) {
           </p>
         )}
       </div>
+      {around && <div className="mt-6">{around}</div>}
       {unavailable && <p className="mt-3 text-gray-700">{unavailable}</p>}
       {groups.map((g) => (
         <section key={g.kind} className="mt-8" aria-labelledby={`near-${g.kind}`}>
@@ -162,6 +165,12 @@ export function NearHomeResult({ data }: { data: NearHome }) {
   )
 }
 
+/** The maps' part of an answer: the ZIP code the reader typed, else the narrowest area the answer gives. */
+function aroundAnswer(data: NearHome, zip?: string) {
+  const area = zip ? { zip } : data.block_geoid ? { block: data.block_geoid } : data.block_group_geoid ? { block_group: data.block_group_geoid } : null
+  return area && <AroundYou area={{ ...area, place: data.governing?.jurisdiction_id ?? undefined }} town={data.governing?.name} />
+}
+
 /** The town's weekly email, after the reader has their answer, and only for a town that has one. */
 function Weekly({ id, name }: { id: string; name: string }) {
   const list = useQuery({ queryKey: ['editions', 'list', id], queryFn: () => fetchEditionList({ jurisdictionId: id }), retry: 0 })
@@ -183,7 +192,7 @@ function SavedNeighborhood() {
   if (!user || !mine.data?.following) return null
   return (
     <div className="space-y-4">
-      {mine.data.near ? <NearHomeResult data={mine.data.near} /> : <p className="text-gray-700">{NEIGHBORHOOD_UNAVAILABLE}</p>}
+      {mine.data.near ? <NearHomeResult data={mine.data.near} around={aroundAnswer(mine.data.near)} /> : <p className="text-gray-700">{NEIGHBORHOOD_UNAVAILABLE}</p>}
       <StopFollowing />
     </div>
   )
@@ -192,13 +201,15 @@ function SavedNeighborhood() {
 export default function NearHomePage() {
   const [zip, setZip] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
+  // Reels hands the reader's area over in the history step, never the address (#5864).
+  const fromReels = parseNearBlockState(useLocation().state)
   const loading = state.kind === 'loading'
   const ready = zip.length === 5 && !loading
 
   const ask = async (where: { zip: string } | DevicePoint) => {
     try {
       const res = await withSpan('near_home.lookup', () => api.post<NearHome>('/near-home', where))
-      setState({ kind: 'done', data: res.data })
+      setState({ kind: 'done', data: res.data, zip: 'zip' in where ? where.zip : undefined })
     } catch {
       setState({ kind: 'error', message: UNAVAILABLE })
     }
@@ -268,8 +279,11 @@ export default function NearHomePage() {
           Who governs where I live
         </Link>
       </p>
-      {state.kind === 'idle' && <SavedNeighborhood />}
-      {state.kind === 'done' && <NearHomeResult data={state.data} />}
+      {state.kind === 'idle' && fromReels && (
+        <AroundYou area={{ block: fromReels.block, block_group: fromReels.blockGroup, place: fromReels.place }} town={fromReels.placeName} />
+      )}
+      {state.kind === 'idle' && !fromReels && <SavedNeighborhood />}
+      {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} />}
       {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (
         <NeighborhoodFollow geoid={state.data.block_group_geoid} />
       )}

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Captions, CaptionsOff } from 'lucide-react'
 import type { Reel } from '../../utils/reels'
-import { captionPhrases, phraseAt, transcriptQuery, type CaptionPhrase } from './clipWords'
+import { captionPhrases, LEFT_OUT, phraseAt, transcriptQuery, type CaptionPhrase } from './clipWords'
 import type { PlayerClock } from './useClipPlayer'
 
 const KEY = 'reel-captions-off'
@@ -20,6 +20,8 @@ function savedOff(): boolean {
 }
 
 export function CaptionLine({ phrase, word }: { phrase: CaptionPhrase; word: number }) {
+  // Our own note, not a word anyone said: small and quiet, so it can't be read as the caption.
+  if (phrase.words[0].text === LEFT_OUT) return <p aria-hidden="true" className="m-0 text-center text-[15px] font-semibold text-stone-300" data-testid="reel-caption">{LEFT_OUT}</p>
   return (
     <p aria-hidden="true" className={`whitespace-nowrap text-center text-[30px] font-black leading-none tracking-tight [font-family:"Arial_Black","Archivo_Black","Source_Sans_3",system-ui,sans-serif] [@media(max-height:620px)]:text-[24px] ${OUTLINE}`} data-testid="reel-caption">
       {phrase.words.map((w, i) => (

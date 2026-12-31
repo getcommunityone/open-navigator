@@ -32,7 +32,12 @@ with cases (case_id, title, topic_slug, state_code, url, must_withhold) as (
     (28, 'Charter School Asks Tuscaloosa for the Old Benjamin Barnes YMCA',     'data-centers', 'AL', 'https://n.example/28', false),
     (29, 'Rural King manager John King arrested',                               'data-centers', 'AL', 'https://n.example/29', true),
     (30, 'John King speaks against the Rural King tax incentive',               'data-centers', 'AL', 'https://n.example/30', true),
-    (31, 'Benjamin Barnes speaks at council',                                   'data-centers', 'AL', 'https://n.example/31', true)
+    (31, 'Benjamin Barnes speaks at council',                                   'data-centers', 'AL', 'https://n.example/31', true),
+    (32, 'Metro Animal Shelter Reopens Christmas Eve After Distemper Scare',    'local-news',   'AL', 'https://n.example/32', false),
+    (33, 'City offices close early on New Year''s Eve',                         'local-news',   'AL', 'https://n.example/33', false),
+    (34, 'City offices close early on New Year’s Eve',                          'local-news',   'AL', 'https://n.example/34', false),
+    (35, 'Eve Example speaks at council',                                       'local-news',   'AL', 'https://n.example/35', true),
+    (36, 'John King reopens the shelter on Christmas Eve',                      'local-news',   'AL', 'https://n.example/36', true)
 ),
 
 src as (

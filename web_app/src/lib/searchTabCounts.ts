@@ -5,8 +5,8 @@
  * so the API ran every row search (with snippets) as well as every count. It now sends `counts_only=true`, which
  * runs the count queries only and returns the same real totals.
  *
- * `counts_only` leaves out a type it has no count query for (grants with no place; leaders or persons with no query or
- * place) and a count that failed or timed out, rather than estimate it (#1225). For just
+ * `counts_only` leaves out a type it has no count query for (grants with no place; persons with no query or
+ * place; leaders is counted unscoped in counts_only mode, #5884) and a count that failed or timed out, rather than estimate it (#1225). For just
  * those types a second, small call without `counts_only` gets the total the old call reported. Organizations are asked
  * for with their facets again: without them the API reports how many rows it fetched (101), not how many match (#5568).
  * The number beside a kind is the number its own list shows, or "—". Doc: web_docs/docs/development/search-cache-and-query-budget.md.

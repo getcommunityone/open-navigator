@@ -27,6 +27,10 @@ job uses ``open-navigator-jobs-2``, then ``-3``, made the first time they are ne
 held shared by every job running from it; ``run`` replaces itself with the job, so the lock ends with the job. If all of
 them are held on older code, the job runs on the least old one and a warning says how many commits behind it is.
 
+An update that a restart cut off leaves git's ``index.lock`` behind and the files half changed. The next job puts it right
+(:func:`mend`, #5668): the leftovers go into a git stash, nothing is deleted. A checkout with any other change is left
+alone, and the owner hears about it once a day (:func:`alert_edited`).
+
 A missing or dirty checkout, a failed fetch or a failed checkout stops the run (exit 1) and sends a job alert, at most
 once a day for the same job and reason (:func:`alert`). ``--even-if-stale`` runs on the code already there instead.
 """
@@ -39,6 +43,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import venv
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -304,12 +309,10 @@ def env_file(path: Path) -> dict[str, str]:
     return out
 
 
-def alert(
-    job: str, problem: str, sent_path: Path = ALERTS_SENT, today: date | None = None
+def _send_once_a_day(
+    key: str, title: str, body: str, sent_path: Path, today: date | None
 ) -> bool:
-    """Tell the owner a job didn't run, once a day per job and problem. Returns whether an alert went out."""
     day = (today or date.today()).isoformat()
-    key = f"{job}: {problem}"
     try:
         sent = json.loads(sent_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -322,17 +325,41 @@ def alert(
     if not ntfy.ntfy_topic(env):
         logger.warning("No ntfy topic set; no alert for: {}", key)
         return False
-    ok = ntfy.needs_you(
-        f"{job} didn't run",
-        f"{job} didn't run: {problem}.\n"
-        "You need to: run python -m core_lib.jobs_checkout status, fix the jobs checkout, then start the job again.",
-        env=env,
-    )
+    ok = ntfy.needs_you(title, body, env=env)
     if ok:
         sent[key] = day
         sent_path.parent.mkdir(parents=True, exist_ok=True)
         sent_path.write_text(json.dumps(sent, indent=1), encoding="utf-8")
     return ok
+
+
+def alert_edited(
+    problem: str, sent_path: Path = ALERTS_SENT, today: date | None = None
+) -> bool:
+    """Tell the owner a jobs checkout can't be used because of changes in it, once a day whichever job finds it (#5668)."""
+    return _send_once_a_day(
+        problem,
+        "A jobs checkout can't be used",
+        f"Scheduled jobs skip one of their checkouts: {problem}.\n"
+        "You need to: look at its changes with git status there, then keep or drop them. Jobs use the other checkouts "
+        "until then.",
+        sent_path,
+        today,
+    )
+
+
+def alert(
+    job: str, problem: str, sent_path: Path = ALERTS_SENT, today: date | None = None
+) -> bool:
+    """Tell the owner a job didn't run, once a day per job and problem. Returns whether an alert went out."""
+    return _send_once_a_day(
+        f"{job}: {problem}",
+        f"{job} didn't run",
+        f"{job} didn't run: {problem}.\n"
+        "You need to: run python -m core_lib.jobs_checkout status, fix the jobs checkout, then start the job again.",
+        sent_path,
+        today,
+    )
 
 
 def update(
@@ -405,11 +432,77 @@ def fetch(paths: Paths, runner: Runner) -> str | None:
     return None
 
 
+def edited(paths: Paths) -> str:
+    return f"the jobs checkout {paths.jobs} has changes"
+
+
+def started_at() -> float:
+    """When this machine last started, in seconds since 1970."""
+    for line in Path("/proc/stat").read_text(encoding="utf-8").splitlines():
+        if line.startswith("btime "):
+            return float(line.split()[1])
+    raise OSError("/proc/stat has no start time")
+
+
+def is_open(path: Path) -> bool:
+    """Whether a process we can see has the file open."""
+    for fd in Path("/proc").glob("[0-9]*/fd/*"):
+        try:
+            if fd.samefile(path):
+                return True
+        except OSError:  # the process ended, or it isn't ours to look at
+            continue
+    return False
+
+
+def index_lock(paths: Paths, runner: Runner) -> Path | None:
+    """Where git keeps the lock on this checkout's index; None when git can't say."""
+    rc, out = runner(
+        ["git", "-C", str(paths.jobs), "rev-parse", "--git-path", "index.lock"]
+    )
+    return paths.jobs / out if rc == 0 and out else None
+
+
+def was_cut_off(lock: Path | None) -> bool:
+    """Whether a restart stopped git half way: its lock is older than the machine's last start and nobody holds it."""
+    try:
+        return (
+            lock is not None
+            and lock.stat().st_mtime < started_at()
+            and not is_open(lock)
+        )
+    except OSError:  # no lock, or no way to tell
+        return False
+
+
+def mend(paths: Paths, runner: Runner) -> None:
+    """Put right an update that a restart cut off (#5668). Nothing is deleted: git's half-written index is renamed beside
+    the lock, and the half-changed files go into a git stash, without the links to the main checkout."""
+    lock = index_lock(paths, runner)
+    if lock is None or not was_cut_off(lock):
+        return
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    lock.rename(lock.with_name(f"{lock.name}.cut-off-{stamp}"))
+    keep_cache_out(paths, runner)
+    label = f"jobs checkout {paths.jobs.name}: update cut off by a restart, found {stamp}"
+    for rel in LINKS:  # links to the main checkout aren't leftovers; they are made again below
+        if (paths.jobs / rel).is_symlink():
+            (paths.jobs / rel).unlink()
+    stash = ["stash", "push", "--quiet", "--include-untracked", "--message", label]
+    rc, _ = runner(["git", "-C", str(paths.jobs), *stash])
+    ensure_links(paths)
+    if rc != 0:
+        logger.warning("Could not stash the leftovers in {}", paths.jobs)
+        return
+    logger.warning("{} was cut off by a restart; leftovers are in git stash", paths.jobs)
+
+
 def move(paths: Paths, runner: Runner) -> str | None:
     """Check out the ``origin/main`` last fetched. Only for a checkout whose lock is held exclusively."""
+    mend(paths, runner)
     keep_cache_out(paths, runner)
     if not is_clean(paths, runner):
-        return f"the jobs checkout {paths.jobs} has changes"
+        return edited(paths)
     before = head(paths, runner)
     rc, _ = runner(
         ["git", "-C", str(paths.jobs), "checkout", "-q", "--detach", "origin/main"]
@@ -454,8 +547,10 @@ def claim(
     runner: Runner = run,
     lock_path: Path = LOCK_PATH,
     make: Callable[[Paths, Runner], int] = setup,
+    tell: Callable[[str], object] | None = None,
 ) -> Claim | str:
-    """A checkout at the current ``origin/main``, locked for one job; or what went wrong."""
+    """A checkout at the current ``origin/main``, locked for one job; or what went wrong. ``tell`` hears about a checkout
+    skipped because of changes in it."""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with picking(lock_path):
         if not (paths.jobs / ".git").exists():
@@ -488,6 +583,11 @@ def claim(
                 return Claim(one, fh)
             fh.close()
             logger.warning("{}; trying the next checkout", problem)
+            if tell and problem == edited(one):
+                try:
+                    tell(problem)
+                except (OSError, ValueError) as err:  # a courtesy: the job goes on
+                    logger.warning("Alert not sent: {}", err)
             problems.append(problem)
         if not held:
             return "; ".join(problems) or "no jobs checkout can be read"
@@ -512,11 +612,12 @@ def run_job(
     job: str = "",
     even_if_stale: bool = False,
     notify: Callable[[str, str], object] | None = None,
+    tell: Callable[[str], object] = alert_edited,
     execve: Callable[[str, list[str], dict[str, str]], object] = os.execve,
 ) -> int:
     """Replace this process with ``python <args>`` in a checkout at ``origin/main``."""
     try:
-        got = claim(paths, runner, lock_path)
+        got = claim(paths, runner, lock_path, tell=tell)
     except (
         OSError
     ) as err:  # a full disk, say: the owner hears about it like any other failure

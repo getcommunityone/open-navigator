@@ -168,8 +168,7 @@ export default function SiteFooter() {
         </div>
 
         <nav aria-label="Site" className="sf-links">
-          <Link to="/about" className="sf-link">About</Link>
-          {/* Our mission (owner, 2026-12-26): our aims and the strategic plan are on the About page (#4138). The anchor stays #impact for old links. */}
+          {/* Our mission (owner, 2026-12-26) is the About page (#5845), so one link opens it. The anchor stays #impact for old links. */}
           <Link to="/about#impact" className="sf-link">Our mission</Link>
           {/* #5564, #5572: useGiveHref picks the form. */}
           <a href={giveHref} target="_blank" rel="noopener noreferrer" data-testid="footer-donate-link" className="sf-link">Donate</a>
