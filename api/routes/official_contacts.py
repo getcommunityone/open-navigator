@@ -7,7 +7,8 @@ Official contacts for a place (#2360, part of #2305): who to call or email about
     hold are ``null``; an official with no phone and no email is left out, because there is nothing to act on.
 
     ``members`` names the council members the government's own page lists, when we hold no phone or email for them (#5794, read by #3052):
-    there is no contact to act on, but a reader should see who sits on the council.
+    there is no contact to act on, but a reader should see who sits on the council. A mayor from the U.S. Conference of
+    Mayors is named there too, with ``source_name`` saying so (#5934).
 
 Officials are public in their role (AGENTS.md "Privacy and data ethics"): only the official contact the source
 publishes is served, and the site never contacts anyone itself. State legislators aren't returned: which one is yours
@@ -73,7 +74,8 @@ class OfficeContact(BaseModel):
 
 
 class OfficialMember(BaseModel):
-    """A council member the government's own page lists, when we hold no phone or email for them (#5794)."""
+    """A council member or mayor we hold no phone or email for (#5794): from the government's own page, or a mayor from
+    the U.S. Conference of Mayors (#5934)."""
 
     official_id: str
     name: str
@@ -81,6 +83,8 @@ class OfficialMember(BaseModel):
     office: str | None = None
     #: The government's own website.
     contact_url: str | None = None
+    #: The outside list the name comes from; null when it is the government's own page.
+    source_name: str | None = None
 
 
 class OfficialContacts(BaseModel):
@@ -111,14 +115,16 @@ _SQL = """
 """
 
 
-# The rows read from a government's own council page (#3052) carry this id. Only they are named without a contact: other
-# sources also hold committee members and past seats with none.
+# Only two sources are named without a contact, known by their ids: a government's own council page (#3052) and the
+# mayors from the U.S. Conference of Mayors (#5906). Other sources also hold committee members and past seats with none.
+_USCM_ID = "uscm:"
+_USCM_NAME = "U.S. Conference of Mayors"
 _MEMBERS_FROM = """
     SELECT id, full_name, title, website_url
     FROM contact_official
     WHERE state_code = $1
       AND is_current IS NOT FALSE
-      AND id LIKE 'official\\_page:%'
+      AND (id LIKE 'official\\_page:%' OR id LIKE 'uscm:%')
       AND nullif(trim(phone), '') IS NULL
       AND nullif(trim(email), '') IS NULL
 """
@@ -137,7 +143,13 @@ _COUNTY_MEMBERS_SQL = (
 
 async def council_members(conn: Any, sql: str, state_code: str, place: str) -> list[OfficialMember]:
     return [
-        OfficialMember(official_id=str(r["id"]), name=name, office=_clean(r["title"]), contact_url=_clean(r["website_url"]))
+        OfficialMember(
+            official_id=str(r["id"]),
+            name=name,
+            office=_clean(r["title"]),
+            contact_url=_clean(r["website_url"]),
+            source_name=_USCM_NAME if str(r["id"]).startswith(_USCM_ID) else None,
+        )
         for r in await conn.fetch(sql, state_code, place)
         if (name := _clean(r["full_name"]))
     ]
