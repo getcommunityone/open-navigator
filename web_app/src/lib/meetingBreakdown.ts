@@ -28,6 +28,15 @@ export function topicShares(topics: readonly { topic: string; conversation_perce
   return [...byKey.values()].sort((a, b) => b.pct - a.pct || a.label.localeCompare(b.label))
 }
 
+/** Two rows of four on a computer, four rows of two on a phone: a typical meeting has 8 topics, and the most is 37 (#5945). */
+export const FIRST_TOPICS = 8
+
+/** The topics shown before "Show all": the largest, and the one the page is filtered to when it is further down. */
+export function firstTopics(shares: readonly TopicShare[], picked: TopicShare | null): readonly TopicShare[] {
+  const first = shares.slice(0, FIRST_TOPICS)
+  return !picked || first.some((s) => s.key === picked.key) ? first : [...first, picked]
+}
+
 /** The topic a link names, if this meeting has it. */
 export function pickTopic(asked: string | null | undefined, shares: readonly TopicShare[]): TopicShare | null {
   const key = topicKey(asked ?? '')
