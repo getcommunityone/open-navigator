@@ -43,6 +43,9 @@ class _Conn:
         return self.rows
 
     async def fetchval(self, sql, *params):
+        # The oldest meeting among a place's clips is its own question (#5833); these tests are about the count and the list.
+        if "min(c.meeting_date)" in sql:
+            return None
         self.calls.append((sql, params))
         return self.total
 
@@ -112,7 +115,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "topic_mentions": None, "matched_phrases": [],
             }
         ],
-        "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
+        "total": 9, "first_meeting_date": None, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
         "matched_scope": None, "limit": 12, "offset": 0, "kinds": DECISIONS,
     }  # fmt: skip
 
@@ -340,3 +343,18 @@ def test_a_clip_starts_where_the_table_says_or_at_the_window_before_it_does(monk
     sql = conn.calls[1][0]
     # Read through the row's JSON: naming the column itself fails on a table that lacks it.
     assert "to_jsonb(c) ->> 'clip_start_seconds'" in sql and "c.clip_start_seconds" not in sql
+
+
+def test_a_places_first_page_says_when_its_oldest_clip_met_5833(monkeypatch) -> None:
+    class _DatedConn(_Conn):
+        async def fetchval(self, sql, *params):
+            self.calls.append((sql, params))
+            return date(2025, 1, 27) if "min(c.meeting_date)" in sql else self.total
+
+    conn = _DatedConn([_row()], total=163)
+    body = _get(monkeypatch, conn, place="testville_0100000").json()
+    assert (body["total"], body["first_meeting_date"]) == (163, "2025-01-27")
+    asked = [sql for sql, _ in conn.calls if "min(c.meeting_date)" in sql]
+    assert len(asked) == 1 and "c.jurisdiction_id = $1::text" in asked[0]
+    assert _get(monkeypatch, _DatedConn([_row()], total=163)).json()["first_meeting_date"] is None
+    assert _get(monkeypatch, _DatedConn([_row()], total=163), place="testville_0100000", offset=12).json()["first_meeting_date"] is None
