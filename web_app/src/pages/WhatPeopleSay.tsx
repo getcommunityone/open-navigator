@@ -1,11 +1,13 @@
 // "What people are talking about" (#5567): one topic, one place, and what public speakers said there. It brings together what the
 // site already serves: the comment counts, the question readings, the quotes. Every word on it comes from the URL's topic and
-// state, so what is written always matches what is picked. It never says what a place or the country thinks.
+// place, so what is written always matches what is picked. It never says what a place or the country thinks. A town in the
+// address holds every part to that town, its county and its school boards (#5831), never to its state.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicQuotes } from '../api/meetingQuotes'
-import { fetchQuestionReadings } from '../api/questionReadings'
+import { fetchPlace } from '../api/places'
+import { fetchQuestionReadings, fetchTopicTownSides } from '../api/questionReadings'
 import type { DataCenterCommentMetrics } from '../api/dataCenters'
 import ChartFrame from '../components/chart/ChartFrame'
 import { commentMetricsQuery } from '../components/home/HomeQuotes'
@@ -18,7 +20,7 @@ import SayMeetings from '../components/say/SayMeetings'
 import SayPicture from '../components/say/SayPicture'
 import SayQuotes from '../components/say/SayQuotes'
 import SaySides from '../components/say/SaySides'
-import { companiesTitle, concernsTitle, DATA_CENTERS, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope } from '../components/say/sayWords'
+import { atTown, companiesTitle, concernsTitle, DATA_CENTERS, governmentsWords, placeWords, sayCounts, sayHref, sayScope, SAY_TEAL, SAY_TOPICS, scopeLabel, SHARE_FLOOR, STATE_CHOICES, type SayScope, type TopicSides } from '../components/say/sayWords'
 import HowCalculated from '../components/stance/HowCalculated'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 
@@ -34,7 +36,7 @@ const QUOTES_MOST = 60
 const KEYWORDS = 'We match words in the captions of each comment to a fixed list, so a few matches can be wrong. One speaker can count in more than one row.'
 
 /** What people bring up, for data centers: the picture with its meetings beside it, or the list on a narrow screen. */
-function Subjects({ m, state }: { m: DataCenterCommentMetrics; state: string | null }) {
+function Subjects({ m, state, townId }: { m: DataCenterCommentMetrics; state: string | null; townId: string | null }) {
   const wide = useMediaQuery('(min-width: 1100px)')
   const [picked, setPicked] = useState<string | null>(null)
   const enough = m.meetings >= SHARE_FLOOR
@@ -50,7 +52,7 @@ function Subjects({ m, state }: { m: DataCenterCommentMetrics; state: string | n
       legendClassName="!text-[13px]"
       legendFirst
     >
-      <div className="mt-2">{picture ? <SayPicture items={m.concerns} picked={key} onPick={setPicked} /> : <SayBars kind="concern" items={m.concerns} state={state} bars={enough} first={6} more="subjects" />}</div>
+      <div className="mt-2">{picture ? <SayPicture items={m.concerns} picked={key} onPick={setPicked} /> : <SayBars kind="concern" items={m.concerns} state={state} townId={townId} bars={enough} first={6} more="subjects" />}</div>
     </ChartFrame>
   )
   return (
@@ -62,14 +64,15 @@ function Subjects({ m, state }: { m: DataCenterCommentMetrics; state: string | n
       {picture && key && (
         <section className={CARD} aria-label="Meetings where it came up" aria-live="polite">
           <h2 className={H2}>Hear it at a meeting</h2>
-          <div className="mt-2"><SayMeetings kind="concern" itemKey={key} state={state} /></div>
+          <div className="mt-2"><SayMeetings kind="concern" itemKey={key} state={state} townId={townId} /></div>
         </section>
       )}
     </div>
   )
 }
 
-/** Every state, or one: the page counts by state. */
+/** Every state, or one, and the town the page is on. */
+const TOWN_CHOICE = 'town'
 function PlacePicker({ s }: { s: SayScope }) {
   const navigate = useNavigate()
   return (
@@ -77,11 +80,12 @@ function PlacePicker({ s }: { s: SayScope }) {
       Place
       <select
         data-testid="wps-place"
-        value={s.state ?? ''}
+        value={s.town ? TOWN_CHOICE : (s.state ?? '')}
         onChange={(e) => navigate(sayHref(s.topic.slug, e.target.value || null))}
         className={`min-h-[44px] rounded-lg border border-stone-400 bg-white px-3 text-base font-normal text-stone-900 ${FOCUS}`}
       >
         <option value="">Every state</option>
+        {s.town && <option value={TOWN_CHOICE}>{placeWords(s)}</option>}
         {STATE_CHOICES.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
       </select>
     </label>
@@ -93,22 +97,25 @@ function Body({ s }: { s: SayScope }) {
   const subject = s.topic.label.toLowerCase()
   // What the reader opened belongs to one topic and place, and closes with it. The parts are keyed by it one by one, never the
   // whole body: that would take the keyboard off the place list the moment a state is chosen.
-  const at = `${s.topic.slug}-${s.state ?? ''}`
+  const townId = s.town?.id ?? null
+  const place = townId ?? s.state ?? ''
+  const where = placeWords(s)
+  const at = `${s.topic.slug}-${place}`
   const [moreAt, setMoreAt] = useState<string | null>(null)
   const limit = moreAt === at ? QUOTES_MOST : QUOTES_FIRST
-  const metrics = useQuery({ ...commentMetricsQuery(s.state), enabled: dc })
-  // The Maps page's own request and key for the same topic and place, so both print one answer.
-  const reads = useQuery({
-    queryKey: ['meeting-topic-reads', s.topic.slug, s.state ?? '', ''],
-    queryFn: () => fetchQuestionReadings(s.topic.slug, { state: s.state, question: null, window: 'all' }),
+  const metrics = useQuery({ ...commentMetricsQuery(s.state, townId), enabled: dc })
+  // The Maps page's own request and key for the same topic and place, so both print one answer. The map has no towns.
+  const reads = useQuery<TopicSides>({
+    queryKey: townId ? ['topic-town-sides', s.topic.slug, townId] : ['meeting-topic-reads', s.topic.slug, s.state ?? '', ''],
+    queryFn: () => (townId ? fetchTopicTownSides(s.topic.slug, townId) : fetchQuestionReadings(s.topic.slug, { state: s.state, question: null, window: 'all' })),
     staleTime: STALE,
     retry: 1,
   })
   const quotes = useQuery({
-    queryKey: ['say-quotes', s.topic.slug, s.state ?? '', limit],
-    queryFn: () => fetchTopicQuotes({ topic: s.topic.slug, state: s.state, limit }),
-    // The first quotes stay while more of the same are fetched; never another topic's or state's under this one's name.
-    placeholderData: (old, q) => (q?.queryKey[1] === s.topic.slug && q.queryKey[2] === (s.state ?? '') ? old : undefined),
+    queryKey: ['say-quotes', s.topic.slug, place, limit],
+    queryFn: () => fetchTopicQuotes({ topic: s.topic.slug, state: s.state, townId, limit }),
+    // The first quotes stay while more of the same are fetched; never another topic's or place's under this one's name.
+    placeholderData: (old, q) => (q?.queryKey[1] === s.topic.slug && q.queryKey[2] === place ? old : undefined),
     staleTime: STALE,
     retry: 1,
   })
@@ -116,6 +123,9 @@ function Body({ s }: { s: SayScope }) {
   const c = sayCounts(s.topic.slug, metrics.data, reads.data)
   const m = dc ? metrics.data : undefined
   const questions = quotes.data?.questions ?? []
+  // The governments the count was made of, as the count's own answer names them.
+  const governments = dc ? metrics.data?.town : reads.data && 'town' in reads.data ? reads.data.town : null
+  const wider = s.town && <Link to={sayHref(s.topic.slug, s.state)} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline min-[900px]:min-h-0">See all of {s.stateName}</Link>
 
   return (
     <>
@@ -135,16 +145,17 @@ function Body({ s }: { s: SayScope }) {
             {c.note && <p className="m-0 mt-0.5 text-sm text-stone-700">{c.note}</p>}
           </>
         ) : (
-          <p className="m-0 text-base text-stone-800">We don’t have any speakers on {subject} {s.stateName ? `in ${s.stateName} ` : ''}on record yet.</p>
+          <p className="m-0 text-base text-stone-800">We don’t have any speakers on {subject} {where ? `in ${where} ` : ''}on record yet.</p>
         )}
-        {s.city && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">This page counts by state, so it shows all of {s.stateName}, not {s.city} alone.</p>}
+        {s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">{governments && `This page covers ${governmentsWords(governments)}. `}{wider}</p>}
+        {s.city && !s.town && <p className="m-0 mt-1 text-sm text-stone-700" data-testid="wps-town-note">We have no record of {s.city}, so this page shows all of {s.stateName}.</p>}
       </div>
       <PlacePicker s={s} />
       </div>
 
       <div className="mt-4 space-y-4">
         {dc && metrics.isPending && <PanelSkeleton what="what people bring up" minHeight={420} />}
-        {m && m.concerns.length > 0 && <Subjects key={at} m={m} state={s.state} />}
+        {m && m.concerns.length > 0 && <Subjects key={at} m={m} state={s.state} townId={townId} />}
 
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] min-[1100px]:grid-rows-[auto_1fr]">
           <section className={`${CARD} min-[1100px]:col-start-2 min-[1100px]:row-start-1`} data-testid="wps-sides" aria-labelledby="wps-sides-h">
@@ -163,8 +174,8 @@ function Body({ s }: { s: SayScope }) {
               <SayQuotes key={at} questions={questions} onMore={() => setMoreAt(at)} />
             ) : (
               <p className="m-0 mt-3 text-sm text-stone-800" data-testid="wps-quotes-none">
-                We don’t have a quote we can show on {subject} {s.stateName ? `in ${s.stateName} ` : ''}yet.{' '}
-                {s.state && <Link to={sayHref(s.topic.slug)} className="font-semibold text-teal-800 underline">See every state</Link>}
+                We don’t have a quote we can show on {subject} {where ? `in ${where} ` : ''}yet.{' '}
+                {wider || s.state && <Link to={sayHref(s.topic.slug)} className="font-semibold text-teal-800 underline">See every state</Link>}
               </p>
             )}
           </section>
@@ -181,7 +192,7 @@ function Body({ s }: { s: SayScope }) {
                 legendClassName="!text-[13px]"
                 legendFirst
               >
-                <div className="mt-1"><SayBars key={at} kind="company" items={m.companies} state={s.state} bars={m.meetings >= SHARE_FLOOR} first={6} more="companies" /></div>
+                <div className="mt-1"><SayBars key={at} kind="company" items={m.companies} state={s.state} townId={townId} bars={m.meetings >= SHARE_FLOOR} first={6} more="companies" /></div>
               </ChartFrame>
             </section>
           )}
@@ -189,7 +200,7 @@ function Body({ s }: { s: SayScope }) {
             <section className={`${CARD} min-[1100px]:col-start-2`} data-testid="wps-concerns" aria-labelledby="wps-concerns-h">
               <h2 id="wps-concerns-h" className={H2}>What people bring up</h2>
               <p className="m-0 mt-2 text-sm text-stone-800">
-                We haven’t sorted what people bring up on this topic yet. So far we have for <Link to={sayHref(DATA_CENTERS, s.state, s.city)} className="font-semibold text-teal-800 underline">data centers</Link>.
+                We haven’t sorted what people bring up on this topic yet. So far we have for <Link to={sayHref(DATA_CENTERS, s.state, s.city, s.townId)} className="font-semibold text-teal-800 underline">data centers</Link>.
               </p>
             </section>
           )}
@@ -201,7 +212,16 @@ function Body({ s }: { s: SayScope }) {
 
 export default function WhatPeopleSay() {
   const [sp] = useSearchParams()
-  const s = sayScope(sp)
+  const asked = sayScope(sp)
+  // The town's record, under the key Home reads it by. Nothing is counted until it is read: a state's numbers never stand in.
+  const place = useQuery({
+    queryKey: asked.townId ? ['place', 'by-id', asked.townId] : ['place', 'by-name', asked.state, asked.city],
+    queryFn: () => fetchPlace(asked.townId ? { jurisdictionId: asked.townId } : { state: asked.state!, city: asked.city! }),
+    enabled: asked.city !== null,
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const s = atTown(asked, place.data)
   // On a phone the topics are one row that scrolls sideways: bring the picked one into it, and leave the page where it is.
   const row = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -220,7 +240,7 @@ export default function WhatPeopleSay() {
             return (
               <li key={t.slug}>
                 <Link
-                  to={sayHref(t.slug, s.state, s.city)}
+                  to={sayHref(t.slug, asked.state, asked.city, asked.townId)}
                   aria-current={on ? 'page' : undefined}
                   className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold no-underline ${FOCUS} ${on ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-stone-800 hover:bg-teal-50'}`}
                 >
@@ -232,7 +252,13 @@ export default function WhatPeopleSay() {
         </ul>
       </nav>
 
-      <Body s={s} />
+      {asked.city && place.isPending ? (
+        <PanelSkeleton what={`what we have on ${asked.city}`} minHeight={600} />
+      ) : asked.city && place.isError ? (
+        <LoadError what={`what we have on ${asked.city}`} onRetry={() => void place.refetch()} />
+      ) : (
+        <Body s={s} />
+      )}
       <NeutralLineNote className="mt-6 text-sm text-stone-700" />
     </div>
   )

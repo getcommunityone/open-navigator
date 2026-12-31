@@ -10,7 +10,7 @@ import { fetchTopicMeetings } from '../../api/topics'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import {
   BLOCK_HREF, isBlock, feedHref, feedScopeLabel, feedTab, feedTopic, feedView, feedWhat, mergeFeed, NATIONAL_HREF, placeSources, shownView, SPLIT_VOTES, topicSources, TOWN_PARAM, townParts,
-  type FeedPlace, type FeedScope, type FeedSource, type FeedView, type PlaceSource, type TopicSource,
+  type FeedPlace, type FeedScope, type FeedSource, type FeedView, type PlaceSource, type Talking, type TopicSource,
 } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
 import { widenedNote } from '../../utils/homeWindow'
@@ -227,17 +227,18 @@ function useTopics(scope: FeedScope): { here: DecisionTopic[]; all: DecisionTopi
 /** The Reels strip comes after this many cards, or after the last of fewer. On a phone it follows the first. */
 const STRIP_AFTER = 3
 const TALKING_AFTER = 2
+const NATIONAL_TALK: Talking = { state: null, townId: null }
 
 /** What stands between the decisions, whichever list is on screen. */
 export interface Between {
   /** On a phone: the cards that stand beside the feed on a computer and matter most, under the first decision and the second. */
   afterFirst?: ReactNode
   afterSecond?: ReactNode
-  /** The state the count of speakers is held to (`homeState`); null for the whole country. */
-  state?: string | null
+  /** Whose speakers "What people are talking about" counts (`talkingAbout`): the whole country's when left out, no card when null. */
+  talking?: Talking | null
 }
 
-function Cards({ posts, between: { afterFirst, afterSecond, state } }: { posts: FeedPost[]; between: Between }) {
+function Cards({ posts, between: { afterFirst, afterSecond, talking = NATIONAL_TALK } }: { posts: FeedPost[]; between: Between }) {
   // The reader's follows are the page's own list (one cached request), so a card's Follow asks the server nothing.
   const { follows } = useReaderFollows()
   const followed = useMemo(() => new Set(follows.filter((f) => f.target_type === 'place').map((f) => f.target_id)), [follows])
@@ -252,7 +253,7 @@ function Cards({ posts, between: { afterFirst, afterSecond, state } }: { posts: 
           {i === 0 && afterFirst && <li className="flex flex-col gap-4">{afterFirst}</li>}
           {i === last(afterFirst ? 1 : STRIP_AFTER) && <li className="empty:hidden" data-testid="feed-reels"><ReelsStrip /></li>}
           {i === last(TALKING_AFTER) && afterSecond && <li className="empty:hidden">{afterSecond}</li>}
-          {i === last(TALKING_AFTER) && <li><HomeTalking inFeed state={state} /></li>}
+          {i === last(TALKING_AFTER) && talking && <li className="empty:hidden"><HomeTalking inFeed state={talking.state} townId={talking.townId} /></li>}
         </Fragment>
       ))}
     </ul>

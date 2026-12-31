@@ -1,7 +1,6 @@
 // How many meetings had speakers on one side only, or on both (#5567), a row a question. The counts are the question
 // readings' own: the ones the Maps page prints for the same question and place.
-import type { TopicQuestionReadings } from '../../api/questionReadings'
-import { count, SHARE_FLOOR, sideRows, sidesLegend, sidesTitle, BOTH_COLOR, type SideRow } from './sayWords'
+import { count, SHARE_FLOOR, sideRows, sidesLegend, sidesTitle, BOTH_COLOR, type SideRow, type TopicSides } from './sayWords'
 import { fmt } from '../../utils/stanceGame'
 import ChartFrame from '../chart/ChartFrame'
 import HowCalculated from '../stance/HowCalculated'
@@ -34,7 +33,7 @@ function Row({ r }: { r: SideRow }) {
   )
 }
 
-export default function SaySides({ d, subject, topIsYear = null }: { d: TopicQuestionReadings; subject: string; /** The year the line at the top of the page counts, when that line isn't these meetings. */ topIsYear?: string | null }) {
+export default function SaySides({ d, subject, topIsYear = null }: { d: TopicSides; subject: string; /** The year the line at the top of the page counts, when that line isn't these meetings. */ topIsYear?: string | null }) {
   const rows = sideRows(d)
   const read = d.totals?.meetings_read ?? 0
   if (rows.length === 0) {

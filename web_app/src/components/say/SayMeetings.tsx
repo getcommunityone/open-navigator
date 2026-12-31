@@ -58,15 +58,17 @@ export function SayMeetingsView({ data }: { data: DataCenterCommentMeetings }) {
   )
 }
 
-export default function SayMeetings({ kind, itemKey, state }: { kind: 'concern' | 'company'; itemKey: string; state: string | null }) {
+/** `townId`: the meetings of that town's own governments, as the bar counts them (#5831). */
+export default function SayMeetings({ kind, itemKey, state, townId = null }: { kind: 'concern' | 'company'; itemKey: string; state: string | null; townId?: string | null }) {
+  const place = townId ?? state ?? ''
   const q = useQuery({
-    queryKey: ['say-meetings', kind, itemKey, COMMENT_YEAR, state ?? ''],
-    queryFn: () => fetchDataCenterCommentMeetings({ kind, key: itemKey, year: COMMENT_YEAR, state, limit: LIMIT }),
+    queryKey: ['say-meetings', kind, itemKey, COMMENT_YEAR, place],
+    queryFn: () => fetchDataCenterCommentMeetings({ kind, key: itemKey, year: COMMENT_YEAR, state, townId, limit: LIMIT }),
     staleTime: 10 * 60_000,
     retry: 1,
   })
   if (q.isPending) return <PanelSkeleton what="the meetings" minHeight={300} />
   if (q.isError) return <LoadError what="the meetings" onRetry={() => void q.refetch()} />
   // A new list starts closed: a longer list opened for one subject doesn't carry over to the next.
-  return <SayMeetingsView key={`${kind}-${itemKey}-${state ?? ''}`} data={q.data} />
+  return <SayMeetingsView key={`${kind}-${itemKey}-${place}`} data={q.data} />
 }
