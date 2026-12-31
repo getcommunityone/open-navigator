@@ -6,6 +6,7 @@ import type { PlaceIdentity } from '../../api/places'
 import { TIME_NOT_POSTED } from '../../utils/townFront'
 import MeetingActions from '../actions/MeetingActions'
 import DateBadge from '../DateBadge'
+import { ComingAgenda } from './AgendaItems'
 
 export const NONE_ON_RECORD = (name: string) => `No upcoming meetings on our records for ${name}.`
 export const COULD_NOT_LOAD = 'We couldn’t load the upcoming meetings. Please try again later.'
@@ -49,6 +50,7 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
                     {m.title}
                   </h3>
                   <p className="mt-0.5 text-xs text-stone-600">{meta}</p>
+                  <ComingAgenda meeting={m} />
                 </div>
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">

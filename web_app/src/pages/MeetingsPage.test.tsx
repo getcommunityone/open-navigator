@@ -93,7 +93,7 @@ describe('/meetings', () => {
 describe('coming up', () => {
   const rows = parts(draw('?state=AL', {
     coming: [
-      coming(1, { time: '6:00 PM', location: 'Test Hall', agenda_url: 'https://example.gov/agenda.pdf' }),
+      coming(1, { time: '6:00 PM', location: 'Test Hall', agenda_url: 'https://example.gov/agenda.pdf', agenda_items: ['Rezoning of the old mill'] }),
       coming(2, { canceled: true }),
       coming(3, { date: '2027-01-06', location: 'https://example.gov/join' }),
     ],
@@ -110,6 +110,12 @@ describe('coming up', () => {
   it('gives a time only when we hold one', () => {
     expect(text(rows[0]!)).toContain('6:00 PM')
     expect(text(rows[1]!)).not.toMatch(/\d:\d\d|not posted/)
+  })
+
+  it('says what is on the agenda, or that none is posted yet (#5889)', () => {
+    expect(text(rows[0]!)).toMatch(/On the agenda\s*Rezoning of the old mill/)
+    expect(text(rows[1]!)).not.toContain('Agenda not posted yet')
+    expect(text(rows[2]!)).toContain('Agenda not posted yet')
   })
 
   it('names the source link for what it opens', () => {

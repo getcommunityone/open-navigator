@@ -35,6 +35,12 @@ shown only with evidence that it is about the topic.
   When a platform or agenda row already has the meeting (same place, date and body name), that row stays and takes the
   calendar's time and place where it has none. On a day that source has a file with no board named, a calendar meeting it
   doesn't match is left out, because the two may be one meeting.
+- **A posted agenda that names a calendar meeting's board is that meeting (#5889).** Same place, same day, and the file's
+  title holds the calendar's board name as whole words: "Planning Commission Meeting Materials 20270104" is Mountain Brook's
+  "Planning Commission", 5:30 PM. The row keeps the calendar's name, time and place and takes the file's agenda link and
+  items. With two boards on a day each file goes to its own, and a meeting takes one file. A work session, workshop, special
+  meeting or committee is not taken for the board's regular meeting, and a one-word board name must be the whole title. A
+  file that names no board is not guessed: it stays its own row.
 - **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
 - **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
 - **No time when the source gives none.** CivicClerk's public calendar gives a date and a venue but no start time, so
@@ -49,6 +55,41 @@ shown only with evidence that it is about the topic.
 - **Unsafe text is never listed** or put in a calendar entry (`api/content_safety.py`).
 - **An empty list means we hold none**, not that none are planned.
 
+## What a meeting will be about
+
+Every list of coming meetings (the home page's "Next public meetings", a town's "Coming up" and the Meetings page) says the
+same thing about a meeting, from the same three columns (#5889):
+
+| What we hold | What the reader sees |
+|---|---|
+| The agenda, with items we could pick (`agenda_items`) | "On the agenda" and at most two items, then "View the agenda" |
+| The agenda, with none we could pick | The link only |
+| No agenda, and the board's last meeting has items (`last_meeting_date`, `last_meeting_items`) | "Agenda not posted yet", then "At its last meeting, Dec 14:" and at most two items, lighter |
+| No agenda, nothing from the last meeting | "Agenda not posted yet" |
+
+A canceled meeting gets none of these. For the country or a state, the home page takes meetings in the next two weeks that
+have items first.
+
+- **The items are the agenda's own words,** picked by rules (`scrapers.platforms.agenda_items`, #5814), with no AI: never
+  procedure, a resident's name or a home address. The API checks each one again for unsafe text.
+- **The last meeting is the same board's, at the same place, no more than 120 days before.** It is given only on the board's
+  next meeting, as the one after it has another meeting in between. If that last meeting has no items we could pick, nothing
+  older stands in for it.
+- **"Not posted yet" means we hold no agenda link.** The place may have posted one since we last looked.
+
+### How good the items are
+
+Rules version 6 was checked by reading 40 agendas of coming meetings drawn at random from those with items: 36 were clear and
+right. The four misses were three lines broken off by a page (St. Bernard, Louisiana), one cut mid-word (Charlton,
+Massachusetts), an ordinance named only by its number and a company (Lower Paxton, Pennsylvania) and a standing heading
+(Southwick, Massachusetts). On agendas of past meetings, read while the rules were being written, about 84 in 100 were right.
+
+Stricter rules pick from fewer agendas: 18,339 of the 51,934 read (35%), against 25,806 before. Mountain Brook's Planning
+Commission agenda of 4 January 2027 is one with none: both its cases are at a home address, which the rules leave out.
+
+On 2026-12-31 the next 14 days had 7,615 meetings: 424 show their agenda's items, 1,949 only the agenda link, 966 the
+board's last meeting, and 4,276 "Agenda not posted yet" alone. Before, none said what it was about.
+
 ## How it stays current
 
 `upcoming_meeting` is in the nightly `nightly_safe` selection, so a meeting that has passed drops off and the API shows
@@ -60,7 +101,8 @@ own-site agendas) appears after it is next rebuilt; #4523 covers it.
 ## Where it isn't published yet
 
 Production reads Lakebase. Until `upcoming_meeting` is published there, the place route falls back to `topic_upcoming`
-(the list as it was before #4571), and "Add to calendar" for a place-list id answers 404 rather than failing.
+(the list as it was before #4571). Until its #5889 columns
+are, the lists come back without items. "Add to calendar" for a place-list id answers 404 rather than failing.
 
 ## Add to calendar
 
