@@ -178,7 +178,9 @@ journey('05 visitor discovers a local data center proposal', async (page) => {
 journey('06 visitor follows an issue', async (page) => {
   await page.goto(TOWN)
   await settle(page)
-  await page.getByTestId('town-actions').getByRole('button', { name: /^Save Tuscaloosa/ }).click()
+  await page.getByTestId('make-my-town').or(page.getByTestId('change-town')).first().click()
+  await page.getByTestId('change-town').click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Save Tuscaloosa/ }).click()
   await expect(page.getByRole('button', { name: /Google|Sign in|Continue with/i }).or(page.getByRole('link', { name: /Google|Sign in|Continue with/i })).first()).toBeVisible({
     timeout: 10_000,
   })
@@ -332,7 +334,7 @@ journey('16 phone visitor reaches each main action from the town page', async (p
     const box = await l.boundingBox()
     expect(box!.height, `${name} is big enough to tap`).toBeGreaterThanOrEqual(24)
   }
-  await expect(page.getByTestId('town-actions').getByRole('button', { name: /^Save Tuscaloosa/ })).toBeVisible()
+  await expect(page.getByTestId('make-my-town').or(page.getByTestId('change-town'))).toBeVisible()
   await page.goto(`${TOWN}/money`)
   await settle(page)
   await expect(page.getByRole('link', { name: /Give \$1 a year/ })).toBeVisible()

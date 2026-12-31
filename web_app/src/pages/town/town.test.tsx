@@ -292,7 +292,9 @@ describe('the masthead', () => {
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
-    expect(html).toContain('href="/your-town?find=1"') // TownLinks (#5595)
+    // One button for choosing a town, and no menu (#5803).
+    expect(html.match(/data-testid="(make-my-town|change-town)"/g)).toHaveLength(1)
+    for (const gone of ['>Map<', 'Find another town', 'Manage towns and topics', 'aria-label="Save Testville']) expect(html).not.toContain(gone)
     // Follow and topic alerts are in the box Get weekly updates opens (TownFollow), not beside it.
     expect(html).not.toContain('aria-label="Follow Testville"')
     expect(html).not.toContain('Get alerts')
