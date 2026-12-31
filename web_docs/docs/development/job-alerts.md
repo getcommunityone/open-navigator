@@ -24,6 +24,7 @@ agent or a timer. A job needs no setup beyond writing its log there. Jobs that r
 | Ended | A job that keeps no `.exit` file is gone, so we can't say whether it worked |
 | Disk low | C: or the Linux disk has under 10 GB free; "fine again" comes at 15 GB |
 | Old version | A scheduled job's installed file no longer matches the merged one, so a fix isn't running yet. It names the job and the command that updates it, once; "up to date" comes when it is done. A job that was never installed isn't reported |
+| Failed service | A watched systemd user unit (repo-tracked units plus `discover-watch` and `discover-lane`) entered `failed` state, even when it logs to the systemd journal instead of `data/cache/`. It names the unit and the `journalctl` command to inspect it, once; "recovered" comes when it leaves `failed` state |
 
 Each change is sent once, and changes found in the same check go in one alert. If an alert can't be sent, the next
 check tries again.

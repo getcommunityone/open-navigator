@@ -30,10 +30,46 @@ class Phone:
         return self.on
 
 
-def run(root, phone, jobs=(), now=NOW, disks=None, old_units=()):
+def run(root, phone, jobs=(), now=NOW, disks=None, old_units=(), failed_units=()):
     return w.check(
-        root, send=phone, jobs={j.log: j for j in jobs}, free_gb=disks or {}, old_units=old_units, now=now
+        root,
+        send=phone,
+        jobs={j.log: j for j in jobs},
+        free_gb=disks or {},
+        old_units=old_units,
+        failed_units=failed_units,
+        now=now,
     )
+
+
+def test_a_failed_systemd_unit_is_reported_once_and_again_when_it_recovers(tmp_path):
+    """youtube-new-videos.service crashed without a data/cache log; nothing alerted (#5894)."""
+    phone, unit = Phone(), "youtube-new-videos.service"
+    for failed in ([], [unit], [unit], None, []):
+        run(tmp_path, phone, failed_units=failed)
+    assert [(t, u) for _, t, u in phone.sent] == [
+        (f"Failed service: {unit} is in failed state. Check: journalctl --user -u {unit} -n 40", True),
+        (f"Recovered: {unit} is no longer failed", False),
+    ]
+
+
+def test_failed_systemd_units_filters_to_watched_units_and_handles_errors():
+    output = (
+        "youtube-new-videos.service loaded failed failed YouTube crawl\n"
+        "unrelated-desktop.service loaded failed failed Something else\n"
+        "discover-watch.service loaded failed failed Discover watcher\n"
+    )
+    watched = {"youtube-new-videos.service", "discover-watch.service"}
+    assert w.failed_systemd_units(watched, systemctl=lambda args: (0, output)) == [
+        "discover-watch.service",
+        "youtube-new-videos.service",
+    ]
+    assert w.failed_systemd_units(watched, systemctl=lambda args: (1, "boom")) is None
+
+    def broken(args):
+        raise OSError("systemctl missing")
+
+    assert w.failed_systemd_units(watched, systemctl=broken) is None
 
 
 def test_a_job_on_an_old_version_is_reported_once_and_again_when_it_is_updated(tmp_path):
