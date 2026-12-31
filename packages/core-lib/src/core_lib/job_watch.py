@@ -49,7 +49,7 @@ BUSY_CPU_SECONDS = 30  # a quiet job that used this much processor time since th
 DISK_LOW_GB = 10
 DISK_OK_GB = 15  # say it is fixed only here, so a disk hovering at the limit sends one alert
 DISKS = ("/mnt/c", "/")
-# User-local Open Navigator units that live outside packages/*/systemd/ (#5894).
+# User-local CommunityOne Navigator units that live outside packages/*/systemd/ (#5894).
 EXTRA_WATCHED_UNITS = ("discover-watch.service", "discover-lane.service")
 _UNSET = object()
 _TICKS = os.sysconf("SC_CLK_TCK")
@@ -89,7 +89,7 @@ class State:
 
 
 def watched_unit_names(root: Path) -> set[str]:
-    """Repo-tracked systemd unit names plus user-local Open Navigator watcher units."""
+    """Repo-tracked systemd unit names plus user-local CommunityOne Navigator watcher units."""
     return {p.name for p in find_unit_files(root)} | set(EXTRA_WATCHED_UNITS)
 
 
