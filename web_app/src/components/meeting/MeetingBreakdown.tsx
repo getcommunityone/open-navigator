@@ -215,7 +215,11 @@ export default function MeetingBreakdown({
   turnsLoading?: boolean
 }) {
   const filter = useTopicFilter()
-  const speakers = useMemo(() => speakerShares(turns), [turns])
+  // One row is always 100%: it says nothing about who spoke more.
+  const speakers = useMemo(() => {
+    const shares = speakerShares(turns)
+    return shares && shares.rows.length > 1 ? shares : null
+  }, [turns])
   const topics = filter && filter.shares.length > 0 ? filter : null
   if (!topics && !speakers && !turnsLoading && !filter?.asked) return null
   return (

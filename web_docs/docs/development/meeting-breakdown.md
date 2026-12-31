@@ -32,6 +32,7 @@ Near the top of a meeting page, one card shows what the meeting was about and wh
 - With more than 1% left out, or a start or end left out, the title is "Who spoke at this meeting", with no shares, and a line on
   the card says how much is left out. At 1% or less no share can be off by more than a point, and the ⓘ says it. On 31 December
   2026, across 610 recordings, 58% of the time left out was residents speaking and 37% was officials and staff.
+- With one row, which is always 100%, no speaker shares show.
 - When more than 1 turn in 10 is silence, the times themselves are wrong, and no speaker shares show.
 - While the turns load, a grey box holds the part's usual height, so the page moves little when they come.
 - The Open Publica page has none: its transcript has voices, with no names or roles.

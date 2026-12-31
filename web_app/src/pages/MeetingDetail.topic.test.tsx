@@ -101,6 +101,11 @@ describe('the share of the meeting, near the top of its page (#5835)', () => {
     expect(render()).not.toContain('data-testid="left-out"')
   })
 
+  it('leaves the speakers out when all of the time is one row, which is always 100%', () => {
+    const html = render('', {}, TURNS.filter((t) => t.speaker_display === 'Sam Smith').map((t, i) => ({ ...t, turn_id: `T${i + 1}`, start_seconds: i * 60, end_seconds: i === 0 ? 60 : null })))
+    expect(html).toContain('data-testid="topic-shares"')
+    expect(html).not.toContain('data-testid="speaker-shares"')
+  })
   it('names speakers only as the record serves them, never by a voice’s label', () => {
     const said = text(part(render(), 'data-testid="speaker-shares"', 'Decisions at this meeting'))
     expect(said).toContain('Sam Smith · Official')
