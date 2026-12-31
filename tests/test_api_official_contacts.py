@@ -122,11 +122,15 @@ def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
 def test_a_mayor_from_the_conference_of_mayors_is_named_with_the_source(monkeypatch) -> None:
     """#5934: those rows hold no phone or email, so the town page showed none of them."""
     mayor = {"id": "uscm:1", "full_name": "Pat Sample", "title": "Mayor", "website_url": None}
-    conn = _Conn(members=[mayor])
+    winner = {"id": "uscm_election:1", "full_name": "Kim Sample", "title": "Mayor, elected November 2026", "website_url": None}
+    conn = _Conn(members=[mayor, winner])
     body = _get(monkeypatch, conn, {"state": "NM", "city": "Sampleton"}).json()
     assert body["members"] == [{"official_id": "uscm:1", "name": "Pat Sample", "office": "Mayor", "contact_url": None,
-                                "source_name": "U.S. Conference of Mayors"}]
-    assert "id LIKE 'uscm:%'" in conn.member_calls[0][0]
+                                "source_name": "U.S. Conference of Mayors"},
+                               {"official_id": "uscm_election:1", "name": "Kim Sample", "office": "Mayor, elected November 2026",
+                                "contact_url": None, "source_name": "U.S. Conference of Mayors"}]
+    sql = conn.member_calls[0][0]
+    assert "id LIKE 'uscm:%'" in sql and "id LIKE 'uscm\\_election:%'" in sql
 
 
 def test_sql_serves_only_current_local_officials_with_a_contact() -> None:

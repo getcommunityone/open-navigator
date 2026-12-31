@@ -117,14 +117,15 @@ _SQL = """
 
 # Only two sources are named without a contact, known by their ids: a government's own council page (#3052) and the
 # mayors from the U.S. Conference of Mayors (#5906). Other sources also hold committee members and past seats with none.
-_USCM_ID = "uscm:"
+#: The list's ids ("uscm:…") and the election winners' ("uscm_election:…", #5913).
+_USCM_IDS = ("uscm:", "uscm_election:")
 _USCM_NAME = "U.S. Conference of Mayors"
 _MEMBERS_FROM = """
     SELECT id, full_name, title, website_url
     FROM contact_official
     WHERE state_code = $1
       AND is_current IS NOT FALSE
-      AND (id LIKE 'official\\_page:%' OR id LIKE 'uscm:%')
+      AND (id LIKE 'official\\_page:%' OR id LIKE 'uscm:%' OR id LIKE 'uscm\\_election:%')
       AND nullif(trim(phone), '') IS NULL
       AND nullif(trim(email), '') IS NULL
 """
@@ -148,7 +149,7 @@ async def council_members(conn: Any, sql: str, state_code: str, place: str) -> l
             name=name,
             office=_clean(r["title"]),
             contact_url=_clean(r["website_url"]),
-            source_name=_USCM_NAME if str(r["id"]).startswith(_USCM_ID) else None,
+            source_name=_USCM_NAME if str(r["id"]).startswith(_USCM_IDS) else None,
         )
         for r in await conn.fetch(sql, state_code, place)
         if (name := _clean(r["full_name"]))
