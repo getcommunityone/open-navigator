@@ -120,6 +120,7 @@ def test_no_text_no_items():
     "Application from Rameshwar Example for a partial replat of the Mill Addition subdivision",
     "Public hearing on a conditional use permit filed by Todd Example",
     "Resolution relating to the appeal of Belinda Example for property damage",
+    "Rezoning of Lot 4 on Mill Road by Rameshwar Example",
     "Applicant/Owner: William & Melissa Example public hearing on a rezoning",
 ])
 def test_one_persons_case_is_left_out(item):
@@ -136,6 +137,9 @@ def test_one_persons_case_is_left_out(item):
     (": Underground easement agreement with the power company", "Underground easement agreement with the power company"),
     ("202601587 ORDINANCE submitted by Jane Q. Roe, City Manager, on 5/20/2026, authorizing the paving contract",
      "ORDINANCE authorizing the paving contract"),
+    ("RESOLUTION NO. 2026-12, A RESOLUTION ADOPTING THE PAVING BUDGET", "Resolution Adopting the Paving Budget"),
+    ("Ordinance No. 26-77 amending the building code fees", "Ordinance No. 26-77 amending the building code fees"),
+    ("Agreement for the 2026 shelter grant program (OCA-26-1664). P17", "Agreement for the 2026 shelter grant program"),
     ("2027 Budget presentation and proposal", "2027 Budget presentation and proposal"),
     ("2026-2027 Budget amendment for the parks", "2026-2027 Budget amendment for the parks"),
     ("30-day extension to the storefront improvement contract", "30-day extension to the storefront improvement contract"),
@@ -143,3 +147,46 @@ def test_one_persons_case_is_left_out(item):
 ])
 def test_file_numbers_and_the_clerks_notes_come_off(item, said):
     assert agenda_items(f"1. {item}\n") == [said]
+
+
+@pytest.mark.parametrize("item", [
+    "Description 2023-24 2024-25 2025-26 2026-27 annual budget 660,000",
+    "Make a recommendation to the council on the following zoning cases",
+    "Cybersecurity contracts to protect a critical facility [Tex. Gov't Code 551.089]",
+])
+def test_a_table_row_or_a_notice_is_not_an_item(item):
+    assert agenda_items(f"1. {item}\n") == []
+
+
+def test_an_ending_that_is_not_a_name_stays():
+    assert agenda_items("1. Ordinance to amend the sign code - First Reading\n") == ["Ordinance to amend the sign code - First Reading"]
+
+
+def test_a_packets_agenda_comes_before_the_papers_behind_it():
+    packet = "\n".join([
+        "1. Sunsetting remote work at city hall - Steve Example",
+        "2. Consideration of parking times on Mill Road - Steve Example, City Manager",
+        "3. Review of the formal agenda",
+        "",
+        "RESOLUTION NO. 2026-",
+        "A RESOLUTION ESTABLISHING AN IN-PERSON WORK POLICY",
+        "WHEREAS, the council recognizes that a contract for services is needed;",
+        "4. Ordinance to amend the sign code downtown",
+    ])
+    assert agenda_items(packet)[:2] == ["Sunsetting remote work at city hall", "Parking times on Mill Road"]
+    assert "Ordinance to amend the sign code downtown" not in agenda_items(packet)
+
+
+@pytest.mark.parametrize("item", [
+    "Requested an ordinance establishing the parking time limit be added to the formal agenda",
+    "The residents suggested that the council amend the estate ordinance to include road acreage",
+    "Board of Zoning Adjustment (December 21, 2026)",
+    "ZONING DISTRICT: Residence A District",
+])
+def test_minutes_and_form_fields_are_not_items(item):
+    assert agenda_items(f"1. {item}\n") == []
+
+
+def test_an_everyday_matter_needs_its_own_number():
+    assert agenda_items("1. New crosswalk at the Mill Road school\n") == ["New crosswalk at the Mill Road school"]
+    assert agenda_items("Parks and streets of our lovely town\n") == []

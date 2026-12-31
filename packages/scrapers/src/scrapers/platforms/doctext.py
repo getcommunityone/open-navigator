@@ -103,7 +103,7 @@ def url_sha256(url: str) -> str:
 
 def build_select_sql(
     *, skip_done: bool = True, with_platforms: bool = False, upcoming_only: bool = False, with_source: bool = False,
-    recent: bool = False,
+    recent: bool = False, with_places: bool = False,
 ) -> str:
     """Documents of dated, jurisdiction-tagged platform meetings that still need text.
 
@@ -137,6 +137,8 @@ def build_select_sql(
         else ""
     )
     platforms = "AND m.platform = ANY(%(platforms)s)" if with_platforms else ""
+    if with_places:
+        platforms += "\n      AND m.jurisdiction_id = ANY(%(places)s)"
     # #3180: "Coming up" needs only the agendas of meetings today or later; a full catch-up of past minutes can wait.
     upcoming = "AND k.meeting_date >= current_date" if upcoming_only else ""
     since = "AND k.meeting_date BETWEEN current_date - %(days)s AND current_date + %(ahead)s" if recent else ""
@@ -479,7 +481,9 @@ def read_sites(
                 if failed == FAILURES_IN_A_ROW:
                     logger.warning("{}: {} files in a row failed, the rest wait for the next run", host, failed)
                     break
-            refusals.note(platform, host in stopped_hosts)
+            # A site that answers none of its files counts too: a platform that blocks us can do it without a word.
+            silent = failed > 0 and failed == min(len(site), FAILURES_IN_A_ROW)
+            refusals.note(platform, silent or host in stopped_hosts)
         except BaseException as exc:  # noqa: BLE001 — handed to the caller, which stops the run
             put(exc)
         finally:
@@ -579,12 +583,13 @@ def select_docs(
     upcoming_only: bool = False,
     with_source: bool = False,
     days: int | None = None,
+    places: Sequence[str] = (),
 ) -> list[PortalDoc]:
     sql = build_select_sql(
         skip_done=skip_done, with_platforms=bool(platforms), upcoming_only=upcoming_only, with_source=with_source,
-        recent=days is not None,
+        recent=days is not None, with_places=bool(places),
     )
-    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours, "days": days, "ahead": AHEAD_DAYS})
+    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours, "days": days, "ahead": AHEAD_DAYS, "places": list(places)})
     return [PortalDoc(*row) for row in cur.fetchall()]
 
 
@@ -599,6 +604,7 @@ def run(
     upcoming_only: bool = False,
     days: int | None = None,
     concurrency: int = 1,
+    places: Sequence[str] = (),
 ) -> tuple[int, int]:
     """Extract portal documents. Returns (processed, with_text)."""
     import psycopg2
@@ -612,7 +618,7 @@ def run(
                 skip_done = _table_exists(cur)
                 if not skip_done:
                     logger.warning("{} does not exist yet: every document counts as to-do", _TEXT_TABLE)
-                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done, upcoming_only=upcoming_only, days=days)
+                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done, upcoming_only=upcoming_only, days=days, places=places)
         else:
             with conn, conn.cursor() as cur:
                 cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
@@ -621,7 +627,7 @@ def run(
             with conn.cursor() as cur:
                 docs = select_docs(
                     cur, platforms=platforms, doc_types=doc_types, skip_done=True, upcoming_only=upcoming_only,
-                    with_source=True, days=days,
+                    with_source=True, days=days, places=places,
                 )
         if limit:
             docs = docs[:limit]
@@ -673,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Extract agenda/minutes text from meeting-portal links into bronze.")
     p.add_argument("--platform", action="append", choices=PLATFORMS,
                    help="limit to a platform (repeatable); default all of: " + ",".join(PLATFORMS))
+    p.add_argument("--jurisdiction-id", action="append", help="only this government's files (repeatable, #5814)")
     p.add_argument("--limit", type=int, default=None, help="cap documents this run")
     p.add_argument("--min-interval", type=float, default=1.0,
                    help="seconds between requests to one host (default 1.0)")
@@ -699,6 +706,7 @@ def main(argv: list[str] | None = None) -> int:
         upcoming_only=args.upcoming,
         days=args.days,
         concurrency=args.concurrency,
+        places=args.jurisdiction_id or (),
     )
     if not args.dry_run:
         logger.success(

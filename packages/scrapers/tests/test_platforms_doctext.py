@@ -525,6 +525,13 @@ def test_civicplus_sites_have_their_own_limit_and_refusals_in_a_row_stop_the_res
     assert len(refusing.calls) < doctext.REFUSALS_IN_A_ROW + doctext.SITES_AT_ONCE[cp]
 
 
+def test_civicplus_sites_that_answer_nothing_count_as_refusals() -> None:
+    cp = "civicplus_agenda_center"
+    silent = _SlowClient({f"c{h}.gov": 500 for h in range(40)})
+    got, stopped = _read([_file(f"c{h}.gov", 0, cp) for h in range(40)], silent, 12)
+    assert len(got) < doctext.REFUSALS_IN_A_ROW + doctext.SITES_AT_ONCE[cp] and not stopped
+
+
 def test_a_site_whose_files_keep_failing_is_left_for_the_next_run() -> None:
     client = _SlowClient({"down.gov": 500})
     got, stopped = _read([_file("down.gov", n) for n in range(15)], client, 1)
@@ -592,3 +599,8 @@ def test_a_403_from_the_home_line_too_stops_the_site_and_a_429_is_never_retried(
     assert f.stopped_hosts == {"city.gov": 403} and len(asked) == 1 and not known
     f, asked, _ = _home(monkeypatch, _CutOff(429))
     assert f.get("https://city.gov/1") is None and asked == []
+
+
+def test_one_governments_files_can_be_read_alone() -> None:
+    assert "m.jurisdiction_id = ANY(%(places)s)" in doctext.build_select_sql(with_places=True)
+    assert "%(places)s" not in doctext.build_select_sql()
