@@ -52,7 +52,7 @@ export default function About() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 text-slate-800">
       <header id="impact" className="scroll-mt-32 text-center">
-        <p className="m-0 inline-block rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-teal-800">
+        <p className="m-0 inline-block rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           501(c)(3) nonprofit · Nonpartisan
         </p>
         <h1 id="mission" className="mt-4 scroll-mt-32 text-4xl font-bold text-slate-900 sm:text-5xl">Our mission</h1>
@@ -93,7 +93,7 @@ export default function About() {
       <ul className="mt-6 grid gap-4 sm:grid-cols-3" data-testid="mission-facts">
         {FACTS.map((f) => (
           <li key={f.kicker} className={`${CARD} p-5`}>
-            <p className="m-0 text-xs font-bold uppercase tracking-wide text-teal-800">{f.kicker}</p>
+            <p className="m-0 text-xs font-bold text-teal-800">{f.kicker}</p>
             <h2 className="mt-2 text-lg font-bold text-slate-900">{f.title}</h2>
             <p className="mt-1 text-sm text-slate-700">{f.body}</p>
           </li>
