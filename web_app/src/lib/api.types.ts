@@ -17944,6 +17944,11 @@ export interface components {
         /** NextMeeting */
         NextMeeting: {
             /**
+             * Agenda Items
+             * @description Up to three items of the posted agenda, picked by rules; empty when none is posted or none could be told apart.
+             */
+            agenda_items?: string[];
+            /**
              * Agenda Url
              * @description The posted agenda; null until one is posted.
              */
@@ -17959,6 +17964,16 @@ export interface components {
              * @description The place's page is /jurisdiction/{jurisdiction_id}.
              */
             jurisdiction_id?: string | null;
+            /**
+             * Last Meeting Date
+             * @description ISO date of the same board's last meeting, given with last_meeting_items while no agenda is posted.
+             */
+            last_meeting_date?: string | null;
+            /**
+             * Last Meeting Items
+             * @description Up to three items of that last meeting's agenda, not of the coming one.
+             */
+            last_meeting_items?: string[];
             /**
              * Meeting Date
              * @description ISO date, in the place's own time zone.
@@ -19653,6 +19668,11 @@ export interface components {
          */
         PlacedMeeting: {
             /**
+             * Agenda Items
+             * @description Up to three items of the posted agenda, picked by rules; empty when none is posted or none could be told apart.
+             */
+            agenda_items?: string[];
+            /**
              * Agenda Url
              * @description The posted agenda; null until one is posted.
              */
@@ -19680,6 +19700,16 @@ export interface components {
             jurisdiction_id: string;
             /** Jurisdiction Name */
             jurisdiction_name: string;
+            /**
+             * Last Meeting Date
+             * @description ISO date of the same board's last meeting, given with last_meeting_items while no agenda is posted.
+             */
+            last_meeting_date?: string | null;
+            /**
+             * Last Meeting Items
+             * @description Up to three items of that last meeting's agenda, not of the coming one.
+             */
+            last_meeting_items?: string[];
             /** Location */
             location?: string | null;
             /**
@@ -27109,6 +27139,11 @@ export interface components {
         /** UpcomingMeeting */
         UpcomingMeeting: {
             /**
+             * Agenda Items
+             * @description Up to three items of the posted agenda, picked by rules; empty when none is posted or none could be told apart.
+             */
+            agenda_items?: string[];
+            /**
              * Agenda Url
              * @description The posted agenda; null until one is posted.
              */
@@ -27129,6 +27164,16 @@ export interface components {
              * @description ISO date, in the place's own time zone.
              */
             date: string;
+            /**
+             * Last Meeting Date
+             * @description ISO date of the same board's last meeting, given with last_meeting_items while no agenda is posted.
+             */
+            last_meeting_date?: string | null;
+            /**
+             * Last Meeting Items
+             * @description Up to three items of that last meeting's agenda, not of the coming one.
+             */
+            last_meeting_items?: string[];
             /** Location */
             location?: string | null;
             /**
