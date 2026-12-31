@@ -98,7 +98,7 @@ schema:
     name: question_kind
     logicalType: string
     physicalType: text
-    description: 'Whether the question is a general policy question (''general'') or a specific project, site, permit, or tax-break decision (''decision'') (#5967).'
+    description: Whether the question is a general policy question ('general') or a specific project, site, permit, or tax-break decision ('decision') (#5967).
     required: true
     quality:
     - type: library

@@ -19,7 +19,7 @@ schema:
   name: topic_place_reason
   physicalName: public.topic_place_reason
   logicalType: object
-  description: 'Why people were for or against a topic question, per place (#3566, #5967): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason. place_level is national, state or county; voice is resident, applicant, or official; reason_key is a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.'
+  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason. place_level is national, state or county; voice is resident, applicant, or official (#5967); reason_key is a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.'
   dataGranularityDescription: One row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.
   properties:
   - id: topic_place_reason_id
@@ -86,7 +86,7 @@ schema:
     name: voice
     logicalType: string
     physicalType: text
-    description: resident, applicant (the applicant or someone speaking for them, shown on their own line), or official (a sitting official speaking in their public role, #5967).
+    description: 'resident, applicant (the applicant or someone speaking for them, shown on their own line), or official (a sitting official speaking in their public role, #5967).'
     required: true
     quality:
     - type: library
