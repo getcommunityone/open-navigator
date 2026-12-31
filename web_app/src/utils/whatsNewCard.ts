@@ -25,6 +25,24 @@ export function platformSourceNote(m: MeetingCard): string | undefined {
   return m.platform_label ? `Posted on the government's ${m.platform_label} page` : undefined
 }
 
+const GENERIC_RECORD_TITLE = /^(agenda|minutes|agenda and minutes|meeting records?|untitled meeting)$/i
+
+/** A title that only says which file it is ("Agenda"), so it names no meeting (#5777). */
+export function isGenericRecordTitle(title?: string | null): boolean {
+  const t = (title ?? '').trim()
+  return !t || GENERIC_RECORD_TITLE.test(t)
+}
+
+/** What was on the agenda, in its own words (#5814): "On the agenda: Rezoning on Main Street; 2027 budget". */
+export function agendaLine(m: MeetingCard): string | undefined {
+  return m.agenda_items && m.agenda_items.length > 0 ? `On the agenda: ${m.agenda_items.join('; ')}` : undefined
+}
+
+/** A file's name isn't a meeting's: "Agenda" alone names none (#5777). */
+export function platformTitle(m: MeetingCard): string {
+  return isGenericRecordTitle(m.title) ? 'Public meeting' : m.title!.trim()
+}
+
 export function meetingHref(m: MeetingCard): string | undefined {
   // #4605: a platform meeting has no page of ours; it opens the meeting's page on the government's platform.
   if (isPlatformMeeting(m)) return m.source_url || undefined
@@ -38,7 +56,7 @@ export function meetingToCard(m: MeetingCard): ApiCard {
     // #4605: labelled by the records it links to, never as transcribed or analyzed; no counts exist.
     const label = m.record_label || 'Meeting records'
     return {
-      headline: m.title || label,
+      headline: platformTitle(m),
       stats: [],
       jurisdiction: m.city || m.jurisdiction || '',
       date: m.date || undefined,
@@ -46,7 +64,7 @@ export function meetingToCard(m: MeetingCard): ApiCard {
       state_code: m.state_code || undefined,
       state: m.state || undefined,
       video_id: null,
-      description: platformSourceNote(m),
+      description: agendaLine(m) ?? platformSourceNote(m),
       status: label,
     }
   }

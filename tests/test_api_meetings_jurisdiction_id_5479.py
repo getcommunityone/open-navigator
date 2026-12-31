@@ -26,7 +26,7 @@ GA_PLACE = {"jurisdiction_id": PLACE, "name": "Bartow County", "state_code": "GA
 def _platform(**kw) -> dict[str, Any]:
     base = _unanalyzed(video_id=None, evidence=None, evidence_label=None, evidence_start_seconds=None)
     base.update({c: None for c in meeting_browse._PF_COLS})
-    base.update(pf_id="p1", pf_platform="legistar", jurisdiction_id=PLACE)
+    base.update(pf_id="p1", pf_platform="legistar", pf_agenda_items=None, jurisdiction_id=PLACE)
     base.update(kw)
     return base
 

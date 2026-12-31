@@ -6,10 +6,9 @@ import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { decisionIdFromUrl } from '../../lib/savedDecisions'
 import { outcomeLabel, outcomeTone } from '../../utils/decisionOutcome'
 import type { Dated } from '../../utils/feed'
-import { isGenericRecordTitle } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
-import { meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
+import { agendaLine, isGenericRecordTitle, meetingHref, NOT_ANALYZED, platformSourceNote } from '../../utils/whatsNewCard'
 import type { ApiCard } from '../StoryLenses'
 
 export interface FeedPost extends Dated {
@@ -177,7 +176,7 @@ export function meetingPost(m: MeetingCard): FeedPost {
     body,
     topic: lead?.topic_label || null,
     headline,
-    sentence: clean(lead?.decision_statement) || summary || null,
+    sentence: clean(lead?.decision_statement) || summary || agendaLine(m) || null,
     excerpt,
     excerptLabel: excerpt ? m.evidence_label || null : null,
     outcome: outcomeBadge(lead?.outcome),
