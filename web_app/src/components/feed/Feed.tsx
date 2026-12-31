@@ -2,7 +2,7 @@
 // towns' decisions and the topics they follow there, newest first, and no tabs (#5637): everyone's decisions are one link at
 // the end of the list, read "Everywhere", and have a way back. A reader with no town has the "My town" and "National" tabs. A
 // place in the address (`?state=&city=`) is on neither. Signed in, a reader with a town has "My block" beside it (#5624). Every filter is in the address, and the heading names the one in effect.
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { fetchDecisionTopics, fetchMeetings, type DecisionTopic, type MeetingListParams } from '../../api/meetings'
@@ -42,49 +42,12 @@ const chip = (on: boolean) =>
   `inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[15px] font-semibold ${on ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-stone-400 bg-white text-stone-900 hover:bg-teal-50'}`
 
 /**
- * The row of filters (#5500). Below 640 px it is one line that scrolls sideways inside itself, so the first card starts
- * sooner; from 640 px the buttons wrap as before. The padding keeps a button's focus ring inside the scrolling box,
- * which would cut it off, and the margin takes the same room back.
+ * The row of towns. Below 640 px it is one line that scrolls sideways inside itself, so the first card starts sooner; from
+ * 640 px the buttons wrap. The padding keeps a button's focus ring inside the scrolling box, which would cut it off, and
+ * the margin takes the same room back.
  */
-export const FILTER_ROW =
+const TOWN_ROW =
   '-mx-1 -mt-1 mb-2 flex items-center gap-2 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] min-[640px]:flex-wrap min-[640px]:overflow-visible'
-
-interface Edges { left: number; right: number }
-
-/**
- * Where to scroll the row so the chosen filter is in view, with a little room before it and never past the start. Null
- * when the whole button is already in view: the row then stays where the reader left it. The room before it shrinks
- * when the button would not fit with it, and a button wider than the row starts at the row's start. Pure.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function filterScrollLeft(chip: Edges, row: Edges & { scrollLeft: number }, pad = 16): number | null {
-  if (chip.left >= row.left && chip.right <= row.right) return null
-  const spare = row.right - row.left - (chip.right - chip.left)
-  const lead = Math.max(0, Math.min(pad, spare))
-  return Math.max(0, Math.round(chip.left - row.left + row.scrollLeft - lead))
-}
-
-/** What `showChosenFilter` needs of the row: the real `<nav>`, or a stand-in in a test. */
-export interface FilterRowBox {
-  scrollWidth: number
-  clientWidth: number
-  scrollLeft: number
-  getBoundingClientRect(): Edges
-  querySelector(selector: string): { getBoundingClientRect(): Edges } | null
-}
-
-/**
- * Bring the chosen filter into view when the row's edge cuts it off (the last one, opened by its link). Only the row
- * moves: never the page, and never the focus. A row that shows every button is left alone.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function showChosenFilter(row: FilterRowBox | null): void {
-  const on = row?.querySelector('[aria-current="true"]')
-  if (!row || !on || row.scrollWidth <= row.clientWidth) return
-  const box = row.getBoundingClientRect()
-  const to = filterScrollLeft(on.getBoundingClientRect(), { left: box.left, right: box.right, scrollLeft: row.scrollLeft })
-  if (to != null) row.scrollLeft = to
-}
 
 const tab = (on: boolean) =>
   `inline-flex min-h-[44px] items-center justify-center rounded-full px-3 text-[15px] font-bold no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${on ? 'bg-[#115e59] text-white' : 'text-stone-900 hover:bg-white'}`
@@ -147,15 +110,17 @@ function TownButtons({ towns, params }: { towns: readonly PlaceSource[]; params:
     </Link>
   )
   return (
-    <nav aria-label="Which of my towns" className={FILTER_ROW} data-testid="feed-towns">
+    <nav aria-label="Which of my towns" className={TOWN_ROW} data-testid="feed-towns">
       {one(null, 'All my towns')}
       {towns.map((t) => one(t.jurisdictionId, t.name))}
     </nav>
   )
 }
 
-/** How many topic buttons a computer shows before "More topics": as many as fit one row (#5798). A phone has them all on its one scrolling line. */
+/** How many topic buttons a computer shows before "More topics": as many as fit one row (#5798). */
 const TOP_TOPICS = 3
+/** How many buttons a phone shows before it: All and Split votes. */
+const PHONE_TOPICS = 2
 
 interface TopicButton {
   id: string
@@ -179,17 +144,17 @@ export function topicButtons(topics: readonly DecisionTopic[], scope: FeedScope,
   return { first: all.slice(0, 2 + TOP_TOPICS), rest: [...all.slice(2 + TOP_TOPICS), ...other] }
 }
 
-function TopicRow({ buttons, chosen, params }: { buttons: ReturnType<typeof topicButtons>; chosen: string; params: URLSearchParams }) {
+/**
+ * The topics over the cards. A phone shows All, Split votes and the topic picked, each whole, and a computer three topics
+ * more; the button opens the rest (#5863). Until then a phone's row ran off the screen, cut through a word.
+ */
+function TopicRow({ buttons: { first, rest }, chosen, params }: { buttons: ReturnType<typeof topicButtons>; chosen: string; params: URLSearchParams }) {
   const [open, setOpen] = useState(false)
-  const filters = useRef<HTMLElement>(null)
-  const count = buttons.first.length + buttons.rest.length
-  // On a phone the chosen filter can be past the edge of the row (the last one, opened by its link): bring it into view.
-  useEffect(() => showChosenFilter(filters.current), [chosen, count])
-  const one = (b: TopicButton, tucked: boolean) => (
+  const one = (b: TopicButton, tucked = '') => (
     <Link
       key={b.id}
       to={feedHref(params, b.to)}
-      className={`${chip(chosen === b.id)}${tucked && chosen !== b.id ? ' min-[640px]:hidden' : ''}`}
+      className={`${chip(chosen === b.id)}${open || chosen === b.id ? '' : tucked}`}
       aria-current={chosen === b.id ? 'true' : undefined}
       onClick={() => pressed('feed.filter', { 'feed.view': b.id })}
     >
@@ -197,11 +162,11 @@ function TopicRow({ buttons, chosen, params }: { buttons: ReturnType<typeof topi
     </Link>
   )
   return (
-    <nav ref={filters} aria-label="Topics" data-testid="feed-topics" className={FILTER_ROW}>
-      {buttons.first.map((b) => one(b, false))}
-      {buttons.rest.map((b) => one(b, !open))}
-      {buttons.rest.length > 0 && (
-        <button type="button" className="hidden min-h-[44px] shrink-0 items-center border-0 bg-transparent px-2 text-[15px] font-semibold text-teal-800 underline min-[640px]:inline-flex" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <nav aria-label="Topics" data-testid="feed-topics" className="mb-2 flex flex-wrap items-center gap-2">
+      {first.map((b, i) => one(b, i < PHONE_TOPICS ? '' : ' max-[639px]:hidden'))}
+      {rest.map((b) => one(b, ' hidden'))}
+      {first.length + rest.length > PHONE_TOPICS && (
+        <button type="button" className={`inline-flex min-h-[44px] shrink-0 items-center border-0 bg-transparent px-2 text-[15px] font-semibold text-teal-800 underline ${rest.length ? '' : 'min-[640px]:hidden'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Fewer topics' : 'More topics'}
         </button>
       )}

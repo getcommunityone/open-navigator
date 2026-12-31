@@ -309,6 +309,22 @@ describe('the masthead', () => {
     expect(more('/jurisdiction/testville_0100001/community')).toMatch(/More, open: <\/span>Community</)
   })
 
+  it('keeps three tabs in the row on a phone and lists the rest behind More there, each once at any width (#5863)', () => {
+    const html = draw(<TownMasthead place={town} photo={null} front={false} news today={at} />, '/jurisdiction/testville_0100001/government')
+    const [row, more] = html.split('data-testid="town-more"') as [string, string]
+    const tab = (part: string, label: string) => new RegExp(`<li class="([^"]*)"><a [^>]*>${label}</a>`).exec(part)?.[1]
+    for (const label of ['Front Page', 'News', 'Meetings']) {
+      expect(tab(row, label), label).not.toContain('hidden')
+      expect(tab(more, label), label).toBeUndefined()
+    }
+    for (const label of ['Government', 'Taxes']) {
+      expect(tab(row, label), label).toContain('max-sm:hidden')
+      expect(tab(more, label), label).toBe('sm:hidden')
+    }
+    // The open one's name is on the button on a phone alone: from 640 px it is in the row.
+    expect(more).toMatch(/<span class="sm:hidden"><span class="sr-only">More, open: <\/span>Government<\/span><span class="max-sm:hidden">More<\/span>/)
+  })
+
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
     const html = draw(
       <TownMasthead place={{ ...town, nickname: 'T-Town', nickname_source_url: 'https://www.wikidata.org/wiki/Q1' }} photo={null} front today={at} />,
