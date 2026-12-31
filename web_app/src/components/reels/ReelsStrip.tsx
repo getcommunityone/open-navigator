@@ -1,7 +1,7 @@
 // A row of meeting clips inside Home's feed, after its third card (#5487, #5532). The clips are from the reader's own places
 // when they have any (#5637), and everyone's on Home's National tab, on a state's page and for a reader with none. To a reader
 // with a town everyone's clips read "Everywhere", never "National": they have no National tab on /reels. A clip opens /reels
-// at that clip and "See all (N)" opens the same list there. The Reels tile on Home reads the same hook, so the two counts
+// at that clip and "See all N clips" opens the same list there. The Reels tile on Home reads the same hook, so the two counts
 // can't differ.
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -9,9 +9,10 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
+import { formatDateOnly } from '../../lib/dates'
 import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { addressPlace, feedView } from '../../utils/feed'
-import { interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
+import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
 import { visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
@@ -20,21 +21,25 @@ import { clipsOf, followQuery } from './useReels'
 export const STRIP_CLIPS = 4
 export const STRIP_ASKS = 40
 
-/** The newest clips from different places first: one long meeting can fill the newest page by itself. */
+/** The newest clip of each place first, or of each meeting: one long meeting can fill the newest page by itself. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function variedClips(reels: readonly Reel[], n = STRIP_CLIPS): Reel[] {
+export function variedClips(
+  reels: readonly Reel[],
+  by: (r: Reel) => string = (r) => r.place,
+  limit: number = STRIP_CLIPS,
+): Reel[] {
   const seen = new Set<string>()
-  const first = reels.filter((r) => !seen.has(r.place) && Boolean(seen.add(r.place)))
-  return [...first, ...reels.filter((r) => !first.includes(r))].slice(0, n)
+  const first = reels.filter((r) => !seen.has(by(r)) && Boolean(seen.add(by(r))))
+  return [...first, ...reels.filter((r) => !first.includes(r))].slice(0, limit)
 }
 
 /** For a reader with no town: the strip says it isn't filtered by one (scope label rule). */
 export const STRIP_SCOPE = 'Clips from public meetings · National'
 
-/** "See all (2,325)": the number of clips the API serves, never an estimate; "See all" until it has said. */
+/** "See all 2,325 clips": the number of clips the API serves, never an estimate; "See all" until it has said. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function reelsAllLabel(total: number | null): string {
-  return total != null && total > 0 ? `See all (${total.toLocaleString('en-US')})` : 'See all'
+  return total != null && total > 0 ? (total === 1 ? 'See the clip' : `See all ${total.toLocaleString('en-US')} clips`) : 'See all'
 }
 
 /** "Approved 4–1", "Approved", or null when the record has no outcome. */
@@ -49,9 +54,12 @@ const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; a topic clip's is the topic's own name.
 const clipName = (r: Reel) => [r.place, r.kind === 'topic' ? `Clip: ${r.headline}` : `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
-const frame = 'relative block aspect-[3/4] overflow-hidden rounded-xl bg-[#134e4a]'
+// Two across on a phone, so the words on a clip can be read; four across from there.
+const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hidden rounded-xl bg-[#134e4a]'
 
-function Clip({ reel, list, onMissing }: { reel: Reel; list: string; onMissing?: () => void }) {
+function Clip({ reel, list, named, onMissing }: { reel: Reel; list: string; named: boolean; onMissing?: () => void }) {
+  const outcome = clipOutcome(reel)
+  const date = reel.date ? formatDateOnly(reel.date, CLIP_DATE) : null
   return (
     <li className="min-w-0">
       {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
@@ -70,9 +78,12 @@ function Clip({ reel, list, onMissing }: { reel: Reel; list: string; onMissing?:
             }}
           />
         )}
-        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent px-2 pb-2 pt-8 text-white">
-          <Play size={16} fill="currentColor" aria-hidden="true" />
-          {reel.place && <span className="mt-1 line-clamp-2 text-xs font-semibold leading-tight min-[640px]:text-sm">{reel.place}</span>}
+        <Play size={18} fill="currentColor" aria-hidden="true" className="absolute left-2.5 top-2.5 text-white drop-shadow" />
+        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-2.5 pb-2.5 pt-10 text-white">
+          {outcome && <span className="mb-1 inline-block rounded bg-white px-1.5 py-0.5 text-xs font-bold leading-tight text-stone-900">{outcome}</span>}
+          <span className="line-clamp-3 text-sm font-bold leading-snug min-[640px]:line-clamp-5">{reel.headline}</span>
+          {named && reel.place && <span className="mt-1 line-clamp-1 text-xs font-semibold">{reel.place}</span>}
+          {date && <span className="mt-0.5 block text-xs">{date}</span>}
         </span>
       </Link>
     </li>
@@ -100,6 +111,8 @@ export function ReelsStripView({ reels, pool, total, pending = false, label = ST
     setMissingVideos((ids) => (ids.includes(videoId) ? ids : [...ids, videoId]))
 
   if (!pending && visible.length === 0) return null
+  // One town's clips are named once, in the line under the heading.
+  const named = new Set(visible.map((r) => r.place)).size > 1
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4" aria-labelledby="feed-reels-h" data-testid="home-reels-strip">
       <div className="flex items-center justify-between gap-2">
@@ -114,11 +127,11 @@ export function ReelsStripView({ reels, pool, total, pending = false, label = ST
         </Link>
       </div>
       {/* While the reader's places are being read the line is held empty, so National never shows first. */}
-      <p className="m-0 text-xs font-semibold text-stone-600">{label || '\u00a0'}</p>
-      <ul className="mt-2 grid list-none grid-cols-4 gap-2 p-0 min-[640px]:gap-3">
+      <p className="m-0 text-xs font-semibold text-stone-600">{label || '\u00a0'}{!pending && visible.some((r) => r.kind === 'decision') && ' Headlines are AI summaries.'}</p>
+      <ul className="mt-2 grid list-none grid-cols-2 gap-2 p-0 min-[640px]:grid-cols-4 min-[640px]:gap-3">
         {pending
           ? Array.from({ length: STRIP_CLIPS }, (_, i) => <li key={i} className={frame} aria-hidden="true" />)
-          : visible.map((r) => <Clip key={r.id} reel={r} list={allTo} onMissing={r.player === 'youtube' ? () => markMissing(r.videoId) : undefined} />)}
+          : visible.map((r) => <Clip key={r.id} reel={r} list={allTo} named={named} onMissing={r.player === 'youtube' ? () => markMissing(r.videoId) : undefined} />)}
       </ul>
     </section>
   )
@@ -173,18 +186,27 @@ export function stripState({ places, own, all, waiting = false, hasList = false,
   let empty = false
   if (places.length > 0) {
     const from = placesName(places)
-    const mine = { label: `Clips from ${from}`, from, allTo: '/reels' }
+    const mine = { label: `Clips from ${from}.`, from, allTo: '/reels' }
     if (own.some((q) => q.isPending)) return { reels: [], total: null, pending: true, ...mine }
-    const pool = interleave(own.map((q) => clipsOf(q.data)))
+    const ownClips = interleave(own.map((q) => clipsOf(q.data)))
+    const pool = variedClips(ownClips, (r) => String(r.meetingId ?? r.videoId), ownClips.length)
     const reels = pool.slice(0, STRIP_CLIPS)
     const failed = own.some((q) => q.isError)
     const total = failed ? null : own.reduce((n, q) => n + (q.data?.total ?? 0), 0)
-    if (reels.length > 0 || failed) return { reels, pool, total: reels.length > 0 ? total : 0, pending: false, ...mine }
+    if (failed) return { reels, pool, total: reels.length > 0 ? total : 0, pending: false, ...mine }
+    if (reels.length > 0) {
+      const having = places.filter((_, i) => (own[i]?.data?.total ?? 0) > 0)
+      const lacking = places.filter((p) => !having.includes(p))
+      const oldest = own.flatMap((q) => q.data?.first_meeting_date ?? []).sort()[0]
+      const since = oldest ? ` since ${formatDateOnly(oldest, { month: 'long', year: 'numeric' })}` : ''
+      const without = lacking.length > 0 ? ` None yet from ${lacking.length === 1 ? placesName(lacking) : `the other ${lacking.length}`}.` : ''
+      return { reels, pool, total, pending: false, label: `Clips from ${placesName(having)}${since}.${without}`, from: placesName(having), allTo: '/reels' }
+    }
     empty = true
   }
   const none = empty ? placesName(places) : noRecord
   const allClips = clipsOf(all.data)
-  const pool = variedClips(allClips, allClips.length)
+  const pool = variedClips(allClips, (r) => r.place, allClips.length)
   return {
     reels: pool.slice(0, STRIP_CLIPS),
     pool,
