@@ -24,8 +24,9 @@ describe('BlockPicker', () => {
     expect(out).toContain('We don’t store your pick.')
     expect(out).not.toContain('This is my block')
   })
-  it('says it is opening, and draws nothing for a ZIP code the Census does not have', () => {
+  it('says it is opening, and says so when the Census has no area for the ZIP code', () => {
     expect(draw()).toContain('Opening the map…')
-    expect(draw(null)).toBe('')
+    expect(draw(null)).toContain('We can’t draw a map for ZIP code 35401')
+    expect(draw(null)).not.toContain('data-map')
   })
 })

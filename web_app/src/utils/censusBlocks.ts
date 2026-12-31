@@ -7,7 +7,7 @@ const SERVICE = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb'
 const ZIP_LAYER = `${SERVICE}/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query`
 const BLOCK_LAYER = `${SERVICE}/tigerWMS_Census2020/MapServer/10/query`
 
-/** The service draws no blocks from further out than this. */
+/** We draw blocks from this map zoom in: further out there are too many to tap. */
 export const BLOCK_ZOOM = 15
 
 export interface MapBox {
@@ -69,6 +69,28 @@ export async function askCensus<T>(url: string, signal?: AbortSignal): Promise<T
   const answer = (await res.json()) as T & { error?: unknown }
   if (!res.ok || answer.error) throw new Error('The Census map service did not answer.')
   return answer
+}
+
+type Ring = [number, number][]
+
+/** Whether the point is inside the ring, by the edges it crosses going east. */
+function inRing(x: number, y: number, ring: Ring): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]!
+    const [xj, yj] = ring[j]!
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** The block drawn under a point, its holes left out; for choosing without a tap. */
+export function blockAt(shapes: BlockShapes, longitude: number, latitude: number): BlockProperties | undefined {
+  return shapes.features.find((f) => {
+    const { type, coordinates } = f.geometry as { type: string; coordinates: unknown }
+    const polygons = (type === 'Polygon' ? [coordinates] : type === 'MultiPolygon' ? coordinates : []) as Ring[][]
+    return polygons.some(([outer, ...holes]) => inRing(longitude, latitude, outer!) && !holes.some((h) => inRing(longitude, latitude, h)))
+  })?.properties
 }
 
 /** "Census tract 116, block 3030 · 4 homes". */

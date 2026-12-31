@@ -1,5 +1,6 @@
 // #4216 (MAP-5.1): what our records hold within a mile of the device's location, or in a ZIP code. Never a street address
-// (owner, #4340). Both go in the body of `POST /api/near-home` and nowhere else: not the URL, not analytics, not storage.
+// (owner, #4340). Both go to us in the body of `POST /api/near-home` alone: not the URL, not analytics, not storage. A ZIP
+// code also opens a block map, for which the reader's browser asks the Census Bureau and OpenStreetMap (#5965).
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MapPinIcon } from '@heroicons/react/24/outline'
@@ -81,6 +82,9 @@ function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
   )
 }
 
+/** An answer about a block picked on the map is below it: bring the reader there, screen reader included. */
+const focusOnArrival = (el: HTMLHeadingElement | null) => el?.focus()
+
 export function NearHomeResult({ data, around, picked = false }: { data: NearHome; /** What our maps hold there (#5864). */ around?: ReactNode; /** The reader chose a block on the map. */ picked?: boolean }) {
   if (!data.matched) {
     return (
@@ -97,7 +101,7 @@ export function NearHomeResult({ data, around, picked = false }: { data: NearHom
   return (
     <div data-answer>
       <div role="status">
-        <h2 className="text-2xl font-bold text-gray-900">{picked ? 'Within a mile of your block' : HEADING[data.scope ?? 'mile']}</h2>
+        <h2 ref={picked ? focusOnArrival : undefined} tabIndex={picked ? -1 : undefined} className="text-2xl font-bold text-gray-900">{picked ? 'Within a mile of your block' : HEADING[data.scope ?? 'mile']}</h2>
         {data.scope === 'neighborhood' && (
           <p className="mt-1 text-gray-700">
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
@@ -235,6 +239,7 @@ export default function NearHomePage() {
 
   const answerMyLocation = async () => {
     if (loading) return
+    setMapZip(null)
     setState({ kind: 'loading' })
     const point = await askDevicePoint()
     if (typeof point === 'string') return setState({ kind: 'error', message: point === 'rough' ? LOCATION_ROUGH : LOCATION_FAILED })
@@ -281,7 +286,8 @@ export default function NearHomePage() {
           </button>
         </div>
         <p id="near-home-privacy" className="text-sm text-gray-700">
-          No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it.
+          No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it. With a
+          ZIP code, your browser also asks the Census Bureau and OpenStreetMap for a map of that area.
         </p>
       </form>
       <p className="text-sm text-gray-700">
@@ -296,7 +302,8 @@ export default function NearHomePage() {
       {state.kind === 'idle' && !fromReels && <SavedNeighborhood />}
       {mapZip && (
         <Suspense fallback={<p role="status" className="text-gray-700">Opening the map…</p>}>
-          <BlockPicker zip={mapZip} busy={loading} onPick={pickBlock} />
+          {/* A new ZIP code is a new map: the block tapped on the last one goes. */}
+          <BlockPicker key={mapZip} zip={mapZip} busy={loading} onPick={pickBlock} />
         </Suspense>
       )}
       {state.kind === 'done' && <NearHomeResult data={state.data} around={aroundAnswer(state.data, state.zip)} picked={state.picked} />}

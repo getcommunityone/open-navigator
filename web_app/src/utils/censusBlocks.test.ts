@@ -1,6 +1,6 @@
 // #5965: finding a Census block from a ZIP code. Test-only answers: nothing here is served.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askCensus, blockLabel, blockPoint, blocksUrl, readZipCentre, widened, zipCentreUrl } from './censusBlocks'
+import { askCensus, blockAt, blockLabel, blockPoint, blocksUrl, readZipCentre, widened, zipCentreUrl, type BlockShapes } from './censusBlocks'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -45,6 +45,23 @@ describe('the block tapped', () => {
     expect(blockLabel('011250116003030', 4)).toBe('Census tract 116, block 3030 · 4 homes')
     expect(blockLabel('011250125011035', 1)).toBe('Census tract 125.01, block 1035 · 1 home')
     expect(blockLabel('990010070021053', 1200)).toBe('Census tract 70.02, block 1053 · 1,200 homes')
+  })
+  it('is found under the middle of the map, for a reader who cannot tap it', () => {
+    const square = (w: number, e: number) => [[w, 0], [e, 0], [e, 10], [w, 10], [w, 0]]
+    const block = (GEOID: string, type: string, coordinates: unknown) => ({ type: 'Feature' as const, properties: { GEOID, HU100: 1, INTPTLAT: '', INTPTLON: '' }, geometry: { type, coordinates } })
+    const shapes: BlockShapes = {
+      type: 'FeatureCollection',
+      // A block with a hole, the block in that hole, and a block in two pieces.
+      features: [
+        block('around', 'Polygon', [square(0, 10), [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]),
+        block('inside', 'Polygon', [[[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]]),
+        block('pieces', 'MultiPolygon', [[square(20, 22)], [square(30, 32)]]),
+      ],
+    }
+    expect(blockAt(shapes, 2, 2)?.GEOID).toBe('around')
+    expect(blockAt(shapes, 5, 5)?.GEOID).toBe('inside')
+    expect(blockAt(shapes, 31, 5)?.GEOID).toBe('pieces')
+    expect(blockAt(shapes, 15, 5)).toBeUndefined()
   })
   it('is asked about by its own point inside it, never where the reader tapped', () => {
     expect(blockPoint({ INTPTLAT: '+33.2100999', INTPTLON: '-087.5600000' })).toEqual({ latitude: 33.2100999, longitude: -87.56 })

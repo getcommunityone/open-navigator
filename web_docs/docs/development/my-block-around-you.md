@@ -63,7 +63,9 @@ of your block", from a point inside that block.
 
 - We hold no block shapes. The reader's browser asks the Census Bureau's map service (TIGERweb) where the ZIP code is, and for
   the blocks in the area on screen. See [what that sends](./privacy-and-data-ethics.md#our-users-data).
-- Blocks are drawn from map zoom 15, the service's own limit. Further out the map says to zoom in.
+- Blocks are drawn from map zoom 15. Further out the map says to zoom in.
+- A keyboard or screen reader user moves the map with the arrow keys and chooses the block in its middle with a button.
+- A ZIP code used only for post office boxes has no area, and the page says so.
 - The map and its library load only after a ZIP code is looked up
   (`web_app/src/components/block/BlockPicker.tsx`, `web_app/src/utils/censusBlocks.ts`).
 
