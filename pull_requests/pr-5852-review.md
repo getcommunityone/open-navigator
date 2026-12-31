@@ -5,7 +5,7 @@ title: "fix(reels): desktop full-width Reels search with topics sidebar, card gr
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 226c6370fbd7309436238d2290222ed3202c58f5
+head_sha: 79bd0df618d48bfae1740a5af494813cacd22b26
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #5852 on `fix/5834-reels-desktop-search`. Heurist
 
 ## Scope of Change
 
+- `pull_requests/pr-5852-review.md`
 - `web_app/src/components/reels/ReelSearch.desktop.test.tsx`
 - `web_app/src/components/reels/ReelSearch.tsx`
 - `web_app/src/components/reels/ReelStage.topicClip.test.tsx`
@@ -27,7 +28,7 @@ Automated review (#648) for PR #5852 on `fix/5834-reels-desktop-search`. Heurist
 
 ## CI Status
 
-See the PR checks on `226c6370fbd7`.
+See the PR checks on `79bd0df618d4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
