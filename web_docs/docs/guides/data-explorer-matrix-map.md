@@ -528,6 +528,15 @@ The search box is on every map: over a topic's map, and beside the pickers on Co
 - **Streets or Satellite**, and outlines of the county and its ZIP codes, are in the row over the map.
 - "Back to the map", "Clear pin" and the browser's Back all take the pin off and leave the map as it was.
 
+## The reader's own town beside the map
+
+On a meeting topic's map of the reader's own state, the first card beside the map is **Latest decisions in [town]**
+([#5791](https://github.com/getcommunityone/open-navigator/issues/5791), `OwnTownCard`): up to three decisions with their
+result, vote and date, each opening our page for it, then a link to the town's page. They are picked by the rule the town's own
+page uses for the decisions it leads with (`justDecided`, from the same request, `townMeetingsQuery`). On a phone the card comes right after the map. It isn't there with no
+town chosen, on another state's map, on the national map, with a county open, for a reader whose town is a county, or when
+the town has no decision on record.
+
 ## Top places in the sidebar
 
 Beside a meeting topic's map, the sidebar lists up to five places where most public speakers spoke against, and up to five
