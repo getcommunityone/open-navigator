@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 from loguru import logger
 
+from scrapers.platforms.dates import all_dates
 from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisallowed
 from scrapers.platforms.model import PlatformMeeting, PortalResult
 
@@ -34,6 +35,9 @@ _SKIP = frozenset({
 _SLUG = re.compile(r"^[A-Za-z0-9_-]+$")
 _MAX_PAGES = 8
 _PAGE_SIZE = 20
+_TITLE_DATE_DAYS = 31
+# "2026 Dec 2 - ...", "2026 - December 14 - ...": rewritten month first, the order dates.py reads.
+_YEAR_FIRST = re.compile(r"(?<!\d)(20\d{2})[\s-]+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?!\d)")
 
 
 def vimeo_key(url: str) -> Optional[str]:
@@ -88,6 +92,21 @@ def _upload_date(value: Any) -> Optional[date]:
         return None
 
 
+def _meeting_date(title: Any, uploaded: Optional[date]) -> Optional[date]:
+    """The one date in the title when it is near the upload, else the upload date.
+
+    Chicago makes its Vimeo entry before the meeting: "2026 Dec 2 - Special City Council
+    Meeting" has an upload date of 2026-12-01. A title with two dates, or one far from the
+    upload (an old meeting re-posted, or a typo), keeps the upload date.
+    """
+    found = all_dates(_YEAR_FIRST.sub(r"\2 \3, \1", title)) if isinstance(title, str) else set()
+    if len(found) == 1:
+        named = next(iter(found))
+        if uploaded is None or abs((named - uploaded).days) <= _TITLE_DATE_DAYS:
+            return named
+    return uploaded
+
+
 def meetings_from_vimeo(
     videos: list[dict[str, Any]],
     *,
@@ -119,7 +138,7 @@ def meetings_from_vimeo(
                 jurisdiction_id=jurisdiction_id,
                 state_code=state_code,
                 title=video.get("title") if isinstance(video.get("title"), str) else None,
-                meeting_date=uploaded,
+                meeting_date=_meeting_date(video.get("title"), uploaded),
                 video_url=watch or f"https://vimeo.com/{clip}",
                 video_url_source="vimeo_api",
                 video_clip_id=clip,
