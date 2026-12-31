@@ -33,10 +33,11 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
-from api.routes.data_center_comments import CONCERN_LABELS, ENTITY_LABELS
+from api.routes.data_center_comments import CONCERN_LABELS, ENTITY_LABELS, scope_for
 from api.routes.data_center_comments import _where as comment_where
 from api.routes.data_centers import JobClaimScope, build_scope, jump_url, place_match
 from api.routes.search_postgres import get_db_pool
+from api.town_governments import TOWN_ID_HELP
 from api.topic_readings import youtube_watch_url
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
@@ -502,6 +503,7 @@ async def data_center_comment_meetings(
     year: int = Query(2026, ge=0, le=2100, description="Meeting year (default 2026); 0 for all years."),
     state: str | None = Query(None, description="2-letter code or full state name."),
     city: str | None = Query(None, description="City or county, matched by its whole name (#946)."),
+    town_id: str | None = Query(None, description=TOWN_ID_HELP),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> CommentMeetingsResponse:
@@ -520,25 +522,27 @@ async def data_center_comment_meetings(
     label = (CONCERN_LABELS if concern_key else ENTITY_LABELS).get(key)
     if label is None:
         raise HTTPException(status_code=422, detail="Not one of the concerns or companies we count.")
-    scope = build_scope(state, city, None)
     year_filter = year or None
-    totals_sql, params, page_sql, page_params = build_comment_meeting_queries(
-        scope, year_filter, "concern_keys" if concern_key else "company_keys", key, limit, offset
-    )
     with tracer.start_as_current_span("data-centers.comment-meetings") as span:
         span.set_attribute("drill.key", key)
-        span.set_attribute("drill.scope_level", scope.level)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                scope = await scope_for(conn, state, city, town_id=town_id)
+                span.set_attribute("drill.scope_level", scope.level)
+                totals_sql, params, page_sql, page_params = build_comment_meeting_queries(
+                    scope, year_filter, "concern_keys" if concern_key else "company_keys", key, limit, offset
+                )
                 totals = await conn.fetch(totals_sql, *params)
                 rows = await conn.fetch(page_sql, *page_params)
         except asyncpg.exceptions.UndefinedTableError as e:
             logger.warning("data-centers comment-meetings: mart not loaded ({})", e)
             raise HTTPException(status_code=503, detail="Comment-level data isn't built yet.") from e
+        except HTTPException:
+            raise
         except Exception as e:
             span.record_exception(e)
-            logger.error("data-centers comment-meetings error (scope={}): {}", scope.model_dump(), e)
+            logger.error("data-centers comment-meetings error (state={}, city={}, town={}): {}", state, city, town_id, e)
             raise HTTPException(status_code=500, detail="Failed to load the meetings") from e
         t = dict(totals[0]) if totals else {}
         return CommentMeetingsResponse(

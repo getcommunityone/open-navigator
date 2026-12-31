@@ -435,6 +435,16 @@ outputPorts:
   contractId: open-navigator-public-alpr_camera
   type: table
   description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
+- name: nearby_place
+  version: 1.0.0
+  contractId: open-navigator-public-nearby_place
+  type: table
+  description: One row per license plate camera, data center site, food, shelter, health or job service, fatal crash and 501(c)(3) nonprofit, with the block group, tract, ZIP and town it is in.
+- name: outdoor_place
+  version: 1.0.0
+  contractId: open-navigator-public-outdoor_place
+  type: table
+  description: One row per mapped park, playground, dog park, nature reserve, bike path, bike lane, bike rack, parking area, bus stop, car charger or sports field inside a U.S. block group.
 - name: special_districts
   version: 1.0.0
   contractId: open-navigator-public-special_districts
@@ -550,6 +560,16 @@ outputPorts:
   contractId: open-navigator-public-reel_topic
   type: table
   description: One row per (clip, topic).
+- name: reel_area
+  version: 1.0.0
+  contractId: open-navigator-public-reel_area
+  type: table
+  description: One row per clip, level (block, block_group, tract, zip) and area its decision names.
+- name: census_tract_zip
+  version: 1.0.0
+  contractId: open-navigator-public-census_tract_zip
+  type: table
+  description: 'One row per 2020 Census tract with residents: the ZIP area most of them live in.'
 - name: meeting_roll_call_item
   version: 1.0.0
   contractId: open-navigator-public-meeting_roll_call_item
@@ -580,6 +600,11 @@ outputPorts:
   contractId: open-navigator-public-zip_centroid
   type: table
   description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
+- name: community_place
+  version: 1.0.0
+  contractId: open-navigator-public-community_place
+  type: table
+  description: 'One row per post office name x state that no place we list has in that state: a community with no government of its own (Buhl, Alabama), and the government holding at least 95% of the people of its ZIP codes.'
 - name: zip_jurisdiction_overlap
   version: 1.0.0
   contractId: open-navigator-public-zip_jurisdiction_overlap

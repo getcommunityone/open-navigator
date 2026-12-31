@@ -25,6 +25,9 @@ export function DecisionResult({ outcome, yes, no }: { outcome?: string | null; 
 
 const SQUARE = { approved: 'bg-[#4ade80]', denied: 'bg-[#f87171]', held: 'bg-[#fbbf24]', neutral: 'bg-[#d6d3d1]' } as const
 
+/** A long meeting's squares fill the screen and count nothing a reader can count; its words still do (#5821). */
+const MOST_SQUARES = 24
+
 /** "6 decisions: 4 approved, 1 denied, 1 on hold", with a square for each. One decision shows its own result and vote. */
 export function MeetingResult({ decisions }: { decisions: readonly { outcome?: string | null; vote_yes?: number | null; vote_no?: number | null }[] }) {
   if (decisions.length === 0) return <p className="m-0 text-base font-semibold" data-testid="record-tally">No decisions on record from this meeting</p>
@@ -32,9 +35,11 @@ export function MeetingResult({ decisions }: { decisions: readonly { outcome?: s
   const counts = resultCounts(decisions)
   return (
     <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-base font-semibold" data-testid="record-tally">
-      <span aria-hidden="true" className="flex flex-wrap gap-1">
-        {counts.flatMap((c) => Array.from({ length: c.count }, (_, i) => <span key={`${c.tone}${i}`} className={`h-3.5 w-3.5 rounded-sm ${SQUARE[c.tone]}`} />))}
-      </span>
+      {decisions.length <= MOST_SQUARES && (
+        <span aria-hidden="true" className="flex flex-wrap gap-1">
+          {counts.flatMap((c) => Array.from({ length: c.count }, (_, i) => <span key={`${c.tone}${i}`} className={`h-3.5 w-3.5 rounded-sm ${SQUARE[c.tone]}`} />))}
+        </span>
+      )}
       <span>
         {decisions.length} decisions: {counts.map((c) => `${c.count} ${c.word}`).join(', ')}
       </span>

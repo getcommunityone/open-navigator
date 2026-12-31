@@ -309,6 +309,22 @@ describe('the masthead', () => {
     expect(more('/jurisdiction/testville_0100001/community')).toMatch(/More, open: <\/span>Community</)
   })
 
+  it('keeps three tabs in the row on a phone and lists the rest behind More there, each once at any width (#5863)', () => {
+    const html = draw(<TownMasthead place={town} photo={null} front={false} news today={at} />, '/jurisdiction/testville_0100001/government')
+    const [row, more] = html.split('data-testid="town-more"') as [string, string]
+    const tab = (part: string, label: string) => new RegExp(`<li class="([^"]*)"><a [^>]*>${label}</a>`).exec(part)?.[1]
+    for (const label of ['Front Page', 'News', 'Meetings']) {
+      expect(tab(row, label), label).not.toContain('hidden')
+      expect(tab(more, label), label).toBeUndefined()
+    }
+    for (const label of ['Government', 'Taxes']) {
+      expect(tab(row, label), label).toContain('max-sm:hidden')
+      expect(tab(more, label), label).toBe('sm:hidden')
+    }
+    // The open one's name is on the button on a phone alone: from 640 px it is in the row.
+    expect(more).toMatch(/<span class="sm:hidden"><span class="sr-only">More, open: <\/span>Government<\/span><span class="max-sm:hidden">More<\/span>/)
+  })
+
   it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
     const html = draw(
       <TownMasthead place={{ ...town, nickname: 'T-Town', nickname_source_url: 'https://www.wikidata.org/wiki/Q1' }} photo={null} front today={at} />,
@@ -672,7 +688,8 @@ describe('what each tab ends in', () => {
     expect(html).toContain('Who represents you')
     expect(html).toContain('Lee Sample')
     expect(html).toContain('Council Member - Place 2')
-    expect(html).toContain('We have no official phone or email for these members')
+    expect(html).toContain('We have no official phone or email for these officials')
+    expect(html).not.toContain('Source:')
     expect(html).toContain('https://example.gov')
     expect(html).not.toContain('Contact your officials')
     expect(html).not.toMatch(/tel:|mailto:/)
@@ -680,6 +697,14 @@ describe('what each tab ends in', () => {
     const both = draw(<ContactOfficials contacts={{ ...contacts, members }} place={town} />)
     expect(both).toContain('Who represents you')
     expect(both).toContain('Contact your officials')
+  })
+
+  it('Government: a mayor from an outside list shows with its source (#5934)', () => {
+    const members = [{ official_id: 'uscm:1', name: 'Pat Sample', office: 'Mayor', contact_url: null, source_name: 'U.S. Conference of Mayors' }]
+    const html = draw(<ContactOfficials contacts={{ ...contacts, officials: [], members }} place={town} />)
+    expect(html).toContain('Pat Sample')
+    expect(html).toContain('Source: U.S. Conference of Mayors')
+    expect(html).toContain('for this official')
   })
 
   it('asks only the list that covers the place: a county its officers, a town its own', () => {

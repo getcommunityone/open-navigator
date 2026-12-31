@@ -1,0 +1,108 @@
+version: 2
+
+models:
+  - name: community_place
+    description: >
+      One row per post office name x state that no place we list has in that state: a community with no government of its own
+      (Buhl, Alabama), and the government holding at least 95% of the people of its ZIP codes. Names from the HUD USPS
+      ZIP-county crosswalk, people from Census 2020 blocks. Read by /api/lookup/community (#5825).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [community_place_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: community_place_id
+        description: "State code and name_key: al:buhl. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: community_name
+        description: "The post office name: Buhl."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: name_key
+        description: "The name to match by: letters and digits only, with St, Mt and Ft written out."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: jurisdiction_id
+        description: "FK to jurisdictions: the government its people live under, often the county."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: population_share
+        description: "The share of the people of its ZIP codes under that government, 0.95 to 1."
+        data_type: numeric
+        constraints:
+          - type: not_null
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0.95
+                max_value: 1
+      - name: zip_codes
+        description: "The ZIP codes with this post office name."
+        data_type: text[]
+        constraints:
+          - type: not_null
+
+unit_tests:
+  - name: community_place_is_a_post_office_with_no_government_of_its_name
+    description: >
+      Buhl, Alabama is under its county; the Buhl of another state doesn't hide it. Saint Clair is a listed St. Clair. Splitville is half in
+      one city, wholly in one county. Halfway is split between counties, and Boxton has no residents: both are left out.
+    model: community_place
+    given:
+      - input: ref('stg_hud__zip_post_office')
+        rows:
+          - {zip: '00001', post_office_name: Buhl, state_code: AL, name_key: buhl}
+          - {zip: '00002', post_office_name: Saint Clair, state_code: AL, name_key: saintclair}
+          - {zip: '00003', post_office_name: Splitville, state_code: AL, name_key: splitville}
+          - {zip: '00004', post_office_name: Halfway, state_code: AL, name_key: halfway}
+          - {zip: '00005', post_office_name: Boxton, state_code: AL, name_key: boxton}
+      - input: ref('zip_jurisdiction_overlap')
+        rows:
+          - {zcta: '00001', layer: place, jurisdiction_id: county, population: 100}
+          - {zcta: '00001', layer: county, jurisdiction_id: county, population: 100}
+          - {zcta: '00002', layer: place, jurisdiction_id: clair, population: 100}
+          - {zcta: '00003', layer: place, jurisdiction_id: clair, population: 50}
+          - {zcta: '00003', layer: place, jurisdiction_id: county, population: 50}
+          - {zcta: '00003', layer: county, jurisdiction_id: county, population: 100}
+          - {zcta: '00004', layer: place, jurisdiction_id: county, population: 50}
+          - {zcta: '00004', layer: place, jurisdiction_id: other, population: 50}
+          - {zcta: '00004', layer: county, jurisdiction_id: county, population: 50}
+          - {zcta: '00004', layer: county, jurisdiction_id: other, population: 50}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: county, name: Tuscaloosa County, state_code: AL, state_name: Alabama, is_government: true}
+          - {jurisdiction_id: other, name: Hale County, state_code: AL, state_name: Alabama, is_government: true}
+          - {jurisdiction_id: clair, name: St. Clair, state_code: AL, state_name: Alabama, is_government: true}
+          - {jurisdiction_id: buhl_id, name: Buhl, state_code: ID, state_name: Idaho, is_government: true}
+    expect:
+      rows:
+        - {community_place_id: 'al:buhl', community_name: Buhl, jurisdiction_id: county, population_share: "1.0000"}
+        - {community_place_id: 'al:splitville', community_name: Splitville, jurisdiction_id: county, population_share: "1.0000"}

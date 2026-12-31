@@ -217,8 +217,8 @@ describe('what is coming up', () => {
 describe('the line under the photo', () => {
   it('says what the email is, and its button opens the box on the front page', () => {
     const html = draw(<WeeklyStrip place={place} own={<i>own</i>} />)
-    expect(html).toContain('One email a week</strong> about Testville.')
-    expect(html).toMatch(/<p class="(?![^"]*max-sm:hidden)[^"]*"><strong>One email a week/) // a phone reads how often it comes, too
+    expect(html).toContain('One free email a week</strong> about Testville.')
+    expect(html).toMatch(/<p class="(?![^"]*max-sm:hidden)[^"]*"><strong>One free email a week/) // a phone reads how often it comes, too
     expect(html).toContain('href="/jurisdiction/testville_0100001#get-weekly"')
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
     expect(html.indexOf('<i>own</i>')).toBeGreaterThan(-1)

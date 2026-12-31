@@ -68,11 +68,30 @@ export function addressPlace(params: URLSearchParams): FeedPlace | null {
 }
 
 /**
- * The state Home's quotes and its count of speakers are held to (#5633): the one in the address, else the reader's own. On
- * National, and with no town known, the whole country.
+ * The state Home's quotes are held to (#5633): the one in the address, else the reader's own. On National, and with no town
+ * known, the whole country.
  */
 export const homeState = (params: URLSearchParams, townState: string | null | undefined): string | null =>
   isNational(params) ? null : (addressPlace(params)?.stateCode ?? townState ?? null)
+
+/** Whose speakers "What people are talking about" counts: a town's own governments, a state's, or (both null) the country's. */
+export interface Talking {
+  state: string | null
+  townId: string | null
+}
+
+/**
+ * Whose speakers the feed's card counts (#5831). National and a state in the address are what they say. Everyone else who has a
+ * town gets that town and its own governments, never its state: null, and no card, while its record isn't known (or isn't
+ * held). `townId`: the record of the town the list is about. `hasTown`: the address or the reader names one.
+ */
+export function talkingAbout(params: URLSearchParams, townId: string | null | undefined, hasTown: boolean): Talking | null {
+  if (isNational(params)) return { state: null, townId: null }
+  const place = addressPlace(params)
+  if (place && !place.city) return { state: place.stateCode, townId: null }
+  if (townId) return { state: null, townId }
+  return place || hasTown ? null : { state: null, townId: null }
+}
 
 /**
  * Which Home the reader gets (#5566). `short`: no town known and nothing asked for, so the picture card, what people are
@@ -170,7 +189,8 @@ export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?:
   const next = new URLSearchParams()
   for (const key of ['state', 'city', 'scope']) {
     const v = params.get(key)
-    if (v) next.set(key, v)
+    // A filter is of the town's list: My block has none.
+    if (v && v !== 'block') next.set(key, v)
   }
   // `?feed=decided` is National on its own address, and every filter pressed there stays there.
   if (!next.size && !['foryou', 'split'].includes(feedView(params))) next.set('scope', 'national')
@@ -181,6 +201,10 @@ export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?:
   const q = next.toString()
   return q ? `/?${q}` : '/'
 }
+
+/** "My block" (#5624). The address says only which list is on, never where the reader lives. */
+export const BLOCK_HREF = '/?scope=block'
+export const isBlock = (params: URLSearchParams) => params.get('scope') === 'block'
 
 /** National, on purpose. */
 export const NATIONAL_HREF = '/?scope=national'

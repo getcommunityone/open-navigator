@@ -11,6 +11,7 @@ import MomentRow from './map/MomentRow'
 import ReelStage from './ReelStage'
 import { ReelsStripView } from './ReelsStrip'
 import ReelStill from './ReelStill'
+import { ReelPeek } from './ReelSwipe'
 
 const SAMPLE_MP4 = 'https://archive.org/download/test-town-2026-01-02/meeting.mp4'
 const fileClip: ReelClip = {
@@ -62,22 +63,43 @@ describe('Open Publica file clips in Reels (#5702)', () => {
     expect(html).not.toContain('i.ytimg.com')
   })
 
-  it('does not request YouTube thumbnails for file clips in ReelStill, MomentRow, or ReelsStripView', () => {
+  it('renders ClipCaptions for Open Publica file clips when timed cues are available (#5801)', () => {
     const reel = reelFromClip(fileClip)!
-    const stillHtml = wrap(<ReelStill videoId={reel.videoId} player="file" />)
-    expect(stillHtml).not.toContain('i.ytimg.com')
-    expect(stillHtml).not.toContain('<img')
-
-    const rowHtml = wrap(
-      <ul>
-        <MomentRow clip={fileClip} currentId="x" onPlay={() => {}} still />
-      </ul>,
+    const qc = new QueryClient()
+    qc.setQueryData(['meeting-transcript', 'openpublica:op123'], {
+      video_id: 'openpublica:op123',
+      has_transcript: true,
+      segment_count: 2,
+      segments: [
+        { start: 121, text: 'The council discussed affordable housing.' },
+        { start: 125, text: 'my name is Jane Example' },
+      ],
+    })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ReelStage reel={reel} playing following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
-    expect(rowHtml).not.toContain('i.ytimg.com')
-    expect(rowHtml).not.toContain('<img')
+    expect(html).toContain('<video')
+    expect(html).toContain('data-testid="reel-captions"')
+  })
 
-    const stripHtml = wrap(<ReelsStripView reels={[reel]} total={1} />)
-    expect(stripHtml).not.toContain('i.ytimg.com')
-    expect(stripHtml).not.toContain('<img')
+  it('shows the Internet Archive’s own still for a clip it hosts, never one from YouTube, in the card, a list, the strip and a swipe (#5834)', () => {
+    const reel = reelFromClip(fileClip)!
+    const drawn = (r: typeof reel, clip: typeof fileClip) => [
+      wrap(<ReelStill videoId={r.videoId} player="file" mediaUrl={r.mediaUrl} />),
+      wrap(<ul><MomentRow clip={clip} currentId="x" onPlay={() => {}} still /></ul>),
+      wrap(<ReelsStripView reels={[r]} total={1} />),
+      wrap(<ReelPeek drag={{ axis: 'y', dx: 0, dy: -40, leaving: null }} next={r} />),
+    ]
+    for (const html of drawn(reel, fileClip)) {
+      expect(html).toContain('src="https://archive.org/services/img/test-town-2026-01-02"')
+      expect(html).not.toContain('i.ytimg.com')
+    }
+    // A file from anywhere else has no still we know of: none is asked for.
+    const media_url = 'https://video.example.org/sample.mp4'
+    for (const html of drawn({ ...reel, mediaUrl: media_url }, { ...fileClip, media_url })) expect(html).not.toContain('<img')
   })
 })

@@ -181,6 +181,9 @@ unit_tests:
           - {meeting_id: m1, section: key_outcomes, bullet_index: 6, label: 'HC/CPA 25-37', body: 'Continued to April 9, 2026.'}
           - {meeting_id: m1, section: key_outcomes, bullet_index: 7, label: 'Data Center Zoning Amendment (Ordinance 2026-06)', body: 'Approved by roll call vote of 5-2 (Barnes and Doumbouya opposed).'}
           - {meeting_id: m1, section: key_outcomes, bullet_index: 8, label: 'Item 2A (117 North Dover Road)', body: 'Motion to find consistent carried 4-3 (Commissioners Baldin, Lincas, Joseph dissenting).'}
+          # #5821: the verb of a motion is what was asked, not what happened
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 9, label: null, body: 'ZBA-118-26: A motion to approve four adults and two vehicles failed 3-2. The request was therefore denied.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 10, label: 'Item 7', body: 'A motion to approve the budget amendment.'}
           - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'X', body: 'Approved (9-0)'}
       - input: ref('meeting_openpublica')
         format: sql
@@ -194,6 +197,8 @@ unit_tests:
         - {meeting_id: m1, vote_index: 6, item_key: '25-37', outcome: postponed, yes_count: null, no_count: null, members_opposed: '[]', members_recused: '[]'}
         - {meeting_id: m1, vote_index: 7, item_key: '2026-06', outcome: approved, yes_count: 5, no_count: 2, members_opposed: '["Barnes", "Doumbouya"]', members_recused: '[]'}
         - {meeting_id: m1, vote_index: 8, item_key: null, outcome: approved, yes_count: 4, no_count: 3, members_opposed: '["Commissioners Baldin", "Joseph", "Lincas"]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 9, item_key: '118-26', outcome: failed, yes_count: 3, no_count: 2, members_opposed: '[]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 10, item_key: null, outcome: approved, yes_count: null, no_count: null, members_opposed: '[]', members_recused: '[]'}
 
   - name: op_comment_speaker_privacy_side_and_vote_link
     description: >

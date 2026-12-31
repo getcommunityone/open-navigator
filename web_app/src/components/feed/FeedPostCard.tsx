@@ -17,8 +17,12 @@ import MeetingThumbnail from '../MeetingThumbnail'
 import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import SaveDecisionButton from '../SaveDecisionButton'
 import StoryPicture, { PictureCredit } from '../StoryPicture'
+import { outcomeTone } from '../../utils/decisionOutcome'
+import { TONE_CLASS } from '../record/recordText'
 import type { FeedPost } from './posts'
 
+/** Past this many letters a headline is a size smaller on a phone, so the result and the button stay on the first screen (#5863). */
+const LONG_HEADLINE = 90
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
 const action = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 min-[420px]:px-3 text-sm font-semibold text-stone-900 hover:bg-stone-100'
 const external = (url: string) => /^https?:\/\//.test(url)
@@ -121,6 +125,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
 }) {
   const video = p.videoId && YT_ID.test(p.videoId) ? p.videoId : null
   const small = Boolean(p.recordsOnly) && !video
+  const long = p.headline.length > LONG_HEADLINE
   const still = useStill(p, !video && !small)
   // Our own page for the record; a headline never links to the source site (#4912).
   const url = [p.meetingUrl, p.decisionUrl].find((u) => u && !external(u)) ?? null
@@ -135,7 +140,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           must be measured from the whole box, so a press anywhere on the picture opens the meeting. */}
       <div className="relative flex min-h-[270px] flex-col justify-end overflow-clip bg-[#134e4a] text-white min-[640px]:min-h-[250px]" data-testid="card-picture">
         {video ? <MeetingThumbnail fill videoId={video} alt="" /> : still && <span className={PICTURE} aria-hidden="true">{still.picture}</span>}
-        <div className="z-[1] bg-[linear-gradient(to_top,rgba(0,0,0,0.9),rgba(0,0,0,0.72)_calc(100%-56px),transparent)] px-4 pb-3 pt-[60px]" data-testid="card-words">
+        <div className={`z-[1] bg-[linear-gradient(to_top,rgba(0,0,0,0.9),rgba(0,0,0,0.72)_calc(100%-56px),transparent)] px-4 pb-3 min-[640px]:pt-[60px] ${long ? 'pt-[36px]' : 'pt-[60px]'}`} data-testid="card-words">
           <p className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-bold">
             <span className="inline-flex items-center gap-1 rounded-md bg-[#0f766e] px-2 py-0.5 text-white" data-testid="card-badge">
               <Landmark size={13} aria-hidden="true" />
@@ -143,7 +148,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
             </span>
             {p.topic && <span className="text-stone-100" data-testid="card-topic">{p.topic}</span>}
           </p>
-          <h3 className="mt-1.5 font-display text-xl font-bold leading-snug text-white [text-wrap:balance] min-[640px]:text-2xl">
+          <h3 className={`mt-1.5 font-display font-bold leading-snug text-white [text-wrap:balance] min-[640px]:text-2xl ${long ? 'text-lg' : 'text-xl'}`}>
             {url ? (
               // The whole picture opens the meeting: the link's hit area covers it, under the town and the button.
               <To url={url} className={`text-white no-underline after:absolute after:inset-0 after:content-[''] hover:underline ${ring}`}>{p.headline}</To>
@@ -162,8 +167,8 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
             </p>
           )}
           <div className="mt-1.5 flex min-h-[44px] flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            {/* One calm colour for every result (#5566): the word says which it is, and the colour takes no side. */}
-            {p.outcome && <span className="rounded-full bg-[#ccfbf1] px-3 py-0.5 text-sm font-bold text-[#134e4a]" data-testid="card-outcome">{p.outcome}</span>}
+            {/* The site's own result colours (#5861). The word is always there. */}
+            {p.outcome && <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE_CLASS[outcomeTone(p.outcome)]}`} data-testid="card-outcome">{p.outcome}</span>}
             {p.vote && <span className="text-[15px] font-bold text-white" data-testid="card-vote">{p.vote}</span>}
             {p.meetingUrl && (
               <To
@@ -181,7 +186,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
       {still && <div className="px-4 pt-1 text-xs text-stone-600 [&_a]:underline [&_p]:m-0" data-testid="card-credit">{still.credit}</div>}
       {p.why && <p className="m-0 px-4 pt-2.5 text-sm font-semibold text-teal-800" data-testid="card-why">{p.why}</p>}
       {p.sentence && (
-        <p className={`m-0 line-clamp-3 px-4 text-[15px] leading-snug text-stone-800 ${p.why ? 'mt-1' : 'mt-2.5'}`} data-testid="card-sentence">
+        <p className={`m-0 line-clamp-2 px-4 text-[15px] leading-snug text-stone-800 min-[640px]:line-clamp-3 ${p.why ? 'mt-1' : 'mt-2.5'}`} data-testid="card-sentence">
           <SummaryLabel /> {p.sentence}
         </p>
       )}

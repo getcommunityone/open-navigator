@@ -1,7 +1,7 @@
 // What the agenda and minutes buttons say (#5714). Files here are test fixtures, not records.
 import { describe, expect, it } from 'vitest'
 import type { OfficialDocument } from '../api/meetingDocuments'
-import { documentButtons, documentTarget, firstAndRest, titleAddsSomething } from './officialDocuments'
+import { documentButtons, documentTarget, firstAndRest, opensElsewhere, titleAddsSomething } from './officialDocuments'
 
 const doc = (over: Partial<OfficialDocument> = {}): OfficialDocument => ({
   document_type: 'agenda',
@@ -82,5 +82,12 @@ describe('button words', () => {
     ])
     expect(documentButtons([doc(), doc()], false)[0].label).toBe('Read an agenda from that day, file 1 of 2')
     expect(documentTarget(doc(), false).caption).toBe('Not tied to this meeting · December 7, 2026')
+  })
+})
+
+describe('a file that does not open on our page', () => {
+  it('says whose copy it is (#5880)', () => {
+    expect(opensElsewhere('https://example.gov/agenda.docx')).toBe('Opens the original in a new tab')
+    expect(opensElsewhere('https://web.archive.org/web/20260101000000/https://example.gov/agenda.docx')).toBe('Opens the copy archive.org saved, in a new tab')
   })
 })

@@ -1,7 +1,6 @@
 // How many meetings had speakers on one side only, or on both (#5567), a row a question. The counts are the question
 // readings' own: the ones the Maps page prints for the same question and place.
-import type { TopicQuestionReadings } from '../../api/questionReadings'
-import { count, SHARE_FLOOR, sideRows, sidesLegend, sidesTitle, BOTH_COLOR, type SideRow } from './sayWords'
+import { count, SHARE_FLOOR, sideRows, sidesLegend, sidesTitle, BOTH_COLOR, type SideRow, type TopicSides } from './sayWords'
 import { fmt } from '../../utils/stanceGame'
 import ChartFrame from '../chart/ChartFrame'
 import HowCalculated from '../stance/HowCalculated'
@@ -34,7 +33,7 @@ function Row({ r }: { r: SideRow }) {
   )
 }
 
-export default function SaySides({ d, subject, topIsYear = null }: { d: TopicQuestionReadings; subject: string; /** The year the line at the top of the page counts, when that line isn't these meetings. */ topIsYear?: string | null }) {
+export default function SaySides({ d, subject, topIsYear = null }: { d: TopicSides; subject: string; /** The year the line at the top of the page counts, when that line isn't these meetings. */ topIsYear?: string | null }) {
   const rows = sideRows(d)
   const read = d.totals?.meetings_read ?? 0
   if (rows.length === 0) {
@@ -53,7 +52,7 @@ export default function SaySides({ d, subject, topIsYear = null }: { d: TopicQue
       <ul className="m-0 mt-1 list-none divide-y divide-stone-200 p-0">{rows.map((r) => <Row key={r.slug} r={r} />)}</ul>
       <p className="m-0 mt-1 text-[13px] leading-snug text-stone-600">
         From the {count(read, 'meeting')} we’ve read on {subject}. These are meetings, not speakers. The people who come to a meeting aren’t the whole town, so this isn’t a poll.
-        {topIsYear && ` They are from every year${d.totals?.includes_openpublica ? ', and some were read by Open Publica' : ''}. The line at the top of the page is ${topIsYear} only, from the captions of our own recordings, so its count of meetings is different.`}
+        {topIsYear && ` They are from every year${d.totals?.includes_openpublica ? ', and some were read by Open Publica' : ''}. The line at the top of the page is ${topIsYear} only, from the captions of our own recordings, so the two don’t count the same meetings.`}
       </p>
     </ChartFrame>
   )

@@ -18,7 +18,9 @@ interface Props {
   /** The open state's counties, for a map that opens them; `value` is the open one, '' for all. */
   county?: { value: string; options: readonly PickerOption[]; onPick: (geoid: string | null) => void }
   /** The dark bar under the map. */
-  status: string
+  status: ReactNode
+  /** What the bar is about, when it isn't the open area: "Your county". */
+  level?: string
   /** The right column's cards. */
   aside: ReactNode
   /** The right column's first card on a wide screen; on a narrow one it comes right after the map (#5791). */
@@ -33,21 +35,21 @@ interface Props {
 
 /** The local government maps' layout (#5286), the same as the census map's (#5538): the pickers, the map and its dark bar on
  *  the left, the area's details on the right. */
-export default function ExplorerMapLayout({ map, state, onState, county, status, aside, first, children, after, mapRef }: Props) {
+export default function ExplorerMapLayout({ map, state, onState, county, status, level, aside, first, children, after, mapRef }: Props) {
   const open = county?.value ? county : null
   const wide = useMediaQuery('(min-width: 1024px)')
   const bar = open ? (
     <MapStatusBar level="County" status={status} onReset={() => open.onPick(null)} resetLabel={`Show all of ${STATE_CODE_TO_NAME[state ?? ''] ?? 'the state'}`} />
   ) : (
-    <MapStatusBar level={state ? 'State' : 'Nation'} status={status} onReset={state ? () => onState(null) : undefined} />
+    <MapStatusBar level={level ?? (state ? 'State' : 'Nation')} status={status} onReset={state ? () => onState(null) : undefined} resetLabel={level ? 'All states' : undefined} />
   )
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,19rem)] lg:grid-rows-[auto_1fr]">
       <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
         <div className="min-w-0 space-y-3 sm:rounded-xl sm:border sm:border-slate-200 sm:bg-white sm:p-4">
           <div className={`flex gap-3 ${county ? 'sm:max-w-xl' : 'sm:max-w-xs'}`}>
-            <MapPicker label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES.filter((s) => s.value !== 'PR' || state === 'PR')]} onPick={(code) => onState(code || null)} />
-            {county?.options.length ? <MapPicker label="County" value={county.value} options={[{ value: '', label: 'All counties' }, ...county.options]} onPick={(id) => county.onPick(id || null)} /> : null}
+            <MapPicker quiet label="State" value={state ?? ''} options={[{ value: '', label: 'United States' }, ...STATES.filter((s) => s.value !== 'PR' || state === 'PR')]} onPick={(code) => onState(code || null)} />
+            {county?.options.length ? <MapPicker quiet label="County" value={county.value} options={[{ value: '', label: 'All counties' }, ...county.options]} onPick={(id) => county.onPick(id || null)} /> : null}
           </div>
           <div ref={mapRef} tabIndex={-1} className="scroll-mt-20 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-4">
             {map(bar)}

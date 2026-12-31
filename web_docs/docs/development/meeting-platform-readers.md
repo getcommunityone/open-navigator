@@ -50,7 +50,7 @@ YouTube search and are marked checked.
 | `scrapers.platforms.own_site` | a government's own agendas page (#4572): the dated agenda and minutes files linked on it |
 | `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
 | `scrapers.platforms.google_drive` | a government's public Google Drive folder (#4573): dated agenda and minutes files via Drive API v3 with an API key (no sign-in); awaiting the 20-folder live quota measurement |
-| `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
+| `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237). The English captions in Vimeo's player are kept with the meeting, timed words and all, for the 50 newest videos whose words we don't hold (#5919). They are read after every Vimeo list, and never replace a VidNavigator transcript; a video whose owner limits where it plays is not asked for |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
 
@@ -169,6 +169,11 @@ too.
   5xx). A robots.txt that times out or can't be reached is recorded as `error`, because it
   says nothing about the host's rules (#1503); the next run tries the portal again.
 
+- `bronze.bronze_meeting_document_text`: PK `(jurisdiction_id, url_sha256)`. The text of the agenda and minutes files the
+  rows link to, read by `scrapers.platforms.doctext`.
+- `bronze.bronze_meeting_agenda_item`: PK `(jurisdiction_id, url_sha256)`. Up to three items per agenda (see
+  [What is on the agenda](#what-is-on-the-agenda-5814)).
+
 Re-runs update rows in place. A Legistar meeting whose `EventLastModifiedUtc` hasn't
 changed is skipped, and its event items are not fetched again.
 
@@ -182,6 +187,45 @@ changed is skipped, and its event items are not fetched again.
   whose `video_id` is `'<platform>:<meeting_uid>'`.
 - `platform_meeting` (gold): one row per meeting, FK `jurisdiction_id` to `jurisdictions`.
 - `stg_platform_meeting__whisper_queue`: videos without captions (`queued_whisper`).
+
+### A page for a meeting recorded on Vimeo (#5915)
+
+A platform meeting whose recording is one Vimeo video opens on our own page, `/meetings/platform/<platform_meeting_id>`,
+from every list that shows its card. The page plays the recording in Vimeo's own player, from the second in `?t=` when
+there is one. It shows the town, the day and links to the agenda, the minutes and Vimeo, and says that we haven't read
+the meeting. Nothing is downloaded or re-hosted. Meetings on the other platforms still open the government's page.
+
+It reads `GET /api/meetings/platform/<platform_meeting_id>`: the same card as in `GET /api/meetings`, from
+`public.place_platform_meeting`, or 404 when we hold no such meeting or its date is still to come.
+
+### What is on the agenda (#5814)
+
+A town page used to list six cards that all said "Agenda". Each card now names up to three items from that agenda, in the
+agenda's own words.
+
+```bash
+# 1. read the agenda files of recent and coming meetings, newest first
+python -m scrapers.platforms.doctext --days 60 --concurrency 12
+# 2. pick the items (nothing is fetched, no AI)
+python -m scrapers.platforms.agenda_items --workers 4
+# 3. rebuild the table the site reads
+dbt build --select place_platform_meeting
+```
+
+- **Reading the files.** Sites are read side by side, but each site gets one request at a time. A 429, or a 403 that the
+  one home-line retry doesn't clear, stops that site, and five CivicPlus sites in a row that refuse or don't answer stop the rest of that platform. A run can be stopped and started again: it takes up where it left off.
+- **Picking the items.** Rules, not a model. An item is kept when it names something to decide or hear, such as an ordinance,
+  a rezoning, a contract or a budget. A numbered item about an everyday matter (parking, a street, a park) counts too, after those.
+  In a packet, the agenda comes first: the resolutions and old minutes behind it are used only when the agenda gives nothing. Roll call, minutes, reports, bills to pay, closed sessions and staff matters are left out.
+  Words come off the front and the end ("Consideration of", a file number); nothing is summed up or added.
+- **One person's case is left out whole:** variances, appeals, and anything "filed by" or "application from" someone. The
+  applicant is often named in a way no filter can tell from a firm. An item that the shared privacy filter would change, or
+  that touches health or another sensitive matter, is left out too.
+- **Changing a rule:** raise `RULES_VERSION`, and the next run picks every agenda again.
+- **Where it shows.** `place_platform_meeting.agenda_items` (`text[]`, null when not read or nothing passed), then
+  `agenda_items` on `GET /api/meetings`, which drops unsafe text. The town page, its meeting list and the feed show it.
+- **What it can't read.** A scanned agenda has no text, so its card has no items. Neither does an agenda whose items can't
+  be told apart.
 
 ### Topic, question, and cause links for platform documents (#545, #4636)
 
@@ -737,6 +781,62 @@ Facebook and Instagram.
   with `ingestion.manual_recording.facebook` (`AGENTS.md`, #3465, #3510).
 - A private group, and a resident's, campaign or news post, is never a source, even when it shows the meeting.
 - Where Facebook is all there is, the site shows no recording rather than a guess.
+
+## Videos with no captions: VidNavigator, with speakers
+
+Some platforms host the video and no captions (CivicClerk, for example). VidNavigator, our sponsor, reads the city's own
+video link and returns the words with speaker letters, so nothing is downloaded here
+([#5890](https://github.com/getcommunityone/open-navigator/issues/5890)). One credit covers 3 hours of video, speakers
+included. Credits are paid compute: a run needs the owner's yes and a cap.
+
+```bash
+python -m scrapers.platforms.vidnavigator_transcripts --portal stockbridgega.portal.civicclerk.com \
+  --body "City Council" --cap-credits 40 --out data/cache/vidnavigator_platform/stockbridge
+```
+
+That lists what it would do. Add `--apply` to spend credits and load the rows.
+
+- **Left out:** meetings that already have captions, and meetings archive.org already gives us a transcript for (same
+  town, same day). Newest meetings go first, three at a time.
+- **Never paid twice:** each answer, and the id of each job in progress, is kept in the `--out` folder. The same command
+  carries on a run that stopped. VidNavigator deletes an answer one hour after it finishes, so carry on within the hour.
+- **Rows:** `bronze.bronze_platform_meeting_caption` with `caption_source` `vidnavigator`. Speakers are letters (`A`, `B`),
+  never names, and the same letter in two meetings is not the same person. VidNavigator designs this for up to 8 speakers,
+  so in a crowded meeting two people may share a letter.
+- **Uploaded files get no speaker letters**, by VidNavigator's own docs. Only a link does.
+
+## Names for the voices (#5903)
+
+The transcripts above label voices "A", "B", "C". This step names them with free rules; no model is called.
+
+```bash
+# the agendas' words first, then the names: count only, then save
+python -m scrapers.platforms.doctext --platform civicclerk --jurisdiction-id stockbridge_1373704 --min-interval 2
+python -m llm.platform_speakers.run --portal stockbridgega.portal.civicclerk.com
+python -m llm.platform_speakers.run --portal stockbridgega.portal.civicclerk.com --apply
+```
+
+1. **Who sat that day.** Many agendas print the council, manager, clerk and attorney on their first page.
+   `agenda_officials` reads that list into `bronze.bronze_platform_meeting_official`. It is dated by its meeting, so a
+   member who has left is still named in last year's meetings. Fewer than three people is not a list, and a vacant seat
+   gives nobody.
+2. **Which voice is whose.** The rules written for Open Publica (#2968) read all of a town's meetings together: what a
+   voice says about itself, what the chair calls them, and the roll call. The result goes to
+   `bronze.bronze_platform_speaker_name`.
+3. **What may be shown.** `platform_meeting_speaker` holds the display form only:
+   - on that meeting's own agenda: the full name and title;
+   - anyone else: "First L.";
+   - a surname alone, a student, a school body's meeting, or a voice nothing points to: no name.
+
+Run it again when more of a town's transcripts arrive, because each meeting helps name the others. A name a later run no
+longer stands behind stays in bronze with `is_current = false`.
+
+**Checked by hand (31 December 2026):** the first 10 Stockbridge meetings, 271 voices. Each name shown was read against the
+words around it in the transcript, not against the sound. All 18 officials were right, and 42 of 44 residents. Both mistakes
+came from the transcript mishearing a name: one last initial and one first name.
+
+**Before a page shows words beside these names:** some people talk about their own health in a meeting. A name must not sit
+beside such words (`AGENTS.md`, "Privacy and data ethics"), so that page needs its own rule for it first.
 
 ## Swagit: bare host versus view page (#5113)
 

@@ -64,15 +64,17 @@ export function NextMeetingsView({ towns, stateName, answers, pending, failed, s
   const items = soonest(answers.map((a) => a.items ?? []), shown)
   const one = towns.length === 1 ? towns[0]! : null
   const total = one ? (answers[0]?.total ?? 0) : 0
+  const empty = !pending && !failed && items.length === 0
   const scope = one ? one.name : towns.length ? 'Your towns' : (stateName ?? 'National')
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4" aria-labelledby="next-meetings-h" data-testid="home-next-meetings">
       <h2 id="next-meetings-h" className="m-0 font-display text-lg font-bold text-stone-900">{shown === 1 ? 'Next public meeting' : 'Next public meetings'}</h2>
-      <p className="m-0 text-sm text-stone-600" data-testid="next-meetings-scope">{scope}{towns.length === 0 && ' · a few with an agenda posted'}</p>
+      {/* The line that says one town has none names the town itself. */}
+      {!(one && empty) && <p className="m-0 text-sm text-stone-600" data-testid="next-meetings-scope">{scope}{towns.length === 0 && ' · a few with an agenda posted'}</p>}
       {pending ? (
         <div className={`mt-2 ${shown === 1 ? 'h-[84px]' : 'h-[230px]'}`} aria-hidden="true" />
       ) : items.length === 0 ? (
-        <p className="m-0 mt-2 text-[15px] text-stone-700" role={failed ? 'alert' : undefined}>
+        <p className={`m-0 text-[15px] text-stone-700 ${one && empty ? 'mt-0.5' : 'mt-2'}`} role={failed ? 'alert' : undefined}>
           {failed ? 'The next meetings could not be loaded right now.' : `We have no upcoming meetings on record for ${towns.length > 1 ? 'your towns' : (one?.name ?? stateName ?? 'the country')}.`}
         </p>
       ) : (
@@ -93,7 +95,7 @@ export function NextMeetingsView({ towns, stateName, answers, pending, failed, s
           ))}
         </ul>
       )}
-      {one && !pending && !failed && items.length === 0 && wayOn}
+      {one && empty && wayOn}
       {/* The number the town's Meetings tab shows, from the same query. */}
       {one && total > items.length && <Link to={townPath(one.id, 'meetings')} className={link}>See all {total.toLocaleString('en-US')} upcoming meetings</Link>}
     </section>

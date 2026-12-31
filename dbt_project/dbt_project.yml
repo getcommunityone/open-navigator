@@ -42,6 +42,8 @@ on-run-start:
   - "{{ ensure_city_event_address() }}"
   # council members read from government websites; empty until scrapers.officials.read_pages runs (#3052)
   - "{{ ensure_official_page_tables() }}"
+  # mayors from the US Conference of Mayors; empty until their loaders run (#5906, #5913)
+  - "{{ ensure_uscm_tables() }}"
   # ballot-measure location candidates and checks; empty until the loader runs (#2110)
   - "{{ ensure_ballot_location_tables() }}"
 

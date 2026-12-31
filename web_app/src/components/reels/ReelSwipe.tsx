@@ -20,7 +20,7 @@ export function ReelPeek({ drag, previous, next }: { drag: CardDrag | null; prev
       style={{ transform: drag.leaving ? 'translateY(0)' : `translateY(calc(${up ? '' : '-'}100% + ${drag.dy}px))`, transition: drag.leaving ? SLIDE_AWAY : 'none' }}
       data-testid="reel-peek"
     >
-      <ReelStill videoId={clip.videoId} />
+      <ReelStill videoId={clip.videoId} player={clip.player} mediaUrl={clip.mediaUrl} />
       <div className="relative px-4 pb-24">
         <p className="text-sm font-semibold">{[clip.place, formatDateOnly(clip.date, CLIP_DATE)].filter(Boolean).join(' · ')}</p>
         <p className="mt-1 line-clamp-4 font-display text-[26px] font-bold leading-[1.15]">{clip.headline}</p>

@@ -9,7 +9,7 @@ import { SAY_TEAL } from './sayWords'
 
 type Item = DataCenterCommentMetrics['concerns'][number]
 
-export default function SayBars({ kind, items, state, bars, first = 12, more }: { kind: 'concern' | 'company'; items: Item[]; state: string | null; /** False where too few meetings were read: the counts alone. */ bars: boolean; first?: number; /** "companies": what the button that shows the rest names. */ more?: string }) {
+export default function SayBars({ kind, items, state, townId = null, bars, first = 12, more }: { kind: 'concern' | 'company'; items: Item[]; state: string | null; townId?: string | null; /** False where too few meetings were read: the counts alone. */ bars: boolean; first?: number; /** "companies": what the button that shows the rest names. */ more?: string }) {
   const [open, setOpen] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   const id = useId()
@@ -45,7 +45,7 @@ export default function SayBars({ kind, items, state, bars, first = 12, more }: 
               </button>
               {isOpen && (
                 <div id={`${id}-${i.key}`} className="mb-2 rounded-xl border border-stone-200 bg-white p-3">
-                  <SayMeetings kind={kind} itemKey={i.key} state={state} />
+                  <SayMeetings kind={kind} itemKey={i.key} state={state} townId={townId} />
                 </div>
               )}
             </li>

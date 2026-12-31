@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: stg_uscm__mayor_election
+    description: >
+      Mayoral elections from archive.org's copy of the U.S. Conference of Mayors' results page (#5913), one row per state,
+      city and election date. Feeds int_uscm__mayor.
+    columns:
+      - name: uscm_election_id
+        description: "Key: 'uscm_election:' and the md5 of the state code, the lower-case city name and the election date."
+        tests: [unique, not_null]
+      - name: state_code
+        description: "Two-letter state code."
+        tests: [not_null]
+      - name: municipality_name
+        description: "The city as the page prints it."
+        tests: [not_null]
+      - name: election_date
+        description: "The day of the election."
+        tests: [not_null]
+      - name: mayor_before
+        description: "The mayor the page names as in office before the election."
+      - name: winner_name
+        description: "The winner, or null when the page gives none or only a note, such as a runoff still to come."
+      - name: source_url
+        description: "The archive.org copy."
+        tests: [not_null]
+      - name: copied_at
+        description: "When archive.org saved the page."
+        tests: [not_null]

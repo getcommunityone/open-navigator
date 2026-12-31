@@ -17,7 +17,8 @@ import AllTowns from './map/AllTowns'
 import MomentRow from './map/MomentRow'
 import MeetingPanel, { NO_DECISION_CLIPS } from './MeetingPanel'
 import ReelDetails from './ReelDetails'
-import ReelSearch from './ReelSearch'
+import type { ReelChoice } from '../../utils/reelChoice'
+import { Choices } from './ReelSearch'
 import ReelStage from './ReelStage'
 import { ReelsStripView } from './ReelsStrip'
 import { useMeetingMap } from './useMeetingMap'
@@ -177,22 +178,41 @@ describe('the lists', () => {
   it('a row says how often the topic is said', () => {
     expect(words(wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} /></ul>))).toContain('“data center” said 6 times in this clip')
   })
+  it('in the list of one topic, a card is headed by its town and never by the topic again or the clip’s time (#5834)', () => {
+    const html = wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} note={null} showPlace still card placeFirst /></ul>)
+    expect(words(html)).toMatch(/^Testville, AL ?“data center” said 6 times in this clip/)
+    expect(words(html).match(/Testville/g)).toHaveLength(1)
+    expect(html).not.toContain('Plays from')
+  })
   it('Home’s strip never calls it a summary', () => {
     const html = wrap(<ReelsStripView reels={[topicReel()]} total={1} />)
     expect(html).toContain('aria-label="Testville, AL, Clip: Data center"')
     expect(html).not.toContain('Summary')
   })
-  it('the search offers each topic with its count, and a press plays it', () => {
-    const qc = new QueryClient()
-    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 9, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [], towns: [], topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }] } satisfies ReelsOverview)
-    const onPlay = vi.fn()
-    let tree: ReactNode = null
-    const Capture = () => <>{(tree = ReelSearch({ currentId: '', onPlay, onClose: () => {} }))}</>
-    wrap(<Capture />, qc)
-    const topics = all(tree, (p) => 'words' in p && 'onPress' in p)[0]!
-    expect(words(wrap(<ReelSearch currentId="" onPlay={onPlay} onClose={() => {}} />, qc))).toContain('Data center 6 clips')
-    ;(topics.props.onPress as (slug: string) => void)('data-center')
-    expect(onPlay).toHaveBeenCalledWith({ kind: 'topic', value: 'data-center' })
+  it('the search offers each topic with its count, and a press filters the clips there; a second press clears it (#5834)', () => {
+    const topics = [{ slug: 'data-center', name: 'Data center', moments: 6 }, { slug: 'parking', name: 'Parking', moments: 1 }]
+    const onPick = vi.fn()
+    const press = (on: ReelChoice | null) => {
+      let tree: ReactNode = null
+      const Capture = () => <>{(tree = Choices({ towns: [], topics, words: '', on, onPick }))}</>
+      wrap(<Capture />)
+      ;(all(tree, (p) => p.testid === 'reels-topic')[0]!.props.onPress as () => void)()
+    }
+    press(null)
+    expect(onPick).toHaveBeenLastCalledWith({ kind: 'topic', value: 'data-center' })
+    press({ kind: 'topic', value: 'data-center' })
+    expect(onPick).toHaveBeenLastCalledWith(undefined)
+    const html = wrap(<Choices towns={[]} topics={topics} words="" on={{ kind: 'topic', value: 'parking' }} onPick={onPick} />)
+    expect(words(html)).toContain('Data center 6 clips')
+    expect(words(html)).toContain('Parking 1 clip')
+    expect(/aria-pressed="true"[^>]*>.*?Parking/.test(html)).toBe(true)
+  })
+  it('a phone gets the first topics and a way to all of them, never hiding the one that is on (#5834)', () => {
+    const topics = Array.from({ length: 9 }, (_, i) => ({ slug: `t${i}`, name: `Topic ${i}`, moments: 9 - i }))
+    const html = wrap(<Choices towns={[]} topics={topics} words="" on={{ kind: 'topic', value: 't8' }} onPick={() => {}} />)
+    expect(html).toContain('All 9 topics')
+    expect(html.match(/<li class="hidden lg:block/g)).toHaveLength(4)
+    expect(html).not.toContain('overflow-x-auto')
   })
   it('a town with no meeting page to open plays its own clips', () => {
     const town: TownCount = { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: 3, meetings: 2, latest_meeting_id: null, latest_video_id: 'abcdefghijk' }

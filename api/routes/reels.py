@@ -16,6 +16,7 @@ the decision's sentence as its own page serves it (#5590).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Sequence
 from datetime import date
@@ -94,6 +95,11 @@ THEME_JOIN = """ JOIN LATERAL (
 # running a correlated subquery per row.
 
 
+def area_key(level: str, code: str) -> str:
+    """``reel_area.area_key``, as the dbt macro ``reel_area_key`` makes it. An index value, not a secret."""
+    return hashlib.md5(f"{level}:{code}".encode(), usedforsecurity=False).hexdigest()
+
+
 def _queries(
     topic_id: int | None,
     place: str | Sequence[str] | None,
@@ -107,10 +113,12 @@ def _queries(
     kinds: Sequence[ReelKind] = ("decision",),
     words: Sequence[str] = (),
     since: date | None = None,
+    area: tuple[str, str] | None = None,
 ) -> tuple[str, str, list[Any]]:
     """(count SQL, items SQL, filter parameters). The items SQL takes LIMIT and OFFSET after the filter parameters.
     ``newest`` asks for the newest meetings first with no filter, as a search does. ``words`` are the search's: they only narrow
     the topic clips to read. ``since`` keeps meetings on or after that date; a clip with no meeting date is left out then.
+    ``area`` is a level and the area's code (``reel_area``, #5841).
 
     Only fixed text goes into the SQL; the reader's values are bound parameters.
     """
@@ -144,6 +152,12 @@ def _queries(
         where.append(
             "EXISTS (SELECT 1 FROM meeting_place_tract mpt "
             f"WHERE mpt.event_decision_id = c.event_decision_id AND NOT mpt.is_private_home AND mpt.{col} = ${len(params)}::text)"
+        )
+    if area is not None:
+        params += [area[0], area_key(*area)]
+        where.append(
+            "EXISTS (SELECT 1 FROM reel_area a WHERE a.reel_id = c.reel_id "
+            f"AND a.level = ${len(params) - 1}::text AND a.area_key = ${len(params)}::text)"
         )
     # ``kinds`` is bound last and is not a choice of the reader's for the order: with no other filter it stays the default one.
     filtered = bool(params) or newest
@@ -305,6 +319,8 @@ class ReelList(BaseModel):
     items: list[ReelClip]
     #: Clips matching the same filters as ``items``.
     total: int
+    #: The earliest meeting among all the clips ``total`` counts, YYYY-MM-DD: on a place's first page only, null otherwise.
+    first_meeting_date: str | None = None
     #: The kinds of clip asked: ``decision`` unless ``kinds`` said otherwise.
     kinds: list[ReelKind]
     #: The slug the ``topic`` filter resolved to; null when no topic was asked.
@@ -437,6 +453,7 @@ async def list_reels(
         topic_id: int | None = None
         total = 0
         rows: list = []
+        first_date: date | None = None
         matched_scope: GeoScope | None = None
         try:
             pool = await get_db_pool()
@@ -459,6 +476,8 @@ async def list_reels(
                         )
                         total = int(await conn.fetchval(count_sql, *params) or 0) if q is None else 0
                         rows = await conn.fetch(items_sql, *params, *page)
+                        if place is not None and total > 0 and offset == 0:
+                            first_date = await conn.fetchval(count_sql.replace("count(*)", "min(c.meeting_date)", 1), *params)
                         if label is not None and (total > 0 or rows):
                             matched_scope = label
                     else:
@@ -496,6 +515,7 @@ async def list_reels(
             ReelList(
                 items=items,
                 total=total,
+                first_meeting_date=first_date.isoformat() if first_date else None,
                 kinds=asked_kinds,
                 topic=slug,
                 place=place[0] if place and len(place) == 1 else None,

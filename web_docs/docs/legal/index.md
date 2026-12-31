@@ -27,6 +27,11 @@ The main legal agreement governing your use of CommunityOne Navigator. This docu
 
 ---
 
+### [How we use AI and public records](./how-we-use-ai-and-records.md)
+What AI does on the site and what it can get wrong, where the records come from, how we count, and what we don't cover.
+
+---
+
 ### [Data Provider Terms of Service](./data-provider-terms.md)
 Comprehensive documentation of all third-party data provider terms, usage policies, rate limits, and attribution requirements.
 

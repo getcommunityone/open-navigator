@@ -75,8 +75,16 @@ python -m scrapers.officials.read_pages --concurrency 30 --apply                
 
 - **Which page:** the council links the site survey saved, then the home page and its "Government" page. At most 5
   requests a place.
+- **The mayor (#5907):** when the council page names no mayor, the job opens the site's own "Mayor" page, if a page it has
+  read or the "Government" page links one. The heading must be "Mayor" or "Office of the Mayor", and the name must stand
+  with the title. A vacant seat, a former mayor, a mayor pro tem or two different names give nobody. This stays inside
+  the 5 requests.
 - **How it asks:** through `PoliteClient`: it names `open-navigator`, reads robots.txt, asks one page at a time per site
   at least 2 seconds apart, tries the home line once when a site refuses the VPN, and stops at a 403, 429 or bot check.
+- **Sites built by scripts (#5904):** some sites answer with an empty page that only a browser can fill. When a page answers
+  normally, has scripts, and holds almost no words and no links, it is opened once more in a headless browser that also
+  names `open-navigator`. A site that refused us is never opened that way, and a bot check in the browser stops the site.
+  Stockbridge, GA (`stockbridgega.org`) was the first.
 - **Which places:** cities, towns, townships and counties. A place read in the last 90 days is skipped, so a stopped run
   carries on. Sites that refused us or no longer exist are skipped.
 - **What it found:** in a random sample of 120 places (2026-12-30), 23 gave council members, 38 had a council page the
@@ -89,10 +97,44 @@ government's name and state) → the sixth leg of `contact_official`, id `offici
 
 - **Gaps only.** A place where another source already lists a council member gets none of these rows. Two sources of
   different dates would otherwise mix two councils into one.
+- **The mayor fills its own gap (#5906).** Where another source lists the council but no mayor, the mayor on the
+  government's own page still shows.
 - **One place per name.** Officials are matched to places by state and name. A government that shares its name with
   another of the same kind in its state is left out, so its council can't show on the other's page.
+
+## Mayors from the U.S. Conference of Mayors (#5906)
+
+The Conference's "Meet the Mayors" list covers cities of about 30,000 people and more: 1,431 mayors, read 10 May 2026 into
+`bronze.bronze_jurisdictions_municipalities_uscm`. `stg_uscm__mayor` → `int_uscm__mayor` → the seventh leg of
+`contact_official`, id `uscm:<md5>`.
+
+- **Gaps only.** The government's own website and every other source come first. The list is used only where none of them
+  names a mayor.
+- **Only while the term lasts.** The list gives each city's next election. Once that date passes, the mayor stops showing,
+  because the vote may have changed who holds the seat.
+- **One city per name.** A name shared by two cities or towns in a state is left out.
+- **The site now refuses automated reading.** On 31 December 2026 it answered 403 over the VPN and from the home line,
+  so don't run `scrapers.uscm.download_uscm_mayors` again unless that changes. The download now stops at the first 403
+  or 429 and never saves an empty list. The two copies on archive.org we opened (June and November 2026) hold no
+  mayors, because the page fills in after a search, but archive.org does have the Conference's election results pages,
+  the newest from 12 November 2026.
+
+- **Where they show.** The list gives no phone or email, so `GET /api/officials/contacts` names these mayors under
+  `members`, with `source_name` "U.S. Conference of Mayors", and the town page credits it under the name (#5934).
+
+### Newly elected mayors, from archive.org (#5913)
+
+`python -m scrapers.uscm.election_winners --apply` reads one archive.org copy of the Conference's results page (12 November
+2026 by default) into `bronze.bronze_uscm_mayor_election`. `stg_uscm__mayor_election` keeps a winner only when the page gives
+a plain name: a runoff or any other note gives none.
+
+- A winner comes before the list, for a year after the vote.
+- The page doesn't say when a winner takes office, so the title reads "Mayor, elected November 2026". A re-elected mayor
+  reads "Mayor".
+- The rule on gaps still holds: where another source names a mayor, the winner doesn't replace them.
+
+Smaller cities, such as Mountain Brook, AL, aren't on the list. Their mayors come from their own websites.
 
 ## Still to do
 
 - Rules for the council page layouts that gave `no_members`.
-- A mayor on a page of their own (Mountain Brook's is `/1193/Mayor`).

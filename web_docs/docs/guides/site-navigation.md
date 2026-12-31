@@ -187,6 +187,9 @@ back to page 1.
   on "stockbridge, ga" opens Stockbridge's page from any search box, whatever town the reader is in (`townToOpen` in
   `townSuggestions.ts`). A name alone may be several towns or a topic, so it is searched for, and the towns with that
   exact name are offered over the results (`TownsNamed`).
+- **A school's name offers the school** ([#5832](https://github.com/getcommunityone/open-navigator/issues/5832)). "Buhl
+  Elementary" shows the school over the results, and its card opens the page of the district that runs it (`SchoolsNamed`,
+  [Schools data](../development/public-schools.md#schools-in-the-search-5832)).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
@@ -295,17 +298,19 @@ Once a town is known, home shows a few things public speakers said at public mee
 
 - One card is one topic, with two speakers: one for and one against. Both are always on screen together. There are three
   topics.
-- **What people are talking about**, in the list of decisions, gives one count we hold and opens the page behind it. With no town
-  known, home has this card alone, with up to six topics.
+- **What people are talking about**, in the list of decisions, gives one count we hold and opens the page behind it. With a town,
+  the count is of that town, its county and its school boards, and the card isn't there when we have no speaker on record for
+  them ([#5831](https://github.com/getcommunityone/open-navigator/issues/5831)). With no town known, home has this card alone,
+  with up to six topics.
 - Each quote has a picture from that meeting's recording, which side the speaker took (for example "Wants the cameras" or
   "Against the cameras"), the place and the date. The speaker is never named, and the picture isn't of the speaker.
 - Press a quote to open our page for that meeting, at that moment in the recording.
 - The quotes come from meetings across the country, not only the reader's town, and the row says so.
 - An AI sorted the quotes by side, and captions can mishear. The recording is the record.
 - Press the heading to open **What people are talking about**, a page with more quotes
-  ([#5567](https://github.com/getcommunityone/open-navigator/issues/5567)). Pick a topic and a state there. It also shows
-  which side speakers took at each meeting and, for data centers, what they bring up. It is in the account menu and the
-  footer too.
+  ([#5567](https://github.com/getcommunityone/open-navigator/issues/5567)). Pick a topic and a state there, or open it
+  on your town. It also shows which side speakers took at each meeting and, for data centers, what they bring up. It is
+  in the account menu and the footer too.
 
 ## Reels, Maps and the weekly email, on home
 
@@ -318,12 +323,15 @@ The Reels tile and the strip of Reels in the feed read one list, so their clips 
 
 | Where | Clips | Label | "See all" opens |
 | --- | --- | --- | --- |
-| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL" or "Clips from your 3 towns" ("places" when one isn't a town) | `/reels` |
+| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL since January 2025. None yet from Mountain Brook, AL." or "Clips from your 3 towns" ("places" when one isn't a town). It names only the places that have clips and says which have none ([#5833](https://github.com/getcommunityone/open-navigator/issues/5833)) | `/reels` |
 | The same, when none of those places has a clip | Everyone's | "No clips from Columbus, GA yet. These are from everywhere." | `/reels?tab=national` |
 | Everyone's decisions on Home, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
 | A reader with no town | National | "Clips from public meetings · National" | `/reels`, or `/reels?tab=national` when they follow a topic |
 
-A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all (N)"
+Each clip shows its headline, result and date, and its place when the strip has more than one. The four are from different
+meetings when there are enough.
+
+A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all N clips"
 and the tile's number are that list's clips: the places' totals added up, or everyone's. No number is shown when a place
 could not be loaded, and a failed load never counts as "no clips".
 

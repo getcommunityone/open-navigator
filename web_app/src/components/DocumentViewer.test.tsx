@@ -37,6 +37,19 @@ describe('DocumentViewer', () => {
     expect(renderToStaticMarkup(<OriginalOnlyCard url={URL} />)).toContain('We couldn’t load this file here.')
   })
 
+  it('never calls a copy archive.org saved the original', () => {
+    const saved = 'https://web.archive.org/web/20260201000000if_/https://example.gov/a.pdf'
+    const card = renderToStaticMarkup(<OriginalOnlyCard url={saved} />)
+    const viewer = renderToStaticMarkup(
+      <MemoryRouter>
+        <DocumentViewer url={saved} label="Agenda" />
+      </MemoryRouter>,
+    )
+    expect(card).toContain('Open the copy archive.org saved')
+    expect(viewer).toContain('Open at archive.org')
+    expect(card + viewer).not.toMatch(/original</)
+  })
+
   it('says which page of how many, with zoom buttons that stop at the ends', () => {
     const html = renderToStaticMarkup(<PdfToolbar page={3} pages={12} zoom={0.75} onZoom={() => {}} />)
     expect(html).toContain('Page 3 of 12')

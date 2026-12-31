@@ -1,7 +1,7 @@
 // What a reel is, kept pure so it is tested: a clip of a decision, or of the minute a topic is said most (#5698), as
 // `GET /api/reels` serves it, and what a swipe means.
 // Nothing is estimated: a value the record lacks stays null.
-import type { ReelClip, ReelTopic } from '../api/reels'
+import type { ReelClip, ReelLevel, ReelLevelTotal, ReelTopic } from '../api/reels'
 import { isSafeMediaUrl } from '../components/reels/fileReelPlayer'
 import { meetingPageHref } from '../lib/meetingHref'
 import { plainTownName } from './myTowns'
@@ -294,16 +294,17 @@ export function swipeAction(dx: number, dy: number, threshold = 80): Swipe {
   return dy < 0 ? 'next' : 'previous'
 }
 
-export type ReelGeoScope = 'block' | 'block_group' | 'tract' | 'place'
-
 /** Reader's Census block / block group carried in router state from /near-home (never in URL, analytics, or storage). */
 export interface NearBlockFilter {
   block?: string
   blockGroup?: string
   place?: string
   placeName?: string
+  /** The area the reader picked; left out, the narrowest with a clip. */
+  level?: ReelLevel
 }
 
+const LEVELS: readonly string[] = ['block', 'block_group', 'tract', 'zip', 'place'] satisfies ReelLevel[]
 const BLOCK_RE = /^\d{15}$/
 const BLOCK_GROUP_RE = /^\d{12}$/
 
@@ -318,26 +319,37 @@ export function parseNearBlockState(state: unknown): NearBlockFilter | null {
   if (!block && !blockGroup) return null
   const place = typeof r.place === 'string' && r.place.trim() ? r.place.trim() : undefined
   const placeName = typeof r.placeName === 'string' && r.placeName.trim() ? r.placeName.trim() : undefined
-  return { block, blockGroup, place, placeName }
+  const level = typeof r.level === 'string' && LEVELS.includes(r.level) ? (r.level as ReelLevel) : undefined
+  return { block, blockGroup, place, placeName, ...(level && { level }) }
 }
 
-/** Plain-language label describing which geographic area matched the reader's block/neighborhood Reels request. */
-export function nearBlockBanner(
-  matchedScope: ReelGeoScope | null | undefined,
-  near: NearBlockFilter,
-): string | null {
-  if (!matchedScope) return null
-  const askedBlock = Boolean(near.block)
-  if (matchedScope === 'block') return 'Showing Reels on your block.'
-  if (matchedScope === 'block_group') {
-    return askedBlock
-      ? 'No Reels on your exact block yet — showing your block group.'
-      : 'Showing Reels for your neighborhood.'
-  }
-  if (matchedScope === 'tract') {
-    return askedBlock
-      ? 'No Reels on your block yet — showing your census tract.'
-      : 'No Reels in your block group yet — showing your census tract.'
-  }
-  return `No Reels mapped to your ${askedBlock ? 'block' : 'neighborhood'} yet — showing ${near.placeName ?? 'your town'}.`
+export interface LevelButton extends ReelLevelTotal {
+  label: string
+  on: boolean
+}
+
+/**
+ * The areas to zoom out through, as buttons (#5624): Block, Neighborhood, ZIP code, then the town. The two Census areas between a
+ * block and a ZIP code are one button: the narrower one, unless only the wider has a clip.
+ */
+export function levelButtons(levels: readonly ReelLevelTotal[], shown: ReelLevel | null, placeName?: string): LevelButton[] {
+  const between = levels.filter((l) => l.level === 'block_group' || l.level === 'tract')
+  const hood = between.find((l) => l.level === shown) ?? between.find((l) => l.total > 0) ?? between[0]
+  const label = { block: 'Block', block_group: 'Neighborhood', tract: 'Neighborhood', zip: 'ZIP code', place: placeName ?? 'Town' }
+  return levels
+    .filter((l) => !between.includes(l) || l === hood)
+    .map((l) => ({ ...l, label: label[l.level], on: l.level === shown }))
+}
+
+const AREA: Record<ReelLevel, string> = { block: 'on your block', block_group: 'in your neighborhood', tract: 'in your neighborhood', zip: 'in your ZIP code', place: 'in your town' }
+
+/** What the list near the reader holds: "3 clips in your neighborhood. None on your block yet." */
+export function nearBlockBanner(shown: ReelLevel | null | undefined, total: number | null, near: NearBlockFilter): string | null {
+  if (!shown) return null
+  const area = shown === 'place' && near.placeName ? `in ${near.placeName}` : AREA[shown]
+  const count = `${(total ?? 0).toLocaleString('en-US')} ${total === 1 ? 'clip' : 'clips'} ${area}`
+  const asked: ReelLevel = near.block ? 'block' : 'block_group'
+  // Said only when the page widened by itself; an area the reader pressed needs no reason.
+  const widened = !near.level && AREA[shown] !== AREA[asked]
+  return widened ? `${count}. None ${AREA[asked]} yet.` : count
 }

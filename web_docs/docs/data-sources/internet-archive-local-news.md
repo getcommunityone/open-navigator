@@ -72,7 +72,9 @@ A story from a matched site reaches `news_item_jurisdiction` with `match_basis =
 
 A place's **Local News** tab (`/jurisdiction/:id/news`) shows the local government stories from the place's own news
 sites from the last four weeks, next to the topic stories it already had. They come from `place_local_news` (served
-in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. Stories
+in `public`; local only until the owner publishes it), through `GET /api/news?jurisdiction_id=…` with no topic. With
+`topics=…`, only the ones `news_story` files under an asked topic come; the table has no topic of its own, so the rest are
+left out ([#5690](https://github.com/getcommunityone/open-navigator/issues/5690)). Stories
 from the paper's own feed are listed with them (`source = 'outlet_rss'`, #5673), with no saved copy. Each
 story's headline opens our own story page (`/news/:id`,
 [#5294](https://github.com/getcommunityone/open-navigator/issues/5294)), which links to the newsroom's page and to the

@@ -7,7 +7,9 @@
 
     Rules (all on the bullet's label + body):
       outcome   the FIRST outcome word in the text wins, so "adopted 3-1 after the continuation motion failed" is
-                approved and "Denied: ... variances" is failed. A bullet saying no vote or action was taken has no row.
+                approved and "Denied: ... variances" is failed. The verb of a motion is what was asked, not what happened,
+                so it is passed over: "A motion to approve ... failed 3-2" is failed (#5821). It counts only when the text
+                gives no other result. A bullet saying no vote or action was taken has no row.
       tally     a pair of counts in a parenthesis ("(7-0)") or after a vote word ("passed 5-1", "voted 5-1"), each
                 0-25 and summing to 2-25. Item numbers ("25-01", "2026-39") are never read as a tally.
       item_key  the first item / ordinance number: 3-4 digits then a dash ("2026-39", "009-2024") or 2 digits then
@@ -38,15 +40,28 @@ b as (
     where section = 'key_outcomes'
 ),
 
+-- txt without the verb a motion asks for.
+asked as (
+    select
+        b.*,
+        regexp_replace(
+            txt,
+            '\m(motions?(?: [a-z]+){0,3} to )(approve|adopt|accept|authorize|confirm|grant|ratify|award|pass)\M',
+            '\1act',
+            'gi'
+        ) as said
+    from b
+),
+
 pos as (
     select
         b.*,
         txt ~* '\m(no (formal )?(vote|votes|action|decision)s? (was |were )?(taken|made|held)|no (formal )?(votes|action) (or decisions )?(were|was)|informational only|for information only)' as no_action,
-        nullif(regexp_instr(txt, '\m(approved|approves|approve|passed|passes|adopted|adopts|authorized|accepted|ratified|carried|granted|confirmed|awarded|reappointed|appointed)\M', 1, 1, 0, 'i'), 0) as p_approved,
-        nullif(regexp_instr(txt, '\m(denied|denies|rejected|failed|fails|defeated|voted down|vetoed)\M', 1, 1, 0, 'i'), 0) as p_failed,
-        nullif(regexp_instr(txt, '\m(postponed|continued|tabled|deferred|delayed)\M', 1, 1, 0, 'i'), 0) as p_postponed,
-        nullif(regexp_instr(txt, '\m(referred|transmitted|remanded|sent back)\M', 1, 1, 0, 'i'), 0) as p_referred
-    from b
+        nullif(regexp_instr(said, '\m(approved|approves|approve|passed|passes|adopted|adopts|authorized|accepted|ratified|carried|granted|confirmed|awarded|reappointed|appointed)\M', 1, 1, 0, 'i'), 0) as p_approved,
+        nullif(regexp_instr(said, '\m(denied|denies|rejected|failed|fails|defeated|voted down|vetoed)\M', 1, 1, 0, 'i'), 0) as p_failed,
+        nullif(regexp_instr(said, '\m(postponed|continued|tabled|deferred|delayed)\M', 1, 1, 0, 'i'), 0) as p_postponed,
+        nullif(regexp_instr(said, '\m(referred|transmitted|remanded|sent back)\M', 1, 1, 0, 'i'), 0) as p_referred
+    from asked as b
 ),
 
 parsed as (
@@ -57,6 +72,7 @@ parsed as (
             when p_failed then 'failed'
             when p_postponed then 'postponed'
             when p_referred then 'referred'
+            else case when txt <> said then 'approved' end
         end as outcome,
         coalesce(
             regexp_match(txt, '\((\d{1,2})\s*[-–]\s*(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\)'),

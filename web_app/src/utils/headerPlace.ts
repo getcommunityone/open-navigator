@@ -172,6 +172,7 @@ export function searchForNational(pathname: string, search: URLSearchParams, has
   if (!next.has('state') && !next.has('city')) return null
   next.delete('state')
   next.delete('city')
+  next.delete('town')
   next.delete(MAP_STATE_PARAM)
   // The page is remounted on this change (Layout); its fresh mount reads `?screen=`, so a stale mid-story screen must not travel.
   if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
@@ -193,6 +194,7 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
   if (stateIsAFilter(pathname)) return next
   next.delete('state')
   next.delete('city')
+  next.delete('town')
   next.delete('scope')
   const st = (loc.state ?? '').trim().toUpperCase()
   if (STATE_CODES.includes(st) && isGovernmentMap(pathname, next)) return withMapState(next, st)
@@ -202,7 +204,7 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
     if (c) next.set('city', c)
   }
   // A picked town opens on its own decisions, not on the filter the last list had (#5566).
-  if (pathname === '/') for (const key of ['feed', 'topic', 'town']) next.delete(key)
+  if (pathname === '/') for (const key of ['feed', 'topic']) next.delete(key)
   next.delete('page')
   next.delete(MAP_STATE_PARAM)
   if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
@@ -258,6 +260,7 @@ export function searchForScope(pathname: string, search: URLSearchParams, target
   if (isScopeAwarePath(pathname)) {
     next.delete('state')
     next.delete('city')
+    next.delete('town')
     next.delete('page')
     if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
     if (target === 'place') {

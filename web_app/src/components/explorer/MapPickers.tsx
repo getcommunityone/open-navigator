@@ -11,11 +11,11 @@ export interface PickerOption {
 }
 
 /** A labelled picker, as tall as a thumb. */
-export function MapPicker({ label, help, value, options, onPick }: { label: string; help?: string; value: string; options: readonly PickerOption[]; onPick: (value: string) => void }) {
+export function MapPicker({ label, quiet = false, help, value, options, onPick }: { label: string; /** The label is only heard on a phone, where the value says it (#5863). */ quiet?: boolean; help?: string; value: string; options: readonly PickerOption[]; onPick: (value: string) => void }) {
   const id = useId()
   return (
     <div className="min-w-0 flex-1">
-      <div className="flex min-h-6 items-center gap-1">
+      <div className={`flex min-h-6 items-center gap-1 ${quiet ? 'max-sm:sr-only' : ''}`}>
         <label htmlFor={id} className="text-[13px] font-semibold text-slate-700">
           {label}
         </label>

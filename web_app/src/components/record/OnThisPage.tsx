@@ -7,7 +7,7 @@ export interface PagePart {
 }
 
 /** Brings a part to the top of the screen, and the keyboard with it, so Tab goes on from there. */
-function goTo(id: string) {
+export function goTo(id: string) {
   const part = document.getElementById(id)
   if (!part) return
   part.scrollIntoView({ block: 'start' })

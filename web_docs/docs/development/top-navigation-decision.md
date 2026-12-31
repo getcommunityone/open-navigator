@@ -165,6 +165,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     header is 1 px taller, not 7 px.
   - A signed-in reader on a phone narrower than 400 px has the bell, Saved and the profile button; the site's name
     beside the logo gives way there so nothing overlaps.
+- **Changed on 31 December 2026 (#5863):** a phone shows All, Split votes and **More topics**, whole. The next point is how it was.
 - **The feed's filters are one line on a phone.** Below 640 px the four buttons are one line that scrolls sideways
   inside itself; they took three lines (148 px). On a 390 px phone the first card starts 103 px sooner (1,252 px down,
   from 1,355). The page itself never scrolls sideways. From 640 px the buttons wrap as before.
@@ -176,7 +177,7 @@ Two more differences from the prototypes as updated on 28 December 2026
     and the row is 296 px, so its last 16 px stay past the edge.
 
 Code: `web_app/src/components/SiteHeader.tsx` (`.sh-saved`, `data-testid="header-saved-link"`),
-`web_app/src/components/feed/Feed.tsx` (`FILTER_ROW`, `filterScrollLeft`, `showChosenFilter`).
+`web_app/src/components/feed/Feed.tsx` (`TopicRow`, since #5863).
 
 ### The Maps tab opens the map (#5505)
 
@@ -196,6 +197,13 @@ and how votes went. So nothing was rebuilt; the tab now points at it
   `?meeting=data-centers` with none. Data centers is the first topic of the list, the one the **Local issues** button
   already opened. **Community data** is one press away, on the same state. The header, the phone bar, the account menu, the
   shortcuts and Home's tile all use `mapsEntryHref`. The next two lines say what came before.
+- **Changed 31 December 2026 ([#5858](https://github.com/getcommunityone/open-navigator/issues/5858)):** one row stands over
+  the map: the **Local issues / Community data** switch, the address search on a computer, and **More**, which opens
+  Analysis, Scorecard and Data stories. Those pages keep their own row of tabs. The word "Maps" over the map is for screen
+  readers, since the menu already says it. The map starts about 80 px higher.
+  On the map of the reader's own state, their county has an outline, a line in the key and its own count in the dark bar,
+  with a button that opens it. It comes from the saved town's county, and is never put in the address. The title still
+  speaks for the whole state. Outside that state, or with another county open, nothing is marked.
 - **Maps**, in the header and in the phone's bottom bar, opens the map explorer at `DATA_EXPLORER_ENTRY`
   (`/data-explorer/map/us/2024/median_household_income`), the page every other "explore the map" link opens. The tab
   is marked as the current page on the explorer and on `/maps`.

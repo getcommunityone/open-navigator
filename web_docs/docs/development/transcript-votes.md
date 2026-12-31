@@ -17,6 +17,10 @@ government's and not junk; the same rule as `llm.typesafe.screen_propositions`) 
 - a **vote call**: "all in favor", "any opposed", "roll call", "call the question" (`_VOTE_CALL` in `llm.typesafe.episodes`);
 - a **result**: "the motion carries", "motion failed", "the ayes have it", "passes unanimously".
 
+- a **roll answered one by one** (`votes-v3`, #5821): "Voting, Mr. P. Yes. Yes. No. … Petition is approved". Three to 15
+  answers, with nothing between them but names after a title and caption marks, then the result. Each answer was heard, so
+  the count stands even when a petition with more yes votes than no failed: some boards need more than a majority.
+
 A call and the result spoken after it are one vote, not two. Votes are numbered 1..n by position in the transcript.
 The transcript is read DB-first (`segments`, then `caption_text_timed`, then `raw_text`).
 
@@ -38,7 +42,7 @@ Table `bronze.bronze_meeting_vote`, primary key `(video_id, vote_no)`. Served as
 | `passage` | Verbatim window around the vote, at most 1,500 characters. |
 | `start_seconds` | Seconds into the video when the captions are timed, else null. |
 | `video_url` | YouTube link that jumps to the vote (`&t=<seconds>s`) when `start_seconds` is known. |
-| `extractor_version` | `votes-v2` (#3311: spoken result tallies such as "approved five to two", roll calls opened as "call roll", `no_opposition`). |
+| `extractor_version` | `votes-v3` (#5821: a roll answered one by one after "voting"), `votes-v2` (#3311: spoken result tallies such as "approved five to two", roll calls opened as "call roll", `no_opposition`). |
 
 Privacy: the episode pre-screen (`llm.typesafe.episodes._privacy_reasons`: case numbers, street addresses, a child at
 a school) runs on every kept text. A flagged motion is dropped, a flagged passage falls back to the call words, and a

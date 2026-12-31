@@ -39,3 +39,30 @@ sources:
             description: UTC date of the comment scan.
           - name: captured_at
             description: UTC timestamp of capture.
+      - name: bronze_youtube_most_replayed
+        description: >
+          YouTube's "most replayed" graph, one row per point (100 a video), from
+          scrapers.youtube.viral_signals fetch-peaks (#5924).
+        columns:
+          - name: video_id
+            description: YouTube video ID.
+          - name: start_seconds
+            description: Where the point starts in the video, in seconds.
+          - name: end_seconds
+            description: Where the point ends in the video, in seconds.
+          - name: intensity
+            description: How often this part is replayed, from 0 to 1 (the video's own highest point).
+          - name: peak_rank
+            description: 1 for the video's most replayed moment, 2 for the next; null when the point is in no peak.
+          - name: captured_at
+            description: UTC timestamp of capture.
+      - name: bronze_youtube_most_replayed_check
+        description: >
+          One row per video whose graph was asked for (#5924). point_count 0 means YouTube showed none.
+        columns:
+          - name: video_id
+            description: YouTube video ID.
+          - name: point_count
+            description: Points in the graph; 0 when YouTube shows none.
+          - name: checked_at
+            description: UTC timestamp of the last read.

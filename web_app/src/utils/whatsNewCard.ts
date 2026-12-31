@@ -2,6 +2,7 @@
 import type { MeetingCard } from '../api/meetings'
 import type { ApiCard } from '../components/StoryLenses'
 import { meetingPageHref } from '../lib/meetingHref'
+import { vimeoEmbedUrl } from '../lib/vimeoEmbed'
 import { SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 
 // "What's New" rail renders the most recent meetings in the same tiles the topic
@@ -25,9 +26,39 @@ export function platformSourceNote(m: MeetingCard): string | undefined {
   return m.platform_label ? `Posted on the government's ${m.platform_label} page` : undefined
 }
 
+const GENERIC_RECORD_TITLE = /^(agenda|minutes|agenda and minutes|meeting records?|untitled meeting)$/i
+
+/** A title that only says which file it is ("Agenda"), so it names no meeting (#5777). */
+export function isGenericRecordTitle(title?: string | null): boolean {
+  const t = (title ?? '').trim()
+  return !t || GENERIC_RECORD_TITLE.test(t)
+}
+
+/** What was on the agenda, in its own words (#5814): "On the agenda: Rezoning on Main Street; 2027 budget". */
+export function agendaLine(m: MeetingCard): string | undefined {
+  return m.agenda_items && m.agenda_items.length > 0 ? `On the agenda: ${m.agenda_items.join('; ')}` : undefined
+}
+
+/** A file's name isn't a meeting's: "Agenda" alone names none (#5777). */
+export function platformTitle(m: MeetingCard): string {
+  return isGenericRecordTitle(m.title) ? 'Public meeting' : m.title!.trim()
+}
+
+/** Our page for a platform meeting (#5915). */
+export function platformMeetingPath(platformMeetingId: string): string {
+  return `/meetings/platform/${encodeURIComponent(platformMeetingId)}`
+}
+
+/** The government's own records for a platform meeting: its page there, or, where that is the Vimeo recording, its agenda or minutes. */
+export function recordsLink(m: MeetingCard | null | undefined): string | null {
+  if (!m || !isPlatformMeeting(m)) return null
+  const page = vimeoEmbedUrl(m.source_url) ? null : m.source_url
+  return page || m.agenda_url || m.minutes_url || null
+}
+
 export function meetingHref(m: MeetingCard): string | undefined {
-  // #4605: a platform meeting has no page of ours; it opens the meeting's page on the government's platform.
-  if (isPlatformMeeting(m)) return m.source_url || undefined
+  // #5915: a platform meeting recorded on Vimeo plays on our page. #4605: any other opens its page on the government's platform.
+  if (isPlatformMeeting(m)) return m.platform_meeting_id && vimeoEmbedUrl(m.video_url) ? platformMeetingPath(m.platform_meeting_id) : m.source_url || undefined
   // #3069: always our own meeting page (video on top, summary below), never an off-site recording.
   return meetingPageHref({ meetingId: m.analyzed !== false ? m.meeting_id : null, videoId: m.video_id, url: m.video_url }) ?? undefined
 }
@@ -38,7 +69,7 @@ export function meetingToCard(m: MeetingCard): ApiCard {
     // #4605: labelled by the records it links to, never as transcribed or analyzed; no counts exist.
     const label = m.record_label || 'Meeting records'
     return {
-      headline: m.title || label,
+      headline: platformTitle(m),
       stats: [],
       jurisdiction: m.city || m.jurisdiction || '',
       date: m.date || undefined,
@@ -46,7 +77,7 @@ export function meetingToCard(m: MeetingCard): ApiCard {
       state_code: m.state_code || undefined,
       state: m.state || undefined,
       video_id: null,
-      description: platformSourceNote(m),
+      description: agendaLine(m) ?? platformSourceNote(m),
       status: label,
     }
   }

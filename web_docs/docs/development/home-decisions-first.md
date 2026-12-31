@@ -48,19 +48,39 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 - **What people say at meetings** has the reader's state's own speakers, and its label, count and link name that state. A
   state with no topic that has both sides on record gets the whole country's, labelled National. The API says which it was
   (`state_code`), and the page follows the answer, never the request.
-- **What people are talking about**, between two decisions, counts the reader's state, or the whole country when the state
-  has no speaker on record.
+- **What people are talking about**, between two decisions, counts the reader's town, its county and its school boards, and
+  names the town (#5831). With no speaker on record there it isn't shown: it never widens to the state or the country. On a
+  state's address it counts that state, or the whole country when the state has no speaker on record. See
+  [A town's page](./what-people-say-page.md#a-towns-page-5831).
 - **Maps** opens on local issues: see [The Maps tab opens the map](./top-navigation-decision.md#the-maps-tab-opens-the-map-5505).
 - **On a phone, a town's own news and dates come before its state's bills.** The laws and bills are last of the three.
 
-`homeState` in `web_app/src/utils/feed.ts` gives the state for the two counts. On National, and with no town, it gives none.
+In `web_app/src/utils/feed.ts`, `homeState` gives the state for the quotes and `talkingAbout` the place for the count of
+speakers. On National, and with no town, both give the whole country.
+
+## My block: 31 December 2026 (#5624)
+
+Signed in, a reader with a town has a **My block** tab beside it (`/?scope=block`,
+[#5624](https://github.com/getcommunityone/open-navigator/issues/5624)). It lists the newest decisions on record around the
+neighborhood saved with their account, and says how far that reaches ("within a mile of the middle of your neighborhood").
+
+- The saved neighborhood is read from the account (`GET /api/me/neighborhood`). It is never in the address, browser storage or a
+  log. Only the Census block group is kept, never a street address.
+- With none saved, it offers to choose one, and says what is kept first. With no decisions there, it says so and links to the
+  town's. It never fills in with another place's.
+- **Watch Reels near you** opens the same neighborhood in [Reels](./reels-design.md#my-block).
+- Signed out, there is no tab, and the address shows the town's list.
 
 ## Fewer filters, no dead end: 30 December 2026 (#5798)
 
-- **No meeting on record.** The next meetings' card says so in one line and goes under **How your officials voted**. Its one link
+- **No meeting on record.** The next meetings' card says so in one line and goes last, under the weekly email, which stands second
+  beside the feed so its button is on the first screen (#5861). Its one link
   is the town's own schedule (`participation.meetings_page_url` in `GET /api/places/{id}/upcoming-meetings`), else the town's
   Meetings page.
 - **One row of topic buttons** on a computer: All, Split votes and three topics, then **More topics** (`TOP_TOPICS`).
+- **On a phone** (31 December 2026, #5863): All, Split votes and the topic picked, each whole, then **More topics**. Until then
+  the row scrolled sideways and was cut through a word. A headline over 90 letters is one size smaller, in the same words, and
+  the summary has two lines, so the weekly email's button is nearer the first screen. The card says the email is free.
 - **"Because you follow Tuscaloosa"** is on a card only when the list has more than one town. With one, the heading names it.
 
 ## How much is on record: 30 December 2026 (#5815)
@@ -114,7 +134,9 @@ All three pass through `redact_response`.
   address `?feed=contested` opens it.
 - **Followed topics stay in the reader's towns.** The country's meetings on those topics are in everyone's list, **Topics you
   follow**.
-- **Result badges** have one look for every result, and the word is always there. "Not stated" and the like get no badge.
+- **Result badges** use the site's result colours (`TONE_CLASS`), the same as Reels and a decision's page, and the word is
+  always there. Until 31 December 2026 every result had one colour, so "Denied" looked like "Approved" (#5861). "Not stated"
+  and the like get no badge.
 - **Watch at 7:26** shows only when we hold the moment. Otherwise the button says **Watch meeting**.
 - **A card with no recording** shows the town's own photo with its credit, or a drawing marked as an illustration.
 - **The count in What people are talking about** is the count of the page it opens, `/what-people-say`
@@ -130,7 +152,7 @@ All three pass through `redact_response`.
 
 | Was on Home | Now |
 | --- | --- |
-| How it works (`/#how-it-works`) | `/how-it-works`, also linked under the feed |
+| How it works (`/#how-it-works`) | `/about`, Our mission (#5845) |
 | Our mission (`/#impact`) and the strategic plan | `/about#impact` and `/about` |
 | The search section (`/#search`, `/?q=`) | `/search`, with the same words and place |
 | Government spending | Beside the feed only, not before a town is known |

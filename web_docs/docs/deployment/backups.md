@@ -40,6 +40,8 @@ backup before it is from 2 December 2026** (31.6 GB on Drive).
 - **It deletes nothing on Drive** and never writes over a file that differs. A person removes old copies.
 - **If a night ends early,** the next one sends only what is missing. The source tables that changed most go first. Each
   night also adds the tables made since the copy began.
+- **Disk room:** a piece is copied only when 20 GB stays free on the Linux disk and 12 GB on C:. The rest of the round goes on
+  without it, and the night ends with an alert that names the pieces left out.
 - **It never blocks a rebuild for long:** it holds the dbt build lock while it reads a piece, and lets go while it uploads.
 - **It tells you.** One [job alert](../development/job-alerts.md) when a run fails or is stopped, when a copy finishes, and
   when a copy is still unfinished after ten nights.

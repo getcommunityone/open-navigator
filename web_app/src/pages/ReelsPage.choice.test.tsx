@@ -9,7 +9,7 @@ import type { MeetingMap, ReelsOverview } from '../api/reelMap'
 import { fetchReels, type ReelClip } from '../api/reels'
 import AllTowns from '../components/reels/map/AllTowns'
 import TopicMap from '../components/reels/map/TopicMap'
-import ReelSearch from '../components/reels/ReelSearch'
+import ReelSearch, { openingChoice } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
 import { choiceFeed } from '../components/reels/useReels'
 import { readChoice, type ReelChoice } from '../utils/reelChoice'
@@ -214,8 +214,19 @@ describe('Search reels', () => {
   })
   it('lists the main feed before a word is typed', async () => {
     const html = await search('', [clip()], 2325)
-    expect(words(html)).toContain('All 2,325 clips')
-    expect(playAlls(html)).toEqual([])
+    expect(words(html)).toContain('Everywhere 2,325 clips')
+    expect(playAlls(html)).toEqual(['Play all 2,325: Everywhere'])
+    // Where a clip starts in its meeting says nothing in a list of many meetings (#5834).
+    expect(words(html)).not.toMatch(/\d:\d\d/)
+  })
+  it('opens on the reader’s first town that has a clip, else on everyone’s, and typed words win (#5834)', () => {
+    const towns = [{ id: 'testville_1' }, { id: 'sampleton_2' }]
+    expect(openingChoice('', undefined, towns, false)).toEqual({ kind: 'place', value: 'testville_1' })
+    expect(openingChoice('', undefined, [], false)).toBeNull()
+    // Until the counts say which town has a clip, none is guessed.
+    expect(openingChoice('', undefined, [], true)).toBeUndefined()
+    expect(openingChoice('', null, towns, false)).toBeNull()
+    expect(openingChoice('zoning', { kind: 'topic', value: 'parking' }, towns, false)).toEqual({ kind: 'q', value: 'zoning' })
   })
   it('with no clip says so and goes on to the site’s own search, in the search and at its own address', async () => {
     for (const html of [await search('zzqq x', []), await page('/reels?q=zzqq+x', [], 0)]) {

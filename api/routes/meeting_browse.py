@@ -79,18 +79,19 @@ NULL on a malformed value) and rendered ISO in Python.
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import date
 from typing import Any, List, Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from api.content_safety import safe_sql
+from api.content_safety import is_unsafe, safe_sql
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.decision_themes import theme_of, wordings_for
@@ -171,7 +172,7 @@ class MeetingCard(HeadlineFields):
     openpublica_url: Optional[str] = None
     # A meeting read from a meeting platform (source="platform", #4605): what records
     # it links to ("Agenda and minutes"), the platform's name, and the meeting's page
-    # there (source_url). Never transcribed or analyzed: no counts, no meeting page.
+    # there (source_url). Never transcribed or analyzed: no counts. Its own page is for a Vimeo recording (#5915).
     platform_meeting_id: str | None = None
     platform: str | None = None
     platform_label: str | None = None
@@ -179,6 +180,8 @@ class MeetingCard(HeadlineFields):
     source_url: str | None = None
     agenda_url: str | None = None
     minutes_url: str | None = None
+    # Up to three items of its agenda, in the agenda's own words (#5814); empty when we have none.
+    agenda_items: list[str] = Field(default_factory=list)
     # Governing body that held the meeting (public.meeting_body_type, #2822); null
     # when the body is not known.
     body_type: Optional[str] = None
@@ -453,11 +456,15 @@ def _scope_filters(
 # Columns every leg of the recent union carries for a platform meeting (#4605); null
 # on the other legs. pf_body_type / pf_body_type_label are the platform meeting's own
 # body (place_platform_meeting has no video_id for the meeting_body_type lookup).
+# A platform meeting's name: its board's when the title is only a file's ("Agenda").
+_PF_TITLE = """CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
+                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END"""
+
 _PF_COLS = (
     "pf_id", "pf_platform", "pf_platform_label", "pf_record_label", "pf_source_url",
     "pf_agenda_url", "pf_minutes_url", "pf_body_type", "pf_body_type_label",
 )
-_PF_NULLS = ",\n            ".join(f"NULL::text AS {c}" for c in _PF_COLS)
+_PF_NULLS = ",\n            ".join([*(f"NULL::text AS {c}" for c in _PF_COLS), "NULL::text AS pf_agenda_items"])
 
 # The tables of a place's own list (#4605); a missing one serves the list without both.
 PLACE_LEG_TABLES = ("place_transcribed_meeting", "place_platform_meeting")
@@ -609,8 +616,7 @@ def _recent_union_sql(
         SELECT
             FALSE AS analyzed,
             NULL::bigint AS event_meeting_id,
-            CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
-                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END AS meeting_title,
+            {_PF_TITLE} AS meeting_title,
             p.jurisdiction_name,
             NULL::text AS city,
             p.state_code,
@@ -634,7 +640,9 @@ def _recent_union_sql(
             p.agenda_url AS pf_agenda_url,
             p.minutes_url AS pf_minutes_url,
             p.body_type AS pf_body_type,
-            p.body_type_label AS pf_body_type_label
+            p.body_type_label AS pf_body_type_label,
+            -- From the whole row, so a database published before the column (#5814) still answers.
+            to_jsonb(p) ->> 'agenda_items' AS pf_agenda_items
             {p_bt_select}
         FROM place_platform_meeting p
         WHERE {p_where}
@@ -950,6 +958,11 @@ def _place_id(row: Any, column: str = "jurisdiction_id") -> str | None:
     return (row[column] or None) if column in set(row.keys()) else None
 
 
+def _agenda_items(raw: str | None) -> list[str]:
+    """The items to serve (#5814): the picker passed them through the privacy filter; unsafe words are checked here."""
+    return [item for item in json.loads(raw or "null") or [] if not is_unsafe(item)]
+
+
 def _platform_card(row: Any) -> MeetingCard:
     """A meeting read from a meeting platform (#4605): its records and its source page, nothing more.
 
@@ -979,6 +992,7 @@ def _platform_card(row: Any) -> MeetingCard:
         source_url=row["pf_source_url"],
         agenda_url=row["pf_agenda_url"],
         minutes_url=row["pf_minutes_url"],
+        agenda_items=_agenda_items(row["pf_agenda_items"]),
         **_body_fields(row),
     )
 
@@ -1153,6 +1167,60 @@ async def list_meeting_topics(
         return MeetingTopicsResponse(
             topics=[MeetingTopic(slug=t.slug, label=t.label) for t in DECISION_TOPICS if t.slug in held]
         )
+
+
+# One row of the place list's platform leg (#4605), by its key. The title and date rules are the list's own.
+_PLATFORM_MEETING_SQL = f"""
+    SELECT {_PF_TITLE} AS meeting_title, p.jurisdiction_name, NULL::text AS city, p.state_code, p.state, p.meeting_date,
+           p.video_url, p.jurisdiction_id,
+           p.platform_meeting_id AS pf_id,
+           p.platform AS pf_platform,
+           p.platform_label AS pf_platform_label,
+           p.record_label AS pf_record_label,
+           p.source_url AS pf_source_url,
+           p.agenda_url AS pf_agenda_url,
+           p.minutes_url AS pf_minutes_url,
+           p.body_type AS pf_body_type,
+           p.body_type_label AS pf_body_type_label,
+           to_jsonb(p) ->> 'agenda_items' AS pf_agenda_items
+    FROM place_platform_meeting p
+    WHERE p.platform_meeting_id = $1 AND p.meeting_date <= current_date
+      AND {safe_sql("p.meeting_title", "p.body_name")}
+"""
+
+
+@router.get("/platform/{platform_meeting_id}", response_model=MeetingCard)
+async def get_platform_meeting(
+    platform_meeting_id: str = Path(..., min_length=1, max_length=64, description="platform_meeting_id of a card."),
+) -> MeetingCard:
+    """
+    One meeting read from a meeting platform (#5915), as its card in ``GET /api/meetings`` has it.
+
+    Its own page plays a Vimeo recording. Nothing here is transcribed or analyzed. 404 when we hold no such meeting.
+    """
+    with tracer.start_as_current_span("meetings-platform-detail") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_PLATFORM_MEETING_SQL, platform_meeting_id)
+                cards = [_platform_card(r) for r in rows]
+                try:
+                    await _vouch_places(conn, cards)
+                except Exception as e:  # noqa: BLE001 — an extra must never fail the page, as in the list
+                    span.record_exception(e)
+                    logger.warning("Place id not checked for a platform meeting, so none is served: {!r}", e)
+                    for card in cards:
+                        card.jurisdiction_id = None
+                        card.jurisdiction_place_name = None
+        except asyncpg.exceptions.UndefinedTableError:
+            cards = []  # not published yet: we hold none
+        except Exception as e:  # noqa: BLE001 — surface a clean 500
+            span.record_exception(e)
+            logger.error("Platform meeting query failed: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load the meeting") from e
+    if not cards:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    return await redact_response(cards[0], TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 
 @router.get("", response_model=MeetingListResponse)
