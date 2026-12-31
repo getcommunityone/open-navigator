@@ -30,7 +30,7 @@ Four sources, in order of preference when two describe the same meeting:
               A posted agenda whose title names the calendar's board ("Planning Commission Meeting Materials 20270104")
               is that meeting: the row keeps the calendar's name, time and place and the file's agenda link (#5889).
               With two boards on a day each file goes to its own, and one file to a meeting: another stays its own row.
-              A work session, a workshop, a special meeting or a committee is not the board's regular meeting.
+              A work session, a workshop, a special meeting or a committee is not the board's regular meeting, and a year's schedule is no agenda.
   livestream  a government's scheduled YouTube livestream, filtered as topic_upcoming filters it. A livestream on a
               day the place already has a posted meeting is taken to be that meeting and left out.
 
@@ -46,7 +46,7 @@ the last meeting we hold has no items, nothing older stands in for it.
 Rule and coverage: web_docs/docs/development/upcoming-meetings.md.
 */
 
-{% set other_session_regex = '\\m(work ?sessions?|workshops?|study sessions?|special|retreat|sub ?committee|committee)\\M' %}
+{% set other_session_regex = '\\m(work ?sessions?|workshops?|study sessions?|special|retreat|sub ?committee|committee|schedule)\\M' %}
 
 with
 

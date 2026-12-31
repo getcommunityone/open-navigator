@@ -39,7 +39,7 @@ shown only with evidence that it is about the topic.
   title holds the calendar's board name as whole words: "Planning Commission Meeting Materials 20270104" is Mountain Brook's
   "Planning Commission", 5:30 PM. The row keeps the calendar's name, time and place and takes the file's agenda link and
   items. With two boards on a day each file goes to its own, and a meeting takes one file. A work session, workshop, special
-  meeting or committee is not taken for the board's regular meeting, and a one-word board name must be the whole title. A
+  meeting, committee or year's schedule is not taken for the board's regular meeting, and a one-word board name must be the whole title. A
   file that names no board is not guessed: it stays its own row.
 - **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
 - **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
