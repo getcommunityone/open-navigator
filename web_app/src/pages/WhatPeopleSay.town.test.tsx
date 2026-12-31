@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const get = vi.hoisted(() => vi.fn(async (_path: string, _o?: { params?: Record<string, string> }) => ({ data: {} })))
+const get = vi.hoisted(() => vi.fn<(path: string, o?: { params?: Record<string, string> }) => Promise<{ data: object }>>(async () => ({ data: {} })))
 vi.mock('../lib/api', () => ({ default: { get } }))
 
 import { fetchDataCenterCommentMeetings } from '../api/dataCenters'
