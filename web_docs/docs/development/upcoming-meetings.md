@@ -107,14 +107,15 @@ name. A rule can still miss one: a name made only of ordinary words is not told 
 **A home address goes, the request stays (rules version 9).** An item that ends in a home address is shown up to the address:
 "Amended development plan for the townhome project approved on July 6, 2026 zoned Res-F" for Mountain Brook's Planning
 Commission of 4 January 2027. The address, and anything after it, is left off. An item that opens with its address, or
-breaks off without it, is still left out whole. On the 2,378 agendas of the next 14 days this added 34 items and took away
-5 (a rezoning or a site plan now comes before a routine resolution). All 34 were read: no person's name and no home
+breaks off without it, is still left out whole. So is one that gives a home's lot number, or names the person or agent
+asking. On the 2,378 agendas of the next 14 days this added 31 items, and 423 agendas have items instead of 411. A rezoning or
+a site plan now comes before a routine resolution. All 31 were read: no private person's name and no home
 address. The two samples in the table are from version 7 and were not drawn again.
 
-Stricter rules pick from fewer agendas: 18,207 of the 52,170 read (35%).
+Stricter rules pick from fewer agendas: 18,168 of the 52,170 read (35%).
 
 On 2026-12-31 the next 14 days had 7,658 meetings at 2,222 places: 415 show their agenda's items, 1,968 only the agenda
-link, 954 the board's last meeting, and 4,321 "No agenda on file yet" alone. Before, none said what it was about.
+link, 953 the board's last meeting, and 4,322 "No agenda on file yet" alone. Before, none said what it was about.
 
 ## How it stays current
 
