@@ -273,11 +273,18 @@ a reload or a shared link gives the same clips and the same label.
 
 ### Search reels
 
-The magnifier beside the tabs, or beside the town's name, opens it in the card's place. Before a word is typed it lists the
-main feed. A result shows its still, headline, place and date with the words marked, and plays at its own number in the
-list. A reader with a town has **Clips from everywhere** at the top, with how many there are
-([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
+The magnifier beside the tabs, or beside the town's name, opens Search reels ([#5589](https://github.com/getcommunityone/open-navigator/issues/5589),
+[#5834](https://github.com/getcommunityone/open-navigator/issues/5834)). From 1,024 px it uses the full page width: all
+topics with their clip counts sit in a dark-scrolled vertical list on the left, and clip picture cards sit in a multi-column
+grid beside them. On a phone, topics wrap without hidden sideways scrolling and the whole view uses one vertical dark
+scrollbar.
 
+- **Own towns first:** before a word is typed or a topic is picked, a reader with a town sees their own towns' clips first,
+  named, with **Clips from everywhere** one press away ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
+- **Topics filter in place:** pressing a topic highlights it and filters the clip grid inside Search reels; pressing it again
+  clears the filter. **Play all N** opens the filtered list, and pressing any clip card plays it at its place in the list.
+- **Clean picture cards:** each card shows the clip's still, headline, matched text or mention count, place and date, without
+  an unlabeled raw timestamp.
 - **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
 - **Every word has to be there.** Five letters or more match anywhere ("zoning" finds "rezoning"), fewer only where a word

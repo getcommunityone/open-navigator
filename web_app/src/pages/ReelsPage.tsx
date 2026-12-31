@@ -408,9 +408,9 @@ export default function ReelsPage() {
       <main id="main-content" tabIndex={-1} className="mx-auto flex h-[calc(100dvh-var(--site-header-h,56px)-var(--phone-nav-height,0px))] min-h-[440px] max-w-[465px] focus:outline-none lg:[@media(min-height:641px)]:h-[calc(100dvh-var(--site-header-h,56px)-36px)] lg:max-w-[1240px] lg:justify-center lg:gap-10 lg:px-6">
         <h1 className="sr-only">Reels</h1>
         {/* The box to sign in takes the card's room: on a short screen the two scroll together, so no button is out of reach. */}
-        <div className={`flex min-w-0 flex-1 flex-col bg-stone-950 md:rounded-b-2xl lg:max-w-[400px] xl:max-w-[440px] ${prompt ? 'overflow-y-auto' : ''}`} data-testid="reel-column">
+        <div className={`flex min-w-0 flex-1 flex-col bg-stone-950 md:rounded-b-2xl ${searching ? 'lg:max-w-none' : 'lg:max-w-[400px] xl:max-w-[440px]'} ${prompt ? 'overflow-y-auto' : ''}`} data-testid="reel-column">
           {searching ? (
-            <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} everywhere={townReader} />
+            <ReelSearch start={choice?.kind === 'q' ? choice.value : ''} initialTopic={choice?.kind === 'topic' ? choice.value : null} currentId={near?.id ?? ''} onPlay={choose} onClose={closeSearch} everywhere={townReader} own={townReader ? listedPlaces : undefined} />
           ) : (
             <>
               {choice && label && !pills ? (

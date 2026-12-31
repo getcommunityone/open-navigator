@@ -182,17 +182,16 @@ describe('the lists', () => {
     expect(html).toContain('aria-label="Testville, AL, Clip: Data center"')
     expect(html).not.toContain('Summary')
   })
-  it('the search offers each topic with its count, and a press plays it', () => {
+  it('the search offers each topic with its count, and pressing a topic keeps the reader in search to filter clips (#5834)', () => {
     const qc = new QueryClient()
     qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 9, places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02', themes: [], towns: [], topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }] } satisfies ReelsOverview)
     const onPlay = vi.fn()
-    let tree: ReactNode = null
-    const Capture = () => <>{(tree = ReelSearch({ currentId: '', onPlay, onClose: () => {} }))}</>
-    wrap(<Capture />, qc)
-    const topics = all(tree, (p) => 'words' in p && 'onPress' in p)[0]!
-    expect(words(wrap(<ReelSearch currentId="" onPlay={onPlay} onClose={() => {}} />, qc))).toContain('Data center 6 clips')
-    ;(topics.props.onPress as (slug: string) => void)('data-center')
-    expect(onPlay).toHaveBeenCalledWith({ kind: 'topic', value: 'data-center' })
+    const html = wrap(<ReelSearch currentId="" onPlay={onPlay} onClose={() => {}} />, qc)
+    expect(words(html)).toContain('Data center6 clips')
+    // When opened with an initial topic, the topic button is marked pressed and Play all offers that topic's clips.
+    const filtered = wrap(<ReelSearch initialTopic="data-center" currentId="" onPlay={onPlay} onClose={() => {}} />, qc)
+    expect(filtered).toContain('aria-pressed="true"')
+    expect(onPlay).not.toHaveBeenCalled()
   })
   it('a town with no meeting page to open plays its own clips', () => {
     const town: TownCount = { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: 3, meetings: 2, latest_meeting_id: null, latest_video_id: 'abcdefghijk' }
