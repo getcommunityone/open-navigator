@@ -61,6 +61,10 @@ export default function ClipCaptions({ reel, clock, running, showOwnCaptions }: 
   const ours = heard && !off
   useEffect(() => {
     if (heard) showOwnCaptions(!ours)
+    // YouTube's come back when ours go: one player serves every clip, and the next may have none of ours (#5900).
+    return () => {
+      if (ours) showOwnCaptions(true)
+    }
     // Only when ours come or go: the function is a new one on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heard, ours])

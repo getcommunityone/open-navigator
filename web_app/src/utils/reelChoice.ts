@@ -111,8 +111,8 @@ export function reelKey(e: KeyPress, pageScrolls = false): 'next' | 'previous' |
   if (e.key === 'ArrowDown') return 'nextMeeting'
   if (e.key === 'ArrowUp') return 'previousMeeting'
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-    // A slider, a row of tabs and a sheet use these two keys themselves.
-    if (inside(e.target, '[role="slider"], [role="tablist"], [role="dialog"]')) return null
+    // A video, a slider, a row of tabs and a sheet use these two keys themselves.
+    if (inside(e.target, 'video, [role="slider"], [role="tablist"], [role="dialog"]')) return null
     return e.key === 'ArrowRight' ? 'next' : 'previous'
   }
   if (e.key === 'PageDown' || e.key === 'PageUp') {

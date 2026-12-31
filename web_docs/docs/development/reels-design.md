@@ -12,7 +12,8 @@ Issues [#5431](https://github.com/getcommunityone/open-navigator/issues/5431) (t
 
 - One decision a public body made, played from the recording at the moment it was discussed.
 - The start and end come from the meeting's AI read, which marks where each decision is discussed
-  (`stg_decision_media_anchor`). A clip is 15 to 60 seconds: a longer discussion stops at a minute.
+  (`stg_decision_media_anchor`). A clip is cut at 15 to 60 seconds, and the page [plays on](#playing-on) to where the
+  discussion ends when the list says where.
 - No recorded window, no decision clip. Nothing is estimated.
 - YouTube's own player plays it with `start` and `end`, and is asked to open with its own captions on. No video is
   downloaded or re-hosted, and nothing covers the player.
@@ -136,6 +137,14 @@ is newest meeting first. A meeting's clips come in the order they happened.
 - **Private names.** Headlines and outcomes pass through the serve-time name filter (`api/privacy_redaction.py`).
   [#5471](https://github.com/getcommunityone/open-navigator/issues/5471) covers a gap in that filter: a full name after
   "Presentation by" isn't shortened yet.
+- **Removed or private YouTube videos** ([#5785](https://github.com/getcommunityone/open-navigator/issues/5785)). YouTube
+  answers with a small grey picture (120×90) in place of the still of a video that is gone. `/reels` looks at the stills of the
+  clip on the card and the two after it, playing or not, and takes out a gone clip without saying "skipped". Home's strip drops
+  the clip and fills its place from its pool. A picture that can't be fetched says nothing about the video, so the clip stays: a
+  reader whose connection drops still sees every clip.
+  `python -m scrapers.youtube.check_reel_thumbnails` keeps each video's newest answer in `bronze.bronze_youtube_video_check`,
+  and `reel.sql` leaves out the gone ones (`stg_youtube__video_gone`) without deleting any recording or transcript. It asks for
+  one picture a second and stops at a 403 or 429, and the next run goes on from there. A video that comes back returns.
 
 The video is the government's public recording, shown as the record shows it.
 
@@ -227,9 +236,11 @@ captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-na
 | | Save, in Details | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
 | | Not for me, in Details | Skips the clip for this visit |
 
-Sideways is the meeting, up and down changes meeting (owner, 31 December 2026). Going back up or down to a meeting lands on
-the clip the reader left there. Under a topic, a search or "Near you" the list is a filter, so sideways stays with that
-list's clips of the meeting, and the words over the card stay true.
+Sideways is the meeting, up and down changes meeting (owner, 31 December 2026). A meeting's clips are the list's own and,
+where the list allows, its other moments; Next goes through them in the order they happened. Before a meeting's first clip with
+no meeting before it, Prev does nothing. Going back up or down to a meeting lands on
+the clip the reader left there. Under a topic, a search, "Near you" or a reader's own list with followed topics, the list is a
+filter, so sideways stays with that list's clips of the meeting, and the words over the card stay true.
 
 **The card follows the finger** ([#5643](https://github.com/getcommunityone/open-navigator/issues/5643), 29 December 2026). The
 clip it is going to rises behind it, and a stamp says what lifting the finger will do: "Next in this meeting", "Earlier in
@@ -259,6 +270,11 @@ next reel", "i dont like waiting 3 seconds".)
 
 In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
 or, in a list narrowed by topic or date, opens the page of its newest recording.
+
+**"My block"** is on Reels for every reader, signed in or not, with or without a town
+([#5960](https://github.com/getcommunityone/open-navigator/issues/5960); owner, 31 December 2026). With a saved neighborhood it
+shows the clips there. Signed out, it opens the one-time look at `/near-home`, by location or ZIP code; block clips need the
+location, which a browser gives only to an https page or `localhost`.
 
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
 button presses that button, and holding M opens or closes the map once. Left and right are left to a slider, a row of tabs or an

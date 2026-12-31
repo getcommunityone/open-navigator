@@ -183,6 +183,18 @@ export function previousMeetingAt(shown: readonly Pick<Reel, 'id' | 'meetingId'>
   return -1
 }
 
+/**
+ * Where going up or down to a meeting lands: the clip the reader left there, when it is on the same side of this one as the
+ * meeting is; else `index`, the meeting's nearest clip. -1 when there is no meeting that way. Landing on the other side would
+ * send "Meeting before" forward, and two presses round in a circle.
+ */
+export function landingAt(shown: readonly Pick<Reel, 'id' | 'meetingId'>[], at: number, index: number, wasAt: Readonly<Record<number, string>>): number {
+  if (index < 0) return -1
+  const meeting = shown[index]?.meetingId
+  const left = meeting == null ? -1 : shown.findIndex((r) => r.id === wasAt[meeting])
+  return left >= 0 && (left - at) * (index - at) > 0 ? left : index
+}
+
 /** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
 export function nextOffset({ offset, limit, total }: { offset: number; limit: number; total: number }): number | undefined {
   return offset + limit < total ? offset + limit : undefined

@@ -18,7 +18,7 @@ vi.mock('react', async (load) => ({
   ...(await load<typeof import('react')>()),
   useState: (first: unknown) => {
     const i = page.at++
-    const slot = (page.slots[i] ??= { value: first })
+    const slot = (page.slots[i] ??= { value: typeof first === 'function' ? (first as () => unknown)() : first })
     const set = (next: unknown) => {
       if (Object.is(slot.value, next)) return
       slot.value = next
@@ -41,7 +41,7 @@ vi.mock('react', async (load) => ({
 const next = { headline: 'A vote on the pool', townName: 'Testville', place: 'Testville city' } as Reel
 const none = () => {}
 let props: Parameters<typeof ClipEnd>[0]
-let box: ReactElement<{ onPointerDown: () => void }>
+let box: ReactElement<{ onPointerDown: () => void; onFocus: () => void }>
 let sight: 'visible' | 'hidden'
 let watchers: Set<() => void>
 
@@ -95,6 +95,15 @@ describe('what follows a clip', () => {
     draw()
     vi.advanceTimersByTime(10_000)
     expect(props.onNext).not.toHaveBeenCalled()
+  })
+
+  it('stays put when the keyboard reaches the box, with “Stay here” keeping its place', () => {
+    draw()
+    box.props.onFocus()
+    draw()
+    vi.advanceTimersByTime(10_000)
+    expect(props.onNext).not.toHaveBeenCalled()
+    expect(JSON.stringify(box)).toContain('invisible')
   })
 
   it('stays put while something is open over the card, and after it closes', () => {

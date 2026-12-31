@@ -99,8 +99,8 @@ describe('the keys (#5589)', () => {
   it('M is the Topic map, Space plays, left and right change the clip and up and down the meeting', () => {
     expect(['m', 'M', ' ', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'x'].map((k) => press(k))).toEqual(['map', 'map', 'play', 'next', 'previous', 'nextMeeting', 'previousMeeting', 'nextMeeting', 'previousMeeting', null])
   })
-  it('leaves left and right to a slider, a row of tabs or a sheet that uses them', () => {
-    for (const at of ['[role="slider"]', '[role="tablist"]', '[role="dialog"]']) expect(press('ArrowRight', at)).toBeNull()
+  it('leaves left and right to a video, a slider, a row of tabs or a sheet that uses them', () => {
+    for (const at of ['video', '[role="slider"]', '[role="tablist"]', '[role="dialog"]']) expect(press('ArrowRight', at)).toBeNull()
   })
   it('Page Up and Page Down scroll when there is something to scroll', () => {
     const page = (key: string, selector: string | null, pageScrolls: boolean) =>

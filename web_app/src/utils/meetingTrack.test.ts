@@ -1,7 +1,7 @@
 // The line of marks of one meeting (#5590). Every time here is a test stand-in.
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
-import { layTrack, numbered, spread, trackEnd, trackTicks, trackTitle } from './meetingTrack'
+import { clipsOfMeeting, layTrack, meetingStep, numbered, spread, trackEnd, trackTicks, trackTitle } from './meetingTrack'
 
 const clips = (...starts: number[]): ReelClip[] =>
   starts.map((s, i) => ({ reel_id: `m${i}`, kind: 'decision' as const, event_decision_id: `m${i}`, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube' as const, start_seconds: s, end_seconds: s + 40, headline: `Item ${i}` }))
@@ -23,6 +23,32 @@ describe('which moments, and how far the line runs', () => {
     expect(trackEnd([])).toBeNull()
     expect(trackEnd(numbered(clips(10, 12 * H)))).not.toBeNull()
     expect(trackEnd(numbered(clips(10, 12 * H + 1)))).toBeNull()
+  })
+})
+
+describe('the clips Next goes through in a meeting (#5900)', () => {
+  const all = numbered(clips(100, 900, 500, 1200)).map((m) => m.reel)
+  const of = (id: string) => all.find((r) => r.id === id)!
+  // The list holds two of the meeting's decisions and two clips the meeting's own moments don't have (topic minutes).
+  const listed = [of('m0'), of('m1'), of('m2'), of('m3'), { ...of('m0'), id: 'other', meetingId: 9 }]
+  const moments = [of('m0'), of('m1')]
+
+  it('are the list’s own and the meeting’s other moments, each once', () => {
+    expect(clipsOfMeeting(listed, moments, 5, true).map((r) => r.id)).toEqual(['m0', 'm1', 'm2', 'm3'])
+    expect(clipsOfMeeting([of('m2')], moments, 5, true).map((r) => r.id)).toEqual(['m2', 'm0', 'm1'])
+    expect(clipsOfMeeting([of('m2')], moments, 5, false).map((r) => r.id)).toEqual(['m2'])
+    expect(clipsOfMeeting(listed, moments, null, true)).toEqual([])
+  })
+
+  it('are walked once each, in the order they happened, and then there is no next one', () => {
+    const meeting = clipsOfMeeting(listed, moments, 5, true)
+    const walk = (from: (typeof all)[number], way: 1 | -1) => {
+      const seen = [from.id]
+      for (let on = meetingStep(meeting, from, way, []); on && seen.length < 10; on = meetingStep(meeting, on, way, [])) seen.push(on.id)
+      return seen
+    }
+    expect(walk(of('m0'), 1)).toEqual(['m0', 'm2', 'm1', 'm3'])
+    expect(walk(of('m3'), -1)).toEqual(['m3', 'm1', 'm2', 'm0'])
   })
 })
 

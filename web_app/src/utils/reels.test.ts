@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextMeetingAt, nextOffset, previousMeetingAt, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, landingAt, myReelSources, nextMeetingAt, nextOffset, previousMeetingAt, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
 
 const clip: ReelClip = {
   reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10.7, end_seconds: 70.7,
@@ -180,6 +180,18 @@ describe('the next meeting in a list, and the one before', () => {
   it('skips the rest of this meeting and any already met, and counts a clip with no meeting as its own', () => {
     expect([nextMeetingAt(list, 0), nextMeetingAt(list, 2), nextMeetingAt(list, 4), nextMeetingAt(list, 5)]).toEqual([2, 4, 5, -1])
     expect([previousMeetingAt(list, 3), previousMeetingAt(list, 1), previousMeetingAt(list, 6)]).toEqual([2, -1, 5])
+  })
+})
+
+describe('landing back in a meeting (#5900)', () => {
+  const list = ([['a1', 1], ['x1', 2], ['a2', 1], ['x2', 2]] as const).map(([id, meetingId]) => ({ id, meetingId }))
+  it('is on the clip left there, when that is the way being gone', () => {
+    expect(landingAt(list, 2, 1, { 2: 'x1' })).toBe(1)
+    expect(landingAt(list, 0, 1, { 2: 'x2' })).toBe(3)
+  })
+  it('is never the other way, which would go round in a circle', () => {
+    expect(landingAt(list, 1, 0, { 1: 'a2' })).toBe(0)
+    expect(landingAt(list, 1, -1, { 1: 'a2' })).toBe(-1)
   })
 })
 

@@ -10,6 +10,18 @@ export interface NumberedMoment {
   reel: Reel
 }
 
+/**
+ * The clips Prev and Next go through in one meeting: the list's own, and, where the list allows, the meeting's other moments.
+ * The list's clips are all in, topic clips too, so none is passed over and no step leads back the way it came (#5900).
+ */
+export function clipsOfMeeting(shown: readonly Reel[], moments: readonly Reel[], meetingId: number | null | undefined, walk: boolean): Reel[] {
+  if (meetingId == null) return []
+  const listed = shown.filter((r) => r.meetingId === meetingId)
+  if (!walk) return listed
+  const have = new Set(listed.map((r) => r.id))
+  return [...listed, ...moments.filter((m) => m.meetingId === meetingId && !have.has(m.id))]
+}
+
 /** The meeting's moments, numbered in the order the API gives them: as they happened. */
 export const numbered = (clips: readonly ReelClip[]): NumberedMoment[] =>
   clips.flatMap((c) => reelFromClip(c) ?? []).map((reel, i) => ({ n: i + 1, reel }))

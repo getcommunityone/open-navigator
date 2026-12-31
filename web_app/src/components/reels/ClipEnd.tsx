@@ -1,6 +1,6 @@
 // What happens when a clip ends. The next clip of the same meeting plays at once (owner, 2026-12-31: no count down). One
 // from another meeting is named first, in the box where the video was, and starts after 2 seconds (owner, 2026-12-31: it
-// had jumped to a different topic); "Stay here", or any press on the box, stops that. The box also stays while something
+// had jumped to a different topic); "Stay here", any press on the box, or the keyboard reaching it, stops that. The box also stays while something
 // is open over the card, or the page is out of sight. A YouTube player is put away first, since its rules allow nothing in
 // front of it, and kept for the next clip; our own file player stays under this.
 import { useEffect, useRef, useState } from 'react'
@@ -59,8 +59,10 @@ export default function ClipEnd({ next, inMeeting, hold = false, onNext, onKeep,
   }, [auto, wait])
   const town = next ? (next.townName ?? next.place) : null
   const counting = auto && wait > 0
+  // "Stay here" keeps its place once it is there: taking it out would slide "Watch again" under the finger pressing it.
+  const [offered] = useState(() => counting)
   return (
-    <div className="absolute inset-0 z-10 flex overflow-y-auto bg-stone-950 px-4 py-1 text-center" onPointerDown={() => setStayed(true)} data-testid="clip-end">
+    <div className="absolute inset-0 z-10 flex overflow-y-auto bg-stone-950 px-4 py-1 text-center" onPointerDown={() => setStayed(true)} onFocus={() => setStayed(true)} data-testid="clip-end">
       <div className="m-auto flex w-full max-w-[340px] flex-col gap-1.5">
         <p role="status" className="sr-only">{counting ? 'Clip ended. The next one, from another meeting, starts in 2 seconds.' : 'Clip ended.'}</p>
         <button type="button" onClick={onKeep} className={`${button} bg-[#0f766e] hover:bg-[#115e59]`}>
@@ -79,8 +81,8 @@ export default function ClipEnd({ next, inMeeting, hold = false, onNext, onKeep,
           <button type="button" onClick={onAgain} className={link}>
             <RotateCcw size={15} aria-hidden="true" />Watch again
           </button>
-          {counting && (
-            <button type="button" onClick={() => setStayed(true)} className={link}>
+          {offered && (
+            <button type="button" onClick={() => setStayed(true)} className={`${link} ${counting ? '' : 'invisible'}`}>
               Stay here
             </button>
           )}
