@@ -6380,6 +6380,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reels/near": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reels Near
+         * @description Clips about the reader's block, neighborhood, ZIP or town, newest meeting first, with the count at every level.
+         */
+        post: operations["reels_near_api_reels_near_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reels/overview": {
         parameters: {
             query?: never;
@@ -6389,10 +6409,31 @@ export interface paths {
         };
         /**
          * Reels Overview
-         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first. The themes and topics
-         *     follow the date, not the theme.
+         * @description Playable clips of the kinds asked, counted by theme, by topic and by town, newest town first: every town's, or those of
+         *     the places asked for. The themes and topics follow the places and the date, not the theme.
          */
         get: operations["reels_overview_api_reels_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reels/towns/{jurisdiction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reels Town
+         * @description One town's clips from all its meetings, with their themes, checked addresses and the officials on record (#5710). 404
+         *     when it has no clip of the kinds and dates asked.
+         */
+        get: operations["reels_town_api_reels_towns__jurisdiction_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16379,6 +16420,8 @@ export interface components {
          *     null), no decision/question counts, and links to its ``video_url``.
          */
         MeetingCard: {
+            /** Agenda Items */
+            agenda_items?: string[];
             /** Agenda Url */
             agenda_url?: string | null;
             /**
@@ -17369,6 +17412,16 @@ export interface components {
             phone?: string | null;
             /** Source Url */
             source_url?: string | null;
+        };
+        /** NearLevelCount */
+        NearLevelCount: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block" | "block_group" | "tract" | "zip" | "place";
+            /** Total */
+            total: number;
         };
         /**
          * NearbySiteOut
@@ -21253,6 +21306,8 @@ export interface components {
         };
         /** ReelList */
         ReelList: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
@@ -21285,10 +21340,87 @@ export interface components {
             /** Slug */
             slug: string;
         };
-        /** ReelsOverview */
-        ReelsOverview: {
+        /** ReelsNear */
+        ReelsNear: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
+            /** Items */
+            items: components["schemas"]["ReelClip"][];
             /** Kinds */
             kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /** Levels */
+            levels?: components["schemas"]["NearLevelCount"][];
+            /** Limit */
+            limit: number;
+            /** Matched Scope */
+            matched_scope?: ("block" | "block_group" | "tract" | "place") | null;
+            /** Meeting */
+            meeting?: number | null;
+            /** Offset */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Q */
+            q?: string | null;
+            /** State */
+            state?: string | null;
+            /** Theme */
+            theme?: string | null;
+            /** Topic */
+            topic?: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ReelsNearRequest
+         * @description The narrowest area the reader's device or saved neighborhood gives. The wider ones are worked out from it.
+         */
+        ReelsNearRequest: {
+            /** Block */
+            block?: string | null;
+            /** Block Group */
+            block_group?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "decision",
+             *       "topic"
+             *     ]
+             */
+            kinds: ("decision" | "topic")[];
+            /** Level */
+            level?: ("block" | "block_group" | "tract" | "zip" | "place") | null;
+            /**
+             * Limit
+             * @default 12
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Place */
+            place?: string | null;
+            /** Tract */
+            tract?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** ReelsOverview */
+        ReelsOverview: {
+            /** First Date */
+            first_date?: string | null;
+            /** Kinds */
+            kinds: ("decision" | "topic")[];
+            /** Latest Date */
+            latest_date?: string | null;
+            /** Meetings */
+            meetings: number;
+            /** Places */
+            places: string[];
             /** Themes */
             themes: components["schemas"]["ThemeCount"][];
             /** Topics */
@@ -26014,6 +26146,28 @@ export interface components {
             meetings: number;
             /** Moments */
             moments: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /**
+         * TownMap
+         * @description One town's clips from every meeting (#5710).
+         */
+        TownMap: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Moments */
+            moments: components["schemas"]["Moment"][];
+            /** Roster */
+            roster: components["schemas"]["MapOfficial"][];
             /** State */
             state?: string | null;
             /** State Code */
@@ -37805,8 +37959,8 @@ export interface operations {
                 kinds?: string;
                 /** @description Optional topic slug (query_id) or numeric id. */
                 topic?: string | null;
-                /** @description Optional jurisdiction_id of one place, e.g. mobile_0150000. */
-                place?: string | null;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
                 /** @description Optional theme, as GET /api/reels/overview lists it, e.g. Zoning and Land Use. */
                 theme?: string | null;
                 /** @description Optional state, two capital letters, e.g. AL. */
@@ -37890,11 +38044,46 @@ export interface operations {
             };
         };
     };
+    reels_near_api_reels_near_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReelsNearRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelsNear"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reels_overview_api_reels_overview_get: {
         parameters: {
             query?: {
                 /** @description Which clips: a comma list of decision and topic. */
                 kinds?: string;
+                /** @description Optional jurisdiction_id of a place, e.g. mobile_0150000. Repeat it for the clips of any of several places. */
+                place?: string[] | null;
                 /** @description Optional theme, as this route lists it: narrows the total and the towns. */
                 theme?: string | null;
                 /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
@@ -37913,6 +38102,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReelsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reels_town_api_reels_towns__jurisdiction_id__get: {
+        parameters: {
+            query?: {
+                /** @description Which clips: a comma list of decision and topic. */
+                kinds?: string;
+                /** @description Optional first meeting date, YYYY-MM-DD: only meetings on or after it. */
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TownMap"];
                 };
             };
             /** @description Validation Error */

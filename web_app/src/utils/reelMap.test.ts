@@ -1,7 +1,7 @@
 // Records here are test stand-ins.
 import { describe, expect, it } from 'vitest'
 import type { Moment } from '../api/reelMap'
-import { bubbleSize, byOfficial, byPlace, byState, byTheme, initials, moments, readMapTab, themesTitle } from './reelMap'
+import { bubbleSize, byOfficial, byPlace, byState, byTheme, clipsHeld, initials, moments, readMapTab, themesTitle } from './reelMap'
 
 const m = (id: string, over: Partial<Moment> = {}): Moment => ({
   reel_id: id, kind: 'decision' as const, event_decision_id: id, event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube' as const, start_seconds: 10, end_seconds: 50, headline: `Item ${id}`, officials: [], ...over,
@@ -42,9 +42,9 @@ describe('moments by theme', () => {
   })
   it('names a leader only when there is one', () => {
     const t = (label: string, count: number) => ({ label, count })
-    expect(themesTitle([t('Parks', 3), t('Housing', 1)], 5)).toBe('Parks has the most: 3 of 5 moments')
-    expect(themesTitle([t('Parks', 2), t('Housing', 2)], 5)).toBe('2 topics in 5 moments')
-    expect(themesTitle([t('Parks', 1)], 1)).toBe('Parks: 1 moment')
+    expect(themesTitle([t('Parks', 3), t('Housing', 1)], 5)).toBe('Parks has the most: 3 of 5 decisions')
+    expect(themesTitle([t('Parks', 2), t('Housing', 2)], 5)).toBe('2 topics in 5 decisions')
+    expect(themesTitle([t('Parks', 1)], 1)).toBe('Parks: 1 decision')
     expect(themesTitle([], 5)).toBe('No topics on record')
   })
   it('sizes a circle by its area, never smaller than a finger needs', () => {
@@ -62,4 +62,11 @@ it('adds a state’s places up, and leaves out a place with no state on record (
     { code: 'AL', name: 'Alabama', count: 505 },
     { code: 'GA', name: 'Georgia', count: 7 },
   ])
+})
+
+it('says how many clips, from how many meetings, and of which months (#5710)', () => {
+  const held = { total: 1163, meetings: 99, first_date: '2025-01-27', latest_date: '2026-12-16' }
+  expect(clipsHeld(held)).toBe('1,163 clips from 99 meetings, Jan 2025 to Dec 2026')
+  expect(clipsHeld({ total: 1, meetings: 1, first_date: '2026-12-01', latest_date: '2026-12-16' })).toBe('1 clip from 1 meeting, Dec 2026')
+  expect(clipsHeld({ total: 2, meetings: 1, first_date: null, latest_date: null })).toBe('2 clips from 1 meeting')
 })

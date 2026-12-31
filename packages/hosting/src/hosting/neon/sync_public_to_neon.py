@@ -595,6 +595,8 @@ LAKEBASE_SERVING = frozenset(
         # every clip Reels plays, the topic clips with them (#5698): under 10k small rows
         "reel",
         "reel_topic",
+        "reel_area",
+        "census_tract_zip",
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",
