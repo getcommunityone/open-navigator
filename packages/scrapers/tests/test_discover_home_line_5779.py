@@ -9,6 +9,7 @@ import asyncio
 import httpx
 import pytest
 from scrapers.discovery import dead_hosts as dh
+from scrapers.discovery import scrape_http as sh
 from scrapers.discovery import survey_meeting_sources as sms
 from scrapers.discovery.platform_detector import detect_platform
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
@@ -124,3 +125,20 @@ def test_a_citys_own_calendar_is_not_legistar():
 
 def test_a_real_legistar_calendar_still_is():
     assert detect_platform("https://chicago.legistar.com/Calendar.aspx") == "legistar"
+
+
+@pytest.mark.parametrize("status, kept", [(200, [TOWN]), (403, [])])
+def test_a_site_that_cuts_the_vpn_off_is_read_from_the_home_line_from_then_on(monkeypatch, status, kept):
+    """mtnbrook.org: the VPN connection ends with an empty ConnectError after 13 seconds, on every page."""
+    from scrapers.net import direct
+
+    remembered: list[str] = []
+
+    async def cut_off(client, url, **kw):
+        raise httpx.ConnectError("")
+
+    monkeypatch.setattr(sh, "_async_get_with_vpn_bypass", cut_off)
+    monkeypatch.setattr(direct, "_retry_direct", lambda client, url, kw, exc: _resp(status))
+    monkeypatch.setattr(sh, "remember_direct_host", remembered.append)
+    assert asyncio.run(sh.async_get_with_vpn_bypass(None, TOWN)).status_code == status
+    assert remembered == kept
