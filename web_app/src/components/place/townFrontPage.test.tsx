@@ -22,6 +22,7 @@ import LatestMeetingsList from './LatestMeetingsList'
 import NextUp from './NextUp'
 import SampleTown from './SampleTown'
 import TownFollow from './TownFollow'
+import TownMenu from './TownMenu'
 import WeeklyStrip from './WeeklyStrip'
 
 const TODAY = '2026-06-15'
@@ -216,12 +217,16 @@ describe('what is coming up', () => {
 
 describe('the line under the photo', () => {
   it('says what the email is, and its button opens the box on the front page', () => {
-    const html = draw(<WeeklyStrip place={place}><button type="button">Save</button></WeeklyStrip>)
+    const html = draw(<WeeklyStrip place={place} own={<i>own</i>} menu={<TownMenu name="Testville"><button type="button">Save</button></TownMenu>} />)
     expect(html).toContain('One email a week</strong> about Testville.')
-    expect(html).not.toContain('max-sm:hidden') // a phone reads how often it comes, too
+    expect(html).toMatch(/<p class="(?![^"]*max-sm:hidden)[^"]*"><strong>One email a week/) // a phone reads how often it comes, too
     expect(html).toContain('href="/jurisdiction/testville_0100001#get-weekly"')
     expect(html.match(/Get weekly updates/g)).toHaveLength(1)
-    expect(html).toMatch(/data-testid="town-actions"[^>]*><button/)
+    expect(html.indexOf('<i>own</i>')).toBeGreaterThan(-1)
+    // The rest is in one menu, closed until pressed, with a name of its own beside the tabs' More (#5790).
+    expect(html).toMatch(/hidden=""[^>]*data-testid="town-actions"[^>]*><button/)
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('aria-label="More for Testville: save, map, another town"')
   })
 
   it('asks for an address only once that button is pressed', () => {
