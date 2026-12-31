@@ -98,7 +98,8 @@
   purpose. Its bronze transcript row still exists (it was marked excluded:/tombstone:, its text changed, or its place
   moved out of scope), its channel is gated as junk (#1771), or it is an Open Publica row whose YouTube recording now
   has a transcript in bronze_event_youtube_transcript (#5404, so int_event_documents__source keeps the YouTube row
-  instead of counting the meeting twice). Uses bronze sources only so events_text_search does not form a ref() cycle.
+  instead of counting the meeting twice). An archive.org row ('ia:', #5700) may leave while its caption file is still held:
+  its YouTube recording got a transcript, or a new upload showed that its channel films several towns. Uses bronze sources only so events_text_search does not form a ref() cycle.
   A transcript whose bronze row is GONE (without a matching YouTube transcript for an Open Publica row) is not excused:
   that is the loss the 2026-11-30 drop caused, and the guard stops it.
 #}
@@ -122,6 +123,8 @@ where nullif(trim(m.video_id), '') is not null
       -- octet_length reads the TOAST header without decompressing raw_text (#5404).
       and coalesce(octet_length(b.raw_text), 0) >= 100
   )
+union
+select 'ia:' || trim(a.identifier) from {{ source('bronze', 'bronze_internet_archive_transcript') }} a
 {%- endmacro %}
 
 {#

@@ -34,6 +34,15 @@ RECORDING_SQL = tuple(
     for table in ("recent_transcribed_meeting", "place_transcribed_meeting")
 )
 
+# An archive.org recording (#5700) the lists above don't hold: an older meeting, or one with no words yet.
+ARCHIVE_RECORDING_SQL = """
+    SELECT a.title AS meeting_title, a.meeting_date::text AS meeting_date, a.jurisdiction_id, j.name AS jurisdiction_name,
+           CASE WHEN j.jurisdiction_type <> 'county' THEN j.name END AS city, j.state_code
+    FROM meeting_internet_archive a
+    JOIN jurisdictions j ON j.jurisdiction_id = a.jurisdiction_id
+    WHERE a.identifier = substr($1::text, 4)
+"""
+
 # "Nelson City Council", "City of Mobile City Council", "Winnebago County Board": whose body it is, and of what kind.
 _BODY_OF_RE = re.compile(
     r"^(?P<who>.+?)\s+(?P<kind>city|town|village|county|borough|township)\s+(?:council|commission|board|select)", re.IGNORECASE
@@ -73,7 +82,7 @@ async def recording_details(conn: Any, video_id: str) -> dict[str, Any]:
 
     {} when no list has it. The tables are the lists' own (``meeting_browse.py``), so the page and the card agree.
     """
-    for sql in RECORDING_SQL:
+    for sql in (*RECORDING_SQL, ARCHIVE_RECORDING_SQL) if video_id.startswith("ia:") else RECORDING_SQL:
         try:
             row = await conn.fetchrow(sql, video_id)
         except Exception as err:  # noqa: BLE001 - a table not published yet: the page keeps its plain title

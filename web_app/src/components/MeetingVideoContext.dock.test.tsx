@@ -21,8 +21,8 @@ describe('the recording popup (#5679)', () => {
   })
 
   it('keeps one player for both sizes, so the video never restarts', () => {
-    expect(src.match(/<ReactPlayer$/gm) ?? src.match(/<ReactPlayer\s/g)).toHaveLength(1)
-    expect(src).not.toMatch(/docked \?\s*\(?\s*<ReactPlayer/)
+    expect(src.match(/<RecordingPlayer$/gm) ?? src.match(/<RecordingPlayer\s/g)).toHaveLength(1)
+    expect(src).not.toMatch(/docked \?\s*\(?\s*<RecordingPlayer/)
   })
 
   it('has a button to make it large again, and Close resets the size', () => {

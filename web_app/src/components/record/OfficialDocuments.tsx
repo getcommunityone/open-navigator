@@ -13,7 +13,7 @@ import { DocumentViewerProvider, useDocumentViewer } from '../DocumentViewerCont
 import PanelSkeleton from '../loading/PanelSkeleton'
 
 export interface OfficialDocumentsProps {
-  /** A YouTube id, or 'openpublica:<meeting id>'. */
+  /** A YouTube id, 'openpublica:<meeting id>' or 'ia:<archive.org id>'. */
   videoId: string
   townName?: string | null
   townId?: string | null

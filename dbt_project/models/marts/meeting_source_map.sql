@@ -14,9 +14,9 @@
 /*
     public.meeting_source_map — one government meeting, one meeting_key (#3218).
 
-    The same meeting can reach us more than once: as a YouTube video (our catalog or LocalView), as a meeting
-    platform's captions (Granicus, '<platform>:<uid>'), and as an Open Publica meeting ('openpublica:<id>'). Counting
-    each copy would count the meeting two or three times. This model gives every copy the key of the one meeting.
+    The same meeting can reach us more than once: as a YouTube video (our catalog or LocalView), as an archive.org
+    recording ('ia:<identifier>', #5700), as a meeting platform's captions (Granicus, '<platform>:<uid>'), and as an Open
+    Publica meeting ('openpublica:<id>'). Counting each copy would count the meeting two or three times. This model gives every copy the key of the one meeting.
 
     GRAIN: one row per source id: every recorded meeting in int_recorded_meeting (the catalog recorded_meeting_year
     and the topic counts read), plus every Open Publica meeting with no usable transcript.
@@ -24,14 +24,16 @@
     FK : jurisdiction_id -> jurisdictions.
 
     THE RULE. No match beats a wrong merge: a copy that nothing proves is a copy stays its own meeting.
-    Two YouTube videos of one government (#3272, #3010, int_meeting_copy__youtube), a and b with the same date and title:
+    Two YouTube videos of one government, or a YouTube video and an archive.org recording (#3272, #3010, #5700,
+    int_meeting_copy__youtube), a and b with the same date and title:
       a. same_title_overlap: the shorter one's words are in the longer one, passage for passage; or
       b. same_meeting_part: the titles give different part numbers ("Part 1", "Part 2"). The lowest part is the main
          one. The parts are one meeting but not one recording: don't read or show one in place of another.
       c. same_words: under any titles, most of the shorter one's words are in the other (a second channel, a clip).
-    An Open Publica copy, only onto a YouTube or platform copy (the one we play and read), and then onto that copy's
+    An Open Publica copy, only onto a YouTube, archive.org or platform copy (the one we play and read), and then onto that copy's
     own main video when a, b or c gives it one:
-      1. same_recording: Open Publica's own recording is the YouTube video (their source_url names it).
+      1. same_recording: Open Publica's own recording is the YouTube video (their source_url names it), or the archive.org
+         copy of that video.
       2. same_clip: Open Publica's source_url is the same Granicus clip (portal and clip_id) whose captions we hold.
       3. transcript_overlap: the two transcripts share the same spoken lines (int_meeting_copy__overlap). Both are cut
          to their first and last 8,000 characters (about 10 minutes of speech each), lower-cased into words, and split
@@ -104,7 +106,7 @@ op as (
     left join {{ ref('int_openpublica_meeting__platform_date') }} as l on l.meeting_id = o.meeting_id
 ),
 
--- The non-Open Publica copies: YouTube (catalog, LocalView) and platform captions.
+-- The non-Open Publica copies: YouTube (catalog, LocalView), archive.org and platform captions.
 recording as (
     select r.*, {{ date_in_title('r.title') }} as title_date
     from recorded as r
@@ -119,10 +121,20 @@ platform_clip as (
     where p.video_clip_id is not null and p.portal is not null
 ),
 
+-- An archive.org item that is a YouTube video. It has a row in recording only when that video's own transcript isn't held.
+archive_video as (
+    select a.youtube_video_id as video_id, min('ia:' || a.identifier) as source_id
+    from {{ ref('meeting_internet_archive') }} as a
+    join recording as r on r.source_id = 'ia:' || a.identifier
+    where a.youtube_video_id is not null
+    group by a.youtube_video_id
+),
+
 same_recording as (
     select o.source_id as op_id, r.source_id as rec_id, 'same_recording'::text as match_rule, null::numeric as score
     from op as o
-    join recording as r on r.source_id = o.op_video_id
+    left join archive_video as a on a.video_id = o.op_video_id
+    join recording as r on r.source_id = coalesce(a.source_id, o.op_video_id)
 ),
 
 same_clip as (
@@ -194,8 +206,8 @@ recording_date as (
         r.source_id,
         case
             when r.title_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date then r.title_date
-            -- No date in the title: a YouTube video's date is then its upload day, and a meeting is never after that.
-            when r.title_date is null and r.source_id !~ '^[a-z_]+:'
+            -- No date in the title: a YouTube or archive.org date is then the upload day, and a meeting is never after that.
+            when r.title_date is null and {{ is_copy_candidate('r.source_id') }}
                  and f.op_date between r.meeting_date - {{ posted_late_days }} and r.meeting_date
                 then f.op_date
             else r.meeting_date
@@ -215,6 +227,7 @@ source as (
     select
         r.source_id,
         case when r.source_id like 'openpublica:%' then 'openpublica'
+             when r.source_id like 'ia:%' then 'internet_archive'
              when r.source_id ~ '^[a-z_]+:' then 'platform'
              else 'youtube' end                   as source,
         true                                      as is_recorded,

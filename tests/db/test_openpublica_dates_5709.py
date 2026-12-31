@@ -35,7 +35,7 @@ def _model(name: str) -> str:
         "source": lambda _schema, table: f"tmp_{table}",
         "var": lambda _name, default=None: default,
     }
-    for macro in ("date_in_title", "canceled_meeting_title_regex"):
+    for macro in ("date_in_title", "canceled_meeting_title_regex", "is_copy_candidate"):
         module = env.from_string((DBT / f"macros/{macro}.sql").read_text(encoding="utf-8")).make_module(context)
         context[macro] = getattr(module, macro)
     return env.from_string((DBT / f"models/{MODELS[name]}/{name}.sql").read_text(encoding="utf-8")).render(**context)
@@ -68,6 +68,7 @@ def cur(seeded_db: str):
                     jurisdiction_name text default 'Testville', title text);
                 CREATE TEMP TABLE tmp_event_documents (video_id text, content text, content_length int,
                     document_type text default 'transcript');
+                CREATE TEMP TABLE tmp_meeting_internet_archive (identifier text, youtube_video_id text);
                 CREATE TEMP TABLE tmp_int_meeting_copy__youtube (video_id text, main_id text, match_rule text,
                     match_score numeric);
                 CREATE TEMP TABLE tmp_stg_bronze_platform_meeting (platform text, meeting_uid text, portal text,

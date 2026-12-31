@@ -19,7 +19,7 @@ schema:
   name: meeting_internet_archive
   physicalName: public.meeting_internet_archive
   logicalType: object
-  description: 'Served government meetings from archive.org''s Community Media collection matched to a jurisdiction (#4889, #4740). Links to archive.org as the source and embed player, plus the YouTube ID when the item carries one.'
+  description: 'Served government meetings from archive.org''s Community Media collection, each with its government and its day (#4889, #4740, #5700). Links to archive.org as the source and embed player, plus the YouTube ID when the item carries one. A meeting whose words we hold is also in event_documents, as ''ia:'' and its identifier.'
   properties:
   - id: identifier
     name: identifier
@@ -45,8 +45,11 @@ schema:
     name: jurisdiction_id
     logicalType: string
     physicalType: text
-    description: Matched jurisdiction identifier.
+    description: The government that met. Foreign key to jurisdictions.
     required: true
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
     quality:
     - type: library
       metric: nullValues
@@ -80,7 +83,22 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: Meeting date reported on archive.org.
+    description: The meeting's day. The title's date when it gives one, else the item's own date, which is often the upload day.
+  - id: meeting_date_source
+    name: meeting_date_source
+    logicalType: string
+    physicalType: text
+    description: Where meeting_date comes from, 'title' or 'item'. Null when there is no date.
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - title
+        - item
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: creator
     name: creator
     logicalType: string
@@ -100,7 +118,7 @@ schema:
     name: match_method
     logicalType: string
     physicalType: text
-    description: How the item matched a jurisdiction (youtube_id or uploader_seed).
+    description: How the item got its government. youtube_id is a YouTube video we already place; title, source_channel, own_channel and station_town are int_internet_archive__meeting_place's rules; uploader_seed is the hand-made list.
     required: true
     quality:
     - type: library
@@ -113,6 +131,10 @@ schema:
       arguments:
         validValues:
         - youtube_id
+        - title
+        - source_channel
+        - own_channel
+        - station_town
         - uploader_seed
       mustBe: 0
       dimension: conformity
@@ -132,7 +154,7 @@ schema:
     name: has_transcript
     logicalType: boolean
     physicalType: boolean
-    description: True only when real captions/transcript segments have been loaded.
+    description: True only when we hold the words of the item's own caption file.
     required: true
   - id: summary_status
     name: summary_status

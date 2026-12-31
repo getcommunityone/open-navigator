@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_internet_archive__transcript
+    description: >
+      The words of an archive.org recording, read from its own caption file, with their times (#5700). One row per item
+      whose file gave text. int_event_documents__source puts them beside the YouTube, platform and Open Publica transcripts.
+    columns:
+      - name: identifier
+        description: "Primary key. archive.org item identifier."
+        data_tests: [unique, not_null]
+      - name: transcript_text
+        description: "What was said."
+        data_tests: [not_null]
+      - name: segments
+        description: "The same words with their times: [{text, start, duration}], in seconds. Null for a file loaded before #5699."
+      - name: language
+        description: "The caption file's language: 'en', 'es'."
+        data_tests: [not_null]
+      - name: fetched_at
+        description: "When the file was last loaded."

@@ -5,6 +5,7 @@ import ReportMistake from '../components/ReportMistake'
 import RecordActions from '../components/actions/RecordActions'
 import { useQuery } from '@tanstack/react-query'
 import { fetchOpenPublicaByVideo } from '../api/openpublica'
+import { isRecordingId } from '../lib/archiveOrg'
 import { parseTimestamp } from '../lib/timestamp'
 import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -24,7 +25,8 @@ import { townPath } from '../utils/townPaths'
 /**
  * GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none.
  * `video_id` is the meeting's main copy (#3218): an Open Publica id ('openpublica:<id>') merged onto a YouTube meeting
- * comes back with that YouTube id, and `event_meeting_id` null when the YouTube copy has no analysed page. With no
+ * comes back with that YouTube id, and `event_meeting_id` null when the YouTube copy has no analysed page. So does an
+ * archive.org copy ('ia:<identifier>', #5700); one that is the meeting's only recording keeps its own id and page. With no
  * meeting page, the recording's light AI headline (`headline_*`, #1846) comes along when we hold one (#2602).
  */
 export interface MeetingByVideoLookup extends HeadlineFields {
@@ -50,8 +52,6 @@ export async function fetchMeetingByVideo(videoId: string): Promise<MeetingByVid
   }
 }
 
-const YT_ID = /^[A-Za-z0-9_-]{11}$/
-
 /**
  * Where a recording's link goes (#3090): its meeting page, keeping the query (?t= jumps the video); else, for a copy
  * merged onto another recording (#3218), that recording's page; null to stay.
@@ -67,7 +67,7 @@ export function meetingRedirectPath(
   const id = lookup?.event_meeting_id
   if (id != null && Number.isInteger(id) && id >= 1) return `/meetings/${id}${q}`
   const key = lookup?.video_id
-  if (key && YT_ID.test(key) && key !== currentVideoId) return `/meetings/video/${encodeURIComponent(key)}${q}`
+  if (isRecordingId(key) && key !== currentVideoId) return `/meetings/video/${encodeURIComponent(key)}${q}`
   return null
 }
 
@@ -121,7 +121,7 @@ export default function MeetingByVideo() {
   }
 
   return (
-    <MeetingVideoProvider videoId={YT_ID.test(videoId) ? videoId : null} caption={caption || title} startAt={startAt}>
+    <MeetingVideoProvider videoId={isRecordingId(videoId) ? videoId : null} caption={caption || title} startAt={startAt}>
     <div className="min-h-screen page-bg pb-8 pt-3 sm:pt-8">
       <div className="mx-auto max-w-4xl px-4">
         <RecordTrail

@@ -2173,10 +2173,11 @@ def meeting_body_exists(video_col: str, body_idx: int) -> str:
 
 
 # One meeting, one result (#3271). public.meeting_source_map gives every copy of a meeting (a YouTube video, a
-# platform's captions, an Open Publica meeting 'openpublica:<id>') the meeting_key of its main copy (#3218). These
-# fragments look the key up for 'openpublica:%' rows only (two YouTube videos of one meeting, #3272, are each listed: a
-# "Part 2" is another recording): one primary-key probe per Open Publica row, never a scan of the map. Every other row is its own key.
-_OPENPUBLICA_COPY = "'openpublica:%'"
+# platform's captions, an Open Publica meeting 'openpublica:<id>', an archive.org recording 'ia:<identifier>', #5700) the
+# meeting_key of its main copy (#3218). These fragments look the key up for Open Publica and archive.org rows only (two YouTube
+# videos of one meeting, #3272, are each listed: a "Part 2" is another recording): one primary-key probe per such row, never
+# a scan of the map. Every other row is its own key.
+_COPY_PREFIXES = "'{openpublica:%,ia:%}'::text[]"
 
 
 def meeting_key_sql(video_col: str, keyed: bool = True) -> str:
@@ -2184,29 +2185,29 @@ def meeting_key_sql(video_col: str, keyed: bool = True) -> str:
     if not keyed:
         return video_col
     return (
-        f"CASE WHEN {video_col} LIKE {_OPENPUBLICA_COPY} THEN COALESCE("
+        f"CASE WHEN {video_col} LIKE ANY ({_COPY_PREFIXES}) THEN COALESCE("
         f"(SELECT k.meeting_key FROM meeting_source_map k WHERE k.source_id = {video_col}), {video_col}) "
         f"ELSE {video_col} END"
     )
 
 
 def not_copy_of_sql(video_col: str, main_table: str) -> str:
-    """Predicate: ``video_col`` is not an Open Publica copy of a meeting whose main copy is in ``main_table``.
+    """Predicate: ``video_col`` is not an Open Publica or archive.org copy of a meeting whose main copy is in ``main_table``.
 
     ``main_table`` is ``event_meeting`` (the analysed meeting is listed instead) or ``event_documents`` (the main
-    copy's transcript is listed instead). Probes the map and the table's ``video_id`` index, Open Publica rows only.
+    copy's transcript is listed instead). Probes the map and the table's ``video_id`` index, for those rows only.
 
     Copies of analysed meetings are few (161 on 2026-12-16), so they are looked up once for the whole query (#4140):
     probing per row scanned ``event_meeting`` 1,549 times for "data centers".
     """
     if main_table == "event_meeting":
         return (
-            f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR {video_col} NOT IN (SELECT k.source_id "
+            f"({video_col} NOT LIKE ALL ({_COPY_PREFIXES}) OR {video_col} NOT IN (SELECT k.source_id "
             "FROM meeting_source_map k JOIN event_meeting mk ON mk.video_id = k.meeting_key "
             "WHERE k.meeting_key <> k.source_id))"
         )
     return (
-        f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR NOT EXISTS (SELECT 1 FROM meeting_source_map k "
+        f"({video_col} NOT LIKE ALL ({_COPY_PREFIXES}) OR NOT EXISTS (SELECT 1 FROM meeting_source_map k "
         f"JOIN {main_table} mk ON mk.video_id = k.meeting_key "
         f"WHERE k.source_id = {video_col} AND k.meeting_key <> k.source_id))"
     )

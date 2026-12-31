@@ -21,8 +21,10 @@ def _run(tmp_path: Path, **steps):
 
     def step(name, result):
         def call(*args):
-            calls.append((name, args[1:]))
-            got = steps.get(name, result)
+            # The two builds share one function: the towns first, the site's list last (#5700).
+            which = "list" if args[-1] is nightly.LIST_MODELS else name
+            calls.append((which, args[1:]))
+            got = steps.get(which, result)
             if isinstance(got, BaseException):
                 raise got
             return got
@@ -43,12 +45,12 @@ def _run(tmp_path: Path, **steps):
     return code, calls, alerts, nightly.read_runs(tmp_path)
 
 
-def test_a_good_night_runs_the_four_steps_in_order(tmp_path):
+def test_a_good_night_runs_the_five_steps_in_order(tmp_path):
     code, calls, alerts, (record,) = _run(tmp_path)
     assert (
         code == 0
         and alerts == []
-        and [c[0] for c in calls] == ["items", "places", "captions", "load"]
+        and [c[0] for c in calls] == ["items", "places", "captions", "load", "list"]
     )
     assert calls[0][1] == (date(2026, 12, 17),) and calls[2][1] == (50,)
     assert (
@@ -56,7 +58,8 @@ def test_a_good_night_runs_the_four_steps_in_order(tmp_path):
         record["captions_asked"],
         record["loaded"],
         record["places_built"],
-    ) == ("ok", 3, 2, True)
+        record["list_built"],
+    ) == ("ok", 3, 2, True, True)
 
 
 def test_the_next_night_starts_two_days_before_the_last_one(tmp_path):
@@ -72,13 +75,15 @@ def test_the_next_night_starts_two_days_before_the_last_one(tmp_path):
         ("places", 1),
         ("captions", FetchSummary(asked=1, stopped="archive.org refused")),
         ("load", OSError("x")),
+        ("list", 1),
     ],
 )
 def test_a_failed_step_is_reported_and_what_was_fetched_is_still_loaded(
     tmp_path, step, failure
 ):
     code, calls, alerts, (record,) = _run(tmp_path, **{step: failure})
-    assert code == 1 and calls[-1][0] == "load" and record["failed_step"] == step
+    assert code == 1 and record["failed_step"] == step
+    assert [c[0] for c in calls][-2:] == ["load", "list"]
     ((title, text),) = alerts
     assert title == "archive-meetings-nightly failed" and text.startswith(
         f"Step {step} failed at "
@@ -94,6 +99,12 @@ def test_a_failed_list_does_not_move_the_date(tmp_path):
 def test_a_busy_build_does_not_fail_the_night(tmp_path):
     code, _calls, alerts, (record,) = _run(tmp_path, places=dbt_guard.EXIT_BUSY)
     assert code == 0 and alerts == [] and record["places_built"] is False
+
+
+def test_a_busy_list_build_does_not_fail_the_night(tmp_path):
+    code, _calls, alerts, (record,) = _run(tmp_path, list=dbt_guard.EXIT_BUSY)
+    assert code == 0 and alerts == []
+    assert (record["places_built"], record["list_built"]) == (True, False)
 
 
 def test_a_stop_is_recorded(tmp_path):
@@ -145,5 +156,5 @@ def test_a_damaged_line_is_skipped(tmp_path):
 
 def test_another_download_in_progress_does_not_fail_the_night(tmp_path):
     code, calls, alerts, (record,) = _run(tmp_path, captions=FetchSummary(busy=True))
-    assert code == 0 and alerts == [] and calls[-1][0] == "load"
+    assert code == 0 and alerts == [] and calls[-1][0] == "list"
     assert record["captions_stopped"] == "another run is fetching"

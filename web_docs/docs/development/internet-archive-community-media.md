@@ -126,9 +126,30 @@ How we checked it, on 30 December 2026:
 A station that films several towns is never given to one of them by its tags. School channels, candidate events, ceremonies and state
 legislatures are left out, and so are Open Publica's own uploads, which reach us from Open Publica.
 
-## The older match, still used by the site
+## On the site (#5700)
 
-This is what `meeting_internet_archive` serves until #5700 moves it to the model described here.
+`meeting_internet_archive` serves the placed items, one row per `identifier`. A YouTube video we already place keeps its place;
+then the rules above; then the hand-made uploader list.
+
+- **The day** is the one in the title when there is one, else the item's own. The item's date is usually the upload day: of
+  109,736 placed items with a date in the title, 81% give a day 1 to 45 days earlier. A date still to come, or a whole number
+  of years off (give or take a week), is not used. `meeting_date_source` says which won.
+- **The words** go into `event_documents` as `ia:<identifier>`, so search, topics and the yearly counts read them like any other
+  transcript. School and youth meetings, candidate events and unsafe titles are left out.
+- **Counted once.** An item whose YouTube video we have the words of is left out. One that is the same meeting under another id
+  is joined to it by its words (`int_meeting_copy__youtube`), and the YouTube copy is the main one unless the archive.org
+  recording is more than twice as long.
+- **The page** is `/meetings/video/ia:<identifier>`. It plays the item's MP4 beside the transcript, or archive.org's own player
+  when it has no MP4. A copy opens the main copy's page.
+- **The town's page** lists it with the town's other meetings. "More meeting recordings" holds only those whose words we
+  don't have yet.
+- **Every night** the archive meetings job rebuilds this table after its download, and the topic job reads the new words.
+
+Reels and clips still use YouTube recordings only.
+
+## The older match
+
+Used for items the rules above don't place, and for YouTube mirrors.
 
 `int_internet_archive_meeting` gives one row per `identifier`, with a nullable `jurisdiction_id` and a `match_method`:
 

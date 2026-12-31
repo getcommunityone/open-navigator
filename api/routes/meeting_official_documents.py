@@ -127,7 +127,7 @@ async def get_meeting_official_documents(
         ...,
         min_length=1,
         max_length=200,
-        description="The recording: a YouTube id, or 'openpublica:<meeting id>'.",
+        description="The recording: a YouTube id, 'openpublica:<meeting id>' or 'ia:<archive.org id>'.",
     ),
 ) -> MeetingOfficialDocuments:
     """The official agenda and minutes of one recorded meeting, and the place's other files from that day."""

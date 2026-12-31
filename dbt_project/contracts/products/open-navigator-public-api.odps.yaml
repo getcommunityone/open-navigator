@@ -304,7 +304,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-meeting_internet_archive
   type: table
-  description: 'Served government meetings from archive.org''s Community Media collection matched to a jurisdiction (#4889, #4740).'
+  description: 'Served government meetings from archive.org''s Community Media collection, each with its government and its day (#4889, #4740, #5700).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
@@ -984,7 +984,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-meeting_source_map
   type: table
-  description: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript.'
+  description: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''ia:<identifier>'' for an archive.org recording, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading

@@ -3,8 +3,9 @@ version: 2
 models:
   - name: meeting_internet_archive
     description: >
-      Served government meetings from archive.org's Community Media collection matched to a jurisdiction (#4889, #4740).
-      Links to archive.org as the source and embed player, plus the YouTube ID when the item carries one.
+      Served government meetings from archive.org's Community Media collection, each with its government and its day
+      (#4889, #4740, #5700). Links to archive.org as the source and embed player, plus the YouTube ID when the item carries
+      one. A meeting whose words we hold is also in event_documents, as 'ia:' and its identifier.
     config:
       contract:
         enforced: true
@@ -20,11 +21,14 @@ models:
           - unique
       - name: jurisdiction_id
         data_type: text
-        description: Matched jurisdiction identifier.
+        description: The government that met. Foreign key to jurisdictions.
         constraints:
           - type: not_null
         data_tests:
           - not_null
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
       - name: source_url
         data_type: text
         description: Canonical archive.org item page URL.
@@ -42,7 +46,13 @@ models:
         description: Meeting title from archive.org metadata.
       - name: meeting_date
         data_type: date
-        description: Meeting date reported on archive.org.
+        description: The meeting's day. The title's date when it gives one, else the item's own date, which is often the upload day.
+      - name: meeting_date_source
+        data_type: text
+        description: Where meeting_date comes from, 'title' or 'item'. Null when there is no date.
+        data_tests:
+          - accepted_values:
+              values: ['title', 'item']
       - name: creator
         data_type: text
         description: Channel/uploader name (e.g. City of Tuscaloosa, ATL26, FGTV).
@@ -54,13 +64,15 @@ models:
         description: Watch URL on YouTube when youtube_video_id is present.
       - name: match_method
         data_type: text
-        description: How the item matched a jurisdiction (youtube_id or uploader_seed).
+        description: >
+          How the item got its government. youtube_id is a YouTube video we already place; title, source_channel, own_channel
+          and station_town are int_internet_archive__meeting_place's rules; uploader_seed is the hand-made list.
         constraints:
           - type: not_null
         data_tests:
           - not_null
           - accepted_values:
-              values: ['youtube_id', 'uploader_seed']
+              values: ['youtube_id', 'title', 'source_channel', 'own_channel', 'station_town', 'uploader_seed']
       - name: in_meeting_video_jurisdiction
         data_type: boolean
         description: True when youtube_video_id already appears in meeting_video_jurisdiction.
@@ -71,7 +83,7 @@ models:
         description: Topic tags from archive.org item metadata (#5012).
       - name: has_transcript
         data_type: boolean
-        description: True only when real captions/transcript segments have been loaded.
+        description: True only when we hold the words of the item's own caption file.
         constraints:
           - type: not_null
       - name: summary_status

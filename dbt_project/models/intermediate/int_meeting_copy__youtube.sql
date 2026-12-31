@@ -10,7 +10,8 @@
 }}
 
 /*
-    YouTube videos that are the same meeting as another YouTube video, and that video (#3272, #3010).
+    YouTube videos that are the same meeting as another YouTube video, and that video (#3272, #3010). An archive.org
+    recording ('ia:<identifier>', #5700) is compared the same way: town TV stations put one recording on both.
 
     GRAIN: one row per video_id that is not its meeting's main video. PK: video_id. main_id never has a row of its own.
 
@@ -29,13 +30,16 @@
     The date and the title alone never merge two videos: read by hand on 2026-12-23, those whose words differ are often
     different boards, or one of them has the wrong date. Days apart need 90% because a city channel can show the same
     filler before two meetings (Atlanta, 58%).
+    Between a YouTube video and an archive.org recording the YouTube one is the main one, because its readings, clips and
+    links are there already, unless the archive.org one is more than twice as long (a clip against the full meeting).
 */
 
 {%- set min_score = 0.40 -%}
 {%- set day_score = 0.50 -%}
 {%- set day_shared = 15 -%}
 {%- set near_score = 0.90 -%}
-{%- set near_shared = 30 %}
+{%- set near_shared = 30 -%}
+{%- set youtube_weight = 2 %}
 
 with recursive candidate as (
     select video_id, jurisdiction_id, meeting_date, base_title, part_no
@@ -58,7 +62,7 @@ title_pair as (
 recorded as (
     select video_id, jurisdiction_id, meeting_date
     from {{ ref('int_recorded_meeting') }}
-    where video_id !~ ':'
+    where {{ is_copy_candidate('video_id') }}
 ),
 
 -- #3010: any titles.
@@ -75,7 +79,7 @@ word_pair as (
 -- The two measures can disagree on which of two near-equal videos is longer, and three such videos then each look like
 -- a copy of the next. So every video gets one length, in characters: about 88 for each sampled run.
 size as (
-    select video_id, coalesce(max(runs) * 88, max(chars)) as size
+    select video_id, coalesce(max(runs) * 88, max(chars)) * (case when video_id like 'ia:%' then 1 else {{ youtube_weight }} end) as size
     from (
         select short_id as video_id, short_runs as runs, null::bigint as chars from word_pair
         union all select long_id, long_runs, null from word_pair

@@ -7,7 +7,7 @@ WHY: a place's list showed only analyzed meetings and transcripts from the last 
 hold from earlier in 2025-26 had an empty list (Philadelphia: 90 recorded meetings in 2025-26, none listed).
 
 SOURCE OF MEETINGS (#4658): int_recorded_meeting, the recorded-meeting catalog that recorded_meeting_year counts for
-every share. It places every dated transcript from every source (YouTube captions, LocalView, Granicus, Open Publica)
+every share. It places every dated transcript from every source (YouTube captions, LocalView, Granicus, archive.org, Open Publica)
 in a government, and gates junk channels and student events. Until #4658 this model read only the YouTube catalog
 (event_youtube_with_jurisdiction), so 17,478 placed 2025-on meetings in 716 places, mostly LocalView videos, never
 reached their place's list. A place's list and its trend denominator are now the same meetings.
@@ -26,6 +26,9 @@ INCLUSION:
     place; not Open Publica) is listed only when its title names its own place, and a title naming "<place> County" only on a county: LocalView
     files a regional channel's videos under one town (New Brunswick NJ held Linden, Edison and Middlesex College
     meetings, #4658); a title naming "<place> Township" only on a town;
+  * an archive.org recording ('ia:<identifier>', #5700) is listed under the government int_internet_archive__meeting_place
+    read from its title or channel, so the title need not name the place; one that is another copy of a meeting
+    (meeting_source_map) is left out, because the main copy is listed;
   * not an Open Publica meeting (meeting_openpublica, not in_our_archive): the town page lists those in its own Open
     Publica section (OpenPublicaMeetingsSection, GET /api/openpublica/meetings?jurisdiction_id=…), and the meetings
     API's Open Publica leg (include_openpublica, state and city lists) drops a card whose video_id this model lists,
@@ -40,7 +43,7 @@ PK   : video_id.
 FK   : jurisdiction_id -> jurisdictions (not null).
 
 SOURCE : int_recorded_meeting, event_documents, event_youtube_with_jurisdiction, event_meeting, meeting_openpublica,
-         jurisdictions.
+         meeting_source_map, jurisdictions.
 TARGET : public.place_transcribed_meeting (served via publish_public_serving).
 */
 
@@ -146,6 +149,12 @@ openpublica_listed as (
       and o.jurisdiction_id is not null
 ),
 
+archive_copy as (
+    select k.source_id as video_id
+    from {{ ref('meeting_source_map') }} as k
+    where k.source = 'internet_archive' and k.meeting_key <> k.source_id
+),
+
 transcript as (
     select distinct on (d.video_id)
         d.video_id,
@@ -192,6 +201,7 @@ placed as (
     left join video as v on v.video_id = r.video_id
     where r.video_id not in (select video_id from analyzed)
       and r.video_id not in (select video_id from openpublica_listed)
+      and r.video_id not in (select video_id from archive_copy)
       -- A Vimeo recording is listed by place_platform_meeting, whose card opens the page that plays it (#5915). Listed
       -- here too, it would be dropped there as a repeat, and its card here has no page.
       and r.video_id not like 'vimeo:%'
@@ -203,6 +213,7 @@ placed as (
           -- The YouTube catalog places it in the same government (its junk-channel and attribution checks hold).
           v.jurisdiction_id = r.jurisdiction_id
           or r.video_id like 'openpublica:%'
+          or r.video_id like 'ia:%'
           or (
               length(j_name.short_name) >= 3
               and position(j_name.short_name in lower(r.title)) > 0

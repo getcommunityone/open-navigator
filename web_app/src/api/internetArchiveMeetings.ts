@@ -22,34 +22,15 @@ export interface ArchiveOrgMeetingsResponse {
   meetings: ArchiveOrgMeeting[]
 }
 
-export interface TranscriptSegment {
-  start: number
-  end: number
-  text: string
-}
-
-export interface ArchiveOrgTranscriptResponse {
-  identifier: string
-  source: string
-  segment_count: number
-  duration_seconds: number | null
-  segments: TranscriptSegment[]
-}
-
+/** A place's archive.org recordings whose words we don't hold: the others are in its own meeting list (#5700). */
 export async function fetchArchiveOrgMeetings(
   jurisdictionId: string,
   opts?: { since?: string; limit?: number },
 ): Promise<ArchiveOrgMeetingsResponse> {
-  const qs = new URLSearchParams({ jurisdiction_id: jurisdictionId })
+  const qs = new URLSearchParams({ jurisdiction_id: jurisdictionId, without_transcript: 'true' })
   if (opts?.since) qs.set('since', opts.since)
   if (opts?.limit != null) qs.set('limit', String(opts.limit))
   const res = await fetch(`/api/internet-archive-meetings?${qs}`)
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.json()
-}
-
-export async function fetchArchiveOrgTranscript(identifier: string): Promise<ArchiveOrgTranscriptResponse> {
-  const res = await fetch(`/api/internet-archive-meetings/${encodeURIComponent(identifier)}/transcript`)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()
 }

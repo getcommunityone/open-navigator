@@ -19,6 +19,8 @@
  * use it only with a runtime fallback (see thumbnailWithFallback).
  */
 
+import { archiveIdentifier } from './archiveOrg'
+
 export type ThumbnailQuality =
   | 'default'
   | 'mqdefault'
@@ -48,6 +50,9 @@ export function youtubeThumbnailCandidates(
   videoId: string | null | undefined,
 ): string[] {
   if (!videoId) return []
+  // A recording on archive.org has one still, which archive.org makes itself (#5700).
+  const archiveId = archiveIdentifier(videoId)
+  if (archiveId) return [`https://archive.org/services/img/${archiveId}`]
   return [
     `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
     `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,

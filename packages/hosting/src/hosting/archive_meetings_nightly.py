@@ -11,6 +11,8 @@ runs from ``archive-meetings-nightly.timer`` (``packages/hosting/systemd/``) at 
    request at a time, at least 0.75 seconds apart. A 403, a second 429 or too little disk stops it. While another run is
    fetching, it asks for nothing.
 4. **load**: what was fetched, with its times, into ``bronze.bronze_internet_archive_transcript``.
+5. **list**: ``dbt build`` of ``LIST_MODELS``, the meetings the site lists, each with its town, its day and whether we hold
+   its words (#5700). ``hosting.topic_nightly`` then takes those words in, later the same morning.
 
 No step asks a model anything. A failure, or a stop from systemd, writes the run's line and then sends a job alert
 through ntfy with the step name and time only, never log text. Each run appends one JSON line to
@@ -54,6 +56,9 @@ PLACE_MODELS: tuple[str, ...] = (
     "int_internet_archive__meeting_place",
 )
 
+#: The meetings the site lists (#5700), once the night's words are in.
+LIST_MODELS: tuple[str, ...] = ("meeting_internet_archive",)
+
 COLLECTION = "community_media"
 #: Meetings before this day are not listed yet; the older ones are a run of their own.
 MEETINGS_SINCE = "2025-01-01"
@@ -82,6 +87,7 @@ class RunRecord:
     minutes: float | None = None
     added_since: str | None = None
     places_built: bool | None = None
+    list_built: bool | None = None
     captions_asked: int | None = None
     captions_with_text: int | None = None
     captions_stopped: str | None = None
@@ -138,12 +144,12 @@ def _items(root: Path, since: date) -> int:
     return catalog.run(args)
 
 
-def _build(project: Path) -> int:
-    return _run_guarded(build_args(), cwd=project, wait_minutes=WAIT_MINUTES)
+def _build(project: Path, models: Sequence[str]) -> int:
+    return _run_guarded(build_args(models), cwd=project, wait_minutes=WAIT_MINUTES)
 
 
-def build_args() -> list[str]:
-    return ["build", "--select", *PLACE_MODELS, "--indirect-selection", "buildable"]
+def build_args(models: Sequence[str] = PLACE_MODELS) -> list[str]:
+    return ["build", "--select", *models, "--indirect-selection", "buildable"]
 
 
 def _captions(root: Path, limit: int) -> captions.FetchSummary:
@@ -167,7 +173,7 @@ def run_archive_meetings_nightly(
     max_captions: int = MAX_CAPTIONS,
     dry_run: bool = False,
     items: Callable[[Path, date], int] = _items,
-    build: Callable[[Path], int] = _build,
+    build: Callable[[Path, Sequence[str]], int] = _build,
     fetch: Callable[[Path, int], captions.FetchSummary] = _captions,
     load: Callable[[Path], int] = _load,
     alert: Callable[[str, str], None] = _alert,
@@ -186,6 +192,7 @@ def run_archive_meetings_nightly(
             max_captions,
             CAPTIONS_DIR,
         )
+        logger.info("dry-run: dbt {}", " ".join(build_args(LIST_MODELS)))
         return EXIT_OK
 
     started = clock()
@@ -219,20 +226,27 @@ def run_archive_meetings_nightly(
 
     step = "items"
     try:
-        for step in ("items", "places", "captions", "load"):
+        for step in ("items", "places", "captions", "load", "list"):
             step_started = clock()
             try:
                 if step == "items":
                     code = items(checkout, since)
                     if code != 0:
                         raise RuntimeError(f"exit {code}")
-                elif step == "places":
-                    code = build(checkout / "dbt_project")
-                    record.places_built = code == 0
+                elif step in ("places", "list"):
+                    code = build(
+                        checkout / "dbt_project",
+                        PLACE_MODELS if step == "places" else LIST_MODELS,
+                    )
+                    if step == "places":
+                        record.places_built = code == 0
+                    else:
+                        record.list_built = code == 0
                     if code == dbt_guard.EXIT_BUSY:
                         logger.warning(
-                            "Another dbt build held the lock for {:.0f} minutes; the towns are last night's",
+                            "Another dbt build held the lock for {:.0f} minutes; the {} last night's",
                             WAIT_MINUTES,
+                            "towns are" if step == "places" else "list is",
                         )
                     elif code != 0:
                         raise RuntimeError(f"dbt exit {code}")

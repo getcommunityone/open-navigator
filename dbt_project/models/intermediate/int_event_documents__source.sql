@@ -3,8 +3,8 @@
 /*
 int_event_documents__source (#1496): which transcripts belong in event_documents, and their metadata.
 
-One row per video_id across the three legs (YouTube / CivicSearch transcripts, platform captions #536, Open Publica
-#2284), with the exclusions (#533) applied. It is the membership and metadata of event_documents WITHOUT the expensive
+One row per video_id across the four legs (YouTube / CivicSearch transcripts, platform captions #536, Open Publica
+#2284, archive.org #5700), with the exclusions (#533) applied. It is the membership and metadata of event_documents WITHOUT the expensive
 parts (to_tsvector, the GIN indexes), so event_documents can be incremental:
 
   * the incremental build reads only the rows of this view that are new or changed (by created_at);
@@ -194,6 +194,35 @@ joined AS (
       -- Plain NOT EXISTS (not wrapped in an OR) so Postgres plans one anti-join instead of rescanning the
       -- transcripts CTE per row (#3646). A NULL video_id never matches, so those rows stay, as before.
       AND NOT EXISTS (SELECT 1 FROM transcripts y WHERE y.video_id = o.video_id)
+
+    UNION ALL
+
+    -- archive.org recordings, from their own caption files (#5700). video_id is 'ia:<identifier>', which no YouTube id and
+    -- no other leg can be. A recording that is a YouTube video whose transcript we hold is left out, so it counts once; a
+    -- recording of the same meeting under another id is joined to it by its words (int_meeting_copy__youtube).
+    -- int_internet_archive__meeting_title leaves out school and youth meetings (minors) and candidate events (we take no side).
+    SELECT
+        NULL::bigint                                        AS event_id,
+        'ia:' || a.identifier                               AS video_id,
+        t.transcript_text                                   AS raw_text,
+        t.segments                                          AS segments,
+        t.language                                          AS language,
+        TRUE                                                AS is_auto_generated,
+        'internet_archive'::text                            AS transcript_source,
+        t.fetched_at::timestamp                             AS created_at,
+        a.title                                             AS event_title,
+        CASE WHEN a.meeting_date <= current_date + 1 THEN a.meeting_date END AS event_date,
+        j.name::text                                        AS jurisdiction_name,
+        j.jurisdiction_type                                 AS jurisdiction_type,
+        j.state_code::text                                  AS state_code,
+        j.state_name::text                                  AS state,
+        CASE WHEN j.jurisdiction_type <> 'county' THEN j.name::text END AS city,
+        a.source_url                                        AS video_url
+    FROM {{ ref('stg_internet_archive__transcript') }} t
+    JOIN {{ ref('meeting_internet_archive') }} a ON a.identifier = t.identifier
+    JOIN {{ ref('int_internet_archive__meeting_title') }} mt ON mt.identifier = t.identifier
+    JOIN {{ ref('jurisdictions') }} j ON j.jurisdiction_id = a.jurisdiction_id
+    WHERE NOT EXISTS (SELECT 1 FROM transcripts y WHERE y.video_id = a.youtube_video_id)
 )
 
 select * from joined
