@@ -273,10 +273,17 @@ a reload or a shared link gives the same clips and the same label.
 
 ### Search reels
 
-The magnifier beside the tabs, or beside the town's name, opens it in the card's place. Before a word is typed it lists the
-main feed. A result shows its still, headline, place and date with the words marked, and plays at its own number in the
-list. A reader with a town has **Clips from everywhere** at the top, with how many there are
-([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)).
+The magnifier beside the tabs, or beside the town's name, opens it in the card's place
+([#5834](https://github.com/getcommunityone/open-navigator/issues/5834)).
+
+- **What to choose, with the number of clips:** the reader's own towns that have a clip, **Clips from everywhere**
+  ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637)), then every topic. One is on at a time. Pressing one
+  shows its clips there and keeps the search open; pressing it again clears it. Typing words clears it too.
+- **It opens on** the reader's first town that has a clip, else on everyone's clips.
+- **From 1024 px** the choices are a column at the left and the clips a grid of pictures beside it, each with its own scroll bar.
+  **On a phone** four topics show, and **All topics** unfolds the rest. Nothing scrolls sideways.
+- **A clip** shows its still, headline, place and date, with the words marked, and plays at its own number in the list. It doesn't
+  show where it starts in its meeting, which says nothing in a list of many meetings. **Play all** plays the list.
 
 - **It searches only words we serve:** the headline, the decision's sentence, the place, the body and the state, after the
   name and address filter. A resident's surname we shorten, or an address we take out, finds nothing.
@@ -406,6 +413,21 @@ the narrowest one that has a clip. A level with none says 0 and is never filled 
 address nobody has checked. `dbt_project/tests/reel_area_homes.sql` fails the build if a home breaks this rule. `area_key` is an
 index value, not a way to hide an area. On 30 December 2026, 135 clips had a block, 189 a block group and 282 a tract and a ZIP.
 
+### My block
+
+Signed in, a reader with a town has a **My block** pill ([#5624](https://github.com/getcommunityone/open-navigator/issues/5624);
+owner, 29 December 2026). It lists the clips of `POST /api/reels/near` around the neighborhood saved with their account.
+
+- Under the pills, one button for each distance: **Block** (only when the device gave the block, from `/near-home`),
+  **Neighborhood**, **ZIP code** and the town, each with its number of clips. One with none can't be pressed.
+- It opens on the closest one that has a clip, and says so when that is further out ("22 clips in your ZIP code. None in your
+  neighborhood yet.").
+- With no neighborhood saved, the pill opens Home's My block, which says how to choose one and that only the Census
+  neighborhood is kept, never an address.
+- The neighborhood goes to the list in the browser's history step and the request's body: never in the address, storage, a log or
+  our analytics.
+- A town with no clips has no pills. The page says so and plays everyone's clips.
+
 ### Whose clips
 
 Where the page opens, and what stands over the card ([#5637](https://github.com/getcommunityone/open-navigator/issues/5637);
@@ -415,6 +437,7 @@ everyone's clips).
 | Reader | Over the card | `/reels` opens on |
 |---|---|---|
 | **With a town** (picked or followed) | The town's name, or with two or more a pill for each and **All my towns**, which is on; under it, how many clips, from how many meetings and of which months (#5710); and the search button. No tabs | Their own list |
+| **With a town, signed in** | The same, with **My block** as the first pill, so one town has pills too (#5624). See "My block" | Their own list |
 | **With no town** | **My town** (**My topics** when they follow topics) and **National** tabs, and the search button | **National**, or their topics' clips when they follow any |
 
 | Address | Clips | Words for a reader with a town |

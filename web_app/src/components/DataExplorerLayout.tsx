@@ -27,12 +27,13 @@ export default function DataExplorerLayout() {
         {/* One row (owner, 2026-12-04): the title and the tabs side by side, the description for screen readers only, so the
             header does not take the top of the screen and push the map down. As wide as the site's header, with no box round
             it (#5538). On a phone the menu under the page already says Maps, so the title gives its row to the map (#5774). */}
-        <header className="mx-auto flex w-full max-w-[1280px] shrink-0 flex-wrap items-center gap-x-6 px-3 sm:px-5">
+        {/* The map draws its own row, the kind of map and "More", so nothing else stands over it (#5858). */}
+        <header className={onMap ? 'sr-only' : 'mx-auto flex w-full max-w-[1280px] shrink-0 flex-wrap items-center gap-x-6 px-3 sm:px-5'}>
           <h1 className="shrink-0 font-display max-sm:sr-only text-[26px] font-bold leading-tight text-slate-900 sm:text-[32px]">{PLAIN_NAMES.explore}</h1>
           <p className="sr-only">
             American Community Survey (ACS) 5-year estimates: a map, a comparison of states and a scorecard.
           </p>
-          <nav
+          {onMap ? null : <nav
             className="-mx-2 flex min-w-0 basis-full gap-0.5 overflow-x-auto sm:mx-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:overflow-visible"
             aria-label="Community data views"
             style={{ WebkitOverflowScrolling: 'touch' }}
@@ -63,7 +64,7 @@ export default function DataExplorerLayout() {
             >
               Data stories
             </Link>
-          </nav>
+          </nav>}
           {onScorecard && (
             <p className="mt-0.5 text-[13px] leading-snug text-slate-700" aria-live="polite">
               Trends look back 1, 3 and 5 years, where we have those years.
@@ -72,7 +73,7 @@ export default function DataExplorerLayout() {
         </header>
 
         {/* The map is as wide as the header over it. The comparison and the scorecard are wide tables, so they keep the room. */}
-        <div className={`mx-auto mt-2 min-h-0 w-full min-w-0 flex-1 px-3 sm:mt-3 sm:px-5 ${onMap ? 'max-w-[1280px]' : 'max-w-[1640px]'}`}>
+        <div className={`mx-auto mt-2 min-h-0 w-full min-w-0 flex-1 px-3 sm:px-5 ${onMap ? 'max-w-[1280px]' : 'max-w-[1640px] sm:mt-3'}`}>
           <Outlet />
         </div>
       </div>
