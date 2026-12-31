@@ -5,7 +5,7 @@ title: "feat(meetings): archive.org meetings are on the site, with their words, 
 author: jcbowyer
 reviewed_at: 2026-12-30
 reviewer: github-actions
-head_sha: c71c721a9f34fe141ffc2d7d872ed13884b7d2d1
+head_sha: b86174c6f05e74c77eb364f159267bb221d374f8
 verdict: approve-with-nits
 ---
 
@@ -47,7 +47,10 @@ Automated review (#648) for PR #5739 on `feat/5700-archive-meetings-on-site`. He
 - `packages/hosting/src/hosting/archive_meetings_nightly.py`
 - `packages/hosting/src/hosting/topic_nightly.py`
 - `packages/hosting/tests/test_archive_meetings_nightly_5699.py`
+- `pull_requests/pr-5739-review.md`
 - `tests/db/test_archive_meetings_5700.py`
+- `tests/db/test_guard_no_lost_keys_4523.py`
+- `tests/db/test_openpublica_dates_5709.py`
 - `tests/test_archive_meetings_on_site_5700.py`
 - `web_app/src/api/internetArchiveMeetings.ts`
 - `web_app/src/components/MeetingPlayer.tsx`
@@ -55,14 +58,11 @@ Automated review (#648) for PR #5739 on `feat/5700-archive-meetings-on-site`. He
 - `web_app/src/components/MeetingVideoContext.tsx`
 - `web_app/src/components/RecordingPlayer.tsx`
 - `web_app/src/components/archiveOrgMeetings.test.tsx`
-- `web_app/src/components/place/ArchiveOrgMeetingsList.tsx`
-- `web_app/src/components/record/OfficialDocuments.tsx`
-- `web_app/src/components/record/RecordSource.tsx`
-- …and 10 more
+- …and 13 more
 
 ## CI Status
 
-See the PR checks on `c71c721a9f34`.
+See the PR checks on `b86174c6f05e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
