@@ -1,57 +1,33 @@
 ---
 pr: 5946
+issue: 5945
 branch: fix/5945-meeting-topics-wrap
 title: "fix(web_app): a meeting's topics wrap onto rows instead of scrolling sideways (#5945)"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: a3b7938c24fdaeb172439e5c628a77c6368c9894
-verdict: approve
+reviewer: claude-code
+head_sha: b1f35f2cd5a7a1d25a90d37bbcf7999154aec95d
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): a meeting's topics wrap onto rows instead of scrolling sideways (#5945)
+## What I checked
 
-## Summary
+- Read the whole diff, and a second reader reviewed it. Its four findings are fixed: a cleared topic keeps the keyboard's place, long names fit a 320 px phone, the button hides when there is nothing more to open, and a page test covers 12 topics.
+- 35 tests in the two files that cover the card pass, and so does the type check in GitHub's Frontend Build.
+- In a browser at 1280, 390 and 320 px, on a meeting with 14 topics: 8 show, nothing is wider than its box, the button opens all 14, no page errors.
 
-Automated review (#648) for PR #5946 on `fix/5945-meeting-topics-wrap`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `pull_requests/assets/5945/topics-desktop.png`
-- `web_app/src/components/meeting/MeetingBreakdown.tsx`
-- `web_app/src/lib/meetingBreakdown.test.ts`
-- `web_app/src/lib/meetingBreakdown.ts`
-- `web_app/src/pages/MeetingDetail.topic.test.tsx`
-- `web_docs/docs/development/meeting-breakdown.md`
-
-## CI Status
-
-See the PR checks on `a3b7938c24fd`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
+## 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+## 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+## Nits
 
-None from automated heuristics.
+- A bar is a little shorter than before, because its percentage now sits beside it. All bars are still the same length, so they compare.
 
-## Verdict
+## Privacy and safety
 
-**approve**
+- No new data. The shares are Open Publica's, shown as given, with the link to their page.
