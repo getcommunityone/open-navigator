@@ -31,7 +31,14 @@ from api.routes.search_postgres import (
     get_db_pool,
     normalize_state_input,
 )
-from api.routes.town_upcoming_meetings import COMING, IN_ORDER, UpcomingMeeting, shape
+from api.routes.town_upcoming_meetings import (
+    ABOUT,
+    COMING,
+    IN_ORDER,
+    UpcomingMeeting,
+    fetch_about,
+    shape,
+)
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 tracer = trace.get_tracer(__name__)
@@ -62,7 +69,7 @@ _LISTED = f"{_SCOPE} AND (coalesce(title, '') || ' ' || coalesce(body_name, ''))
 # page reaches are ranked: the last one is the day of its last row.
 LIST_SQL = f"""
     SELECT upcoming_meeting_id, meeting_date AS item_date, meeting_time AS item_time, body_name, title, location,
-           source_url, agenda_url, false AS tentative, jurisdiction_id, jurisdiction_name, state_code, state
+           source_url, agenda_url, false AS tentative, {ABOUT}, jurisdiction_id, jurisdiction_name, state_code, state
     FROM (
         SELECT *, row_number() OVER (PARTITION BY jurisdiction_id, meeting_date ORDER BY {IN_ORDER}) AS nth
         FROM upcoming_meeting
@@ -131,7 +138,7 @@ async def coming_meetings(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 total = int(await conn.fetchval(TOTAL_SQL, code, jid) or 0)
-                rows = await conn.fetch(LIST_SQL, code, jid, _NO_MEETING, limit, offset) if total > offset else []
+                rows = await fetch_about(conn, LIST_SQL, code, jid, _NO_MEETING, limit, offset) if total > offset else []
         except Exception as e:  # noqa: BLE001 — a clean 500, never the SQL
             span.record_exception(e)
             logger.error("Coming meetings query failed: {}", type(e).__name__)

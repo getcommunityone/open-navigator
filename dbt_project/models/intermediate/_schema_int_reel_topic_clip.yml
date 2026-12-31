@@ -34,7 +34,7 @@ models:
       - name: end_seconds
         description: "60 seconds later, or the last caption."
       - name: minute_text
-        description: "What is said in the clip, kept for the safety rules only. Null when the topic is said too seldom to make a clip. Never served."
+        description: "What is said in the clip, for the safety rules and the paid Jev screen (#5743), which needs the owner's yes. Kept from 2 mentions; null below that. Rows with 2 or 3 mentions made before #5743 are null until a run with --vars '{backfill_screen_minute_text: true}', and can't become clips before it. Never served."
       - name: transcript_length
         description: "The length of the transcript read. Captions fetched again keep their document id, so a new length is how the recording is read again."
 
@@ -361,6 +361,8 @@ unit_tests:
         rows:
           - {event_decision_id: 'decision1', video_id: 'keep0000002', clip_start_seconds: 910, clip_end_seconds: 970}
           - {event_decision_id: 'decision2', video_id: 'keep0000001', clip_start_seconds: 131, clip_end_seconds: 191}  # shares 29 of 60 seconds: just under half
+      - input: ref('stg_jev__reel_minute')
+        rows: []
     expect:
       rows:  # 'topic-' and the md5 of video_id || '|' || topic_id
         - {video_id: 'keep0000001', topic_id: 100001, reel_id: 'topic-04f3f5e2fb0c1929cfcbba99c60bda1d', is_clip: true, player: 'youtube', media_url: null}
@@ -373,3 +375,76 @@ unit_tests:
         - {video_id: 'keep0000003', topic_id: 100001, reel_id: 'topic-a9320d1b79b76317ea26aedb7ac45166', is_clip: true, player: 'youtube', media_url: null}
         - {video_id: 'openpublica:opkeep1', topic_id: 100001, reel_id: 'topic-85dcab5e1aeccfc4019cc683be5a083c', is_clip: true, player: 'file', media_url: 'https://archive.org/download/test/opkeep1.mp4'}
         - {video_id: 'zkeep000001', topic_id: 100001, reel_id: 'topic-a1cb3a91dd5c9110d466934b20f796bb', is_clip: true, player: 'youtube', media_url: null}
+
+  - name: int_reel_topic_clip_accepts_jev_screened_minute_5743
+    description: >
+      When reel_minute_jev_cutoff is set after a blind check (#5743), a safe 2-to-4-mention minute with
+      about_topic_p >= cutoff is accepted, one below the cutoff is dropped, and a high Jev score never
+      overrides a safety rule (home address, youth, unsafe speech, school board, or null minute_text).
+    model: int_reel_topic_clip
+    overrides:
+      vars:
+        reel_minute_jev_cutoff: 0.85
+    given:
+      - input: ref('int_topic_busiest_minute')
+        format: sql
+        rows: |
+          select v.video_id, v.topic_id, v.n_mentions, array['data center']::text[] as matched_phrases,
+                 v.start_seconds::numeric as start_seconds, v.end_seconds::numeric as end_seconds, v.minute_text
+          from (values
+            ('jevkeep0001', 100001, 2, 100, 160, 'staff presented the proposed data center zoning plan'),
+            ('jevlow00001', 100001, 3, 100, 160, 'staff presented the proposed data center zoning plan'),
+            ('jevunsafe01', 100001, 3, 100, 160, 'my name is pat and i live at oak street near the data center'),
+            ('jevschool01', 100001, 3, 100, 160, 'staff presented the proposed data center zoning plan'),
+            ('jevnulltxt1', 100001, 3, 100, 160, null::text)
+          ) as v(video_id, topic_id, n_mentions, start_seconds, end_seconds, minute_text)
+      - input: ref('stg_jev__reel_minute')
+        rows:
+          - {video_id: 'jevkeep0001', topic_id: 100001, start_seconds: 100, question_version: 'v1', about_topic_p: 0.92, screened_at: '2027-01-01T00:00:00Z'}
+          - {video_id: 'jevlow00001', topic_id: 100001, start_seconds: 100, question_version: 'v1', about_topic_p: 0.70, screened_at: '2027-01-01T00:00:00Z'}
+          - {video_id: 'jevunsafe01', topic_id: 100001, start_seconds: 100, question_version: 'v1', about_topic_p: 0.99, screened_at: '2027-01-01T00:00:00Z'}
+          - {video_id: 'jevschool01', topic_id: 100001, start_seconds: 100, question_version: 'v1', about_topic_p: 0.99, screened_at: '2027-01-01T00:00:00Z'}
+          - {video_id: 'jevnulltxt1', topic_id: 100001, start_seconds: 100, question_version: 'v1', about_topic_p: 0.99, screened_at: '2027-01-01T00:00:00Z'}
+      - input: ref('topic_transcript_link')
+        rows:
+          - {video_id: 'jevkeep0001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'jevlow00001', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'jevunsafe01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'jevschool01', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+          - {video_id: 'jevnulltxt1', topic_id: 100001, event_title: 'City Council Meeting', event_date: '2026-10-01'}
+      - input: ref('meeting_video_jurisdiction')
+        rows:
+          - {video_id: 'jevkeep0001', jurisdiction_id: 'town'}
+          - {video_id: 'jevlow00001', jurisdiction_id: 'town'}
+          - {video_id: 'jevunsafe01', jurisdiction_id: 'town'}
+          - {video_id: 'jevschool01', jurisdiction_id: 'town'}
+          - {video_id: 'jevnulltxt1', jurisdiction_id: 'town'}
+      - input: ref('meeting_openpublica')
+        rows: []
+      - input: ref('meeting_source_map')
+        rows: []
+      - input: ref('openpublica_youtube_mirror')
+        rows: []
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: 'town', name: 'Springfield', jurisdiction_type: 'city'}
+      - input: ref('meeting_body_type')
+        rows:
+          - {video_id: 'jevkeep0001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'jevlow00001', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'jevunsafe01', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+          - {video_id: 'jevschool01', body_type: 'school_board', body_name: 'School Board', jurisdiction_name: 'Springfield'}
+          - {video_id: 'jevnulltxt1', body_type: 'council', body_name: 'City Council', jurisdiction_name: 'Springfield'}
+      - input: ref('int_school_board_recording')
+        rows: []
+      - input: ref('student_event_video')
+        rows: []
+      - input: ref('int_not_a_meeting_recording')
+        rows: []
+      - input: ref('int_meeting_copy__youtube')
+        rows: []
+      - input: ref('decision_clip')
+        rows: []
+    expect:
+      rows:
+        - {video_id: 'jevkeep0001', topic_id: 100001, reel_id: 'topic-d43b96a9936800bd706450aa3d077e38', is_clip: true, player: 'youtube', media_url: null}

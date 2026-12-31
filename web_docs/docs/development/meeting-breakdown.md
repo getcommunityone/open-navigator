@@ -13,6 +13,9 @@ Near the top of a meeting page, one card shows what the meeting was about and wh
 - The shares are Open Publica's: `openpublica.topics[].conversation_percentage` in `GET /api/meeting/{id}`, and `topics`
   in `GET /api/openpublica/meetings/{id}`. We show them as given, largest first, with a link to their page.
 - One topic written two ways ("Parks And Recreation", "Parks and Recreation") is one row.
+- The topics wrap onto rows, four across on a computer and two on a phone, and nothing scrolls sideways (owner,
+  2026-12-31, #5945). The 8 largest show, and "Show all 12 topics" opens the rest. A topic the page is filtered to always
+  shows.
 - The title names the largest subject. "Procedural" and "Miscellaneous" have a row, but never lead the title.
 
 ## By speaker

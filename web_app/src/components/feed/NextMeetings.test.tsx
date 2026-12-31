@@ -34,6 +34,15 @@ describe('the next public meetings', () => {
     expect(html).toMatch(/<a href="https:\/\/example\.org\/agenda\.pdf" target="_blank"[^>]*>View the agenda<\/a>/)
   })
 
+  it('says what each is about above the agenda link, on a phone too (#5889)', () => {
+    const items = [
+      meeting('a', '2026-12-30', { agenda_url: 'https://example.org/agenda.pdf', agenda_items: ['Rezoning of the old mill'] }),
+      meeting('b', '2026-12-31', { last_meeting_date: '2026-12-14', last_meeting_items: ['Paving of Mill Road'] }),
+    ]
+    for (const shown of [3, 1]) expect(draw({ answers: [{ items, total: 2 }], shown })).toMatch(/On the agenda.*Rezoning of the old mill.*View the agenda/s)
+    expect(draw({ answers: [{ items, total: 2 }] })).toMatch(/Board b.*No agenda on file yet.*At its last meeting, Dec 14:.*Paving of Mill Road/s)
+  })
+
   it('has the number the town’s Meetings tab shows, and opens that tab', () => {
     const items = [meeting('a', '2026-12-30'), meeting('b', '2026-12-31'), meeting('c', '2027-01-04')]
     const html = draw({ answers: [{ items, total: 12 }] })

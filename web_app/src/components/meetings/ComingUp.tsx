@@ -12,6 +12,7 @@ import { townPath } from '../../utils/townPaths'
 import DateBadge from '../DateBadge'
 import LoadError from '../loading/LoadError'
 import PanelSkeleton from '../loading/PanelSkeleton'
+import { ComingAgenda } from '../place/AgendaItems'
 import { CARD, COUNT, FOCUS, H2, LINK, MORE } from './look'
 
 /** The next five, then ten more at each press. */
@@ -43,6 +44,7 @@ function Row({ m, today, badge }: { m: PlacedMeeting; today: string; badge: 'day
             <Link to={townPath(m.jurisdiction_id)} className={`relative -my-3 inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline underline-offset-2 ${FOCUS}`}>{place}</Link>
             {where && ` · ${where}`}
           </p>
+          <ComingAgenda meeting={m} />
         </div>
         <p className="m-0 flex shrink-0 flex-wrap gap-x-4 text-sm min-[900px]:gap-x-5">
           {url && <a href={url} target="_blank" rel="noopener noreferrer" className={LINK}>{says}<span className="sr-only">{about}</span></a>}

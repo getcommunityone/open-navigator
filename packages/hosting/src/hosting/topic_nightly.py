@@ -84,6 +84,7 @@ NIGHTLY_MODELS: tuple[str, ...] = (
     "decision_clip",
     "decision_clip_topic",
     "int_topic_busiest_minute",  # incremental: reads recordings not yet read, newest first
+    "stg_jev__reel_minute",  # a view int_reel_topic_clip reads (#5743): without it here the clips would stop
     "int_reel_topic_clip",
     "stg_youtube__video_gone",  # a view reel reads: the clips of removed videos leave (#5785)
     "reel",

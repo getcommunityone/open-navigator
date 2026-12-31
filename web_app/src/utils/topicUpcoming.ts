@@ -31,7 +31,7 @@ export function upcomingBasisNote(i: UpcomingItem, topic: string): string {
   if (i.match_basis === 'hosted_by_org') return `Hosted by ${i.host_org_name ?? 'a nonprofit'}, tied to ${topic} by its own record:`
   if (i.match_basis === 'official_notice') return `The official notice lists it${i.tentative ? ' (the date is tentative)' : ''}.`
   const when = upcomingDate(i.prior_meeting_date)
-  return `Agenda not posted yet. ${i.jurisdiction_name ?? 'This government'} discussed ${topic}${when ? ` on ${when}` : ''}:`
+  return `No agenda on file yet. ${i.jurisdiction_name ?? 'This government'} discussed ${topic}${when ? ` on ${when}` : ''}:`
 }
 
 /** "Nothing upcoming on record for Georgia." */
