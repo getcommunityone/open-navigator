@@ -262,7 +262,7 @@ models:
     description: >
       Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug,
       place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served
-      example quote per reason. place_level is national, state or county; voice is resident or applicant; reason_key is
+      example quote per reason. place_level is national, state or county; voice is resident, applicant, or official (#5967); reason_key is
       a reason_id, other or no_reason_given. Counts are sizes for one load, never a trend.
     config:
       materialized: table

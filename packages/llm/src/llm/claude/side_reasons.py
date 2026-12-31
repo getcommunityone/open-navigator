@@ -48,6 +48,8 @@ from typing import Any
 from loguru import logger
 
 #: v2 (#3595) adds cause and moral_evaluation; a side tagged under v1 is tagged again under v2, never twice under v2.
+#: #5967 intentionally keeps v2: build_user() is byte-identical for speaker_group='public' and the JSON schema is unchanged,
+#: so already-tagged public sides are never re-billed when adding speaker_group='official'.
 CLASSIFIER_VERSION = "side-reasons-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included; the cost cap reserves it, so the estimate is an upper bound.

@@ -43,7 +43,7 @@ function Card({ line, voice = 'resident', color }: { line: ReasonLine; voice?: '
     >
       {voice === 'official' ? (
         <span className="mr-1.5 inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-900">
-          Officials
+          {line.speakers === 1 ? 'Official' : 'Officials'}
         </span>
       ) : voice === 'applicant' ? (
         <span className="mr-1.5 inline-block rounded bg-stone-100 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">

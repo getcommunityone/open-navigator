@@ -9,14 +9,15 @@
       * place_level: national (place_key 'US'), state (place_key = state_code) or county (place_key = the county's 5-digit
         geoid: a county government by its own geoid, a city or town by jurisdiction_county_crosswalk, as the
         question-readings API places them; a government with no county has no county row).
-      * voice: resident (speaker_check resident or unclear) or applicant (applicant_or_agent: the applicant, the developer or
-        someone speaking for them, shown on their own line, owner 2026-12-14). A public side the classifier says is an
-        official or staff member is left out.
+      * voice: resident (speaker_check resident or unclear), applicant (applicant_or_agent: the applicant, the developer or
+        someone speaking for them, shown on their own line, owner 2026-12-14), or official (speaker_group = 'official',
+        never mixed with residents or applicants, #5967). Public sides the classifier says are official_or_staff, and
+        official sides the classifier says are resident or applicant_or_agent, are left out.
       * reason_key: the reason_id, or 'other' (a reason not on the list), or 'no_reason_given' (the speaker took the side
         in that meeting and none of their tagged sides on the question gave a reason). Off-topic tags are left out.
 
     cause and moral_evaluation (#3595) come from meeting_reading_side_reason, already limited there to sides whose main
-    evidence quote is served. Only public speakers' for and against sides on topic_question questions.
+    evidence quote is served. Covers public and official speakers' for and against sides on topic_question questions.
 */
 
 with places as (

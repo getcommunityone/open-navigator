@@ -8,9 +8,9 @@
     the shortest quote first, then the lower rank, then the side id. person_rank orders the people in a card: the speaker
     whose judgment is the card's text first, then named speakers, then those with a quote, then by meeting and second.
 
-    PRIVACY (AGENTS.md): only public speakers; speaker_display is meeting_reading_side's "First L." for a resident (null
-    when no name was heard: the site says "A resident"), and the applicant's side is labelled by voice, never by a
-    guessed name. quote is evidence_quote_served (word for word in the served, name-filtered turn text, no "[name]").
+    PRIVACY (AGENTS.md): speaker_display is meeting_reading_side's "First L." for a resident (null when no name was heard:
+    the site says "A resident"), the applicant's side is labelled by voice, and sitting officials are named in their
+    public role (#5967). quote is evidence_quote_served (word for word in the served, name-filtered turn text, no "[name]").
     moral_evaluation and cause are this speaker's own (meeting_reading_side_reason). Minors are never in
     meeting_reading_side's served speakers.
 

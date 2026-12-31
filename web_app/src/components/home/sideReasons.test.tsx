@@ -90,7 +90,7 @@ describe('sideReasonsView', () => {
     expect(v.questionKind).toBe('general')
     const html = renderToStaticMarkup(<SideReasons view={v} />)
     expect(html).toContain('data-voice="official"')
-    expect(html).toContain('Officials')
+    expect(html).toContain('>Official<')
     expect(html).toContain('Mayor Smith')
     expect(html).toContain('data-question-kind="general"')
     expect(html).toContain('General topic question')
