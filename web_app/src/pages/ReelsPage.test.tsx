@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchReels, type ReelClip } from '../api/reels'
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
-import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, type ReelSource } from '../components/reels/useReels'
+import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, useReels, type ReelSource } from '../components/reels/useReels'
 import { myReelSources, reelFromClip } from '../utils/reels'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
@@ -378,6 +378,32 @@ describe('the reader’s own list past one page (#5637)', () => {
     const both = joinOwnPages([[page('a1', 'a2'), page('a3')], [page('b1'), page('b2', 'a1')]]).map((r) => r.id)
     expect(first).toEqual(['a1', 'b1', 'a2'])
     expect(both).toEqual(['a1', 'b1', 'a2', 'a3', 'b2'])
+  })
+  describe('the reader’s towns come before clips from elsewhere on their topics (#5775)', () => {
+    const town = { target_type: 'place' as const, target_id: 'testville_1' }
+    const topic = { target_type: 'topic' as const, target_id: 'test-topic' }
+    const from = (id: string, headline: string): ReelClip => ({ ...clip, reel_id: id, event_decision_id: id, headline })
+    /** The page with the town's and the topic's lists in, the topic followed first; `total` is how many clips the town has. */
+    const draw = async (townClips: ReelClip[], total: number) => {
+      Object.assign(reader, { signedIn: true, follows: [topic, town] })
+      vi.mocked(fetchReels).mockImplementation(async (q) => (q?.topic ? list([from('t1', 'A topic clip from elsewhere')]) : { ...list(townClips), total }))
+      const qc = new QueryClient()
+      for (const f of [topic, town]) await qc.prefetchQuery(followQuery(f))
+      const Heads = () => {
+        const { reels, hasMore } = useReels([topic, town])
+        return <p>{reels.map((r) => r.id).join()}{hasMore && ' and more'}</p>
+      }
+      return wrap(qc, '/reels', <Heads />)
+    }
+    it('plays every town clip first, then the topics’', async () => {
+      expect(await draw([from('a1', 'One'), from('a2', 'Two')], 2)).toBe('<p>a1,a2,t1</p>')
+    })
+    it('shows no topic clip while the town has more to load', async () => {
+      expect(await draw([from('a1', 'One')], 30)).toBe('<p>a1 and more</p>')
+    })
+    it('plays the topics’ clips when the towns have none', async () => {
+      expect(await draw([], 0)).toBe('<p>t1</p>')
+    })
   })
   it('gives no total when a followed topic is in the list, and asks for no followed state', async () => {
     const html = await following([{ target_type: 'place', target_id: 'testville_1' }, { target_type: 'topic', target_id: 'test-topic' }], [clip])

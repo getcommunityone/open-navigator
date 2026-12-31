@@ -367,7 +367,7 @@ everyone's clips).
 | Address | Clips | Words for a reader with a town |
 |---|---|---|
 | `/reels` | The reader's own list when they have a town, place or topic, else everyone's | The town's name, or **My towns** |
-| `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places and topics they follow, one clip from each in turn. It needs no account when the reader has chosen a town | The same |
+| `/reels?tab=following` | The reader's own list: their town and the one kept with their account, with the places they follow, one clip from each in turn, then the clips of the topics they follow, which come from every town (#5775). It needs no account when the reader has chosen a town | The same |
 | `/reels?tab=national` | Every town's clips | **Everywhere**, and **Back to** the town (**Back to my towns**) |
 
 - The words name what the list holds: **and your topics** or **and your places** (a followed school district, say) are added
