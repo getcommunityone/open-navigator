@@ -73,8 +73,8 @@ export const OPENPUBLICA_HOW_LINES = [
 
 /**
  * "Summary from OpenPublica" (#3218; owner, 2026-12-11: "include the value add summarization from openpublica"):
- * Open Publica's summary and topics, credited with a link to their page, under our own summary. Renders nothing when
- * they have no summary, or when theirs is already the page's main summary (`mainSource === 'openpublica'`).
+ * Open Publica's summary, credited with a link to their page, under our own summary; its topics are the buttons at the
+ * top of the page (#5835). Renders nothing when they have no summary, or when theirs is already the page's main summary (`mainSource === 'openpublica'`).
  */
 export function OpenPublicaSummarySection({
   copy,
@@ -85,7 +85,6 @@ export function OpenPublicaSummarySection({
 }) {
   const text = copy?.summary?.trim()
   if (!copy || !text || mainSource === 'openpublica') return null
-  const topics = (copy.topics ?? []).slice(0, 6)
   return (
     <section className="mt-5" data-testid="openpublica-summary" aria-labelledby="openpublica-summary-heading">
       <h3 id="openpublica-summary-heading" className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
@@ -95,15 +94,6 @@ export function OpenPublicaSummarySection({
       <div className="text-sm leading-relaxed text-gray-700" data-summary-source="openpublica">
         <OpenPublicaSummary markdown={text} />
       </div>
-      {topics.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Topics Open Publica found">
-          {topics.map((t) => (
-            <li key={t.topic} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
-              {t.topic}
-            </li>
-          ))}
-        </ul>
-      )}
       <p className="mt-2 text-xs text-gray-500">
         Summary by{' '}
         <a

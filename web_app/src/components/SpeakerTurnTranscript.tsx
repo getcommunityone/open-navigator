@@ -3,6 +3,8 @@ import { MagnifyingGlassIcon, PlayIcon } from '@heroicons/react/24/outline'
 import { TRANSCRIPT_LIST_HEIGHT, useFollowRow } from '../hooks/useFollowRow'
 import HowCalculated from './stance/HowCalculated'
 import { formatTimestamp } from '../lib/timestamp'
+import { findWords, sayWords } from '../lib/topicWords'
+import { MarkedText, useTopicFilter } from './meeting/TopicFilter'
 
 /**
  * The speaker-turn transcript under a meeting's summary (#3090 part 2): who spoke, what they said, and when; click a
@@ -93,6 +95,11 @@ export function blockSegments(parts: (string | null)[]): (string | null)[] {
   return out
 }
 
+/** Each block's served words as one line, a break where a turn was held back. */
+export function blockLines(blocks: readonly TurnBlock[]): string[] {
+  return blocks.map((b) => blockSegments(b.parts).filter((p) => p !== null).join(' | '))
+}
+
 /** Index of the block under the playhead: the last block starting at or before `seconds`; -1 before the first. */
 export function activeBlockIndex(blocks: TurnBlock[], seconds: number): number {
   let lo = 0
@@ -126,14 +133,18 @@ export default function SpeakerTurnTranscript({
   const blocks = useMemo(() => groupTurns(turns), [turns])
   const activeIndex = useMemo(() => activeBlockIndex(blocks, playedSeconds), [blocks, playedSeconds])
 
+  // On one of the meeting's topics (#5835), only the turns that use the topic's words.
+  const words = useTopicFilter()?.words ?? null
+  const onTopic = useMemo(() => (words ? findWords(blockLines(blocks), words) : null), [blocks, words])
+
   const visible = useMemo(() => {
-    const all = blocks.map((block, idx) => ({ block, idx }))
+    const all = blocks.map((block, idx) => ({ block, idx })).filter(({ idx }) => !onTopic || onTopic[idx])
     const q = query.trim().toLowerCase()
     if (!q) return all
     return all.filter(({ block }) => block.parts.some((p) => p !== null && p.toLowerCase().includes(q)))
-  }, [blocks, query])
+  }, [blocks, query, onTopic])
 
-  const followTurn = useFollowRow(activeIndex, follow && !query.trim())
+  const followTurn = useFollowRow(activeIndex, follow && !query.trim() && !onTopic)
 
   return (
     <div className="mt-5" data-testid="speaker-turn-transcript">
@@ -142,7 +153,10 @@ export default function SpeakerTurnTranscript({
           Transcript
           <HowCalculated caption={{ method: TRANSCRIPT_HOW_LINES.join(' '), basis: null }} />
           <span className="ml-1 font-normal text-gray-500">
-            {blocks.length.toLocaleString()} turns · press one to play it
+            {onTopic && words
+              ? `${onTopic.filter(Boolean).length.toLocaleString()} of ${blocks.length.toLocaleString()} turns mention ${sayWords(words)}`
+              : `${blocks.length.toLocaleString()} turns`}{' '}
+            · press one to play it
           </span>
         </h3>
       </div>
@@ -163,7 +177,7 @@ export default function SpeakerTurnTranscript({
         className={`${TRANSCRIPT_LIST_HEIGHT} divide-y divide-gray-50 overflow-y-auto rounded-md border border-gray-100`}
       >
         {visible.length === 0 ? (
-          <div className="p-4 text-sm text-gray-500">No turns match “{query}”.</div>
+          <div className="p-4 text-sm text-gray-500">{query.trim() ? `No turns match “${query}”.` : `No turn mentions ${sayWords(words ?? [])}.`}</div>
         ) : (
           visible.map(({ block, idx }) => {
             const isActive = idx === activeIndex
@@ -203,7 +217,10 @@ export default function SpeakerTurnTranscript({
                           {i > 0 ? ' ' : ''}[{HELD_BACK_TEXT}]{' '}
                         </em>
                       ) : (
-                        <span key={i}>{(i > 0 ? ' ' : '') + seg}</span>
+                        <span key={i}>
+                          {i > 0 && ' '}
+                          <MarkedText text={seg} marks={words && findWords([seg], words)[0]} />
+                        </span>
                       ),
                     )}
                   </span>
