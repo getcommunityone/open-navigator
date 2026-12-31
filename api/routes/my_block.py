@@ -95,7 +95,7 @@ class MyBlockRequest(BaseModel):
     kinds: list[Kind] = Field(default=list(KINDS), min_length=1)
     since: date | None = Field(None, description="Crashes are filtered by whole month. Other kinds have no date: see undated.")
     #: How many of each kind are listed.
-    limit: int = Field(5, ge=1, le=100)
+    limit: int = Field(5, ge=1, le=500)
 
     @model_validator(mode="after")
     def _one_area(self) -> MyBlockRequest:

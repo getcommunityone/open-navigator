@@ -34,7 +34,7 @@ const g = (id: string, label: string, one: string, many: string, kinds: Kind[], 
 export const GROUPS: readonly Group[] = [
   g('cameras', 'License plate cameras', 'license plate camera', 'license plate cameras', ['camera'], '#6d28d9'),
   g('data-centers', 'Data centers', 'data center site', 'data center sites', ['data_center'], '#334155'),
-  g('parking', 'Parking', 'parking area', 'parking areas', ['parking'], '#1d4ed8'),
+  g('parking', 'Parking areas', 'parking area', 'parking areas', ['parking'], '#1d4ed8'),
   g('parks', 'Parks and play', 'park or place to play', 'parks and places to play', ['park', 'playground', 'dog_park', 'nature_reserve', 'sports_field'], '#3f6212'),
   g('biking', 'Biking', 'bike path, lane or rack', 'bike paths, lanes and racks', ['bike_path', 'bike_lane', 'bike_parking'], '#0f766e'),
   g('bus', 'Bus stops', 'bus stop', 'bus stops', ['bus_stop'], '#0369a1'),
@@ -58,6 +58,7 @@ const KIND_WORDS: Record<Kind, [string, string]> = {
 }
 
 const n = (v: number) => v.toLocaleString('en-US')
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`)
 
@@ -65,6 +66,18 @@ const listed = (words: string[]) => (words.length < 2 ? words.join('') : `${word
 export function groupCount(level: MyBlockLevel | undefined, group: Group): number | null {
   const read = group.kinds.flatMap((k) => level?.counts?.[k] ?? [])
   return read.length ? read.reduce((a, b) => a + b, 0) : null
+}
+
+/** The number on a kind's button. Bike paths come in short pieces, so they are given in miles, not in pieces. */
+export function cardWords(group: Group, count: number, level: MyBlockLevel | undefined): { number: string; label: string } {
+  if (group.id === 'biking' && level?.bike_miles) return { number: level.bike_miles.toLocaleString('en-US'), label: 'Miles of bike paths and lanes' }
+  return { number: n(count), label: count === 1 && group.id !== 'jobs' ? cap(group.one) : group.label }
+}
+
+/** The headline of the kind picked: "47 parking areas in your neighborhood". */
+export function headline(group: Group, count: number, level: MyBlockLevel, where: string): string {
+  if (group.id === 'biking' && level.bike_miles) return `${level.bike_miles.toLocaleString('en-US')} ${level.bike_miles === 1 ? 'mile' : 'miles'} of bike paths and lanes ${where}`
+  return `${counted(count, group)} ${where}`
 }
 
 export const counted = (count: number, group: Group) => `${n(count)} ${count === 1 ? group.one : group.many}`
@@ -106,8 +119,8 @@ export function groupDetail(group: Group, level: MyBlockLevel): string | null {
     return c > 0 ? `${n(c)} ${c === 1 ? lower(KIND_WORDS[k][0]) : KIND_WORDS[k][1]}` : []
   })
   if (group.id === 'biking') {
-    const miles = level.bike_miles ? `${level.bike_miles.toLocaleString('en-US')} ${level.bike_miles === 1 ? 'mile' : 'miles'} of paths and lanes` : null
-    return [miles, ...parts].filter(Boolean).join(' · ') || null
+    const racks = level.counts?.bike_parking ?? 0
+    return level.bike_miles && racks > 0 ? `And ${n(racks)} ${racks === 1 ? 'bike rack' : 'bike racks'}.` : null
   }
   return group.kinds.length > 1 ? parts.join(' · ') : null
 }
@@ -116,23 +129,67 @@ export function groupDetail(group: Group, level: MyBlockLevel): string | null {
 export function mapNote(group: Group, level: MyBlockLevel, total: number, items: readonly MyBlockItem[]): string | null {
   if (group.id === 'nonprofits') return 'Nonprofits are listed by the ZIP code or town of their mailing address, so they are not on the map.'
   const notes: string[] = []
-  if (items.length < total) notes.push(`The list and the map have the first ${n(items.length)} of ${n(total)}. Zoom in to a smaller area to see each one.`)
+  if (items.length < total) notes.push(`The list and the map have the first ${n(items.length)} of ${n(total)}. Pick a smaller area to see each one.`)
   const loose = group.kinds.reduce((a, k) => a + (level.known_by_town_only?.[k] ?? 0), 0)
   if (loose > 0) notes.push(`${n(loose)} ${loose === 1 ? 'is' : 'are'} known only by ZIP code or town, so ${loose === 1 ? 'it has' : 'they have'} no spot on the map.`)
   return notes.join(' ') || null
 }
 
-export const itemName = (i: MyBlockItem): string => i.name || KIND_WORDS[i.kind][0]
+const SMALL = new Set(['of', 'the', 'and', 'for', 'in', 'at', 'to', 'on', 'a', 'an', 'by'])
+const KEEP = new Set(['USA', 'LLC', 'YMCA', 'YWCA', 'NAACP', 'VFW', 'PTA', 'PTO', 'AMVETS', 'II', 'III', 'IV', 'US', 'UA'])
+
+/** A name the source keeps in capitals, as it is usually written. One in mixed case is left alone. */
+export function nameCase(name: string): string {
+  if (/[a-z]/.test(name) || !/[A-Z]{4}/.test(name)) return name
+  return name.replace(/[A-Z][A-Z']*/g, (w, at: number) => {
+    if (KEEP.has(w) || (w.length > 1 && !/[AEIOUY]/.test(w) && !['BLVD', 'DR', 'RD', 'ST', 'HWY', 'LN', 'CT', 'PL', 'MT', 'FT', 'JR', 'SR'].includes(w))) return w
+    const small = w.toLowerCase()
+    return at > 0 && SMALL.has(small) ? small : w.charAt(0) + small.slice(1)
+  })
+}
+
+/** The crash record's own mark for a city street. */
+const CITY_STREET = /^MU-/
+
+export const itemName = (i: MyBlockItem): string => (i.name ? nameCase(i.kind === 'crash' ? i.name.replace(CITY_STREET, '') : i.name) : KIND_WORDS[i.kind][0])
+
+/** The map's own words for a lot, as a driver would say them. */
+const LOT_WORDS: Record<string, string> = { 'surface': 'open lot', 'multi-storey': 'parking deck', 'street side': 'on the street', 'lane': 'on the street', 'on kerb': 'on the street', 'half on kerb': 'on the street', 'underground': 'underground', 'rooftop': 'rooftop' }
+
+const plainDetail = (i: MyBlockItem): string | null =>
+  i.detail ? i.detail.replace(/_/g, ' ').split(' · ').map((x) => (i.kind === 'parking' ? LOT_WORDS[x] ?? x : x)).join(' · ') : null
+
+export interface Row {
+  id: string
+  name: string
+  detail: string | null
+  organization: string | null
+}
+
+/** The list. The pieces of one path under one name are one row. */
+export function rowsOf(items: readonly MyBlockItem[], group: Group): Row[] {
+  const rows = new Map<string, Row & { pieces: number }>()
+  for (const i of items) {
+    const line = i.kind === 'bike_path' || i.kind === 'bike_lane'
+    const key = line ? `${i.kind}|${i.name ?? ''}` : i.id
+    const had = rows.get(key)
+    if (had) had.pieces += 1
+    else rows.set(key, { id: i.id, name: itemName(i), detail: itemDetail(i, group.kinds.length > 1), organization: i.organization_id ?? null, pieces: 1 })
+  }
+  return [...rows.values()].map(({ pieces, ...r }) => (pieces > 1 ? { ...r, detail: [r.detail, `${n(pieces)} stretches`].filter(Boolean).join(' · ') } : r))
+}
 
 /** "December 2024": a crash's day is only its month. */
 export const monthOf = (day: string): string => new Date(`${day.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export function itemDetail(i: MyBlockItem): string | null {
-  const kind = i.name ? KIND_WORDS[i.kind][0] : null
+/** `withKind`: said where a list mixes kinds. */
+export function itemDetail(i: MyBlockItem, withKind = true): string | null {
+  const kind = i.name && withKind ? KIND_WORDS[i.kind][0] : null
   const spaces = i.parking_spaces != null ? `${n(i.parking_spaces)} ${i.parking_spaces === 1 ? 'space' : 'spaces'}` : null
-  // A field's sport, a lot's kind. The kind of place is said once.
-  const detail = i.detail && i.detail.toLowerCase() !== kind?.toLowerCase() ? i.detail : null
-  return [kind, detail, spaces, i.day && monthOf(i.day)].filter(Boolean).join(' · ') || null
+  const plain = plainDetail(i)
+  // A lot's spaces come first: they are what a driver looks for. A kind of place is said once.
+  const parts = [kind, spaces, plain && plain.toLowerCase() !== kind?.toLowerCase() ? plain : null, i.day && monthOf(i.day)].filter(Boolean)
+  return parts.length ? cap(parts.join(' · ')) : null
 }
 
 export interface SinceChoice {
