@@ -39,6 +39,8 @@ import { fetchMyFollows, followKeys, pressFollow } from '../lib/follows'
 import { clearNotice, showNotice } from '../lib/notice'
 import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { useMyNeighborhood } from '../lib/myNeighborhood'
+import { BLOCK_HREF } from '../utils/feed'
 import { emptyReelsText, followStep, myReelSources, nearBlockBanner, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { readMapTab, type MapTab } from '../utils/reelMap'
@@ -91,7 +93,9 @@ export default function ReelsPage() {
   // The active town and the one kept with the account (#5524): both are the reader's, as in the menu's My Towns.
   const own = useOwnTowns()
   const { towns } = useMyTowns()
-  const { login } = useAuth()
+  const { login, user } = useAuth()
+  // The neighborhood saved with the account (#5624): it goes to the list in the history step alone, never the address.
+  const saved = useMyNeighborhood(user?.id).data
   const providers = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   // A town followed from this tab joins it on the next visit, so the clips don't reorder under the reader.
   const [followedHere, setFollowedHere] = useState<string[]>([])
@@ -149,6 +153,12 @@ export default function ReelsPage() {
       ? `${own.failed ? `Clips for ${towns[0]!.label} could not be loaded right now.` : `No clips from ${towns[0]!.label} yet.`} These are from everywhere.`
       : null
   const scopeWords = !townReader ? null : followingTab ? ownScopeWords(listedPlaces, listedTopics, towns[0]!.label) : nearBlock ? 'Near you' : 'Everywhere'
+  // Signed in with a town: "My block" and the town, side by side. A list the block has no clip for is the town's, and says so.
+  const ownTabs = reader.signedIn && townReader && (followingTab || nearBlock !== null)
+  const onBlock = nearBlock !== null && matchedScope !== 'place'
+  const savedBlock = saved?.following && saved.block_group_geoid
+    ? { nearBlock: { blockGroup: saved.block_group_geoid, place: own.towns[0]?.id, placeName: towns[0]?.name } }
+    : null
   // No way back from the list that stands in for an empty or unread one: it would only open itself.
   const backTo = !townReader || followingTab || fellBack || noRecord ? null : towns.length > 1 ? 'my towns' : towns[0]!.name
   // A clip opened from home's strip comes first, even one skipped earlier.
@@ -411,6 +421,14 @@ export default function ReelsPage() {
                   {/* Held empty until the reader's towns are read, so a tab never shows to a reader who has one. */}
                   {waiting ? (
                     <span className="flex-1" />
+                  ) : ownTabs ? (
+                    <>
+                      {/* With no neighborhood saved, Home's My block says how to choose one. */}
+                      <Link to={savedBlock ? '/reels' : BLOCK_HREF} state={savedBlock} className={tab(onBlock)} aria-current={onBlock ? 'true' : undefined}>My block</Link>
+                      <Link to="/reels" state={null} className={tab(!onBlock)} aria-current={!onBlock ? 'true' : undefined}>
+                        <span className="line-clamp-1">{towns.length > 1 ? 'My towns' : towns[0]!.name}</span>
+                      </Link>
+                    </>
                   ) : scopeWords ? (
                     <>
                       <p role="status" data-testid="reels-scope" className="m-0 min-w-0 flex-1 px-2 text-[15px] font-bold leading-tight text-white">{scopeWords}</p>

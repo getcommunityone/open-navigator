@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 // The Reels strip and tile read the reader's town: none here (ReelsStrip.test covers one).
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthenticated: false }) }))
+vi.mock('./BlockFeed', () => ({ default: ({ town }: { town: string }) => <p>block feed beside {town}</p> }))
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }), savedNow: () => null }))
 vi.mock('../../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 // The cards read the reader's follows for their Follow button (#5479); this reader is signed out unless a test says so.
@@ -250,6 +251,37 @@ describe('the topic buttons (#5566)', () => {
 
   it('offers "Topics you follow" across the country only to a reader who follows one', () => {
     expect(topicButtons(TOPICS, all, false).rest.map((b) => b.id)).not.toContain('followed')
+  })
+})
+
+describe('My block and the town, signed in (#5624)', () => {
+  const signedIn = () => { reader.value = { ...SIGNED_OUT, signedIn: true } }
+
+  it('are two tabs, the town first in effect', () => {
+    signedIn()
+    const { html } = draw('')
+    const tabs = nav(html, 'feed-own-tabs')
+    expect([...tabs.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(['My block', 'Testville'])
+    expect(chosen(tabs)).toEqual(['Testville'])
+    expect(hrefOf(tabs, 'My block')).toBe('/?scope=block')
+    expect(html).not.toContain('block feed')
+  })
+
+  it('My block has its own list, with none of the town’s cards or filters', () => {
+    signedIn()
+    const { html } = draw('scope=block')
+    expect(chosen(nav(html, 'feed-own-tabs'))).toEqual(['My block'])
+    expect(html).toContain('block feed beside')
+    expect(html).not.toContain('Test decision')
+    expect(html).not.toContain('data-testid="feed-topics"')
+  })
+
+  it('is not offered signed out, and its address then opens the town', () => {
+    const { html } = draw('scope=block')
+    expect(html).not.toContain('My block')
+    expect(html).not.toContain('block feed')
+    expect(html).toContain('Test decision')
+    expect(hrefOf(nav(html, 'feed-topics'), 'Split votes')).toBe('/?feed=split')
   })
 })
 

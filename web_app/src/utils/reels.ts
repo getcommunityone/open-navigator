@@ -319,13 +319,13 @@ export function nearBlockBanner(
   if (matchedScope === 'block') return 'Showing Reels on your block.'
   if (matchedScope === 'block_group') {
     return askedBlock
-      ? 'No Reels on your exact block yet — showing your block group.'
+      ? 'No Reels on your exact block yet. These are from the blocks around it.'
       : 'Showing Reels for your neighborhood.'
   }
   if (matchedScope === 'tract') {
     return askedBlock
-      ? 'No Reels on your block yet — showing your census tract.'
-      : 'No Reels in your block group yet — showing your census tract.'
+      ? 'No Reels on your block yet. These are from your part of town.'
+      : 'No Reels in your neighborhood yet. These are from your part of town.'
   }
-  return `No Reels mapped to your ${askedBlock ? 'block' : 'neighborhood'} yet — showing ${near.placeName ?? 'your town'}.`
+  return `No Reels mapped to your ${askedBlock ? 'block' : 'neighborhood'} yet. These are from ${near.placeName ?? 'your town'}.`
 }

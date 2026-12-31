@@ -10,13 +10,15 @@ import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
 import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, useReels, type ReelSource } from '../components/reels/useReels'
 import { myReelSources, reelFromClip } from '../utils/reels'
+import { neighborhoodKey } from '../lib/myNeighborhood'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
 
 const reader = vi.hoisted(() => ({ signedIn: false, follows: [] as unknown[], pending: false, failed: false }))
 vi.mock('../api/reels', () => ({ fetchReels: vi.fn() }))
 vi.mock('../components/feed/useReaderFollows', () => ({ useReaderFollows: () => reader }))
-vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login: () => {} }) }))
+const account = vi.hoisted(() => ({ user: null as unknown, login: () => {} }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => account }))
 const saved = vi.hoisted(() => ({ location: null as unknown }))
 vi.mock('../contexts/LocationContext', () => ({ useLocation: () => saved }))
 vi.mock('../hooks/useOfferedProviders', () => ({ useOfferedProviders: () => [] }))
@@ -59,6 +61,7 @@ async function following(follows: (ReelSource & { label?: string; place_type?: s
 beforeEach(() => {
   Object.assign(reader, { signedIn: false, follows: [], pending: false, failed: false })
   saved.location = null
+  account.user = null
   vi.mocked(fetchReels).mockReset()
 })
 
@@ -264,9 +267,53 @@ describe('Reels near your block (#5580)', () => {
       limit: 12,
       offset: 0,
     })
-    expect(html).toContain('No Reels on your block yet — showing your census tract.')
+    expect(html).toContain('No Reels on your block yet. These are from your part of town.')
     expect(html).toContain('Show all')
     expect(html).not.toContain('011250101001002')
+  })
+})
+
+describe('My block, signed in (#5624)', () => {
+  const near = { blockGroup: '011250101001', place: 'testville_1', placeName: 'Testville' }
+  async function page(state: unknown, scope?: 'tract' | 'place', following = true) {
+    Object.assign(reader, { signedIn: true })
+    account.user = { id: 7 }
+    saved.location = { state: 'AL', city: 'Testville', county: '', jurisdiction_id: 'testville_1' }
+    const qc = new QueryClient()
+    qc.setQueryData(neighborhoodKey(7), following ? { following: true, block_group_geoid: near.blockGroup, near: null } : { following: false })
+    vi.mocked(fetchReels).mockResolvedValue({ ...list([clip]), ...(scope ? { matched_scope: scope } : {}) })
+    await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
+    await qc.prefetchInfiniteQuery(nearBlockQuery(near))
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[{ pathname: '/reels', state }]}>
+          <ReelsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+  const row = (html: string) => /<nav aria-label="Which clips"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+  const at = (html: string) => /aria-current="true"[^>]*>(?:<span[^>]*>)?([^<]*)</.exec(row(html))?.[1]
+
+  it('stands beside the town, which is where Reels opens, and there is no National', async () => {
+    const html = await page(null)
+    expect(row(html)).toContain('>My block</a>')
+    expect(at(html)).toBe('Testville')
+    expect(html).not.toMatch(/National/)
+  })
+  it('plays the clips around the saved neighborhood, and never writes it on the page', async () => {
+    const html = await page({ nearBlock: near }, 'tract')
+    expect(at(html)).toBe('My block')
+    expect(html).toContain('No Reels in your neighborhood yet. These are from your part of town.')
+    expect(html).not.toContain(near.blockGroup)
+  })
+  it('marks the town, and says why, when the clips are only the town’s', async () => {
+    const html = await page({ nearBlock: near }, 'place')
+    expect(at(html)).toBe('Testville')
+    expect(html).toContain('No Reels mapped to your neighborhood yet. These are from Testville.')
+  })
+  it('with no neighborhood saved, opens Home’s My block, which says how to choose one', async () => {
+    expect(row(await page(null, undefined, false))).toMatch(/href="\/\?scope=block"[^>]*>My block/)
   })
 })
 
