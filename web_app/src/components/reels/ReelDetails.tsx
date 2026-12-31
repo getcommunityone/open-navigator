@@ -84,7 +84,7 @@ export default function ReelDetails({ reel, following = false, onFollow, onSaved
             {[reel.bodyName, outcome && [outcome, tally].filter(Boolean).join(' '), said].filter(Boolean).join(' · ')}
           </p>
         )}
-        <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start} seconds, from {formatTimestamp(reel.start)} in the recording.</p>
+        <p className="mt-1 text-sm text-stone-600">This clip is {reel.end - reel.start < 90 ? `${reel.end - reel.start} seconds` : `about ${Math.round((reel.end - reel.start) / 60)} minutes`}, from {formatTimestamp(reel.start)} in the recording.</p>
         <SaidInClip reel={reel} />
         <nav aria-label="More about this clip" className="mt-4 border-b border-stone-200">
           <Link to={reel.meetingUrl} className={row}>Full meeting, from this moment <ChevronRight size={18} aria-hidden="true" /></Link>

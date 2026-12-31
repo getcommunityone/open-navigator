@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_jev__reel_minute
+    description: >
+      Jev's probability that a 2-to-4-mention Reels topic minute is genuinely about its topic (#5743).
+      One row per (video_id, topic_id, start_seconds, question_version). Empty when bronze_reel_minute_jev
+      does not exist yet.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, topic_id, start_seconds, question_version]
+    columns:
+      - name: video_id
+        description: "YouTube video_id or openpublica:<meeting_id>. Part of primary key."
+        data_tests: [not_null]
+      - name: topic_id
+        description: "Curated topic id (civicsearch_topic.topic_id). Part of primary key."
+        data_tests: [not_null]
+      - name: start_seconds
+        description: "Clip start second from int_topic_busiest_minute. Part of primary key."
+        data_tests: [not_null]
+      - name: question_version
+        description: "SHA-256 prefix of the Jev question wording. Part of primary key."
+        data_tests: [not_null]
+      - name: about_topic_p
+        description: "Jev's calibrated probability (0 to 1) that the spoken minute is genuinely about the topic."
+        data_tests: [not_null]
+      - name: model
+        description: "The Jev model that answered."
+      - name: screened_at
+        description: "When Jev answered."
+        data_tests: [not_null]

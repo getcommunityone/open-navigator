@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Iterable, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
+
+from loguru import logger
 
 from scrapers.platforms.model import PlatformMeeting, PortalResult
 
@@ -61,8 +63,6 @@ CREATE TABLE IF NOT EXISTS {MEETING_TABLE} (
         transcription_status IN ('captions', 'queued_whisper', 'video_url_unknown', 'no_video')
     )
 );
-CREATE INDEX IF NOT EXISTS bronze_platform_meeting_jurisdiction_idx ON {MEETING_TABLE} (jurisdiction_id, meeting_date);
-CREATE INDEX IF NOT EXISTS bronze_platform_meeting_status_idx ON {MEETING_TABLE} (transcription_status);
 
 -- Existing warehouses created before #633 lack votes_json.
 ALTER TABLE {MEETING_TABLE} ADD COLUMN IF NOT EXISTS votes_json jsonb;
@@ -100,6 +100,15 @@ CREATE TABLE IF NOT EXISTS {PORTAL_TABLE} (
 );
 """
 
+#: Made one by one, and only when missing: an index on a table that is whole never brings the ``ALTER`` above with it.
+INDEXES = {
+    "bronze_platform_meeting_jurisdiction_idx": "(jurisdiction_id, meeting_date)",
+    "bronze_platform_meeting_status_idx": "(transcription_status)",
+    # #5725: each portal read counts what is held for the portal. Without this it read the whole table (2.3 s on
+    # 2026-12-31) while every other portal waited.
+    "bronze_platform_meeting_portal_idx": "(platform, portal)",
+}
+
 MEETING_COLS = (
     "platform", "meeting_uid", "portal", "jurisdiction_id", "state_code", "body_name", "title", "meeting_date",
     "meeting_time", "location", "agenda_url", "minutes_url", "video_url", "video_url_source", "video_clip_id",
@@ -108,6 +117,17 @@ MEETING_COLS = (
 )
 # Text a later read may fill or change, but never clear (#5716).
 MEETING_FILL = ("body_name", "title")
+# A nightly re-read (``--due``, #5725) never takes away what a held row has: a page drops old links, and a second
+# request for agenda items or votes can fail halfway. Text keeps the held value when the new one is empty, other values
+# when it is null.
+NEVER_BLANK_TEXT = (
+    "meeting_time", "location", "agenda_url", "minutes_url", "video_url", "video_url_source", "video_clip_id",
+    "detail_url", "agenda_text", "minutes_text",
+)
+NEVER_BLANK_OTHER = ("meeting_date", "votes_json", "source_modified_at")
+#: ``transcription_status``, least to most: a re-read never moves a meeting down, which could queue captioned video for
+#: paid transcription again.
+TRANSCRIPTION_RANK = ("no_video", "video_url_unknown", "queued_whisper", "captions")
 CAPTION_COLS = (
     "platform", "meeting_uid", "caption_source", "caption_url", "caption_format", "language", "raw_text",
     "segments", "cue_count", "fetched_at",
@@ -190,18 +210,38 @@ def portal_row(
     )
 
 
+def _never_blank_rules(table: str) -> dict[str, str]:
+    """How the columns that aren't plain text are merged into a held row by a ``never_blank`` write (#5725)."""
+    held = table.rsplit(".", 1)[-1]
+    rank = "ARRAY[" + ", ".join(f"'{status}'" for status in TRANSCRIPTION_RANK) + "]"
+    return {
+        **{c: f"COALESCE(EXCLUDED.{c}, {held}.{c})" for c in NEVER_BLANK_OTHER},
+        "has_captions": f"{held}.has_captions OR EXCLUDED.has_captions",
+        "transcription_status": (
+            f"CASE WHEN array_position({rank}, EXCLUDED.transcription_status) > "
+            f"array_position({rank}, {held}.transcription_status) "
+            f"THEN EXCLUDED.transcription_status ELSE {held}.transcription_status END"
+        ),
+        # A key the page no longer gives stays; a key it gives, false included, is the new one.
+        "raw": f"COALESCE({held}.raw, '{{}}'::jsonb) || jsonb_strip_nulls(COALESCE(EXCLUDED.raw, '{{}}'::jsonb))",
+    }
+
+
 def _upsert_sql(
-    table: str, cols: Sequence[str], key: Sequence[str], keep: Iterable[str] = (), fill: Iterable[str] = ()
+    table: str, cols: Sequence[str], key: Sequence[str], keep: Iterable[str] = (), fill: Iterable[str] = (),
+    rules: Mapping[str, str] | None = None,
 ) -> str:
     """Upsert on ``key``. ``keep`` columns of a held row are never changed; ``fill`` (text) columns change only when
-    the new value isn't empty."""
-    keep, fill = set(keep), set(fill)
+    the new value isn't empty; ``rules`` gives a column its own expression."""
+    keep, fill, rules = set(keep), set(fill), rules or {}
     held = table.rsplit(".", 1)[-1]
-    updates = ", ".join(
-        f"{c} = COALESCE(NULLIF(EXCLUDED.{c}, ''), {held}.{c})" if c in fill else f"{c} = EXCLUDED.{c}"
-        for c in cols
-        if c not in key and c not in keep
-    )
+
+    def value(c: str) -> str:
+        if c in rules:
+            return rules[c]
+        return f"COALESCE(NULLIF(EXCLUDED.{c}, ''), {held}.{c})" if c in fill else f"EXCLUDED.{c}"
+
+    updates = ", ".join(f"{c} = {value(c)}" for c in cols if c not in key and c not in keep)
     return f"INSERT INTO {table} ({', '.join(cols)}) VALUES %s ON CONFLICT ({', '.join(key)}) DO UPDATE SET {updates}"
 
 
@@ -230,9 +270,29 @@ class PlatformStore:
         self._conn = psycopg2.connect(dsn or warehouse_dsn())
         self._conn.autocommit = True
 
-    def ensure_tables(self) -> None:
-        with self._conn.cursor() as cur:
-            cur.execute(DDL)
+    def ensure_tables(self) -> bool:
+        """Create what is missing; True when something was.
+
+        The ``ALTER`` and ``CREATE INDEX`` in :data:`DDL` wait for every reader of the table even when there is nothing to
+        add, and the readers after them wait too: on 2026-12-31 one waited behind a dbt build and the local site with it.
+        So the catalog is read first, and any DDL gives up after a few seconds (#5725).
+        """
+        import psycopg2.errors
+
+        from scrapers.youtube.schema_guard import create_if_missing
+
+        made = create_if_missing(
+            self._conn,
+            DDL,
+            {MEETING_TABLE: (*MEETING_COLS, "first_seen_at"), CAPTION_TABLE: CAPTION_COLS, PORTAL_TABLE: PORTAL_COLS},
+        )
+        for name, on in INDEXES.items():
+            ddl = f"CREATE INDEX IF NOT EXISTS {name} ON {MEETING_TABLE} {on}"  # waits for writers only, not for readers
+            try:
+                made |= create_if_missing(self._conn, ddl, indexes=(f"bronze.{name}",))
+            except psycopg2.errors.LockNotAvailable:  # it only makes the run faster
+                logger.warning("Index {} not made: another job is writing to the table; the next run tries again", name)
+        return made
 
     def known_modified(self, platform: str, portal: str) -> dict[str, Optional[datetime]]:
         """``meeting_uid -> source_modified_at`` already landed for a portal (for incremental reads)."""
@@ -266,10 +326,24 @@ class PlatformStore:
             files, named = cur.fetchone()
         return int(files or 0), int(named or 0)
 
-    def write_portal(self, result: PortalResult, *, keep: Sequence[str] = (), fill: Sequence[str] = ()) -> int:
+    def held_counts(self, platform: str, meeting_uids: Sequence[str]) -> tuple[int, int, int]:
+        """``(rows, agenda links, minutes links)`` held for these meetings, to count what a write added (#5725)."""
+        with self._conn.cursor() as cur:
+            cur.execute(
+                f"SELECT count(*), count(NULLIF(agenda_url, '')), count(NULLIF(minutes_url, '')) "
+                f"FROM {MEETING_TABLE} WHERE platform = %s AND meeting_uid = ANY(%s)",
+                (platform, list(meeting_uids)),
+            )
+            rows, agendas, minutes = cur.fetchone()
+        return int(rows), int(agendas), int(minutes)
+
+    def write_portal(
+        self, result: PortalResult, *, keep: Sequence[str] = (), fill: Sequence[str] = (), never_blank: bool = False
+    ) -> int:
         """Upsert one portal read: its meetings, their captions and the portal status, in one transaction.
 
-        ``keep`` and ``fill`` add to :func:`_upsert_sql`'s rules for meeting rows already held.
+        ``keep`` and ``fill`` add to :func:`_upsert_sql`'s rules for meeting rows already held. With ``never_blank``
+        no column of a held row is emptied or moved back (#5725).
         """
         import psycopg2.extras
 
@@ -282,8 +356,9 @@ class PlatformStore:
                     psycopg2.extras.execute_values(
                         cur,
                         _upsert_sql(
-                            MEETING_TABLE, MEETING_COLS, ("platform", "meeting_uid"),
-                            keep=keep, fill=(*MEETING_FILL, *fill),
+                            MEETING_TABLE, MEETING_COLS, ("platform", "meeting_uid"), keep=keep,
+                            fill=(*MEETING_FILL, *fill, *(NEVER_BLANK_TEXT if never_blank else ())),
+                            rules=_never_blank_rules(MEETING_TABLE) if never_blank else None,
                         ),
                         [meeting_row(m, now) for m in meetings],
                         page_size=200,

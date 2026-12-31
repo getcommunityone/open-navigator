@@ -161,6 +161,11 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: discussion_end_seconds
+    name: discussion_end_seconds
+    logicalType: number
+    physicalType: numeric(12, 3)
+    description: 'How far the page may play on to hear the discussion out (decision_clip.discussion_end_seconds, #5949). Null on a topic clip.'
   - id: headline
     name: headline
     logicalType: string

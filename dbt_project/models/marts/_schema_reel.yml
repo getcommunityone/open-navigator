@@ -118,6 +118,9 @@ models:
           - type: not_null
         data_tests:
           - not_null
+      - name: discussion_end_seconds
+        description: "How far the page may play on to hear the discussion out (decision_clip.discussion_end_seconds, #5949). Null on a topic clip."
+        data_type: numeric(12, 3)
       - name: headline
         description: "The decision's headline, or the topic's own name on a topic clip."
         data_type: text

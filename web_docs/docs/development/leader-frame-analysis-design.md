@@ -89,3 +89,4 @@ Returns `LeaderFrameProfileOut`:
   match (`not heard`) against `person_government`.
 - **Redaction & content safety (#4997):** Verbatim excerpts and headlines pass through `redact_response` and `is_unsafe_speech` before serving.
 - **No fabricated data:** Empty lists and explicit empty states when a question or official has no mapped records yet.
+- **Reader-facing wording (owner, 2026-12-31, #5958):** Keep the underlying concepts (problem, cause, judgment, fix, and the 15 everyday reason categories), and never show the word `"frame"` or `"frames"` or academic codebook labels to readers. Use everyday plain words instead (for example, `"Why people spoke for and against"`, `"Similar reasons on other questions"`, `"Reasons on the record"`, `"Money and taxes"`).

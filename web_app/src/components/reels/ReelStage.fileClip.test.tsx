@@ -92,7 +92,7 @@ describe('Open Publica file clips in Reels (#5702)', () => {
       wrap(<ReelStill videoId={r.videoId} player="file" mediaUrl={r.mediaUrl} />),
       wrap(<ul><MomentRow clip={clip} currentId="x" onPlay={() => {}} still /></ul>),
       wrap(<ReelsStripView reels={[r]} total={1} />),
-      wrap(<ReelPeek drag={{ axis: 'y', dx: 0, dy: -40, leaving: null }} next={r} />),
+      wrap(<ReelPeek drag={{ axis: 'y', dx: 0, dy: -40, leaving: null }} nextMeeting={r} />),
     ]
     for (const html of drawn(reel, fileClip)) {
       expect(html).toContain('src="https://archive.org/services/img/test-town-2026-01-02"')

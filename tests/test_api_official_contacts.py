@@ -98,7 +98,7 @@ def test_shapes_officials_and_passes_scope(monkeypatch) -> None:
     assert member["email"] == "council3@example.gov" and member["phone"] is None and member["district"] == "3"
     sql, params = conn.calls[0]
     assert sql is official_contacts._SQL
-    assert params == ("AL", "Tuscaloosa", 5)
+    assert params == ("AL", ["tuscaloosa", "city of tuscaloosa", "town of tuscaloosa", "village of tuscaloosa"], 5)
 
 
 def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
@@ -110,7 +110,7 @@ def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
     assert body["members"] == [{"official_id": "official_page:1", "name": "Lee Sample", "office": "Council Member - Place 2",
                                 "contact_url": "https://example.gov", "source_name": None}]
     [(sql, params)] = conn.member_calls
-    assert params == ("AL", "Sampleton")
+    assert params == ("AL", official_contacts.place_names("Sampleton"))
     assert "nullif(trim(phone), '') IS NULL" in sql and "nullif(trim(email), '') IS NULL" in sql and "is_current IS NOT FALSE" in sql
 
     county = _Conn(members=[member])
@@ -123,14 +123,57 @@ def test_a_mayor_from_the_conference_of_mayors_is_named_with_the_source(monkeypa
     """#5934: those rows hold no phone or email, so the town page showed none of them."""
     mayor = {"id": "uscm:1", "full_name": "Pat Sample", "title": "Mayor", "website_url": None}
     winner = {"id": "uscm_election:1", "full_name": "Kim Sample", "title": "Mayor, elected November 2026", "website_url": None}
-    conn = _Conn(members=[mayor, winner])
+    assert [m["source_name"] for m in _get(monkeypatch, _Conn(members=[winner]), {"state": "NM", "city": "Sampleton"}).json()["members"]] == [
+        "U.S. Conference of Mayors"]
+    conn = _Conn(members=[mayor])
     body = _get(monkeypatch, conn, {"state": "NM", "city": "Sampleton"}).json()
     assert body["members"] == [{"official_id": "uscm:1", "name": "Pat Sample", "office": "Mayor", "contact_url": None,
-                                "source_name": "U.S. Conference of Mayors"},
-                               {"official_id": "uscm_election:1", "name": "Kim Sample", "office": "Mayor, elected November 2026",
-                                "contact_url": None, "source_name": "U.S. Conference of Mayors"}]
+                                "source_name": "U.S. Conference of Mayors"}]
     sql = conn.member_calls[0][0]
     assert "id LIKE 'uscm:%'" in sql and "id LIKE 'uscm\\_election:%'" in sql
+
+
+def test_a_mayor_with_no_contact_is_named_whatever_the_source(monkeypatch) -> None:
+    """#5943: New York's mayor was on record, without a phone or email, and the page didn't show one."""
+    for official_id, source in (("ocd-membership/1", "Open States"), ("civicpatch:1", "CivicPatch"),
+                                ("tml:1", "Texas Municipal League"), ("ocd-membership/scraped-1", None)):
+        row = {"id": official_id, "full_name": "Pat Sample", "title": "Mayor", "website_url": None}
+        conn = _Conn(members=[row])
+        [member] = _get(monkeypatch, conn, {"state": "NY", "city": "Sampleton"}).json()["members"]
+        assert (member["name"], member["source_name"]) == ("Pat Sample", source)
+    assert "title ~* '^mayor(,.*)?$'" in conn.member_calls[0][0]
+
+
+def test_the_mayor_is_listed_once(monkeypatch) -> None:
+    other = {"id": "civicpatch:1", "full_name": "Patricia Example", "title": "Mayor", "website_url": None}
+    seat = {"id": "official_page:1", "full_name": "Lee Sample", "title": "Council Member", "website_url": None}
+    body = _get(monkeypatch, _Conn(rows=[_row()], members=[other, seat]), {"state": "AL", "city": "Tuscaloosa"}).json()
+    assert [o["name"] for o in body["officials"]] == ["Pat Example"] and [m["name"] for m in body["members"]] == ["Lee Sample"]
+
+
+def test_place_names_cover_census_names_and_saint() -> None:
+    """The dbt macro city_match_key has the same cases in assert_city_match_key_names.sql."""
+    for given, wanted in {
+        "Nashville-Davidson metropolitan government (balance)": "nashville",
+        "Louisville/Jefferson County metro government (balance)": "louisville",
+        "Augusta-Richmond County consolidated government (balance)": "augusta",
+        "Athens-Clarke County unified government (balance)": "athens",
+        "Lexington-Fayette urban county": "lexington",
+        "Indianapolis city (balance)": "indianapolis city",
+        "Macon-Bibb County": "macon",
+        "Anchorage municipality": "anchorage",
+        "Urban Honolulu": "honolulu",
+        "St. Paul": "saint paul",
+        "St Paul": "saint paul",
+        "Saint Paul": "saint paul",
+        "City of Raleigh": "city of raleigh",
+        "City of St. Louis": "city of saint louis",
+        "Butte-Silver Bow (balance)": "butte",
+    }.items():
+        names = official_contacts.place_names(given)
+        assert wanted in names and f"city of {wanted}" in names, given
+    assert official_contacts.place_names("Winston-Salem") == ["winston-salem", "city of winston-salem", "town of winston-salem", "village of winston-salem"]
+    assert "stockbridge" in official_contacts.place_names("Stockbridge") and "aint" not in "".join(official_contacts.place_names("Stockton"))
 
 
 def test_sql_serves_only_current_local_officials_with_a_contact() -> None:

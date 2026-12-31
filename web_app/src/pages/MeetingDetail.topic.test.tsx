@@ -114,13 +114,26 @@ describe('the share of the meeting, near the top of its page (#5835)', () => {
     expect(said).not.toMatch(/Speaker \d|S\d/)
   })
 
-  it('makes each topic a button in one row, with none pressed at first', () => {
-    const row = part(render(), 'data-testid="topic-row"', 'data-chart-legend')
+  it('makes each topic a button, with none pressed at first', () => {
+    const row = part(render(), 'data-testid="topic-tiles"', 'data-chart-legend')
     expect(row.match(/<button/g)).toHaveLength(3)
     expect(row.match(/min-h-\[44px\]/g)).toHaveLength(3)
     expect(row).toContain('45%')
     expect(pressed(render())).toEqual([])
     expect(render()).not.toContain('data-testid="topic-notice"')
+  })
+
+  it('shows the 8 largest of 12 topics and a button for the rest, and the topic a link names when it is further down (#5945)', () => {
+    const topics = Array.from({ length: 12 }, (_, i) => ({ topic: `Topic ${i + 1}`, conversation_percentage: 20 - i }))
+    const over = { openpublica: { ...MEETING.openpublica, topics } }
+    const names = (html: string) => [...part(html, 'data-testid="topic-tiles"', 'data-chart-legend').matchAll(/data-topic="([^"]+)"/g)].map((m) => m[1])
+    expect(names(render('', over))).toEqual(Array.from({ length: 8 }, (_, i) => `topic ${i + 1}`))
+    expect(text(render('', over))).toContain('Show all 12 topics')
+    expect(names(render('?topic=Topic%2011', over))).toHaveLength(9)
+    expect(pressed(render('?topic=Topic%2011', over))).toEqual(['topic 11'])
+    // With the ninth of nine already showing, there is nothing more to open.
+    const nine = { openpublica: { ...MEETING.openpublica, topics: topics.slice(0, 9) } }
+    expect(text(render('?topic=Topic%209', nine))).not.toContain('Show all 9 topics')
   })
 
   it('shows neither with no shares and no turns, and one when only one is on record', () => {
