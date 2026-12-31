@@ -22,7 +22,7 @@ Every request the Granicus and Legistar readers make goes through :class:`Polite
   to it raises :class:`Blocked` without sending a request.
 - **One request at a time per host**, also when many portals are read at once
   (``scrapers.platforms.run --concurrency``, #3562). Subdomains of one shared vendor service
-  (Vimeo) count as one host (:func:`pace_key`).
+  (Vimeo, PrimeGov) count as one host (:func:`pace_key`).
 - The only retries are over the home line, never with another identity. A connection
   failure gets the city-site direct-egress retry in
   :func:`scrapers.discovery.scrape_http.async_get_with_vpn_bypass`. A 403 or a bot-check
@@ -126,6 +126,7 @@ class Blocked(PlatformFetchError):
 _SHARED_HOSTS = {
     "vimeo.com": "vimeo.com",  # vimeo.com/api/v2, player.vimeo.com, api.vimeo.com
     "vimeocdn.com": "vimeo.com",
+    "primegov.com": "primegov.com",  # #5748: one portal at a time, 2 seconds apart, from one portal to the next too
 }
 
 
@@ -133,7 +134,7 @@ def pace_key(host_or_url: str) -> str:
     """The host a request is paced, locked and stopped on (#3562).
 
     Usually the hostname itself (``loudoun.granicus.com``, ``webapi.legistar.com``, ``go.boarddocs.com``). A vendor
-    whose subdomains are one shared service (Vimeo) maps them all to one key.
+    whose subdomains are one shared service (Vimeo, PrimeGov) maps them all to one key.
     """
     s = (host_or_url or "").strip().lower()
     host = (urlsplit(s if "//" in s else "https://" + s).hostname or "").lower()

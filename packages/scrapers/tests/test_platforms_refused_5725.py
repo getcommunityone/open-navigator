@@ -15,7 +15,7 @@ from scrapers.platforms.discover import (
     PortalTarget,
     due_targets,
 )
-from scrapers.platforms.http import PoliteClient
+from scrapers.platforms.http import Blocked, PoliteClient
 from scrapers.platforms.store import (
     CAPTION_COLS,
     CAPTION_TABLE,
@@ -287,3 +287,32 @@ def test_ddl_that_cannot_get_its_lock_fails_and_leaves_the_connection_usable():
     with pytest.raises(RuntimeError, match="lock timeout"):
         _ensure(conn)
     assert conn.ended == ["rollback"] and conn.autocommit is True
+
+
+def test_every_primegov_portal_shares_one_turn_one_pause_and_one_stop(monkeypatch):
+    waits: list[float] = []
+
+    async def no_sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr("scrapers.platforms.http.asyncio.sleep", no_sleep)
+    asked: list[str] = []
+
+    def answer(req):
+        asked.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(429 if req.url.host == "b.primegov.com" else 200, json=[])
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+        async with PoliteClient(client, min_interval_s=0, use_vpn_bypass=False) as http:
+            await http.get("https://a.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings")
+            with pytest.raises(Blocked):
+                await http.get("https://b.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings")
+            with pytest.raises(Blocked):
+                await http.get("https://c.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings")
+
+    asyncio.run(go())
+    assert len(asked) == 4 and not [u for u in asked if u.startswith("https://c.")]
+    assert len(waits) == 3 and min(waits) > 1.9  # the first request to the next portal waits too
