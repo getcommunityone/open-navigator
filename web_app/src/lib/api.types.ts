@@ -16296,6 +16296,8 @@ export interface components {
          *     null), no decision/question counts, and links to its ``video_url``.
          */
         MeetingCard: {
+            /** Agenda Items */
+            agenda_items?: string[];
             /** Agenda Url */
             agenda_url?: string | null;
             /**

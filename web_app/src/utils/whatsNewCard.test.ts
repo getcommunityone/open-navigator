@@ -50,8 +50,16 @@ describe('platform meeting cards (#4605)', () => {
     const c = meetingToCard({ ...platform, platform: 'own_website', platform_label: 'own website' } as unknown as MeetingCard)
     expect(c.description).toBe("Posted on the government's own website")
   })
-  it('uses the record label as the headline when the platform gives no title', () => {
-    const c = meetingToCard({ ...platform, title: null, record_label: 'Agenda' } as unknown as MeetingCard)
-    expect(c.headline).toBe('Agenda')
+  it('says "Public meeting" when the platform names only the file', () => {
+    for (const title of [null, 'Agenda', 'Agenda and minutes']) {
+      const c = meetingToCard({ ...platform, title, record_label: 'Agenda' } as unknown as MeetingCard)
+      expect(c.headline).toBe('Public meeting')
+      expect(c.status).toBe('Agenda')
+    }
+  })
+  it("says what is on the agenda, in place of where it was posted (#5814)", () => {
+    const c = meetingToCard({ ...platform, agenda_items: ['Rezoning of the old mill', '2027 paving contract'] } as unknown as MeetingCard)
+    expect(c.description).toBe('On the agenda: Rezoning of the old mill; 2027 paving contract')
+    expect(meetingToCard({ ...platform, agenda_items: [] } as unknown as MeetingCard).description).toMatch(/^Posted on/)
   })
 })

@@ -169,6 +169,11 @@ too.
   5xx). A robots.txt that times out or can't be reached is recorded as `error`, because it
   says nothing about the host's rules (#1503); the next run tries the portal again.
 
+- `bronze.bronze_meeting_document_text`: PK `(jurisdiction_id, url_sha256)`. The text of the agenda and minutes files the
+  rows link to, read by `scrapers.platforms.doctext`.
+- `bronze.bronze_meeting_agenda_item`: PK `(jurisdiction_id, url_sha256)`. Up to three items per agenda (see
+  [What is on the agenda](#what-is-on-the-agenda-5814)).
+
 Re-runs update rows in place. A Legistar meeting whose `EventLastModifiedUtc` hasn't
 changed is skipped, and its event items are not fetched again.
 
@@ -182,6 +187,34 @@ changed is skipped, and its event items are not fetched again.
   whose `video_id` is `'<platform>:<meeting_uid>'`.
 - `platform_meeting` (gold): one row per meeting, FK `jurisdiction_id` to `jurisdictions`.
 - `stg_platform_meeting__whisper_queue`: videos without captions (`queued_whisper`).
+
+### What is on the agenda (#5814)
+
+A town page used to list six cards that all said "Agenda". Each card now names up to three items from that agenda, in the
+agenda's own words.
+
+```bash
+# 1. read the agenda files of recent and coming meetings, newest first
+python -m scrapers.platforms.doctext --days 60 --concurrency 12
+# 2. pick the items (nothing is fetched, no AI)
+python -m scrapers.platforms.agenda_items
+# 3. rebuild the table the site reads
+dbt build --select place_platform_meeting
+```
+
+- **Reading the files.** Sites are read side by side, but each site gets one request at a time. A 429, or a 403 that the
+  one home-line retry doesn't clear, stops that site. A run can be stopped and started again: it takes up where it left off.
+- **Picking the items.** Rules, not a model. An item is kept when it names something to decide or hear, such as an ordinance,
+  a rezoning, a contract or a budget. Roll call, minutes, reports, bills to pay, closed sessions and staff matters are left out.
+  Words come off the front and the end ("Consideration of", a file number); nothing is summed up or added.
+- **One person's case is left out whole:** variances, appeals, and anything "filed by" or "application from" someone. The
+  applicant is often named in a way no filter can tell from a firm. An item that the shared privacy filter would change, or
+  that touches health or another sensitive matter, is left out too.
+- **Changing a rule:** raise `RULES_VERSION`, and the next run picks every agenda again.
+- **Where it shows.** `place_platform_meeting.agenda_items` (`text[]`, null when not read or nothing passed), then
+  `agenda_items` on `GET /api/meetings`, which drops unsafe text. The town page, its meeting list and the feed show it.
+- **What it can't read.** A scanned agenda has no text, so its card has no items. Neither does an agenda whose items can't
+  be told apart.
 
 ### Topic, question, and cause links for platform documents (#545, #4636)
 

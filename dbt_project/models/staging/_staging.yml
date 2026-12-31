@@ -2774,6 +2774,22 @@ sources:
             description: "The government (jurisdictions.jurisdiction_id) the portal belongs to."
           - name: transcription_status
             description: "captions | queued_whisper | video_url_unknown | no_video."
+      - name: bronze_meeting_agenda_item
+        description: >
+          Up to three items per agenda, in the agenda's own words (#5814), one row per (jurisdiction_id, url_sha256) of
+          bronze_meeting_document_text. Picked by rules, not AI, by `python -m scrapers.platforms.agenda_items`, which
+          leaves out procedure and every item the shared privacy filter would change. items is empty when nothing passed.
+        columns:
+          - name: jurisdiction_id
+            description: "The government whose agenda it is; with url_sha256, the primary key."
+          - name: url_sha256
+            description: "SHA-256 of the agenda's address."
+          - name: url
+            description: "The agenda's address, as platform_meeting.agenda_url has it."
+          - name: items
+            description: "The items, most telling first; empty when none passed the rules."
+          - name: rules_version
+            description: "The version of the rules that picked them."
       - name: bronze_platform_meeting_caption
         description: >
           Caption / closed-caption text a meeting platform serves for a meeting's video (#536),

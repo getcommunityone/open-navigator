@@ -6,7 +6,8 @@ import MeetingThumbnail from '../MeetingThumbnail'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { type MeetingCard } from '../../api/meetings'
-import { NOT_ANALYZED, isPlatformMeeting, meetingHref, meetingToCard, platformSourceNote } from '../../utils/whatsNewCard'
+import { NOT_ANALYZED, agendaLine, isPlatformMeeting, meetingHref, meetingToCard, platformSourceNote, platformTitle } from '../../utils/whatsNewCard'
+import AgendaItems from './AgendaItems'
 import { SUMMARY_LABEL, SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
 import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
@@ -145,9 +146,10 @@ function RecentMeetingsGrid({ data, placeLabel }: { data: MeetingHighlightsData;
                   </span>
                 )}
                 <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                  {light ? light.title : m.title || (platform && m.record_label) || 'Untitled meeting'}
+                  {light ? light.title : platform ? platformTitle(m) : m.title || 'Untitled meeting'}
                 </div>
-                {platform && platformSourceNote(m) && (
+                {platform && <AgendaItems items={m.agenda_items} />}
+                {platform && !agendaLine(m) && platformSourceNote(m) && (
                   <div style={{ marginTop: 6, fontSize: 12.5, color: '#57534e' }}>{platformSourceNote(m)}</div>
                 )}
                 {light && (
