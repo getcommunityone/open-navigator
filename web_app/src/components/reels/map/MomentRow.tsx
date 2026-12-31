@@ -19,11 +19,13 @@ export interface RowProps {
   showPlace?: boolean
 }
 
-export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, search }: RowProps & {
+export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, card = false, search }: RowProps & {
   clip: ReelClip & { theme?: string | null }
   /** A line over the headline; the clip's theme when none is given. */
   note?: string | null
   still?: boolean
+  /** For a grid: a picture over its words from 1024 px, and never the clip's time, which says nothing outside its meeting (#5834). */
+  card?: boolean
   /** The words searched: marked in the headline and the place, with the decision's sentence when it is what matched. */
   search?: string
 }) {
@@ -46,17 +48,17 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
         onClick={() => onPlay(reel)}
         aria-current={current ? 'true' : undefined}
         data-testid="map-moment"
-        className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${current ? 'border-amber-300 bg-[#2b2413]' : 'border-[#2c3a38] bg-[#16211f] hover:bg-[#1d2b29]'}`}
+        className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${card ? 'lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-2 lg:overflow-hidden lg:p-0 lg:pb-3' : ''} ${current ? 'border-amber-300 bg-[#2b2413]' : 'border-[#2c3a38] bg-[#16211f] hover:bg-[#1d2b29]'}`}
       >
         {still && (
-          <span className="relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900" aria-hidden="true">
+          <span className={`relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900 ${card ? 'lg:aspect-video lg:h-auto lg:w-full lg:rounded-none' : ''}`} aria-hidden="true">
             {reel.player === 'youtube' && picture.idx === 0 && (
               <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
             )}
             <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
           </span>
         )}
-        <span className="min-w-0 flex-1">
+        <span className={`min-w-0 flex-1 ${card ? 'lg:px-3' : ''}`}>
           {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
           <span className="block text-[15px] font-semibold leading-snug text-white">{mark(reel.headline)}</span>
           {said && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{said}</span>}
@@ -64,9 +66,11 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
           {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{mark(where)}</span>}
           {current && <span className="block text-[13px] font-semibold leading-snug text-amber-300">The clip you were on</span>}
         </span>
-        <span className={`shrink-0 text-sm font-bold tabular-nums ${current ? 'text-amber-300' : 'text-teal-300'}`}>
-          <span className="sr-only">Plays from </span>{time}
-        </span>
+        {!card && (
+          <span className={`shrink-0 text-sm font-bold tabular-nums ${current ? 'text-amber-300' : 'text-teal-300'}`}>
+            <span className="sr-only">Plays from </span>{time}
+          </span>
+        )}
       </button>
     </li>
   )

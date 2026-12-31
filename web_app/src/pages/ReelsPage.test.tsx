@@ -346,6 +346,8 @@ describe('where /reels opens (#5637)', () => {
     await qc.prefetchQuery(followQuery({ target_type: 'place', target_id: 'testville_1' }))
     vi.mocked(fetchReels).mockResolvedValue({ ...list([national]), total: 2325 })
     await qc.prefetchInfiniteQuery(feedQuery)
+    qc.setQueryData(['reels', 'overview'], { kinds: ['decision', 'topic'], total: 2325, places: [], meetings: 9, first_date: null, latest_date: null, themes: [], topics: [], towns: [{ jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville', moments: 106 }] })
+    qc.setQueryData(['reels', 'choice', 'place', 'testville_1'], { pages: [{ items, total: 106, kinds: [], limit: 12, offset: 0 }], pageParams: [0] })
     return renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={[url]}>
@@ -401,11 +403,16 @@ describe('where /reels opens (#5637)', () => {
     expect(html).not.toContain('this tab')
     expect(wrap(qc, '/reels', <ReelsPage />)).toContain('No clips from Nowhere, AL yet. These are from everywhere.')
   })
-  it('offers everyone’s clips at the top of the search, with their number', async () => {
+  it('opens the search on the reader’s own town, with everyone’s clips one press away and their number (#5834)', async () => {
     const html = await at({ pathname: '/reels', search: '', state: { search: true } })
-    expect(/data-testid="reels-everywhere"[^>]*>(.*?)<\/button>/.exec(html)![1]!.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).toBe('Clips from everywhere 2,325 clips')
-    // The number is said once, on the entry.
-    expect(html).not.toContain('All 2,325 clips')
+    const button = (id: string) => new RegExp(`<button[^>]*data-testid="${id}"[^>]*>(.*?)</button>`).exec(html)!
+    const said = (s: string) => s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+    expect(said(button('reels-town')[1]!)).toBe('Testville, AL 106 clips')
+    expect(button('reels-town')[0]).toContain('aria-pressed="true"')
+    expect(said(button('reels-everywhere')[1]!)).toBe('Clips from everywhere 2,325 clips')
+    expect(button('reels-everywhere')[0]).toContain('aria-pressed="false"')
+    expect(html).toContain('Council approves a test item')
+    expect(html).not.toContain('A test item from elsewhere')
   })
   it('has no such entry for a reader with no town', async () => {
     vi.mocked(fetchReels).mockResolvedValue({ ...list([national]), total: 2325 })
@@ -419,7 +426,7 @@ describe('where /reels opens (#5637)', () => {
       </QueryClientProvider>,
     )
     expect(html).not.toContain('reels-everywhere')
-    expect(html).toContain('All 2,325 clips')
+    expect(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')).toContain('Everywhere 2,325 clips')
   })
   it('does not take a failed load as no clips', async () => {
     saved.location = home
