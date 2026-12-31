@@ -65,8 +65,13 @@ describe('FileReelPlayer rendering (#5702)', () => {
     expect(html).toContain('This recording could not be played right now.')
   })
 
-  it('is a forwardRef component ready for ReelStage play/pause/mute controls', () => {
-    const el: ReactElement = <FileReelPlayer src={SAMPLE_MP4} start={10} end={70} title="Video clip: Roads" />
+  it('is a forwardRef component accepting clockRef for synced captions (#5702, #5801)', () => {
+    const clockRef = { current: null }
+    const el: ReactElement = (
+      <FileReelPlayer src={SAMPLE_MP4} start={10} end={70} title="Video clip: Roads" clockRef={clockRef} />
+    )
     expect(isValidElement(el)).toBe(true)
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('<video')
   })
 })

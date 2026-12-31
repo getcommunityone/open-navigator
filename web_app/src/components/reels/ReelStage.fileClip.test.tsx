@@ -63,6 +63,29 @@ describe('Open Publica file clips in Reels (#5702)', () => {
     expect(html).not.toContain('i.ytimg.com')
   })
 
+  it('renders ClipCaptions for Open Publica file clips when timed cues are available (#5801)', () => {
+    const reel = reelFromClip(fileClip)!
+    const qc = new QueryClient()
+    qc.setQueryData(['meeting-transcript', 'openpublica:op123'], {
+      video_id: 'openpublica:op123',
+      has_transcript: true,
+      segment_count: 2,
+      segments: [
+        { start: 121, text: 'The council discussed affordable housing.' },
+        { start: 125, text: 'my name is Jane Example' },
+      ],
+    })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ReelStage reel={reel} playing following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('<video')
+    expect(html).toContain('data-testid="reel-captions"')
+  })
+
   it('shows the Internet Archive’s own still for a clip it hosts, never one from YouTube, in the card, a list, the strip and a swipe (#5834)', () => {
     const reel = reelFromClip(fileClip)!
     const drawn = (r: typeof reel, clip: typeof fileClip) => [

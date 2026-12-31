@@ -36040,7 +36040,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id of the meeting recording */
+                /** @description YouTube or openpublica:<id> video id of the meeting recording */
                 video_id: string;
             };
             cookie?: never;
