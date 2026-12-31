@@ -175,7 +175,9 @@ async def lookup_school(
     whole = name_and_state(typed)
     if whole and names_a_school(whole[0]):
         typed, typed_state = whole
-        typed = re.sub(r"\s+in$", "", typed, flags=re.IGNORECASE)  # "Lincoln Elementary in Alabama"
+        words = typed.split()
+        if len(words) > 1 and words[-1].lower() == "in":  # "Lincoln Elementary in Alabama"
+            typed = " ".join(words[:-1])
         if region and region != typed_state:  # "Buhl High School Idaho" in a search held to Alabama
             return SchoolLookupResponse(state_code=region)
         region = typed_state
