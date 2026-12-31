@@ -318,12 +318,15 @@ The Reels tile and the strip of Reels in the feed read one list, so their clips 
 
 | Where | Clips | Label | "See all" opens |
 | --- | --- | --- | --- |
-| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL" or "Clips from your 3 towns" ("places" when one isn't a town) | `/reels` |
+| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL since January 2025. None yet from Mountain Brook, AL." or "Clips from your 3 towns" ("places" when one isn't a town). It names only the places that have clips and says which have none ([#5833](https://github.com/getcommunityone/open-navigator/issues/5833)) | `/reels` |
 | The same, when none of those places has a clip | Everyone's | "No clips from Columbus, GA yet. These are from everywhere." | `/reels?tab=national` |
 | Everyone's decisions on Home, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
 | A reader with no town | National | "Clips from public meetings · National" | `/reels`, or `/reels?tab=national` when they follow a topic |
 
-A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all (N)"
+Each clip shows its headline, result and date, and its place when the strip has more than one. The four are from different
+meetings when there are enough.
+
+A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all N clips"
 and the tile's number are that list's clips: the places' totals added up, or everyone's. No number is shown when a place
 could not be loaded, and a failed load never counts as "no clips".
 

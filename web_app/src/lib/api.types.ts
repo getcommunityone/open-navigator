@@ -21228,6 +21228,8 @@ export interface components {
         };
         /** ReelList */
         ReelList: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */
