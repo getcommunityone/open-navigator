@@ -169,6 +169,9 @@ the meeting's other moments, each a button that plays it. Escape, Close or a tap
 **Captions that light up each word** ([#5749](https://github.com/getcommunityone/open-navigator/issues/5749), 30 December
 2026). While a clip plays, the words being said are large under the video, up to four at a time, with the one being said in
 yellow (`ClipCaptions.tsx`).
+A line left out to protect a resident shows "…" for as long as it is said, and words stay up through a pause of up to 3
+seconds. A few planning words that YouTube's automatic captions keep getting wrong ("multif family", "reszone") are put
+right ([#5837](https://github.com/getcommunityone/open-navigator/issues/5837)). Every other word is as YouTube heard it.
 
 - They are under the player, never on it: YouTube doesn't allow anything over its player.
 - Our transcripts time each caption (about 2 seconds, 6 words), not each word. A caption's words share its time by their
