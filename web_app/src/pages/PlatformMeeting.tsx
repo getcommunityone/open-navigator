@@ -18,7 +18,7 @@ import { agendaLine, platformMeetingPath, platformTitle } from '../utils/whatsNe
 /**
  * A meeting read from a meeting platform (#5915): its recording in Vimeo's own player, and its records.
  *
- * We have not transcribed or read it, and the page says so. `?t=` starts the recording at that second.
+ * We have not read it, and the page says so. `?t=` starts the recording at that second.
  */
 
 const LINK =
@@ -90,7 +90,7 @@ export default function PlatformMeeting() {
           )}
           {agenda && <p className="m-0 mb-3 text-base text-stone-800">{agenda}</p>}
           <p className="m-0 mb-3 text-sm text-stone-700" data-testid="not-read">
-            We haven&rsquo;t read or transcribed this meeting yet, so there is no summary.
+            We haven&rsquo;t read this meeting yet, so there is no summary.
           </p>
           <div className="flex flex-wrap gap-2 text-sm">
             {links.map((l) => (

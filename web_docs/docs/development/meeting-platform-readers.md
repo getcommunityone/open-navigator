@@ -192,8 +192,8 @@ changed is skipped, and its event items are not fetched again.
 
 A platform meeting whose recording is one Vimeo video opens on our own page, `/meetings/platform/<platform_meeting_id>`,
 from every list that shows its card. The page plays the recording in Vimeo's own player, from the second in `?t=` when
-there is one. It shows the town, the day and links to the agenda, the minutes and Vimeo, and says that we haven't read or
-transcribed the meeting. Nothing is downloaded or re-hosted. Meetings on the other platforms still open the government's page.
+there is one. It shows the town, the day and links to the agenda, the minutes and Vimeo, and says that we haven't read
+the meeting. Nothing is downloaded or re-hosted. Meetings on the other platforms still open the government's page.
 
 It reads `GET /api/meetings/platform/<platform_meeting_id>`: the same card as in `GET /api/meetings`, from
 `public.place_platform_meeting`, or 404 when we hold no such meeting or its date is still to come.
