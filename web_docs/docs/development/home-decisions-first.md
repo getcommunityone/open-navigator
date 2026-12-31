@@ -69,7 +69,7 @@ Before a town is known, three figures sit under the question on Home, in place o
 governments, meeting transcripts and local officials. The same figures open the Places page (`/jurisdictions`), with the number
 of each kind of government.
 
-- Both pages draw `components/coverage/RecordTotals.tsx`, from `GET /api/coverage/totals`, so they always agree.
+- Both pages draw `components/record/RecordTotals.tsx`, from `GET /api/coverage/totals`, so they always agree.
 - **Governments** have at least one meeting on record in `meeting_source_map` or `place_platform_meeting`. This is more than the
   governments behind a story, which need a transcript.
 - **Transcripts** are the same query as `GET /api/coverage/recorded-meetings`. **Officials** follow `coverage_daily`'s
