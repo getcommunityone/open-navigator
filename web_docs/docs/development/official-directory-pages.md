@@ -75,6 +75,10 @@ python -m scrapers.officials.read_pages --concurrency 30 --apply                
 
 - **Which page:** the council links the site survey saved, then the home page and its "Government" page. At most 5
   requests a place.
+- **The mayor (#5907):** when the council page names no mayor, the job opens the site's own "Mayor" page, if a page it has
+  read or the "Government" page links one. The heading must be "Mayor" or "Office of the Mayor", and the name must stand
+  with the title. A vacant seat, a former mayor, a mayor pro tem or two different names give nobody. This stays inside
+  the 5 requests.
 - **How it asks:** through `PoliteClient`: it names `open-navigator`, reads robots.txt, asks one page at a time per site
   at least 2 seconds apart, tries the home line once when a site refuses the VPN, and stops at a 403, 429 or bot check.
 - **Sites built by scripts (#5904):** some sites answer with an empty page that only a browser can fill. When a page answers
@@ -99,4 +103,3 @@ government's name and state) → the sixth leg of `contact_official`, id `offici
 ## Still to do
 
 - Rules for the council page layouts that gave `no_members`.
-- A mayor on a page of their own (Mountain Brook's is `/1193/Mayor`).
