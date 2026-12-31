@@ -24,6 +24,7 @@ json.loads() it here.
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, List, Literal, Optional
 
@@ -43,6 +44,7 @@ from api.meeting_actions import (
     openpublica_count,
     with_spoken_counts,
 )
+from api.content_safety import is_unsafe_speech
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.meeting_type import (
     meeting_type_available,
@@ -51,6 +53,7 @@ from api.meeting_type import (
 )
 from api.provenance import Provenance, build_provenance
 from api.record_place import record_place, recording_details
+from api.routes import openpublica_meetings
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
 from api.privacy_redaction import (
@@ -142,13 +145,69 @@ def _coerce_segments(value: Any) -> List[TranscriptCue]:
     return cues
 
 
+async def _openpublica_transcript_fallback(
+    video_id: str,
+    row: Any,
+    span: Any,
+) -> MeetingTranscript:
+    """Fall back to Open Publica's transcript route when event_documents lacks timed segments (#5801)."""
+    op_id = video_id.split(":", 1)[1]
+    if not openpublica_meetings._MEETING_ID_RE.fullmatch(op_id):
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    span.set_attribute("meeting.openpublica_fallback", True)
+    try:
+        op = await openpublica_meetings.get_openpublica_transcript(op_id)
+    except HTTPException as exc:
+        span.set_attribute("meeting.openpublica_fallback_status", exc.status_code)
+        if exc.status_code == 503:
+            logger.warning("Open Publica transcript rate-limited for {}", op_id)
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    raw_cues: list[TranscriptCue] = []
+    for s in op.segments:
+        if s.start is None or not isinstance(s.text, str) or not s.text.strip():
+            continue
+        start_f = float(s.start)
+        if not math.isfinite(start_f):
+            continue
+        raw_cues.append(TranscriptCue(start=start_f, text=s.text.strip()))
+    if not raw_cues:
+        return MeetingTranscript(video_id=video_id, has_transcript=False)
+    state_code = (row.get("state_code") if row is not None else None) or op.state_code
+    jurisdiction_name = (row.get("jurisdiction_name") if row is not None else None) or op.jurisdiction_name
+    jurisdiction_type = row.get("jurisdiction_type") if row is not None else None
+    event_title = (row.get("event_title") if row is not None else None) or op.body_name
+    await ensure_officials()
+    cleaned = default_redactor().redact_segments(
+        [c.text for c in raw_cues],
+        official_names=officials_for(state_code, jurisdiction_name),
+        school=is_school_board(jurisdiction_name, jurisdiction_type, event_title),
+    )
+    segments = [
+        TranscriptCue(start=c.start, text=t)
+        for c, t in zip(raw_cues, cleaned)
+        if t.strip() and not is_unsafe_speech(t)
+    ]
+    span.set_attribute("meeting.segment_count", len(segments))
+    return MeetingTranscript(
+        video_id=video_id,
+        has_transcript=len(segments) > 0,
+        language=row.get("language") if row is not None else None,
+        segment_count=len(segments),
+        segments=segments,
+    )
+
+
 @router.get("/{video_id}/transcript", response_model=MeetingTranscript)
 async def get_meeting_transcript(
-    video_id: str = Path(..., description="YouTube video id of the meeting recording"),
+    video_id: str = Path(..., description="YouTube or openpublica:<id> video id of the meeting recording"),
 ) -> MeetingTranscript:
     """
     Return the timed transcript for a meeting recording so the client can render
     clickable cues that seek the embedded player.
+
+    For ``openpublica:<id>`` recordings whose ``event_documents.segments`` is null
+    or empty, falls back to Open Publica's transcript endpoint (#5801), redacting
+    personal info and omitting unsafe spoken cues.
 
     Returns has_transcript=false with an empty segment list (HTTP 200) when no
     transcript row exists — the player still embeds, just without cues.
@@ -163,10 +222,14 @@ async def get_meeting_transcript(
 
             if row is None:
                 span.set_attribute("meeting.found", False)
+                if video_id.startswith("openpublica:"):
+                    return await _openpublica_transcript_fallback(video_id, None, span)
                 return MeetingTranscript(video_id=video_id, has_transcript=False)
 
             span.set_attribute("meeting.found", True)
             segments = _coerce_segments(row["segments"])
+            if not segments and video_id.startswith("openpublica:"):
+                return await _openpublica_transcript_fallback(video_id, row, span)
             # Private residents' full names -> "First L.", home addresses -> "(address removed)" (#1468, #4420).
             await ensure_officials()
             cleaned = default_redactor().redact_segments(

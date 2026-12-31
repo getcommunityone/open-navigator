@@ -305,6 +305,38 @@ class PoliteClient:
                 resp = await self._home_line_once(host, url, resp)
             return resp
 
+    async def render(self, url: str) -> tuple[str, str]:
+        """(HTML, final URL) of a page only a browser can build (#5904), in the host's turn like any request.
+
+        For a page :meth:`get` already read, so the robots check has passed. The browser names itself with this client's
+        user agent, and is never tried on a host that refused us: a 403, a 429 or a bot check stops the host here too.
+        """
+        from scrapers.discovery.meetings_playwright_fetch import (
+            fetch_html_via_playwright,
+        )
+
+        host = (urlsplit(url).hostname or "").lower()
+        key = pace_key(host)
+        async with self._host_locks.setdefault(key, asyncio.Lock()):
+            if key in self.stopped_hosts:
+                raise Blocked(f"{url}: not sent; {key} stopped earlier in this run ({self.stopped_hosts[key]})")
+            wait = self._interval(host) - (time.monotonic() - self._last_request.get(key, 0.0))
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                html, reason, final = await fetch_html_via_playwright(url, timeout_ms=30_000, user_agent=self.user_agent)
+            finally:
+                self._last_request[key] = time.monotonic()
+                self.requests += 1
+            blocked = reason.removeprefix("blocked:") if reason.startswith("blocked:") else challenge_reason(html or "", 200)
+            if blocked:
+                self.stopped_hosts.setdefault(key, blocked)
+                logger.warning("{}: {} in the browser; no more requests to this host this run", key, blocked)
+                raise Blocked(f"{url}: {blocked}")
+            if not html:
+                raise PlatformFetchError(f"{url}: the browser gave no page ({reason})")
+            return html, final
+
     def _should_try_home_line(self, host: str, url: str, resp: httpx.Response) -> bool:
         """A 403 or a bot-check page over the VPN, on a host not yet retried, with a home line to use."""
         if (

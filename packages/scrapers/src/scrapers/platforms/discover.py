@@ -85,6 +85,16 @@ REGISTERED_PORTALS: tuple[PortalTarget, ...] = (
         data_center=False,
         url="https://tuscaloosaal.portal.civicclerk.com/",
     ),
+    # The Clerk's official council and committee recordings, linked from chicityclerk.com.
+    PortalTarget(
+        platform="vimeo",
+        portal="user100351763",
+        jurisdiction_id="chicago_1714000",
+        state_code="IL",
+        found_via="registered",
+        data_center=False,
+        url="https://vimeo.com/user100351763",
+    ),
     # The county's own site refuses the survey, so its agendas page can't give us this link (#538).
     PortalTarget(
         platform=POWERDMS,

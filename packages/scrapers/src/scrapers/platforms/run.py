@@ -264,6 +264,7 @@ async def read_targets(
                 group = queue.get_nowait()
             except asyncio.QueueEmpty:
                 return
+            vimeo: list[PortalResult] = []
             for i in group:
                 if board_run and enough_refused():
                     return
@@ -289,6 +290,13 @@ async def read_targets(
                                 res.status, len(res.meetings))
                 if board_run and res.status == "blocked":
                     break  # x.gov and www.x.gov are one server: it isn't asked again under its other name
+                if t.platform in public_video.READABLE and res.meetings:
+                    vimeo.append(res)
+            # #5919: Vimeo's captions come after all its lists. A refusal here stops the host, and must not cost a list.
+            for res in vimeo:
+                held = store.held_captions(res.platform, res.portal) if store is not None else ()
+                if await public_video.add_captions(http, res, held=held) and store is not None and args.apply:
+                    store.write_portal(res)
 
     workers = max(1, min(int(concurrency or 1), len(by_host) or 1))
     await asyncio.gather(*(worker() for _ in range(workers)))

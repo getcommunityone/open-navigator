@@ -7,7 +7,7 @@ import { OUTCOME_CHIP, outcomeLabel, outcomeTone } from '../../utils/decisionOut
 import { latestMeetingRows } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
-import { NOT_ANALYZED, isPlatformMeeting, meetingHref, platformTitle } from '../../utils/whatsNewCard'
+import { NOT_ANALYZED, isPlatformMeeting, meetingHref, platformTitle, recordsLink } from '../../utils/whatsNewCard'
 import DateBadge from '../DateBadge'
 import AgendaItems from './AgendaItems'
 import { SUMMARY_LABEL, SUMMARY_TOOLTIP, pickHeadline } from '../HeadlineSummary'
@@ -49,8 +49,8 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
           } else facts.push(light ? SUMMARY_LABEL : NOT_ANALYZED)
           const ownPage = Boolean(href && !/^https?:\/\//.test(href))
           // The government's records: this row's own link for a records-only meeting, or the records listed apart from it.
-          const recordsOf = platform ? m : records
-          const recordsHref = recordsOf ? meetingHref(recordsOf) : null
+          // Never our own page: a Vimeo meeting plays there, so its records are its agenda or minutes (#5915).
+          const recordsHref = recordsLink(records) ?? (platform ? recordsLink(m) : null)
           const lead = analyzed && !platform ? m.lead_decision : null
           const chip = lead ? outcomeLabel(lead.outcome) : null
           return (

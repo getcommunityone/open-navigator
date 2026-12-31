@@ -118,6 +118,11 @@ def test_a_failed_query_is_a_500_without_its_words(monkeypatch):
         ("https://web.archive.org/web/20260101000000if_/https://x.gov/DocumentCenter/View/12/Agenda", True),
         ("https://web.archive.org/web/20260101000000/https://x.gov/AgendaCenter/ViewFile/Agenda/_12072026-1?html=true", False),
         ("https://web.archive.org/web/20260101000000/https://x.gov/council-minutes/", False),
+        ("https://simbli.eboardsolutions.com/SB_Meetings/ViewMeeting.aspx?S=1&MID=2", False),  # web pages (#5927)
+        ("https://meetings.boardbook.org/Public/Agenda/1?meeting=2", False),
+        ("https://x.primegov.com/Portal/Meeting?meetingTemplateId=1", False),
+        ("https://x.primegov.com/Public/CompiledDocument?meetingTemplateId=1&compileOutputType=1", True),
+        ("https://noteboardsolutions.com/a.pdf", True),
     ],
 )
 def test_word_files_and_web_pages_open_at_the_source(url, here):

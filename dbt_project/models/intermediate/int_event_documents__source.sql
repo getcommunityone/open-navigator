@@ -146,7 +146,8 @@ joined AS (
         c.raw_text,
         c.segments,
         c.language,
-        FALSE                                               AS is_auto_generated,
+        -- Vimeo says which tracks are automatic (#5919); the other platforms don't.
+        (c.caption_source = 'vimeo_vtt_auto')               AS is_auto_generated,
         c.caption_source                                    AS transcript_source,
         c.fetched_at::timestamp                             AS created_at,
         m.title                                             AS event_title,

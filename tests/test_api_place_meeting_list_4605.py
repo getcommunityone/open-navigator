@@ -223,6 +223,51 @@ def test_platform_card_is_labelled_by_its_records_and_links_its_source(get) -> N
     assert item["body_type"] == "committee" and item["body_type_label"] == "Committee"
 
 
+def test_one_platform_meeting_by_its_id(monkeypatch) -> None:
+    """GET /api/meetings/platform/{id} (#5915): the list's own card, or 404."""
+    class _One(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._PLACE_SQL:
+                return []
+            self.calls.append((sql, params))
+            return self.rows
+
+    def call(conn: _Conn) -> httpx.Response:
+        async def pool():
+            return _Pool(conn)
+
+        monkeypatch.setattr(meeting_browse, "get_db_pool", pool)
+        app = FastAPI()
+        app.include_router(meeting_browse.router, prefix="/api")
+
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+                return await c.get(f"{PATH}/platform/5f1c0d")
+
+        return asyncio.run(go())
+
+    conn = _One(rows=[_platform()])
+    body = call(conn).json()
+    assert body["platform_meeting_id"] == "5f1c0d" and body["source"] == "platform"
+    assert body["video_url"] == "https://phila.granicus.com/player/clip/9001"
+    assert body["analyzed"] is False and body["video_id"] is None
+    sql, params = conn.calls[0]
+    assert params == ("5f1c0d",)
+    assert "meeting_date <= current_date" in sql and safe_sql("p.meeting_title", "p.body_name") in sql
+    # A file's name is replaced by the board's, by the same rule as the list.
+    assert meeting_browse._PF_TITLE in sql
+    assert call(_One(rows=[])).status_code == 404
+
+    class _NoPlaces(_One):
+        async def fetch(self, sql: str, *params: Any):
+            if sql == meeting_browse._PLACE_SQL:
+                raise RuntimeError("places are down")
+            return await super().fetch(sql, *params)
+
+    res = call(_NoPlaces(rows=[_platform(jurisdiction_id=PLACE)]))
+    assert res.status_code == 200 and res.json()["jurisdiction_id"] is None
+
+
 def test_agenda_only_platform_card_has_no_video(get) -> None:
     row = _platform(pf_record_label="Agenda", video_url=None, pf_minutes_url=None,
                     pf_source_url="https://www.mccall.id.us/AgendaCenter/ViewFile/Agenda/_11302026-481",

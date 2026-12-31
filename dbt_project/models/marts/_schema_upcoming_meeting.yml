@@ -6,6 +6,7 @@ models:
       Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform's
       calendar, a future agenda with no platform meeting, the government's own CivicPlus calendar (#5780), or its scheduled livestream. One row per
       (place, date, body), except CivicPlus Agenda Center, which lists files: one row per (place, date, file id).
+      It also says what the meeting will be about: its posted agenda's items, or those of the same board's last meeting (#5889).
       The place's "Coming up" list and "Add to calendar" read it. Rule and coverage:
       web_docs/docs/development/upcoming-meetings.md.
     config:
@@ -126,3 +127,209 @@ models:
         data_type: timestamp with time zone
         constraints:
           - type: not_null
+      - name: agenda_items
+        description: "Up to three items of the posted agenda in its own words, picked by rules (#5814, #5889): never procedure, a person's name or a home address. Null when no agenda is posted, it has not been read, nothing passed, or the file is a packet also filed under other boards of the day (its items are the first board's)."
+        data_type: text[]
+      - name: last_meeting_date
+        description: "The day of the same board's last meeting at the place, regular or special, no more than 120 days before; only on the board's next meeting, while its agenda isn't posted and that last meeting's items are held. Else null."
+        data_type: date
+      - name: last_meeting_items
+        description: "Up to three items of that last meeting's agenda, picked by the same rules; null whenever last_meeting_date is."
+        data_type: text[]
+
+unit_tests:
+  # Dates are Postgres's own 'yesterday' and 'tomorrow', as the model counts from the build day.
+  # #5889, Mountain Brook AL, 4 January 2027: the file is the calendar's Planning Commission meeting, one row with both.
+  - name: a_posted_agenda_that_names_the_calendars_board_is_that_meeting
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f1, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Planning Commission, title: Planning Commission Meeting Materials 20270104, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows:
+          - {city_calendar_meeting_id: c1, jurisdiction_id: testville_0100001, body_name: Planning Commission, meeting_date: tomorrow, meeting_time: '5:30 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c1'}
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 5029aaf51eff6b5b15be2b62463f4254ed37d40de4df9cfa6a4e2eaa4a0613ce, items: '{"Rezoning of the old mill"}'}
+    expect:
+      rows:
+        - {source_key: 'platform:f1', body_name: Planning Commission, title: Planning Commission, meeting_time: '5:30 PM', location: City Hall, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1', agenda_items: '{"Rezoning of the old mill"}', last_meeting_date: null, last_meeting_items: null}
+
+  # #5889: the file goes to the board it names, never to the other meeting of the day.
+  - name: with_two_boards_on_a_day_each_agenda_goes_to_its_own
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f1, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: General, title: Packet for City Council, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1'}
+          - {platform_meeting_id: f2, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: General, title: Planning Commission Packet, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows:
+          - {city_calendar_meeting_id: c1, jurisdiction_id: testville_0100001, body_name: City Council, meeting_date: tomorrow, meeting_time: '7:00 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c1'}
+          - {city_calendar_meeting_id: c2, jurisdiction_id: testville_0100001, body_name: Planning Commission, meeting_date: tomorrow, meeting_time: '5:30 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c2'}
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 5029aaf51eff6b5b15be2b62463f4254ed37d40de4df9cfa6a4e2eaa4a0613ce, items: '{"Paving of Mill Road"}'}
+          - {jurisdiction_id: testville_0100001, url_sha256: 3e75f28e72a720538ba00bbd7bf4f0a67b5295e4fc572fbc43bcf4d7247e5c1a, items: '{"Rezoning of the old mill"}'}
+    expect:
+      rows:
+        - {source_key: 'platform:f1', title: City Council, meeting_time: '7:00 PM', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1', agenda_items: '{"Paving of Mill Road"}'}
+        - {source_key: 'platform:f2', title: Planning Commission, meeting_time: '5:30 PM', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2', agenda_items: '{"Rezoning of the old mill"}'}
+
+  # #5889: a file that names no board is not guessed to be the day's calendar meeting: both stay, as they did before.
+  - name: a_file_that_names_no_board_is_joined_to_none
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f1, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: null, title: Agenda Packet, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows:
+          - {city_calendar_meeting_id: c1, jurisdiction_id: testville_0100001, body_name: Planning Commission, meeting_date: tomorrow, meeting_time: '5:30 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c1'}
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows: []
+    expect:
+      rows:
+        - {source_key: 'calendar:c1', title: Planning Commission, meeting_time: '5:30 PM', agenda_url: null, agenda_items: null}
+        - {source_key: 'platform:f1', title: Agenda Packet, meeting_time: null, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1', agenda_items: null}
+
+  # #5889: the same board's last meeting only; another board's says nothing about this one.
+  - name: with_no_agenda_posted_the_boards_last_meeting_is_given
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f0, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: City Council, title: City Council, meeting_date: yesterday, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f0'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows:
+          - {city_calendar_meeting_id: c1, jurisdiction_id: testville_0100001, body_name: City Council, meeting_date: tomorrow, meeting_time: '7:00 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c1'}
+          - {city_calendar_meeting_id: c2, jurisdiction_id: testville_0100001, body_name: Planning Commission, meeting_date: tomorrow, meeting_time: '5:30 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c2'}
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 26f6bf675df95bc0282529849949130cb366905b7334a7515cf5060c57534776, items: '{"Paving of Mill Road"}'}
+    expect:
+      rows:
+        - {source_key: 'calendar:c1', title: City Council, agenda_url: null, agenda_items: null, last_meeting_date: yesterday, last_meeting_items: '{"Paving of Mill Road"}'}
+        - {source_key: 'calendar:c2', title: Planning Commission, agenda_url: null, agenda_items: null, last_meeting_date: null, last_meeting_items: null}
+
+  # #5889: Mount Pleasant SC, 4 January 2027: the items are the first committee's. The packet's own row keeps them.
+  - name: a_packet_filed_under_each_committee_gives_its_items_to_none
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f1, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Finance Committee, title: Finance Committee Meeting, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1'}
+          - {platform_meeting_id: f2, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Fire Committee, title: Fire Committee Meeting, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2'}
+          - {platform_meeting_id: f3, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Committees of Council, title: Committees of Council, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f3'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows: []
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 5029aaf51eff6b5b15be2b62463f4254ed37d40de4df9cfa6a4e2eaa4a0613ce, items: '{"Award of the paving plan contract"}'}
+          - {jurisdiction_id: testville_0100001, url_sha256: 3e75f28e72a720538ba00bbd7bf4f0a67b5295e4fc572fbc43bcf4d7247e5c1a, items: '{"Award of the paving plan contract"}'}
+          - {jurisdiction_id: testville_0100001, url_sha256: e5f21b94512246d3b277f55a7576b282901a0af7dab8b460d8476ed30e225681, items: '{"Award of the paving plan contract"}'}
+    expect:
+      rows:
+        - {source_key: 'platform:f1', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1', agenda_items: null}
+        - {source_key: 'platform:f2', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2', agenda_items: null}
+        - {source_key: 'platform:f3', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f3', agenda_items: '{"Award of the paving plan contract"}'}
+
+  # #5889: an agenda and its packet, or a joint meeting's two files, are one agenda.
+  - name: two_files_of_one_board_keep_their_items
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f1, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Planning Board, title: Planning Board Agenda, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1'}
+          - {platform_meeting_id: f2, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: Planning Board, title: Planning Board Regular Meeting Packet, meeting_date: tomorrow, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows: []
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 5029aaf51eff6b5b15be2b62463f4254ed37d40de4df9cfa6a4e2eaa4a0613ce, items: '{"Award of the paving plan contract"}'}
+          - {jurisdiction_id: testville_0100001, url_sha256: 3e75f28e72a720538ba00bbd7bf4f0a67b5295e4fc572fbc43bcf4d7247e5c1a, items: '{"Award of the paving plan contract"}'}
+    expect:
+      rows:
+        - {source_key: 'platform:f1', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f1', agenda_items: '{"Award of the paving plan contract"}'}
+        - {source_key: 'platform:f2', agenda_url: 'https://example.invalid/ViewFile/Agenda/_f2', agenda_items: '{"Award of the paving plan contract"}'}
+
+  # #5889: "City Council Special" is the City Council; its work session is not.
+  - name: a_special_meeting_is_the_boards_last_meeting_too
+    model: upcoming_meeting
+    given:
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, name: Testville, display_name: Testville, state_code: AL, state_name: Alabama}
+      - input: ref('platform_meeting')
+        rows:
+          - {platform_meeting_id: f0, jurisdiction_id: testville_0100001, platform: civicplus_agenda_center, portal: example.invalid, body_name: City Council, title: City Council Special, meeting_date: yesterday, agenda_url: 'https://example.invalid/ViewFile/Agenda/_f0'}
+      - input: ref('stg_bronze_platform_meeting')
+        rows: []
+      - input: ref('event_meeting_document')
+        rows: []
+      - input: source('bronze', 'bronze_event_youtube')
+        rows: []
+      - input: ref('int_city_calendar_meeting')
+        rows:
+          - {city_calendar_meeting_id: c1, jurisdiction_id: testville_0100001, body_name: Regular City Council, meeting_date: tomorrow, meeting_time: '7:00 PM', location: City Hall, source_url: 'https://example.invalid/calendar/c1'}
+      - input: source('bronze', 'bronze_meeting_agenda_item')
+        rows:
+          - {jurisdiction_id: testville_0100001, url_sha256: 26f6bf675df95bc0282529849949130cb366905b7334a7515cf5060c57534776, items: '{"Award of the paving plan contract"}'}
+    expect:
+      rows:
+        - {source_key: 'calendar:c1', title: Regular City Council, agenda_items: null, last_meeting_date: yesterday, last_meeting_items: '{"Award of the paving plan contract"}'}

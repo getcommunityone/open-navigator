@@ -21,6 +21,8 @@ export interface OfficialMember {
   name: string
   office: string | null
   contact_url: string | null
+  /** The outside list the name comes from ("U.S. Conference of Mayors"); null when it is the government's own page (#5934). */
+  source_name?: string | null
 }
 
 /** The place's general office (city hall), from public.jurisdiction_contact (#2481). */

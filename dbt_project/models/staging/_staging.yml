@@ -1093,10 +1093,14 @@ sources:
           - name: ingestion_date
             description: "When record was loaded"
 
+      - name: bronze_uscm_mayor_election
+        description: |
+          Mayoral elections from archive.org's copy of the US Conference of Mayors' results page, as printed (#5913).
+          Loaded by scrapers.uscm.election_winners.
       - name: bronze_jurisdictions_municipalities_uscm
         description: |
-          US Conference of Mayors « Meet the Mayors » directory (cities 30k+). Loaded via
-          scripts/datasources/uscm/load_uscm_mayors_to_bronze.py after download_uscm_mayors.py.
+          US Conference of Mayors « Meet the Mayors » directory (cities 30k+). Loaded by ingestion.uscm.mayors after
+          scrapers.uscm.download_uscm_mayors.
           (Older installs: migrations/016_rename_bronze_jurisdictions_municipalities_uscm.sql.)
         columns:
           - name: state_code
@@ -2811,6 +2815,26 @@ sources:
           - name: meeting_uid
           - name: raw_text
           - name: segments
+      - name: bronze_platform_meeting_official
+        description: >
+          #5903: the council, manager, clerk and attorney a meeting's own agenda lists on its first page, one row per
+          (platform, meeting_uid, full_name). Written by `python -m llm.platform_speakers.run --portal <host> --apply`.
+        columns:
+          - name: platform
+          - name: meeting_uid
+          - name: full_name
+          - name: title
+          - name: source_url
+      - name: bronze_platform_speaker_name
+        description: >
+          #5903: a name for each lettered voice of a platform's transcript, by free rules, one row per (platform,
+          meeting_uid, speaker_label). Holds full names and is never served: stg_platform_speaker_name keeps the display
+          form only. A name a later run dropped stays with is_current = false.
+        columns:
+          - name: platform
+          - name: meeting_uid
+          - name: speaker_label
+          - name: is_current
       - name: bronze_platform_portal
         description: >
           One row per Granicus / Legistar portal read or probed (#536), with its status (ok,

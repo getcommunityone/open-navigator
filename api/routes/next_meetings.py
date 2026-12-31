@@ -7,7 +7,7 @@ It was at ``/api/meetings/upcoming`` until #5596, which gives that address to th
 Reads ``public.upcoming_meeting``. With a ``jurisdiction_id`` it lists that place's next meetings through the same query
 as the town page (``town_upcoming_meetings.fetch_upcoming``), so ``total`` is the number the town page shows. Without
 one, for the country or a state, it lists a few whose agenda is posted, soonest first and one per place: a sample of
-what is coming, so it gives no total.
+what is coming, so it gives no total. Those whose agenda says what they are about in the next two weeks are taken first (#5889).
 
 A calendar's title is copied text. ``plain_title`` takes off what the calendar's own software added ("Name, ",
 "on 2027-01-04 5:00 PM", a Zoom number). An entry that is no meeting ("Possible Quorum", "Offices closed", a news release)
@@ -30,7 +30,14 @@ from api.content_safety import is_unsafe
 from api.place_scope import clean_place_id, place_by_id
 from api.privacy_redaction import redact_response
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.routes.town_upcoming_meetings import CANCELED, fetch_upcoming
+from api.routes.town_upcoming_meetings import (
+    ABOUT,
+    CANCELED,
+    MeetingAbout,
+    about,
+    fetch_about,
+    fetch_upcoming,
+)
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 tracer = trace.get_tracer(__name__)
@@ -38,7 +45,7 @@ tracer = trace.get_tracer(__name__)
 UNTITLED = "Public meeting"
 
 
-class NextMeeting(BaseModel):
+class NextMeeting(MeetingAbout):
     upcoming_meeting_id: str
     jurisdiction_id: str | None = Field(None, description="The place's page is /jurisdiction/{jurisdiction_id}.")
     place_name: str
@@ -59,22 +66,27 @@ class NextMeetings(BaseModel):
 
 
 # $1 state_code or null, $2 rows to read. Most agendas come with no title at all, and those are not listed. A few rows
-# a place are enough, as one is shown: without that limit a busy place's rows crowd out every other place.
-WITH_AGENDA_SQL = """
+# a place are enough, as one is shown: without that limit a busy place's rows crowd out every other place. A meeting that
+# says what it is about goes first, but only within two weeks: one in March isn't "next".
+_SAYS_LITTLE = "(agenda_items IS NULL OR item_date > current_date + 14)"
+WITH_AGENDA_SQL = f"""
     SELECT * FROM (
-        SELECT upcoming_meeting_id, jurisdiction_id, jurisdiction_name AS place_name, state_code,
-               meeting_date AS item_date, meeting_time AS item_time, body_name, title, agenda_url,
-               row_number() OVER (PARTITION BY jurisdiction_id
-                                  ORDER BY meeting_date, (meeting_time IS NULL), upcoming_meeting_id) AS nth
-        FROM upcoming_meeting
-        WHERE meeting_date >= current_date
-          AND agenda_url IS NOT NULL
-          AND coalesce(title, '') <> ''
-          AND coalesce(jurisdiction_name, '') <> ''
-          AND ($1::text IS NULL OR state_code = $1::text)
+        SELECT *, row_number() OVER (PARTITION BY jurisdiction_id
+                                     ORDER BY {_SAYS_LITTLE}, item_date, (item_time IS NULL),
+                                              upcoming_meeting_id) AS nth
+        FROM (
+            SELECT upcoming_meeting_id, jurisdiction_id, jurisdiction_name AS place_name, state_code,
+                   meeting_date AS item_date, meeting_time AS item_time, body_name, title, agenda_url, {ABOUT}
+            FROM upcoming_meeting
+            WHERE meeting_date >= current_date
+              AND agenda_url IS NOT NULL
+              AND coalesce(title, '') <> ''
+              AND coalesce(jurisdiction_name, '') <> ''
+              AND ($1::text IS NULL OR state_code = $1::text)
+        ) m
     ) u
     WHERE nth <= 5
-    ORDER BY item_date, (item_time IS NULL), jurisdiction_id, upcoming_meeting_id
+    ORDER BY {_SAYS_LITTLE}, item_date, (item_time IS NULL), jurisdiction_id, upcoming_meeting_id
     LIMIT $2
 """
 
@@ -145,6 +157,7 @@ def shape(rows: list[Any], place: Any = None) -> list[NextMeeting]:
                 start_time=(str(r["item_time"]).strip() or None) if r["item_time"] else None,
                 agenda_url=r["agenda_url"] or None,
                 canceled=canceled,
+                **about(r),
             )
         )
     return out
@@ -185,7 +198,8 @@ async def next_meetings(
                     items = shape(rows, place)[:limit]
                 else:
                     # Some rows are left out, here as for a town, so more are read than are shown.
-                    items = shape(await conn.fetch(WITH_AGENDA_SQL, state, limit * 20))[:limit]
+                    items = shape(await fetch_about(conn, WITH_AGENDA_SQL, state, limit * 20))[:limit]
+                    items.sort(key=lambda m: m.meeting_date)
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001 — a clean 500, never the SQL
