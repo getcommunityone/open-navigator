@@ -48,12 +48,15 @@ regional or national ([#5633](https://github.com/getcommunityone/open-navigator/
 - **What people say at meetings** has the reader's state's own speakers, and its label, count and link name that state. A
   state with no topic that has both sides on record gets the whole country's, labelled National. The API says which it was
   (`state_code`), and the page follows the answer, never the request.
-- **What people are talking about**, between two decisions, counts the reader's state, or the whole country when the state
-  has no speaker on record.
+- **What people are talking about**, between two decisions, counts the reader's town, its county and its school boards, and
+  names the town (#5831). With no speaker on record there it isn't shown: it never widens to the state or the country. On a
+  state's address it counts that state, or the whole country when the state has no speaker on record. See
+  [A town's page](./what-people-say-page.md#a-towns-page-5831).
 - **Maps** opens on local issues: see [The Maps tab opens the map](./top-navigation-decision.md#the-maps-tab-opens-the-map-5505).
 - **On a phone, a town's own news and dates come before its state's bills.** The laws and bills are last of the three.
 
-`homeState` in `web_app/src/utils/feed.ts` gives the state for the two counts. On National, and with no town, it gives none.
+In `web_app/src/utils/feed.ts`, `homeState` gives the state for the quotes and `talkingAbout` the place for the count of
+speakers. On National, and with no town, both give the whole country.
 
 ## My block: 31 December 2026 (#5624)
 

@@ -7701,6 +7701,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic}/town-sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Town Sides
+         * @description Which side public speakers took on a topic's questions, in one town, its county and its school boards (#5831), from
+         *     the rows and the pick of ``question-readings?window=all``. Counts only.
+         */
+        get: operations["topic_town_sides_api_topics__topic__town_sides_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics/{topic}/upcoming": {
         parameters: {
             query?: never;
@@ -10490,6 +10511,8 @@ export interface components {
              * @description Speakers by how they state a position (stance shape), each counted once, never as both sides.
              */
             shapes?: components["schemas"]["CountItem"][];
+            /** @description With town_id: the town and the governments counted (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
             /**
              * Year
              * @description Calendar year filter as a string; null for all years.
@@ -25980,6 +26003,8 @@ export interface components {
             topic_name: string;
             /** Topic Slug */
             topic_slug: string;
+            /** @description With town_id: the town and the governments read (#5831). */
+            town?: components["schemas"]["TownGovernments"] | null;
         };
         /**
          * TopicRecordedPlace
@@ -26343,6 +26368,52 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * TopicTownSides
+         * @description #5831: the counts of ``TopicQuestionReadings`` for one town, its county and its school boards, every year.
+         */
+        TopicTownSides: {
+            /**
+             * Available
+             * @description False when the reads aren't in this database: nothing is known, not none.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Question
+             * @default all
+             */
+            question: string;
+            /** Question Label */
+            question_label?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["QuestionRef"][];
+            /** Sided By Question */
+            sided_by_question?: {
+                [key: string]: number;
+            };
+            /** Sides By Question */
+            sides_by_question?: {
+                [key: string]: components["schemas"]["QuestionSides"];
+            };
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * @default {
+             *       "includes_openpublica": false,
+             *       "meetings_read": 0,
+             *       "public_speakers_against": 0,
+             *       "public_speakers_for": 0
+             *     }
+             */
+            totals: components["schemas"]["TownSideTotals"];
+            town?: components["schemas"]["TownGovernments"] | null;
+        };
         /** TopicUpcoming */
         TopicUpcoming: {
             /** As Of */
@@ -26435,6 +26506,34 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /** TownGovernment */
+        TownGovernment: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Type */
+            jurisdiction_type: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TownGovernments
+         * @description The town an answer is about and every government it counts.
+         */
+        TownGovernments: {
+            /**
+             * Governments
+             * @description The town, each county we know it has residents in, and its school boards. All were looked at; not all have something on record.
+             */
+            governments: components["schemas"]["TownGovernment"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /**
          * TownMap
          * @description One town's clips from every meeting (#5710).
@@ -26467,6 +26566,36 @@ export interface components {
             meeting_date?: string | null;
             /** Moments */
             moments: number;
+        };
+        /**
+         * TownSideTotals
+         * @description The totals of a town's own governments. ``ReadCounts``' other figures aren't worked out for a town, so none is here.
+         */
+        TownSideTotals: {
+            /**
+             * Includes Openpublica
+             * @description True where some of the counts come from Open Publica.
+             * @default false
+             */
+            includes_openpublica: boolean;
+            /**
+             * Meetings Read
+             * @description Meetings read at these governments that are on the topic.
+             * @default 0
+             */
+            meetings_read: number;
+            /**
+             * Public Speakers Against
+             * @description Public speakers against, on the question.
+             * @default 0
+             */
+            public_speakers_against: number;
+            /**
+             * Public Speakers For
+             * @description Public speakers for, on the question.
+             * @default 0
+             */
+            public_speakers_for: number;
         };
         /** TractClip */
         TractClip: {
@@ -31389,6 +31518,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -31428,6 +31559,8 @@ export interface operations {
                 /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
                 jurisdiction_id?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -35613,6 +35746,8 @@ export interface operations {
                 topic: string;
                 /** @description 2-letter state code. Absent: every state. */
                 state?: string | null;
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id?: string | null;
                 /** @description Quotes for each side of a question. */
                 limit?: number;
             };
@@ -40623,6 +40758,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicTopConcern"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_town_sides_api_topics__topic__town_sides_get: {
+        parameters: {
+            query: {
+                /** @description A town's jurisdiction_id (or census geoid): only that town, its county and the school boards of the public schools in it (#5831). The other place filters are then ignored, and `town` in the answer says which governments were counted. */
+                town_id: string;
+            };
+            header?: never;
+            path: {
+                /** @description Topic slug or numeric id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicTownSides"];
                 };
             };
             /** @description Validation Error */

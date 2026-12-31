@@ -4,7 +4,7 @@
 // after the feed.
 import type { LocationData } from '../../contexts/LocationContext'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { feedScope, homeState, nationalInstead, placeSources, type FeedSource } from '../../utils/feed'
+import { feedScope, nationalInstead, placeSources, talkingAbout, type FeedSource } from '../../utils/feed'
 import { expandStateName } from '../../utils/formatters'
 import { ownTown, type MyTown } from '../../utils/myTowns'
 import type { LiveStory } from '../../utils/storyNav'
@@ -56,6 +56,8 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   // A list of a whole state or the country names no town, so it has none.
   const voters = nextTowns.find((t) => t.id === townId) ?? nextTowns[0]
   const votes = voters && <VotesCard key={voters.id} placeId={voters.id} placeName={voters.name} />
+  // What people are talking about is that same town's (#5831), and never its state's.
+  const talking = talkingAbout(params, voters?.id ?? townId, Boolean(town) || placeSources(sources).length > 0)
   // The weekly email is second beside the feed, so its button is on the first screen (#5861). Before it stands the next meeting,
   // or how the officials voted when there is no meeting to go to (#5798).
   const [first, last] = coming.none ? [votes, next] : [next, votes]
@@ -71,7 +73,7 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
           sources={sources}
           own={own}
           notice={nationalInstead(params, scope, ownTown(saved), ownFailed)}
-          between={{ afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null, state: homeState(params, town?.stateCode) }}
+          between={{ afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null, talking }}
         />
       </div>
       <aside className="v9-rail" aria-label="Next meetings, weekly email, how officials voted and more">

@@ -429,7 +429,7 @@ On every page, and the front door.
   - ✅ A strip of Reels in the list
   - ✅ My Town, topics to follow, Where your taxes go and Government spending, beside the list
   - ✅ How it works, and the sources
-- ✅ **What people are talking about** `/what-people-say` *(added)*: one topic and one state, from Home, the footer and the account menu (#5567)
+- ✅ **What people are talking about** `/what-people-say` *(added)*: one topic and one state or town, from Home, the footer and the account menu (#5567)
   - ✅ Counts of speakers, meetings and local governments
   - ✅ What people bring up, and the companies they name: data centers only
   - ✅ Which side speakers took, meeting by meeting

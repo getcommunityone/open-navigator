@@ -11,6 +11,9 @@ Metrics that need a per-comment stance (opposed / in favor / question) are retur
 Nothing is defaulted to 0 or invented (CLAUDE.md, No Fabricated Data). The response echoes the
 applied scope so the UI label matches the data (CLAUDE.md, scope label rule).
 
+``?town_id=<jurisdiction_id>`` (#5831) holds every block to one town's own governments: the town, its county and its
+school boards (``api/town_governments.py``). It never widens to the state.
+
 All shaping lives in dbt; this route only counts rows of the served marts.
 """
 
@@ -22,10 +25,11 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, InstanceOf
 
 from api.routes.data_centers import JobClaimScope, build_scope, place_match
 from api.routes.search_postgres import get_db_pool
+from api.town_governments import TOWN_ID_HELP, Town, TownGovernments, town_governments
 
 router = APIRouter(prefix="/data-centers", tags=["data-centers"])
 tracer = trace.get_tracer(__name__)
@@ -76,6 +80,7 @@ MIN_HEAT_SPEAKERS = 3
 class CommentMetricsResponse(BaseModel):
     year: str | None = Field(None, description="Calendar year filter as a string; null for all years.")
     scope: JobClaimScope
+    town: TownGovernments | None = Field(None, description="With town_id: the town and the governments counted (#5831).")
     comments: int = Field(..., description="Distinct SPEAKERS (meeting_speaker_position); segments are detail (#1383).")
     segments: int = Field(0, description="Caption segments behind those speakers (data_center_comment rows).")
     shapes: list[CountItem] = Field(
@@ -105,6 +110,29 @@ class CommentMetricsResponse(BaseModel):
     basis: str = BASIS
 
 
+class TownScope(JobClaimScope):
+    """A town and its own governments (#5831). ``_where`` counts those and nothing else in the state."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    town: InstanceOf[Town]
+
+
+async def scope_for(
+    conn: Any, state: str | None, city: str | None, jurisdiction_id: str | None = None, town_id: str | None = None
+) -> JobClaimScope:
+    """The scope a request asks for: a town's own governments with ``town_id``, else ``build_scope``'s."""
+    if not (town_id or "").strip():
+        return build_scope(state, city, jurisdiction_id)
+    town = await town_governments(conn, town_id)
+    return TownScope(
+        level="city", state_code=town.served.state_code, state=town.served.state, city=town.served.name, town=town
+    )
+
+
+def served_town(scope: JobClaimScope) -> TownGovernments | None:
+    return scope.town.served if isinstance(scope, TownScope) else None
+
+
 def _where(scope: JobClaimScope, year: int | None, alias: str = "") -> tuple[str, list[Any]]:
     a = f"{alias}." if alias else ""
     clauses: list[str] = []
@@ -114,6 +142,9 @@ def _where(scope: JobClaimScope, year: int | None, alias: str = "") -> tuple[str
         n = len(params)
         # A range on the date (not extract(year ...)) so the (state_code, meeting_date) index applies.
         clauses.append(f"{a}meeting_date >= make_date(${n}, 1, 1) AND {a}meeting_date < make_date(${n} + 1, 1, 1)")
+    if isinstance(scope, TownScope):
+        clauses.append(scope.town.match(a, params))
+        return " WHERE " + " AND ".join(clauses), params
     if scope.state_code:
         params.append(scope.state_code)
         clauses.append(f"{a}state_code = ${len(params)}")
@@ -129,9 +160,11 @@ def build_metric_queries(scope: JobClaimScope, year: int | None) -> dict[str, tu
     """SQL per metric block. Every query reads only served relations."""
     where, params = _where(scope, year)
     where_d, params_d = _where(scope, year, "d")
+    # A town's speakers can be on a record that names its government and has no id (#5831).
+    government = scope.town.government(params) if isinstance(scope, TownScope) else "jurisdiction_id"
     totals = (
         "SELECT count(DISTINCT meeting_speaker_id) AS comments, count(*) AS segments, "
-        "count(DISTINCT jurisdiction_id) AS governments, "
+        f"count(DISTINCT {government}) AS governments, "
         "count(DISTINCT video_id) AS meetings, "
         "count(DISTINCT meeting_speaker_id) FILTER (WHERE reference_concern_count >= 2) AS multi_concern, "
         "count(DISTINCT meeting_speaker_id) FILTER (WHERE mentions_ai) AS ai "
@@ -281,6 +314,7 @@ def shape_response(
     return CommentMetricsResponse(
         year=str(year) if year is not None else None,
         scope=scope,
+        town=served_town(scope),
         comments=total,
         segments=int(t.get("segments") or 0),
         heat=_heat_summary(results.get("heat", [])),
@@ -309,16 +343,17 @@ async def data_center_comment_metrics(
     state: str | None = Query(None, description="2-letter code or full state name."),
     city: str | None = Query(None, description="City or county, matched by its whole name (#946)."),
     jurisdiction_id: str | None = Query(None),
+    town_id: str | None = Query(None, description=TOWN_ID_HELP),
 ) -> CommentMetricsResponse:
-    scope = build_scope(state, city, jurisdiction_id)
     year_filter = year or None
-    queries = build_metric_queries(scope, year_filter)
     with tracer.start_as_current_span("data_center_comment_metrics") as span:
-        span.set_attribute("scope.level", scope.level)
         pool = await get_db_pool()
         results: dict[str, list[Any]] = {}
         try:
             async with pool.acquire() as conn:
+                scope = await scope_for(conn, state, city, jurisdiction_id, town_id)
+                span.set_attribute("scope.level", "town" if isinstance(scope, TownScope) else scope.level)
+                queries = build_metric_queries(scope, year_filter)
                 for name, (sql, params) in queries.items():
                     if name == "recorded_quarters":
                         try:

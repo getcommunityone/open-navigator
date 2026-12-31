@@ -18,10 +18,12 @@ export type TopicQuote = components['schemas']['TopicQuote']
 export type QuestionQuotes = components['schemas']['QuestionQuotes']
 export type TopicQuotes = components['schemas']['TopicQuotesResponse']
 
-/** One topic's quotes from public speakers, by question and side, newest first; the questions with both sides lead. */
-export async function fetchTopicQuotes(o: { topic: string; state?: string | null; limit?: number }): Promise<TopicQuotes> {
+/** One topic's quotes from public speakers, by question and side, newest first; the questions with both sides lead. `townId`: that
+ *  town's own governments only (#5831). */
+export async function fetchTopicQuotes(o: { topic: string; state?: string | null; townId?: string | null; limit?: number }): Promise<TopicQuotes> {
   const params: Record<string, string> = { topic: o.topic }
-  if (o.state) params.state = o.state
+  if (o.townId) params.town_id = o.townId
+  else if (o.state) params.state = o.state
   if (o.limit) params.limit = String(o.limit)
   const { data } = await api.get<TopicQuotes>('/meeting-quotes', { params })
   return data

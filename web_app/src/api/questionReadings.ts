@@ -23,3 +23,10 @@ export async function fetchQuestionReadings(
   const res = await api.get<TopicQuestionReadings>(`/topics/${encodeURIComponent(topic)}/question-readings`, { params })
   return res.data
 }
+
+export type TopicTownSides = components['schemas']['TopicTownSides']
+
+/** The same counts for one town, its county and its school boards (#5831), from every year. */
+export async function fetchTopicTownSides(topic: string, townId: string): Promise<TopicTownSides> {
+  return (await api.get<TopicTownSides>(`/topics/${encodeURIComponent(topic)}/town-sides`, { params: { town_id: townId } })).data
+}

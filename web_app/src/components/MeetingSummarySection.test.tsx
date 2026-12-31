@@ -132,7 +132,7 @@ const OP_COPY: MeetingOpenPublicaCopy = {
 }
 
 describe('Summary from OpenPublica (#3218)', () => {
-  it('shows their summary and topics under ours, credited with a link', () => {
+  it('shows their summary under ours, credited with a link; the topics are the page’s own buttons (#5835)', () => {
     const html = renderToStaticMarkup(
       <>
         <MeetingSummarySection summary={CLAUDE} />
@@ -142,7 +142,7 @@ describe('Summary from OpenPublica (#3218)', () => {
     expect(html).toContain('Summary from OpenPublica')
     expect(html.indexOf(CLAUDE.text)).toBeLessThan(html.indexOf('Summary from OpenPublica'))
     expect(html).toContain('<strong>deferred</strong>')
-    expect(html).toContain('Data centers')
+    expect(html).not.toContain('Data centers')
     expect(html).toContain('href="https://www.openpublica.com/meetings/6a5d54cd439b9faf41408925"')
     expect(html).toContain('April 28, 2026')
   })
