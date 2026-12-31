@@ -239,3 +239,9 @@ Still open on #2887:
 
 - Score a labelled sample of 100 Jev sides and 50 Jev vote links and record accuracy by confidence band here.
 - Confirm or change the thresholds (0.8 side, 0.7 vote) from that sample.
+
+## A motion's own verb is not its result (#5821)
+
+The first result word in a bullet decides its `outcome`. "A motion to approve four adults failed 3-2" was read as
+approved, because "approve" comes first. The verb after "motion to" is now passed over: it says what was asked. It counts
+only when the bullet gives no other result. "Adopted 3-1 after the continuation motion failed" is still approved.

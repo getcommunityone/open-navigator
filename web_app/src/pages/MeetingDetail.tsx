@@ -10,7 +10,7 @@ import { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink, WatchRecordingLink } from '../components/MeetingVideoContext'
-import MeetingDecisions from '../components/record/MeetingDecisions'
+import MeetingDecisions, { OtherActions, type OtherAction } from '../components/record/MeetingDecisions'
 import MoreMeetings from '../components/record/MoreMeetings'
 import { MeetingResult } from '../components/record/RecordResult'
 import OnThisPage from '../components/record/OnThisPage'
@@ -80,6 +80,8 @@ interface MeetingDetailData extends HeadlineFields {
   has_minutes?: boolean
   documents?: MeetingDocument[]
   decisions: MeetingDecision[]
+  /** What else the meeting decided, with little or no debate (#5821); counted with its decisions. */
+  other_actions?: OtherAction[]
   financial_items: MeetingFinancialItem[]
   /** How the meeting's AI summary was made (#1099); facts the run didn't record are absent. */
   provenance?: Provenance | null
@@ -174,6 +176,8 @@ function MeetingDetailBody() {
   // The AI headline (#1846) fills the Summary section under the video only when there is no summary (#3090).
   const headline = pickHeadline(data.decisions.length > 0, data)
   const reportAbout = { recordId: String(data.event_meeting_id), stateCode: data.state_code, place: data.jurisdiction_name }
+  const others = data.other_actions ?? []
+  const decided = [...data.decisions, ...others]
   const highlightFinancial = highlightItem
     ? data.financial_items.find((fi) => fi.financial_item_id === highlightItem)
     : undefined
@@ -203,7 +207,7 @@ function MeetingDetailBody() {
           town={{ label: place, id: data.jurisdiction_id, name: townName, stateCode: data.state_code }}
           kind={data.meeting_type}
           videoId={data.video_id}
-          result={<MeetingResult decisions={data.decisions} />}
+          result={<MeetingResult decisions={decided} />}
           watch={<WatchRecordingLink className={WATCH_CLASS} />}
           save={{ id: meetingEntryId(pagePath), headline: title, place, date: data.meeting_date ?? null }}
           path={pagePath}
@@ -219,7 +223,7 @@ function MeetingDetailBody() {
 
         <OnThisPage
           parts={[
-            ...(data.decisions.length > 0 ? [{ id: 'decisions', label: 'Decisions' }] : []),
+            ...(decided.length > 0 ? [{ id: 'decisions', label: 'Decisions' }] : []),
             { id: 'summary', label: 'Summary' },
             ...(data.video_id ? [{ id: 'transcript', label: 'Transcript' }] : []),
             ...(data.financial_items.length > 0 ? [{ id: 'money', label: 'Money' }] : []),
@@ -227,14 +231,41 @@ function MeetingDetailBody() {
         />
 
         {/* Decisions */}
-        {data.decisions.length > 0 && (
+        {decided.length > 0 && (
           <section id="decisions" aria-labelledby="meeting-decisions-h" className="mb-6 scroll-mt-4 rounded-2xl border border-stone-200 bg-white px-4 py-5 sm:px-6">
             <h2 id="meeting-decisions-h" className="m-0 text-xl font-bold text-stone-900">
-              Decisions at this meeting <span className="font-sans text-base font-normal text-stone-700">({data.decisions.length})</span>
+              Decisions at this meeting <span className="font-sans text-base font-normal text-stone-700">({decided.length})</span>
             </h2>
-            <div className="mt-1">
-              <MeetingDecisions decisions={data.decisions} />
-            </div>
+            {data.has_agenda && (
+              <p className="m-0 mt-1 text-sm text-stone-700">
+                <a href="#agenda" className="font-semibold text-[#0f766e] underline">
+                  See the agenda
+                </a>{' '}
+                for everything the meeting planned to take up.
+              </p>
+            )}
+            {data.decisions.length > 0 && (
+              <div className="mt-1">
+                <MeetingDecisions decisions={data.decisions} />
+              </div>
+            )}
+            {others.length > 0 && (
+              <>
+                {data.decisions.length > 0 && (
+                  <h3 className="m-0 mt-4 border-t border-stone-200 pt-4 text-base font-bold text-stone-900">Also decided</h3>
+                )}
+                <OtherActions actions={others} />
+                {others[0].source === 'openpublica' && data.openpublica && (
+                  <p className="m-0 mt-2 text-sm text-stone-600">
+                    From{' '}
+                    <a href={data.openpublica.openpublica_url} target="_blank" rel="noopener noreferrer" className="underline">
+                      Open Publica&rsquo;s summary
+                    </a>{' '}
+                    of this meeting.
+                  </p>
+                )}
+              </>
+            )}
           </section>
         )}
 
@@ -320,7 +351,7 @@ function MeetingDetailBody() {
         {/* State bills its records name by number (#1072) */}
         <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
 
-        {data.decisions.length === 0 && data.financial_items.length === 0 && !data.video_id && (
+        {decided.length === 0 && data.financial_items.length === 0 && !data.video_id && (
           <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
             No decisions or financial items were recorded for this meeting.
           </div>
