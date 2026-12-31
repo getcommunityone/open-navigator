@@ -72,6 +72,7 @@ from scrapers.youtube.load_youtube_events_to_postgres import (  # noqa: E402
 from scrapers.youtube.vpn_guard import (  # noqa: E402
     VPN_EXIT_CODE,
     VpnRequiredError,
+    note_youtube_refusal,
     require_vpn,
 )
 from llm.gemini.transcript_cache_paths import (  # noqa: E402
@@ -1659,6 +1660,7 @@ def run(args: argparse.Namespace) -> int:
                         error=rl_err,
                     )
                     record_transcript_download_error(loader.conn, video_id, rl_err)
+                    note_youtube_refusal(rl_err)
                     consecutive_rl += 1
                     wait = min(args.delay * (2**consecutive_rl), args.max_backoff)
                     logger.warning(

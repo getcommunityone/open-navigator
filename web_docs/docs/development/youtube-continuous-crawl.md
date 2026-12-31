@@ -110,6 +110,11 @@ them too. `captions_waiting_retry` is how many of them are waiting when the pass
   sequentially after `scrapers.youtube.vpn_guard.require_vpn`. If the VPN drops
   during a continuous run, the loop waits via `wait_until_vpn_up` (or exits
   with code `5` with `--no-wait-vpn`).
+- **The home line while the VPN is down** (owner, 30 December 2026, #5807): once the tunnel has been gone for 90 seconds
+  (`YOUTUBE_HOME_AFTER_SECONDS`), the guard lets YouTube use the home line, so that wait ends there. It goes back to
+  the VPN as soon as the tunnel is up and passes its check. A tunnel that is up but fails its check still stops.
+  A 403, 429 or block is never retried on the other line. If it happens on the home line, no job reaches YouTube
+  from home for 12 hours (`YOUTUBE_HOME_PAUSE_HOURS`). `YOUTUBE_HOME_FALLBACK=0` turns the home line off.
 - **403 / 429 / block stop rule:** On HTTP 403, HTTP 429, quota exhaustion with
   no spare key, `IpBlocked`, or `RequestBlocked`, the crawler backs off once
   (`--backoff-seconds`, default 300 s), logs the block, and pauses until the

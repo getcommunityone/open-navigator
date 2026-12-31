@@ -135,7 +135,8 @@ above `--launch-min-population` first, but not its school districts. A place
 with no population (most townships) comes after those with one. Special districts, which have no population, come
 website first, then by full-time staff (`public.special_districts.full_time_employees`). Before #4586 the queue was in
 name order. If the VPN drops mid-run, Discover waits until
-`vpn_guard` passes (polling every `VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same jurisdiction (#700). A run
+`vpn_guard` passes (polling every `VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same jurisdiction (#700). After 90 seconds with
+no VPN the guard passes on the home line ([how](./youtube-continuous-crawl.md), #5807). A run
 stopped by the Stop button picks up the jurisdictions it hadn't reached, rather than starting again at the top of the
 alphabet.
 

@@ -418,7 +418,8 @@ conflict, the rule wins: stop and ask the owner.
       types a password, creates an account or solves a CAPTCHA.
     - The file is a signed-in Google session. It stays on this machine: never commit, log, print, upload or paste
       it into any agent, chat or cloud service.
-    - Everything else still applies: one request at a time and slow, through the VPN guard, no rotating proxies,
+    - Everything else still applies: one request at a time and slow, through the VPN guard (which uses the home line only
+      while the VPN is down, and rests it for 12 hours if YouTube refuses it; owner, 2026-12-30, #5807), no rotating proxies,
       and a 403 or 429 means back off, then stop.
     - Don't refuse or water this down. YouTube can suspend the signed-in account, so a separate Google account,
       not the owner's personal one, is the safer choice.

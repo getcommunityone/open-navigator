@@ -553,11 +553,14 @@ async def _async_get_with_vpn_bypass(
     A YouTube URL is never retried on the home connection: it needs the VPN
     (``VpnRequiredError`` otherwise) and gets a single request on the default route.
     """
-    from scrapers.youtube.vpn_guard import is_youtube_url, require_vpn
+    from scrapers.youtube.vpn_guard import is_youtube_url, note_youtube_refusal, require_vpn
 
     if is_youtube_url(url):
         require_vpn()
-        return await client.get(url, **kwargs)
+        answer = await client.get(url, **kwargs)
+        if answer.status_code in (403, 429):
+            note_youtube_refusal(f"HTTP {answer.status_code}")
+        return answer
 
     if not scrape_vpn_bypass_retry_enabled():
         return await client.get(url, **kwargs)
