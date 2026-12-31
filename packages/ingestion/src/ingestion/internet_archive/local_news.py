@@ -47,6 +47,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from loguru import logger
 from scrapers.net.direct import get_with_direct_fallback
+from scrapers.net.public_dns import public_dns_transport
 
 SOURCE = "ia_local_news"
 SEED_LIST = "local-news-us-seedlist-2025-07-17.txt"
@@ -1047,6 +1048,7 @@ def main(argv: list[str] | None = None) -> int:
             headers=headers,
             timeout=httpx.Timeout(60, connect=20),
             follow_redirects=True,
+            transport=public_dns_transport(),
         ) as client:
             seeds = fetch_seeds(client)
             if args.shard:
