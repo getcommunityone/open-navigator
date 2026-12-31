@@ -22,9 +22,11 @@ newest topic meetings on 28 December 2026.
 
 ## Topic clips
 
-Issue [#5698](https://github.com/getcommunityone/open-navigator/issues/5698). Few meetings have an AI read, so decision clips
+Issues [#5698](https://github.com/getcommunityone/open-navigator/issues/5698) and
+[#5702](https://github.com/getcommunityone/open-navigator/issues/5702). Few meetings have an AI read, so decision clips
 come from few places. A topic clip needs only the recording's captions: it is the minute of a meeting in which one of our
-topics is said most.
+topics is said most, covering timed meetings since January 2025 (`topic_minute_since` = `2025-01-01`) from both YouTube and
+Open Publica MP4 recordings on archive.org.
 
 - **It isn't a decision.** The card shows the topic, the place, the date and how often the topic is said. It has no outcome, no
   vote and no summary, because we have read none.
@@ -41,8 +43,15 @@ topics is said most.
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
   or uses strong language, or in which an age under 18 is said. The recording can't be redacted, so the whole clip goes.
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
-  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often.
-- **The date** is the meeting page's. Without a page it is the date in the recording's title, or else the day it was put up.
+  a recording from the same place, within three days, whose minute on the topic has the same phrases said as often. When we hold
+  a meeting from both YouTube and Open Publica (`meeting_openpublica.in_our_archive`, `meeting_source_map`, or same-place
+  deduplication), only the YouTube recording makes clips.
+- **Open Publica video files (`player: 'file'`).** Open Publica meetings with a playable archive.org video URL (`.mp4`, `.m4v`,
+  `.webm`, `.mov`) play directly in `FileReelPlayer.tsx` (`<video>` seeking to `start_seconds` and pausing at `end_seconds`),
+  without downloading or re-hosting video, and their headline links to `/meetings/openpublica/:id`. Audio-only Open Publica
+  recordings are left out.
+- **The date** is the meeting page's, or `meeting_openpublica.meeting_date` for Open Publica. Without a page it is the date in
+  the recording's title, or else the day it was put up.
 - **Two topics in the same minute** share one clip. Where a decision clip already plays the moment, the topic goes on that clip.
 
 `topic-nightly` reads the new recordings (since `2025-01-01`, `topic_minute_since`, [#5702](https://github.com/getcommunityone/open-navigator/issues/5702), in batches of up to 3,000 newest recordings at a time) and rebuilds the clips each morning.
@@ -56,7 +65,7 @@ topics is said most.
 | dbt mart | `decision_clip_topic` | The topics of a clip, one row per clip and topic. Foreign keys to `decision_clip` and `civicsearch_topic` |
 | dbt model | `int_topic_busiest_minute` | One row per recording and topic: the minute the topic is said most, and how often. Reads new recordings only |
 | dbt model | `int_reel_topic_clip` | The topic minutes that passed every rule, and the clip each topic goes on |
-| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
+| dbt mart | `reel` | One row per clip Reels can play, `kind` `decision` or `topic`, with `player` (`youtube` or `file`) and `media_url`. Primary key `reel_id`; foreign keys to `event_meeting` and `jurisdictions` |
 | dbt mart | `reel_topic` | The topics of every clip, one row per clip and topic. Foreign keys to `reel` and `civicsearch_topic` |
 | API | `GET /api/reels` | The list the page reads |
 
@@ -81,7 +90,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
