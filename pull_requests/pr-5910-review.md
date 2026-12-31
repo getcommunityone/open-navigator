@@ -5,7 +5,7 @@ title: "feat(reels): enable live captions and Said in this clip on Open Publica 
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 1a58fab0eab2ebe192a5745838ab8a08fe0116ff
+head_sha: c5328fc13514d4e65cf5d6717932423775763934
 verdict: approve
 ---
 
@@ -31,7 +31,7 @@ Automated review (#648) for PR #5910 on `feat/5801-openpublica-reel-captions`. H
 
 ## CI Status
 
-See the PR checks on `1a58fab0eab2`.
+See the PR checks on `c5328fc13514`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
