@@ -537,6 +537,6 @@ the rankings score, which pulls a place with few speakers toward the national ra
 
 Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
 topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
-health care". Below 1280px the same cards open from "Choose a topic", which shows once
+health care". Below 1280px the same cards open from the box that names the topic on the map (#5774), which shows once
 "Local issues" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
 `topic_meeting_year`, the same count the maps use (#5299).
