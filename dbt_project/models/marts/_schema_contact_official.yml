@@ -23,6 +23,9 @@ models:
       office government; city hall phone, no email).
       ALABAMA LEG (#2554): also unions the Alabama Secretary of State's county officeholders (id 'al_sos:<office_id>';
       office county; office phone, no email): judges of probate, circuit clerks, absentee election managers, sheriffs.
+      GOVERNMENT WEBSITE LEG (#3052): also unions council, commission and board members read from each government's own
+      page (id 'official_page:<md5>'; office government | county; email only on the government's own domain, no phone),
+      only for places where no other source lists a council member.
     config:
       materialized: table
       on_schema_change: fail

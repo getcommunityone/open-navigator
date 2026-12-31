@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: int_official_page__council
+    description: >
+      Council members from government websites (#3052) with their government's name and state. Governments that share
+      their name with another of the same kind in the state are left out, because officials are matched by name.
+    columns:
+      - name: official_page_id
+        description: "Key, from stg_official_page__council."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: full_name
+        description: "The member's name."
+        tests: [not_null]
+      - name: title
+        description: "The seat as the page prints it."
+        tests: [not_null]
+      - name: body_name
+        description: "The heading of the page."
+      - name: email
+        description: "Official email, or null."
+      - name: jurisdiction_name
+        description: "jurisdictions.name."
+        tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code."
+        tests: [not_null]
+      - name: state
+        description: "State name."
+      - name: office
+        description: "'county' for a county, else 'government'."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['government', 'county']
+      - name: website_url
+        description: "The government's website."
+      - name: source_url
+        description: "The page the member was read from."
+      - name: fetched_at
+        description: "When the page was read."

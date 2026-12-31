@@ -2735,6 +2735,14 @@ sources:
         columns:
           - name: jurisdiction_id
             description: "The government (jurisdictions.jurisdiction_id)."
+      - name: bronze_official_page_person
+        description: >
+          Officials read by rules in code from the pages a government lists them on (`python -m
+          scrapers.officials.read_pages`, #3052). One row per page and person. Only extractor
+          'cms:governing_body_roster' (a council, commission or board page naming at least three members) is served.
+      - name: bronze_official_page_read
+        description: >
+          What the last read of each government page gave (#3052): members, no_members, blocked, no_page and so on.
       - name: bronze_meeting_roll_call_item
         description: >
           One row per action with a vote in a clerk's meeting record (#5632), written by
