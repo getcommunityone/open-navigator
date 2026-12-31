@@ -23,6 +23,10 @@ export interface MeetingWords {
   /** The words with their times: the turns' own, else the captions. */
   cues: TranscriptCue[]
   isLoading: boolean
+  /** The speaker turns are on their way. */
+  turnsLoading: boolean
+  /** A request failed and there are no words to show: we can't say the meeting has none. */
+  failed: boolean
 }
 
 const NO_TURNS: SpeakerTurn[] = []
@@ -38,7 +42,7 @@ export function useMeetingWords(
   const videoId = meeting?.video_id
   const meetingId = meeting?.event_meeting_id
   const wantTurns = !!videoId && meeting?.transcript_kind === 'speaker_turns' && meetingId != null && meetingId !== ''
-  const { data: turnsData, isLoading: turnsLoading } = useQuery<SpeakerTurn[]>({
+  const { data: turnsData, isLoading: turnsLoading, isError: turnsFailed } = useQuery<SpeakerTurn[]>({
     queryKey: ['meeting-turns', meetingId],
     queryFn: async () => {
       const response = await api.get(`/meeting/${meetingId}/turns`)
@@ -50,7 +54,7 @@ export function useMeetingWords(
   const turns = wantTurns ? (turnsData ?? NO_TURNS) : NO_TURNS
   const showTurns = turns.length > 0
 
-  const { data, isLoading: captionsLoading } = useQuery<MeetingTranscript>({
+  const { data, isLoading: captionsLoading, isError: captionsFailed } = useQuery<MeetingTranscript>({
     queryKey: ['meeting-transcript', videoId],
     queryFn: async () => {
       const response = await api.get(`/meeting/${videoId}/transcript`)
@@ -70,5 +74,6 @@ export function useMeetingWords(
         : (data?.segments ?? NO_CUES),
     [showTurns, turns, data],
   )
-  return { turns, showTurns, cues, isLoading }
+  const failed = !isLoading && cues.length === 0 && (turnsFailed || captionsFailed)
+  return { turns, showTurns, cues, isLoading, turnsLoading, failed }
 }

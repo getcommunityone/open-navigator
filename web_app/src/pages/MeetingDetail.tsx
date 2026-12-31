@@ -232,7 +232,7 @@ function MeetingDetailBody() {
             ...(data.financial_items.length > 0 ? [{ id: 'money', label: 'Money' }] : []),
           ]}
         />
-        <MeetingBreakdown topicsUrl={data.openpublica?.openpublica_url} turns={words.turns} />
+        <MeetingBreakdown topicsUrl={data.openpublica?.openpublica_url} turns={words.turns} turnsLoading={words.turnsLoading} />
 
         {/* Decisions */}
         {data.decisions.length > 0 && (

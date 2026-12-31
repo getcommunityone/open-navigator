@@ -31,6 +31,7 @@ import { meetingName } from '../components/record/recordText'
 import { expandStateName } from '../utils/formatters'
 import { meetingEntryId } from '../lib/savedDecisions'
 import { townPath } from '../utils/townPaths'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 /**
@@ -79,8 +80,8 @@ export default function OpenPublicaMeeting() {
   const isYt = /^[A-Za-z0-9_-]{11}$/.test(data?.video_id ?? '')
   const captions = useTopicLines(useMeetingWords(isYt ? { video_id: data?.video_id } : null))
   const theirs = useMemo<TopicLines>(
-    () => ({ lines: transcript.data?.segments.map((s) => s.text) ?? [], noun: 'line', across: false, loading: transcript.isLoading, at: 'openpublica-transcript' }),
-    [transcript.data, transcript.isLoading],
+    () => ({ lines: transcript.data?.segments.map((s) => s.text) ?? [], noun: 'line', across: false, loading: transcript.isLoading, failed: transcript.isError, at: 'openpublica-transcript' }),
+    [transcript.data, transcript.isLoading, transcript.isError],
   )
 
   if (redirectTo) return <Navigate to={redirectTo} replace />
@@ -249,6 +250,7 @@ export default function OpenPublicaMeeting() {
             )}
           </section>
         )}
+        <p className="mt-4 text-xs text-gray-600">{NEUTRAL_LINE}</p>
       </div>
     </div>
     </TopicFilterProvider>

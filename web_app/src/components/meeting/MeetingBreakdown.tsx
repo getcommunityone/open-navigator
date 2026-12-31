@@ -14,6 +14,7 @@ import {
 } from '../../lib/meetingBreakdown'
 import { sayWords } from '../../lib/topicWords'
 import ChartFrame from '../chart/ChartFrame'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import { goTo } from '../record/OnThisPage'
 import type { SpeakerRole, SpeakerTurn } from '../SpeakerTurnTranscript'
 import HowCalculated from '../stance/HowCalculated'
@@ -32,6 +33,8 @@ const ROLE: Record<SpeakerRole, { label: string; one: string; color: string }> =
   unknown: { label: 'Role not known', one: 'Speaker', color: '#78716c' },
 }
 const FIRST_SPEAKERS = 4
+/** The speaker part's usual height (px) on a phone; `sm:` gives a computer's. It has from one row to four, a line and a button. */
+const SPEAKERS_HEIGHT = 260
 
 const TOPICS_METHOD =
   "Open Publica's AI sorted what was said at this meeting into topics and gave each its share of the conversation. We show its shares as it gives them. It doesn't say which minutes a topic covers, so pressing a topic shows the decisions and transcript lines that use the topic's own words. A computer made it, so it may contain errors."
@@ -54,10 +57,10 @@ const CLEAR =
 /** What the page is filtered to, what matched, and the way back to the whole meeting. */
 function TopicNotice({ filter }: { filter: TopicFilterState }) {
   const { search } = useLocation()
-  const { asked, picked, looked, words, decisions, lines, noun, at, loading, press } = filter
+  const { asked, picked, looked, words, decisions, lines, noun, at, loading, failed, press } = filter
   if (!asked) return null
   const link = (id: string, text: string) => (
-    <Link to={{ search, hash: id }} replace onClick={() => goTo(id)} className={`relative font-semibold text-teal-800 underline ${TAP}`}>
+    <Link to={{ search, hash: id }} replace onClick={() => goTo(id)} className={`relative whitespace-nowrap font-semibold text-teal-800 underline ${TAP}`}>
       {text}
     </Link>
   )
@@ -83,7 +86,12 @@ function TopicNotice({ filter }: { filter: TopicFilterState }) {
                 {link(p.id, p.text)}
               </span>
             ))}{' '}
-            that mention{parts.length === 1 && (decisions || lines) === 1 ? 's' : ''} {sayWords(looked)}.
+            that mention{parts.length === 1 && (decisions || lines) === 1 ? 's' : ''} {sayWords(looked)}.{failed && ' The transcript isn’t available right now.'}
+          </>
+        ) : failed ? (
+          <>
+            {held.length > 0 && <>No decision here mentions {sayWords(looked)}. </>}The transcript isn’t available right now, so the whole meeting is
+            shown.
           </>
         ) : held.length > 0 ? (
           <>
@@ -195,11 +203,21 @@ function Speakers({ shares }: { shares: SpeakerShares }) {
   )
 }
 
-export default function MeetingBreakdown({ topicsUrl, turns }: { /** Open Publica's page for this meeting, whose topics these are. */ topicsUrl?: string | null; turns?: readonly SpeakerTurn[] }) {
+export default function MeetingBreakdown({
+  topicsUrl,
+  turns,
+  turnsLoading = false,
+}: {
+  /** Open Publica's page for this meeting, whose topics these are. */
+  topicsUrl?: string | null
+  turns?: readonly SpeakerTurn[]
+  /** The speaker turns are on their way: their usual height is held, so the page moves little when they come. */
+  turnsLoading?: boolean
+}) {
   const filter = useTopicFilter()
   const speakers = useMemo(() => speakerShares(turns), [turns])
   const topics = filter && filter.shares.length > 0 ? filter : null
-  if (!topics && !speakers && !filter?.asked) return null
+  if (!topics && !speakers && !turnsLoading && !filter?.asked) return null
   return (
     <section aria-label="Share of the meeting" className="mb-6 rounded-2xl border border-stone-200 bg-white px-4 py-4 max-sm:[&_.how-calculated-btn]:relative max-sm:[&_.how-calculated-btn]:after:absolute max-sm:[&_.how-calculated-btn]:after:-inset-[14px] max-sm:[&_.how-calculated-btn]:after:content-[''] sm:px-6" data-testid="meeting-breakdown">
       {topics && (
@@ -227,9 +245,9 @@ export default function MeetingBreakdown({ topicsUrl, turns }: { /** Open Public
         </ChartFrame>
       )}
       <div role="status">{filter && <TopicNotice filter={filter} />}</div>
-      {speakers && (
+      {(speakers || turnsLoading) && (
         <div className={topics ? 'mt-4 border-t border-stone-200 pt-4' : ''}>
-          <Speakers shares={speakers} />
+          {speakers ? <Speakers shares={speakers} /> : <PanelSkeleton what="who spoke" minHeight={SPEAKERS_HEIGHT} className="sm:!min-h-[210px]" />}
         </div>
       )}
     </section>

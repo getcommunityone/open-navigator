@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import type { SpeakerTurn } from '../components/SpeakerTurnTranscript'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
 import MeetingDetail from './MeetingDetail'
 import OpenPublicaMeeting from './OpenPublicaMeeting'
 
@@ -45,14 +46,22 @@ const TURNS: SpeakerTurn[] = [
   { turn_id: 'T4', start_seconds: 100, end_seconds: null, speaker_label: 's1:S1', speaker_role: 'official', speaker_display: 'Sam Smith', text: 'We are adjourned.' },
 ]
 
-function render(search = '', over: object = {}, turns: SpeakerTurn[] = TURNS) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+/** What the page reads when the request failed, or while it is on its way. */
+function unread(qc: QueryClient, key: readonly unknown[], how: 'failed' | 'loading') {
+  qc.removeQueries({ queryKey: key })
+  if (how === 'failed') qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error: new Error('test'), fetchStatus: 'idle' })
+}
+
+function render(search = '', over: object = {}, turns: SpeakerTurn[] = TURNS, before: (qc: QueryClient) => void = () => {}) {
+  const qc = client()
   qc.setQueryData(['meeting', '7'], { ...MEETING, ...over })
   qc.setQueryData(['meeting-turns', 7], turns)
   qc.setQueryData(['meeting-transcript', 'abcdefghijk'], {
     video_id: 'abcdefghijk',
     segments: [{ start: 1, text: 'the land' }, { start: 2, text: 'use plan' }, { start: 3, text: 'thank you' }],
   })
+  before(qc)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/meetings/7${search}`]}>
@@ -118,6 +127,20 @@ describe('the share of the meeting, near the top of its page (#5835)', () => {
     expect(topicsOnly).toContain('data-testid="topic-shares"')
     expect(topicsOnly).not.toContain('data-testid="speaker-shares"')
   })
+
+  it('holds the speakers’ place while their turns load, and only for a meeting that has turns', () => {
+    const loading = (over: object = {}) =>
+      render('', over, TURNS, (qc) => {
+        unread(qc, ['meeting-turns', 7], 'loading')
+        unread(qc, ['meeting-transcript', 'abcdefghijk'], 'loading')
+      })
+    const card = (html: string) => part(html, 'data-testid="meeting-breakdown"', 'Decisions at this meeting')
+    expect(card(loading())).toContain('data-loading')
+    expect(card(loading({ openpublica: null }))).toContain('data-loading')
+    expect(card(render())).not.toContain('data-loading')
+    expect(loading({ openpublica: null, transcript_kind: 'captions' })).not.toContain('data-testid="meeting-breakdown"')
+    expect(card(loading({ transcript_kind: 'captions' }))).not.toContain('data-loading')
+  })
 })
 
 describe('a meeting on one of its topics: ?topic= (#5835)', () => {
@@ -167,9 +190,41 @@ describe('a meeting on one of its topics: ?topic= (#5835)', () => {
   })
 })
 
+describe('a transcript that can’t be read just now (#5835)', () => {
+  const TURNS_KEY = ['meeting-turns', 7]
+  const CAPTIONS_KEY = ['meeting-transcript', 'abcdefghijk']
+  const failed = (search: string, over: object = {}) =>
+    text(
+      render(search, over, TURNS, (qc) => {
+        unread(qc, TURNS_KEY, 'failed')
+        unread(qc, CAPTIONS_KEY, 'failed')
+      }),
+    )
+
+  it('says it isn’t available right now, beside the decisions that match', () => {
+    for (const kind of ['speaker_turns', 'captions'])
+      expect(failed('?topic=Zoning+And+Land+Use', { transcript_kind: kind })).toContain('2 decisions that mention “zoning” or “land use”. The transcript isn’t available right now.')
+  })
+
+  it('never says we have none', () => {
+    expect(failed('?topic=Procedural')).toContain('No decision here mentions “procedural”. The transcript isn’t available right now, so the whole meeting is shown.')
+    const none = failed('?topic=Procedural', { decisions: [] })
+    expect(none).toContain('The transcript isn’t available right now, so the whole meeting is shown.')
+    expect(none).not.toContain('We have no decisions or transcript')
+  })
+
+  it('says nothing of it when the captions stand in for the turns, or when we do have none', () => {
+    const captions = text(render('?topic=Zoning+And+Land+Use', {}, TURNS, (qc) => unread(qc, TURNS_KEY, 'failed')))
+    expect(captions).toContain('2 decisions and 2 transcript lines that mention')
+    expect(captions).not.toContain('available right now')
+    const none = text(render('?topic=Procedural', { decisions: [] }, [], (qc) => qc.setQueryData(CAPTIONS_KEY, { segments: [] })))
+    expect(none).toContain('We have no decisions or transcript of this meeting to filter')
+  })
+})
+
 describe('the Open Publica meeting page gets the same (#5835)', () => {
-  const op = (search = '') => {
-    const qc = new QueryClient()
+  const op = (search = '', before: (qc: QueryClient) => void = () => {}) => {
+    const qc = client()
     qc.setQueryData(['meeting-by-video', 'openpublica:abc123'], null)
     qc.setQueryData(['openpublica-meeting', 'abc123'], {
       meeting_id: 'abc123', title: 'Testville City Council', meeting_date: '2026-12-07', body_name: 'City Council',
@@ -183,6 +238,7 @@ describe('the Open Publica meeting page gets the same (#5835)', () => {
         { start: 2, end: 3, speaker: 'Speaker 2', text: 'Good evening.' },
       ],
     })
+    before(qc)
     return renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={[`/meetings/openpublica/abc123${search}`]}>
@@ -201,6 +257,7 @@ describe('the Open Publica meeting page gets the same (#5835)', () => {
     expect(html).not.toContain('data-testid="speaker-shares"')
     // Their transcript is read only when a reader asks for it.
     expect(html).toContain('Show transcript')
+    expect(html).toContain(NEUTRAL_LINE)
   })
 
   it('opens the transcript on the topic that was pressed', () => {
@@ -210,5 +267,11 @@ describe('the Open Publica meeting page gets the same (#5835)', () => {
     expect(text(html)).toContain('1 of 2 lines mention “zoning” or “land use”')
     expect(html).toMatch(/<mark[^>]*>zoning<\/mark>/)
     expect(html).not.toContain('Good evening.')
+  })
+
+  it('says the transcript isn’t available right now when it can’t be read', () => {
+    const said = text(op('?topic=Budget', (qc) => unread(qc, ['openpublica-transcript', 'abc123'], 'failed')))
+    expect(said).toContain('The transcript isn’t available right now, so the whole meeting is shown.')
+    expect(said).not.toContain('We have no decisions or transcript')
   })
 })

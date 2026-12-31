@@ -43,14 +43,15 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Words that also count when joined to one of these: "rezoning" is zoning. Any other longer word is another word. */
 const JOINED: Record<string, string> = { zoning: 're|up|down', water: 'storm|waste|ground', housing: 're' }
 
-/** One word or phrase as a pattern: singular or plural, "short-term" or "short term", and "rezoning" for "zoning". */
+/** One word or phrase as a pattern: singular or plural, "short-term" or "short term", "rezoning" for "zoning", and
+ *  "homeless" for "homelessness". */
 function phrase(words: string): string {
   const w = words.split(' ')
   const last = w[w.length - 1]
   const end = /ies$/.test(last)
     ? `${esc(last.slice(0, -3))}(?:y|ies)`
-    : /ness$/.test(last)
-      ? `${esc(last.slice(0, -4))}(?:ness)?`
+    : /^homeless(?:ness)?$/.test(last)
+      ? 'homeless(?:ness)?'
       : `${esc(last.length > 3 ? last.replace(/([^s])s$/, '$1') : last)}(?:e?s)?`
   // It starts where a word starts: "culture" is not in "agriculture".
   return `\\b${JOINED[w[0]] ? `(?:${JOINED[w[0]]})?` : ''}${[...w.slice(0, -1).map(esc), end].join('[\\s-]+')}\\b`

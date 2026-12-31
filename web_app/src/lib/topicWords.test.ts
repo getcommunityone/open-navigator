@@ -41,6 +41,15 @@ describe('the words a topic is looked for by (#5835)', () => {
     expect(says(text, topic)).toBeNull()
   })
 
+  it('drops "ness" for homelessness only, and finds more than one business', () => {
+    expect(says('It went well', 'Wellness')).toBeNull()
+    expect(says('A wellness room', 'Wellness Programs')).toEqual(['wellness'])
+    expect(says('She was fit to serve', 'Fitness')).toBeNull()
+    expect(says('Homelessness is up', 'Homeless Services')).toEqual(['Homelessness'])
+    expect(says('It was busy', 'Small Business')).toBeNull()
+    expect(says('A small business and small businesses', 'Small Business')).toEqual(['small business', 'small businesses'])
+  })
+
   it('still finds those words where they stand alone', () => {
     expect(says('the culture grant', 'Arts And Culture')).toEqual(['culture'])
     expect(says('an election, then legal advice', 'Elections')).toEqual(['election'])

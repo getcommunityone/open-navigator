@@ -24,6 +24,8 @@ export interface TopicFilterState {
   /** Where the transcript is on the page. */
   at: string
   loading: boolean
+  /** The transcript could not be read just now, which is not the same as having none. */
+  failed: boolean
   /** Turns a topic on, or off when it is on; null turns off whichever is. */
   press: (topic: TopicShare | null) => void
 }
@@ -40,6 +42,7 @@ export interface TopicLines {
   /** Captions cut a phrase over two lines; a turn is whole. */
   across: boolean
   loading: boolean
+  failed: boolean
   /** The id of the transcript's part of the page, when it isn't the player's own. */
   at?: string
 }
@@ -61,7 +64,7 @@ export function TopicFilterProvider({
   const picked = useMemo(() => pickTopic(asked, shares), [asked, shares])
   // `replace`: a filter is no step in the reader's history, so Back still leaves the page.
   const press = useCallback((topic: TopicShare | null) => setParams((prev) => pressTopic(prev, topic), { replace: true }), [setParams])
-  const { lines, across, noun, loading, at = 'transcript' } = transcript
+  const { lines, across, noun, loading, failed, at = 'transcript' } = transcript
   const found = useMemo(() => {
     const looked = picked ? topicWords(picked.label) : []
     const uses = (text?: string | null) => !!text && findWords([text], looked)[0] !== null
@@ -72,7 +75,7 @@ export function TopicFilterProvider({
     }
   }, [picked, decisions, lines, across])
   const words = picked && (loading || (found.decisions ?? 0) + (found.lines ?? 0) > 0) ? found.looked : null
-  return <Context.Provider value={{ shares, asked, picked, ...found, words, noun, at, loading, press }}>{children}</Context.Provider>
+  return <Context.Provider value={{ shares, asked, picked, ...found, words, noun, at, loading, failed, press }}>{children}</Context.Provider>
 }
 
 /** A line of the record with the words that matched marked in it. */

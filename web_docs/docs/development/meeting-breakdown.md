@@ -33,6 +33,7 @@ Near the top of a meeting page, one card shows what the meeting was about and wh
   the card says how much is left out. At 1% or less no share can be off by more than a point, and the ⓘ says it. On 31 December
   2026, across 610 recordings, 58% of the time left out was residents speaking and 37% was officials and staff.
 - When more than 1 turn in 10 is silence, the times themselves are wrong, and no speaker shares show.
+- While the turns load, a grey box holds the part's usual height, so the page moves little when they come.
 - The Open Publica page has none: its transcript has voices, with no names or roles.
 
 ## A topic filters the page
@@ -49,6 +50,8 @@ uses the topic's words, with those words marked.
 - **A word inside another word doesn't count.** "Culture" isn't found in "agriculture", nor "election" in "selection". The only
   joined words that count are rezoning, upzoning and downzoning for "zoning"; stormwater, wastewater and groundwater for
   "water"; and rehousing for "housing".
+- "Homelessness" is also found as "homeless". No other word loses its ending: "wellness" isn't "well".
+- When the transcript can't be read just now, the line says it isn't available right now, never that we have none.
 - When nothing uses the words, the line says we can't show where the topic came up, and the whole meeting stays on the page.
   This is common for topics like "Procedural" or "Community Engagement", which nobody says aloud.
 - A link with a topic the meeting doesn't have says so and shows the whole meeting.
