@@ -171,12 +171,12 @@ schema:
     name: agenda_items
     logicalType: array
     physicalType: text[]
-    description: 'Up to three items of the posted agenda in its own words, picked by rules (#5814, #5889): never procedure, a resident''s name or a home address. Null when no agenda is posted, it has not been read, or nothing passed.'
+    description: 'Up to three items of the posted agenda in its own words, picked by rules (#5814, #5889): never procedure, a person''s name or a home address. Null when no agenda is posted, it has not been read, nothing passed, or the file is a packet also filed under other boards of the day (its items are the first board''s).'
   - id: last_meeting_date
     name: last_meeting_date
     logicalType: date
     physicalType: date
-    description: The day of the same board's last meeting at the place, no more than 120 days before; only on the board's next meeting, while its agenda isn't posted and that last meeting's items are held. Else null.
+    description: The day of the same board's last meeting at the place, regular or special, no more than 120 days before; only on the board's next meeting, while its agenda isn't posted and that last meeting's items are held. Else null.
   - id: last_meeting_items
     name: last_meeting_items
     logicalType: array

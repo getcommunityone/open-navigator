@@ -41,8 +41,9 @@ board's name (platform_meeting_file_key, #5716). Only dates from the build day t
 
 What it will be about (#5889): agenda_items is the posted agenda's own items (bronze_meeting_agenda_item, picked by rules).
 With no agenda posted, last_meeting_date and last_meeting_items are those of the same board's last meeting at the place,
-no more than 120 days before, and only on the board's next meeting: the ones after it have another meeting in between. If
-the last meeting we hold has no items, nothing older stands in for it.
+no more than 120 days before ("regular" or "special" before its name makes no other board), and only on the board's next meeting: the ones after it have another meeting in between. If
+the last meeting we hold has no items, nothing older stands in for it. A packet posted under several committees' own files
+gives items to none of them: they are the first committee's (upcoming_meeting_shared_files).
 Rule and coverage: web_docs/docs/development/upcoming-meetings.md.
 */
 
@@ -373,12 +374,27 @@ ranked as (
     from keyed as k
 ),
 
+coming_file as (
+    select p.jurisdiction_id, p.meeting_date, p.title, p.body_name, p.agenda_url from posted as p
+),
+
+coming_file_named as materialized (
+    {{ upcoming_meeting_named_files('coming_file') }}
+),
+
+posted_shared as (
+    {{ upcoming_meeting_shared_files('coming_file') }}
+),
+
 meeting as (
     select
         r.*,
-        nullif(i.items, '{}'::text[])                                               as agenda_items,
-        {{ upcoming_meeting_body_key("coalesce(r.body_name, r.title)") }}           as board_key
+        case when s.agenda_url is null then nullif(i.items, '{}'::text[]) end       as agenda_items,
+        {{ upcoming_meeting_plain_board(upcoming_meeting_body_key("coalesce(r.body_name, r.title)")) }} as board_key
     from ranked as r
+    left join posted_shared as s
+        on s.jurisdiction_id = r.jurisdiction_id
+       and s.agenda_url = r.group_agenda_url
     left join {{ source('bronze', 'bronze_meeting_agenda_item') }} as i
         on i.jurisdiction_id = r.jurisdiction_id
        and i.url_sha256 = encode(sha256(convert_to(r.group_agenda_url, 'UTF8')), 'hex')
@@ -424,6 +440,14 @@ held as (
       and not (m.body_name ilike '%cancel%' and m.body_name ~* '{{ canceled_meeting_title_regex() }}')
 ),
 
+held_named as materialized (
+    {{ upcoming_meeting_named_files('held') }}
+),
+
+held_shared as (
+    {{ upcoming_meeting_shared_files('held') }}
+),
+
 held_key as (
     select
         h.*,
@@ -433,14 +457,14 @@ held_key as (
 ),
 
 held_board as (
-    select h.jurisdiction_id, h.meeting_date, h.title_key as board_key, h.agenda_url
+    select h.jurisdiction_id, h.meeting_date, {{ upcoming_meeting_plain_board('h.title_key') }} as board_key, h.agenda_url
     from held_key as h
     where h.title_key is not null
 
     union
 
     -- The body's name too, unless the title names another board ("Board of Adjustment" filed under "Planning & Zoning").
-    select h.jurisdiction_id, h.meeting_date, h.body_key, h.agenda_url
+    select h.jurisdiction_id, h.meeting_date, {{ upcoming_meeting_plain_board('h.body_key') }}, h.agenda_url
     from held_key as h
     where h.body_key is not null
       and (h.title_key is null
@@ -453,16 +477,19 @@ last_held as (
         h.jurisdiction_id,
         h.board_key,
         h.meeting_date,
-        nullif(i.items, '{}'::text[])                                               as items
+        case when s.agenda_url is null then nullif(i.items, '{}'::text[]) end       as items
     from held_board as h
     inner join board_next as b
         on b.jurisdiction_id = h.jurisdiction_id
        and b.board_key = h.board_key
+    left join held_shared as s
+        on s.jurisdiction_id = h.jurisdiction_id
+       and s.agenda_url = h.agenda_url
     left join {{ source('bronze', 'bronze_meeting_agenda_item') }} as i
         on i.jurisdiction_id = h.jurisdiction_id
        and i.url_sha256 = encode(sha256(convert_to(h.agenda_url, 'UTF8')), 'hex')
     where h.board_key !~ '^(general|agendas?|regular|special|public|notices?|public notices?|public hearings?|legal notices.*|minutes|calendar|other|miscellaneous|boards and commissions|boards commissions.*)$'
-    order by h.jurisdiction_id, h.board_key, h.meeting_date desc, coalesce(cardinality(i.items), 0) desc, h.agenda_url
+    order by h.jurisdiction_id, h.board_key, h.meeting_date desc, (s.agenda_url is not null), coalesce(cardinality(i.items), 0) desc, h.agenda_url
 )
 
 select
