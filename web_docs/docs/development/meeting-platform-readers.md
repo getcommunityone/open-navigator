@@ -197,15 +197,16 @@ agenda's own words.
 # 1. read the agenda files of recent and coming meetings, newest first
 python -m scrapers.platforms.doctext --days 60 --concurrency 12
 # 2. pick the items (nothing is fetched, no AI)
-python -m scrapers.platforms.agenda_items
+python -m scrapers.platforms.agenda_items --workers 4
 # 3. rebuild the table the site reads
 dbt build --select place_platform_meeting
 ```
 
 - **Reading the files.** Sites are read side by side, but each site gets one request at a time. A 429, or a 403 that the
-  one home-line retry doesn't clear, stops that site. A run can be stopped and started again: it takes up where it left off.
+  one home-line retry doesn't clear, stops that site, and five CivicPlus sites in a row that refuse or don't answer stop the rest of that platform. A run can be stopped and started again: it takes up where it left off.
 - **Picking the items.** Rules, not a model. An item is kept when it names something to decide or hear, such as an ordinance,
-  a rezoning, a contract or a budget. Roll call, minutes, reports, bills to pay, closed sessions and staff matters are left out.
+  a rezoning, a contract or a budget. A numbered item about an everyday matter (parking, a street, a park) counts too, after those.
+  In a packet, the agenda comes first: the resolutions and old minutes behind it are used only when the agenda gives nothing. Roll call, minutes, reports, bills to pay, closed sessions and staff matters are left out.
   Words come off the front and the end ("Consideration of", a file number); nothing is summed up or added.
 - **One person's case is left out whole:** variances, appeals, and anything "filed by" or "application from" someone. The
   applicant is often named in a way no filter can tell from a firm. An item that the shared privacy filter would change, or
