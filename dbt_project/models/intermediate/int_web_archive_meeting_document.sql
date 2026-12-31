@@ -14,18 +14,28 @@
         CivicPlus's "PreviousVersions" lists are not documents.
       * It names one full day, in the file's name or its own folder. Two different days, a month alone, or the year and month
         folders a website files its uploads under give none. Past days only: a saved copy can't say a meeting to come was
-        called off since.
+        called off since. For the same reason a copy saved more than 14 days before the day is out: CivicPlus lists a year of
+        empty agendas in advance, and two of those opened were a page with no text. Minutes saved before their day are out too.
       * It says agenda or minutes: the file's name, or a folder when the file is named by nothing but its day and its board.
       * It is one meeting's own record: not a form, an attachment, a staff report, a bid or a meeting that was cancelled.
+      * It is this government's: not on a website that is another place's (the lookup gave Los Altos' to Los Altos Hills), nor a
+        county's file on a city's website (Lancaster County's personnel board, on Lincoln's).
       * It is fit to show: nothing about a job applicant, an employee, a student or a private person's case, and nothing
         explicit. Bronze keeps those addresses; they are never served.
 
-    meeting_title is the name in the address, without its date. When the file's name says no board ("01-05-2026 Agenda.pdf")
-    and a folder does ("/planning-commission/"), the folder's name goes first. A file whose name holds letters we can't
-    explain ("HDC_Minutes") keeps its own name: the folder may be a department's.
+    WITHDRAWN: archive.org keeps what a government took down. When a government put a redacted copy in a file's place, no other
+    copy of that place, day, kind and board is shown, and none with the redacted file's name, on any day. An address can't say
+    why a file with no redacted copy is gone; what we do then is in the page named below.
 
-    ONE COPY: the same file saved under two addresses, or as a draft and then a final, shows once: the final one, else the
-    newest saved. An older agenda CivicPlus moved aside ("ArchivedAgenda") goes when the place has a current one that day.
+    meeting_title is the board's name in the address, or null when the address names none in plain words. The file's name comes
+    first ("City Council 1-5-2026 Agenda.pdf"). When it says no board ("01-05-2026 Agenda.pdf"), or only the start or the
+    initials of the folder's ("hlc_agenda" in "/historic_landmark_committee/"), the folder's name is used. Every word of a name
+    must be one a board's name can hold, or the place's own: a scrap of a file name ("Subpost"), initials nothing explains ("PB")
+    and a person's name give no name at all, so the file is never called a meeting's own.
+
+    ONE COPY: the same file saved under two addresses or in two boards' folders, or as a draft and then a final, shows once: the
+    redacted one, else the final one, else the newest saved. A file name that says nothing but its day is told apart by its
+    folder's board. An older agenda CivicPlus moved aside ("ArchivedAgenda") goes when the place has a current one that day.
 
     document_url, the address a reader gets, is the copy archive.org saved: of 40 original addresses opened on 2026-12-31, 9
     were gone and 15 gave us the file, while all 18 saved copies we tried opened
@@ -35,16 +45,93 @@
 
 {%- set agenda_page_hosts = ['fargond.gov', 'montezumacounty.gov', 'eaglemountain.gov'] %}
 {%- set board = "(council|commission|committee|\\mboards?\\M|authority|trustees|selectm[ae]n|aldermen|supervisors|task ?force|legislature)" %}
-{%- set versions = ['final', 'approved', 'signed', 'revised', 'updated', 'amended', 'corrected', 'draft', 'copy', 'version'] %}
-{%- set noise = ['action', 'original', 'scan', 'scanned', 'web', 'print', 'printed', 'redacted', 'archive', 'archived', 'complete', 'added', 'stamped'] %}
+{%- set redacted = ['redacted', 'redact', 'redaction', 'redactions'] %}
+{%- set versions = redacted + ['final', 'approved', 'approve', 'approv', 'signed', 'signe', 'revised', 'revision', 'rev', 'updated', 'update', 'amended',
+    'corrected', 'draft', 'copy', 'version', 'ada', 'accessible', 'sub', 'subpost', 'substitute'] %}
+{%- set noise = ['action', 'original', 'scan', 'scanned', 'web', 'website', 'print', 'printed', 'archive', 'archived', 'complete', 'added', 'stamped',
+    'post', 'posted', 'pub', 'published', 'official', 'unofficial', 'compressed', 'compresse', 'merge', 'merged', 'edited', 'only', 'pdf', 'docx',
+    'attachment', 'attachments', 'telecconfrence', 'teleconference', 'decemeber', 'decmber', 'novenber', 'feburary', 'febrary', 'febuary', 'januray', 'janauary'] %}
 {%- set says_nothing = versions + ['agenda', 'agendas', 'minutes', 'packet', 'packets', 'meeting', 'meetings', 'mtg', 'regular', 'reg', 'special',
     'work', 'works', 'session', 'sessions', 'workshop', 'study', 'full', 'complete', 'public', 'hearing', 'notice', 'joint', 'web', 'the', 'for',
-    'of', 'and', 'am', 'pm', 'with', 'attachments'] + noise + ('abcdefghijklmnopqrstuvwxyz' | list) %}
+    'of', 'and', 'am', 'pm', 'with', 'attachments', 'attachment', 'spec'] + noise + ('abcdefghijklmnopqrstuvwxyz' | list) %}
 {%- set board_words = ['city', 'town', 'village', 'county', 'council', 'commission', 'commissioners', 'committee', 'board', 'authority', 'trustees',
     'selectmen', 'select', 'selectboard', 'supervisors', 'aldermen', 'planning', 'zoning', 'appeals', 'adjustment', 'school', 'education', 'parks',
     'recreation', 'library', 'historic', 'preservation', 'health', 'finance', 'zba', 'bza', 'boe'] %}
+{#- The words of a name a reader is shown (web_archive_board_name_is_plain_words_5880). One of the first list, a kind of body, must
+    be there: "Water" or "Budget" alone names no board. -#}
+{%- set subject_words = ['council', 'councils', 'commission', 'commissions', 'commissioners', 'commissioner', 'committee', 'committees',
+    'subcommittee', 'board', 'boards', 'selectboard', 'authority', 'authorities', 'trustees', 'supervisors', 'selectmen', 'aldermen',
+    'taskforce', 'force', 'group', 'legislature', 'panel', 'alliance', 'court', 'caucus', 'directors', 'assessors', 'canvassers', 'roundtable',
+    'planning', 'zoning'] %}
+{%- set topic_words = ['mayor', 'adjustment', 'adjustments', 'appeals', 'subdivision', 'conservation', 'historic', 'historical', 'preservation',
+    'heritage', 'landmark', 'landmarks', 'parks', 'recreation', 'library', 'airport', 'airports', 'finance', 'budget', 'health', 'housing',
+    'arts', 'culture', 'cultural', 'energy', 'sustainability', 'climate', 'environmental', 'tree', 'arbor', 'forestry', 'water', 'sewer',
+    'stormwater', 'utilities', 'utility', 'transportation', 'transit', 'traffic', 'parking', 'bicycle', 'pedestrian', 'cemetery', 'audit',
+    'ethics', 'elections', 'election', 'education', 'school', 'police', 'fire', 'firefighters', 'safety', 'veterans', 'veteran', 'youth', 'teen',
+    'senior', 'seniors', 'aging', 'women', 'disability', 'accessibility', 'tourism', 'redevelopment', 'personnel', 'retirement', 'pension',
+    'investment', 'charter', 'annexation', 'homeless', 'homelessness', 'opioid', 'weed', 'pest', 'animal', 'humane', 'recycling', 'museum',
+    'auditorium', 'stadium', 'food', 'hospital', 'ambulance', 'emergency', 'technology', 'broadband', 'farm', 'agriculture', 'agricultural',
+    'streetcar', 'equalization', 'park', 'medical', 'solutions', 'governance', 'system', 'port', 'revision'] %}
+{%- set joining_words = ['city', 'town', 'village', 'county', 'counties', 'borough', 'township', 'municipal', 'metropolitan', 'metro', 'regional', 'region', 'district', 'state',
+    'area', 'community', 'public', 'joint', 'citizen', 'citizens', 'resident', 'residents', 'stakeholder', 'advisory', 'executive', 'steering', 'standing', 'governing',
+    'working', 'team', 'task', 'select', 'special', 'regular', 'called', 'general', 'annual', 'meeting', 'meetings', 'session', 'sessions', 'work',
+    'workshop', 'worksession', 'study', 'retreat', 'conference', 'hearing', 'hearings', 'officer', 'closed', 'open', 'strategic', 'master', 'plan', 'policy', 'service',
+    'services', 'social', 'human', 'relations', 'affairs', 'economic', 'development', 'business', 'improvement', 'infrastructure', 'capital', 'project', 'projects',
+    'program', 'building', 'buildings', 'code', 'codes', 'enforcement', 'licensing', 'license', 'control', 'review', 'oversight', 'voluntary', 'stewardship', 'corridor',
+    'downtown', 'waterfront', 'neighborhood', 'neighborhoods', 'sister', 'cities', 'diversity', 'equity', 'inclusion', 'alcohol', 'drug', 'abuse', 'prevention',
+    'legislative', 'land', 'use', 'design', 'architectural', 'appearance', 'aesthetics', 'comprehensive', 'long', 'range', 'technical', 'resources', 'resource',
+    'natural', 'space', 'lake', 'river', 'beach', 'beaches', 'highway', 'street', 'streets', 'roads', 'fair', 'fund', 'cost', 'measure', 'clean', 'convention', 'center',
+    'boundary', 'civil', 'service', 'rights', 'employee', 'employees', 'affordable', 'rental', 'short', 'term', 'the', 'of', 'and', 'on', 'for', 'to', 'in', '&'] %}
+{%- set whole_words = {'mtg': 'Meeting', 'meerting': 'Meeting', 'reg': 'Regular', 'spec': 'Special', 'rec': 'Recreation', 'adv': 'Advisory', 'pz': 'Planning and Zoning',
+    'p&z': 'Planning and Zoning'} %}
+{#- Two counties whose joint board meets in Fargo -#}
+{%- set local_words = ['cass', 'clay'] %}
+{#- Places whose CivicPlus "Agenda" entries are something else. South Fulton, Georgia: the five we could read were two ordinances, a
+    resolution, a contract and a map. Montgomery County, Indiana: both we opened were minutes (2026-12-31). -#}
+{%- set not_agendas = ['south_fulton_1372122', 'montgomery_18107'] %}
+{#- Original addresses we were asked to take out (a government, or a person named in the file). None on 2026-12-31. -#}
+{%- set asked_to_remove = [] %}
 
-with address as (
+with place_name as materialized (
+
+    select
+        j.jurisdiction_id,
+        regexp_replace(lower(split_part(regexp_replace(j.website_url, '^https?://', '', 'i'), '/', 1)), '^www[.]', '') as host,
+        regexp_replace(regexp_replace(lower(j.name), '\m(county|city|town|township|village|borough|and|of)\M', '', 'g'), '[^a-z]', '', 'g') as letters
+    from {{ ref('jurisdictions') }} as j
+    where j.jurisdiction_type <> 'school_district'
+
+),
+
+-- A website that is another place's: that place lists it as its own, and the website's name holds that place's name and not
+-- this one's. A county and its city may share a website, and so do two places of one name.
+neighbours_site as materialized (
+
+    select distinct s.jurisdiction_id, s.host
+    from (
+        select distinct b.jurisdiction_id, regexp_replace(lower(split_part(split_part(b.original_url, '/', 3), ':', 1)), '^www[.]', '') as host
+        from {{ source('bronze', 'bronze_web_archive_government_document') }} as b
+    ) as s
+    inner join place_name as own on own.jurisdiction_id = s.jurisdiction_id
+    cross join lateral unnest(array[s.host, regexp_replace(s.host, '^[^.]+[.]', '')]) as h(host)
+    inner join place_name as other on other.host = h.host and other.jurisdiction_id <> s.jurisdiction_id
+    where other.letters <> ''
+      and strpos(regexp_replace(s.host, '[^a-z]', '', 'g'), other.letters) > 0
+      and strpos(regexp_replace(s.host, '[^a-z]', '', 'g'), own.letters) = 0
+
+),
+
+-- the words in the names of a state's counties, between spaces: "Montezuma County Fair Board"
+county as materialized (
+
+    select j.state_code, ' ' || string_agg(lower(j.name), ' ') || ' ' as names
+    from {{ ref('jurisdictions') }} as j
+    where j.jurisdiction_type = 'county'
+    group by j.state_code
+
+),
+
+address as (
 
     select
         b.jurisdiction_id,
@@ -59,6 +146,11 @@ with address as (
             regexp_replace(regexp_replace(b.original_url, '^https?://[^/]+', ''), '[?#].*$', ''), '/'), '') as parts,
         lower(b.original_url)                                                               as url
     from {{ source('bronze', 'bronze_web_archive_government_document') }} as b
+    where not exists (
+        select 1 from neighbours_site as n
+        where n.jurisdiction_id = b.jurisdiction_id
+          and n.host = regexp_replace(lower(split_part(split_part(b.original_url, '/', 3), ':', 1)), '^www[.]', '')
+    )
 
 ),
 
@@ -71,16 +163,22 @@ named as (
             then a.parts[:cardinality(a.parts) - 1] else a.parts end                        as names
     from address as a
     where cardinality(a.parts) > 0
+{%- if asked_to_remove %}
+      and a.original_url not in ('{{ asked_to_remove | join("', '") }}')
+{%- endif %}
 
 ),
 
+-- The sorts in the next steps make each step finish before the next begins. Postgres keeps 32 compiled patterns; run row by
+-- row together, the steps need more, and compiling them anew for every address took ten times as long.
 document as materialized (
 
     select
         n.*,
         {{ web_address_words('n.names[cardinality(n.names)]') }}                            as file_words,
         {{ web_address_words('n.names[cardinality(n.names) - 1]') }}                        as folder_words,
-        {{ web_address_words("array_to_string(n.parts, ' / ')") }}                          as path_words
+        {{ web_address_words("array_to_string(n.parts, ' / ')") }}                          as path_words,
+        {{ web_address_file_key('n.names[cardinality(n.names)]') }}                         as file_key
     from named as n
     where url !~ '/(previousversions|rss|calendar|search)(/|$|[?])'
       and url !~ '/agendacenter/viewfile/item/'
@@ -92,6 +190,7 @@ document as materialized (
               and regexp_replace(host, '^www[.]', '') in ('{{ agenda_page_hosts | join("', '") }}')
               and names[cardinality(names)] ~* '(agenda|minutes)' and names[cardinality(names)] ~ '[0-9]{4}')
       )
+    order by n.original_url
 
 ),
 
@@ -106,6 +205,7 @@ read as materialized (
         regexp_replace(lower(d.path_words), '[^a-z0-9&]+', ' ', 'g')                        as said
     from document as d
     where original_url ~ '[0-9]'
+    order by d.original_url
 
 ),
 
@@ -130,17 +230,20 @@ one_day as materialized (
     where cardinality(r.days) = 1
       and r.n_month_days <= 1
       and r.days[1] < current_date
+      and r.capture_time::date >= r.days[1] - 14
       -- a file in a day's folder that names neither the day nor its kind is one of the day's papers ("/2014-03-12/8d.pdf")
       and (r.file_name ~* '(agenda|minutes|packet)' or r.url ~ '/viewfile/' or cardinality(r.file_days) = 1)
       and r.file_words !~* '[0-9][-_ ]*minutes?[-_ ]+(a|per|or|to|of)\M|every[-_ ]+[0-9]+[-_ ]+minutes'
       -- one meeting's record
       -- "City Council Mar 10 2025 Agenda P" is the staff's memo on item P of that agenda
       and r.file_words !~ '[Aa]genda[^[:alnum:]]+[A-Z][^[:alnum:]]*$'
-      and r.file_name !~* '\m(cancell?ed|cancell?ation|postponed|no meeting|agenda items?|(agenda )?requests?|forms?|templates?|exhibits?|attachment|appendix|reports?|memo|memorandum|presentations?|slides|flyer|addendum|addenda|legislative agenda|resolutions?|ordinances?|contracts?|invoices?|comments?|opposed|letters?|schedule|calendar)\M'
+      and r.file_name !~* '\m(cancell?ed|cancell?ation|postponed|no meeting|agenda items?|(agenda )?requests?|forms?|templates?|exhibits?|attachment|appendix|reports?|memo|memorandum|presentations?|slides|flyer|addendum|addenda|legislative agenda|resolutions?|ordinances?|contracts?|invoices?|comments?|opposed|letters?|schedule|calendar|(1st|2nd|3rd|first|second|third) addition)\M'
       and r.said !~ '\m(rfps?|rfqs?|bids?|attachment [a-z0-9]|staff reports?)\M'
       -- fit to show: no applicant, employee, student or private person's case, and nothing explicit
       and r.said !~ '\m(jobs?|applications?|applicants?|candidates?|resumes?|personnel (files?|records?|actions?)|disciplin\w*|terminations?|grievances?|expulsions?|suspensions?|truancy|students? (hearing|appeal)s?|magistrates?|(court|criminal|civil) cases?|case (no|number|file)s?|lawsuits?|complaints?|claims?|inmates?|arrests?|autops\w+|obituar\w+)\M'
       and r.said !~ '\m(porn\w*|xxx|nsfw|nud(e|es|ity|ist|ists)|topless|striptease|strip ?clubs?|erotic\w*|escort (services?|agency)|adult (entertainment|films?|videos?|stores?)|onlyfans|fetish\w*|bdsm|online casino|free crypto|payday loans?|viagra)\M'
+    order by r.original_url
+
 ),
 
 -- each folder's name is read once, however many files are in it
@@ -193,19 +296,64 @@ foldered as materialized (
 
 ),
 
-titled as materialized (
+placed as materialized (
 
     select
         f.*,
         case when f.said_kind <> 'folder' then f.said_kind
              when f.says_only_its_board then f.kind_folder end                              as document_type,
-        case
-            when f.url ~ '/agendacenter/viewfile/' then null  -- the address is a number
-            when not f.names_a_board and f.says_nothing_else and f.board_folder is not null
-                then concat_ws(' ', f.board_folder, f.file_name)
-            else f.file_name
-        end                                                                                 as full_name
+        f.said ~ '\mredact(ed|ions?)?\M'                                                   as is_redacted,
+        j.name                                                                              as place_name,
+        j.jurisdiction_type,
+        j.state_code,
+        j.state_name,
+        -- the file says only the start of the folder's words ("airport comm") or their initials ("hlc", and "murac" or
+        -- "urac" for McMinnville's Urban Renewal Advisory Committee, with or without "of" and "and")
+        f.board_folder is not null and not f.names_a_board and not f.says_nothing_else and (
+            not exists (
+                select 1 from unnest(c.words) as w(word)
+                where length(w.word) < 3 or lower(f.board_folder) !~ ('\m' || w.word)
+            )
+            or (cardinality(c.words) = 1 and c.words[1] in (
+                select string_agg(left(w.word, 1), '' order by w.n) filter (where k.keep_small or w.word not in ('of', 'and', 'the', 'for', 'on'))
+                from regexp_split_to_table(lower(f.board_folder), '[^a-z]+') with ordinality as w(word, n)
+                cross join (values (true, true), (true, false), (false, true), (false, false)) as k(keep_small, keep_place)
+                where w.word <> '' and (k.keep_place or strpos(lower(j.name), w.word) = 0)
+                group by k.keep_small, k.keep_place
+            ))
+        )                                                                                   as says_folder_board
     from foldered as f
+    inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = f.jurisdiction_id
+    cross join lateral (
+        select array(
+            select w.word from regexp_split_to_table(lower(f.file_name), '[^a-z]+') as w(word)
+            where w.word <> '' and w.word <> all (array['{{ says_nothing | join("', '") }}'])
+        ) as words
+    ) as c
+    where not (f.jurisdiction_id in ('{{ not_agendas | join("', '") }}') and f.url ~ '/agendacenter/viewfile/(archived)?agenda/')
+      -- a city's website may hold its county's boards; "joint county and city meeting" is the city's own too
+      and not (j.jurisdiction_type not in ('county', 'school_district') and j.name !~* '\mcounty\M'
+               and f.said ~ '\mcounty\M' and f.said !~ '\m(joint|city|cities)\M')
+    order by f.original_url
+
+),
+
+titled as materialized (
+
+    select
+        p.*,
+        case
+            when p.url ~ '/agendacenter/viewfile/' then null  -- the address is a number
+            when not p.names_a_board and p.says_nothing_else and p.board_folder is not null
+                then concat_ws(' ', p.board_folder, p.file_name)
+            when p.says_folder_board then p.board_folder
+            else p.file_name
+        end                                                                                 as full_name,
+        -- the folder tells two files apart only when their own names don't
+        case when p.says_nothing_else or p.says_folder_board then p.board_folder end        as own_folder
+    from placed as p
+    where p.document_type is not null
+      and (p.document_type <> 'minutes' or p.capture_time::date >= p.doc_date)
 
 ),
 
@@ -214,52 +362,98 @@ ranked as (
     select
         t.*,
         row_number() over (
-            partition by t.jurisdiction_id, t.doc_date, t.document_type, t.board_folder, t.copy_words
+            partition by t.jurisdiction_id, t.doc_date, t.document_type, t.own_folder, t.copy_words
             order by
+                t.is_redacted desc,
                 (t.url like '%html=true%'),
                 case when t.file_words ~* '(final|approved|signed)' then 0
-                     when t.file_words ~* '(revised|updated|amended|corrected)' then 1
+                     when t.file_words ~* '(revised|updated|amended|corrected|subpost)' then 1
                      when t.file_words ~* 'draft' then 3 else 2 end,
                 t.capture_time desc, t.original_url
         )                                                                                   as copy,
         bool_or(t.url like '%/viewfile/agenda/%') over (partition by t.jurisdiction_id, t.doc_date) as has_current_agenda
     from titled as t
-    where t.document_type is not null
 
 ),
 
--- The name as a platform would list it: without agenda, minutes, final or approved, and "city-council" as "City Council"
-final as (
+-- A name a reader can use, or none: without agenda, minutes, final or approved, "city-council" as "City Council"
+final as materialized (
 
     select
         r.*,
-        j.jurisdiction_type,
-        j.state_code,
-        j.state_name,
-        nullif(concat_ws(' ',
-            -- a county's "BOC" is its Board of Commissioners; a city's may be its Board of Control
-            case when j.jurisdiction_type = 'county'
-                then regexp_replace(x.title, '\m(bocc?|(?<!of )(?<!county )commissioners)\M', 'Board of Commissioners', 'i')
-                else x.title end,
-            case when x.title is not null and r.full_name ~* '\mdraft\M' then '(draft)' end), '') as title
+        x.title || case when r.full_name ~* '\mdraft\M' then ' (draft)' else '' end         as title,
+        -- "City Council Special Meeting" and "Council" are one board
+        btrim(regexp_replace(lower(x.title),
+            '\m(city|town|village|county|regular|special|called|emergency|joint|meetings?|work|study|sessions?|workshop|mayor|and)\M ?', '', 'g')) as board
     from ranked as r
-    inner join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = r.jurisdiction_id
+    left join county as cn on cn.state_code = r.state_code
     left join lateral (
-        select string_agg(
-            case
-                when w.word = upper(w.word) and (length(w.word) > 5 or w.word in ('CITY', 'TOWN', 'BOARD')) then initcap(w.word)
-                when w.word <> lower(w.word) then w.word
-                when w.word in ('of', 'and', 'the', 'for', 'on', 'to', 'in', 'with') and w.n > 1 then w.word
-                when w.word ~ '^[^aeiouy]{2,5}$' or w.word in ('bos', 'boc', 'bocc', 'boe', 'bza', 'zba', 'drc', 'arb', 'hpac') then upper(w.word)
-                else initcap(w.word)
-            end, ' ' order by w.n) as title
-        from regexp_split_to_table(btrim(regexp_replace(regexp_replace(r.full_name,
-                '\m(agendas?|minutes|packets?|{{ (versions + noise) | join('|') }})\M', ' ', 'gi'),
-                '^\s*((of|and|for|the|with|&)\s+)+|(\s+(of|and|for|the|with|notice|&))+\s*$', '', 'gi')), '\s+') with ordinality as w(word, n)
-        where w.word <> '' and w.word !~* '^[a-z]$'
+        select case when bool_and(w.is_known) and bool_or(w.is_subject) then
+            string_agg(
+                case
+                    when lower(w.shown) in ('of', 'and', 'the', 'for', 'on', 'to', 'in') and w.n > 1 then lower(w.shown)
+                    when w.place_at > 0 then substr(r.place_name, w.place_at, length(w.shown))
+                    when w.shown <> lower(w.shown) and (w.shown <> upper(w.shown) or length(w.shown) < 3) then w.shown
+                    else initcap(w.shown)
+                end, ' ' order by w.n)
+            end                                                                             as title
+        from (
+            select
+                t.n,
+                strpos(' ' || lower(r.place_name) || ' ', ' ' || lower(t.word) || ' ')       as place_at,
+                case lower(t.word) {% for short, whole in whole_words.items() %}when '{{ short }}' then '{{ whole }}' {% endfor %}else t.word end as shown,
+                lower(t.word) in ('{{ (subject_words + ['pz', 'p&z']) | join("', '") }}')     as is_subject,
+                lower(t.word) in ('{{ (subject_words + topic_words + joining_words + local_words + (whole_words.keys() | list)) | join("', '") }}')
+                    or strpos(' ' || lower(r.place_name) || ' ', ' ' || lower(t.word) || ' ') > 0
+                    or strpos(cn.names, ' ' || lower(t.word) || ' ') > 0                    as is_known
+            from regexp_split_to_table(btrim(regexp_replace(regexp_replace(
+                    -- a county's "BOC" is its Board of Commissioners; a city's may be its Board of Control
+                    case when r.jurisdiction_type = 'county'
+                        then regexp_replace(r.full_name, '\m(bocc?|(?<!of )(?<!county )commissioners)\M', 'Board of Commissioners', 'i')
+                        else r.full_name end,
+                    '\m(agendas?|minutes|packets?|{{ (versions + noise) | join('|') | replace('|revision|', '|revision(?! commission)|') }})\M', ' ', 'gi'),
+                    '^\s*((of|and|for|the|with|&)\s+)+|(\s+(of|and|for|the|with|notice|&))+\s*$', '', 'gi')), '\s+') with ordinality as t(word, n)
+            where t.word <> '' and t.word !~* '^[a-z]$'
+        ) as w
     ) as x on true
     where r.copy = 1
       and not (r.url like '%/viewfile/archivedagenda/%' and r.has_current_agenda)
+
+),
+
+-- a copy the government took down: it put up this board's file of the day again without something, or this file's name
+-- ("PB-Agenda-Packet-11-17-26-REDACTED.pdf"). A board either address leaves out may be the same one.
+redacted_file as materialized (
+
+    select distinct a.jurisdiction_id, {{ web_address_file_key('a.names[cardinality(a.names)]') }} as file_key
+    from named as a
+    where a.url ~ 'redact'
+      -- "agenda-redacted.pdf" says nothing of which day's agenda it was: only its own day (below) is taken out
+      and {{ web_address_file_key('a.names[cardinality(a.names)]') }} ~ '[0-9]{4}'
+
+),
+
+redacted_day as materialized (
+
+    select distinct jurisdiction_id, doc_date, document_type, board from final where is_redacted
+
+),
+
+withdrawn as materialized (
+
+    select r.jurisdiction_id, r.original_url
+    from final as r
+    where not r.is_redacted
+      and (
+          exists (
+              select 1 from redacted_day as c
+              where c.jurisdiction_id = r.jurisdiction_id and c.doc_date = r.doc_date and c.document_type = r.document_type
+                and (c.board is null or r.board is null or strpos(c.board, r.board) > 0 or strpos(r.board, c.board) > 0)
+          )
+          or exists (
+              select 1 from redacted_file as c where c.jurisdiction_id = r.jurisdiction_id and c.file_key = r.file_key
+          )
+      )
 
 )
 
@@ -287,3 +481,7 @@ select
     'web_archive'::text                                                                     as source,
     r.loaded_at::timestamp                                                                  as created_at
 from final as r
+where not exists (
+    select 1 from withdrawn as w
+    where w.jurisdiction_id = r.jurisdiction_id and w.original_url = r.original_url
+)
