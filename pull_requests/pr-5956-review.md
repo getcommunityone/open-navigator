@@ -86,3 +86,18 @@ Tested locally (all passing):
 
 ## Verdict
 `approve-with-nits` (self-review only). Do **not** merge until CI passes and an independent model or the owner reviews and approves.
+
+## Update, 2026-12-31: fixes after two independent reviews
+These replace what the self-review above says on the same points.
+
+- **Officials' names:** a data version change empties the list again. The first answer waits for the new one; if it can't
+  load, every name is shortened. The background refresh is for the hourly case only, and a list older than 6 hours is
+  dropped. An answer being read when the version moves is not stored.
+- **A reader's own places:** a request with more than one `place` is never stored (API caches or nginx) and is `no-store`.
+- **`GET /api/reels`** no longer holds one connection while it waits for another.
+- **`event_place_geocoded` is a view again.** It is tagged `protected_after_drop`, which only the owner releases, so no
+  nightly job may rebuild it, and as a table its pins would go out of date. The near-home decision query therefore keeps its
+  old speed (about 1.3 s warm), not the 63 ms measured for the table.
+- **nginx:** an `/api/` copy is never served more than 5 minutes past its `s-maxage`, also when the API fails.
+- **Also:** `/api/jurisdictions/{id}/bodies` is on the 5-minute tier, home areas are kept 5 minutes, an error on one page no
+  longer stays on the next, and My block forgets the old area at once.

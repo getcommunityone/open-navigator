@@ -333,7 +333,7 @@ in 7 days is dropped). It is set up in `.huggingface/nginx.conf`.
 |------|----------|-----|
 | Page shells (`@spa`, the HTML with each page's title and meta from `/api/spa-shell`) | 24 h (a 404, 10 min); only a bare path or `?state=XX` | the page's own path and query (`$request_uri`) |
 | Sitemaps (`/sitemap*.xml`) | 24 h (a 404, 10 min) | path and query |
-| `/api/` answers | as long as the API's `s-maxage` says | path and query |
+| `/api/` answers | as long as the API's `s-maxage` says, and at most 5 minutes more (`stale-while-revalidate=300`) | path and query |
 
 - **Only public answers.** nginx never stores a request that sends `Authorization` (it goes straight to the API), a
   response that sets a cookie, or an `/api/` answer without a `Cache-Control` max-age or `s-maxage`. Under `/api/`, only
@@ -354,7 +354,9 @@ in 7 days is dropped). It is set up in `.huggingface/nginx.conf`.
   bundles. Sitemaps keep the API's `max-age=3600` for crawlers.
 - **One refill at a time.** `proxy_cache_lock` sends one request per key to the API while the rest wait, and when an
   entry expires the old copy is served while one request refreshes it. If the API answers 5xx or times out, the old
-  copy is served. Inside the API, `seo_detail._cached` does the same for the sitemap queries: concurrent misses run one
+  copy is served. For page shells and sitemaps the old copy may be of any age. For `/api/` answers it may be at most 5
+  minutes past its `s-maxage` (#5947): after that a reader waits for the new answer, or sees the error, so a meeting
+  corrected or hidden days ago is never shown from an old copy. Inside the API, `seo_detail._cached` does the same for the sitemap queries: concurrent misses run one
   query under a per-key lock.
 - **Seeing it work.** Every proxied answer carries `X-Cache-Status`: `MISS` (fetched and stored), `HIT`, `BYPASS`
   (signed in, or never stored), `EXPIRED`, `STALE` or `UPDATING`. For example
@@ -376,7 +378,7 @@ rm -rf /tmp/nginx_cache/*
 nginx keeps running: an entry whose file is gone counts as a miss and is fetched again. Remove the files, not the
 folder; nginx creates `/tmp/nginx_cache` only when it starts or reloads, so if the folder itself is gone, run
 `nginx -s reload`. Until a publish step purges it, an answer stays up to
-24 h after a data rebuild (page shells and sitemaps) or for its `s-maxage` (`/api/`).
+24 h after a data rebuild (page shells and sitemaps) or for its `s-maxage` and 5 minutes more (`/api/`).
 
 ### Crawlers
 

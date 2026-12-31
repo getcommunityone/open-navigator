@@ -207,16 +207,27 @@ reads only served tables, and its answer is the same for every visitor until the
 |---|---|
 | `/api/reels` | `/api/reels`, `/api/reels/overview`, `/api/reels/towns/{id}`, `/api/reels/meetings/{id}`. `POST /api/reels/near` is never cached. `GET` requests with `block`, `block_group`, `tract`, or `q` bypass the cache before `cache_key()` is built (`bypass_query_params`) and return `Cache-Control: no-store`. |
 | `/api/meeting/` | `/api/meeting/{id}`, `/api/meeting/{id}/turns`, `/api/meeting/{id}/transcript`, `/api/meeting/{id}/bills`, `/api/meeting/by-video/{video_id}`. Excludes `/api/meeting/{id}/comparison` (reads runtime-written `meeting_document_gap_cache`). |
-| `/api/jurisdictions/` | `/api/jurisdictions/{id}/bodies`, `/api/jurisdictions/{id}/council-districts`, `/api/jurisdictions/county-of`. |
+| `/api/jurisdictions/` | `/api/jurisdictions/{id}/council-districts`, `/api/jurisdictions/county-of`. `/api/jurisdictions/{id}/bodies` is on the short tier below. |
 
 **Short-TTL tier (#5947).** Public lists that depend on today's date (`current_date`, `recent_transcribed_meeting`) stay on
 the plain `API_RESPONSE_CACHE_TTL_S` (default 300 s) even when a data version is known: `/api/meetings`,
-`/api/meetings/next`, `/api/meetings/topics`, `/api/decisions`, and `/api/meetings/platform/`.
+`/api/meetings/next`, `/api/meetings/topics`, `/api/decisions`, `/api/meetings/platform/`, and
+`/api/jurisdictions/{id}/bodies` (the last 365 days of meetings, and who is mayor today).
 
 **Query-parameter bypass (#5947).** Any `GET` carrying `block`, `block_group`, `tract`, or `q` is bypassed before the
 cache key is computed, so reader Census areas and free-text searches never enter memory or the shared disk cache.
+A `GET` with more than one `place` (`bypass_repeated_params`) is bypassed too: one place is a town's public page, several
+are a reader's own list. `/api/reels` and `/api/reels/overview` also answer those with `Cache-Control: no-store`, so
+nginx and the browser keep no copy.
 
-Default cacheable responses carry `Cache-Control: public, max-age=60, s-maxage=<ttl>, stale-while-revalidate=300`.
+**When the data version moves (#5947).** The officials list, which decides whose full name may be shown, is emptied with
+the other inner caches. The first answer waits for the new list; if it can't load, every name is shortened. An answer
+that was being read when the version moved goes to its own reader and is not stored. Between publishes the list is
+refreshed hourly in the background, and a list older than 6 hours is dropped rather than used.
+
+Default cacheable responses carry `Cache-Control: public, max-age=60, s-maxage=<ttl>, stale-while-revalidate=300`. nginx
+follows it: a copy it keeps is never served more than 5 minutes after `s-maxage` runs out
+([The nginx response cache](../deployment/huggingface-spaces.md#the-nginx-response-cache)).
 
 **Exact paths (#3540),** where a prefix would also catch a route that must never be cached:
 
