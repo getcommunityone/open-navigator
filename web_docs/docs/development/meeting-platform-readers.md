@@ -821,6 +821,13 @@ python -m llm.platform_speakers.run --portal stockbridgega.portal.civicclerk.com
 Run it again when more of a town's transcripts arrive, because each meeting helps name the others. A name a later run no
 longer stands behind stays in bronze with `is_current = false`.
 
+**Checked by hand (31 December 2026):** the first 10 Stockbridge meetings, 271 voices. Each name shown was read against the
+words around it in the transcript, not against the sound. All 18 officials were right, and 42 of 44 residents. Both mistakes
+came from the transcript mishearing a name: one last initial and one first name.
+
+**Before a page shows words beside these names:** some people talk about their own health in a meeting. A name must not sit
+beside such words (`AGENTS.md`, "Privacy and data ethics"), so that page needs its own rule for it first.
+
 ## Swagit: bare host versus view page (#5113)
 
 A bare Swagit address (`https://<city>.new.swagit.com/`) can answer with a demo listing from 2014. The source survey now keeps the
