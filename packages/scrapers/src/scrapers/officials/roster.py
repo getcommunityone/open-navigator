@@ -125,12 +125,26 @@ def seat_title(text: str) -> str | None:
     return title if len(title) <= 80 and (_TITLE.match(title) or _SEAT_ONLY.match(title)) else None
 
 
+def _titled_boxes(soup: BeautifulSoup) -> list[str]:
+    """The words of boxes whose class says title or header ("Government | Elected Officials"), menus and links left out."""
+    out: list[str] = []
+    for box in soup.find_all(class_=re.compile(r"title|header", re.IGNORECASE)):
+        if box.name in _CHROME or box.find("a") or box.find_parent(["a", "nav", "footer"]):
+            continue
+        text = _clean(box.get_text(" ", strip=True))
+        if text and len(text) <= 70:
+            out += re.split(r"\s*\|\s*", text)
+    return out
+
+
 def body_heading(soup: BeautifulSoup) -> str | None:
     """The governing body the page is about, from its ``h1`` or ``title``, else None."""
     heads = [h.get_text(" ", strip=True) for h in soup.find_all(["h1", "h2"])]
     heads.sort(key=lambda h: bool(_OFFICIALS.match(_clean(h))))  # "City Council" says more than "Elected Officials"
     if soup.title:
         heads += re.split(r"\s+[|\u2013\u2014-]\s+|\s*\|\s*", soup.title.get_text(" ", strip=True))
+    if not soup.find(["h1", "h2"]):  # a page built by scripts may have no headings, only boxes named "title" (#5904)
+        heads += _titled_boxes(soup)
     for head in map(_clean, heads):
         if not head or len(head) > 70 or _OTHER_BODY.search(head):
             continue
@@ -148,6 +162,10 @@ def _lines(soup: BeautifulSoup) -> list[str]:
     """The page's visible lines, one per block or ``<br>``, up to the first heading about past members."""
     for tag in soup.find_all(_CHROME):
         tag.decompose()
+    # A menu's "History of Sampleton" link is not the heading that starts the past members (#5904).
+    for a in soup.find_all("a"):
+        if _PAST_HEADING.match(_clean(a.get_text(" ", strip=True))) and not a.find_parent(re.compile(r"^h[1-6]$")):
+            a.decompose()
     for br in soup.find_all("br"):
         br.replace_with("\n")
     for tag in soup.find_all(_BLOCKS):
@@ -194,6 +212,11 @@ def _pairs(lines: list[str], title_first: bool) -> list[tuple[str, str]]:
     while i < len(lines):
         both = _inline(lines[i])
         if both:
+            # "Councilmember Ann Lee" over "Councilmember, District 1": the second line is the same seat in full (#5904).
+            fuller = seat_title(lines[i + 1]) if i + 1 < len(lines) else None
+            if fuller and len(fuller) > len(both[1]) and fuller.lower().startswith(both[1].lower()):
+                both = (both[0], fuller)
+                i += 1
             out.append(both)
             i += 1
             continue

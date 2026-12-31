@@ -14,6 +14,9 @@ At most :data:`MAX_REQUESTS` pages a place. Every request goes through :class:`s
 names ``open-navigator``, reads robots.txt, asks one page at a time per host at least two seconds apart, tries the home line
 once when the VPN is refused, and stops at a 403, 429 or bot check. No model is called.
 
+A page that answers normally but holds only scripts (:func:`is_script_shell`) is opened once more in a headless browser that
+names ``open-navigator`` too (#5904). A page that refused us is never opened that way.
+
 Each page read is one row in ``bronze.bronze_official_page_read``, whether or not it listed anyone, so a stopped run
 carries on and the layouts the rules can't read can be counted. Rows are added or renewed, never deleted.
 """
@@ -95,6 +98,20 @@ def saved_council_links(place: Place) -> list[str]:
     return list(dict.fromkeys(urls))[:2]
 
 
+SHELL_TEXT_CHARS = 200  # a page with less text than this, and scripts, is waiting for a browser to build it
+
+
+def is_script_shell(html: str) -> bool:
+    """True for a page that is only scripts: next to no words, and no links, until a browser runs it."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    if not soup.find("script") or soup.find("a", href=True):
+        return False
+    body = soup.body or soup
+    for tag in body.find_all(["script", "style", "noscript", "template"]):
+        tag.decompose()
+    return len(body.get_text(" ", strip=True)) < SHELL_TEXT_CHARS
+
+
 async def read_place(place: Place, client: PoliteClient, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> PlaceResult:
     """Read one place's council page, following the site's own links to it. Never raises."""
     from scrapers.officials.read_pages import ROSTER_EXTRACTOR, page_people
@@ -115,8 +132,18 @@ async def read_place(place: Place, client: PoliteClient, now: Callable[[], datet
             outcome, detail = "error", str(exc)
         else:
             if "html" in resp.headers.get("content-type", "html").lower():
-                return resp.text.replace("\x00", ""), str(resp.url)
-            outcome, detail = "error", "not an HTML page"
+                html, final = resp.text, str(resp.url)
+                if not is_script_shell(html):
+                    return html.replace("\x00", ""), final
+                try:
+                    html, final = await client.render(final)
+                    return html.replace("\x00", ""), final
+                except Blocked as exc:
+                    outcome, detail = "blocked", str(exc)
+                except PlatformFetchError as exc:
+                    outcome, detail = "error", str(exc)
+            else:
+                outcome, detail = "error", "not an HTML page"
         result.reads.append(_read_row(place, url, outcome, now(), detail=detail[:300]))
         return None
 
