@@ -5,7 +5,7 @@ title: "fix(api): show mayors from the Conference of Mayors on town pages (#5934
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 2c2723b8c5dc5bba15186eb2d1c5d915eef745c5
+head_sha: 5319a92d85f4c385ad63f5df0552bb9f17e05bab
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #5935 on `fix/5934-mayors-on-town-pages`. Heurist
 ## Scope of Change
 
 - `api/routes/official_contacts.py`
+- `pull_requests/pr-5935-review.md`
 - `tests/test_api_official_contacts.py`
 - `web_app/src/api/officialContacts.ts`
 - `web_app/src/lib/api.types.ts`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #5935 on `fix/5934-mayors-on-town-pages`. Heurist
 
 ## CI Status
 
-See the PR checks on `2c2723b8c5dc`.
+See the PR checks on `5319a92d85f4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
