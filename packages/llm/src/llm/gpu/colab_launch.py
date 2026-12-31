@@ -5,7 +5,7 @@ runs one command, opens the link it prints, approves and pastes the code back. T
 
 1. reads the compute-unit balance, starts one T4 session and installs ``--ref`` of this repository on it;
 2. runs ``llm.gpu.colab_diarize`` there, and copies each result here as it finishes;
-3. after ``PILOT_ITEMS`` meetings works out the whole cost from what they used, and stops when that passes ``--cap-cu``;
+3. stops if the first meetings come back without speakers; after ``PILOT_ITEMS`` works out the whole cost from what they used, and stops when that passes ``--cap-cu``;
 4. always ends the session, then reads the balance again.
 
 It drives Google's ``google-colab-cli``, so it runs with that tool's Python, and imports nothing else from ``llm``:
@@ -79,6 +79,12 @@ def reason_to_stop(used: float, done: int, done_seconds: float, total_seconds: f
     if done >= PILOT_ITEMS and whole is not None and whole > cap:
         return f"the whole run would use about {whole:.1f} units, the cap is {cap:g}"
     return None
+
+
+def without_speakers(result: dict) -> bool:
+    """True when the words came back but the speakers didn't: the run is paid for its speakers."""
+    segments = result.get("segments") or []
+    return bool(segments) and not any(s.get("speaker") for s in segments)
 
 
 def setup_code(ref: str) -> str:
@@ -272,6 +278,11 @@ def supervise(colab: Any, items: dict[str, float], out: Path, *, ref: str, run_d
             return "finished" if len(done) == len(todo) else f"the job ended with {len(done)} of {len(todo)} done"
         if (out / "STOP").exists():
             return "stopped: STOP file"
+        if len(done) <= PILOT_ITEMS:
+            for u in done:
+                result = json.loads((out / result_name(u)).read_text(encoding="utf-8"))
+                if without_speakers(result):
+                    return f"stopped: no speakers in the first results ({result.get('diarization_error')})"
         why = reason_to_stop(used, len(done), done_seconds, total, cap, setup)
         if why:
             return f"stopped: {why}"

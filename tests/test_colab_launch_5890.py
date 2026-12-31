@@ -2,9 +2,11 @@
 
 import json
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
+from llm.gemini.diarize_postprocess import make_diarization_pipeline
 from llm.gpu import colab_diarize as cd
 from llm.gpu import colab_launch as cl
 from llm.gpu import diarize_common as dc
@@ -139,3 +141,18 @@ def test_a_result_becomes_cues_in_time_order_with_speaker_labels(tmp_path):
 
 def test_a_machine_transcript_never_replaces_the_platforms_own():
     assert "WHERE c.caption_source = 'whisperx'" in pt.UPSERT
+
+
+def test_a_run_whose_first_meeting_has_no_speakers_stops(tmp_path, monkeypatch):
+    colab = FakeColab()
+    silent = {"diarization_error": "GatedRepoError", "segments": [{"start": 0, "end": 1, "text": "x", "speaker": None}]}
+    colab.download = lambda remote, local: local.write_text(json.dumps(silent))
+    assert "no speakers" in go(colab, tmp_path, monkeypatch)
+    assert len(colab.names) == 1
+
+
+def test_the_speaker_step_is_found_when_whisperx_has_not_loaded_it(monkeypatch):
+    module = SimpleNamespace(DiarizationPipeline=lambda token, device: (token, device))
+    monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(__path__=[]))
+    monkeypatch.setitem(sys.modules, "whisperx.diarize", module)
+    assert make_diarization_pipeline(SimpleNamespace(), "t", "cuda") == ("t", "cuda")

@@ -12,6 +12,7 @@ Heavy GPU recommended; CPU works but is slow.
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,9 @@ def make_diarization_pipeline(whisperx_module: Any, token: str, device: str) -> 
     """
     cls = getattr(whisperx_module, "DiarizationPipeline", None)
     if cls is None:
-        cls = whisperx_module.diarize.DiarizationPipeline
+        # A submodule isn't there until something imports it (whisperx 3.8, #5890).
+        diarize = getattr(whisperx_module, "diarize", None) or importlib.import_module("whisperx.diarize")
+        cls = diarize.DiarizationPipeline
     try:
         return cls(token=token, device=device)
     except TypeError:
