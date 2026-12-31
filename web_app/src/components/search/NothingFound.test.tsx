@@ -4,9 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+vi.mock('../../contexts/LocationContext', () => ({ useSavedLocation: () => null }))
 
 import NothingFound from './NothingFound'
 import TownsNamed from './TownsNamed'
+import { SCHOOLS_OFFERED } from '../../utils/schoolLookup'
 
 const noop = () => {}
 const TOPIC = { topic_id: 1, name: 'Testing topic', query_id: 'testing-topic' }
@@ -65,6 +67,25 @@ describe('Nothing found (#4267)', () => {
     expect(out).toContain('No mentions found in 365,421 meeting transcripts we searched.')
     expect(html({ q: 'Metopio', meetingsSearched: 365421 })).not.toContain('transcripts we searched')
     expect(html({ q: '"Metopio"', meetingsSearched: 0 })).not.toContain('transcripts we searched')
+  })
+})
+
+describe('under a card for what the words name (#5832)', () => {
+  const draw = (q: string, state: string, schools: object[], towns: object[] = []) => {
+    const qc = new QueryClient()
+    qc.setQueryData(['search-schools', `${q}|${state}`, state, '', SCHOOLS_OFFERED], { available: true, state_code: state || null, total: schools.length, items: schools })
+    qc.setQueryData(['search-towns', q], towns)
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><NothingFound q={q} state={state} city="" chips={[]} onWholeState={noop} onNationwide={noop} onClearAll={noop} /></MemoryRouter></QueryClientProvider>)
+  }
+  it('says that nothing else was found when a school was', () => {
+    expect(draw('bees elementary', '', [{ ncessch: '1' }])).toContain('Nothing else found for “bees elementary”')
+    expect(draw('bees elementary', 'AL', [{ ncessch: '1' }])).toContain('Nothing else found for “bees elementary” in Alabama')
+    expect(draw('bees elementary', '', [])).toContain('Nothing found for “bees elementary”')
+  })
+  it('says so for a town with that name, and not for one that only starts with it', () => {
+    const town = { ...TOWN, label: 'Bees, GA' }
+    expect(draw('bees', 'GA', [], [town])).toContain('Nothing else found for “bees” in Georgia')
+    expect(draw('bees', 'GA', [], [TOWN])).toContain('Nothing found for “bees” in Georgia')
   })
 })
 

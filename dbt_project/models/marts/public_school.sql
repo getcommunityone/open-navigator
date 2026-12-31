@@ -5,7 +5,8 @@
     indexes=[
       {'columns': ['jurisdiction_id'], 'type': 'btree'},
       {'columns': ['county_jurisdiction_id'], 'type': 'btree'},
-      {'columns': ['school_district_jurisdiction_id'], 'type': 'btree'}
+      {'columns': ['school_district_jurisdiction_id'], 'type': 'btree'},
+      {'columns': ['lower(name collate "C") gin_trgm_ops'], 'type': 'gin'}
     ]
   )
 }}
@@ -24,6 +25,8 @@
 
     latitude, longitude (#4222): the school's point from the NCES EDGE public school geocodes for the same school year,
     null when the geocode file has no row for the school.
+
+    The index on the name in small letters is for GET /api/lookup/school (#5832), which writes it the same way.
 
     The directory is about buildings and offices. No student data is read or kept.
 */

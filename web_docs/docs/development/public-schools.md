@@ -44,6 +44,39 @@ the town's Schools map come next under #4222.
 - `GET /api/places/{id}/schools`: the districts, the schools and the school year. `?summary=true` gives only the total, which is
   what the tabs ask for.
 - `GET /api/places/{id}/recordings?limit=`: every public meeting of one place we hold a recording of, newest first.
+- `GET /api/lookup/school?q=&state=&near_state=&near_city=&limit=`: the schools a search names (next section).
+
+## Schools in the search (#5832)
+
+A search for "Buhl Elementary" used to offer a parent-teacher group and other schools' meetings. The results page now shows the
+school over the results (`SchoolsNamed`), with its kind, town and state and "Run by Tuscaloosa County School District", and its
+card opens that district's page, where the school board's meetings are
+([#5832](https://github.com/getcommunityone/open-navigator/issues/5832)). Buildings and offices only: no principal, teacher or
+student is read or shown.
+
+- **When it shows:** the words have to name a school, with a school word ("elementary", "middle", "high", "school", "academy",
+  "secondary", "charter", "montessori", "preparatory", "preschool", "learning center") after a word of its own. A New York City
+  number does too ("P.S. 12"). "elementary", "parks", "high school" and "new high school" show none. Neither does a name alone
+  ("Lincoln"), nor a school named only in everyday words ("Community High School").
+- **What that leaves out:** 10,607 of the 100,237 schools (31 December 2026) show nothing when the directory's own name is
+  typed, because it has no such word ("Golden Ridge", "Riley Early Childhood Center"); 5,985 of them are regular schools. Many
+  such names are also towns, parks or programs. Most are found with "school" added: "Golden Ridge School".
+- **What matches:** whole words from the start of the name, however either side is written: "Lincoln El Sch" is Lincoln Elementary
+  School, "St. Mary's" is Saint Marys, "S T E M Academy" is STEM Academy, and "Senior High" is a high school. "Buhl School"
+  finds Buhl with any ending: elementary, middle or high.
+- **Where:** a search held to a state or a town lists the whole state's schools, and the heading says "in Alabama". A state typed
+  after the name ("Buhl High School, Idaho", "Lincoln Elementary in Alabama") does the same. Without either, it is the whole country.
+- **How many:** three at first, up to 50 with **Show more**. The heading's number counts every match. Names that match in full
+  come first, then the reader's own town, then their state. When the words say only "school" ("Central School"), every ending is
+  the same name, so the reader's town and state come first.
+- **When only the school matched:** the box under its card says "Nothing else found for …", not "Nothing found". The same goes for
+  a town's card.
+- **No district page:** 8,277 of the 100,237 schools (31 December 2026) are run by a charter group or another operator we have no
+  page for. The card names who runs it, says we have no page, and links nowhere.
+
+The table has a trigram index on the name in small letters for this lookup, built the next time dbt builds `public_school`. Until
+then a lookup reads the whole table: about 0.06 to 0.16 seconds on a busy local database, and 0.5 or more when the table isn't
+in memory yet.
 
 ## Older recordings
 

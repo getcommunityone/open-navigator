@@ -187,6 +187,9 @@ back to page 1.
   on "stockbridge, ga" opens Stockbridge's page from any search box, whatever town the reader is in (`townToOpen` in
   `townSuggestions.ts`). A name alone may be several towns or a topic, so it is searched for, and the towns with that
   exact name are offered over the results (`TownsNamed`).
+- **A school's name offers the school** ([#5832](https://github.com/getcommunityone/open-navigator/issues/5832)). "Buhl
+  Elementary" shows the school over the results, and its card opens the page of the district that runs it (`SchoolsNamed`,
+  [Schools data](../development/public-schools.md#schools-in-the-search-5832)).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 

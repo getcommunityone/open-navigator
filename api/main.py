@@ -927,6 +927,10 @@ app.include_router(speaker_claims_routes.router, prefix="/api")
 from api.routes import zip_lookup as zip_lookup_routes
 
 app.include_router(zip_lookup_routes.router, prefix="/api")
+# The public schools a search names, each with its district's page (#5832). Router prefix is "/lookup".
+from api.routes import school_lookup as school_lookup_routes
+
+app.include_router(school_lookup_routes.router, prefix="/api")
 # Place header photo from Wikimedia Commons with its credit (#2327). Router prefix is "/jurisdiction".
 from api.routes import place_photo as place_photo_routes
 
