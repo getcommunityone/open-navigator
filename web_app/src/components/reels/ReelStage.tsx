@@ -225,13 +225,9 @@ export default function ReelStage({ reel, playing, following, position = null, c
                 </button>
               )}
             </div>
-            <p className={`px-4 py-2 text-center text-xs leading-snug text-stone-200 md:hidden ${shortHide}`}>
-              {town ? `Swipe left to skip · right to follow ${town} (turns on its weekly email) · up for next` : 'Swipe left to skip · up for next'}
-            </p>
-            <p className="hidden px-4 py-2 text-center text-xs leading-snug text-stone-200 md:block">
-              {town && <span className="block">Following {town} turns on its weekly email</span>}
-              <span className={playing ? '[@media(max-height:780px)]:hidden' : '[@media(max-height:660px)]:hidden'}>Up and down arrow keys change the clip · Space plays it · M opens the Topic map</span>
-            </p>
+            {town && (
+              <p className="px-4 py-2 text-center text-xs leading-snug text-stone-200">Following {town} turns on its weekly email</p>
+            )}
           </div>
         </article>
       </div>

@@ -61,6 +61,8 @@ _COLUMNS = """c.reel_id, c.kind, c.event_decision_id, c.event_meeting_id, c.vide
 _SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 # Every meeting's first clip, newest meeting first, then every meeting's second clip, and so on.
 _ALL_ORDER = "c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id"
+# The same with topic clips in the list: every decision first, so Reels opens on something a town decided (#5761).
+_DECISIONS_FIRST_ORDER = f"(c.kind <> 'decision'), {_ALL_ORDER}"
 # Within one topic, place, theme, or Census area: the newest meetings' clips.
 _FILTERED_ORDER = "c.meeting_date DESC NULLS LAST, c.meeting_clip_number, c.reel_id"
 # Within one meeting: as it happened, like the Topic map's timeline.
@@ -138,7 +140,7 @@ def _queries(
         params.append(list(words))
         where.append(_TOPIC_CLIP_HAS_WORDS.format(n=len(params)))
     body = f"FROM {source} WHERE {' AND '.join(where)}"
-    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _ALL_ORDER
+    order = _MEETING_ORDER if meeting is not None else _FILTERED_ORDER if filtered else _DECISIONS_FIRST_ORDER if "topic" in kinds else _ALL_ORDER
     page = f"LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}"
     return f"SELECT count(*) {body}", f"SELECT {_COLUMNS} {body} ORDER BY {order} {page}", params
 
