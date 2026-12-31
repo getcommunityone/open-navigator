@@ -206,7 +206,7 @@ describe('the card', () => {
     expect(hidden(stage(three[0]!))).toEqual([540])
     expect(hidden(stage(three[0]!, { playing: true }))).toEqual([650])
     for (const playing of [false, true]) {
-      expect(stage(three[0]!, { playing })).toContain('<span class="block">Following Testville turns on its weekly email</span>')
+      expect(stage(three[0]!, { playing })).toMatch(/<p class="(?![^"]*hidden)[^"]*">Following Testville turns on its weekly email<\/p>/)
     }
   })
   it('Play starts the clip when no player is on the card', () => {

@@ -84,6 +84,11 @@ describe('showsPageClose', () => {
     expect(showsPageClose('/data-explorer/map/us/2024/median_household_income')).toBe(false)
     expect(showsPageClose('/data-explorer/scorecard')).toBe(true)
   })
+  it('skips a town’s front page, which has its breadcrumb, and keeps the sections under it (#5765)', () => {
+    expect(showsPageClose('/jurisdiction/abc')).toBe(false)
+    expect(showsPageClose('/jurisdiction/abc/')).toBe(false)
+    expect(showsPageClose('/jurisdiction/abc/news')).toBe(true)
+  })
   it('shows on sub-pages', () => {
     for (const p of [
       '/decisions/12',

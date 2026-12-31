@@ -23,6 +23,9 @@ now. Where the [top navigation decision](./top-navigation-decision.md) says some
   officials voted after the second (#5633).
 - **The Reels tile for a reader with no town** has one fixed picture, the Bartow, Florida city commission from its own
   recording, picked by eye. The newest clip's picture could carry a broadcaster's "LIVE" badge or cut off a head (#5764).
+- **The topic cards' pictures** are stills from public meetings where the topic came up (#5771, `topicStills.ts`), picked by eye:
+  officials at their table, no resident as the subject, no broadcaster's badge. A line under the cards names the places. A
+  topic with no chosen still keeps its illustration and its AI credit.
 - **The quiet link** isn't in the prototypes. It is there because a reader with no town has no other link to the whole
   country's decisions.
 - **What people are talking about** lists up to six topics (`TALKING_TOPICS`): data centers, license plate cameras, short-term

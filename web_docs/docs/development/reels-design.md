@@ -90,7 +90,8 @@ stays ([#5590](https://github.com/getcommunityone/open-navigator/issues/5590)). 
 every filter, so a label on the page can match it. With `q`, an item also has `matched_text`: the headline or the decision's
 sentence with `<mark>` around the words, or null when only the place, the body or the state has them.
 
-With no filter, the order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
+With no filter, every decision comes before the topic clips (#5761), so Reels opens on something a town decided. Within each, the
+order is each meeting's first clip, newest meeting first, then each meeting's second clip. With one, it
 is newest meeting first. A meeting's clips come in the order they happened.
 
 ## What is left out
@@ -139,8 +140,8 @@ From the top of the card:
 5. **Prev**, **Details** and **Next**, with **Play** or **Pause** after Prev on a phone (#5590). Prev is off on the first
    clip. Pause is a command to YouTube's own player, and the button follows what the player says it is doing.
 
-On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body or
-swipe hint. The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
+On a short screen the buttons keep their size and the words give way: a smaller headline on fewer lines, and no body.
+The topic goes last: at 540 px high or less, or while a clip plays at 650 px or less (720 px from 768 px wide).
 While a clip plays, YouTube's player also gives way, down to 180 px high, so **Prev**, **Pause**, **Details**, **Next** and
 the line that says what **Follow** turns on are not cut off.
 

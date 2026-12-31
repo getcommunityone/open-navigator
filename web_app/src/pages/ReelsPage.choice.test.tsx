@@ -129,7 +129,8 @@ describe('the bar in the tabs’ place', () => {
   it('keeps what every card has', async () => {
     const html = await page('/reels?place=testville_1', [clip({ outcome: 'Approved' })], COUNT.place)
     for (const kept of ['Outcome: Approved', '>Save<', 'Follow Testville', 'turns on its weekly email', 'Next clip', '>Timeline<', 'data-neutral-line']) expect(html).toContain(kept)
-    expect(words(html)).toContain('Up and down arrow keys change the clip · Space plays it · M opens the Topic map')
+    // The buttons say it already: no line of keys or swipes under them (#5761).
+    expect(words(html)).not.toMatch(/arrow keys|Swipe left/)
   })
 })
 
