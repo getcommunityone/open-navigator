@@ -41,13 +41,18 @@ export function kindCountsFromResponses(
 /** Format a real count for display on a chip, or null when unavailable. */
 export function formatKindCount(count?: number): string | null {
   const n = finiteCount(count)
-  return n === undefined ? null : n.toLocaleString()
+  return n === undefined ? null : n.toLocaleString('en-US')
 }
 
 const STALE_MS = 10 * 60_000
 
-async function fetchCounts(params: Record<string, string>): Promise<CountsOnlyResponse | null> {
-  return (await api.get<CountsOnlyResponse>('/search', { params: { ...params, limit: '1', counts_only: 'true' } })).data ?? null
+async function fetchCounts(params: Record<string, string>, signal?: AbortSignal): Promise<CountsOnlyResponse | null> {
+  return (
+    await api.get<CountsOnlyResponse>('/search', {
+      params: { ...params, limit: '1', counts_only: 'true' },
+      signal,
+    })
+  ).data ?? null
 }
 
 /**
@@ -65,36 +70,36 @@ export function useHeaderSearchCounts({ place, enabled }: { place: Partial<Searc
 
   const main = useQuery({
     queryKey: ['header-search-counts', 'main', ...scopeKey],
-    queryFn: () =>
-      fetchCounts({
-        types: hasPlace
-          ? 'leaders,meetings,events,decisions,topics'
-          : 'leaders,meetings,events,decisions,jurisdictions,topics',
-        ...scopeParams,
-      }),
+    queryFn: ({ signal }) =>
+      fetchCounts(
+        {
+          types: hasPlace
+            ? 'leaders,meetings,events,decisions,topics'
+            : 'leaders,meetings,events,decisions,jurisdictions,topics',
+          ...scopeParams,
+        },
+        signal,
+      ),
     enabled,
     staleTime: STALE_MS,
     retry: 0,
-    placeholderData: (prev) => prev,
   })
 
   // Towns always searches nationwide (HeaderSearch ignores place scope for 'towns').
   const towns = useQuery({
     queryKey: ['header-search-counts', 'towns'],
-    queryFn: () => fetchCounts({ types: 'jurisdictions' }),
+    queryFn: ({ signal }) => fetchCounts({ types: 'jurisdictions' }, signal),
     enabled: enabled && hasPlace,
     staleTime: STALE_MS,
     retry: 0,
-    placeholderData: (prev) => prev,
   })
 
   const orgs = useQuery({
     queryKey: ['header-search-counts', 'nonprofits', ...scopeKey],
-    queryFn: () => fetchCounts({ types: 'organizations', facets: 'org_type', ...scopeParams }),
+    queryFn: ({ signal }) => fetchCounts({ types: 'organizations', facets: 'org_type', ...scopeParams }, signal),
     enabled,
     staleTime: STALE_MS,
     retry: 0,
-    placeholderData: (prev) => prev,
   })
 
   return kindCountsFromResponses(

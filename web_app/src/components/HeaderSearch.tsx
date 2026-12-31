@@ -115,9 +115,12 @@ export function TypeChips({
             >
               {o.label}
               {count !== null && (
-                <span className={active ? 'ml-1.5 font-normal text-white' : 'ml-1.5 font-normal text-teal-900'}>
-                  {count}
-                </span>
+                <>
+                  {' '}
+                  <span className={active ? 'ml-1.5 font-normal text-white' : 'ml-1.5 font-normal text-teal-900'}>
+                    {count}
+                  </span>
+                </>
               )}
             </button>
           )

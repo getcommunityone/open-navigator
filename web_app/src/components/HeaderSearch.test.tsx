@@ -36,9 +36,9 @@ describe('search by type', () => {
         onChoose={() => {}}
       />,
     )
-    expect(html).toContain('>Officials<span class="ml-1.5 font-normal text-teal-900">92,058</span>')
-    expect(html).toContain('>Meetings<span class="ml-1.5 font-normal text-white">934</span>')
-    expect(html).toContain('>Events<span class="ml-1.5 font-normal text-teal-900">0</span>')
+    expect(html).toContain('>Officials <span class="ml-1.5 font-normal text-teal-900">92,058</span>')
+    expect(html).toContain('>Meetings <span class="ml-1.5 font-normal text-white">934</span>')
+    expect(html).toContain('>Events <span class="ml-1.5 font-normal text-teal-900">0</span>')
     // Unavailable counts are omitted rather than shown as 0.
     expect(html).toContain('>Decisions</button>')
     expect(html).toContain('>Nonprofits</button>')

@@ -91,12 +91,14 @@ def test_counts_only_keeps_org_type_facets(monkeypatch):
 
 def test_counts_only_returns_unscoped_leaders_total_and_skips_row_leg(monkeypatch):
     row_calls: list[str] = []
+    seen_kwargs: list[dict[str, Any]] = []
 
     async def row_leg(*a, **k):
         row_calls.append("row")
         return []
 
     async def leaders_count(*a, **k):
+        seen_kwargs.append(dict(k))
         return 92058
 
     monkeypatch.setattr(search_postgres, "search_officials_pg", row_leg)
@@ -106,6 +108,7 @@ def test_counts_only_returns_unscoped_leaders_total_and_skips_row_leg(monkeypatc
     assert res.status_code == 200
     body = res.json()
     assert row_calls == []
+    assert seen_kwargs == [{"query": None, "state": None, "city": None, "county_fips": None}]
     assert body["type_totals"] == {"leaders": 92058}
     assert all(v == [] for v in body["results"].values())
 
