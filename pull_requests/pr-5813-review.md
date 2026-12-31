@@ -1,57 +1,43 @@
 ---
 pr: 5813
+issue: 5812
 branch: fix/5812-archive-address
 title: "fix(ingestion): look web.archive.org up with public DNS, since the VPN's lookup is wrong (#5812)"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 8268bfab0b2f8a64b9469a33de448ea1cf62d74b
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: Claude Opus 5.6 (author of the change)
+head_sha: 419e84a14cc8f2fd6d26a565012fcd9ad1af65d5
+verdict: approve-with-nits
 ---
-
-# PR Review: fix(ingestion): look web.archive.org up with public DNS, since the VPN's lookup is wrong (#5812)
 
 ## Summary
 
-Automated review (#648) for PR #5813 on `fix/5812-archive-address`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The VPN's name lookup sends web.archive.org to the wrong address. The archive.org readers now ask public DNS, so they work with the VPN on or off.
 
 ## Scope of Change
 
-- `packages/ingestion/src/ingestion/internet_archive/government_documents.py`
-- `packages/ingestion/src/ingestion/internet_archive/local_news.py`
-- `packages/scrapers/src/scrapers/net/direct.py`
-- `packages/scrapers/src/scrapers/net/public_dns.py`
-- `packages/scrapers/tests/test_public_dns_5812.py`
-- `web_docs/docs/development/internet-archive-community-media.md`
-
-## CI Status
-
-See the PR checks on `8268bfab0b2f`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- New `scrapers/net/public_dns.py`, for archive.org hosts only.
+- `direct.py` (the home-line retry) and the two readers use it.
+- 7 tests, one docs paragraph, and a stale line in the reader's own notes.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- It reaches into httpx's connection pool, as `direct_transport` already does. An httpx upgrade could need both changed.
+- Public DNS learns that we looked up archive.org, and nothing else.
 
-## Verdict
+## Rules checked
 
-**approve**
+- TLS still checks the certificate against `web.archive.org`, so a wrong address can't pass as the archive.
+- Not a way around a refusal: archive.org didn't refuse us. A 403 or 429 still stops the run.
+- Other hosts keep the machine's own lookup. 147 government sites were compared, and none had this fault.
+- 83 tests pass and `ruff check` is clean.
