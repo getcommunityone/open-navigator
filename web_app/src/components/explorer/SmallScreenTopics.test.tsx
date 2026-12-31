@@ -20,6 +20,6 @@ describe('SmallScreenTopics', () => {
   })
   it('names the topic on the map', () => {
     const html = renderToStaticMarkup(<SmallScreenTopics current="Data centers">list</SmallScreenTopics>)
-    expect(html.replace(/<[^>]*>/g, '')).toContain('Choose a topic. On the map: Data centersChange')
+    expect(html).toMatch(/Choose a topic\. On the map: .*Data centers.*Change/)
   })
 })
