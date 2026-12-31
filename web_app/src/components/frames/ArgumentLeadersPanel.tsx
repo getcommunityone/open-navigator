@@ -10,7 +10,7 @@ export function ArgumentLeadersView({ data }: { data: ArgumentLeaders }) {
   return (
     <div className="mt-3 space-y-3 border-t border-gray-200 pt-3" data-testid="argument-leaders-panel">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700">
+        <h3 className="text-xs font-semibold text-gray-700">
           Officials on record ({data.leaders.length})
         </h3>
         {data.leaders.length === 0 ? (
@@ -51,7 +51,10 @@ export function ArgumentLeadersView({ data }: { data: ArgumentLeaders }) {
                     <span className="text-gray-600">{place}</span>
                   </div>
                   {leader.verbatim_excerpt && (
-                    <p className="mt-1 text-gray-800">“{leader.verbatim_excerpt}”</p>
+                    <p className="mt-1 text-gray-800">
+                      <span className="font-semibold text-gray-700">Recorded point: </span>
+                      {leader.verbatim_excerpt}
+                    </p>
                   )}
                   <div className="mt-1 flex flex-wrap gap-2 text-gray-600">
                     <Link
@@ -71,7 +74,7 @@ export function ArgumentLeadersView({ data }: { data: ArgumentLeaders }) {
 
       {data.similar_arguments.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700">
+          <h3 className="text-xs font-semibold text-gray-700">
             Same frame on other questions
           </h3>
           <ul className="mt-1.5 space-y-1.5">

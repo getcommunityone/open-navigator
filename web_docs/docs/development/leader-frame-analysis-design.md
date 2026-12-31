@@ -39,7 +39,11 @@ substantial structured frame and speaker data we paid for earlier:
 ## API contracts (#5938)
 
 All three endpoints live in `api/routes/policy_questions.py`, are traced with OpenTelemetry spans, redact personal info
-via `redact_response(..., SNIPPET_FIELDS | TEXT_FIELDS)`, and drop any excerpt matching `api.content_safety.is_unsafe`.
+via `redact_response(..., _FRAME_REDACT_FIELDS)`, and drop any excerpt or headline matching `api.content_safety.is_unsafe_speech`.
+Official attribution restricts `competing_views` strictly to the `held_by` list matching `instance_argument.source_view`
+(`dominant_view.held_by` for `dominant`, `counter_views[].held_by` for `counter`), never flattening opposite-view speakers
+or `decision_speakers`-only slugs onto a side-specific argument. Decisions are grouped by `(place, meeting)` before calling
+`api/reel_officials.officials_in_meeting(...)`.
 
 ### `GET /api/policy-question/{question_id}/frame-profile`
 Aggregate Pro vs Con breakdown across Boydstun frames (`everyday_frame` shown first, research `frame_id` / `frame_label`
@@ -83,5 +87,5 @@ Returns `LeaderFrameProfileOut`:
   `commissioner`, etc.) and excludes private residents and `candidate` roles.
 - **No guessed attribution:** A `person_id` link or leader profile attribution requires a unique, roster-confirmed
   match (`not heard`) against `person_government`.
-- **Redaction & content safety (#4997):** Verbatim excerpts pass through `redact_response` and `is_unsafe` before serving.
+- **Redaction & content safety (#4997):** Verbatim excerpts and headlines pass through `redact_response` and `is_unsafe_speech` before serving.
 - **No fabricated data:** Empty lists and explicit empty states when a question or official has no mapped records yet.

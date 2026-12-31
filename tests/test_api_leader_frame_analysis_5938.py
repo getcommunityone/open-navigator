@@ -1,5 +1,5 @@
-"""#5938: Leader frame analysis endpoints, Boydstun everyday-frame parity, neutrality, PII redaction,
-and content-safety filtering.
+"""#5938: Leader frame analysis endpoints, Boydstun everyday-frame parity, source_view isolation,
+sitting-official enforcement, real PII redaction, and content-safety filtering.
 """
 
 from __future__ import annotations
@@ -46,15 +46,16 @@ class _FakePool:
         return _FakeAcquire(self._conn)
 
 
-def _get(path: str, handler, monkeypatch) -> httpx.Response:
+def _get(path: str, handler, monkeypatch, *, real_redact: bool = False) -> httpx.Response:
     async def fake_pool():
         return _FakePool(handler)
 
-    async def fake_redact(payload, fields):
-        return payload
-
     monkeypatch.setattr(policy_questions, "get_db_pool", fake_pool)
-    monkeypatch.setattr(policy_questions, "redact_response", fake_redact)
+    if not real_redact:
+        async def fake_redact(payload, fields):
+            return payload
+
+        monkeypatch.setattr(policy_questions, "redact_response", fake_redact)
 
     app = FastAPI()
     app.include_router(policy_questions.router, prefix="/api")
@@ -74,6 +75,21 @@ def test_everyday_frame_labels_match_policy_frame_seed():
     assert EVERYDAY_FRAME_LABELS == expected
     assert everyday_frame("economic") == "Money and taxes"
     assert everyday_frame("unknown_frame", "Fallback") == "Fallback"
+
+
+def test_views_for_source_isolates_dominant_and_counter():
+    cv = {
+        "dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]},
+        "counter_views": [{"held_by": ["ann_cole_mayor_tuscaloosa_al"]}],
+    }
+    assert policy_questions._views_for_source(cv, "dominant") == {
+        "dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]}
+    }
+    assert policy_questions._views_for_source(cv, "counter") == {
+        "counter_views": [{"held_by": ["ann_cole_mayor_tuscaloosa_al"]}]
+    }
+    assert policy_questions._views_for_source(cv, None) is None
+    assert policy_questions._views_for_source(cv, "unknown") is None
 
 
 def test_question_frame_profile_returns_pro_con_frames_and_empty_state(monkeypatch):
@@ -127,7 +143,9 @@ def test_question_frame_profile_returns_pro_con_frames_and_empty_state(monkeypat
     assert empty_res.json()["frames"] == []
 
 
-def test_argument_leaders_resolves_officials_filters_unsafe_and_returns_similar(monkeypatch):
+def test_argument_leaders_isolates_source_view_excludes_unsafe_and_same_question(monkeypatch):
+    seen_similar_sql: list[tuple[str, tuple[Any, ...]]] = []
+
     def handler(op, sql, params):
         if op == "fetchrow" and "FROM public.canonical_argument" in sql:
             return {
@@ -143,27 +161,46 @@ def test_argument_leaders_resolves_officials_filters_unsafe_and_returns_similar(
             return [
                 {
                     "source_id": "d1",
+                    "c1_event_id": "m1",
                     "state_code": "AL",
                     "jurisdiction_name": "Tuscaloosa",
                     "city": "Tuscaloosa",
                     "outcome_family": "denied",
                     "occurred_at": "2026-04-01",
+                    "source_view": "counter",
                     "verbatim_excerpt": "The upkeep costs are unsustainable for the city budget.",
-                    "speaker_ids": '["kip_tyner_council_member_tuscaloosa_al", "jane_doe_resident_tuscaloosa_al"]',
                     "headline": "Pool renovation funding",
-                    "competing_views": "{}",
+                    # Kip Tyner is in dominant_view ONLY, Ann Cole is in counter_views.
+                    "competing_views": {
+                        "dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]},
+                        "counter_views": [{"held_by": ["ann_cole_mayor_tuscaloosa_al", "jane_doe_resident_tuscaloosa_al"]}],
+                    },
                 },
                 {
                     "source_id": "d2",
+                    "c1_event_id": "m2",
                     "state_code": "AL",
                     "jurisdiction_name": "Tuscaloosa",
                     "city": "Tuscaloosa",
                     "outcome_family": "denied",
                     "occurred_at": "2026-04-02",
+                    "source_view": "dominant",
                     "verbatim_excerpt": "This proposal is total bullshit and free crypto scam.",
-                    "speaker_ids": '["kip_tyner_council_member_tuscaloosa_al"]',
                     "headline": "Unsafe excerpt test",
-                    "competing_views": "{}",
+                    "competing_views": {"dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]}},
+                },
+                {
+                    "source_id": "d3",
+                    "c1_event_id": "m3",
+                    "state_code": "AL",
+                    "jurisdiction_name": "Tuscaloosa",
+                    "city": "Tuscaloosa",
+                    "outcome_family": "denied",
+                    "occurred_at": "2026-04-03",
+                    "source_view": None,
+                    "verbatim_excerpt": "Missing source view should never attribute.",
+                    "headline": "No source view",
+                    "competing_views": {"dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]}},
                 },
             ]
         if op == "fetch" and "FROM public.person_government" in sql:
@@ -173,10 +210,18 @@ def test_argument_leaders_resolves_officials_filters_unsafe_and_returns_similar(
                     "full_name": "Kip Tyner",
                     "title": "Council Member",
                     "state_code": "AL",
-                    "jurisdiction": "Tuscaloosa city",
-                }
+                    "jurisdiction": "Tuscaloosa Government",
+                },
+                {
+                    "person_id": "off-ann",
+                    "full_name": "Ann Cole",
+                    "title": "Mayor",
+                    "state_code": "AL",
+                    "jurisdiction": "Tuscaloosa Government",
+                },
             ]
         if op == "fetch" and "ca.frame_id = $1" in sql:
+            seen_similar_sql.append((sql, params))
             return [
                 {
                     "question_id": "q9",
@@ -195,18 +240,67 @@ def test_argument_leaders_resolves_officials_filters_unsafe_and_returns_similar(
     assert res.status_code == 200
     body = res.json()
     assert body["everyday_frame"] == "Money and taxes"
-    # Only the safe decision with the confirmed sitting official is returned; resident slug & unsafe excerpt are dropped.
+    # Only Ann Cole (counter_views) is attributed; Kip Tyner (dominant_view), resident, unsafe, and missing source_view are dropped.
     assert len(body["leaders"]) == 1
     leader = body["leaders"][0]
-    assert leader["person_id"] == "off-kip"
-    assert leader["name"] == "Kip Tyner"
+    assert leader["person_id"] == "off-ann"
+    assert leader["name"] == "Ann Cole"
     assert leader["heard"] is False
-    assert "bullshit" not in (leader["verbatim_excerpt"] or "")
+    # Ensures same-question siblings are excluded from similar_arguments.
+    assert len(seen_similar_sql) == 1
+    assert "ca.question_id <> $4" in seen_similar_sql[0][0]
+    assert seen_similar_sql[0][1][3] == "q1"
     assert body["similar_arguments"][0]["argument_id"] == "a9"
-    assert body["similar_arguments"][0]["everyday_frame"] == "Money and taxes"
 
 
-def test_leader_frame_profile_returns_cross_jurisdiction_peers_and_empty_state(monkeypatch):
+def test_argument_leaders_real_redaction_strips_home_address(monkeypatch):
+    def handler(op, sql, params):
+        if op == "fetchrow" and "FROM public.canonical_argument" in sql:
+            return {
+                "argument_id": "a1",
+                "question_id": "q1",
+                "stance": "con",
+                "label": "Traffic concerns",
+                "summary": "Resident said I live at 123 Main St near the site.",
+                "frame_id": "quality_of_life",
+                "frame_label": "Quality of life",
+            }
+        if op == "fetch" and "FROM public.instance_argument ia" in sql:
+            return [
+                {
+                    "source_id": "d1",
+                    "c1_event_id": "m1",
+                    "state_code": "AL",
+                    "jurisdiction_name": "Tuscaloosa",
+                    "city": "Tuscaloosa",
+                    "outcome_family": "denied",
+                    "occurred_at": "2026-04-01",
+                    "source_view": "dominant",
+                    "verbatim_excerpt": "Concerns raised by neighbors living at 4827 Elmwood Street.",
+                    "headline": "Rezoning hearing",
+                    "competing_views": {"dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]}},
+                }
+            ]
+        if op == "fetch" and "FROM public.person_government" in sql:
+            return [
+                {
+                    "person_id": "off-kip",
+                    "full_name": "Kip Tyner",
+                    "title": "Council Member",
+                    "state_code": "AL",
+                    "jurisdiction": "Tuscaloosa Government",
+                }
+            ]
+        return []
+
+    res = _get("/api/policy-question/q1/arguments/a1/leaders", handler, monkeypatch, real_redact=True)
+    assert res.status_code == 200
+    body = res.json()
+    assert "4827" not in (body["leaders"][0]["verbatim_excerpt"] or "")
+    assert "123 Main" not in (body["summary"] or "")
+
+
+def test_leader_frame_profile_enforces_sitting_official_and_cross_jurisdiction_peers(monkeypatch):
     def handler(op, sql, params):
         if op == "fetchrow" and "FROM public.person_government" in sql:
             return {
@@ -215,6 +309,8 @@ def test_leader_frame_profile_returns_cross_jurisdiction_peers_and_empty_state(m
                 "title": "Council Member",
                 "jurisdiction": "Tuscaloosa Government",
                 "state_code": "AL",
+                "office": "government",
+                "is_current": True,
             }
         if op == "fetch" and "FROM public.person_government" in sql:
             if "AL" in params[0]:
@@ -224,7 +320,7 @@ def test_leader_frame_profile_returns_cross_jurisdiction_peers_and_empty_state(m
                         "full_name": "Kip Tyner",
                         "title": "Council Member",
                         "state_code": "AL",
-                        "jurisdiction": "Tuscaloosa city",
+                        "jurisdiction": "Tuscaloosa Government",
                     }
                 ]
             return [
@@ -242,38 +338,63 @@ def test_leader_frame_profile_returns_cross_jurisdiction_peers_and_empty_state(m
                     "question_id": "q1",
                     "question_text": "Should cities fund new pools?",
                     "source_id": "d1",
+                    "c1_event_id": "m1",
                     "state_code": "AL",
                     "jurisdiction_name": "Tuscaloosa",
                     "city": "Tuscaloosa",
                     "outcome_family": "denied",
                     "occurred_at": "2026-04-01",
                     "argument_id": "a1",
+                    "source_view": "dominant",
                     "verbatim_excerpt": "Operating cost exceeds projected revenue.",
                     "stance": "con",
                     "label": "High operating cost",
                     "frame_id": "economic",
                     "frame_label": "Economic",
-                    "speaker_ids": '["kip_tyner_council_member_tuscaloosa_al"]',
                     "headline": "Aquatic center",
-                    "competing_views": "{}",
-                }
+                    "competing_views": {"dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]}},
+                },
+                {
+                    "question_id": "q1",
+                    "question_text": "Should cities fund new pools?",
+                    "source_id": "d2",
+                    "c1_event_id": "m2",
+                    "state_code": "AL",
+                    "jurisdiction_name": "Tuscaloosa",
+                    "city": "Tuscaloosa",
+                    "outcome_family": "approved",
+                    "occurred_at": "2026-04-02",
+                    "argument_id": "a2",
+                    "source_view": "counter",
+                    "verbatim_excerpt": "Opposite view held by another official.",
+                    "stance": "pro",
+                    "label": "Improves recreation",
+                    "frame_id": "quality_of_life",
+                    "frame_label": "Quality of life",
+                    "headline": "Aquatic center",
+                    "competing_views": {
+                        "dominant_view": {"held_by": ["kip_tyner_council_member_tuscaloosa_al"]},
+                        "counter_views": [{"held_by": ["other_mayor_tuscaloosa_al"]}],
+                    },
+                },
             ]
         if op == "fetch" and "ia.argument_id = ANY" in sql:
             return [
                 {
                     "question_id": "q1",
                     "source_id": "d9",
+                    "c1_event_id": "m9",
                     "state_code": "OH",
                     "jurisdiction_name": "Springfield",
                     "city": "Springfield",
                     "argument_id": "a1",
+                    "source_view": "dominant",
                     "verbatim_excerpt": "Yearly upkeep would strain our general fund.",
                     "argument_label": "High operating cost",
                     "stance": "con",
                     "frame_id": "economic",
                     "frame_label": "Economic",
-                    "speaker_ids": '["ann_cole_mayor_springfield_oh"]',
-                    "competing_views": "{}",
+                    "competing_views": {"dominant_view": {"held_by": ["ann_cole_mayor_springfield_oh"]}},
                 }
             ]
         return []
@@ -291,23 +412,26 @@ def test_leader_frame_profile_returns_cross_jurisdiction_peers_and_empty_state(m
         }
     ]
     assert len(body["arguments"]) == 1
+    assert body["arguments"][0]["argument_id"] == "a1"
     assert len(body["similar_leaders"]) == 1
     assert body["similar_leaders"][0]["person_id"] == "off-ann"
     assert body["similar_leaders"][0]["state_code"] == "OH"
 
-    def empty_handler(op, sql, params):
+    def former_handler(op, sql, params):
         if op == "fetchrow" and "FROM public.person_government" in sql:
             return {
-                "person_id": "off-new",
+                "person_id": "off-old",
                 "full_name": "Pat Sample",
                 "title": "Council Member",
-                "jurisdiction": "Nowhere city",
+                "jurisdiction": "Tuscaloosa Government",
                 "state_code": "AL",
+                "office": "government",
+                "is_current": False,
             }
         return []
 
-    empty_res = _get("/api/policy-question/leaders/off-new/frame-profile", empty_handler, monkeypatch)
-    assert empty_res.status_code == 200
-    assert empty_res.json()["frame_totals"] == []
-    assert empty_res.json()["arguments"] == []
-    assert empty_res.json()["similar_leaders"] == []
+    former_res = _get("/api/policy-question/leaders/off-old/frame-profile", former_handler, monkeypatch)
+    assert former_res.status_code == 200
+    assert former_res.json()["frame_totals"] == []
+    assert former_res.json()["arguments"] == []
+    assert former_res.json()["similar_leaders"] == []

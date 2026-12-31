@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchLeaderFrameProfile, type LeaderFrameProfile } from '../../api/policyQuestions'
 import { expandStateName, titleCaseCity } from '../../utils/formatters'
-import { NEUTRAL_LINE } from '../../utils/neutralLine'
+import NeutralLineNote from '../NeutralLineNote'
 
 export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfile }) {
   if (!profile.arguments.length) return null
@@ -18,7 +18,7 @@ export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfil
       <h2 id="leader-frame-profile-heading" className="text-lg font-bold text-gray-900">
         Arguments &amp; frames on the record
       </h2>
-      <p className="mt-1 text-xs text-gray-600">{NEUTRAL_LINE}</p>
+      <NeutralLineNote className="mt-1 text-xs text-gray-600" />
 
       {profile.frame_totals.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-2">
@@ -68,7 +68,10 @@ export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfil
             </div>
             {a.question_text && <p className="mt-1 text-xs text-gray-600">{a.question_text}</p>}
             {a.verbatim_excerpt && (
-              <p className="mt-1.5 text-sm text-gray-800">“{a.verbatim_excerpt}”</p>
+              <p className="mt-1.5 text-sm text-gray-800">
+                <span className="font-semibold text-gray-700">Recorded point: </span>
+                {a.verbatim_excerpt}
+              </p>
             )}
           </div>
         ))}
@@ -77,7 +80,7 @@ export function LeaderFrameProfileView({ profile }: { profile: LeaderFrameProfil
       {profile.similar_leaders.length > 0 && (
         <div className="mt-6 border-t border-gray-200 pt-4">
           <h3 className="text-sm font-bold text-gray-900">
-            Officials in other jurisdictions using similar arguments
+            Officials in other places who raised this same point
           </h3>
           <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {profile.similar_leaders.map((peer, idx) => {

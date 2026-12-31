@@ -35,9 +35,11 @@ describe('Leader frame analysis components (#5938)', () => {
       />,
     )
     expect(html).toContain('Money and taxes')
-    expect(html).toContain('For: 4')
-    expect(html).toContain('Against: 9')
+    expect(html).toContain('For: 4 snippets')
+    expect(html).toContain('Against: 9 snippets')
+    expect(html).toContain('5 places')
     expect(html).toContain(NEUTRAL_LINE)
+    expect(html).toContain('data-neutral-line=""')
 
     const empty = wrap(
       <QuestionFrameProfileView
@@ -100,7 +102,9 @@ describe('Leader frame analysis components (#5938)', () => {
     )
     expect(html).toContain('href="/person/off-kip"')
     expect(html).toContain('Kip Tyner')
+    expect(html).toContain('Recorded point:')
     expect(html).toContain('Operating cost exceeds projected revenue.')
+    expect(html).not.toContain('“Operating cost')
     expect(html).toContain('href="/policy-question/q9"')
     expect(html).toContain('Strains capital budget')
   })
@@ -159,6 +163,8 @@ describe('Leader frame analysis components (#5938)', () => {
       />,
     )
     expect(html).toContain(NEUTRAL_LINE)
+    expect(html).toContain('data-neutral-line=""')
+    expect(html).toContain('Officials in other places who raised this same point')
     expect(html).toContain('Money and taxes')
     expect(html).toContain('href="/person/off-ann"')
     expect(html).toContain('Ann Cole')

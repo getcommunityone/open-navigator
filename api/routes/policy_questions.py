@@ -31,16 +31,24 @@ from pydantic import BaseModel
 
 from api.content_safety import is_unsafe_speech
 from api.policy_frames import everyday_frame
+from api.privacy_redaction import (
+    SNIPPET_FIELDS,
+    TEXT_FIELDS,
+    WithDecisionSentence,
+    address_may_show,
+    redact_response,
+)
 from api.reel_officials import officials_in_meeting
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, WithDecisionSentence, address_may_show, redact_response
 
 _NEUTRAL_NOTE = (
     "For information and research only. CommunityOne is a nonprofit and takes no position on "
     "legislation, ballot measures, candidates, parties or religion."
 )
-_FRAME_REDACT_FIELDS: frozenset[str] = SNIPPET_FIELDS | TEXT_FIELDS | {"verbatim_excerpt", "headline", "label", "summary"}
+_FRAME_REDACT_FIELDS: frozenset[str] = (
+    SNIPPET_FIELDS | TEXT_FIELDS | {"verbatim_excerpt", "headline", "label", "summary", "question_text", "canonical_text", "argument_label"}
+)
 
 router = APIRouter(prefix="/policy-question", tags=["policy-question"])
 tracer = trace.get_tracer(__name__)
@@ -936,11 +944,15 @@ class LeaderFrameProfileOut(BaseModel):
     similar_leaders: List[SimilarLeaderOut] = []
 
 
+def _norm_name(value: str | None) -> str:
+    return " ".join((value or "").split()).lower()
+
+
 def _unique_person_ids(roster_rows: list[Any]) -> dict[str, str]:
-    """Map lower-cased full_name -> person_id only when uniquely present in a jurisdiction's roster."""
+    """Map normalized full_name -> person_id only when uniquely present in a jurisdiction's roster."""
     seen: dict[str, str | None] = {}
     for r in roster_rows:
-        name = (r["full_name"] or "").strip().lower()
+        name = _norm_name(r["full_name"])
         pid = r["person_id"]
         if not name or not pid:
             continue
@@ -949,6 +961,63 @@ def _unique_person_ids(roster_rows: list[Any]) -> dict[str, str]:
         else:
             seen[name] = str(pid)
     return {k: v for k, v in seen.items() if v is not None}
+
+
+def _views_for_source(competing_views: Any, source_view: str | None) -> dict[str, Any] | None:
+    """Restrict competing_views strictly to the held_by list matching instance_argument.source_view (#5938).
+
+    Never flattens opposite-view speakers or decision_speakers onto a side-specific argument.
+    """
+    parsed = _parse_json_maybe(competing_views)
+    if not isinstance(parsed, dict):
+        return None
+    sv = (source_view or "").strip().lower()
+    if sv == "dominant":
+        dv = parsed.get("dominant_view")
+        if isinstance(dv, dict) and dv.get("held_by"):
+            return {"dominant_view": {"held_by": dv.get("held_by")}}
+        return None
+    if sv == "counter":
+        cvs = parsed.get("counter_views")
+        if isinstance(cvs, list):
+            kept = [{"held_by": cv.get("held_by")} for cv in cvs if isinstance(cv, dict) and cv.get("held_by")]
+            return {"counter_views": kept} if kept else None
+        return None
+    return None
+
+
+def _unique_person_ids_with_role(roster_rows: list[Any]) -> dict[tuple[str, str], str]:
+    """Map (normalized full_name, normalized title) -> person_id when unique, for disambiguating same-name officials."""
+    from api.reel_map_rules import find_office
+
+    by_name_family: dict[tuple[str, str], str | None] = {}
+    for r in roster_rows:
+        name = _norm_name(r["full_name"])
+        pid = r["person_id"]
+        if not name or not pid:
+            continue
+        title = (r["title"] or "").lower().replace(" ", "_")
+        at = find_office(title)
+        fam = (at.family or at.label.lower()) if at else title
+        k = (name, fam)
+        by_name_family[k] = None if k in by_name_family else str(pid)
+    return {k: v for k, v in by_name_family.items() if v is not None}
+
+
+def _match_person_id(
+    o_name: str,
+    o_role: str,
+    pid_map: dict[str, str],
+    role_pid_map: dict[tuple[str, str], str],
+) -> str | None:
+    from api.reel_map_rules import find_office
+
+    norm = _norm_name(o_name)
+    if norm in pid_map:
+        return pid_map[norm]
+    at = find_office(o_role.lower().replace(" ", "_"))
+    fam = (at.family or at.label.lower()) if at else o_role.lower()
+    return role_pid_map.get((norm, fam))
 
 
 def _safe_excerpt(text: str | None) -> str | None:
@@ -1032,12 +1101,13 @@ _FRAME_PROFILE_SQL = """
     places AS (
         SELECT
             coalesce(ca.frame_id, 'other') AS frame_id,
-            count(DISTINCT (qi.state_code || ':' || lower(coalesce(qi.jurisdiction_name, '')))) AS places_count
+            coalesce(ca.frame_label, 'Other') AS frame_label,
+            count(DISTINCT (coalesce(qi.state_code, '') || ':' || lower(coalesce(qi.jurisdiction_name, '')))) AS places_count
         FROM public.canonical_argument ca
         JOIN public.instance_argument ia ON ia.argument_id = ca.argument_id
         JOIN public.question_instance qi ON qi.instance_id = ia.instance_id
         WHERE ca.question_id = $1
-        GROUP BY 1
+        GROUP BY 1, 2
     )
     SELECT
         a.frame_id,
@@ -1048,13 +1118,13 @@ _FRAME_PROFILE_SQL = """
         a.con_members,
         coalesce(p.places_count, 0)::int AS places_count
     FROM args a
-    LEFT JOIN places p ON p.frame_id = a.frame_id
+    LEFT JOIN places p ON p.frame_id = a.frame_id AND p.frame_label = a.frame_label
 """
 
 _FRAME_PROFILE_TOTALS_SQL = """
     SELECT
         count(DISTINCT ca.argument_id) AS total_arguments,
-        count(DISTINCT (qi.state_code || ':' || lower(coalesce(qi.jurisdiction_name, ''))))
+        count(DISTINCT (coalesce(qi.state_code, '') || ':' || lower(coalesce(qi.jurisdiction_name, ''))))
             FILTER (WHERE qi.instance_id IS NOT NULL) AS total_places
     FROM public.canonical_argument ca
     LEFT JOIN public.instance_argument ia ON ia.argument_id = ca.argument_id
@@ -1133,18 +1203,17 @@ async def get_argument_leaders(question_id: str, argument_id: str) -> ArgumentLe
                     qi.city,
                     qi.outcome_family,
                     qi.occurred_at,
+                    ia.source_view,
                     ia.verbatim_excerpt,
-                    ds.speaker_ids,
+                    ed.c1_event_id,
                     ed.headline,
                     ed.competing_views
                 FROM public.instance_argument ia
                 JOIN public.question_instance qi
                   ON qi.instance_id = ia.instance_id
                  AND qi.source_type = 'local_decision'
-                LEFT JOIN public.decision_speakers ds
-                  ON ds.event_decision_id = qi.source_id
                 LEFT JOIN LATERAL (
-                    SELECT d.headline, d.competing_views
+                    SELECT d.c1_event_id, d.headline, d.competing_views
                     FROM public.event_decision d
                     WHERE d.event_decision_id = qi.source_id
                     ORDER BY d.extracted_at DESC
@@ -1182,28 +1251,32 @@ async def get_argument_leaders(question_id: str, argument_id: str) -> ArgumentLe
                     WHERE ca.frame_id = $1
                       AND ca.stance = $2
                       AND ca.argument_id <> $3
+                      AND ca.question_id <> $4
                     ORDER BY ca.member_count DESC NULLS LAST, ca.argument_id
                     LIMIT 6
                     """,
                     arg["frame_id"],
                     arg["stance"],
                     argument_id,
+                    question_id,
                 )
 
-        # Group by place so officials_in_meeting resolves consistently across decisions from the same jurisdiction.
-        by_place: dict[tuple[str, str], list[Any]] = {}
+        # Group by (place, meeting) so officials_in_meeting stays scoped to one meeting at a time (#5938).
+        by_meeting: dict[tuple[tuple[str, str], str], list[Any]] = {}
         for r in rows:
-            key = _roster_match_key(r["state_code"], r["jurisdiction_name"] or r["city"])
-            by_place.setdefault(key, []).append(r)
+            pkey = _roster_match_key(r["state_code"], r["jurisdiction_name"] or r["city"])
+            mkey = str(r["c1_event_id"] or r["source_id"])
+            by_meeting.setdefault((pkey, mkey), []).append(r)
 
         leaders: list[ArgumentLeaderOut] = []
         seen_leader_keys: set[tuple[str | None, str | None, str, str]] = set()
-        for key, group_rows in by_place.items():
-            roster_rows = rosters.get(key, [])
+        for (pkey, _mkey), group_rows in by_meeting.items():
+            roster_rows = rosters.get(pkey, [])
             pid_map = _unique_person_ids(roster_rows)
+            role_pid_map = _unique_person_ids_with_role(roster_rows)
             town = group_rows[0]["jurisdiction_name"] or group_rows[0]["city"]
             records = [
-                (_parse_json_maybe(r["competing_views"]), _parse_json_maybe(r["speaker_ids"]))
+                (_views_for_source(r["competing_views"], r["source_view"]), None)
                 for r in group_rows
             ]
             resolved_per_row = officials_in_meeting(records, town, roster_rows)
@@ -1215,7 +1288,11 @@ async def get_argument_leaders(question_id: str, argument_id: str) -> ArgumentLe
                 for o in officials:
                     if not o.role or "candidate" in o.role.lower():
                         continue
-                    person_id = pid_map.get(o.name.lower()) if (o.name and not o.heard) else None
+                    person_id = (
+                        _match_person_id(o.name, o.role, pid_map, role_pid_map)
+                        if (o.name and not o.heard)
+                        else None
+                    )
                     dedup_key = (person_id, o.name, o.role, r["source_id"])
                     if dedup_key in seen_leader_keys:
                         continue
@@ -1276,7 +1353,7 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
         async with pool.acquire() as conn:
             person = await conn.fetchrow(
                 """
-                SELECT person_id, full_name, title, jurisdiction, state_code
+                SELECT person_id, full_name, title, jurisdiction, state_code, office, is_current
                 FROM public.person_government
                 WHERE person_id = $1
                 LIMIT 1
@@ -1297,14 +1374,23 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                 jurisdiction=person["jurisdiction"],
                 state_code=person["state_code"],
             )
-            if not state_code or not base_jur:
+            office = (person.get("office") or "").strip().lower()
+            is_current = person.get("is_current")
+            if (
+                not state_code
+                or not base_jur
+                or office not in ("government", "county", "school_board")
+                or is_current is False
+            ):
                 return await redact_response(empty, _FRAME_REDACT_FIELDS)
 
             place_key = (state_code, base_jur)
             rosters = await _fetch_rosters_for_places(conn, {place_key})
             roster_rows = rosters.get(place_key, [])
             if not any(str(r["person_id"]) == str(person["person_id"]) for r in roster_rows):
-                roster_rows = [*roster_rows, person]
+                return await redact_response(empty, _FRAME_REDACT_FIELDS)
+            pid_map = _unique_person_ids(roster_rows)
+            role_pid_map = _unique_person_ids_with_role(roster_rows)
 
             dec_rows = await conn.fetch(
                 """
@@ -1318,21 +1404,21 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                     qi.outcome_family,
                     qi.occurred_at,
                     ia.argument_id,
+                    ia.source_view,
                     ia.verbatim_excerpt,
                     ca.stance,
                     ca.label,
                     ca.frame_id,
                     ca.frame_label,
-                    ds.speaker_ids,
+                    ed.c1_event_id,
                     ed.headline,
                     ed.competing_views
                 FROM public.question_instance qi
                 JOIN public.instance_argument ia ON ia.instance_id = qi.instance_id
                 JOIN public.canonical_argument ca ON ca.argument_id = ia.argument_id
                 JOIN public.policy_question pq ON pq.question_id = qi.question_id
-                LEFT JOIN public.decision_speakers ds ON ds.event_decision_id = qi.source_id
                 LEFT JOIN LATERAL (
-                    SELECT d.headline, d.competing_views
+                    SELECT d.c1_event_id, d.headline, d.competing_views
                     FROM public.event_decision d
                     WHERE d.event_decision_id = qi.source_id
                     ORDER BY d.extracted_at DESC
@@ -1355,62 +1441,66 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
             if not dec_rows:
                 return await redact_response(empty, _FRAME_REDACT_FIELDS)
 
-            records = [
-                (_parse_json_maybe(r["competing_views"]), _parse_json_maybe(r["speaker_ids"]))
-                for r in dec_rows
-            ]
-            resolved = officials_in_meeting(records, person["jurisdiction"], roster_rows)
-            target_name = (person["full_name"] or "").strip().lower()
+            target_pid = str(person["person_id"])
+            by_meeting_dec: dict[str, list[Any]] = {}
+            for r in dec_rows:
+                by_meeting_dec.setdefault(str(r["c1_event_id"] or r["source_id"]), []).append(r)
 
             arguments: list[LeaderArgumentOut] = []
             frame_agg: dict[str, dict[str, Any]] = {}
             matched_arg_ids: set[str] = set()
             seen_arg_decisions: set[tuple[str, str]] = set()
-            for r, officials in zip(dec_rows, resolved, strict=True):
-                confirmed_match = any(
-                    not o.heard
-                    and o.name
-                    and o.name.strip().lower() == target_name
-                    and o.role
-                    and "candidate" not in o.role.lower()
-                    for o in officials
-                )
-                if not confirmed_match:
-                    continue
-                excerpt = _safe_excerpt(r["verbatim_excerpt"])
-                if r["verbatim_excerpt"] and excerpt is None:
-                    continue
-                dedup_key = (r["argument_id"], r["source_id"])
-                if dedup_key in seen_arg_decisions:
-                    continue
-                seen_arg_decisions.add(dedup_key)
-                matched_arg_ids.add(r["argument_id"])
-                fid = r["frame_id"] or "other"
-                flabel = r["frame_label"] or "Other"
-                ef = everyday_frame(fid, flabel) or flabel
-                bucket = frame_agg.setdefault(
-                    fid, {"frame_id": fid, "frame_label": flabel, "everyday_frame": ef, "pro_count": 0, "con_count": 0}
-                )
-                if r["stance"] == "pro":
-                    bucket["pro_count"] += 1
-                elif r["stance"] == "con":
-                    bucket["con_count"] += 1
-                arguments.append(
-                    LeaderArgumentOut(
-                        question_id=r["question_id"],
-                        question_text=r["question_text"],
-                        argument_id=r["argument_id"],
-                        stance=r["stance"],
-                        label=r["label"],
-                        frame_id=r["frame_id"],
-                        frame_label=r["frame_label"],
-                        everyday_frame=ef,
-                        verbatim_excerpt=excerpt,
-                        occurred_at=r["occurred_at"],
-                        outcome_family=r["outcome_family"],
-                        headline=_safe_excerpt(r["headline"]),
+            for group_rows in by_meeting_dec.values():
+                records = [
+                    (_views_for_source(r["competing_views"], r["source_view"]), None)
+                    for r in group_rows
+                ]
+                resolved = officials_in_meeting(records, person["jurisdiction"], roster_rows)
+                for r, officials in zip(group_rows, resolved, strict=True):
+                    confirmed_match = any(
+                        not o.heard
+                        and o.name
+                        and o.role
+                        and "candidate" not in o.role.lower()
+                        and _match_person_id(o.name, o.role, pid_map, role_pid_map) == target_pid
+                        for o in officials
                     )
-                )
+                    if not confirmed_match:
+                        continue
+                    excerpt = _safe_excerpt(r["verbatim_excerpt"])
+                    if r["verbatim_excerpt"] and excerpt is None:
+                        continue
+                    dedup_key = (r["argument_id"], r["source_id"])
+                    if dedup_key in seen_arg_decisions:
+                        continue
+                    seen_arg_decisions.add(dedup_key)
+                    matched_arg_ids.add(r["argument_id"])
+                    fid = r["frame_id"] or "other"
+                    flabel = r["frame_label"] or "Other"
+                    ef = everyday_frame(fid, flabel) or flabel
+                    bucket = frame_agg.setdefault(
+                        fid, {"frame_id": fid, "frame_label": flabel, "everyday_frame": ef, "pro_count": 0, "con_count": 0}
+                    )
+                    if r["stance"] == "pro":
+                        bucket["pro_count"] += 1
+                    elif r["stance"] == "con":
+                        bucket["con_count"] += 1
+                    arguments.append(
+                        LeaderArgumentOut(
+                            question_id=r["question_id"],
+                            question_text=r["question_text"],
+                            argument_id=r["argument_id"],
+                            stance=r["stance"],
+                            label=r["label"],
+                            frame_id=r["frame_id"],
+                            frame_label=r["frame_label"],
+                            everyday_frame=ef,
+                            verbatim_excerpt=excerpt,
+                            occurred_at=r["occurred_at"],
+                            outcome_family=r["outcome_family"],
+                            headline=_safe_excerpt(r["headline"]),
+                        )
+                    )
 
             if not matched_arg_ids:
                 return await redact_response(empty, _FRAME_REDACT_FIELDS)
@@ -1424,21 +1514,21 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                     qi.jurisdiction_name,
                     qi.city,
                     ia.argument_id,
+                    ia.source_view,
                     ia.verbatim_excerpt,
                     ca.label AS argument_label,
                     ca.stance,
                     ca.frame_id,
                     ca.frame_label,
-                    ds.speaker_ids,
+                    ed.c1_event_id,
                     ed.competing_views
                 FROM public.instance_argument ia
                 JOIN public.canonical_argument ca ON ca.argument_id = ia.argument_id
                 JOIN public.question_instance qi
                   ON qi.instance_id = ia.instance_id
                  AND qi.source_type = 'local_decision'
-                LEFT JOIN public.decision_speakers ds ON ds.event_decision_id = qi.source_id
                 LEFT JOIN LATERAL (
-                    SELECT d.competing_views
+                    SELECT d.c1_event_id, d.competing_views
                     FROM public.event_decision d
                     WHERE d.event_decision_id = qi.source_id
                     ORDER BY d.extracted_at DESC
@@ -1447,7 +1537,10 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                 WHERE ia.argument_id = ANY($1::text[])
                   AND NOT (
                       upper(coalesce(qi.state_code, '')) = $2
-                      AND lower(coalesce(qi.jurisdiction_name, '')) IN ($3, $4)
+                      AND (
+                          lower(coalesce(qi.jurisdiction_name, '')) IN ($3, $4)
+                          OR lower(coalesce(qi.city, '')) = $3
+                      )
                   )
                 ORDER BY qi.occurred_at DESC NULLS LAST, qi.source_id
                 LIMIT 100
@@ -1464,20 +1557,21 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
             }
             peer_rosters = await _fetch_rosters_for_places(conn, peer_places)
 
-        peer_by_place: dict[tuple[str, str], list[Any]] = {}
+        peer_by_meeting: dict[tuple[tuple[str, str], str], list[Any]] = {}
         for r in peer_rows:
-            peer_by_place.setdefault(
-                _roster_match_key(r["state_code"], r["jurisdiction_name"] or r["city"]), []
-            ).append(r)
+            pkey = _roster_match_key(r["state_code"], r["jurisdiction_name"] or r["city"])
+            mkey = str(r["c1_event_id"] or r["source_id"])
+            peer_by_meeting.setdefault((pkey, mkey), []).append(r)
 
         similar_leaders: list[SimilarLeaderOut] = []
-        seen_peers: set[tuple[str, str, str]] = set()
-        for key, group_rows in peer_by_place.items():
-            roster_rows = peer_rosters.get(key, [])
-            pid_map = _unique_person_ids(roster_rows)
+        seen_peers: set[tuple[str, str, tuple[str, str]]] = set()
+        for (pkey, _mkey), group_rows in peer_by_meeting.items():
+            roster_rows = peer_rosters.get(pkey, [])
+            p_pid_map = _unique_person_ids(roster_rows)
+            p_role_pid_map = _unique_person_ids_with_role(roster_rows)
             town = group_rows[0]["jurisdiction_name"] or group_rows[0]["city"]
             records = [
-                (_parse_json_maybe(r["competing_views"]), _parse_json_maybe(r["speaker_ids"]))
+                (_views_for_source(r["competing_views"], r["source_view"]), None)
                 for r in group_rows
             ]
             resolved_peers = officials_in_meeting(records, town, roster_rows)
@@ -1488,10 +1582,10 @@ async def get_leader_frame_profile(person_id: str) -> LeaderFrameProfileOut:
                 for o in officials:
                     if o.heard or not o.name or not o.role or "candidate" in o.role.lower():
                         continue
-                    peer_pid = pid_map.get(o.name.lower())
-                    if peer_pid == str(person["person_id"]):
+                    peer_pid = _match_person_id(o.name, o.role, p_pid_map, p_role_pid_map)
+                    if peer_pid == target_pid:
                         continue
-                    pk = (o.name.lower(), r["argument_id"], key[0])
+                    pk = (_norm_name(o.name), r["argument_id"], pkey)
                     if pk in seen_peers:
                         continue
                     seen_peers.add(pk)
