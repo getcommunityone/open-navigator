@@ -8,6 +8,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
+import { archiveStill } from '../../lib/youtubeThumbnail'
 import { formatDateOnly } from '../../lib/dates'
 import { addressPlace, feedView } from '../../utils/feed'
 import { CLIP_DATE, interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
@@ -43,7 +44,7 @@ export function clipOutcome(reel: Pick<Reel, 'outcome' | 'voteYes' | 'voteNo'>):
   return tally ? `${reel.outcome} ${tally}` : reel.outcome
 }
 
-const still = (videoId: string) => `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
+const still = (reel: Reel) => (reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/hqdefault.jpg` : archiveStill(reel.mediaUrl))
 const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&' : '?'}reel=${encodeURIComponent(id)}`
 // A decision clip's headline is our summary and is named as one; a topic clip's is the topic's own name.
 const clipName = (r: Reel) => [r.place, r.kind === 'topic' ? `Clip: ${r.headline}` : `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
@@ -53,13 +54,14 @@ const frame = 'relative block aspect-[4/5] min-[640px]:aspect-[3/5] overflow-hid
 function Clip({ reel, list, named }: { reel: Reel; list: string; named: boolean }) {
   const outcome = clipOutcome(reel)
   const date = reel.date ? formatDateOnly(reel.date, CLIP_DATE) : null
+  const src = still(reel)
   return (
     <li className="min-w-0">
       {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
       <Link to={clipHref(list, reel.id)} state={{ opened: reel }} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
         {/* YouTube's still has black bars over and under a wide picture: the scale crops them. */}
-        {reel.player === 'youtube' && (
-          <img src={still(reel.videoId)} alt="" className="h-full w-full scale-[1.34] object-cover" loading="lazy" decoding="async" />
+        {src && (
+          <img src={src} alt="" className={`h-full w-full object-cover ${reel.player === 'youtube' ? 'scale-[1.34]' : ''}`} loading="lazy" decoding="async" />
         )}
         <Play size={18} fill="currentColor" aria-hidden="true" className="absolute left-2.5 top-2.5 text-white drop-shadow" />
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-2.5 pb-2.5 pt-10 text-white">

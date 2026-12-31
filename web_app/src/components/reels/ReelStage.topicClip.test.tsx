@@ -178,6 +178,12 @@ describe('the lists', () => {
   it('a row says how often the topic is said', () => {
     expect(words(wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} /></ul>))).toContain('“data center” said 6 times in this clip')
   })
+  it('in the list of one topic, a card is headed by its town and never by the topic again or the clip’s time (#5834)', () => {
+    const html = wrap(<ul><MomentRow clip={served} currentId="x" onPlay={() => {}} note={null} showPlace still card placeFirst /></ul>)
+    expect(words(html)).toMatch(/^Testville, AL ?“data center” said 6 times in this clip/)
+    expect(words(html).match(/Testville/g)).toHaveLength(1)
+    expect(html).not.toContain('Plays from')
+  })
   it('Home’s strip never calls it a summary', () => {
     const html = wrap(<ReelsStripView reels={[topicReel()]} total={1} />)
     expect(html).toContain('aria-label="Testville, AL, Clip: Data center"')

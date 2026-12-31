@@ -117,7 +117,7 @@ function Results({ choice, name, currentId, onPlay }: { choice: ReelChoice | nul
       </div>
       <ul aria-label="Clips found" className="m-0 grid list-none gap-2 p-0 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
         {clips.map((c, i) => (
-          <MomentRow key={c.reel_id} clip={c} currentId={currentId} onPlay={(reel) => onPlay(choice, i, reel)} search={choice?.kind === 'q' ? choice.value : undefined} note={null} showPlace still card />
+          <MomentRow key={c.reel_id} clip={c} currentId={currentId} onPlay={(reel) => onPlay(choice, i, reel)} search={choice?.kind === 'q' ? choice.value : undefined} note={null} showPlace still card placeFirst={choice?.kind === 'topic'} />
         ))}
       </ul>
       {q.isFetchNextPageError && <p role="status" className="mt-3 text-sm text-stone-200">The next clips could not be loaded. Please try again.</p>}

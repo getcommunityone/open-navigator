@@ -7,7 +7,7 @@ import { formatDateOnly } from '../../../lib/dates'
 import { excerptAroundMark, highlightSnippet } from '../../../lib/highlight'
 import { themeLabel } from '../../../lib/themeLabel'
 import { formatTimestamp } from '../../../lib/timestamp'
-import { INITIAL_THUMBNAIL_STATE, onThumbnailError } from '../../../lib/youtubeThumbnail'
+import { archiveStill, INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad } from '../../../lib/youtubeThumbnail'
 import { markWords } from '../../../utils/reelChoice'
 import { CLIP_DATE, reelFromClip, topicSaid, type Reel } from '../../../utils/reels'
 
@@ -19,13 +19,15 @@ export interface RowProps {
   showPlace?: boolean
 }
 
-export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, card = false, search }: RowProps & {
+export default function MomentRow({ clip, currentId, onPlay, note, showPlace = false, still = false, card = false, placeFirst = false, search }: RowProps & {
   clip: ReelClip & { theme?: string | null }
   /** A line over the headline; the clip's theme when none is given. */
   note?: string | null
   still?: boolean
   /** For a grid: a picture over its words from 1024 px, and never the clip's time, which says nothing outside its meeting (#5834). */
   card?: boolean
+  /** For the clips of one topic: a topic clip is headed by its town. */
+  placeFirst?: boolean
   /** The words searched: marked in the headline and the place, with the decision's sentence when it is what matched. */
   search?: string
 }) {
@@ -37,9 +39,12 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
   const said = reel.kind === 'topic' ? topicSaid(reel) : null
   const time = formatTimestamp(reel.start)
   const over = note === undefined ? themeLabel(clip.theme) : note
-  const where = [reel.place, formatDateOnly(reel.date, CLIP_DATE), search && reel.bodyName].filter(Boolean).join(' · ')
+  // In a list of one topic every headline would be that topic's name, so the town leads (#5834).
+  const placeLeads = placeFirst && said !== null && Boolean(reel.place)
+  const where = [!placeLeads && reel.place, formatDateOnly(reel.date, CLIP_DATE), search && reel.bodyName].filter(Boolean).join(' · ')
   const mark = (text: string) => (search ? highlightSnippet(markWords(text, search)) : text)
   const matched = clip.matched_text
+  const src = reel.player === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg` : archiveStill(reel.mediaUrl)
   const sentence = matched && matched.split(/<\/?mark>/).join('') !== reel.headline ? matched : null
   return (
     <li>
@@ -52,15 +57,15 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
       >
         {still && (
           <span className={`relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900 ${card ? 'lg:aspect-video lg:h-auto lg:w-full lg:rounded-none' : ''}`} aria-hidden="true">
-            {reel.player === 'youtube' && picture.idx === 0 && (
-              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            {src && picture.idx === 0 && (
+              <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" onLoad={(e) => { const { naturalWidth } = e.currentTarget; setPicture((s) => onThumbnailLoad(s, { naturalWidth })) }} onError={() => setPicture(onThumbnailError)} />
             )}
             <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
           </span>
         )}
         <span className={`min-w-0 flex-1 ${card ? 'lg:px-3' : ''}`}>
           {over && <span className="block text-[13px] font-semibold leading-snug text-stone-300">{over}</span>}
-          <span className="block text-[15px] font-semibold leading-snug text-white">{mark(reel.headline)}</span>
+          <span className="block text-[15px] font-semibold leading-snug text-white">{placeLeads ? reel.place : mark(reel.headline)}</span>
           {said && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{said}</span>}
           {sentence && <span className="mt-0.5 block text-sm leading-snug text-stone-200">{highlightSnippet(excerptAroundMark(sentence, 130))}</span>}
           {showPlace && where && <span className="block text-[13px] leading-snug text-stone-300">{mark(where)}</span>}
