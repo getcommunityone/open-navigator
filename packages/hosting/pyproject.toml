@@ -42,4 +42,4 @@ on-azure-transcripts = "hosting.azure.transcript_blobs:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"hosting.open_data" = ["templates/**/*", "templates/**/.*", "templates/**/.*/**/*"]
+"hosting.open_data" = ["tables.json", "templates/**/*", "templates/**/.*", "templates/**/.*/**/*"]

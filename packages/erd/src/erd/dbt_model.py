@@ -15,6 +15,7 @@ import yaml
 
 # (subject area, name prefixes): the first area whose prefix starts a model's name holds it; the rest go to "Other"
 SUBJECT_AREAS: list[tuple[str, tuple[str, ...]]] = [
+    ("Open data", ("us_local_", "local_action_index_")),
     ("Jurisdictions", ("jurisdiction", "dim_jurisdictions", "organizations_gov", "state_sales_tax", "cpi_")),
     ("Events and meetings", ("event", "meeting_", "decision_")),
     ("Bills and policy", ("bill", "rpt_bill", "policy_", "question_", "canonical_argument", "instance_argument")),

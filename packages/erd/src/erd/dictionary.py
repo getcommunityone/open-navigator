@@ -24,6 +24,7 @@ from types import SimpleNamespace
 
 from .drawio import CARD, INK, MUTED, Diagram
 
+AREA_HEAD = 66          # an area's title and its line of counts, above its first table
 LIMITS = ((90, 170), (80, 220), (110, 210))     # min, max width of: name, type and meaning, profile
 CHAR, LINE, PAD, GAP, HEAD_LINE = 5.6, 13, 32, 64, 14
 FACT, DIM, SUMMARY, AREA, BAND = "#E3F8DF", "#FFD9A8", "#DCE9F7", "#FDF8C8", "#E6E6E6"
@@ -250,7 +251,7 @@ def _layout(tables, sizes, per_row=2):
     """Tables packed `per_row` across: the rows, and the subject area's width and height."""
     rows = [tables[i:i + per_row] for i in range(0, len(tables), per_row)] or [[]]
     gw = max((sum(sizes[n][0] for n in row) + PAD * (len(row) + 1) for row in rows), default=PAD * 2)
-    gh = 46 + sum(max(sizes[n][1] for n in row) + PAD for row in rows)
+    gh = AREA_HEAD + sum(max(sizes[n][1] for n in row) + PAD for row in rows)
     return rows, gw, gh
 
 
@@ -283,7 +284,7 @@ class Router:
     Inside a subject area each px costs INSIDE, so lines between areas travel in the gaps between them; an area's
     title band is blocked, and running along an area's border (within 9 px of it) costs EDGE per px, so lines don't
     trace the borders. Above or below every area costs OUTER per px, so no line loops round the whole diagram."""
-    STEP, CLEAR, STUB, BEND, SHARE, CROSS, INSIDE, TITLE, EDGE, OUTER = 8, 9, 16, 40, 6, 25, 1.6, 40, 6, 4
+    STEP, CLEAR, STUB, BEND, SHARE, CROSS, INSIDE, TITLE, EDGE, OUTER = 8, 9, 16, 40, 6, 25, 1.6, AREA_HEAD - 6, 6, 4
 
     def __init__(self, rects, areas=(), rows=()):
         import numpy as np
@@ -437,7 +438,7 @@ def build(m, stats=None, entity=False):
         d.v(area_title(m, stats, title, tables), gx, gy, col_w[c], gh,
             f"rounded=1;arcSize=1;absoluteArcSize=1;fillColor={AREA};strokeColor={INK};fontSize=20;fontColor={INK};verticalAlign=top;spacingTop=6;")
         areas.append((gx, gy, col_w[c], gh))
-        ty = gy + 46
+        ty = gy + AREA_HEAD
         for i, row in enumerate(rows):
             tx = gx + PAD
             for n in row:

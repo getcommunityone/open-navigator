@@ -1,0 +1,720 @@
+{
+  "generated_from": "dbt_project/models/marts/_schema_open_data.yml",
+  "tables": [
+    {
+      "name": "us_local_jurisdictions_portals",
+      "description": "Open data (#5964): one row per government with at least one working link. A narrower copy of jurisdictions with its county and meeting sources.",
+      "primary_key": "jurisdiction_id",
+      "foreign_keys": {},
+      "columns": {
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "display_name": {
+          "type": "text",
+          "description": "Name of the place.",
+          "required": true
+        },
+        "jurisdiction_type": {
+          "type": "text",
+          "description": "Kind of government.",
+          "required": true,
+          "values": [
+            "state",
+            "county",
+            "city",
+            "town",
+            "school_district"
+          ]
+        },
+        "website_url": {
+          "type": "text",
+          "description": "The government's main website, when it worked at the last check.",
+          "required": false
+        },
+        "agenda_portal_url": {
+          "type": "text",
+          "description": "Where agendas and minutes are posted.",
+          "required": false
+        },
+        "platform": {
+          "type": "text",
+          "description": "Vendor of the agenda portal, for example legistar.",
+          "required": false
+        },
+        "video_archive_url": {
+          "type": "text",
+          "description": "Where meeting recordings are posted.",
+          "required": false
+        },
+        "verified_date": {
+          "type": "date",
+          "description": "Oldest check among the links shown in this row.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "us_local_governing_bodies",
+      "description": "Open data (#5964): one row per council, commission or board that a record names. A narrower copy of governing_body.",
+      "primary_key": "governing_body_id",
+      "foreign_keys": {
+        "jurisdiction_id": [
+          "us_local_jurisdictions_portals",
+          "jurisdiction_id"
+        ]
+      },
+      "columns": {
+        "governing_body_id": {
+          "type": "text",
+          "description": "The body.",
+          "required": true
+        },
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "body_name": {
+          "type": "text",
+          "description": "Name of the body.",
+          "required": true
+        },
+        "body_type": {
+          "type": "text",
+          "description": "Kind of body.",
+          "required": true,
+          "values": [
+            "council",
+            "county_commission",
+            "school_board",
+            "planning_zoning",
+            "planning_commission",
+            "board_of_adjustment",
+            "historic_preservation",
+            "committee",
+            "commission",
+            "board",
+            "authority"
+          ]
+        },
+        "body_group": {
+          "type": "text",
+          "description": "Broader kind of body.",
+          "required": true,
+          "values": [
+            "governing",
+            "committee",
+            "board_commission",
+            "special_district",
+            "unknown"
+          ]
+        },
+        "is_primary": {
+          "type": "boolean",
+          "description": "True for the place's own council, commission or school board.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "us_local_officials_roster",
+      "description": "Open data (#5964): one row per body, current member and role, in their public role only. A narrower copy of body_membership.",
+      "primary_key": "body_membership_id",
+      "foreign_keys": {
+        "governing_body_id": [
+          "us_local_governing_bodies",
+          "governing_body_id"
+        ],
+        "jurisdiction_id": [
+          "us_local_jurisdictions_portals",
+          "jurisdiction_id"
+        ]
+      },
+      "columns": {
+        "body_membership_id": {
+          "type": "text",
+          "description": "This member in this role on this body.",
+          "required": true
+        },
+        "governing_body_id": {
+          "type": "text",
+          "description": "The body the member sits on.",
+          "required": true
+        },
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "body_type": {
+          "type": "text",
+          "description": "Kind of body, copied from the bodies table.",
+          "required": true,
+          "values": [
+            "council",
+            "county_commission",
+            "school_board",
+            "planning_zoning",
+            "planning_commission",
+            "board_of_adjustment",
+            "historic_preservation",
+            "committee",
+            "commission",
+            "board",
+            "authority"
+          ]
+        },
+        "member_name": {
+          "type": "text",
+          "description": "Name as the government publishes it.",
+          "required": true
+        },
+        "role": {
+          "type": "text",
+          "description": "Role on the body, for example mayor or council_member.",
+          "required": true
+        },
+        "role_title": {
+          "type": "text",
+          "description": "Title as the source gives it.",
+          "required": false
+        },
+        "district": {
+          "type": "text",
+          "description": "District or seat, when there is one.",
+          "required": false
+        },
+        "start_date": {
+          "type": "date",
+          "description": "First day in the seat, when the source gives the day.",
+          "required": false
+        },
+        "end_date": {
+          "type": "date",
+          "description": "Last day of the term, when the source gives the day.",
+          "required": false
+        },
+        "email": {
+          "type": "text",
+          "description": "Office email on a government domain.",
+          "required": false
+        },
+        "official_source_url": {
+          "type": "text",
+          "description": "Government page that names the member.",
+          "required": true
+        },
+        "as_of_date": {
+          "type": "date",
+          "description": "Day the source was last checked.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "local_action_index_flock_alpr",
+      "description": "Open data (#5964): one row per decision on license plate readers and other public cameras that a person checked against the government's own record.",
+      "primary_key": "alpr_decision_id",
+      "foreign_keys": {
+        "jurisdiction_id": [
+          "us_local_jurisdictions_portals",
+          "jurisdiction_id"
+        ],
+        "governing_body_id": [
+          "us_local_governing_bodies",
+          "governing_body_id"
+        ]
+      },
+      "columns": {
+        "alpr_decision_id": {
+          "type": "text",
+          "description": "The decision.",
+          "required": true
+        },
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "governing_body_id": {
+          "type": "text",
+          "description": "The body that acted; empty when the record names none or more than one.",
+          "required": false
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "meeting_date": {
+          "type": "date",
+          "description": "Day of the meeting.",
+          "required": true
+        },
+        "action_stage": {
+          "type": "text",
+          "description": "What kind of step this was.",
+          "required": true,
+          "values": [
+            "study",
+            "first_reading",
+            "ordinance",
+            "policy",
+            "grant_application",
+            "contract_new",
+            "contract_renewal",
+            "contract_amendment",
+            "contract_termination",
+            "moratorium"
+          ]
+        },
+        "outcome": {
+          "type": "text",
+          "description": "What the record says happened. not_recorded when it doesn't say.",
+          "required": true,
+          "values": [
+            "approved",
+            "denied",
+            "tabled",
+            "continued",
+            "referred",
+            "withdrawn",
+            "no_action",
+            "pending",
+            "not_recorded"
+          ]
+        },
+        "record_number": {
+          "type": "text",
+          "description": "Ordinance, resolution or contract number on the record.",
+          "required": false
+        },
+        "technology_tag": {
+          "type": "text",
+          "description": "What the item is about.",
+          "required": true,
+          "values": [
+            "license_plate_reader",
+            "fixed_camera",
+            "other_camera"
+          ]
+        },
+        "vendor_tag": {
+          "type": "text",
+          "description": "Vendor the record names; empty when it names none.",
+          "required": false,
+          "values": [
+            "flock_safety",
+            "motorola_vigilant",
+            "axon",
+            "genetec",
+            "leonardo_elsag",
+            "other"
+          ]
+        },
+        "camera_count": {
+          "type": "integer",
+          "description": "Cameras, only when the linked record states the number.",
+          "required": false
+        },
+        "contract_amount_usd": {
+          "type": "numeric(14,2)",
+          "description": "Dollars, only when the linked record states the amount.",
+          "required": false
+        },
+        "official_source_url": {
+          "type": "text",
+          "description": "The government's own record of the action.",
+          "required": true
+        },
+        "source_type": {
+          "type": "text",
+          "description": "What kind of record the link opens.",
+          "required": true,
+          "values": [
+            "agenda",
+            "minutes",
+            "ordinance_or_resolution",
+            "contract",
+            "staff_report",
+            "notice",
+            "video"
+          ]
+        },
+        "verified_date": {
+          "type": "date",
+          "description": "Day a person last checked the source.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "local_action_index_data_centers",
+      "description": "Open data (#5964): one row per decision on data centers that a person checked against the government's own record.",
+      "primary_key": "data_center_decision_id",
+      "foreign_keys": {
+        "jurisdiction_id": [
+          "us_local_jurisdictions_portals",
+          "jurisdiction_id"
+        ],
+        "governing_body_id": [
+          "us_local_governing_bodies",
+          "governing_body_id"
+        ]
+      },
+      "columns": {
+        "data_center_decision_id": {
+          "type": "text",
+          "description": "The decision.",
+          "required": true
+        },
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "governing_body_id": {
+          "type": "text",
+          "description": "The body that acted; empty when the record names none or more than one.",
+          "required": false
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "meeting_date": {
+          "type": "date",
+          "description": "Day of the meeting.",
+          "required": true
+        },
+        "action_stage": {
+          "type": "text",
+          "description": "What kind of step this was. approved and denied are for one project's application; every other stage is about the rules.",
+          "required": true,
+          "values": [
+            "study",
+            "first_reading",
+            "moratorium",
+            "extension",
+            "ban",
+            "ordinance",
+            "approved",
+            "denied"
+          ]
+        },
+        "outcome": {
+          "type": "text",
+          "description": "What the record says happened. not_recorded when it doesn't say.",
+          "required": true,
+          "values": [
+            "approved",
+            "denied",
+            "tabled",
+            "continued",
+            "referred",
+            "withdrawn",
+            "no_action",
+            "pending",
+            "not_recorded"
+          ]
+        },
+        "record_number": {
+          "type": "text",
+          "description": "Ordinance, resolution or contract number on the record.",
+          "required": false
+        },
+        "effective_date": {
+          "type": "date",
+          "description": "Day the action takes effect.",
+          "required": false
+        },
+        "expiration_date": {
+          "type": "date",
+          "description": "Day a moratorium or extension ends.",
+          "required": false
+        },
+        "official_source_url": {
+          "type": "text",
+          "description": "The government's own record of the action.",
+          "required": true
+        },
+        "source_type": {
+          "type": "text",
+          "description": "What kind of record the link opens.",
+          "required": true,
+          "values": [
+            "agenda",
+            "minutes",
+            "ordinance_or_resolution",
+            "contract",
+            "staff_report",
+            "notice",
+            "video"
+          ]
+        },
+        "verified_date": {
+          "type": "date",
+          "description": "Day a person last checked the source.",
+          "required": true
+        }
+      }
+    },
+    {
+      "name": "local_action_index_health",
+      "description": "Open data (#5964): one row per decision on public health that a person checked against the government's own record.",
+      "primary_key": "health_decision_id",
+      "foreign_keys": {
+        "jurisdiction_id": [
+          "us_local_jurisdictions_portals",
+          "jurisdiction_id"
+        ],
+        "governing_body_id": [
+          "us_local_governing_bodies",
+          "governing_body_id"
+        ]
+      },
+      "columns": {
+        "health_decision_id": {
+          "type": "text",
+          "description": "The decision.",
+          "required": true
+        },
+        "jurisdiction_id": {
+          "type": "text",
+          "description": "The government. Use this column to join the tables.",
+          "required": true
+        },
+        "governing_body_id": {
+          "type": "text",
+          "description": "The body that acted; empty when the record names none or more than one.",
+          "required": false
+        },
+        "ocd_id": {
+          "type": "text",
+          "description": "Open Civic Data division ID; empty when we found no match.",
+          "required": false
+        },
+        "geoid": {
+          "type": "text",
+          "description": "Census GEOID as text. Not unique by itself: a place and a school district can share one.",
+          "required": true
+        },
+        "fips": {
+          "type": "text",
+          "description": "5-digit county FIPS: the county itself, or the county holding most of the place. county_geoid in jurisdiction_county.",
+          "required": false
+        },
+        "state_code": {
+          "type": "text",
+          "description": "2-letter state code.",
+          "required": true
+        },
+        "state": {
+          "type": "text",
+          "description": "Full state name.",
+          "required": true
+        },
+        "meeting_date": {
+          "type": "date",
+          "description": "Day of the meeting.",
+          "required": true
+        },
+        "action_stage": {
+          "type": "text",
+          "description": "What kind of step this was.",
+          "required": true,
+          "values": [
+            "study",
+            "first_reading",
+            "ordinance",
+            "policy",
+            "board_order",
+            "funding",
+            "contract"
+          ]
+        },
+        "outcome": {
+          "type": "text",
+          "description": "What the record says happened. not_recorded when it doesn't say.",
+          "required": true,
+          "values": [
+            "approved",
+            "denied",
+            "tabled",
+            "continued",
+            "referred",
+            "withdrawn",
+            "no_action",
+            "pending",
+            "not_recorded"
+          ]
+        },
+        "record_number": {
+          "type": "text",
+          "description": "Ordinance, resolution or contract number on the record.",
+          "required": false
+        },
+        "health_topic": {
+          "type": "text",
+          "description": "What the item is about.",
+          "required": true,
+          "values": [
+            "water_fluoridation",
+            "health_board_order",
+            "ems",
+            "hospital",
+            "clinic"
+          ]
+        },
+        "amount_usd": {
+          "type": "numeric(14,2)",
+          "description": "Dollars, only when the linked record states the amount.",
+          "required": false
+        },
+        "official_source_url": {
+          "type": "text",
+          "description": "The government's own record of the action.",
+          "required": true
+        },
+        "source_type": {
+          "type": "text",
+          "description": "What kind of record the link opens.",
+          "required": true,
+          "values": [
+            "agenda",
+            "minutes",
+            "ordinance_or_resolution",
+            "contract",
+            "staff_report",
+            "notice",
+            "video"
+          ]
+        },
+        "verified_date": {
+          "type": "date",
+          "description": "Day a person last checked the source.",
+          "required": true
+        }
+      }
+    }
+  ]
+}

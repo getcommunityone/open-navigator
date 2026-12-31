@@ -147,3 +147,16 @@ def test_measured_counts_show_in_headers_and_area_titles_and_gaps_stay_gaps(mode
     assert "measured 2026-11-18 19:00 UTC" in xml
     assert "rows not measured yet" in xml, "a table with no count says so; it is never shown as 0"
     assert "rows not measured yet" in build(model).xml("t") and "1,200 rows" not in build(model).xml("t")
+
+
+def test_open_data_is_drawn_beside_the_gold_it_copies(tmp_path):
+    """--select and --sources-of draw the open data picture (#5964)."""
+    from erd.__main__ import main
+
+    marts = Path(__file__).resolve().parents[3] / "dbt_project/models/marts"
+    main(["--models", str(marts / "_schema_open_data.yml"), str(marts / "_schema_governing_body.yml"), "--out", str(tmp_path),
+          "--name", "x", "--one-canvas", "--sources-of", "Open data",
+          "--select", "governing_body", "us_local_jurisdictions_portals", "us_local_governing_bodies"])
+    drawn = (tmp_path / "x_entity.drawio").read_text()
+    assert ">Gold" in drawn or "Gold&lt;br" in drawn
+    assert "Open data" in drawn and "body_membership" not in drawn

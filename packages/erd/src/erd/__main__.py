@@ -30,11 +30,23 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--dsn", help="Postgres URL: show each table's exact row count and the area totals "
                                       "(needs `pip install 'communityone-erd[db]'`)")
     parser.add_argument("--schema", default="gold", help="schema the models are built in (with --dsn)")
+    parser.add_argument("--select", nargs="+", metavar="MODEL", help="draw only these models")
+    parser.add_argument("--sources-of", metavar="AREA", help="put every model outside this subject area in one group "
+                                                             "titled Gold on the left (use with --one-canvas)")
     args = parser.parse_args(argv)
     models = read_models(args.models)
+    if args.select:
+        missing = set(args.select) - models.keys()
+        if missing:
+            raise SystemExit(f"no such dbt model: {', '.join(sorted(missing))}")
+        models = {name: models[name] for name in args.select}
     if not models:
         raise SystemExit(f"no dbt models found under {', '.join(map(str, args.models))}")
     model = build_model(models, args.page_columns)
+    if args.sources_of:
+        rest = [name for title, _, names in model.GROUPS if title != args.sources_of for name in names]
+        kept = [name for title, _, names in model.GROUPS if title == args.sources_of for name in names]
+        model.GROUPS = [("Gold", 0, rest), (args.sources_of, 1, kept)]
     logger.info("{} models, {} relationships, {} subject areas", len(model.TABLES), len(model.RELATIONSHIPS),
                 len(model.GROUPS))
     stats = None

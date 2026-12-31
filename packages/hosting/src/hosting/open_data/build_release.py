@@ -22,7 +22,7 @@ import pyarrow.parquet as pq
 from loguru import logger
 from pydantic import ValidationError
 
-from .models import DATA_LICENSE, TABLES, VERSION, Table, arrow_schema, json_schema
+from .tables import DATA_LICENSE, TABLES, VERSION, Table, arrow_schema, json_schema
 from .validate_release import main as validate_main
 from .validate_release import sha256
 
@@ -80,7 +80,7 @@ def write_table(table: Table, data: pa.Table, out: Path) -> list[Path]:
 
 
 def column_tables() -> str:
-    """The card's schema section, written from the models so the two can't disagree."""
+    """The card's schema section, written from the dbt schema so the two can't disagree."""
     out = []
     for table in TABLES.values():
         kinds = {f.name: f.type for f in arrow_schema(table)}
@@ -90,9 +90,9 @@ def column_tables() -> str:
             if c in table.foreign_keys:
                 parent, key = table.foreign_keys[c]
                 note = f" Foreign key to `{parent}.{key}`."
-            if not table.model.model_fields[c].is_required():
+            if not table.fields[c]["required"]:
                 note += " May be empty."
-            out.append(f"| `{c}` | {kinds[c]} | {table.model.model_fields[c].description}{note} |")
+            out.append(f"| `{c}` | {kinds[c]} | {table.fields[c]['description']}{note} |")
         out.append("\n</details>")
     return "\n".join(out)
 

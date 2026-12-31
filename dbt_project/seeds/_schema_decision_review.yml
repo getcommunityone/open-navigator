@@ -1,0 +1,135 @@
+version: 2
+seeds:
+- name: decision_review
+  description: "Decisions a person checked against the government's own record (#5964). One row per decision. A decision\
+    \ is in the open data only with a row here. Empty until the first check."
+  config:
+    column_types:
+      decision_id: text
+      topic: text
+      action_stage: text
+      outcome: text
+      record_number: text
+      technology_tag: text
+      vendor_tag: text
+      camera_count: integer
+      contract_amount_usd: numeric(14,2)
+      effective_date: date
+      expiration_date: date
+      health_topic: text
+      amount_usd: numeric(14,2)
+      official_source_url: text
+      source_type: text
+      verified_date: date
+  columns:
+  - name: decision_id
+    description: "The decision: data_center_decision_id, alpr_decision_id or health_decision_id."
+    data_type: text
+    data_tests:
+    - unique
+    - not_null
+  - name: topic
+    description: "Which of the three tables the decision is in."
+    data_type: text
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - license_plate_readers
+          - data_centers
+          - public_health
+  - name: action_stage
+    description: What kind of step this was.
+    data_type: text
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - study
+          - first_reading
+          - ordinance
+          - policy
+          - grant_application
+          - contract_new
+          - contract_renewal
+          - contract_amendment
+          - contract_termination
+          - moratorium
+          - extension
+          - ban
+          - approved
+          - denied
+          - board_order
+          - funding
+          - contract
+  - name: outcome
+    description: "What the record says happened. not_recorded when it doesn't say."
+    data_type: text
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - approved
+          - denied
+          - tabled
+          - continued
+          - referred
+          - withdrawn
+          - no_action
+          - pending
+          - not_recorded
+  - name: record_number
+    description: "Ordinance, resolution or contract number."
+    data_type: text
+  - name: technology_tag
+    description: What the item is about.
+    data_type: text
+  - name: vendor_tag
+    description: "Vendor the record names; empty when it names none."
+    data_type: text
+  - name: camera_count
+    description: "Cameras, only when the linked record states the number."
+    data_type: integer
+  - name: contract_amount_usd
+    description: "Dollars, only when the linked record states the amount."
+    data_type: numeric(14,2)
+  - name: effective_date
+    description: Day the action takes effect.
+    data_type: date
+  - name: expiration_date
+    description: Day a moratorium or extension ends.
+    data_type: date
+  - name: health_topic
+    description: What the item is about.
+    data_type: text
+  - name: amount_usd
+    description: "Dollars, only when the linked record states the amount."
+    data_type: numeric(14,2)
+  - name: official_source_url
+    description: The government's own record.
+    data_type: text
+    data_tests:
+    - not_null
+  - name: source_type
+    description: What kind of record the link opens.
+    data_type: text
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - agenda
+          - minutes
+          - ordinance_or_resolution
+          - contract
+          - staff_report
+          - notice
+          - video
+  - name: verified_date
+    description: "Day a person opened the record and compared it."
+    data_type: date
+    data_tests:
+    - not_null

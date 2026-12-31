@@ -25,7 +25,7 @@ import pyarrow.parquet as pq
 from loguru import logger
 from pydantic import ValidationError
 
-from .models import (
+from .tables import (
     JURISDICTIONS,
     MAX_TEXT,
     MAX_URL,
@@ -241,7 +241,7 @@ class Release:
             orphan = frame[column].notna() & ~frame[column].isin(set(parent[parent_key]))
             if orphan.any():
                 self.error(table.name, f"{column} is not in {parent_name} ({_some(key[orphan].tolist())})")
-            copies = ("jurisdiction_id", "governing_body_type") if column == "body_id" else PLACE_COPIES
+            copies = ("jurisdiction_id", "body_type") if column == "governing_body_id" else PLACE_COPIES
             lookup = parent.drop_duplicates(parent_key).set_index(parent_key)
             for copy in copies:
                 if copy not in frame or copy not in parent:
@@ -271,7 +271,7 @@ class Release:
                     aggregator[column].append(key)
                 elif not is_government_host(host, site) and not any(on_host(host, h) for h in PORTAL_HOSTS):
                     unknown[column].append(key)
-            email = row.get("office_email")
+            email = row.get("email")
             if email and not is_government_host(email.rsplit("@", 1)[-1].lower(), site):
                 mail.append(key)
         for column, keys in aggregator.items():
@@ -279,7 +279,7 @@ class Release:
         for column, keys in unknown.items():
             self.warn(table.name, f"{column} is on a host we don't know: check it by hand ({_some(keys)})")
         if mail:
-            self.error(table.name, f"office_email is not on a government domain ({_some(mail)})")
+            self.error(table.name, f"email is not on a government domain ({_some(mail)})")
 
 
 def validate(folder: Path) -> list[Finding]:

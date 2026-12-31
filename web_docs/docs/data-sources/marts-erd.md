@@ -16,6 +16,7 @@ key constraint (within the area).
 
 | Subject area | Entity | Full |
 |---|---|---|
+| [Open data](../development/open-data-release.md) | [png](pathname:///img/erd/marts_open_data_entity.png) · [drawio](/img/erd/marts_open_data_entity.drawio) | [png](pathname:///img/erd/marts_open_data_full.png) · [drawio](/img/erd/marts_open_data_full.drawio) |
 | Jurisdictions | [png](pathname:///img/erd/marts_jurisdictions_entity.png) · [drawio](/img/erd/marts_jurisdictions_entity.drawio) | [png](pathname:///img/erd/marts_jurisdictions_full.png) · [drawio](/img/erd/marts_jurisdictions_full.drawio) |
 | Events and meetings | [png](pathname:///img/erd/marts_events_and_meetings_entity.png) · [drawio](/img/erd/marts_events_and_meetings_entity.drawio) | [png](pathname:///img/erd/marts_events_and_meetings_full.png) · [drawio](/img/erd/marts_events_and_meetings_full.drawio) |
 | Bills and policy | [png](pathname:///img/erd/marts_bills_and_policy_entity.png) · [drawio](/img/erd/marts_bills_and_policy_entity.drawio) | [png](pathname:///img/erd/marts_bills_and_policy_full.png) · [drawio](/img/erd/marts_bills_and_policy_full.drawio) |

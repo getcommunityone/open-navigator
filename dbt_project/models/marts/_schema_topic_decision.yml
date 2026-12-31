@@ -1,0 +1,132 @@
+version: 2
+models:
+- name: alpr_decision
+  description: "One row per decision a local meeting took on license plate readers and other public cameras (#5964), found\
+    \ by the words of its headline: event_decision (debated) or event_uncontested_item (not). A lead for a person to check."
+  config:
+    materialized: table
+    contract:
+      enforced: true
+    tags:
+    - marts
+    - open_data
+  constraints:
+  - type: foreign_key
+    columns:
+    - event_meeting_id
+    to: ref('event_meeting')
+    to_columns:
+    - event_meeting_id
+  columns:
+  - name: alpr_decision_id
+    description: "Primary key: the source row's id (event_decision_id or event_uncontested_item_id)."
+    data_type: text
+    constraints:
+    - type: not_null
+    - type: primary_key
+    data_tests:
+    - unique
+    - not_null
+  - name: event_meeting_id
+    description: The analysed meeting.
+    data_type: integer
+    constraints:
+    - type: not_null
+    data_tests:
+    - not_null
+  - name: contested
+    description: True when debated.
+    data_type: boolean
+    constraints:
+    - type: not_null
+    data_tests:
+    - not_null
+  - name: item_id
+    description: The item within the analysis.
+    data_type: text
+  - name: headline
+    description: "What was decided, as the analysis wrote it."
+    data_type: text
+  - name: outcome
+    description: Outcome as extracted; free text.
+    data_type: text
+  - name: meeting_date
+    description: Day of the meeting; empty when unknown.
+    data_type: date
+  - name: jurisdiction_name
+    description: Name of the place that met.
+    data_type: text
+  - name: state_code
+    description: 2-letter state code.
+    data_type: text
+  - name: state
+    description: Full state name.
+    data_type: text
+  - name: video_id
+    description: YouTube id of the recording.
+    data_type: text
+- name: health_decision
+  description: "One row per decision a local meeting took on public health (#5964), found by the words of its headline:\
+    \ event_decision (debated) or event_uncontested_item (not). A lead for a person to check."
+  config:
+    materialized: table
+    contract:
+      enforced: true
+    tags:
+    - marts
+    - open_data
+  constraints:
+  - type: foreign_key
+    columns:
+    - event_meeting_id
+    to: ref('event_meeting')
+    to_columns:
+    - event_meeting_id
+  columns:
+  - name: health_decision_id
+    description: "Primary key: the source row's id (event_decision_id or event_uncontested_item_id)."
+    data_type: text
+    constraints:
+    - type: not_null
+    - type: primary_key
+    data_tests:
+    - unique
+    - not_null
+  - name: event_meeting_id
+    description: The analysed meeting.
+    data_type: integer
+    constraints:
+    - type: not_null
+    data_tests:
+    - not_null
+  - name: contested
+    description: True when debated.
+    data_type: boolean
+    constraints:
+    - type: not_null
+    data_tests:
+    - not_null
+  - name: item_id
+    description: The item within the analysis.
+    data_type: text
+  - name: headline
+    description: "What was decided, as the analysis wrote it."
+    data_type: text
+  - name: outcome
+    description: Outcome as extracted; free text.
+    data_type: text
+  - name: meeting_date
+    description: Day of the meeting; empty when unknown.
+    data_type: date
+  - name: jurisdiction_name
+    description: Name of the place that met.
+    data_type: text
+  - name: state_code
+    description: 2-letter state code.
+    data_type: text
+  - name: state
+    description: Full state name.
+    data_type: text
+  - name: video_id
+    description: YouTube id of the recording.
+    data_type: text

@@ -14,7 +14,8 @@ import pyarrow.csv
 import pyarrow.parquet as pq
 import pytest
 from hosting.open_data.build_release import BuildError, build
-from hosting.open_data.models import TABLES, arrow_schema
+from hosting.open_data.tables import TABLES, arrow_schema
+from hosting.open_data.tables import main as tables_main
 from hosting.open_data.validate_release import main, sha256, validate
 
 PLACE = {
@@ -23,33 +24,35 @@ PLACE = {
 }  # fmt: skip
 CHECKED = {"verified_date": "2026-12-01"}
 ACTION = {
-    **PLACE, **CHECKED, "action_id": "a1", "body_id": "b1", "outcome": "approved", "meeting_date": "2026-11-03",
+    **PLACE, **CHECKED, "governing_body_id": "b1", "outcome": "approved", "meeting_date": "2026-11-03",
     "official_source_url": "https://www.testville.gov/minutes.pdf", "source_type": "minutes",
 }  # fmt: skip
 ROWS = {
     "us_local_jurisdictions_portals": {
-        **PLACE, **CHECKED, "jurisdiction_name": "Testville", "jurisdiction_type": "city",
+        **PLACE, **CHECKED, "display_name": "Testville", "jurisdiction_type": "city",
         "website_url": "https://www.testville.gov", "agenda_portal_url": "https://testville.legistar.com/Calendar.aspx",
-        "portal_vendor": "legistar",
+        "platform": "legistar",
     },
     "us_local_governing_bodies": {
-        **PLACE, **CHECKED, "body_id": "b1", "body_name": "Testville City Council",
-        "governing_body_type": "city_council", "official_source_url": "https://www.testville.gov/council",
+        **PLACE, "governing_body_id": "b1", "body_name": "Testville City Council", "body_type": "council",
+        "body_group": "governing", "is_primary": "true",
     },
     "us_local_officials_roster": {
-        **PLACE, "official_term_id": "o1", "body_id": "b1", "governing_body_type": "city_council",
-        "official_name": "Pat Example", "role_title": "Council Member", "term_start_year": "2024",
-        "official_profile_url": "https://www.testville.gov/council", "office_email": "council@testville.gov",
+        **PLACE, "body_membership_id": "o1", "governing_body_id": "b1", "body_type": "council",
+        "member_name": "Pat Example", "role": "council_member", "role_title": "Council Member", "start_date": "2024-01-02",
+        "official_source_url": "https://www.testville.gov/council", "email": "council@testville.gov",
         "as_of_date": "2026-12-01",
     },
     "local_action_index_flock_alpr": {
-        **ACTION, "action_stage": "contract_new", "technology_tag": "license_plate_reader",
+        **ACTION, "alpr_decision_id": "a1", "action_stage": "contract_new", "technology_tag": "license_plate_reader",
         "vendor_tag": "flock_safety", "contract_amount_usd": "1234.50",
     },
     "local_action_index_data_centers": {
-        **ACTION, "action_stage": "moratorium", "effective_date": "2026-11-03", "expiration_date": "2027-05-03",
+        **ACTION, "data_center_decision_id": "a1", "action_stage": "moratorium", "effective_date": "2026-11-03", "expiration_date": "2027-05-03",
     },
-    "local_action_index_health": {**ACTION, "action_stage": "ordinance", "health_topic": "water_fluoridation"},
+    "local_action_index_health": {
+        **ACTION, "health_decision_id": "a1", "action_stage": "ordinance", "health_topic": "water_fluoridation",
+    },
 }  # fmt: skip
 ALPR = "local_action_index_flock_alpr"
 OFFICIALS = "us_local_officials_roster"
@@ -131,12 +134,12 @@ def test_a_column_nobody_defined_fails(release):
         (OFFICIALS, {"jurisdiction_id": "nowhere_0199999"}, "jurisdiction_id is not in"),
         ("local_action_index_data_centers", {"jurisdiction_id": "x"}, "jurisdiction_id is not in"),
         ("local_action_index_health", {"jurisdiction_id": "x"}, "jurisdiction_id is not in"),
-        (ALPR, {"body_id": "b2"}, "body_id is not in us_local_governing_bodies"),
+        (ALPR, {"governing_body_id": "b2"}, "governing_body_id is not in us_local_governing_bodies"),
         (ALPR, {"record_number": "word " * 60}, "over 200 characters"),
         (ALPR, {"outcome": "a win for residents"}, "outcome: "),
-        (OFFICIALS, {"office_email": "pat@gmail.com"}, "not on a government domain"),
+        (OFFICIALS, {"email": "pat@gmail.com"}, "not on a government domain"),
         (OFFICIALS, {"role_title": "Member (205) 555-0100"}, "phone number"),
-        (OFFICIALS, {"district_or_seat": "12 Example Oak Street"}, "street address"),
+        (OFFICIALS, {"district": "12 Example Oak Street"}, "street address"),
         ("local_action_index_data_centers", {"action_stage": "denied"}, "must have the same outcome"),
     ],
 )
@@ -154,7 +157,7 @@ def test_a_missing_source_or_date_fails(release, column):
 
 
 def test_a_repeated_primary_key_fails(release):
-    assert any("action_id repeats" in e for e in tamper(release, ALPR, lambda d: pa.concat_tables([d, d])))
+    assert any("alpr_decision_id repeats" in e for e in tamper(release, ALPR, lambda d: pa.concat_tables([d, d])))
 
 
 def test_an_unknown_host_is_only_a_warning(release):
@@ -205,6 +208,16 @@ def test_neutral_line_matches_the_site():
     templates = root / "packages/hosting/src/hosting/open_data/templates"
     for name in ("huggingface/README.md", "github/README.md", "kaggle/dataset-metadata.json", "kaggle/starter-notebook.ipynb"):
         assert line in (templates / name).read_text(), name
+
+
+def test_the_released_tables_are_the_dbt_tables():
+    """Names, types, keys and labels come from the warehouse schema, never from a second list (#5964)."""
+    assert tables_main(["--check", "--schema", str(Path(__file__).parents[3] / "dbt_project/models/marts/_schema_open_data.yml")]) == 0
+
+
+def test_a_government_with_no_link_fails(release):
+    name = "us_local_jurisdictions_portals"
+    assert any("at least one link" in e for e in tamper(release, name, put(name, website_url=None, agenda_portal_url=None)))
 
 
 def test_the_check_runs_from_a_copy_without_the_hosting_package(tmp_path):

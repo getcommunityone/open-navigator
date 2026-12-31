@@ -49,7 +49,7 @@ from datasets import load_dataset
 repo = "CommunityOne/us-local-government-actions"
 places = load_dataset(repo, "us_local_jurisdictions_portals", split="train", revision="$version").to_pandas()
 actions = load_dataset(repo, "local_action_index_data_centers", split="train", revision="$version").to_pandas()
-actions.merge(places[["jurisdiction_id", "jurisdiction_name", "website_url"]], on="jurisdiction_id", validate="m:1")
+actions.merge(places[["jurisdiction_id", "display_name", "website_url"]], on="jurisdiction_id", validate="m:1")
 ```
 
 Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school district can share one. Keep `fips` and
@@ -73,7 +73,7 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 | Places and Census IDs | U.S. Census Bureau (public domain) |
 | OCD IDs | [Open Civic Data division IDs](https://github.com/opencivicdata/ocd-division-ids) |
 | Websites and portals | Each government's own site and its meeting portal |
-| Officials | The government page in `official_profile_url` |
+| Officials | The government page in `official_source_url` |
 | Actions | The agenda, minutes, ordinance, contract, notice or recording in `official_source_url` |
 
 Some actions were first found by software that reads public meeting records. No row is released without a link to the
