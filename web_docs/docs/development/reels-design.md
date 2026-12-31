@@ -70,7 +70,10 @@ Open Publica MP4 recordings on archive.org.
 | API | `GET /api/reels` | The list the page reads |
 
 `decision_clip` keeps the decision's own words (`headline`, `outcome`) and its counted vote (`vote_yes`, `vote_no`, empty when
-the record gives no count). The page plays from `clip_start_seconds` to `clip_end_seconds`. `meeting_clip_number` counts a
+the record gives no count). A clip's own minute runs from `clip_start_seconds` to `clip_end_seconds`.
+`discussion_end_seconds` is how far the page may play on, to hear the discussion out (owner, 31 December 2026, #5949): the end
+of the recorded window, but never into a moment held out because it may show a young person, and never past the recording's next
+clip. It is empty for a window over two hours, which is a misread, and for topic clips. `meeting_clip_number` counts a
 meeting's clips in order, so the feed can show one clip from each meeting before a second from any.
 
 The decision clips are rebuilt by hand, in this order: `int_recording_last_caption`, `decision_clip`, `decision_clip_topic`. Until
@@ -90,7 +93,7 @@ The decision clips are rebuilt by hand, in this order: `int_recording_last_capti
 | `meeting` | An `event_meeting_id`: that meeting's clips |
 | `q` | Words to find, 2 to 80 characters: [the search](#search-reels) |
 
-Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `headline`, `outcome`,
+Each item has `reel_id`, `kind`, `topics` (each a `slug` and `name`), `topic_mentions`, `matched_phrases`, `event_decision_id`, `event_meeting_id`, `video_id`, `player` (`youtube` or `file`), `media_url` (archive.org video URL for `file` clips, null for YouTube), `start_seconds`, `end_seconds`, `discussion_end_seconds`, `headline`, `outcome`,
 `vote_yes`, `vote_no`, `theme`, `summary`, `jurisdiction_id`, `jurisdiction_name`, `state_code`, `state`, `body_name` and
 `meeting_date`. A topic clip has no `event_decision_id`, `outcome`, vote, `theme` or `summary`, and its `event_meeting_id` is null
 when the recording has no meeting page. `theme` is the decision's own theme, or null. `summary` is the AI's sentence on what was decided, the same
