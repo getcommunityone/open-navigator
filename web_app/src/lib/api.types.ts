@@ -21294,6 +21294,8 @@ export interface components {
         };
         /** ReelsNear */
         ReelsNear: {
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
             /** Items */
             items: components["schemas"]["ReelClip"][];
             /** Kinds */

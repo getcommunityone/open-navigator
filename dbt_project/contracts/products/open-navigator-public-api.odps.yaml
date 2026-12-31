@@ -550,6 +550,16 @@ outputPorts:
   contractId: open-navigator-public-reel_topic
   type: table
   description: One row per (clip, topic).
+- name: reel_area
+  version: 1.0.0
+  contractId: open-navigator-public-reel_area
+  type: table
+  description: One row per clip, level (block, block_group, tract, zip) and area its decision names.
+- name: census_tract_zip
+  version: 1.0.0
+  contractId: open-navigator-public-census_tract_zip
+  type: table
+  description: 'One row per 2020 Census tract with residents: the ZIP area most of them live in.'
 - name: meeting_roll_call_item
   version: 1.0.0
   contractId: open-navigator-public-meeting_roll_call_item
