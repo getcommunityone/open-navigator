@@ -167,6 +167,8 @@ def test_place_names_cover_census_names_and_saint() -> None:
         "St Paul": "saint paul",
         "Saint Paul": "saint paul",
         "City of Raleigh": "city of raleigh",
+        "City of St. Louis": "city of saint louis",
+        "Butte-Silver Bow (balance)": "butte",
     }.items():
         names = official_contacts.place_names(given)
         assert wanted in names and f"city of {wanted}" in names, given

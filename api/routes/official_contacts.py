@@ -120,11 +120,20 @@ _SQL = """
 
 # The Census Bureau's names for a city that runs one government with its county. dbt does the same in the macro
 # city_match_key; both are tested on the same names.
-_JOINT_CITY = re.compile(
-    r"(\s(metropolitan|metro|consolidated|unified)(\s+government)?(\s*\(balance\))?|\surban county)$"
-    r"|^(macon-bibb county|anaconda-deer lodge county|hartsville/trousdale county|butte-silver bow(\s*\(balance\))?)$"
-)
-_CENSUS_ENDING = re.compile(r"(\s*\(balance\)|\smunicipality)$")
+_JOINT_ENDINGS = tuple(
+    f" {kind}{government}"
+    for kind in ("metropolitan", "metro", "consolidated", "unified")
+    for government in (" government", "")
+) + (" urban county",)
+_JOINT_NAMES = {"macon-bibb county", "anaconda-deer lodge county", "hartsville/trousdale county", "butte-silver bow"}
+
+
+def _with_saint(name: str) -> str:
+    """"st. paul" and "st paul" -> "saint paul", after "city of", "town of" or "village of" too, as the SQL does."""
+    kind = next((k for k in ("city of ", "town of ", "village of ") if name.startswith(k)), "")
+    rest = name.removeprefix(kind)
+    st = next((k for k in ("st. ", "st ") if rest.startswith(k)), None)
+    return f"{kind}saint {rest.removeprefix(st)}" if st else name
 
 
 def place_names(city: str) -> list[str]:
@@ -132,14 +141,15 @@ def place_names(city: str) -> list[str]:
     is longer ("Macon-Bibb County" -> "macon"), each also as "city of", "town of" and "village of", "St." as "Saint"."""
     given = " ".join(city.lower().split())
     names = [given, given.removesuffix(" government")]
-    if _JOINT_CITY.search(given):
-        names.append(re.split(r"[-/,]", given, maxsplit=1)[0].strip())
+    # Plain string work, no regex on a reader's input.
+    short = given.removesuffix("(balance)").strip()
+    if short in _JOINT_NAMES or short.endswith(_JOINT_ENDINGS):
+        names.append(re.split(r"[-/,]", short, maxsplit=1)[0].strip())
     elif given == "urban honolulu":
         names.append("honolulu")
     else:
-        names.append(_CENSUS_ENDING.sub("", given))
-    saints = [re.sub(r"^((?:city|town|village) of )?st\.? ", r"\1saint ", n) for n in names]
-    unique = list(dict.fromkeys(saints))
+        names.append(short.removesuffix(" municipality"))
+    unique = list(dict.fromkeys(_with_saint(n) for n in names))
     return unique + [f"{kind} of {n}" for n in unique for kind in ("city", "town", "village")]
 
 

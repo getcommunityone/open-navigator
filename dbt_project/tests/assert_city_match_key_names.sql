@@ -14,6 +14,7 @@ with c (given, wanted) as (
         ('St. Paul', 'saint paul'),
         ('Saint Paul', 'saint paul'),
         ('Winston-Salem', 'winston salem'),
+        ('Butte-Silver Bow (balance)', 'butte'),
         ('City of Raleigh', 'raleigh'),
         ('Miami-Dade County', 'miami dade')
 )
