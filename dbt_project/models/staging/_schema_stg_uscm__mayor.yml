@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_uscm__mayor
+    description: >
+      Mayors on the U.S. Conference of Mayors' "Meet the Mayors" list (#5906), the newest reading only, one row per state
+      and city. Feeds int_uscm__mayor.
+    columns:
+      - name: uscm_mayor_id
+        description: "Key: 'uscm:' and the md5 of the state code and the lower-case city name."
+        tests: [unique, not_null]
+      - name: state_code
+        description: "Two-letter state code."
+        tests: [not_null]
+      - name: municipality_name
+        description: "The city as the list prints it."
+        tests: [not_null]
+      - name: full_name
+        description: "The mayor as the list prints it."
+        tests: [not_null]
+      - name: next_election_date
+        description: "The city's next mayoral election, or null when the list gives no plain date."
+      - name: source_url
+        description: "The list's page."
+      - name: read_at
+        description: "When the list was read."

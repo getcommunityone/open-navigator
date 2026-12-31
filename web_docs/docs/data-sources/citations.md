@@ -2457,6 +2457,7 @@ Known gaps across the group, as of that review:
 - [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
 - [Open States / Plural Policy](#open-states--plural-policy)
 - [LegiScan](#legiscan)
+- [U.S. Conference of Mayors](#us-conference-of-mayors)
 
 ### U.S. Census Bureau
 
@@ -2467,6 +2468,19 @@ Known gaps across the group, as of that review:
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
 - **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
+
+### U.S. Conference of Mayors
+
+**Organization:** The United States Conference of Mayors
+**What they do:** The nonpartisan organization of cities with 30,000 or more people. It lists each city's mayor and next
+mayoral election.
+
+- **Website:** https://www.usmayors.org/mayors/meet-the-mayors/
+- **How we use it:** the name of the mayor, for cities where no other source names one, until the city's next mayoral
+  election ([#5906](https://github.com/getcommunityone/open-navigator/issues/5906)). 1,431 mayors, read 10 May 2026.
+  See [Officials from their own pages](../development/official-directory-pages.md).
+- **robots.txt / access (checked 31 Dec 2026):** robots.txt allows these pages, but the site answers automated reading with a
+  403, so we no longer read it.
 
 ### Census Geocoder (U.S. Census Bureau)
 
