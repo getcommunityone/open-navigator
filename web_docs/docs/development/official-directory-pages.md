@@ -119,6 +119,9 @@ The Conference's "Meet the Mayors" list covers cities of about 30,000 people and
   mayors, because the page fills in after a search, but archive.org does have the Conference's election results pages,
   the newest from 12 November 2026.
 
+- **Where they show.** The list gives no phone or email, so `GET /api/officials/contacts` names these mayors under
+  `members`, with `source_name` "U.S. Conference of Mayors", and the town page credits it under the name (#5934).
+
 ### Newly elected mayors, from archive.org (#5913)
 
 `python -m scrapers.uscm.election_winners --apply` reads one archive.org copy of the Conference's results page (12 November

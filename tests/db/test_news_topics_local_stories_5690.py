@@ -10,7 +10,7 @@ import asyncio
 import asyncpg
 import pytest
 
-from api.routes.news import build_local_news_query
+from api.routes.news import build_local_news_query, county_of_place
 
 PLACE = "testville_0100000"
 
@@ -65,3 +65,23 @@ def _served(dsn: str, topics: list[str] | None) -> set[str]:
 )
 def test_local_stories_keep_to_the_asked_topics(seeded_db: str, topics, served) -> None:
     assert _served(seeded_db, topics) == served
+
+
+def test_a_towns_county_is_found_and_its_stories_come_too_5937(seeded_db: str) -> None:
+    async def go() -> tuple:
+        conn = await asyncpg.connect(seeded_db)
+        try:
+            await conn.execute(SETUP + f"""
+                ALTER TABLE jurisdictions ADD COLUMN geoid text, ADD COLUMN jurisdiction_type text;
+                UPDATE jurisdictions SET geoid = '01001', jurisdiction_type = 'county' WHERE name = 'Otherton';
+                CREATE TEMP TABLE jurisdiction_county (jurisdiction_id text, county_geoid text);
+                INSERT INTO jurisdiction_county VALUES ('{PLACE}', '01001'), ('otherton_0100001', '01001');
+            """)
+            county = await county_of_place(conn, PLACE)
+            sql, params = build_local_news_query("AL", None, PLACE, None, county)
+            return county, await county_of_place(conn, county), {r["news_story_id"] for r in await conn.fetch(sql, *params)}
+        finally:
+            await conn.close()
+
+    # A county has no county of its own, so its page stays as it was.
+    assert asyncio.run(go()) == ("otherton_0100001", None, {"safety", "zoning", "unknown", "no_item", "elsewhere"})

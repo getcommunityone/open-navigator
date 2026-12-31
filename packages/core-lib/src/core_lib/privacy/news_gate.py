@@ -26,10 +26,12 @@ WITHHOLD_TERMS_CASE_SENSITIVE: frozenset[str] = frozenset(['ICE'])
 ORDINARY_WORDS: frozenset[str] = frozenset(
     ["art", "bill", "camera", "case", "chase", "chip", "court", "day", "development", "family", "grant", "homeowners", "hope", "housing", "investment", "laws", "long", "major", "may", "miles", "owner", "partnership", "power", "price", "red", "said", "sue", "summer", "supreme", "will", "worth"]
 )
-# Business and building names that hold a given name (seed news_non_person_names, #5295). A short reviewed list of exact
-# phrases, lower-case letters and spaces. Only the words inside a matched phrase are excused: the same word elsewhere in
+# Business and building names, and holidays (#5928), that hold a given name (seed news_non_person_names, #5295). A short
+# reviewed list of exact phrases, lower-case letters and spaces; a space also matches an apostrophe ("New Year's Eve"). Only the words inside a matched phrase are excused: the same word elsewhere in
 # the headline ("Rural King manager John King") still counts as a name.
-NON_PERSON_PHRASES: frozenset[str] = frozenset(["benjamin barnes ymca", "rural king"])
+NON_PERSON_PHRASES: frozenset[str] = frozenset(
+    ["benjamin barnes ymca", "christmas eve", "new year s eve", "new years eve", "rural king"]
+)
 
 # Websites whose stories are never served as news (#5603), host -> publisher name (seed news_excluded_source, which says why
 # for each). Two kinds only: hate sites (AGENTS.md, "Content safety"), and the outlets of groups that argue for one side of a
@@ -62,7 +64,7 @@ EXCLUDED_SOURCES: dict[str, str] = {
     "momsdemandaction.org": "Moms Demand Action",
 }
 
-_NON_PERSON_RE = re.compile(r"\b(" + "|".join(sorted(NON_PERSON_PHRASES)) + r")\b")
+_NON_PERSON_RE = re.compile(r"\b(" + "|".join(sorted(NON_PERSON_PHRASES)).replace(" ", "[ '’]") + r")\b")
 _TERM_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS)) + r")\b", re.IGNORECASE)
 _TERM_CS_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS_CASE_SENSITIVE)) + r")\b")
 _INITIAL_RE = re.compile(r"(^|[^A-Za-z.])[A-Z]\.\s")

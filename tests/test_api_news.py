@@ -40,6 +40,9 @@ class _Conn:
         if sql is news_routes.TOPIC_TRACKED_SQL:
             self.calls.append((sql, params))
             return self.tracked
+        if sql is news_routes.COUNTY_ID_SQL:
+            self.calls.append((sql, params))
+            return getattr(self, "county", None)
         if sql is news_routes.NEWS_CHECKED_SQL:
             self.calls.append((sql, params))
             if self.checked_error:
@@ -316,6 +319,16 @@ def test_a_given_name_in_a_county_name_passes_when_the_state_is_known(title):
     assert news_gate.headline_withheld(title, state_code="AL") is None
 
 
+@pytest.mark.parametrize("title", ["Metro Animal Shelter Reopens Christmas Eve", "City Offices Close on New Year's Eve", "City offices close on New Year’s Eve", "New Years Eve road closures"])
+def test_a_holiday_is_not_a_person_5928(title):
+    assert news_gate.headline_withheld(title, state_code="AL") is None
+
+
+@pytest.mark.parametrize("title", ["Eve Example speaks at council", "John King reopens the shelter on Christmas Eve", "Council's Eve Example resigns"])
+def test_a_person_beside_a_holiday_is_still_withheld_5928(title):
+    assert news_gate.headline_withheld(title, state_code="AL") == "name"
+
+
 def test_a_person_with_a_place_surname_is_still_withheld():
     assert not news_routes.passes_name_gate("John Walker arrested after data center vote", "AL", "Tuscaloosa")
     assert news_gate.headline_withheld("John Walker speaks against data center rezoning", state_code="AL") == "name"
@@ -435,6 +448,34 @@ def test_a_place_without_a_topic_gets_its_news_site_stories_newest_first(monkeyp
     assert local["title_marked"] == "<mark>City Council</mark> delays budget vote"
     assert local["archive_url"].startswith("https://web.archive.org/web/")
     assert body["items"][1]["archive_url"] is None
+
+
+CITY, COUNTY = "tuscaloosa_0177256", "tuscaloosa_01125"
+
+
+def test_a_towns_news_holds_its_countys_stories_marked_with_the_county_5937(monkeypatch):
+    county = {"jurisdiction_id": COUNTY, "jurisdiction_name": "Tuscaloosa County"}
+    conn = _LocalConn([], [
+        _local(news_story_id="c1", title="Tuscaloosa County Provides Warm Shelter", story_at=datetime(2026, 12, 22, tzinfo=UTC), **county),
+        _local(news_story_id="c2", title="City Council delays budget vote!", story_at=datetime(2026, 12, 21, tzinfo=UTC), **county),
+        _local(jurisdiction_id=CITY),
+    ])
+    conn.county = COUNTY
+    body = _get(monkeypatch, conn, {"jurisdiction_id": CITY, "include_county": "true"}).json()
+    # c2 is the town's own headline held for the county too: it shows once, as the town's.
+    assert [(i["news_story_id"], i["county_name"]) for i in body["items"]] == [("c1", "Tuscaloosa County"), ("l1", None)]
+    assert body["total"] == 2
+    scopes = [params for sql, params in conn.calls if "FROM news_story s" in sql or "FROM place_local_news l" in sql]
+    assert len(scopes) == 2 and all([CITY, COUNTY] in params for params in scopes)
+
+
+def test_a_place_with_no_known_county_or_no_ask_for_it_is_that_government_alone_5937(monkeypatch):
+    for asked in ({}, {"include_county": "true"}):  # with the ask, the county is simply unknown
+        conn = _LocalConn([], [_local(jurisdiction_id=CITY)])
+        body = _get(monkeypatch, conn, {"jurisdiction_id": CITY, **asked}).json()
+        assert [i["county_name"] for i in body["items"]] == [None]
+        assert any(sql is news_routes.COUNTY_ID_SQL for sql, _ in conn.calls) is bool(asked)
+        assert any(CITY in params and "l.jurisdiction_id = $6::text" in sql for sql, params in conn.calls)
 
 
 def test_a_topic_request_reads_no_news_site_stories(monkeypatch):
