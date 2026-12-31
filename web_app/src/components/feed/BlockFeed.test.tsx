@@ -41,6 +41,14 @@ describe('My block', () => {
     expect(html).toContain('never your address')
   })
 
+  it('signed out, opens the one-time look and says what each way shows', () => {
+    const html = renderToStaticMarkup(<MemoryRouter><BlockFeedView saved={undefined} failed={false} town="Testville" signedOut /></MemoryRouter>)
+    expect(html).toMatch(/<a [^>]*href="\/near-home"[^>]*>See what’s near me<\/a>/)
+    // A ZIP code lists places and no decisions (`POST /api/near-home`), so the card never promises them for one.
+    expect(html).toContain('Your location adds decisions within a mile.')
+    expect(html).toContain('No account needed.')
+  })
+
   it('says a failure is a failure, not "none"', () => {
     for (const html of [draw(undefined, true), draw(saved(near({ counts: {}, items: [], unavailable: ['decision'] }))), draw(saved(null))]) {
       expect(html).toContain('role="alert"')

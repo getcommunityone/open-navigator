@@ -19,7 +19,7 @@ export default function QuestionFrameProfileView({ profile }: { profile: Questio
       <ChartFrame
         title={
           <span id="question-frame-profile-heading">
-            Arguments by frame ({profile.total_arguments} recurring point
+            Why people spoke for and against ({profile.total_arguments} recurring point
             {profile.total_arguments === 1 ? '' : 's'}
             {profile.total_places > 0
               ? ` across ${profile.total_places} place${profile.total_places === 1 ? '' : 's'}`
@@ -32,7 +32,7 @@ export default function QuestionFrameProfileView({ profile }: { profile: Questio
           { key: 'pro', label: 'Snippets for', color: BAR_COLORS.pro },
           { key: 'con', label: 'Snippets against', color: BAR_COLORS.con },
         ]}
-        titleSupport="Counts sum canonical_argument.member_count (clustered argument snippets from competing_views), not unique places or officials."
+        titleSupport="Counts add up recorded points from meetings, not unique places or officials."
         source={<NeutralLineNote className="mt-1 text-xs text-gray-600" />}
       >
         <ul className="space-y-3">
@@ -45,11 +45,6 @@ export default function QuestionFrameProfileView({ profile }: { profile: Questio
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <span className="font-semibold text-gray-900">
                     {f.everyday_frame}
-                    {f.frame_label && f.frame_label !== f.everyday_frame && (
-                      <span className="ml-1.5 text-xs font-normal text-gray-600">
-                        ({f.frame_label})
-                      </span>
-                    )}
                   </span>
                   <span className="text-xs text-gray-700">
                     <span className="font-semibold text-green-800">

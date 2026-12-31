@@ -98,7 +98,7 @@ models:
           everyone without either source.
         data_type: text
       - name: is_current
-        description: "True when the term is open-ended or ends on/after the current-term cutoff."
+        description: "True while the term is open-ended or hasn't ended. A mayor whose Open States term ended counts only when the U.S. Conference of Mayors or the city's own site still names them (#5943)."
         data_type: boolean
         constraints:
           - type: not_null

@@ -34,6 +34,7 @@ from api.routes.official_contacts import (
     MAX_OFFICIALS,
     OfficialContact,
     _county_key,
+    place_names,
     shape,
 )
 from api.routes.search_postgres import get_db_pool
@@ -242,7 +243,7 @@ async def governing_body_officials(body: OfficialsRequest, response: Response) -
     if resolved.basis == "county":
         sql, key = COUNTY_OFFICIALS_SQL, _county_key(gov.name)
     else:
-        sql, key = PLACE_OFFICIALS_SQL, place_key(gov.name)
+        sql, key = PLACE_OFFICIALS_SQL, place_names(place_key(gov.name))
     with tracer.start_as_current_span("governing-body.officials") as span:
         span.set_attribute("governing_body.basis", resolved.basis)
         span.set_attribute("governing_body.state", state_code)
