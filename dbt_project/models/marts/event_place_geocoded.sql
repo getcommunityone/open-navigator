@@ -1,12 +1,7 @@
 {{
     config(
-        materialized='table',
+        materialized='view',
         tags=['marts', 'event-extraction', 'ai', 'geocode'],
-        indexes=[
-            {'columns': ['latitude', 'longitude'], 'type': 'btree'},
-            {'columns': ['place_id', 'analysis_id'], 'type': 'btree'},
-            {'columns': ['event_place_id', 'extracted_at'], 'type': 'btree'},
-        ],
         post_hook="{{ republish_home_views(['event_place_geocoded']) }}"
     )
 }}
@@ -14,14 +9,13 @@
 /*
 public.event_place_geocoded — event_place enriched with cached geocodes.
 
-WHY materialized as an indexed table (#5947):
-  event_place is native range-partitioned (14 partitions, ~98k rows) and APPEND-only.
-  When this model was a view, every My block / Near home lookup scanned all partitions,
-  ran regexp_replace over every row, and joined bronze.place_geocode_cache + gold.event_place_home
-  (~1.26s warm on local Postgres, with zero spatial index). gold.event_place_home is already a
-  table refreshed by dbt, so materializing event_place_geocoded lets Postgres index
-  (latitude, longitude), (place_id, analysis_id), and (event_place_id, extracted_at), and lets
-  Lakebase publishes (#4337) inherit those indexes.
+WHY a downstream view (not an in-place change to event_place):
+  event_place is native range-partitioned and APPEND-only, so an in-place COALESCE
+  would only apply to rows at insert time and would NOT pick up geocodes that land
+  in the cache later. bronze.place_geocode_cache is filled asynchronously (a smoke
+  run today, a full nationwide backfill later), so the enrichment must re-resolve
+  on every read. A view over event_place LEFT JOINed to the cache does exactly
+  that with zero storage churn and preserves event_place as the raw extract.
 
 KEY: joins on the cache's geocode_key, which is defined as
   lower(collapse-whitespace(coalesce(normalized_address, geocode_query, raw_text)))
