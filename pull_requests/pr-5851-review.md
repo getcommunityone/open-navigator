@@ -5,7 +5,7 @@ title: "fix(reels): hide YouTube clips whose video is gone on card, strip, and s
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: c78e11aabdb82dd14b4f9a3ee9bd4039defb5f7f
+head_sha: 06ed8b4ad179928ab2805860af650b764253d0b2
 verdict: approve
 ---
 
@@ -24,6 +24,7 @@ Automated review (#648) for PR #5851 on `fix/5785-reels-hide-missing-youtube`. H
 - `dbt_project/models/staging/stg_youtube__video_gone.sql`
 - `packages/scrapers/src/scrapers/youtube/check_reel_thumbnails.py`
 - `packages/scrapers/tests/test_check_reel_thumbnails_5785.py`
+- `pull_requests/pr-5851-review.md`
 - `web_app/src/components/reels/ReelStage.tsx`
 - `web_app/src/components/reels/ReelStill.tsx`
 - `web_app/src/components/reels/ReelsStrip.tsx`
@@ -34,7 +35,7 @@ Automated review (#648) for PR #5851 on `fix/5785-reels-hide-missing-youtube`. H
 
 ## CI Status
 
-See the PR checks on `c78e11aabdb8`.
+See the PR checks on `06ed8b4ad179`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
