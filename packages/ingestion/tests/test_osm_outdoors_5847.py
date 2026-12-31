@@ -190,7 +190,7 @@ def test_a_load_that_breaks_part_way_commits_nothing(monkeypatch, tmp_path):
     row = ("overture", "a", "park", "P", "w1", 33.2, -87.5, None, None, None, "{}")
 
     class Cur:
-        batches = [[row], [row]]
+        batches = [[row], [row]]  # noqa: RUF012 - one use in this test
 
         def execute(self, sql):
             return self

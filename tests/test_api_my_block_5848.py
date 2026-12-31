@@ -21,13 +21,13 @@ SOURCE = {"source_url": "https://example.org/x", "attribution": "© Test"}
 
 
 def _near(kind: str, **kw: Any) -> dict[str, Any]:
-    base = dict(kind=kind, id=f"{kind}:1", name="Stand-in", detail=None, master_org_id=None, latitude=33.2, longitude=-87.5, day=None)
+    base = {"kind": kind, "id": f"{kind}:1", "name": "Stand-in", "detail": None, "master_org_id": None, "latitude": 33.2, "longitude": -87.5, "day": None}
     return base | SOURCE | kw
 
 
 def _out(kind: str, **kw: Any) -> dict[str, Any]:
-    base = dict(kind=kind, id=f"o:{kind}", name=None, sport=None, parking_type=None, access=None, has_fee=None, latitude=33.2,
-                longitude=-87.5, parking_spaces=None, accessible_spaces=None, line_geojson=None)  # fmt: skip
+    base = {"kind": kind, "id": f"o:{kind}", "name": None, "sport": None, "parking_type": None, "access": None, "has_fee": None, "latitude": 33.2,
+                "longitude": -87.5, "parking_spaces": None, "accessible_spaces": None, "line_geojson": None}  # fmt: skip
     return base | SOURCE | kw
 
 

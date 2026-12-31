@@ -236,7 +236,7 @@ async def my_block(body: MyBlockRequest, response: Response) -> MyBlock:
                             unread(table, exc)
                             continue
                         answer.items.extend(_item(r) for r in rows if not is_unsafe(r["name"]))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the reader gets an "unavailable" answer, not an error page
             logger.error("my block failed: {}", type(exc).__name__)
             span.set_attribute("my_block.failed", type(exc).__name__)
             raise HTTPException(status_code=503, detail="My block is unavailable right now.") from None
