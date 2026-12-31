@@ -37,6 +37,9 @@ vi.mock('./TopPlaces', () => ({
   default: () => <div data-testid="mock-top-places" />,
 }))
 
+// The reader's own town (#5791) has its own test; this map has no reader.
+vi.mock('../../hooks/useMyTowns', () => ({ useOwnTowns: () => ({ towns: [], pending: false, failed: false }) }))
+
 const openState = vi.fn()
 const openCounty = vi.fn()
 vi.mock('../../hooks/useMapDrill', () => ({
