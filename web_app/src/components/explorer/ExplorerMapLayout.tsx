@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { MapPicker, type PickerOption } from './MapPickers'
 import MapStatusBar from './MapStatusBar'
@@ -20,6 +21,8 @@ interface Props {
   status: string
   /** The right column's cards. */
   aside: ReactNode
+  /** The right column's first card on a wide screen; on a narrow one it comes right after the map (#5791). */
+  first?: ReactNode
   /** Drawn right under the map. */
   children?: ReactNode
   /** Drawn last: under the map's column on a wide screen, after the right column's cards on a phone. */
@@ -30,8 +33,9 @@ interface Props {
 
 /** The local government maps' layout (#5286), the same as the census map's (#5538): the pickers, the map and its dark bar on
  *  the left, the area's details on the right. */
-export default function ExplorerMapLayout({ map, state, onState, county, status, aside, children, after, mapRef }: Props) {
+export default function ExplorerMapLayout({ map, state, onState, county, status, aside, first, children, after, mapRef }: Props) {
   const open = county?.value ? county : null
+  const wide = useMediaQuery('(min-width: 1024px)')
   const bar = open ? (
     <MapStatusBar level="County" status={status} onReset={() => open.onPick(null)} resetLabel={`Show all of ${STATE_CODE_TO_NAME[state ?? ''] ?? 'the state'}`} />
   ) : (
@@ -49,9 +53,13 @@ export default function ExplorerMapLayout({ map, state, onState, county, status,
             {map(bar)}
           </div>
         </div>
+        {wide ? null : first}
         {children}
       </div>
-      <aside className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">{aside}</aside>
+      <aside className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {wide ? first : null}
+        {aside}
+      </aside>
       {after ? <div className="min-w-0 lg:col-start-1 lg:row-start-2">{after}</div> : null}
     </div>
   )
