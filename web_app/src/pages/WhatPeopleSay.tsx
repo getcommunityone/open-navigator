@@ -56,7 +56,8 @@ function Subjects({ m, state, townId }: { m: DataCenterCommentMetrics; state: st
     </ChartFrame>
   )
   return (
-    <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+    // The second column is the picture's meetings. The list alone has the whole width, with no empty side.
+    <div className={`grid items-start gap-4 ${picture ? 'min-[1100px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]' : ''}`}>
       <section className={CARD} data-testid="wps-concerns" aria-labelledby="wps-concerns-h">
         <h2 id="wps-concerns-h" className={H2}>What people bring up</h2>
         {chart}
@@ -127,7 +128,8 @@ function Body({ s }: { s: SayScope }) {
   const governments = dc ? metrics.data?.town : reads.data && 'town' in reads.data ? reads.data.town : null
   const covers = governments ? governmentsWords(governments) : ''
   const countyNote = governments ? cityCountyNote(governments) : null
-  const wider = s.town && <Link to={sayHref(s.topic.slug, s.state)} className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline min-[900px]:min-h-0">See all of {s.stateName}</Link>
+  // A line of its own on a phone, clear of the info button before it.
+  const wider = s.town && <Link to={sayHref(s.topic.slug, s.state)} className="flex min-h-[44px] w-fit items-center font-semibold text-teal-800 underline min-[900px]:inline-flex min-[900px]:min-h-0">See all of {s.stateName}</Link>
 
   return (
     <>

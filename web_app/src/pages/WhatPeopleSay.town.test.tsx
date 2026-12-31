@@ -99,6 +99,12 @@ describe('/what-people-say on a town (#5831)', () => {
     expect(note(draw(FULL, seeded({ ...metrics, town: county })).html)).not.toContain('how-calculated-btn')
   })
 
+  it('gives the short list of subjects the whole width: no second column stands empty beside it', () => {
+    const row = html.slice(0, html.indexOf('data-testid="wps-concerns"')).split('<div class="').pop()!
+    expect(row).toMatch(/^grid items-start gap-4/)
+    expect(row).not.toContain('grid-cols')
+  })
+
   it('leaves the sentence out when the place has no government on our record', () => {
     const nobody = { ...town, governments: [] }
     const page = text(draw(FULL, seeded({ ...noComments, town: nobody }, 'data-centers', { ...sides, town: nobody })).html)
