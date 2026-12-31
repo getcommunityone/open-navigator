@@ -21,7 +21,32 @@
   }
 }
 
+/* Sideways: the meeting's next clip comes from the right, the one before from the left. */
+.reel-enter-left {
+  animation: reel-enter-left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reel-enter-right {
+  animation: reel-enter-right 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes reel-enter-left {
+  from {
+    transform: translateX(22%);
+    opacity: 0.35;
+  }
+}
+
+@keyframes reel-enter-right {
+  from {
+    transform: translateX(-22%);
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reel-enter-left,
+  .reel-enter-right,
   .reel-enter-up,
   .reel-enter-down {
     animation: none;

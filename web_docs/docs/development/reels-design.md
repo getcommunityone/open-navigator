@@ -12,7 +12,8 @@ Issues [#5431](https://github.com/getcommunityone/open-navigator/issues/5431) (t
 
 - One decision a public body made, played from the recording at the moment it was discussed.
 - The start and end come from the meeting's AI read, which marks where each decision is discussed
-  (`stg_decision_media_anchor`). A clip is 15 to 60 seconds: a longer discussion stops at a minute.
+  (`stg_decision_media_anchor`). A clip is cut at 15 to 60 seconds, and the page [plays on](#playing-on) to where the
+  discussion ends when the list says where.
 - No recorded window, no decision clip. Nothing is estimated.
 - YouTube's own player plays it with `start` and `end`, and is asked to open with its own captions on. No video is
   downloaded or re-hosted, and nothing covers the player.
@@ -166,8 +167,12 @@ From the top of the card:
    "Summary". A value the record lacks is left out.
 4. **Three map buttons:** **Map**, **Officials** and **Topics** open [the Topic map](#the-topic-map), as Timeline does.
 5. **Prev**, **Details** and **Next**. While a clip plays on a phone, **Pause** (or **Play**) comes after Prev (#5590). Prev
-   is off on the first clip. Pause is a command to YouTube's own player, and the button follows what the player says it is
-   doing.
+   and Next go through the meeting's clips, then on to another meeting. Pause is a command to YouTube's own player, and the
+   button follows what the player says it is doing.
+
+While a clip plays, a row under the video has **Back 15 seconds** and **Forward 15 seconds**. Between them, or on its own
+when nothing is playing, **Back to: [headline]** returns to the clip the reader was on before, up to 20 back in one list
+([#5900](https://github.com/getcommunityone/open-navigator/issues/5900)).
 
 **Save** and **Follow [town]** are the first buttons in **Details** ([#5787](https://github.com/getcommunityone/open-navigator/issues/5787),
 from the ChatGPT prototype of 30 December 2026; they were on the card before, #5475). The line under them says that following
@@ -221,29 +226,59 @@ captions, may have mistakes" ([#5591](https://github.com/getcommunityone/open-na
 
 | Gesture | Button | Effect |
 |---|---|---|
-| Swipe right | Follow [town] | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. The button keeps the reader on the clip; the swipe moves on. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
-| | Save | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
-| Swipe left | Not for me, in Details | Skips the clip for this visit |
-| Swipe up, down arrow or Page Down key, one turn of the wheel | Next | The next clip |
-| Swipe down, up arrow or Page Up key, one turn of the wheel | Prev | The clip before |
+| Swipe left, right arrow key | Next | The next clip of the meeting; after its last, the next meeting |
+| Swipe right, left arrow key | Prev | The clip before in the meeting; before its first, the meeting before |
+| Swipe up, down arrow or Page Down key, one turn of the wheel | The button below the card (wide screens) | The next meeting |
+| Swipe down, up arrow or Page Up key, one turn of the wheel | The button above the card (wide screens) | The meeting before |
 | Tap on the picture, Space | Play | Plays the clip |
 | M | Map | Opens the Topic map, and closes it |
+| | Follow [town], in Details | Follows the clip's town (its weekly email turns on); signed out, asks to sign in. A clip with no town on record has no Follow. A town already followed reads "Following [town]" |
+| | Save, in Details | Keeps the decision on this device, with no account: [Saved decisions](./saved-decisions.md) |
+| | Not for me, in Details | Skips the clip for this visit |
+
+Sideways is the meeting, up and down changes meeting (owner, 31 December 2026). A meeting's clips are the list's own and,
+where the list allows, its other moments; Next goes through them in the order they happened. Before a meeting's first clip with
+no meeting before it, Prev does nothing. Going back up or down to a meeting lands on
+the clip the reader left there. Under a topic, a search, "Near you" or a reader's own list with followed topics, the list is a
+filter, so sideways stays with that list's clips of the meeting, and the words over the card stay true.
 
 **The card follows the finger** ([#5643](https://github.com/getcommunityone/open-navigator/issues/5643), 29 December 2026). The
-next clip rises behind it, and on a sideways drag a stamp says what lifting the finger will do: "Skip", or "Follow [town]"
-with "Turns on its weekly email". A sideways swipe has to go further than one up or down. At the first and last clip the card
-gives only a little. A mouse drag does the same. A reader who asks for less motion gets the new clip at once.
+clip it is going to rises behind it, and a stamp says what lifting the finger will do: "Next in this meeting", "Earlier in
+this meeting", "Next clip", "Clip before", "Next meeting" or "Meeting before". At the first and last clip the card gives only a
+little. A mouse drag does the same. A reader who asks for less motion gets the new clip at once.
 
-**From 768 px wide, two round buttons beside the card** go up and down one clip, and the card has no Prev and Next of its own.
-One wheel or trackpad gesture over the card is one clip; Details, the meeting beside the card and the map scroll as usual.
-In a window too short for the page (a small window, or a page made larger), the wheel, Page Up and Page Down scroll the page
-instead, and the arrow keys and the buttons still change the clip.
+**From 768 px wide, two round buttons beside the card** go up and down one meeting. One wheel or trackpad gesture over the card
+is one meeting; Details, the meeting beside the card and the map scroll as usual. In a window too short for the page (a small
+window, or a page made larger), the wheel, Page Up and Page Down scroll the page instead, and the arrow keys and the buttons
+still change the clip.
+
+### Playing on
+
+([#5900](https://github.com/getcommunityone/open-navigator/issues/5900); owner, 31 December 2026: "it should auto go to the
+next reel", "i dont like waiting 3 seconds".)
+
+- **A clip plays to the end of its discussion** when the list says where that is (`discussion_end_seconds`), else to
+  `end_seconds`. Next is on the card the whole time, so a long discussion never has to be sat through.
+- **The next clip of the same meeting starts at once.**
+- **A clip from another meeting is named first**, with its town, where the video was, and starts after 2 seconds. **Stay
+  here**, or a press on that box, stops it. It also waits while something is open over the card or the page is out of sight.
+  The box offers **Keep watching this meeting** (on from where the clip ended, with no end) and **Watch again**.
+- **The player is put away while that box is up**, since YouTube allows nothing over its player.
+- **One YouTube player serves the whole list.** A later clip is sent to it (`loadVideoById`), because a phone starts a video by
+  itself only in a player the reader has already started. A new player is made only when the one there has not answered.
+- **After Back 15, Forward 15 or Keep watching**, the clip's end stops nothing.
 
 In the Topic map, a town opens its newest meeting. When that recording has no meeting page of its own, the town plays its clips,
 or, in a list narrowed by topic or date, opens the page of its newest recording.
 
+**"My block"** is on Reels for every reader, signed in or not, with or without a town
+([#5960](https://github.com/getcommunityone/open-navigator/issues/5960); owner, 31 December 2026). With a saved neighborhood it
+shows the clips there. Signed out, it opens the one-time look at `/near-home`, by location or ZIP code; block clips need the
+location, which a browser gives only to an https page or `localhost`.
+
 A swipe starts above or below the video, not on the player. No key works while the reader is typing in a field, Space on a
-button presses that button, and holding M opens or closes the map once. On a computer a line under the card names the keys.
+button presses that button, and holding M opens or closes the map once. Left and right are left to a slider, a row of tabs or an
+open sheet.
 
 ### The whole meeting
 
