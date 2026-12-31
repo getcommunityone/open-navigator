@@ -1,5 +1,6 @@
 // The next public meetings beside the feed (#5566): the reader's towns' when they have one, else a few across the state or the
-// country. The title is plain words, as we hold no page for a meeting to come; the posted agenda is its own link (#4912).
+// country. The title is plain words, as we hold no page for a meeting to come; the posted agenda is its own link (#4912), under
+// what is on it (#5889).
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
@@ -8,6 +9,7 @@ import { fetchTownUpcomingMeetings } from '../../api/townUpcomingMeetings'
 import { isWebUrl } from '../../utils/localEvents'
 import { townPath } from '../../utils/townPaths'
 import DateBadge from '../DateBadge'
+import { ComingAgenda } from '../place/AgendaItems'
 
 /** How many the card shows. */
 export const NEXT_SHOWN = 3
@@ -72,7 +74,7 @@ export function NextMeetingsView({ towns, stateName, answers, pending, failed, s
       {/* The line that says one town has none names the town itself. */}
       {!(one && empty) && <p className="m-0 text-sm text-stone-600" data-testid="next-meetings-scope">{scope}{towns.length === 0 && ' · a few with an agenda posted'}</p>}
       {pending ? (
-        <div className={`mt-2 ${shown === 1 ? 'h-[84px]' : 'h-[230px]'}`} aria-hidden="true" />
+        <div className={`mt-2 ${shown === 1 ? 'h-[120px]' : 'h-[300px]'}`} aria-hidden="true" />
       ) : items.length === 0 ? (
         <p className={`m-0 text-[15px] text-stone-700 ${one && empty ? 'mt-0.5' : 'mt-2'}`} role={failed ? 'alert' : undefined}>
           {failed ? 'The next meetings could not be loaded right now.' : `We have no upcoming meetings on record for ${towns.length > 1 ? 'your towns' : (one?.name ?? stateName ?? 'the country')}.`}
@@ -89,6 +91,7 @@ export function NextMeetingsView({ towns, stateName, answers, pending, failed, s
                   {m.start_time && `${m.start_time} · `}
                   {[m.place_name, m.state_code].filter(Boolean).join(', ')}
                 </p>
+                <ComingAgenda meeting={m} />
                 {m.agenda_url && <a href={m.agenda_url} target="_blank" rel="noopener noreferrer" className={link} aria-label={`View the agenda: ${m.title}, ${m.place_name}`}>View the agenda</a>}
               </div>
             </li>

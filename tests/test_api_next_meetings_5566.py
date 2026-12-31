@@ -84,6 +84,7 @@ def test_across_the_country_each_place_shows_once_and_there_is_no_total(get) -> 
         "upcoming_meeting_id": "a" * 32, "jurisdiction_id": "testville_0100001", "place_name": "Testville", "state_code": "AL",
         "title": "City Council Meeting", "meeting_date": "2031-04-01", "start_time": "6:00 PM",
         "agenda_url": "https://example.gov/agenda.pdf", "canceled": False,
+        "agenda_items": [], "last_meeting_date": None, "last_meeting_items": [],
     }  # fmt: skip
     # A time we don't hold is null, never guessed.
     assert body["items"][1]["start_time"] is None

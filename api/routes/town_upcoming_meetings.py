@@ -8,15 +8,22 @@ once one is posted. Where ``upcoming_meeting`` isn't published yet, the list fal
 (only meetings tied to a topic), as before #4571. A meeting whose title says it was canceled is kept
 and marked, so a reader who planned to go learns it is off. An empty list means we hold none, not that none are planned.
 Unsafe text is never listed (``api/content_safety.py``); as on /meetings, ``total`` still counts the calendar's entry.
+
+What a meeting is about (#5889): ``agenda_items`` are the posted agenda's own words. With no agenda posted,
+``last_meeting_items`` are those of the same board's last meeting, with its date. Every list of coming meetings reads both
+through ``about``, so one meeting says the same everywhere.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import date
+from functools import lru_cache
 from typing import Any
 
 import asyncpg
+from core_lib.privacy.name_shapes import names_somebody
+from core_lib.privacy.names import default_redactor
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -34,7 +41,24 @@ tracer = trace.get_tracer(__name__)
 CANCELED = re.compile(r"(?<![a-z])cancel+ed(?![a-z])|\bnotice of (?:meeting )?cancel+ation\b", re.IGNORECASE)
 
 
-class UpcomingMeeting(BaseModel):
+class MeetingAbout(BaseModel):
+    """What a coming meeting is about, in the agenda's own words."""
+
+    agenda_items: list[str] = Field(
+        default_factory=list,
+        description="Up to three items of the posted agenda, picked by rules; empty when none is posted or none could be told apart.",
+    )
+    last_meeting_date: str | None = Field(
+        None,
+        description="ISO date of the same board's last meeting, given with last_meeting_items while no agenda is posted.",
+    )
+    last_meeting_items: list[str] = Field(
+        default_factory=list,
+        description="Up to three items of that last meeting's agenda, not of the coming one.",
+    )
+
+
+class UpcomingMeeting(MeetingAbout):
     upcoming_meeting_id: str = Field(
         ...,
         description="Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.",
@@ -108,10 +132,14 @@ _SAME = r"lower(regexp_replace(coalesce(nullif(body_name, ''), title), '\s*-\s*\
 COMING = "meeting_date >= current_date"
 IN_ORDER = "meeting_date, meeting_time NULLS LAST, body_name, title, upcoming_meeting_id"
 
+# The columns ``about`` reads, and what stands for them where upcoming_meeting was published before #5889.
+ABOUT = "agenda_items, last_meeting_date, last_meeting_items"
+_NO_ABOUT = "NULL::text[] AS agenda_items, NULL::date AS last_meeting_date, NULL::text[] AS last_meeting_items"
+
 # $1 jurisdiction_id, $2 limit. upcoming_meeting already holds each meeting once per place, date and body (#4571).
 UPCOMING_SQL = f"""
     SELECT upcoming_meeting_id, meeting_date AS item_date, meeting_time AS item_time, body_name, title, location,
-           source_url, agenda_url, false AS tentative, count(*) OVER ()::int AS total
+           source_url, agenda_url, false AS tentative, {ABOUT}, count(*) OVER ()::int AS total
     FROM upcoming_meeting
     WHERE jurisdiction_id = $1::text
       AND {COMING}
@@ -155,15 +183,35 @@ def clean_location(text: str | None) -> str | None:
     return ", ".join(parts) or None
 
 
+def _iso(day: Any) -> str:
+    return day.isoformat() if isinstance(day, date) else str(day)
+
+
+@lru_cache(maxsize=20_000)
+def _servable(item: str) -> bool:
+    """Safe to show, with no person's name or home address in it. The items are picked by the same rules; this stands
+    behind them, for a row picked before a rule was added."""
+    return not is_unsafe(item) and not names_somebody(item) and default_redactor().redact(item) == item
+
+
+def about(r: Any) -> dict[str, Any]:
+    """The ``MeetingAbout`` fields of a row. An item we can't serve is left out; a last meeting with none left isn't mentioned."""
+    items = [i for i in r.get("agenda_items") or [] if _servable(i)]
+    last = [i for i in r.get("last_meeting_items") or [] if _servable(i)]
+    day = r.get("last_meeting_date")
+    if r["agenda_url"] or not last or not day:
+        return {"agenda_items": items, "last_meeting_date": None, "last_meeting_items": []}
+    return {"agenda_items": items, "last_meeting_date": _iso(day), "last_meeting_items": last}
+
+
 def shape(rows: list[Any]) -> list[UpcomingMeeting]:
     out: list[UpcomingMeeting] = []
     for r in rows:
-        day = r["item_date"]
         title = (r["title"] or "").strip() or (r["body_name"] or "Meeting")
         out.append(
             UpcomingMeeting(
                 upcoming_meeting_id=r["upcoming_meeting_id"],
-                date=day.isoformat() if isinstance(day, date) else str(day),
+                date=_iso(r["item_date"]),
                 time=(str(r["item_time"]).strip() or None) if r["item_time"] else None,
                 body_name=(r["body_name"] or "").strip() or None,
                 title=title,
@@ -172,6 +220,7 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
                 agenda_url=r["agenda_url"] or None,
                 tentative=bool(r["tentative"]),
                 canceled=bool(CANCELED.search(title)),
+                **about(r),
             )
         )
     return out
@@ -221,10 +270,19 @@ async def fetch_participation(conn: Any, jurisdiction_id: str) -> tuple[bool, Me
     return True, shape_participation(row)
 
 
+async def fetch_about(conn: Any, sql: str, *params: Any) -> list[Any]:
+    """The rows of a query on ``upcoming_meeting`` that selects ``ABOUT``."""
+    try:
+        return await conn.fetch(sql, *params)
+    except asyncpg.exceptions.UndefinedColumnError:
+        logger.warning("upcoming_meeting has no agenda items yet")
+        return await conn.fetch(sql.replace(ABOUT, _NO_ABOUT), *params)
+
+
 async def fetch_upcoming(conn: Any, jurisdiction_id: str, limit: int) -> list[Any]:
     """The place's posted meetings, or its topic-tied ones where ``upcoming_meeting`` isn't published yet."""
     try:
-        return await conn.fetch(UPCOMING_SQL, jurisdiction_id, limit)
+        return await fetch_about(conn, UPCOMING_SQL, jurisdiction_id, limit)
     except asyncpg.exceptions.UndefinedTableError:
         logger.warning("upcoming_meeting not published; using topic_upcoming")
         return await conn.fetch(TOPIC_UPCOMING_SQL, jurisdiction_id, limit)
