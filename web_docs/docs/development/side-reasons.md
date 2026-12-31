@@ -63,8 +63,8 @@ old `argument_reason.csv` is no longer read and its seed is disabled.
 `python -m llm.claude.side_reasons` (`packages/llm/src/llm/claude/side_reasons.py`, `side-reasons-v2` since #3595,
 Haiku `claude-haiku-5-5`):
 
-- reads the public side rows of `public.meeting_reading_side` and that speaker's stored turns in
-  `public.meeting_reading_turn`. It never reads audio and never re-judges the side;
+- reads the public and official side rows of `public.meeting_reading_side` (`--speaker-groups`, default `public,official`, #5967) and that speaker's stored turns in
+  `public.meeting_reading_turn`. It never reads audio and never re-judges the side. Officials stay strictly in `voice = 'official'`, residents in `'resident'`, and applicants in `'applicant'`, with zero cross-contamination; `topic_question.question_kind` distinguishes `'general'` topic questions from specific `'decision'` items (permits, named projects, siting, and tax breaks);
 - sends the question, the side's reason list with its include and exclude rules, and up to 2,500 characters of the
   speaker's speech, with the list part cached;
 - checks every answer: a reason slug not on that question and side's list becomes `other` and is reported; an evidence
@@ -123,8 +123,9 @@ alone are left out of the gate and reported, because the speech often gives the 
 `GET /api/topics/{topic}/question-readings?question=<slug>` adds, for the scope and for each state or county area:
 
 - `reasons[]`: `side`, `reason_id`, `label`, `family`, `speakers`, `meetings`, `quote`, `speaker_display`, `video_id`, `video_url`,
-  `start_seconds`, `voice` (resident or applicant), up to 8 per side, ordered by speakers. One quote per reason, chosen
+  `start_seconds`, `voice` (`resident`, `applicant`, or `official`, #5967), up to 8 per `(side, voice)`, ordered by speakers. One quote per reason, chosen
   so each side gets its own speakers' words;
+- `question_kind` (#5967): `'general'` for general topic questions or `'decision'` for specific project, site, permit, or tax-break decisions (on both `QuestionRef` and `TopicQuestionReadings`; null on older serving copies without the column);
 - `no_reason_speakers` `{for, against}`: residents who spoke but gave no reason;
 - `other_reason_speakers` `{for, against}`: residents whose reason isn't on the list yet (added 14 December 2026);
 - `reason_list_version`: null when the question has no list or no tags yet, and the UI then shows nothing;
@@ -150,6 +151,8 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 - "N people gave no reason." under each side, counted and shown, never hidden;
 - the applicant's reasons on their own card, the person shown as "The applicant" (one speaker is enough, since the
   applicant is usually one party);
+- sitting officials' reasons on their own card (`"Official"` / `"Officials"` pill, one speaker is enough, #5967), never
+  mixed with residents or applicants, and a `"General topic question"` or `"Project / decision"` pill next to the question;
 - behind the ⓘ: how many gave no reason or another reason, the list version, and that counts are speakers per meeting
   (a regular commenter counts once per meeting), not people;
 - nothing at all when the place isn't comparable under the [trend measures](trend-measures.md) rule, when the question has
@@ -160,7 +163,10 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 - Only served text is shown: `evidence_quote_served` is set only when the quote is found word for word in the served,
   name-filtered turn and holds no `[name]` mark. The raw quote stays in gold.
 - Residents show as "First L." ("A resident" when no name was heard); the applicant shows as "The applicant", never by
-  name; officials and staff are not counted as residents and are left out of the counts.
+  name; officials are never counted as residents — sitting officials appear on their own official cards in their public
+  role (#5967), and public sides whose check is `official_or_staff` are left out of resident counts.
+- `CLASSIFIER_VERSION` stays `side-reasons-v2` (#5967) because the prompt sent for `public` speakers and the JSON schema
+  are unchanged, so already-tagged public sides are never re-billed when adding `official` sides.
 - A card's moral judgment and cause are a model's plain-words summary of one speaker, written in their direction and
   kept only beside a quote checked word for word; every person listed under a card has their own checked quote.
 - The classifier tags what was said. It never infers a speaker's traits, motives or identity, and the prompt says so.

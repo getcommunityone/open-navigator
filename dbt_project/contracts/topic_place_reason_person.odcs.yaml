@@ -104,7 +104,7 @@ schema:
     name: voice
     logicalType: string
     physicalType: text
-    description: resident or applicant (the card's).
+    description: resident, applicant, or official (the card's).
     required: true
   - id: person_rank
     name: person_rank
