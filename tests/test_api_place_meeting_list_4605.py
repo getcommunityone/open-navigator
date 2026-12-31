@@ -127,6 +127,15 @@ def _sqls(conn: _Conn) -> tuple[str, str]:
     return conn.calls[0][0], conn.calls[1][0]
 
 
+def test_a_record_titled_only_agenda_takes_its_boards_name(get) -> None:
+    """#5777: "Agenda" names a file, not a meeting; the board's name on record is used when there is one."""
+    conn = _Conn(rows=[], total=0)
+    get(conn, {"jurisdiction_id": PLACE, "sort": "recent"})
+    list_sql = _sqls(conn)[1]
+    assert "IN ('agenda', 'minutes', 'agenda and minutes')" in list_sql
+    assert "COALESCE(p.body_name, p.meeting_title)" in list_sql
+
+
 def test_a_place_list_reads_both_new_legs_with_the_place_and_the_date_cut(get) -> None:
     conn = _Conn(rows=[], total=0)
     r = get(conn, {"jurisdiction_id": PLACE, "sort": "recent"})
