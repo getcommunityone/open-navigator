@@ -155,6 +155,12 @@ export default function PlaceNewsList({
                       <span className="truncate text-sm font-medium text-gray-800">{pub}</span>
                     </div>
                   )}
+                  {/* A town's news holds its county's stories too (#5937): the name says which government it is about. */}
+                  {n.county_name && (
+                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-800" data-testid="news-county">
+                      {n.county_name}
+                    </span>
+                  )}
                 </div>
 
                 <Heading className="mt-2 text-lg font-semibold leading-snug text-gray-900">
