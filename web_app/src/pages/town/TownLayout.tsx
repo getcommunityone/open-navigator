@@ -9,8 +9,6 @@ import MakeMyTown from '../../components/place/MakeMyTown'
 import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
 import TownMoreTabs from '../../components/place/TownMoreTabs'
-import TownLinks from '../../components/place/TownLinks'
-import TownMenu from '../../components/place/TownMenu'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import type { StoryPictureName } from '../../utils/storyPictures'
@@ -25,7 +23,6 @@ function sectionFallbackHero(pathname: string): StoryPictureName {
   if (/\/money\/?$/.test(pathname)) return 'budget-and-taxes'
   return 'city-hall'
 }
-import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import LazyRouteBoundary from '../../components/LazyRouteBoundary'
@@ -147,18 +144,9 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           </p>
         </div>
       </PlacePhotoHeader>
-      {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save stays:
-          it is a bookmark, not a subscription. */}
-      <WeeklyStrip
-        place={place}
-        own={<MakeMyTown place={place} />}
-        menu={
-          <TownMenu name={place.name}>
-            <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
-            <TownLinks place={place} />
-          </TownMenu>
-        }
-      />
+      {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save is in
+          the town picker, which Change town opens (#5803). */}
+      <WeeklyStrip place={place} own={<MakeMyTown place={place} />} />
 
       <nav aria-label={`${place.name} sections`} className="mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3 sm:justify-center">
         <div className="relative flex min-w-0 items-center max-sm:flex-1" data-testid="town-tabs">

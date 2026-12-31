@@ -33,17 +33,18 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date and the name, one line under the photo with the weekly email, Make this my town and a ⋯ menu, then
+photo with its credit, the date and the name, one line under the photo with the weekly email and one button for choosing a town, then
 the tabs. It looks the place up once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 - **The line under the photo** ([#5542](https://github.com/getcommunityone/open-navigator/issues/5542), `WeeklyStrip`): "One
-  email a week about [town]" with **Get weekly updates**, then **Make this my town** and the ⋯ menu. It is on every tab. On a
+  email a week about [town]" with **Get weekly updates**, then one button for choosing a town. It is on every tab. On a
   phone the photo is 120 pixels high and the tagline is left out, so the first story starts on the first screen
   ([#5790](https://github.com/getcommunityone/open-navigator/issues/5790)).
-- **The ⋯ menu** (`TownMenu`, #5790) holds **Save** and the links of
-  [#5595](https://github.com/getcommunityone/open-navigator/issues/5595) (`TownLinks`), so the strip never shows more than two buttons: **Map**
-  opens the map on this state and county (the state alone when no county is on record), **Find another town**, and, signed in,
-  **Manage towns and topics**.
+- **One button for choosing a town** (owner, 2026-12-30,
+  [#5803](https://github.com/getcommunityone/open-navigator/issues/5803), `MakeMyTown`): **Change town** on the reader's own
+  town, which opens the same town picker as the rest of the site, and **Make this my town** on any other. The links and the ⋯ menu that
+  were beside it are gone: the map is **Maps** in the header, **Save** is in the picker, and followed towns and topics are
+  under **Your alerts** in the account menu.
 - **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): **Get weekly updates** opens the box on the Front
   Page at its next step (#5542): the email field, the question to confirm for a signed-in reader, or sign-in while the server
   can't send email. A reader who scrolls to the box finds one **Subscribe** button and no email field, since no address is

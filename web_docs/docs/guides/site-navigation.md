@@ -105,9 +105,9 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
 - **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside the weekly email. It makes the
   town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
   no email.
-- **The ⋯ menu** (`TownMenu`) is at the end of the strip under the town's photo
-  ([#5790](https://github.com/getcommunityone/open-navigator/issues/5790)). It holds **Save**, **Map**, **Find another
-  town** and, signed in, **Manage towns and topics**, so the strip shows two buttons at most.
+- **Change town** takes its place on the reader's own town and opens the picker
+  ([#5803](https://github.com/getcommunityone/open-navigator/issues/5803)). The strip under a town's photo has this one button
+  for choosing a town, and Get weekly updates.
 - **The picker** lists the same towns first, under **My towns**. Saved places follow, without repeating them.
 - **What is asked of the server:** signed out, nothing. Signed in, the header reads the person's follows
   (`GET /api/follows`) once for the visit, to know how many towns there are. Pressing a town reads that town's record
