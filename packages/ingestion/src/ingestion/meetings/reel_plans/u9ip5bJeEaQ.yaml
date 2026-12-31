@@ -28,11 +28,12 @@ clip:
     - 8-year term
 
 closing:
-  seconds: 3
+  seconds: 4
   result: 6 yes · 0 no
+  # left off the card once the date has passed
+  next_meeting: {date: 2027-01-05, line: "Next meeting: Tue, Jan 5, 5:00 p.m."}
   lines:
-    - "Next meeting: Tue, Jan 5, 5:00 p.m."
-    - "Source: city agenda and minutes"
+    - "Source: city agenda, minutes and recording"
 
 # The minutes list six members present and say only "no" votes are marked; none is marked on this item. Six "yes" votes are
 # in the recording's captions.

@@ -24,12 +24,23 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import yaml
+from llm.typesafe.screen_reel_minutes import _dbt_rule
 from loguru import logger
 from PIL import Image, ImageDraw, ImageFont
+from scrapers.youtube.continuous import youtube_lock
+from scrapers.youtube.download_meeting_audio import is_block_error
+from scrapers.youtube.vpn_guard import (
+    VpnRequiredError,
+    exit_if_vpn_off,
+    note_youtube_refusal,
+    require_vpn,
+)
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 # Reels and Shorts draw their own buttons over the bottom 20% and the right 15%
@@ -38,6 +49,7 @@ LEFT, TOP = 64, 240
 CLIP_WIDTH = SAFE_RIGHT - LEFT
 CLIP_HEIGHT = CLIP_WIDTH * 9 // 16 // 2 * 2
 CLIP_TOP = 400
+NEUTRAL_SIZE = 40
 
 # Short on purpose: the opening card is on screen for three seconds at most
 MAX_SECONDS, MAX_OPENING, MAX_CLOSING = 30.0, 3.0, 4.0
@@ -53,12 +65,46 @@ FONTS = Path("/usr/share/fonts/truetype/dejavu")
 BACKGROUND, WHITE, SOFT, TEAL = "#0f1716", "#ffffff", "#c9d6d3", "#5eead4"
 PANEL = "#17302d"
 
-# Words that take a side, or that claim to know what viewers were doing. A plan that uses one is refused.
-LOADED = (
-    "red flag", "sneak", "slipped through", "quietly", "secret", "scandal", "outrage", "shocking", "controversial",
-    "slam", "rammed", "rubber-stamp", "rubber stamp", "they didn't tell you", "didn't want you to", "at work",
-    "while you were",
-)  # fmt: skip
+# NEUTRAL_LINE in web_app/src/utils/neutralLine.ts, word for word (a test checks). Every closing card shows it.
+NEUTRAL_LINE = (
+    "For information and research only. CommunityOne is a nonprofit and takes no position on legislation, "
+    "ballot measures, candidates, parties or religion."
+)
+
+# How long to wait for another YouTube download on this machine to finish
+LOCK_WAIT_SECONDS = 300
+
+# Words that take a side, ask for a side, or claim to know what viewers were doing. A plan that uses one is refused. This
+# is a backstop: it can't catch every loaded phrase, so a person still reads the copy.
+LOADED = re.compile(
+    r"\b(red flags?|sneak\w*|slipped through|quietly|secret|secretly|scandal\w*|outrag\w*|shocking|controversial"
+    r"|slam(s|med|ming)?|rammed|rubber[- ]stamp\w*|they didn't tell you|didn't want you to|at work(?! session)"
+    r"|while you were|hat(e|es|ed|ing)|lov(es?|ed|ing)(?! (county|field))|(?<!fire )fight(s|ing)?|fought|furious"
+    r"|backlash|saying no|being stopped|america (wants|opposes)"
+    r"|(say|vote) (yes|no)|(tell|urge) (the |your )?((city|town|county|village) )?(council|commission|board|mayor)"
+    r"|(please|must|should|let's|help|we) (support|oppose))\b"
+    r"|(^|[.!?:;·] ?)(support|oppose)\b",
+    re.IGNORECASE,
+)
+# An outcome or a tally, which a preview can't show. "If the council approves it" is not one.
+OUTCOME = re.compile(
+    r"\b(approve[sd]|adopt(s|ed)|pass(es|ed)|denie[sd]|reject(s|ed)|tabled|fail(s|ed)|defeated|carrie[sd]|voted"
+    r"|unanimous(ly)?|\d+ (yes|no|ayes?|nays?)|\d+ ?[-–] ?0|vote of \d+|\d+ ?(-|–|to) ?\d+ vote)\b"
+    r"|^\d+ ?[-–] ?\d+$",
+    re.IGNORECASE,
+)
+_NOT_YET = re.compile(r"\b(if|whether)\b", re.IGNORECASE)
+# What the Reels page leaves out (web_docs/docs/development/reels-design.md), by the same dbt rules
+SPOKEN_RULES = {
+    "decision_clip_youth_pattern": "a child or young person",
+    "reel_young_age_pattern": "an age under 18",
+    "reel_unsafe_speech_pattern": "unsafe or strong language",
+    "reel_home_words_pattern": "a home address",
+    "reel_name_and_address_pattern": "a name and a street address",
+    "reel_spoken_address_pattern": "a street address",
+    "reel_own_story_pattern": "a speaker's own health, housing or arrest story",
+    "first_person_status_regex": "a speaker's own health, housing or immigration story",
+}
 _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
@@ -139,6 +185,7 @@ def check_plan(plan: Plan) -> None:
         raise PlanError("A recap needs closing.result, the recorded outcome")
     if plan.kind == "preview" and plan.closing.get("result"):
         raise PlanError("A preview can't show a result: the vote hasn't happened")
+    closing_lines(plan)
     if not plan.sources:
         raise PlanError("List the public records the copy was checked against")
     for name, seconds, most in (
@@ -157,11 +204,58 @@ def check_plan(plan: Plan) -> None:
         previous = caption.end
     # what a speaker said is quoted as said; only our own words are held to this
     ours = [plan.opening["headline"], *plan.opening.get("lines", []), *plan.receipt]
-    ours += [plan.closing.get("result") or "", *plan.closing.get("lines", [])]
-    for text in ours:
-        found = [word for word in LOADED if word in text.lower()]
+    ours += [plan.closing.get("result") or "", *closing_lines(plan, date.min)]
+    labels = [plan.place, plan.meeting, *(c.speaker for c in plan.captions)]
+    for text in map(_plain, [*ours, *labels]):
+        found = LOADED.search(text)
         if found:
-            raise PlanError(f"Loaded or assumed wording {found} in {text!r}")
+            raise PlanError(f"Loaded or assumed wording {found[0]!r} in {text!r}")
+    if plan.kind == "preview":
+        for text in map(_plain, [plan.meeting, *ours]):
+            if OUTCOME.search(text) and not _NOT_YET.search(text):
+                raise PlanError(
+                    f"A preview can't show a result: the vote hasn't happened. See {text!r}"
+                )
+    if _reels_rule("decision_clip_school_name_pattern").search(
+        _plain(f"{plan.place} {plan.meeting}")
+    ):
+        raise PlanError("School meetings are left out: a student may be on video")
+    said = [c.words for c in plan.captions]
+    # an address can run over two captions or two lines, so they are read together as well
+    for text in map(_plain, [*ours, *labels, *said, " ".join(ours), " ".join(said)]):
+        for rule, what in SPOKEN_RULES.items():
+            if _reels_rule(rule).search(text):
+                # the words themselves are not repeated: they may be a private address
+                raise PlanError(
+                    f"The plan has {what}. The recording can't be redacted, so leave this clip out"
+                )
+
+
+def _plain(text: str) -> str:
+    """Single spaces and straight apostrophes, as the rules expect."""
+    return " ".join(text.replace("\u2019", "'").split())
+
+
+@cache
+def _reels_rule(name: str) -> re.Pattern[str]:
+    """One of the Reels page's own dbt patterns, so an export leaves out what the page leaves out."""
+    pattern = _dbt_rule(name).replace("%%", "%").strip()[1:-1].replace("''", "'")
+    for postgres, python in ((r"\m", r"\b(?=\w)"), (r"\M", r"\b(?<=\w)"), (r"\y", r"\b")):  # fmt: skip
+        pattern = pattern.replace(postgres, python)
+    # this one needs the capitals of a name
+    minds_case = name == "reel_name_and_address_pattern"
+    return re.compile(pattern, 0 if minds_case else re.IGNORECASE)
+
+
+def closing_lines(plan: Plan, today: date | None = None) -> list[str]:
+    """The closing card's lines. The next meeting is left off once its date has passed."""
+    lines = list(plan.closing.get("lines", []))
+    if any("next meeting" in line.lower() for line in lines):
+        raise PlanError("Put the next meeting in closing.next_meeting, with its date")
+    coming = plan.closing.get("next_meeting")
+    if coming and (today or date.today()) <= coming["date"]:
+        lines.insert(0, coming["line"])
+    return lines
 
 
 def describe(plan: Plan) -> str:
@@ -180,7 +274,8 @@ def describe(plan: Plan) -> str:
     rows.append(
         f"Card 3 ({plan.closing['seconds']}s): {plan.closing.get('result') or ''}"
     )
-    rows += [f"    {line}" for line in plan.closing.get("lines", [])]
+    rows += [f"    {line}" for line in closing_lines(plan)]
+    rows.append(f"    {NEUTRAL_LINE}")
     rows += [f"Source: {source}" for source in plan.sources]
     return "\n".join(rows)
 
@@ -253,8 +348,14 @@ def draw_closing(plan: Plan) -> Image.Image:
     if plan.closing.get("result"):
         y = card.text(y + 60, plan.closing["result"], 108)
     y += 30
-    for line in plan.closing.get("lines", []):
+    for line in closing_lines(plan):
         y = card.text(y + 28, line, 44, SOFT, bold=False)
+    font = _font(NEUTRAL_SIZE, bold=False)
+    rows = len(wrap(NEUTRAL_LINE, font, SAFE_RIGHT - LEFT))
+    top = SAFE_BOTTOM - rows * round(NEUTRAL_SIZE * 1.28) - 10
+    if y + 28 > top:
+        raise PlanError("The closing card runs into the neutral line; shorten the copy")
+    card.text(top, NEUTRAL_LINE, NEUTRAL_SIZE, WHITE, bold=False)
     return card.image
 
 
@@ -282,6 +383,16 @@ def draw_caption(caption: Caption) -> Image.Image:
     if card.text(y + 8, caption.words, 50) > 1220:
         raise PlanError(f"Caption is too long, split it: {caption.words!r}")
     return card.image
+
+
+def draw_cards(plan: Plan) -> list[tuple[str, Image.Image]]:
+    """Every still of the Reel, in the order ``render`` uses them. Copy that doesn't fit is refused here."""
+    return [
+        ("opening", draw_opening(plan)),
+        ("frame", draw_clip_frame(plan)),
+        ("closing", draw_closing(plan)),
+        *((f"caption{i}", draw_caption(c)) for i, c in enumerate(plan.captions)),
+    ]
 
 
 # --- audio and video -------------------------------------------------------------------------------------------------
@@ -334,12 +445,7 @@ def render(
         float(plan.closing["seconds"]),
     )
     with tempfile.TemporaryDirectory() as folder:
-        stills = [
-            ("opening", draw_opening(plan)),
-            ("frame", draw_clip_frame(plan)),
-            ("closing", draw_closing(plan)),
-        ]
-        stills += [(f"caption{i}", draw_caption(c)) for i, c in enumerate(plan.captions)]  # fmt: skip
+        stills = draw_cards(plan)
         command = ["ffmpeg", "-y", "-hide_banner"]
         for name, image in stills:
             path = Path(folder) / f"{name}.png"
@@ -403,21 +509,35 @@ def render(
 
 
 def fetch(plan: Plan) -> Path:
-    """Download the recording once. A sign-in page or bot check fails here; it is never worked around."""
+    """Download the recording once, through the VPN guard and one YouTube download at a time.
+
+    A 403, a 429, a sign-in page or a bot check stops here; it is never worked around.
+    """
     path = OUTPUT / plan.video_id / "source.mp4"
     if path.exists():
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    _run(
-        [
-            sys.executable, "-m", "yt_dlp", "--no-progress", "-f",
-            "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]", "--merge-output-format", "mp4",
-            "-o", str(path.with_suffix(".%(ext)s")), f"https://www.youtube.com/watch?v={plan.video_id}",
-        ]
-    )  # fmt: skip
+    with youtube_lock(wait_seconds=LOCK_WAIT_SECONDS):
+        require_vpn()
+        try:
+            _run(
+                [
+                    sys.executable, "-m", "yt_dlp", "--no-progress", "-f",
+                    "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]", "--merge-output-format", "mp4",
+                    "-o", str(path.with_suffix(".%(ext)s")), f"https://www.youtube.com/watch?v={plan.video_id}",
+                ]
+            )  # fmt: skip
+        except RuntimeError as error:
+            if not is_block_error(str(error)):
+                raise
+            note_youtube_refusal(str(error))
+            raise RuntimeError(
+                f"YouTube refused the download, so stop and don't retry now.\n{error}"
+            ) from error
     return path
 
 
+@exit_if_vpn_off
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -432,6 +552,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         plan = load_plan(find_plan(args.plan))
+        draw_cards(
+            plan
+        )  # copy that doesn't fit is refused before anything is downloaded
         if args.action == "check":
             print(describe(plan))
             return 0
@@ -447,6 +570,8 @@ def main(argv: list[str] | None = None) -> int:
         render(plan, args.recording or fetch(plan), args.music, output)
         logger.info("Reel: {}", output)
         return 0
+    except VpnRequiredError:
+        raise  # exit_if_vpn_off says so and exits with 5, as every YouTube tool here does
     except (PlanError, RuntimeError, OSError) as error:
         logger.error("{}", error)
         return 1

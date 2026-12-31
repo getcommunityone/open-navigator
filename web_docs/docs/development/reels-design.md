@@ -131,10 +131,23 @@ python -m ingestion.meetings.reel_export check  <video_id>                    # 
 python -m ingestion.meetings.reel_export render <video_id> --music bed.mp3    # download once, then write the MP4
 ```
 
-- **Three cards:** a headline, a clip with the chamber's own audio and a receipt, then the vote and the next meeting.
-- **A recap or a preview, never both.** A preview that shows a result is refused.
-- **Neutral wording.** Loaded words, and guesses about what viewers were doing, are refused.
-- **Clear of the app's buttons.** No text goes in the bottom 20% or the right 15%.
+- **Three cards:** a headline, a clip with the chamber's own audio and a receipt, then the vote and the next meeting. The
+  next meeting goes in `closing.next_meeting` with its date, and is left off a video made after that date.
+- **The neutral line.** The closing card always shows "For information and research only…" (`NEUTRAL_LINE`), because the
+  video stands alone once it is posted. A plan can't turn it off, and a test checks that it matches the site's.
+- **Everything under [What is left out](#what-is-left-out) also applies to exports.** A plan is refused when the place or
+  meeting is a school's, or when a caption, a speaker label or our own copy matches the page's own rules for a child or
+  young person, an age under 18, unsafe words, a home address, or a speaker's own health, housing or arrest story. The
+  tool reads only the plan, not the sound or the picture. **The person writing the plan must watch and listen to the whole clip**
+  before it is posted, since a posted video can't be called back.
+- **A recap or a preview, never both.** A preview that states an outcome or a tally in any line is refused.
+- **Neutral wording.** Loaded words, asks to support, oppose or vote a way, and guesses about what viewers were doing are
+  refused on the cards, in the place and meeting names, and in the speaker labels. The list is a backstop: it can't catch every
+  loaded phrase, so a person still reads the copy.
+- **Clear of the app's buttons.** No text goes in the bottom 20% or the right 15%. `check` refuses copy that doesn't fit,
+  and so does `render`, before anything is downloaded.
+- **The download** goes through the YouTube VPN guard and takes its turn with our other YouTube jobs. A 403, a 429 or a bot
+  check stops it with no retry, and a refusal on the home line rests that line for 12 hours, as for our other YouTube tools.
 - **Sound:** the chamber audio is set to -14 LUFS. Music stays well below it: about -28 LUFS on the text
   cards and -40 under the clip, with a two-second fade at the end. Use music you
   have the rights to, or `--no-music`.
