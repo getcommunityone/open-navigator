@@ -1,6 +1,6 @@
-"""Collect daily YouTube video stats snapshots and privacy-safe comment timestamps.
+"""Collect daily YouTube video stats snapshots, privacy-safe comment timestamps and most-replayed moments.
 
-Two signals for detecting viral government meeting videos (#1887):
+Three signals for detecting viral government meeting videos (#1887):
 1. ``snapshot-views``: Daily snapshot of ``view_count``, ``like_count``, and
    ``comment_count`` from the YouTube Data API ``videos.list(part=statistics)``
    (50 videos per quota unit) into ``bronze.bronze_youtube_video_stats_snapshot``.
@@ -9,11 +9,14 @@ Two signals for detecting viral government meeting videos (#1887):
    ``(video_id, timestamp_seconds, timestamp_label, mention_count)`` into
    ``bronze.bronze_youtube_comment_timestamp``. Commenter names, channel IDs,
    comment IDs, and comment text are **never** stored (privacy rule).
+3. ``fetch-peaks``: YouTube's own "most replayed" graph, read with ``yt-dlp`` into
+   ``bronze.bronze_youtube_most_replayed``, with its peak moments ranked (#5924).
 
 Example::
 
     python -m scrapers.youtube.viral_signals snapshot-views --bootstrap-from-bronze --limit 500
     python -m scrapers.youtube.viral_signals fetch-timestamps --min-z-score 2.0 --limit 50
+    python -m scrapers.youtube.viral_signals fetch-peaks --video-ids https://youtu.be/l17UIwAFOyk
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import argparse
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,6 +38,8 @@ import psycopg2
 from core_lib.db.target_url import resolve_target_database_url
 from dotenv import load_dotenv
 from loguru import logger
+
+from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn
 
 _TIMESTAMP_RE = re.compile(r"(?<!\d)(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?!\d)")
 
@@ -61,6 +67,31 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_youtube_comment_timestamp (
 );
 """
 
+_DDL_MOST_REPLAYED = """
+CREATE TABLE IF NOT EXISTS bronze.bronze_youtube_most_replayed (
+    video_id VARCHAR(32) NOT NULL,
+    start_seconds NUMERIC NOT NULL,
+    end_seconds NUMERIC NOT NULL,
+    intensity NUMERIC NOT NULL,
+    peak_rank INTEGER,
+    captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (video_id, start_seconds)
+);
+CREATE TABLE IF NOT EXISTS bronze.bronze_youtube_most_replayed_check (
+    video_id VARCHAR(32) PRIMARY KEY,
+    point_count INTEGER NOT NULL,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+"""
+
+_VIDEO_ID_RE = re.compile(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})")
+# A peak's stretch runs while the graph stays within this share of its top.
+_PEAK_SHARE = 0.9
+MAX_PEAKS = 5
+
+# (start_seconds, end_seconds, intensity 0 to 1)
+ReplayPoint = tuple[float, float, float]
+
 
 def ensure_bronze_tables(conn: Any) -> None:
     """Create the viral signal bronze tables if they do not exist."""
@@ -68,6 +99,7 @@ def ensure_bronze_tables(conn: Any) -> None:
         cur.execute("CREATE SCHEMA IF NOT EXISTS bronze;")
         cur.execute(_DDL_SNAPSHOT)
         cur.execute(_DDL_TIMESTAMP)
+        cur.execute(_DDL_MOST_REPLAYED)
     conn.commit()
 
 
@@ -363,6 +395,144 @@ def _select_videos_for_timestamps(
         return [(r[0], r[1]) for r in cur.fetchall()]
 
 
+def video_id_of(value: str) -> str:
+    """The video id in a YouTube link, or the value itself when it is an id already."""
+    found = _VIDEO_ID_RE.search(value)
+    return found.group(1) if found else value.strip()
+
+
+def replay_peaks(points: list[ReplayPoint], *, max_peaks: int = MAX_PEAKS) -> list[ReplayPoint]:
+    """The most replayed stretches, highest first, as ``(start, end, top intensity)``.
+
+    Taken one at a time: the highest point left, widened while its neighbours stay near its top. The points a stretch
+    slopes down through belong to it, so its shoulder is not a second peak. The graph's opening slope is left out, since
+    every view starts there. A stretch must stand above the graph's average.
+    """
+    if not points:
+        return []
+    pts = sorted(points)
+    height = [p[2] for p in pts]
+    average = sum(height) / len(height)
+    used = [False] * len(pts)
+
+    def claim(top: int) -> tuple[int, int]:
+        ends = []
+        for step in (-1, 1):
+            edge = at = top
+            while 0 <= at + step < len(pts) and not used[at + step] and height[at + step] <= height[at] + 0.02:
+                at += step
+                if height[at] >= _PEAK_SHARE * height[top] and abs(edge - at) == 1:
+                    edge = at
+                used[at] = True
+            ends.append(edge)
+        used[top] = True
+        return ends[0], ends[1]
+
+    if height[0] >= height[min(1, len(pts) - 1)]:
+        claim(0)
+    peaks: list[ReplayPoint] = []
+    while len(peaks) < max_peaks:
+        left = [i for i in range(len(pts)) if not used[i] and height[i] > average]
+        if not left:
+            break
+        top = max(left, key=lambda i: height[i])
+        lo, hi = claim(top)
+        peaks.append((pts[lo][0], pts[hi][1], height[top]))
+    return peaks
+
+
+def _ytdlp_info(video_id: str) -> dict[str, Any]:
+    import yt_dlp
+
+    opts: dict[str, Any] = {"quiet": True, "no_warnings": True, "skip_download": True, "ignore_no_formats_error": True}
+    require_vpn()
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        # process=False: no format is chosen, so a video with no playable format still gives its graph.
+        return ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False, process=False) or {}
+
+
+def fetch_replay_points(
+    video_id: str, *, extract: Callable[[str], dict[str, Any]] = _ytdlp_info
+) -> list[ReplayPoint]:
+    """YouTube's most-replayed graph for a video; empty when it shows none (too few views)."""
+    return [
+        (float(p["start_time"]), float(p["end_time"]), float(p["value"])) for p in extract(video_id).get("heatmap") or []
+    ]
+
+
+def upsert_replay_points(conn: Any, video_id: str, points: list[ReplayPoint]) -> list[ReplayPoint]:
+    """Replace a video's graph and note that it was read; returns its peaks."""
+    peaks = replay_peaks(points)
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM bronze.bronze_youtube_most_replayed WHERE video_id = %s;", (video_id,))
+        for start, end, intensity in points:
+            rank = next((i for i, (lo, hi, _) in enumerate(peaks, 1) if lo <= start and end <= hi), None)
+            cur.execute(
+                """
+                INSERT INTO bronze.bronze_youtube_most_replayed (
+                    video_id, start_seconds, end_seconds, intensity, peak_rank, captured_at
+                )
+                VALUES (%s, %s, %s, %s, %s, NOW());
+                """,
+                (video_id, start, end, intensity, rank),
+            )
+        cur.execute(
+            """
+            INSERT INTO bronze.bronze_youtube_most_replayed_check (video_id, point_count, checked_at)
+            VALUES (%s, %s, NOW())
+            ON CONFLICT (video_id) DO UPDATE SET point_count = EXCLUDED.point_count, checked_at = NOW();
+            """,
+            (video_id, len(points)),
+        )
+    conn.commit()
+    return peaks
+
+
+def _without_replay_check(conn: Any, video_ids: list[str]) -> list[str]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT video_id FROM bronze.bronze_youtube_most_replayed_check WHERE video_id = ANY(%s);", (video_ids,)
+        )
+        read = {r[0] for r in cur.fetchall()}
+    return [v for v in video_ids if v not in read]
+
+
+def collect_peaks(
+    conn: Any,
+    video_ids: list[str],
+    *,
+    delay: float,
+    extract: Callable[[str], dict[str, Any]] = _ytdlp_info,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Read and store each video's graph, stopping at the first block. Returns how many videos were read."""
+    from scrapers.youtube.continuous import is_block_error
+    from scrapers.youtube.vpn_guard import VpnRequiredError
+
+    read = 0
+    for i, vid in enumerate(video_ids):
+        if i:
+            sleep(delay)
+        try:
+            points = fetch_replay_points(vid, extract=extract)
+        except VpnRequiredError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - yt-dlp raises many types; a block ends the run, the rest skip a video
+            if is_block_error(exc):
+                logger.warning("YouTube refused at {}; stopping after {:,} videos: {}", vid, read, exc)
+                break
+            logger.warning("No graph read for {}: {}", vid, exc)
+            continue
+        peaks = upsert_replay_points(conn, vid, points)
+        read += 1
+        moments = ", ".join(
+            f"{format_timestamp_label(int(lo))}-{format_timestamp_label(int(hi))} ({top:.2f})" for lo, hi, top in peaks
+        )
+        logger.info("https://www.youtube.com/watch?v={}: {}", vid, moments or "YouTube shows no graph")
+    return read
+
+
+@exit_if_vpn_off
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     parser = argparse.ArgumentParser(description="YouTube viral signals collector")
@@ -383,6 +553,12 @@ def main(argv: list[str] | None = None) -> int:
     p_ts.add_argument("--min-z-score", type=float, default=2.0, help="Minimum channel view z-score")
     p_ts.add_argument("--max-pages", type=int, default=5, help="Max comment pages (100/page) per video")
     p_ts.add_argument("--video-ids", nargs="*", default=None, help="Explicit video IDs")
+
+    p_pk = sub.add_parser("fetch-peaks", help="Read YouTube's most-replayed graph and rank its peak moments")
+    p_pk.add_argument("--limit", type=int, default=50, help="Max videos to read")
+    p_pk.add_argument("--min-z-score", type=float, default=2.0, help="Minimum channel view z-score")
+    p_pk.add_argument("--delay", type=float, default=10.0, help="Seconds between videos")
+    p_pk.add_argument("--video-ids", nargs="*", default=None, help="Explicit video IDs or links (read again if held)")
 
     args = parser.parse_args(argv)
     db_url = (
@@ -413,6 +589,19 @@ def main(argv: list[str] | None = None) -> int:
             rows = fetch_video_statistics_batch(api_key, vids)
             written = upsert_snapshots(conn, rows, today)
             logger.success("Snapshotted {:,} videos for {}", written, today.isoformat())
+            return 0
+
+        if args.command == "fetch-peaks":
+            if args.video_ids:
+                vids = [video_id_of(v) for v in args.video_ids]
+            else:
+                # Every candidate, so ones read before don't use up the limit.
+                found = _select_videos_for_timestamps(
+                    conn, limit=100_000, min_z_score=args.min_z_score, video_ids=None
+                )
+                vids = _without_replay_check(conn, [v for v, _ in found])
+            read = collect_peaks(conn, vids[: args.limit], delay=args.delay)
+            logger.success("Read the most-replayed graph of {:,} videos", read)
             return 0
 
         if args.command == "fetch-timestamps":
