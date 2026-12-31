@@ -46,6 +46,8 @@ _SAFE_INLINE_CONTENT_TYPES = frozenset({"application/pdf"})
 # the *read* budget is generous; connect stays short so a dead host fails fast. The old
 # flat 20s total timeout tripped on slow generation and surfaced as a 502.
 _TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=15.0, pool=10.0)
+# Behind a VPN some sites never answer the connection; the home line is next, so give up on it sooner (#5927).
+_VPN_TIMEOUT = httpx.Timeout(connect=4.0, read=60.0, write=15.0, pool=10.0)
 
 # SuiteOne portals answer the FIRST cold request for an agenda/minutes file with an
 # empty 200 (or a stall) while the file is generated, then serve the real bytes on a
@@ -146,6 +148,62 @@ def _mounts(url: str) -> dict[str, httpx.AsyncBaseTransport]:
     return {"https://web.archive.org": public_dns_async_transport()}
 
 
+class _HomeLineTransport(httpx.AsyncBaseTransport):
+    """One request over the home line, for a machine whose VPN a government's site cuts off (#5927). It reads at most
+    one byte more than ``_MAX_BYTES``, so the size check that follows still refuses a file that is too large."""
+
+    def __init__(self, iface: str) -> None:
+        self._iface = iface
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await asyncio.to_thread(self._send, request)
+
+    def _send(self, request: httpx.Request) -> httpx.Response:
+        from scrapers.net.direct import direct_transport
+
+        asked = httpx.Request(request.method, request.url, headers=request.headers, extensions=request.extensions)
+        with direct_transport(self._iface) as transport:
+            resp = transport.handle_request(asked)
+            try:
+                body = bytearray()
+                for chunk in resp.stream:
+                    body.extend(chunk)
+                    if len(body) > _MAX_BYTES:
+                        raise HTTPException(status_code=413, detail="Document too large to display")
+            finally:
+                resp.close()
+        return httpx.Response(resp.status_code, headers=resp.headers, content=bytes(body), request=request)
+
+
+#: Hosts the VPN couldn't reach that answered over the home line, so the next file from one opens without the wait.
+_home_line_hosts: set[str] = set()
+
+
+def _host(url: str) -> str:
+    return (urlparse(url).hostname or "").lower()
+
+
+def _home_line(url: str) -> _HomeLineTransport | None:
+    """The home line for this address, when this machine is behind a VPN; None in production, and for a host that never
+    gets it (Google, YouTube) or that has its own way in (archive.org)."""
+    try:
+        from scrapers.net.direct import direct_interface, is_excluded_host
+    except ImportError:  # an API installed without the readers has no VPN to step around
+        return None
+
+    if is_excluded_host(url) or _host(url) == "web.archive.org":
+        return None
+    iface = direct_interface()
+    return _HomeLineTransport(iface) if iface else None
+
+
+def _cut_off(exc: Exception) -> bool:
+    """The connection itself failed, so no answer came: not a refusal."""
+    from scrapers.net.direct import is_connection_failure
+
+    return is_connection_failure(exc)
+
+
 def _redirect_target(current_url: str, location: str) -> str:
     """The address a redirect leads to, in a form Python's TLS check can verify (#5715).
 
@@ -230,10 +288,16 @@ async def proxy_document(
         last_error: Exception | None = None
         headers = {"User-Agent": USER_AGENT, "Accept": "application/pdf,*/*"}
 
-        async with httpx.AsyncClient(
-            follow_redirects=False, timeout=_TIMEOUT, headers=headers, mounts=_mounts(url)
-        ) as client:
+        home = _home_line(url)
+        on_home_line = home is not None and _host(url) in _home_line_hosts
+        async with (
+            httpx.AsyncClient(
+                follow_redirects=False, timeout=_VPN_TIMEOUT if home else _TIMEOUT, headers=headers, mounts=_mounts(url)
+            ) as usual,
+            httpx.AsyncClient(follow_redirects=False, timeout=_TIMEOUT, headers=headers, transport=home) as over_home,
+        ):
             for attempt in range(_RETRY_ATTEMPTS):
+                client = over_home if on_home_line else usual
                 current_url = url
                 content = None
                 last_status = None
@@ -283,7 +347,18 @@ async def proxy_document(
                         "Document proxy fetch failed for {} (attempt {}/{}): {}",
                         url, attempt + 1, _RETRY_ATTEMPTS, exc,
                     )
+                    if home and _cut_off(exc):
+                        if on_home_line:
+                            _home_line_hosts.discard(_host(url))
+                            break  # neither line reaches it
+                        on_home_line = True  # at once: the site cut the VPN off (#5927)
+                        continue
                 else:
+                    if last_status == 403 and home and not on_home_line:
+                        on_home_line = True  # one try over the home line (#2555); a 403 there is final
+                        continue
+                    if content and on_home_line:
+                        _home_line_hosts.add(_host(url))
                     # The source has answered: it doesn't have the file, or won't give it. Asking again only makes the
                     # reader wait (#5715), and a 403 or 429 means stop.
                     if content or (last_status is not None and 400 <= last_status < 500):

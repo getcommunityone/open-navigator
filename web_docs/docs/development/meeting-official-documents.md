@@ -91,6 +91,11 @@ Of 72 files opened with our own viewer's code, 69 opened. A few are pictures of 
   the whole place.
 - `GET /api/document/proxy?url=…` opens a file on our page. It opens only addresses that are in `event_meeting_document`
   or `meeting_official_document`.
+- **Web pages open on the government's own site (#5927).** eBoard, BoardBook and PrimeGov's portal pages are web pages, not files,
+  so they have `opens_here: false` and their button opens the page in a new tab (`_WEB_PAGES` in `meeting_official_documents.py`).
+- **Behind a VPN, one try over the home line (#5927).** When a site cuts the VPN's connection off, or answers 403, the proxy asks
+  once more over the machine's own line, and remembers the site until the API restarts. A 403 there is final, and a 429 is
+  never asked again. Production has no VPN, so it never does this.
 
 ## Where the files come from
 

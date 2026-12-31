@@ -46,6 +46,13 @@ _OTHER_FILE_ENDINGS = (".doc", ".docx", ".rtf", ".odt", ".htm", ".html", ".xls",
 # Archive.org's page of a saved copy. A PDF's address has "if_" after the time instead, which gives the file itself (#5880).
 _ARCHIVE_PAGE = re.compile(r"https?://web\.archive\.org/web/\d+/", re.IGNORECASE)
 
+#: Meeting systems whose agenda and minutes are web pages, not files (#5927): (host ending, start of the path).
+_WEB_PAGES = (
+    ("eboardsolutions.com", "/"),
+    ("meetings.boardbook.org", "/public/"),
+    ("primegov.com", "/portal/meeting"),
+)
+
 _SQL = """
     SELECT document_type, document_url, document_title, meeting_date, match_basis, is_this_meeting, source
     FROM meeting_official_document
@@ -87,7 +94,11 @@ class MeetingOfficialDocuments(BaseModel):
 
 def opens_here(url: str) -> bool:
     """False for a file our viewer can't draw, by its address."""
-    return not (_ARCHIVE_PAGE.match(url) or urlparse(url).path.lower().endswith(_OTHER_FILE_ENDINGS))
+    parsed = urlparse(url)
+    host, path = (parsed.hostname or "").lower(), parsed.path.lower()
+    if any((host == end or host.endswith("." + end)) and path.startswith(start) for end, start in _WEB_PAGES):
+        return False
+    return not (_ARCHIVE_PAGE.match(url) or path.endswith(_OTHER_FILE_ENDINGS))
 
 
 def split_documents(video_id: str, rows: list[dict[str, Any]]) -> MeetingOfficialDocuments:
