@@ -4473,6 +4473,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookup/school": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup School
+         * @description The open public schools a search names, each with the district that runs it.
+         */
+        get: operations["lookup_school_api_lookup_school_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookup/zip/{zip_code}": {
         parameters: {
             query?: never;
@@ -22188,6 +22208,63 @@ export interface components {
             /** Website Url */
             website_url?: string | null;
         };
+        /** SchoolLookupResponse */
+        SchoolLookupResponse: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SchoolNamed"][];
+            /**
+             * State Code
+             * @description The state the schools are held to; null for the whole country.
+             */
+            state_code?: string | null;
+            /**
+             * Total
+             * @description Every open public school that matches, not only the ones listed.
+             * @default 0
+             */
+            total: number;
+        };
+        /** SchoolNamed */
+        SchoolNamed: {
+            /**
+             * City
+             * @description The town in its address.
+             */
+            city?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /**
+             * Run By
+             * @description The district or other operator that runs it.
+             */
+            run_by?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
         /**
          * ScopeOut
          * @description The place scope every figure in a response is counted over.
@@ -34822,6 +34899,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunityLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_school_api_lookup_school_get: {
+        parameters: {
+            query: {
+                /** @description A school's name, with or without its state: 'buhl elementary, al' */
+                q: string;
+                /** @description Only schools in this state. */
+                state?: string | null;
+                /** @description The reader's own state, whose schools come first. */
+                near_state?: string | null;
+                /** @description The reader's own town in that state, before the rest of it. */
+                near_city?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolLookupResponse"];
                 };
             };
             /** @description Validation Error */

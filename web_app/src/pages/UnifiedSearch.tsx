@@ -9,6 +9,7 @@ import DateFilter from '../components/search/DateFilter'
 import PanelSkeleton from '../components/loading/PanelSkeleton'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
+import SchoolsNamed from '../components/search/SchoolsNamed'
 import TownsNamed from '../components/search/TownsNamed'
 import { fetchTowns, townToOpen } from '../utils/townSuggestions'
 import SearchBrowse from '../components/search/SearchBrowse'
@@ -2454,6 +2455,7 @@ function UnifiedSearchInner({ section }: { section?: EmbeddedSearch }) {
             )}
 
             <TownsNamed q={activeQuery} state={selectedState} />
+            <SchoolsNamed q={activeQuery} state={selectedState} city={selectedCity} />
 
             {/* No matches at all (counts came back empty). */}
             {nothingFound && nothing}
