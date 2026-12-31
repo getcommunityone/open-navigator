@@ -3,14 +3,17 @@
 // with a town everyone's clips read "Everywhere", never "National": they have no National tab on /reels. A clip opens /reels
 // at that clip and "See all (N)" opens the same list there. The Reels tile on Home reads the same hook, so the two counts
 // can't differ.
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Play } from 'lucide-react'
 import { fetchReels, type ReelList } from '../../api/reels'
 import { useMyTowns, useOwnTowns } from '../../hooks/useMyTowns'
+import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import { addressPlace, feedView } from '../../utils/feed'
 import { interleave, myReelSources, placesName, reelPlaces, voteTally, type Reel, type ReelPlace } from '../../utils/reels'
 import { useReaderFollows } from '../feed/useReaderFollows'
+import { visibleStripReels } from './missingStill'
 import { clipsOf, followQuery } from './useReels'
 
 /** How many clips the strip shows, and how many it asks for to choose them from. */
@@ -48,14 +51,24 @@ const clipHref = (list: string, id: string) => `${list}${list.includes('?') ? '&
 const clipName = (r: Reel) => [r.place, r.kind === 'topic' ? `Clip: ${r.headline}` : `Clip: Summary: ${r.headline}`, clipOutcome(r)].filter(Boolean).join(', ')
 const frame = 'relative block aspect-[3/4] overflow-hidden rounded-xl bg-[#134e4a]'
 
-function Clip({ reel, list }: { reel: Reel; list: string }) {
+function Clip({ reel, list, onMissing }: { reel: Reel; list: string; onMissing?: () => void }) {
   return (
     <li className="min-w-0">
       {/* The clip goes with the press, so it plays first even when it isn't in the list's first page. */}
       <Link to={clipHref(list, reel.id)} state={{ opened: reel }} className={`${frame} no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700`} aria-label={clipName(reel)}>
         {/* YouTube's still has black bars over and under a wide picture: the scale crops them. */}
         {reel.player === 'youtube' && (
-          <img src={still(reel.videoId)} alt="" className="h-full w-full scale-[1.34] object-cover" loading="lazy" decoding="async" />
+          <img
+            src={still(reel.videoId)}
+            alt=""
+            className="h-full w-full scale-[1.34] object-cover"
+            loading="lazy"
+            decoding="async"
+            onError={onMissing}
+            onLoad={(e) => {
+              if (isYoutubePlaceholder(e.currentTarget)) onMissing?.()
+            }}
+          />
         )}
         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent px-2 pb-2 pt-8 text-white">
           <Play size={16} fill="currentColor" aria-hidden="true" />
@@ -68,17 +81,25 @@ function Clip({ reel, list }: { reel: Reel; list: string }) {
 
 /**
  * The drawing. Pure, so it is tested without a request. While the clips load it keeps its room, so the cards under it don't
- * move; once loaded with no clip, or after a failed load, there is no strip.
+ * move; once loaded with no clip, or after a failed load, there is no strip. Any YouTube clip whose still is missing
+ * (404 or 120x90 unavailable placeholder, #5785) is quietly dropped and backfilled from ``pool`` when available.
  */
-export function ReelsStripView({ reels, total, pending = false, label = STRIP_SCOPE, allTo = '/reels' }: {
+export function ReelsStripView({ reels, pool, total, pending = false, label = STRIP_SCOPE, allTo = '/reels' }: {
   reels: Reel[]
+  /** Extra candidate clips to backfill any slot whose YouTube still is missing (#5785). */
+  pool?: Reel[]
   total: number | null
   pending?: boolean
   label?: string
   /** The list on /reels these clips are from. */
   allTo?: string
 }) {
-  if (!pending && reels.length === 0) return null
+  const [missingVideos, setMissingVideos] = useState<string[]>([])
+  const visible = visibleStripReels(reels, pool, missingVideos, STRIP_CLIPS)
+  const markMissing = (videoId: string) =>
+    setMissingVideos((ids) => (ids.includes(videoId) ? ids : [...ids, videoId]))
+
+  if (!pending && visible.length === 0) return null
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-4" aria-labelledby="feed-reels-h" data-testid="home-reels-strip">
       <div className="flex items-center justify-between gap-2">
@@ -97,7 +118,7 @@ export function ReelsStripView({ reels, total, pending = false, label = STRIP_SC
       <ul className="mt-2 grid list-none grid-cols-4 gap-2 p-0 min-[640px]:gap-3">
         {pending
           ? Array.from({ length: STRIP_CLIPS }, (_, i) => <li key={i} className={frame} aria-hidden="true" />)
-          : reels.map((r) => <Clip key={r.id} reel={r} list={allTo} />)}
+          : visible.map((r) => <Clip key={r.id} reel={r} list={allTo} onMissing={r.player === 'youtube' ? () => markMissing(r.videoId) : undefined} />)}
       </ul>
     </section>
   )
@@ -147,22 +168,26 @@ export function stripState({ places, own, all, waiting = false, hasList = false,
   noRecord?: string | null
   /** Whether the reader has a town isn't known yet, so everyone's clips aren't named. */
   reading?: boolean
-}): { reels: Reel[]; total: number | null; pending: boolean; label: string; from: string; allTo: string } {
+}): { reels: Reel[]; pool?: Reel[]; total: number | null; pending: boolean; label: string; from: string; allTo: string } {
   if (waiting) return { reels: [], total: null, pending: true, label: '', from: '', allTo: '/reels' }
   let empty = false
   if (places.length > 0) {
     const from = placesName(places)
     const mine = { label: `Clips from ${from}`, from, allTo: '/reels' }
     if (own.some((q) => q.isPending)) return { reels: [], total: null, pending: true, ...mine }
-    const reels = interleave(own.map((q) => clipsOf(q.data))).slice(0, STRIP_CLIPS)
+    const pool = interleave(own.map((q) => clipsOf(q.data)))
+    const reels = pool.slice(0, STRIP_CLIPS)
     const failed = own.some((q) => q.isError)
     const total = failed ? null : own.reduce((n, q) => n + (q.data?.total ?? 0), 0)
-    if (reels.length > 0 || failed) return { reels, total: reels.length > 0 ? total : 0, pending: false, ...mine }
+    if (reels.length > 0 || failed) return { reels, pool, total: reels.length > 0 ? total : 0, pending: false, ...mine }
     empty = true
   }
   const none = empty ? placesName(places) : noRecord
+  const allClips = clipsOf(all.data)
+  const pool = variedClips(allClips, allClips.length)
   return {
-    reels: variedClips(clipsOf(all.data)),
+    reels: pool.slice(0, STRIP_CLIPS),
+    pool,
     total: all.isPending ? null : (all.data?.total ?? 0),
     pending: all.isPending,
     label: none

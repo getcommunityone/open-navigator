@@ -107,6 +107,8 @@ export default function ReelsPage() {
   const mine = reelsTabLabel(towns.length, sources.filter((s) => s.target_type === 'topic').length)
 
   const [skipped, setSkipped] = useState(readSkipped)
+  // Videos whose YouTube still is gone (404 / 120x90 placeholder, #5785): dropped quietly, never counted as skipped.
+  const [missingVideos, setMissingVideos] = useState<string[]>([])
   const [prompt, setPrompt] = useState<{ placeId: string; townName: string } | null>(null)
 
   // My town waits until it knows every town and topic, so the clips never change under a reader who has started watching.
@@ -125,7 +127,10 @@ export default function ReelsPage() {
   // A clip pressed on Home's strip can be past the list's first page: it is here at once, and only once.
   const [opened] = useState(() => (routerLocation.state as ReelsState | null)?.opened ?? null)
   const pressed = !choice && !nearBlock && opened && opened.id === linked && !listed.some((r) => r.id === linked) ? opened : null
-  const reels = useMemo(() => (pressed ? [pressed, ...listed] : listed), [pressed, listed])
+  const reels = useMemo(() => {
+    const all = pressed ? [pressed, ...listed] : listed
+    return missingVideos.length === 0 ? all : all.filter((r) => r.player !== 'youtube' || !missingVideos.includes(r.videoId))
+  }, [pressed, listed, missingVideos])
 
   // Each list keeps the clip the reader was on while the page is open, so leaving a choice returns to it.
   // Another town picked in the header is another list.
@@ -473,7 +478,7 @@ export default function ReelsPage() {
               <div className={prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'}>
                 {reel ? (
                   <ReelSlide id={reel.id} index={at} canPrevious={canPrevious} canNext={canNext} onAction={act}>
-                    <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={canPrevious} canNext={canNext} arrows={arrows} before={shown[at - 1]} after={shown[at + 1]} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} />
+                    <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={canPrevious} canNext={canNext} arrows={arrows} before={shown[at - 1]} after={shown[at + 1]} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} onMissing={(r) => { keep({ index: at, id: null }); setMissingVideos((ids) => (ids.includes(r.videoId) ? ids : [...ids, r.videoId])) }} />
                   </ReelSlide>
                 ) : ended ? (
                   <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />

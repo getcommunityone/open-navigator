@@ -1,11 +1,28 @@
 // The recording's own still, filling the card before Play (#5520). It is a picture from YouTube, not the player, so the
-// card's words may sit on it; once the player loads, nothing does.
-import { useState } from 'react'
+// card's words may sit on it; once the player loads, nothing does. When every YouTube still fails or returns the 120x90
+// unavailable placeholder (#5785), ``onMissing`` lets Reels move straight to the next clip without showing a black card.
+import { useEffect, useRef, useState } from 'react'
 import { INITIAL_THUMBNAIL_STATE, onThumbnailError, onThumbnailLoad, youtubeThumbnailCandidates } from '../../lib/youtubeThumbnail'
+import { isStillExhausted } from './missingStill'
 
-export default function ReelStill({ videoId, player = 'youtube' }: { videoId: string; player?: 'youtube' | 'file' }) {
+export default function ReelStill({ videoId, player = 'youtube', onMissing }: {
+  videoId: string
+  player?: 'youtube' | 'file'
+  onMissing?: () => void
+}) {
   const [state, setState] = useState(INITIAL_THUMBNAIL_STATE)
-  const src = player === 'youtube' ? youtubeThumbnailCandidates(videoId)[state.idx] : undefined
+  const candidates = player === 'youtube' ? youtubeThumbnailCandidates(videoId) : []
+  const src = candidates[state.idx]
+  const missing = isStillExhausted(player, videoId, state)
+  const reported = useRef(false)
+  const onMissingRef = useRef(onMissing)
+  onMissingRef.current = onMissing
+  useEffect(() => {
+    if (missing && !reported.current) {
+      reported.current = true
+      onMissingRef.current?.()
+    }
+  }, [missing])
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true" data-testid="reel-still">
       {src && (
