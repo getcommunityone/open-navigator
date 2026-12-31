@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
@@ -52,15 +53,18 @@ _LOOKUP_TIMEOUT_S = 1.5
 #: Above this many bytes, the JSON is read and written in a thread, so other requests go on.
 _THREAD_BYTES = 200_000
 #: Bounded LRU cache of public Census area labels keyed by event_decision_id (#5947).
-#: Never stores addresses or user data; cleared on publish via clear_inner_caches().
+#: Never stores addresses or user data; cleared on publish via clear_inner_caches(). Each entry holds when it was read and
+#: runs out after five minutes, so a rebuild that doesn't move the data version is seen too.
 _HOME_CACHE_MAX = 4096
-_HOME_CACHE: OrderedDict[str, Home | None] = OrderedDict()
+_HOME_CACHE_TTL_S = 300.0
+_HOME_CACHE: OrderedDict[str, tuple[float, Home | None]] = OrderedDict()
 
 
 def clear_home_cache() -> int:
     """Drop cached decision home area labels (tests, and after a publish)."""
+    global _HOME_CACHE
     n = len(_HOME_CACHE)
-    _HOME_CACHE.clear()
+    _HOME_CACHE = OrderedDict()  # a new one: a read that began before this writes to the old one
     return n
 
 #: The homes of these decisions, or None when they can't be read now.
@@ -142,14 +146,15 @@ async def read_homes(ids: set[str]) -> Mapping[str, Home] | None:
         return {}
     result: dict[str, Home] = {}
     missing: set[str] = set()
+    cache, now = _HOME_CACHE, time.monotonic()
     for dec_id in ids:
-        if dec_id in _HOME_CACHE:
-            _HOME_CACHE.move_to_end(dec_id)
-            home = _HOME_CACHE[dec_id]
-            if home is not None:
-                result[dec_id] = home
-        else:
+        held = cache.get(dec_id)
+        if held is None or now - held[0] > _HOME_CACHE_TTL_S:
             missing.add(dec_id)
+            continue
+        cache.move_to_end(dec_id)
+        if held[1] is not None:
+            result[dec_id] = held[1]
     if not missing:
         return result
 
@@ -166,12 +171,12 @@ async def read_homes(ids: set[str]) -> Mapping[str, Home] | None:
         return None
     for dec_id in missing:
         home = fetched.get(dec_id)
-        _HOME_CACHE[dec_id] = home
-        _HOME_CACHE.move_to_end(dec_id)
+        cache[dec_id] = (now, home)
+        cache.move_to_end(dec_id)
         if home is not None:
             result[dec_id] = home
-    while len(_HOME_CACHE) > _HOME_CACHE_MAX:
-        _HOME_CACHE.popitem(last=False)
+    while len(cache) > _HOME_CACHE_MAX:
+        cache.popitem(last=False)
     return result
 
 
