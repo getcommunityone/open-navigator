@@ -98,3 +98,17 @@ export function latestIso(...isos: Array<string | null | undefined>): string {
   }
   return best
 }
+
+/** Tooltip for a stage's Last activity timestamp (#4593, #5893). */
+export function stageActivityTitle(params: {
+  running: boolean
+  fromSaved?: boolean
+  rowLastAt?: string | null
+  activityIso?: string | null
+}): string {
+  if (params.running) return 'Last activity (stage is running)'
+  if (params.fromSaved && params.rowLastAt && params.activityIso === params.rowLastAt) {
+    return 'Last activity (from saved summary)'
+  }
+  return 'Last activity'
+}

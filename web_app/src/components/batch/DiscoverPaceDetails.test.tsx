@@ -69,6 +69,44 @@ describe('latestIso (#4593)', () => {
   })
 })
 
+describe('stageActivityTitle (#5893)', () => {
+  it('labels saved timestamps explicitly while idle and preserves running/live tooltips', async () => {
+    const { stageActivityTitle } = await import('./discoverPaceLogic')
+    expect(
+      stageActivityTitle({
+        running: false,
+        fromSaved: true,
+        rowLastAt: '2026-12-31T09:54:08+00:00',
+        activityIso: '2026-12-31T09:54:08+00:00',
+      }),
+    ).toBe('Last activity (from saved summary)')
+    expect(
+      stageActivityTitle({
+        running: true,
+        fromSaved: true,
+        rowLastAt: '2026-12-31T09:54:08+00:00',
+        activityIso: '2026-12-31T09:55:00+00:00',
+      }),
+    ).toBe('Last activity (stage is running)')
+    expect(
+      stageActivityTitle({
+        running: false,
+        fromSaved: false,
+        rowLastAt: '2026-12-31T09:54:08+00:00',
+        activityIso: '2026-12-31T09:54:08+00:00',
+      }),
+    ).toBe('Last activity')
+    expect(
+      stageActivityTitle({
+        running: false,
+        fromSaved: true,
+        rowLastAt: '',
+        activityIso: '',
+      }),
+    ).toBe('Last activity')
+  })
+})
+
 describe('Discover free checks and waiting-for-search split (#4686)', () => {
   const split = {
     total: 5000,
