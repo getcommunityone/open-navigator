@@ -29,12 +29,19 @@ import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 
 from core_lib.paths import repo_root
 from core_lib.redact import redact_secrets
-from core_lib.systemd_units import Systemctl, default_unit_dir, find_unit_files, outdated_units, run_systemctl
+from core_lib.systemd_units import (
+    Systemctl,
+    default_unit_dir,
+    find_unit_files,
+    outdated_units,
+    run_systemctl,
+)
 
 LONG_JOB_SECONDS = 3600  # shorter jobs are never reported
 QUIET_SECONDS = 3600  # the Batch jobs page calls a job stalled after the same time
