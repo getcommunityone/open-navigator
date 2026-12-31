@@ -5,7 +5,7 @@ title: "feat(web_app): Our mission replaces How it works, and how we use AI move
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: 27172e6f0c0b04e291e0fade07754d7e5e75be4e
+head_sha: 64278bb9c7dfa6b319edbb3803b67580a7bbfa83
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #5850 on `feat/5845-mission-replaces-how-it-works
 ## Scope of Change
 
 - `pull_requests/assets/5845/mission-desktop.png`
+- `pull_requests/pr-5850-review.md`
 - `web_app/scripts/release-review-pack.mjs`
 - `web_app/src/App.tsx`
 - `web_app/src/components/SiteFooter.test.tsx`
@@ -55,7 +56,7 @@ Automated review (#648) for PR #5850 on `feat/5845-mission-replaces-how-it-works
 
 ## CI Status
 
-See the PR checks on `27172e6f0c0b`.
+See the PR checks on `64278bb9c7df`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
