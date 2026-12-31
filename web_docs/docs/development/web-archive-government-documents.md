@@ -122,7 +122,8 @@ Checked on 31 December 2026, by comparing each address with the recording's titl
 | **Fifth, from the table as built, after all the rules** | **40** | Nothing |
 
 After a review, the rules for names, days, websites and redacted copies were tightened and the table was built again. A new
-sample of 40 from it was right 40 times out of 40, and we read every different pair of names in it again.
+sample of 40 from it was right 40 times out of 40, and we read the different pairs of names in it
+again, except for Biloxi and Norfolk, Nebraska, which we saw only in the sample.
 
 So the last two samples are 40 of 40. Forty is a small sample: a few wrong matches in 100 could still be there. Most were judged by the
 address alone. We opened the first page where the address left a doubt. Between samples we also read every different pair of
