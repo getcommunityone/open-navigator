@@ -97,7 +97,8 @@ These need work or an owner decision. Until then the tables can't be filled hone
 | What | Why it blocks | What to do |
 |---|---|---|
 | No decision has been checked | The seed `decision_review` is empty, so the topic tables are empty | Check the leads against each government's own agenda or minutes, best first, and add a row for each |
-| The new tables haven't run on real data | They were tested on made-up rows only | Build them with `dbt build --select tag:open_data`, then read the counts and 20 rows of each |
+| No officials can be shown | Built on real data on 2026-12-31, the officials table is empty: no roster row links to a government's own page | Record the government page that names each member |
+| No meeting portal has been checked | Agenda and video links are empty for every place | Run a link check over `jurisdiction_meeting_source` |
 | Outcomes and stages are free text in gold | AI wrote them | The person checking picks the allowed label; anything unclear is `not_recorded` |
 | Dollar amounts are heard, not read | `meeting_decision_item.amount_usd` is the largest amount spoken near the item | Don't use it. Fill amounts only from the linked record |
 | OCD IDs are partial | They come from the Open States jurisdiction ID, which many places lack | Load the [Open Civic Data list](https://github.com/opencivicdata/ocd-division-ids) and join on its Census GEOIDs |
