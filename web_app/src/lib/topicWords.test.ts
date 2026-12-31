@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { findWords, sayWords, topicKey, topicName, topicWords } from './topicWords'
+
+const says = (text: string, topic: string) => findWords([text], topicWords(topic))[0]?.map(([a, b]) => text.slice(a, b)) ?? null
+
+describe('the words a topic is looked for by (#5835)', () => {
+  it('takes them from the topic’s own name only', () => {
+    expect(topicWords('Zoning And Land Use')).toEqual(['zoning', 'land use'])
+    expect(topicWords('Water And Wastewater Management')).toEqual(['water', 'wastewater'])
+    expect(topicWords('Personnel Matters')).toEqual(['personnel'])
+    expect(topicWords('Land Use Planning')).toEqual(['land use'])
+    // Too general alone, so the whole phrase.
+    expect(topicWords('Public Safety')).toEqual(['public safety'])
+    expect(topicWords('Neighborhood Planning')).toEqual(['neighborhood planning'])
+    expect(topicWords('Economic Development')).toEqual(['economic development'])
+  })
+
+  it('finds singular, plural, hyphens and a longer word, and nothing that only looks alike', () => {
+    expect(says('Two short-term rentals and a short term rental', 'Short Term Rentals')).toEqual(['short-term rentals', 'short term rental'])
+    expect(says('The rezoning was tabled', 'Zoning Regulation')).toEqual(['zoning'])
+    expect(says('Homeless services', 'Homelessness')).toEqual(['Homeless'])
+    expect(says('The library opened', 'Libraries And Literacy')).toEqual(['library'])
+    expect(says('Some parts of it', 'Arts And Culture')).toBeNull()
+    expect(says('We parked downtown', 'Parks and Recreation')).toBeNull()
+    expect(says('The motion carries', 'Procedural')).toBeNull()
+  })
+
+  it('follows a phrase captions cut over two lines, and not one cut between two speakers', () => {
+    const lines = ['the land', 'use plan', 'thank you']
+    expect(findWords(lines, ['land use'], true)).toEqual([[[4, 8]], [[0, 3]], null])
+    expect(findWords(lines, ['land use'])).toEqual([null, null, null])
+  })
+
+  it('names one topic one way', () => {
+    expect(topicName('Parks And Recreation')).toBe('Parks and Recreation')
+    expect(topicKey('Short-Term Rentals')).toBe(topicKey('short term rentals'))
+    expect(topicKey('Parks & Recreation')).toBe(topicKey('Parks And Recreation'))
+    expect(sayWords(['zoning', 'land use'])).toBe('“zoning” or “land use”')
+  })
+})

@@ -1,0 +1,205 @@
+// A meeting's page by topic and by speaker, and on one topic (#5835). Everything here is a test fixture, not a record.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import type { SpeakerTurn } from '../components/SpeakerTurnTranscript'
+import MeetingDetail from './MeetingDetail'
+import OpenPublicaMeeting from './OpenPublicaMeeting'
+
+vi.mock('../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
+vi.mock('react-player/youtube', () => ({ default: () => <div data-testid="video" /> }))
+vi.mock('../components/OpenPublicaPanel', () => ({ default: () => null }))
+vi.mock('../components/DocumentViewer', () => ({ default: () => null }))
+vi.mock('../components/actions/RecordActions', () => ({ default: () => null }))
+
+const TOPICS = [
+  { topic: 'Zoning And Land Use', conversation_percentage: 45 },
+  { topic: 'Procedural', conversation_percentage: 30 },
+  { topic: 'Budget', conversation_percentage: 25 },
+]
+const DECISIONS = [
+  { event_decision_id: 'd1', headline: 'Rezoning of a lot approved', outcome: 'Approved', primary_theme: 'Growth' },
+  { event_decision_id: 'd2', headline: 'Road contract', outcome: 'Approved', primary_theme: 'Roads' },
+  { event_decision_id: 'd3', headline: 'Fence request', outcome: 'Denied', primary_theme: 'Zoning and Land Use' },
+]
+const MEETING = {
+  event_meeting_id: 7,
+  body_name: 'City Council',
+  jurisdiction_name: 'Testville',
+  state_code: 'AL',
+  meeting_date: '2026-05-01',
+  video_id: 'abcdefghijk',
+  documents: [],
+  decisions: DECISIONS,
+  financial_items: [],
+  transcript_kind: 'speaker_turns',
+  openpublica: { meeting_id: 'op1', summary: 'A summary.', topics: TOPICS, openpublica_url: 'https://example.org/op1' },
+}
+const long = ' and so on'.repeat(30)
+const TURNS: SpeakerTurn[] = [
+  { turn_id: 'T1', start_seconds: 0, end_seconds: 60, speaker_label: 's1:S1', speaker_role: 'official', speaker_display: 'Sam Smith', text: `We take up the land use plan${long}` },
+  { turn_id: 'T2', start_seconds: 60, end_seconds: 80, speaker_label: 's1:S3', speaker_role: 'public', speaker_display: 'Jane D.', text: `I live nearby${long}` },
+  { turn_id: 'T3', start_seconds: 80, end_seconds: 100, speaker_label: 's1:S4', speaker_role: 'public', speaker_display: null, text: `The zoning worries me${long}` },
+]
+
+function render(search = '', over: object = {}, turns: SpeakerTurn[] = TURNS) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['meeting', '7'], { ...MEETING, ...over })
+  qc.setQueryData(['meeting-turns', 7], turns)
+  qc.setQueryData(['meeting-transcript', 'abcdefghijk'], {
+    video_id: 'abcdefghijk',
+    segments: [{ start: 1, text: 'the land' }, { start: 2, text: 'use plan' }, { start: 3, text: 'thank you' }],
+  })
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[`/meetings/7${search}`]}>
+        <Routes>
+          <Route path="/meetings/:id" element={<MeetingDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+/** The words a reader sees. */
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
+const part = (html: string, from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)))
+const pressed = (html: string) => [...html.matchAll(/data-topic="([^"]+)" aria-pressed="true"/g)].map((m) => m[1])
+
+describe('the share of the meeting, near the top of its page (#5835)', () => {
+  it('shows topics and speakers before the decisions, each with a title, a key, its source and an ⓘ', () => {
+    const html = render()
+    expect(html.indexOf('data-testid="meeting-breakdown"')).toBeGreaterThan(html.indexOf('data-testid="on-this-page"'))
+    expect(html.indexOf('data-testid="meeting-breakdown"')).toBeLessThan(html.indexOf('Decisions at this meeting'))
+    const topics = part(html, 'data-testid="topic-shares"', 'data-testid="speaker-shares"')
+    expect(text(topics)).toContain('Zoning and Land Use: 45% of the conversation at this meeting')
+    expect(topics).toContain('data-chart-legend')
+    expect(topics).toContain('href="https://example.org/op1"')
+    expect(topics).toContain('aria-label="How this was calculated"')
+    const speakers = part(html, 'data-testid="speaker-shares"', 'Decisions at this meeting')
+    expect(text(speakers)).toContain('Officials spoke for 60% of the time, the public for 40%')
+    expect(speakers).toContain('data-chart-legend')
+    expect(speakers).toContain('aria-label="How this was calculated"')
+  })
+
+  it('names speakers only as the record serves them, never by a voice’s label', () => {
+    const said = text(part(render(), 'data-testid="speaker-shares"', 'Decisions at this meeting'))
+    expect(said).toContain('Sam Smith · Official')
+    expect(said).toContain('Jane D. · Public speaker')
+    expect(said).toContain('Public speakers not named')
+    expect(said).not.toMatch(/Speaker \d|S\d/)
+  })
+
+  it('makes each topic a button in one row, with none pressed at first', () => {
+    const row = part(render(), 'data-testid="topic-row"', 'data-chart-legend')
+    expect(row.match(/<button/g)).toHaveLength(3)
+    expect(row.match(/min-h-\[44px\]/g)).toHaveLength(3)
+    expect(row).toContain('45%')
+    expect(pressed(render())).toEqual([])
+    expect(render()).not.toContain('data-testid="topic-notice"')
+  })
+
+  it('shows neither with no shares and no turns, and one when only one is on record', () => {
+    expect(render('', { openpublica: null }, [])).not.toContain('data-testid="meeting-breakdown"')
+    const speakersOnly = render('', { openpublica: null })
+    expect(speakersOnly).toContain('data-testid="speaker-shares"')
+    expect(speakersOnly).not.toContain('data-testid="topic-shares"')
+    const topicsOnly = render('', { transcript_kind: 'captions' })
+    expect(topicsOnly).toContain('data-testid="topic-shares"')
+    expect(topicsOnly).not.toContain('data-testid="speaker-shares"')
+  })
+})
+
+describe('a meeting on one of its topics: ?topic= (#5835)', () => {
+  it('keeps the decisions and turns that use the topic’s words, marks the words, and says so', () => {
+    const html = render('?topic=zoning-and-land-use')
+    expect(pressed(html)).toEqual(['zoning and land use'])
+    expect(text(html)).toContain('Showing Zoning and Land Use : 2 decisions and 2 transcript turns that mention “zoning” or “land use”.')
+    const decisions = part(html, 'data-testid="decisions-on-topic"', 'data-testid="speaker-turn-transcript"')
+    expect(text(decisions)).toContain('Showing the 2 that mention “zoning” or “land use”.')
+    expect(decisions).toContain('/decisions/d1')
+    expect(decisions).toContain('/decisions/d3')
+    expect(decisions).not.toContain('/decisions/d2')
+    expect(decisions).toMatch(/Re<mark[^>]*>zoning<\/mark> of a lot approved/)
+    const transcript = part(html, 'data-testid="speaker-turn-transcript"', 'data-testid="machine-transcript-note"')
+    expect(text(transcript)).toContain('2 of 3 turns mention “zoning” or “land use”')
+    expect(transcript).toMatch(/<mark[^>]*>land use<\/mark>/)
+    expect(transcript).not.toContain('I live nearby')
+    expect(html).toContain('Show the whole meeting')
+  })
+
+  it('leaves the shares and the meeting’s own result as they were', () => {
+    const shares = (html: string) => part(html, 'data-testid="speaker-shares"', 'Decisions at this meeting')
+    expect(shares(render('?topic=Budget'))).toBe(shares(render()))
+    expect(text(render('?topic=Zoning+And+Land+Use'))).toContain('3 decisions: 2 approved, 1 denied')
+  })
+
+  it('counts the same caption lines at the top as in the list, a phrase cut over two lines included', () => {
+    const html = text(render('?topic=Zoning+And+Land+Use', { transcript_kind: 'captions' }))
+    expect(html).toContain('2 decisions and 2 transcript lines that mention')
+    expect(html).toContain('2 of 3 lines mention “zoning” or “land use”')
+  })
+
+  it('says plainly when nothing on record ties the topic to a moment, and shows the whole meeting', () => {
+    const html = render('?topic=Procedural')
+    expect(pressed(html)).toEqual(['procedural'])
+    expect(text(html)).toContain('No decision or transcript turn here mentions “procedural”, so we can’t show where Procedural came up. The whole meeting is shown.')
+    for (const d of DECISIONS) expect(html).toContain(`/decisions/${d.event_decision_id}`)
+    expect(html).toContain('3 turns')
+    expect(html).not.toContain('<mark')
+  })
+
+  it('says so when the link names a topic this meeting doesn’t have', () => {
+    const html = render('?topic=data-centers')
+    expect(pressed(html)).toEqual([])
+    expect(text(html)).toContain('“data-centers” isn’t a topic on record for this meeting, so the whole meeting is shown.')
+    expect(html).not.toContain('data-testid="decisions-on-topic"')
+  })
+})
+
+describe('the Open Publica meeting page gets the same (#5835)', () => {
+  const op = (search = '') => {
+    const qc = new QueryClient()
+    qc.setQueryData(['meeting-by-video', 'openpublica:abc123'], null)
+    qc.setQueryData(['openpublica-meeting', 'abc123'], {
+      meeting_id: 'abc123', title: 'Testville City Council', meeting_date: '2026-12-07', body_name: 'City Council',
+      jurisdiction_id: 'testville_01', jurisdiction_name: 'Testville', state_code: 'AL', topics: TOPICS, summary: null,
+      video_id: null, video_url: null, source_url: null, openpublica_url: 'https://example.org/abc123',
+      our_event_meeting_id: null, transcript_available: true, attribution: 'Test attribution.',
+    })
+    qc.setQueryData(['openpublica-transcript', 'abc123'], {
+      segments: [
+        { start: 1, end: 2, speaker: 'Speaker 1', text: 'The zoning case is next.' },
+        { start: 2, end: 3, speaker: 'Speaker 2', text: 'Good evening.' },
+      ],
+    })
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[`/meetings/openpublica/abc123${search}`]}>
+          <Routes>
+            <Route path="/meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('topics as buttons near the top, and no speaker shares: its voices have no names or roles', () => {
+    const html = op()
+    expect(html).toContain('data-testid="topic-shares"')
+    expect(html.indexOf('data-testid="topic-shares"')).toBeLessThan(html.indexOf('>Summary<'))
+    expect(html).not.toContain('data-testid="speaker-shares"')
+    // Their transcript is read only when a reader asks for it.
+    expect(html).toContain('Show transcript')
+  })
+
+  it('opens the transcript on the topic that was pressed', () => {
+    const html = op('?topic=Zoning+And+Land+Use')
+    expect(text(html)).toContain('Showing Zoning and Land Use : 1 transcript line that mentions “zoning” or “land use”.')
+    expect(html).toContain('id="openpublica-transcript"')
+    expect(text(html)).toContain('1 of 2 lines mention “zoning” or “land use”')
+    expect(html).toMatch(/<mark[^>]*>zoning<\/mark>/)
+    expect(html).not.toContain('Good evening.')
+  })
+})

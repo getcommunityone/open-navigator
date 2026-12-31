@@ -25,6 +25,10 @@ import OfficialDocuments, { OfficialDocumentsView } from '../components/record/O
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import RecordActions from '../components/actions/RecordActions'
 import DiscussionBreakdown from '../components/meeting/DiscussionBreakdown'
+import MeetingBreakdown from '../components/meeting/MeetingBreakdown'
+import { TopicFilterProvider } from '../components/meeting/TopicFilter'
+import { useMeetingWords } from '../hooks/useMeetingWords'
+import { useTopicLines } from '../hooks/useTopicLines'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
 import PageSkeleton from '../components/loading/PageSkeleton'
 import MeetingSummarySection, {
@@ -134,6 +138,9 @@ function MeetingDetailBody() {
     },
   })
 
+  const words = useMeetingWords(data)
+  const topicLines = useTopicLines(words)
+
   // #3399: /meetings/:id#summary and #transcript scroll to those sections once the page has loaded.
   useScrollToHash(Boolean(data))
 
@@ -225,6 +232,7 @@ function MeetingDetailBody() {
             ...(data.financial_items.length > 0 ? [{ id: 'money', label: 'Money' }] : []),
           ]}
         />
+        <MeetingBreakdown topicsUrl={data.openpublica?.openpublica_url} turns={words.turns} />
 
         {/* Decisions */}
         {data.decisions.length > 0 && (
@@ -346,7 +354,9 @@ function MeetingDetailBody() {
 
   return (
     <MeetingVideoProvider videoId={data.video_id} caption={title} startAt={startAt}>
-      {content}
+      <TopicFilterProvider topics={data.openpublica?.topics} decisions={data.decisions} transcript={topicLines}>
+        {content}
+      </TopicFilterProvider>
     </MeetingVideoProvider>
   )
 }
