@@ -176,6 +176,17 @@ def _retry_direct(client: Any, url: str, kw: dict[str, Any], exc: BaseException)
         raise exc from None
 
 
+def get_direct(client: httpx.Client, url: str, **kw: Any) -> httpx.Response | None:
+    """``client.get`` from the home line only; None when there is none or the host never gets it (Google, YouTube)."""
+    iface = direct_interface()
+    if iface is None or is_excluded_host(url):
+        return None
+    headers = {**client.headers, **(kw.pop("headers", None) or {})}
+    direct = _direct_client(iface, client, kw)
+    extra = {k: v for k, v in kw.items() if k not in ("timeout", "follow_redirects")}
+    return direct.get(url, headers=headers, **extra)
+
+
 def get_with_direct_fallback(client: httpx.Client, url: str, **kw: Any) -> httpx.Response:
     """``client.get``; on a network-level failure, one retry outside the VPN."""
     try:
