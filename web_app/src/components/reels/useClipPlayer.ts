@@ -24,16 +24,36 @@ export function readPlayerState(message: unknown): PlayerState | null {
   }
 }
 
+/** The second one message says the recording is at; null when it doesn't say. */
+export function readPlayerSecond(message: unknown): number | null {
+  if (typeof message !== 'string') return null
+  try {
+    const { info } = JSON.parse(message) as { info?: { currentTime?: unknown } | null }
+    const at = info?.currentTime
+    return typeof at === 'number' && Number.isFinite(at) ? at : null
+  } catch {
+    return null
+  }
+}
+
+/** Where the recording is, as the player last said, and when it said so. */
+export interface PlayerClock {
+  second: number
+  heard: number
+}
+
 /** `playing`: the player is on the card. `running`: it is playing now, as far as it has told us. */
 export function useClipPlayer(playing: boolean, onPlay: () => void) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<PlayerState>('running')
   // A clip that ended is played again from its start, which only a new player does.
   const [take, setTake] = useState(0)
+  const clock = useRef<PlayerClock | null>(null)
   const send = (message: object) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), HOST)
   useEffect(() => {
     if (!playing) return
     setState('running')
+    clock.current = null
     // The player answers once it is ready, so it is asked until it does.
     let asked = 0
     const ask = window.setInterval(() => {
@@ -43,6 +63,8 @@ export function useClipPlayer(playing: boolean, onPlay: () => void) {
     const hear = (e: MessageEvent) => {
       if (e.origin !== HOST || e.source !== frame.current?.contentWindow) return
       window.clearInterval(ask)
+      const second = readPlayerSecond(e.data)
+      if (second !== null) clock.current = { second, heard: performance.now() }
       const says = readPlayerState(e.data)
       if (says) setState(says)
     }
@@ -59,5 +81,7 @@ export function useClipPlayer(playing: boolean, onPlay: () => void) {
     else send({ event: 'command', func: running ? 'pauseVideo' : 'playVideo', args: [] })
     setState(running ? 'stopped' : 'running')
   }
-  return { frame, take, running, toggle }
+  /** YouTube's own small captions, which would say the same words twice while ours are up (#5749). */
+  const showOwnCaptions = (on: boolean) => send({ event: 'command', func: on ? 'loadModule' : 'unloadModule', args: ['captions'] })
+  return { frame, take, running, toggle, clock, showOwnCaptions }
 }

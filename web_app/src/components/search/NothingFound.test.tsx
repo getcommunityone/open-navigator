@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 import NothingFound from './NothingFound'
+import TownsNamed from './TownsNamed'
 
 const noop = () => {}
 const TOPIC = { topic_id: 1, name: 'Testing topic', query_id: 'testing-topic' }
@@ -64,5 +65,37 @@ describe('Nothing found (#4267)', () => {
     expect(out).toContain('No mentions found in 365,421 meeting transcripts we searched.')
     expect(html({ q: 'Metopio', meetingsSearched: 365421 })).not.toContain('transcripts we searched')
     expect(html({ q: '"Metopio"', meetingsSearched: 0 })).not.toContain('transcripts we searched')
+  })
+})
+
+describe('towns with the very name searched for (#5806)', () => {
+  const town = { label: 'Bees, GA', detail: 'City in Georgia', icon: 'town', url: '/jurisdiction/bees_13' }
+  const community = { label: 'Bees, AL', detail: 'Community in Sample County, Alabama', icon: 'town', url: '/jurisdiction/sample_01', kind: 'Community' }
+  const draw = (q: string, state = 'GA', found: object[] = [town, TOWN]) => {
+    const qc = new QueryClient()
+    qc.setQueryData(['search-towns', q], found)
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><TownsNamed q={q} state={state} /></MemoryRouter></QueryClientProvider>)
+  }
+  it('are offered over the results, and towns that only start with it are not', () => {
+    expect(draw('bees')).toContain('href="/jurisdiction/bees_13"')
+    expect(draw('bees')).not.toContain('Beesville')
+    expect(draw('bee')).toBe('')
+  })
+  it('say whose page a community opens, with the reader’s own state first (#5825)', () => {
+    const out = draw('bees', 'AL', [town, community])
+    expect(out).toContain('Community in Sample County, Alabama')
+    expect(out.indexOf('Bees, AL')).toBeLessThan(out.indexOf('Bees, GA'))
+  })
+  it('are only the communities in a search of the whole country, whose results list the towns (#5825)', () => {
+    const out = draw('bees', '', [town, community])
+    expect(out).toContain('Bees, AL')
+    expect(out).not.toContain('Bees, GA')
+  })
+  it('are not offered a second time under Nothing found', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['search-towns', 'bees'], [town, TOWN])
+    const out = renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><NothingFound q="bees" state="AL" city="Tuscaloosa" chips={[]} onWholeState={noop} onNationwide={noop} onClearAll={noop} /></MemoryRouter></QueryClientProvider>)
+    expect(out).not.toContain('Bees, GA')
+    expect(out).toContain('Beesville, AL')
   })
 })

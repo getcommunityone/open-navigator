@@ -13,6 +13,7 @@ import QuoteCard from '../stance/QuoteCard'
 import { InfoHelpTrigger } from '../InfoHelpTrigger'
 import { prefersStillMedia } from '../../utils/touchOnly'
 import { useMapCounty, useMapDrill } from '../../hooks/useMapDrill'
+import { useReaderPlace } from '../../hooks/useMyTowns'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { countiesNoun, countyTitle } from '../../utils/countyNames'
@@ -32,6 +33,7 @@ import MeetingTrend, { useMeetingYears } from './MeetingTrend'
 import KpiSparkline from '../KpiSparkline'
 import AreaPanel, { type AreaReading } from './AreaPanel'
 import ExplorerMapLayout from './ExplorerMapLayout'
+import OwnTownCard from './OwnTownCard'
 import MeetingsBehindMap, { type CountyGovernments } from './MeetingsBehindMap'
 import RankedPlaces from './RankedPlaces'
 
@@ -125,6 +127,9 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   }, [unknownCounty, setSp])
   const county = unknownCounty ? null : askedCounty
   const countyName = county ? (countyNames[county] ? countyTitle(countyNames[county]!, county) : 'One county') : null
+  // The reader's own county, on their own state's map while no county is open (#5858). Never put in the address.
+  const { place: home } = useReaderPlace()
+  const ownCounty = !county && home?.county && home.state === mapState ? countyOptions.find((c) => c.label.toLowerCase() === home.county.toLowerCase()) ?? null : null
   /** The open area, as the title, the panel and the lists name it. */
   const area = countyName ? `${countyName}, ${place}` : mapState ? inWords(place) : 'the United States'
   /** The open county's governments: the map's figure is added up from these ids. */
@@ -224,6 +229,11 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           <Swatch item={{ key: 'open', label: countyName, color: OPEN_COUNTY_EDGE, shape: 'box' }} />
           {countyName}, the county that is open
         </p>
+      ) : ownCounty ? (
+        <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px] text-slate-700">
+          <Swatch item={{ key: 'own', label: ownCounty.label, color: OPEN_COUNTY_EDGE, shape: 'box' }} />
+          {ownCounty.label}, your county
+        </p>
       ) : null}
     </>
   )
@@ -269,6 +279,20 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
   const cameUp = county ? (countyShares ? (countyShares.get(county)?.topic ?? 0) : null) : facts.data?.meetings
   const recorded = county ? (countyShares?.get(county)?.recorded ?? 0) : 0
   const pointedRead = pointed ? readArea(pointed.id) : undefined
+
+  const openOwn = () => {
+    setHover(null)
+    openCounty(ownCounty!.value)
+  }
+  const ownCount = ownCounty && countyShares ? (countyShares.get(ownCounty.value) ?? { topic: 0, recorded: 0 }) : null
+  const ownStatus = ownCounty ? (
+    <>
+      <button type="button" onClick={openOwn} className="-my-3 inline-block py-3 font-semibold leading-snug text-teal-200 underline underline-offset-2 hover:text-white">
+        {ownCounty.label}
+      </button>
+      {ownCount ? (ownCount.recorded ? `: came up in ${ownCount.topic.toLocaleString('en-US')} of ${ownCount.recorded.toLocaleString('en-US')} recorded ${ownCount.recorded === 1 ? 'meeting' : 'meetings'}` : ': we hold no recorded meetings here') : null}
+    </>
+  ) : null
 
   const quoteCard = (id: string, name: string, inlineVideo: 'click' | 'autoplay') => {
     const quote = quoteFor(id)
@@ -340,7 +364,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
           countiesTopo={countiesTopo.data ?? null}
           selectedStateFips={mapState ? CODE_TO_FIPS[mapState] ?? null : null}
           selectedCountyGeoid={null}
-          pinnedCountyGeoid={county}
+          pinnedCountyGeoid={county ?? ownCounty?.value ?? null}
           countyNameById={names}
           stateDisplayById={mapState ? {} : display}
           countyDisplayByGeoid={mapState ? display : {}}
@@ -377,6 +401,7 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
         drill.open(code)
       }}
       mapRef={mapRef}
+      level={ownCounty ? 'Your county' : undefined}
       county={
         mapState
           ? {
@@ -396,10 +421,10 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
             : recorded
               ? `${countyName}: came up in ${cameUp.toLocaleString('en-US')} of ${recorded.toLocaleString('en-US')} recorded ${recorded === 1 ? 'meeting' : 'meetings'}`
               : `${countyName}: we hold no recorded meetings here`
-          : mapState
-            ? `${countyStatus(place, areas, measure)}. Pick one to open it.`
-            : 'Pick any state to open it.'
+          : ownStatus ?? (mapState ? `${countyStatus(place, areas, measure)}. Pick one to open it.` : 'Pick any state to open it.')
       }
+      // An open county is the reader's question, so the town's card makes room for it.
+      first={county ? null : <OwnTownCard state={mapState} />}
       aside={
         <>
           <AreaPanel

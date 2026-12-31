@@ -25,6 +25,8 @@ const reel = (n: number, over: Partial<Reel> = {}): Reel => ({
   topicMentions: null,
   matchedPhrases: [],
   videoId: `vid0000000${n}`.slice(0, 11),
+  player: 'youtube',
+  mediaUrl: null,
   start: 10,
   end: 40,
   headline: `Council votes on test item ${n}`,
@@ -57,13 +59,14 @@ const classOf = (html: string, testId: string) =>
 
 describe('reelsAllLabel', () => {
   it('shows the count the API gave, with a thousands comma', () => {
-    expect(reelsAllLabel(2325)).toBe('See all (2,325)')
-    expect(reelsAllLabel(17)).toBe('See all (17)')
+    expect(reelsAllLabel(2325)).toBe('See all 2,325 clips')
+    expect(reelsAllLabel(17)).toBe('See all 17 clips')
   })
 
   it('shows no number it was not given: never a zero, never a guess', () => {
     expect(reelsAllLabel(null)).toBe('See all')
     expect(reelsAllLabel(0)).toBe('See all')
+    expect(reelsAllLabel(1)).toBe('See the clip')
   })
 })
 
@@ -102,7 +105,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
     expect(classOf(html, 'home-reels-strip')).not.toMatch(/hidden/)
     expect(html.split('href="/reels?reel=').length - 1).toBe(4)
     expect(html).toMatch(/<a[^>]*data-testid="home-reels-all"[^>]*href="\/reels"|<a[^>]*href="\/reels"[^>]*data-testid="home-reels-all"/)
-    expect(html).toContain('See all (2,325)')
+    expect(html).toContain('See all 2,325 clips')
     expect(html).not.toContain('target="_blank"')
     // A finger can hit it (44 px).
     expect(classOf(html, 'home-reels-all')).toContain('min-h-[44px]')
@@ -121,6 +124,12 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
     expect(html.split('loading="lazy"').length - 1).toBe(4)
   })
 
+  it('says on each clip what it is about, its result and its date, and names one town once (#5833)', () => {
+    for (const words of ['>Council votes on test item 3<', '>Approved 4–1<', '>Dec 1, 2026<', 'Headlines are AI summaries.']) expect(html).toContain(words)
+    expect(html).not.toContain('>Testville, AL<')
+    expect(draw([reel(1), reel(2, { place: 'Otherton, AL' })])).toContain('>Testville, AL<')
+  })
+
   it('leaves out an outcome and a place the record lacks', () => {
     const bare = draw([reel(1, { outcome: null, voteYes: null, voteNo: null, place: '', townName: null })])
     expect(bare).not.toContain('Approved')
@@ -130,9 +139,9 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
 
   it('keeps its room while the clips load, with no number, so the cards under it don’t move', () => {
     const waiting = draw([], 0, true)
-    expect(waiting.split('aspect-[3/4]').length - 1).toBe(STRIP_CLIPS)
+    expect(waiting.split('aspect-[4/5]').length - 1).toBe(STRIP_CLIPS)
     expect(waiting).toContain('See all')
-    expect(waiting).not.toMatch(/\(\d/)
+    expect(waiting).not.toMatch(/See all \d/)
   })
 
   it('draws nothing with no clip: no heading, no empty box, no count', () => {
@@ -143,7 +152,7 @@ describe('the strip of clips in the feed (#5487, #5532)', () => {
 describe('the request', () => {
   // A served clip, as GET /api/reels gives it. Test values only.
   const clip = (n: number): ReelClip => ({
-    reel_id: `d${n}`, kind: 'decision', event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, start_seconds: 10, end_seconds: 50,
+    reel_id: `d${n}`, kind: 'decision', event_decision_id: `d${n}`, event_meeting_id: n, video_id: `abcdefghij${n}`, player: 'youtube', start_seconds: 10, end_seconds: 50,
     headline: `Council votes on test item ${n}`, outcome: 'Approved', vote_yes: 4, vote_no: 1, jurisdiction_id: 'testville_1',
     jurisdiction_name: 'Testville city', state_code: 'AL', state: 'Alabama', body_name: 'City Council', meeting_date: '2026-01-02',
   })
@@ -172,7 +181,7 @@ describe('the request', () => {
     const client = filled([clip(1), clip(2), clip(3)], 2325)
     const html = page(client)
     expect(html.split('href="/reels?reel=').length - 1).toBe(3)
-    expect(html).toContain('See all (2,325)')
+    expect(html).toContain('See all 2,325 clips')
     expect(html).toContain('2,325 clips from public meetings')
     // One key, so one request for the two of them.
     expect(client.getQueryCache().getAll().filter((q) => q.queryKey[0] === 'reels')).toHaveLength(1)
@@ -195,31 +204,44 @@ describe('the request', () => {
     expect(draw(failed.reels, failed.total, failed.pending)).toBe('')
     // The same call with an answer draws it: the check above is not passing on a missing feature.
     const loaded = stripState({ places: [], own: [], all: { data: { items: [clip(1)], total: 17, kinds: [], limit: STRIP_ASKS, offset: 0 }, isPending: false } })
-    expect(draw(loaded.reels, loaded.total)).toContain('See all (17)')
+    expect(draw(loaded.reels, loaded.total)).toContain('See all 17 clips')
   })
 })
 
 describe('the reader’s own places (#5637)', () => {
   const clip = (id: string, town: string): ReelClip => ({
-    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
+    reel_id: id, kind: 'decision', event_decision_id: id, event_meeting_id: 1, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: `Test item ${id}`,
     jurisdiction_id: `${town.toLowerCase()}_0100001`, jurisdiction_name: `${town} city`, state_code: 'AL',
   })
-  const answer = (items: ReelClip[], total: number) => ({ data: { items, total, kinds: [], limit: 12, offset: 0 }, isPending: false })
+  const answer = (items: ReelClip[], total: number, first: string | null = null) => ({ data: { items, total, first_meeting_date: first, kinds: [], limit: 12, offset: 0 }, isPending: false })
   const testville = { id: 'testville_0100001', name: 'Testville, AL', town: true }
   const otherton = { id: 'otherton_0100002', name: 'Otherton, AL', town: true }
   const all = answer([clip('n1', 'Farville')], 2325)
 
   it('names one town, counts its clips and opens /reels', () => {
     const s = stripState({ places: [testville], own: [answer([clip('a', 'Testville')], 106)], all, hasList: true })
-    expect(s).toMatchObject({ label: 'Clips from Testville, AL', total: 106, allTo: '/reels', from: 'Testville, AL' })
+    expect(s).toMatchObject({ label: 'Clips from Testville, AL.', total: 106, allTo: '/reels', from: 'Testville, AL' })
     expect(s.reels.map((r) => r.id)).toEqual(['a'])
   })
 
   it('takes turns between several towns and adds their totals', () => {
     const s = stripState({ places: [testville, otherton], own: [answer([clip('a1', 'Testville'), clip('a2', 'Testville'), clip('a3', 'Testville')], 100), answer([clip('b1', 'Otherton')], 6)], all })
     expect(s.reels.map((r) => r.id)).toEqual(['a1', 'b1', 'a2', 'a3'])
-    expect(s).toMatchObject({ label: 'Clips from your 2 towns', total: 106 })
+    expect(s).toMatchObject({ label: 'Clips from your 2 towns.', total: 106 })
     expect(stripState({ places: [testville, { ...otherton, town: false }], own: [answer([], 0), answer([], 0)], all, hasTown: true }).label).toBe('No clips from your 2 places yet. These are from everywhere.')
+  })
+
+  it('names only the towns the clips are from, since when, and the one with none (#5833)', () => {
+    const s = stripState({ places: [testville, otherton], own: [answer([clip('a', 'Testville')], 163, '2025-01-27'), answer([], 0)], all })
+    expect(s).toMatchObject({ label: 'Clips from Testville, AL since January 2025. None yet from Otherton, AL.', total: 163, from: 'Testville, AL' })
+    const both = stripState({ places: [testville, otherton], own: [answer([clip('a', 'Testville')], 5, '2025-03-02'), answer([clip('b', 'Otherton')], 2, '2024-06-09')], all })
+    expect(both.label).toBe('Clips from your 2 towns since June 2024.')
+  })
+
+  it('takes the clips from different meetings before a second one of a meeting (#5833)', () => {
+    const of = (id: string, meeting: number) => ({ ...clip(id, 'Testville'), event_meeting_id: meeting })
+    const s = stripState({ places: [testville], own: [answer([of('a', 1), of('b', 1), of('c', 2), of('d', 3), of('e', 4)], 5)], all })
+    expect(s.reels.map((r) => r.id)).toEqual(['a', 'c', 'd', 'e'])
   })
 
   it('shows everyone’s clips, and says so in words, when none of the places has one', () => {
@@ -243,7 +265,7 @@ describe('the reader’s own places (#5637)', () => {
     const failed = { isPending: false, isError: true }
     expect(stripState({ places: [testville], own: [failed], all })).toMatchObject({ reels: [], total: 0, pending: false })
     const part = stripState({ places: [testville, otherton], own: [failed, answer([clip('b1', 'Otherton')], 6)], all })
-    expect(part).toMatchObject({ total: null, label: 'Clips from your 2 towns' })
+    expect(part).toMatchObject({ total: null, label: 'Clips from your 2 towns.' })
     expect(part.reels).toHaveLength(1)
   })
 
@@ -278,7 +300,7 @@ describe('the reader’s own places (#5637)', () => {
     const html = await withTown('/', [clip('a', 'Testville')], 106)
     expect(fetchReels).toHaveBeenCalledWith({ place: testville.id, limit: 12, offset: 0 })
     expect(html).toContain('Clips from Testville, AL')
-    expect(html).toContain('See all (106)')
+    expect(html).toContain('See all 106 clips')
     expect(html).toContain('106 clips from Testville, AL')
     expect(html).toContain('href="/reels?reel=a"')
     expect(html).not.toContain('2,325')
@@ -288,7 +310,7 @@ describe('the reader’s own places (#5637)', () => {
     const html = await withTown('/?scope=national', [clip('a', 'Testville')], 106)
     expect(html).toContain('Clips from public meetings · Everywhere')
     expect(html).not.toContain('National')
-    expect(html).toContain('See all (2,325)')
+    expect(html).toContain('See all 2,325 clips')
     expect(html).toContain('2,325 clips from public meetings')
     expect(html).toContain('href="/reels?tab=national&amp;reel=n1"')
     expect(html.match(/href="\/reels\?tab=national"/g)).toHaveLength(2)

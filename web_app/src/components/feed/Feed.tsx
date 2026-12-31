@@ -1,7 +1,7 @@
 // The home feed (#5532, #5566): a row of topic buttons, then one column of decision cards. A reader with a town sees their own
 // towns' decisions and the topics they follow there, newest first, and no tabs (#5637): everyone's decisions are one link at
 // the end of the list, read "Everywhere", and have a way back. A reader with no town has the "My town" and "National" tabs. A
-// place in the address (`?state=&city=`) is on neither. Every filter is in the address, and the heading names the one in effect.
+// place in the address (`?state=&city=`) is on neither. Signed in, a reader with a town has "My block" beside it (#5624). Every filter is in the address, and the heading names the one in effect.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
@@ -9,7 +9,7 @@ import { fetchDecisionTopics, fetchMeetings, type DecisionTopic, type MeetingLis
 import { fetchTopicMeetings } from '../../api/topics'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import {
-  feedHref, feedScopeLabel, feedTab, feedTopic, feedView, feedWhat, mergeFeed, NATIONAL_HREF, placeSources, shownView, SPLIT_VOTES, topicSources, TOWN_PARAM, townParts,
+  BLOCK_HREF, isBlock, feedHref, feedScopeLabel, feedTab, feedTopic, feedView, feedWhat, mergeFeed, NATIONAL_HREF, placeSources, shownView, SPLIT_VOTES, topicSources, TOWN_PARAM, townParts,
   type FeedPlace, type FeedScope, type FeedSource, type FeedView, type PlaceSource, type TopicSource,
 } from '../../utils/feed'
 import { lensRuleLine } from '../../utils/lensRule'
@@ -23,6 +23,7 @@ import PanelSkeleton from '../loading/PanelSkeleton'
 import { WhenSelector } from '../place/MeetingHighlights'
 import ReelsStrip from '../reels/ReelsStrip'
 import type { ApiCard } from '../StoryLenses'
+import BlockFeed from './BlockFeed'
 import FeedPostCard from './FeedPostCard'
 import { useEntryState } from '../../hooks/useEntryState'
 import { useReaderFollows } from './useReaderFollows'
@@ -113,6 +114,17 @@ function Tabs({ at, own }: { at: 'mine' | 'national' | null; own: OwnTab }) {
   )
 }
 
+/** A signed-in reader's two lists: what is decided close to home, and in their town (#5624). There is no National (#5637). */
+function OwnTabs({ block, town }: { block: boolean; town: string }) {
+  const press = (id: string) => () => pressed('feed.tab', { 'feed.tab': id })
+  return (
+    <nav aria-label="Whose decisions" data-testid="feed-own-tabs" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-[#f0efea] p-1">
+      <Link to={BLOCK_HREF} className={tab(block)} aria-current={block ? 'true' : undefined} onClick={press('block')}>My block</Link>
+      <Link to="/" className={tab(!block)} aria-current={!block ? 'true' : undefined} onClick={press('mine')}>{town.charAt(0).toUpperCase() + town.slice(1)}</Link>
+    </nav>
+  )
+}
+
 /** In the tabs' place for a reader with a town who is looking at everyone's decisions, or another place's. */
 function BackToMine({ town }: { town: string }) {
   return (
@@ -142,8 +154,8 @@ function TownButtons({ towns, params }: { towns: readonly PlaceSource[]; params:
   )
 }
 
-/** How many topic buttons a computer shows before "More topics". A phone has them all on its one scrolling line. */
-const TOP_TOPICS = 5
+/** How many topic buttons a computer shows before "More topics": as many as fit one row (#5798). A phone has them all on its one scrolling line. */
+const TOP_TOPICS = 3
 
 interface TopicButton {
   id: string
@@ -318,11 +330,12 @@ type Filter = Pick<MeetingListParams, 'topic' | 'split' | 'decided'>
 
 const pickOf = (view: Exclude<FeedView, 'foryou'>, topic: string | null): Filter => (topic ? { topic } : view === 'split' ? { split: true } : { decided: true })
 
-/** Why a town's card is in the reader's own list. Nothing for the one town they picked: the heading names it. */
+/** Why a town's card is in the reader's own list. Nothing when it is the list's one town: the heading names it (#5798). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function whyTown(p: PlaceSource, count: number): string | null {
   const name = townOnly(p.name)
-  return p.followed ? `Because you follow ${name}` : count > 1 ? `Because ${name} is your town` : null
+  if (count <= 1) return null
+  return p.followed ? `Because you follow ${name}` : `Because ${name} is your town`
 }
 
 const townAsk = (p: PlaceSource, count: number, pick: Filter): Ask => ({
@@ -429,6 +442,7 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
   const oneTown = scope.mode === 'following' && placeSources(scope.sources).length === 1 ? placeSources(scope.sources)[0]! : null
   const { asks, newest } = feedAsks(scope, view, topic, sources)
   const listKey = `${label}|${topic ?? view}`
+  const block = Boolean(own.town) && signedIn && isBlock(params)
   const under = between.afterFirst && <div className="mt-4 flex flex-col gap-4">{between.afterFirst}{between.afterSecond}</div>
   const nothing = (
     <>
@@ -439,8 +453,18 @@ export default function Feed({ scope, params, sources = [], own = NO_TOWN, notic
       {under}
     </>
   )
+  if (block) {
+    return (
+      <section aria-labelledby="feed-h" data-testid="feed">
+        <OwnTabs block town={own.town!} />
+        <BlockFeed town={own.town!} />
+        {under}
+      </section>
+    )
+  }
   return (
     <section aria-labelledby="feed-h" data-testid="feed">
+      {own.town && signedIn && at === 'mine' && <OwnTabs block={false} town={own.town} />}
       {/* No way back from everyone's list standing in for a town we have no record of: it would only open itself. */}
       {!own.town ? <Tabs at={at} own={own} /> : at !== 'mine' && !notice && <BackToMine town={own.town} />}
       {notice && <p role="status" className="mb-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700" data-testid="feed-notice">{notice}</p>}

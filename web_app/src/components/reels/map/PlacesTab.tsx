@@ -35,11 +35,13 @@ function Times({ clips, label, currentId, onPlay }: RowProps & { clips: readonly
   )
 }
 
-export default function PlacesTab({ data, town, listed = false, ...row }: RowProps & {
-  data: MeetingMap
+export default function PlacesTab({ data, town, listed = false, children, ...row }: RowProps & {
+  data: Pick<MeetingMap, 'moments'> & { meeting: Pick<MeetingMap['meeting'], 'latitude' | 'longitude'> }
   town: string
   /** Every moment is already listed beside this tab. */
   listed?: boolean
+  /** A town's meetings (#5710), instead of a list of every moment with no address. */
+  children?: React.ReactNode
 }) {
   const { pins, unmapped, others } = useMemo(() => byPlace(data.moments), [data])
   const [picked, setPicked] = useState<number | null>(null)
@@ -59,7 +61,7 @@ export default function PlacesTab({ data, town, listed = false, ...row }: RowPro
     <>
       {(drawn || townAt) && (
         <ChartFrame
-          title={drawn ? `${pins.length === 1 ? 'One place' : `${pins.length} places`} in ${town} came up in these clips` : `This meeting is from ${town}`}
+          title={drawn ? `${pins.length === 1 ? 'One place' : `${pins.length} places`} in ${town} came up in these clips` : children ? `Where ${town} is` : `This meeting is from ${town}`}
           titleAs="h3"
           legend={legend}
           {...DARK_FRAME}
@@ -110,7 +112,8 @@ export default function PlacesTab({ data, town, listed = false, ...row }: RowPro
           </ul>
         </>
       )}
-      {others.length > 0 && !listed && (
+      {children}
+      {others.length > 0 && !listed && !children && (
         <>
           <h3 className={h3}>{pins.length + unmapped.length > 0 ? 'Other moments' : 'This meeting’s moments'}</h3>
           <MomentList clips={others} label="Moments with no address on record" {...row} />

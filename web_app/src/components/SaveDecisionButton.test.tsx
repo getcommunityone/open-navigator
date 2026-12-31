@@ -11,6 +11,7 @@ import { MAX_SAVED, SAVED_NOTE, listSaved, toggleSaved } from '../lib/savedDecis
 import type { Reel } from '../utils/reels'
 import type { FeedPost } from './feed/posts'
 import FeedPostCard from './feed/FeedPostCard'
+import ReelDetails from './reels/ReelDetails'
 import ReelStage from './reels/ReelStage'
 import SaveDecisionButton, { pressSave } from './SaveDecisionButton'
 import SavedDecisions, { NO_SAVED } from './settings/SavedDecisions'
@@ -56,7 +57,7 @@ const click = { stopPropagation: () => {} }
 const entry = { id: 'd1', headline: 'Test decision', place: 'Testville, AL', date: '2026-01-02' }
 
 const reel: Reel = {
-  id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1, theme: null, summary: null,
+  id: 'd1', kind: 'decision', topics: [], topicMentions: null, matchedPhrases: [], meetingId: 5, videoId: 'abcdefghijk', player: 'youtube', mediaUrl: null, start: 10, end: 50, headline: 'Test decision', outcome: 'Approved', voteYes: 4, voteNo: 1, theme: null, summary: null,
   jurisdictionId: 'testville_1', stateCode: 'AL', townName: 'Testville', place: 'Testville, AL', bodyName: null, date: '2026-01-02',
   meetingUrl: '/meetings/5?t=10', decisionUrl: '/decisions/d1',
 }
@@ -156,36 +157,42 @@ describe('the Save button', () => {
 })
 
 describe('a Reels clip', () => {
-  it('shows the outcome with its vote, Save and Follow in one row above the video', () => {
+  const sheet = (r: Reel, over: { following?: boolean; onFollow?: () => void } = { onFollow: () => {} }) => <ReelDetails reel={r} onClose={() => {}} onSkip={() => {}} {...over} />
+
+  it('shows the outcome with its vote on the card, under the headline', () => {
     const html = draw(stage(reel))
-    const row = html.slice(html.indexOf('data-testid="reel-row"'), html.indexOf('aspect-video'))
-    expect(html.indexOf('data-testid="reel-row"')).toBeGreaterThan(-1)
-    expect(row).toContain('aria-label="Outcome: Approved, 4 to 1"')
-    expect(row.indexOf('4–1')).toBeLessThan(row.indexOf('aria-label="Save: Test decision"'))
-    expect(row.indexOf('aria-label="Save: Test decision"')).toBeLessThan(row.indexOf('aria-label="Follow Testville"'))
-    // Follow is drawn once: the round check under the clip is gone.
-    expect(html.split('aria-label="Follow Testville"')).toHaveLength(2)
+    expect(html).toContain('aria-label="Outcome: Approved, 4 to 1"')
+    expect(html.indexOf('</h2>')).toBeLessThan(html.indexOf('data-testid="reel-outcome"'))
     expect(html).toContain('aria-label="Next clip"')
+    // Save and Follow are in Details (#5787).
+    expect(html).not.toContain('aria-label="Save:')
+    expect(html).not.toContain('aria-label="Follow Testville"')
   })
 
-  it('follows from the button and stays on the clip', () => {
-    const asked: unknown[][] = []
-    const tree = treeOf(() => ReelStage({ reel, playing: false, following: false, onPlay: () => {}, onAction: (...a) => asked.push(a), onMap: () => {} }))
-    handler(tree, 'Follow Testville')!(click)
-    handler(tree, 'Next clip')!(click)
-    expect(asked).toEqual([['follow', true], ['next']])
+  it('has Save, then Follow, first in Details, and says what Follow turns on before the press', () => {
+    const html = draw(sheet(reel))
+    expect(html.indexOf('aria-label="Save: Test decision"')).toBeGreaterThan(-1)
+    expect(html.indexOf('aria-label="Save: Test decision"')).toBeLessThan(html.indexOf('aria-label="Follow Testville"'))
+    expect(html).toContain('Following Testville turns on its weekly email')
+  })
+
+  it('follows from the button', () => {
+    const follow = vi.fn()
+    handler(treeOf(() => ReelDetails({ reel, onFollow: follow, onClose: () => {}, onSkip: () => {} })), 'Follow Testville')!(click)
+    expect(follow).toHaveBeenCalledOnce()
   })
 
   it('has no Follow button when the record names no town, and still has Save', () => {
-    const html = draw(stage({ ...reel, jurisdictionId: null }))
+    const html = draw(sheet({ ...reel, jurisdictionId: null }, {}))
     expect(html).not.toContain('Follow Testville')
     expect(html).toContain('aria-label="Save: Test decision"')
   })
 
   it('says Following, with no second button, for a town the reader follows', () => {
-    const html = draw(stage(reel, true))
+    const html = draw(sheet(reel, { following: true, onFollow: () => {} }))
     expect(html).toContain('Following Testville')
     expect(html).not.toContain('aria-label="Follow Testville"')
+    expect(html).not.toContain('turns on its weekly email')
   })
 })
 

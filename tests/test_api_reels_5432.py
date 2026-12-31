@@ -43,6 +43,9 @@ class _Conn:
         return self.rows
 
     async def fetchval(self, sql, *params):
+        # The oldest meeting among a place's clips is its own question (#5833); these tests are about the count and the list.
+        if "min(c.meeting_date)" in sql:
+            return None
         self.calls.append((sql, params))
         return self.total
 
@@ -82,6 +85,16 @@ def _get(monkeypatch, conn: _Conn, **params: Any) -> httpx.Response:
     return asyncio.run(go())
 
 
+def test_a_list_with_topic_clips_opens_on_the_decisions_5761(monkeypatch) -> None:
+    """Every page asks for both kinds: decisions come first, and a reader's own choice keeps its newest-first order."""
+    conn = _Conn([_row()], total=9)
+    _get(monkeypatch, conn, kinds="decision,topic")
+    assert "ORDER BY (c.kind <> 'decision'), c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in conn.calls[1][0]
+    conn = _Conn([_row()], total=9)
+    _get(monkeypatch, conn, kinds="decision,topic", place="testville_0100000")
+    assert "<> 'decision')" not in conn.calls[1][0].split("ORDER BY")[1]
+
+
 def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> None:
     conn = _Conn([_row()], total=9)
     body = _get(monkeypatch, conn).json()
@@ -93,15 +106,16 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
     assert body == {
         "items": [
             {
-                "event_decision_id": "d1", "event_meeting_id": 7, "video_id": "abcdefghijk", "start_seconds": 12.5,
-                "end_seconds": 72.5, "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
+                "event_decision_id": "d1", "event_meeting_id": 7, "video_id": "abcdefghijk", "player": "youtube",
+                "media_url": None, "start_seconds": 12.5, "end_seconds": 72.5,
+                "headline": "Council approves sidewalk repairs", "jurisdiction_name": "Testville",
                 "state_code": "AL", "state": "Alabama", "body_name": "City Council", "meeting_date": "2026-12-01",
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
                 "theme": None, "summary": None, "matched_text": None, "reel_id": "d1", "kind": "decision", "topics": [],
                 "topic_mentions": None, "matched_phrases": [],
             }
         ],
-        "total": 9, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
+        "total": 9, "first_meeting_date": None, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
         "matched_scope": None, "limit": 12, "offset": 0, "kinds": DECISIONS,
     }  # fmt: skip
 
@@ -329,3 +343,18 @@ def test_a_clip_starts_where_the_table_says_or_at_the_window_before_it_does(monk
     sql = conn.calls[1][0]
     # Read through the row's JSON: naming the column itself fails on a table that lacks it.
     assert "to_jsonb(c) ->> 'clip_start_seconds'" in sql and "c.clip_start_seconds" not in sql
+
+
+def test_a_places_first_page_says_when_its_oldest_clip_met_5833(monkeypatch) -> None:
+    class _DatedConn(_Conn):
+        async def fetchval(self, sql, *params):
+            self.calls.append((sql, params))
+            return date(2025, 1, 27) if "min(c.meeting_date)" in sql else self.total
+
+    conn = _DatedConn([_row()], total=163)
+    body = _get(monkeypatch, conn, place="testville_0100000").json()
+    assert (body["total"], body["first_meeting_date"]) == (163, "2025-01-27")
+    asked = [sql for sql, _ in conn.calls if "min(c.meeting_date)" in sql]
+    assert len(asked) == 1 and "c.jurisdiction_id = $1::text" in asked[0]
+    assert _get(monkeypatch, _DatedConn([_row()], total=163)).json()["first_meeting_date"] is None
+    assert _get(monkeypatch, _DatedConn([_row()], total=163), place="testville_0100000", offset=12).json()["first_meeting_date"] is None

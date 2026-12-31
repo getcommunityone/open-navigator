@@ -23,6 +23,10 @@ models:
       - name: kept
         description: "True when a resident can go to the entry (#4426). Calendar-widget entries carry the rule's verdict; cards are always kept."
       - name: drop_reason
-        description: "Why a widget entry is not served: closure_or_cancellation, reservation_or_rental, religious_service, political_event, recurrence_beyond_horizon, unclassified or no_date. Null when kept."
+        description: "Why a widget entry is not served: closure_or_cancellation, reservation_or_rental, religious_service, political_event, recurrence_beyond_horizon, unclassified, no_date, public_meeting (a meeting of the government itself, listed under Coming up instead, #5780) or other_organization (another group's board). Null when kept."
       - name: location_text
-        description: "The place a widget entry prints (null for cards, which print none)."
+        description: "The place a widget or CivicPlus entry prints (null for cards, which print none)."
+      - name: address_text
+        description: "The street address a CivicPlus entry prints (#5780); null when it prints no street."
+      - name: read_method
+        description: "How the entry was read: cards, cards+widget or civicplus_list."

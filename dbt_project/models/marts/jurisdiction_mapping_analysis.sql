@@ -6,9 +6,7 @@
 
 /*
 Mart: one row per jurisdiction (county, municipality, school district) with the
-**primary** website chosen using the same source priority as
-``scripts/discovery/jurisdiction_discovery_pipeline.py`` (NACO before GSA for counties;
-GSA before NACO for other types). USCM = municipal / Conference of Mayors–style directory;
+**primary** website: the one ``jurisdictions`` serves (``int_jurisdiction_best_website``, #5738). USCM = municipal / Conference of Mayors–style directory;
 NCES = school district directory; NACO = county association directory; Wikidata = P856 from
 ``bronze_jurisdictions_{municipalities,counties}_wikidata`` (fallback after curated directories).
 
@@ -40,6 +38,7 @@ WITH base AS (
         s.website_record_key,
         s.domain_name,
         CASE
+            WHEN s.website_url = best.website_url AND s.website_source = best.website_source THEN -1
             WHEN j.jurisdiction_type = 'municipality'
                  AND s.website_source IN ('uscm', 'league')
                  AND {{ uscm_league_county_portal_blocked('j.name', 's.domain_name') }}
@@ -78,6 +77,8 @@ WITH base AS (
     FROM {{ ref('int_jurisdictions') }} j
     LEFT JOIN {{ ref('int_jurisdiction_websites') }} s
         ON s.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN {{ ref('int_jurisdiction_best_website') }} best
+        ON best.jurisdiction_id = j.jurisdiction_id
     WHERE j.jurisdiction_type IN ('county', 'municipality', 'township', 'school_district', 'state')
 ),
 
@@ -105,7 +106,8 @@ primary_pick AS (
         b.website_record_key AS primary_website_record_key,
         b.domain_name AS primary_domain_name
     FROM base b
-    WHERE b.website_url IS NOT NULL
+    WHERE b.source_priority = -1  -- no served website, no primary one
+      AND b.website_url IS NOT NULL
       AND BTRIM(b.website_url) <> ''
     ORDER BY
         b.jurisdiction_id,

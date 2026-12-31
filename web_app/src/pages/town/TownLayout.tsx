@@ -6,8 +6,9 @@ import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import MakeMyTown from '../../components/place/MakeMyTown'
+import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
-import TownLinks from '../../components/place/TownLinks'
+import TownMoreTabs from '../../components/place/TownMoreTabs'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import type { StoryPictureName } from '../../utils/storyPictures'
@@ -22,7 +23,6 @@ function sectionFallbackHero(pathname: string): StoryPictureName {
   if (/\/money\/?$/.test(pathname)) return 'budget-and-taxes'
   return 'city-hall'
 }
-import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import LazyRouteBoundary from '../../components/LazyRouteBoundary'
@@ -32,13 +32,13 @@ import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { scrollEdges, useScrollEdges } from '../../hooks/useScrollEdges'
 import { useLoadTimeout } from '../../hooks/useLoadTimeout'
-import { townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
+import { sameTabPath, townCrumbs, townDateline, townPlaceholderTitle, townTabs } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
  * the newspaper masthead on the town's own photo with its credit (#4326), one line offering the weekly email with Make this
- * my town and Save beside it (#5542), then the tabs.
+ * my town beside it (#5542) and Save, Map and Find another town in one menu (#5790), then the tabs.
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
@@ -77,6 +77,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   const Name = front ? 'h1' : 'p'
   const crumbs = townCrumbs(place)
   const id = place.jurisdiction_id
+  const tabs = townTabs(id, { weekly, events, news, schools, publicSafety })
   // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
   const strip = useRef<HTMLUListElement>(null)
   const { pathname } = useLocation()
@@ -114,7 +115,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   }
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600 max-sm:mb-2" data-testid="town-crumbs">
         <ol className="flex flex-wrap items-center gap-x-2">
           {crumbs.map((c, i) => (
             <li key={`${i}-${c.label}`} className="flex items-center gap-x-2">
@@ -143,15 +144,12 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           </p>
         </div>
       </PlacePhotoHeader>
-      {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save stays:
-          it is a bookmark, not a subscription. */}
-      <WeeklyStrip place={place}>
-        <TownLinks place={place} />
-        <MakeMyTown place={place} />
-        <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
-      </WeeklyStrip>
+      {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save is in
+          the town picker, which Change town opens (#5803). */}
+      <WeeklyStrip place={place} own={<MakeMyTown place={place} />} />
 
-      <nav aria-label={`${place.name} sections`} className="relative mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3" data-testid="town-tabs">
+      <nav aria-label={`${place.name} sections`} className="mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3 sm:justify-center">
+        <div className="relative flex min-w-0 items-center max-sm:flex-1" data-testid="town-tabs">
         {edges.left && (
           <button
             type="button"
@@ -167,7 +165,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
           ref={strip}
           className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:overflow-visible"
         >
-          {townTabs(id, { weekly, events, news, schools, publicSafety }).map((t) => (
+          {tabs.filter((t) => !t.more).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
@@ -194,6 +192,8 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
             <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
+        </div>
+        <TownMoreTabs tabs={tabs.filter((t) => t.more)} />
       </nav>
     </div>
   )
@@ -243,6 +243,8 @@ export default function TownLayout() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-4 sm:px-6">
+        {/* A reader with two or more towns moves between them here (#5776). It is there while the town loads. */}
+        <MyTownsRow hrefOf={(town) => sameTabPath(pathname, town)} shown={{ id: jurisdictionId, name: place.data?.name ?? '', stateCode: place.data?.state_code ?? '' }} />
         {place.isPending && !placeFailed && (
           <>
             <TownFallbackTitle title="Our Town" />

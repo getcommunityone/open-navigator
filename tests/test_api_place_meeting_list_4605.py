@@ -117,7 +117,7 @@ def _platform(**kw) -> dict[str, Any]:
         "pf_source_url": "https://phila.legistar.com/MeetingDetail.aspx?ID=9001",
         "pf_agenda_url": "https://phila.legistar.com/View.ashx?M=A&ID=9001",
         "pf_minutes_url": "https://phila.legistar.com/View.ashx?M=M&ID=9001",
-        "pf_body_type": "committee", "pf_body_type_label": "Committee",
+        "pf_body_type": "committee", "pf_body_type_label": "Committee", "pf_agenda_items": None,
     }
     base.update(kw)
     return base
@@ -125,6 +125,15 @@ def _platform(**kw) -> dict[str, Any]:
 
 def _sqls(conn: _Conn) -> tuple[str, str]:
     return conn.calls[0][0], conn.calls[1][0]
+
+
+def test_a_record_titled_only_agenda_takes_its_boards_name(get) -> None:
+    """#5777: "Agenda" names a file, not a meeting; the board's name on record is used when there is one."""
+    conn = _Conn(rows=[], total=0)
+    get(conn, {"jurisdiction_id": PLACE, "sort": "recent"})
+    list_sql = _sqls(conn)[1]
+    assert "IN ('agenda', 'minutes', 'agenda and minutes')" in list_sql
+    assert "COALESCE(p.body_name, p.meeting_title)" in list_sql
 
 
 def test_a_place_list_reads_both_new_legs_with_the_place_and_the_date_cut(get) -> None:
@@ -223,6 +232,18 @@ def test_agenda_only_platform_card_has_no_video(get) -> None:
     assert item["record_label"] == "Agenda" and item["video_url"] is None and item["minutes_url"] is None
     assert item["title"] is None and item["body_type"] is None
     assert item["source_url"].startswith("https://www.mccall.id.us/AgendaCenter/")
+
+
+def test_a_platform_card_carries_what_is_on_its_agenda(get) -> None:
+    """#5814: "Agenda" alone says nothing; the card names up to three items, and never an unsafe one."""
+    raw = '["Rezoning of the old mill on River Street", "Award of the 2027 paving contract", "Free porn videos"]'
+    rows = [_platform(pf_agenda_items=raw), _platform(pf_id="5f1c0e")]
+    conn = _Conn(rows=rows, total=2)
+    read, unread = get(conn, {"jurisdiction_id": PLACE, "sort": "recent"}).json()["items"]
+    assert read["agenda_items"] == ["Rezoning of the old mill on River Street", "Award of the 2027 paving contract"]
+    assert unread["agenda_items"] == []
+    # from the whole row, so a database published before the column still answers
+    assert "to_jsonb(p) ->> 'agenda_items' AS pf_agenda_items" in _sqls(conn)[1]
 
 
 def test_body_filter_reads_the_platform_meetings_own_body(get) -> None:

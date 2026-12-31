@@ -39,8 +39,12 @@ from scrapers.discovery.contact_extract_from_html import (
     is_generic_mailbox_email,
     normalize_structured_contact_row,
 )
+from scrapers.officials.roster import governing_body_members
 
 TABLE = "bronze.bronze_official_page_person"
+
+#: Rows read by :mod:`scrapers.officials.roster`: members of the governing body itself. Only these are served.
+ROSTER_EXTRACTOR = "cms:governing_body_roster"
 
 #: The contract in #3052. Primary key (jurisdiction_id, source_url, full_name).
 COLUMNS = (
@@ -222,8 +226,8 @@ def page_people(
         if str(r.get("contact_scope") or "").strip().lower() == "department":
             continue
         name = _clean(r.get("person_name"))
-        if not name or not _shown(name, page_text):
-            continue
+        if not name or ":" in name or not _shown(name, page_text):
+            continue  # "Left to Right: ..." is a photo caption, not a person
 
         email = _clean(r.get("email"))
         if email:
@@ -261,8 +265,31 @@ def page_people(
         # One row per name on a page (the primary key): keep the one that carries more contact details.
         if prior is None or _filled(row) > _filled(prior):
             out[key] = row
+
+    # The governing body's own members: the seat next to the name beats whatever the general rules made of the page.
+    for m in governing_body_members(html):
+        if not (_shown(m.name, page_text) and _shown(m.title, page_text)):
+            continue
+        email = m.email if m.email in emails and is_official_email(m.email, source_url) else None
+        out[_squash(m.name)] = {
+            "jurisdiction_id": jurisdiction_id,
+            "source_url": source_url,
+            "full_name": m.name,
+            "title": m.title,
+            "office": m.body,
+            "email": None if is_generic_mailbox_email(email) else email,
+            "phone": None,
+            "extractor": ROSTER_EXTRACTOR,
+            "fetched_at": fetched_at,
+        }
     return list(out.values())
 
 
 def _filled(row: dict[str, Any]) -> int:
     return sum(1 for k in ("title", "office", "email", "phone") if row.get(k))
+
+
+if __name__ == "__main__":
+    from scrapers.officials.crawl import main
+
+    raise SystemExit(main())

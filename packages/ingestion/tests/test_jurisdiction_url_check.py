@@ -103,6 +103,36 @@ def test_network_error_recorded():
     assert r.status_code is None and r.error.startswith("ConnectError")
 
 
+def test_a_site_that_answers_only_at_www_is_found():
+    asked = []
+
+    def handler(req):
+        asked.append(req.url.host)
+        if not req.url.host.startswith("www."):
+            raise httpx.ConnectError("[Errno -5] No address associated with hostname")
+        if req.url.host == "www.gone.gov":
+            raise httpx.ConnectError("[Errno -2] Name or service not known")
+        return httpx.Response(404 if req.url.path == "/robots.txt" else 200)
+
+    cands = [c.Candidate("j", f"https://{h}.gov/", "x") for h in ("a", "gone")]
+    found, gone = sorted(_run(cands, handler, _fast()), key=lambda r: r.url)
+    # Recorded under the address we hold, so it is still that address's answer.
+    assert (found.url, found.status_code) == ("https://a.gov/", 200)
+    assert found.final_url == "https://www.a.gov/"
+    assert gone.status_code is None and "Errno -5" in gone.error
+
+
+def test_www_is_not_tried_for_any_other_failure():
+    asked = []
+
+    def handler(req):
+        asked.append(req.url.host)
+        raise httpx.ConnectError("boom")
+
+    _run([c.Candidate("j", "https://a.gov/", "x")], handler, _fast())
+    assert set(asked) == {"a.gov"}
+
+
 def test_throttle_interval_and_single_in_flight():
     now = [0.0]
     t = c.HostThrottle(min_interval=2.0, clock=lambda: now[0])
@@ -139,3 +169,23 @@ def test_summarize():
         [mk(200, "https://a.gov/"), mk(200, "https://b.gov"), mk(None, None, "robots")]
     )
     assert s["status"] == {200: 2, "robots": 1} and s["final_url_differs"] == 1
+
+
+def test_several_sites_takes_places_with_more_than_one_site_most_recordings_first():
+    """#5738: one address per site, places with one site left out, busiest place first."""
+    cands = [
+        c.Candidate("quiet", "https://a.gov", "gsa"),
+        c.Candidate("quiet", "https://b.org", "wikidata"),
+        c.Candidate("one", "https://c.gov", "gsa"),
+        c.Candidate("one", "http://www.c.gov/", "league"),
+        c.Candidate("busy", "https://d.gov", "gsa"),
+        c.Candidate("busy", "https://e.gov", "gsa"),
+        c.Candidate("busy", "http://www.e.gov", "wikipedia"),
+    ]
+    out = c.several_sites(cands, {"busy": 9})
+    assert [(x.jurisdiction_id, x.url) for x in out] == [
+        ("busy", "https://d.gov"),
+        ("busy", "https://e.gov"),
+        ("quiet", "https://a.gov"),
+        ("quiet", "https://b.org"),
+    ]

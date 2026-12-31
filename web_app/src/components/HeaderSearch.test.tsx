@@ -1,18 +1,21 @@
 // @vitest-environment node
 import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
-vi.mock('../hooks/useSearchSuggestions', () => ({ useSearchSuggestions: () => ({ panel: [], loading: false }) }))
+vi.mock('../hooks/useSearchSuggestions', () => ({ townsKey: (t: string) => [t], useSearchSuggestions: () => ({ panel: [], loading: false }) }))
 
 import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, startTopic, submitAction, zipHandOff } from './HeaderSearch'
 
 const draw = (props: Partial<Parameters<typeof HeaderSearch>[0]> = {}) =>
   renderToStaticMarkup(
-    <MemoryRouter>
-      <HeaderSearch place={{}} {...props} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <HeaderSearch place={{}} {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 describe('search by type', () => {
@@ -41,9 +44,11 @@ describe('the same box in the band at the top of home (#5484)', () => {
     expect(html).toContain('placeholder="Town, ZIP, topic or decision"')
     expect(html).toMatch(/<button type="submit">Search<\/button>/)
   })
-  it('keeps the type list, on every width, and marks the chosen type for the band’s styles', () => {
-    expect(html).toContain('aria-label="Search by type"')
-    expect(html).toContain('data-kind="all"')
+  it('starts with the words: no type list in either box, and nothing about types until one is chosen (#5817)', () => {
+    for (const drawn of [html, draw()]) {
+      expect(drawn).not.toContain('<select')
+      expect(drawn).not.toContain('search-kind')
+    }
   })
   it('names the box by what it takes and where it searches, so a screen reader hears that it takes a ZIP', () => {
     expect(html).toContain('aria-label="Town, ZIP, topic or decision. Searches the whole country"')

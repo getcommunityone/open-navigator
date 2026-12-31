@@ -98,12 +98,16 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
   `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
 - **The menu** says **My Town**, and **My Towns** with two or more, in the tabs, the phone bar and the account menu. It
   opens the reader's own town, from every page. A reader who has chosen no town stays on the town the page is about.
-- **The row** (`MyTownsRow`) is over every town page and weekly edition once there are two towns. Pressing one opens it on
-  the same tab and makes it the active town: the header, Home and later visits use it. The check mark shows which one
-  is active. The town kept with the account doesn't change, so it stays in the list.
-- **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside **Save**. It makes the
+- **The row** (`MyTownsRow`) is over every town page once there are two towns
+  ([#5776](https://github.com/getcommunityone/open-navigator/issues/5776)). Pressing one opens it on the same tab and makes
+  it the active town: the header, Home and later visits use it. The check mark is on the town the page is about, and on
+  none when that town isn't one of theirs. On a phone the row scrolls sideways. The town kept with the account doesn't change, so it stays in the list.
+- **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside the weekly email. It makes the
   town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
   no email.
+- **Change town** takes its place on the reader's own town and opens the picker
+  ([#5803](https://github.com/getcommunityone/open-navigator/issues/5803)). The strip under a town's photo has this one button
+  for choosing a town, and Get weekly updates.
 - **The picker** lists the same towns first, under **My towns**. Saved places follow, without repeating them.
 - **What is asked of the server:** signed out, nothing. Signed in, the header reads the person's follows
   (`GET /api/follows`) once for the visit, to know how many towns there are. Pressing a town reads that town's record
@@ -179,6 +183,10 @@ back to page 1.
   that name, the topics, choosing a town and the meeting chat (`NothingFound.tsx`).
 - **Before a search** the page offers words to try and the lookups that aren't a word search: who governs a home,
   community data and comparing communities (`SearchStart.tsx`).
+- **A town's name and state open the town** ([#5806](https://github.com/getcommunityone/open-navigator/issues/5806)). Enter
+  on "stockbridge, ga" opens Stockbridge's page from any search box, whatever town the reader is in (`townToOpen` in
+  `townSuggestions.ts`). A name alone may be several towns or a topic, so it is searched for, and the towns with that
+  exact name are offered over the results (`TownsNamed`).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
@@ -310,12 +318,15 @@ The Reels tile and the strip of Reels in the feed read one list, so their clips 
 
 | Where | Clips | Label | "See all" opens |
 | --- | --- | --- | --- |
-| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL" or "Clips from your 3 towns" ("places" when one isn't a town) | `/reels` |
+| The reader's own feed | The selected town and followed places (not topics), taking turns | "Clips from Tuscaloosa, AL since January 2025. None yet from Mountain Brook, AL." or "Clips from your 3 towns" ("places" when one isn't a town). It names only the places that have clips and says which have none ([#5833](https://github.com/getcommunityone/open-navigator/issues/5833)) | `/reels` |
 | The same, when none of those places has a clip | Everyone's | "No clips from Columbus, GA yet. These are from everywhere." | `/reels?tab=national` |
 | Everyone's decisions on Home, its other national lists and a state's page, for a reader with a town | Everyone's | "Clips from public meetings · Everywhere" | `/reels?tab=national` |
 | A reader with no town | National | "Clips from public meetings · National" | `/reels`, or `/reels?tab=national` when they follow a topic |
 
-A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all (N)"
+Each clip shows its headline, result and date, and its place when the strip has more than one. The four are from different
+meetings when there are enough.
+
+A reader with a town never reads "National" on the strip or on Reels, since they have no National tab. "See all N clips"
 and the tile's number are that list's clips: the places' totals added up, or everyone's. No number is shown when a place
 could not be loaded, and a failed load never counts as "no clips".
 
@@ -334,12 +345,13 @@ Home has this list when a town is known, or when a reader with no town picks **N
   Latest meetings, and Minutes compared with our video summary. The heading names the filter and the place in effect.
 - **A card** shows a picture with **Public meeting**, the topic, the headline, the place, public body and date, and the result with
   its vote. The place opens the town's page. Under the picture are one sentence of summary, marked as written by AI, why the
-  card is there ("Because you follow Tuscaloosa") and the source.
+  card is there ("Because you follow Tuscaloosa", when the list has more than one town) and the source.
 - **Watch at 7:26** starts the recording at the decision when we hold the moment. Otherwise the button is **Watch meeting**.
   **Details**, **Save**, **Share** and **Follow** are beside it.
 - A meeting with no recording shows the town's own photo, or a drawing marked as an illustration.
 - A town with no decisions on record shows its newest recorded meetings, and says so.
-- Beside the list: the next public meetings, the weekly email, the reader's towns, shortcuts, topics, and Government spending. On a
+- Beside the list: the next public meetings (with none on record, one line and a link to the town's own schedule, under how the
+  officials voted), the weekly email, the reader's towns, shortcuts, topics, and Government spending. On a
   phone the weekly email, the next meeting and a strip of Reels come after the first decision.
 
 ## Reels
@@ -392,10 +404,11 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
 - On a computer, the list beside the map holds what the chosen kind can show: each topic's places and questions
   under **Local issues**, the Census measures under **Community data**. **Hide** puts the list away. On a phone or
-  tablet, the topics open from "Choose a topic", and the measures from the **Metric** picker.
+  tablet, the topics open from the box that names the topic on the map (**Change**), and the measures from the **Metric** picker.
 - **Search an address, city, county or ZIP** on either kind. A town or an address drops a pin and opens its streets, with
   the topic's places around it ([#5639](https://github.com/getcommunityone/open-navigator/issues/5639)). We don't keep the
   address: [Search for an address or a town](./data-explorer-matrix-map.md#search-for-an-address-or-a-town).
+  On a phone the search opens from the magnifying glass ([#5774](https://github.com/getcommunityone/open-navigator/issues/5774)).
 - **State**, **County** and **Year** are pickers in plain sight, on a phone too
   ([#5538](https://github.com/getcommunityone/open-navigator/issues/5538)). **More map options** has the rest: the
   figure, its change from last year or how it compares with the U.S.; a filled map or bubbles; and how the colors are

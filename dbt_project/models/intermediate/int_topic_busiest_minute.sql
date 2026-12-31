@@ -13,18 +13,20 @@
     )
 }}
 {%- set max_videos = var('topic_minute_max_videos', 3000) | int -%}
-{%- set since = var('topic_minute_since', '2026-01-01') -%}
+{%- set since = var('topic_minute_since', '2025-01-01') -%}
 
 /*
-    The minute of a recording in which a topic is said most (#5698), for the topic clips of Reels.
+    The minute of a recording in which a topic is said most (#5698, #5702), for the topic clips of Reels.
 
-    GRAIN: one row per (video_id, topic_id) for every timed curated topic link of a YouTube recording since
-    topic_minute_since (topic_transcript_link). PK: (video_id, topic_id).
+    GRAIN: one row per (video_id, topic_id) for every timed curated topic link of a YouTube or Open Publica recording
+    (openpublica:<meeting_id>, with a direct http(s) video_url and no YouTube copy) since topic_minute_since
+    (topic_transcript_link). PK: (video_id, topic_id).
 
     WHY NOT THE FIRST MENTION: topic_transcript_link.start_seconds is where a topic is first said, and that is usually the
     agenda being read out. Two blind judges found 59 of 120 clips that started there to be about their topic.
 
-    HOW: the captions are joined into one text, so a phrase cut in two by a caption still counts. Every place one of the
+    HOW: the captions are joined into one text, so a phrase cut in two by a caption still counts. For Open Publica rows
+    where event_documents.segments is null, timed segments come from stg_openpublica__transcript. Every place one of the
     topic's phrases is said is found in one pass (whole words, plural allowed, the longest phrase first), and placed on the caption it
     starts in. Each mention opens a 55-second window; the window with the most mentions wins, then the one with the most
     different phrases, then the earliest. The clip starts 4 seconds before its first mention and lasts 60 seconds, or
@@ -60,11 +62,35 @@ link as (
     select l.video_id, l.topic_id, l.event_date, p.rx, md5(p.rx) as phrase_key
     from {{ ref('topic_transcript_link') }} as l
     inner join phrase as p on p.topic_id = l.topic_id
+    left join {{ ref('meeting_openpublica') }} as mo
+        on l.video_id like 'openpublica:%'
+       and mo.meeting_id = split_part(l.video_id, ':', 2)
     where l.start_seconds is not null
       and l.event_date >= '{{ since }}'::date
-      -- YouTube recordings only: the page has no other player yet (archive.org captions, 'ia:' ids, are #5700)
-      and l.video_id ~ '^[A-Za-z0-9_-]{11}$'
       and l.topic_id not in ({{ reel_held_topic_ids() }})
+      and (
+          -- YouTube recording
+          l.video_id ~ '^[A-Za-z0-9_-]{11}$'
+          -- Open Publica MP4 with a direct http(s) file and no YouTube copy (#5702)
+          or (
+              l.video_id like 'openpublica:%'
+              and nullif(btrim(mo.video_url), '') ~* '^https?://'
+              and nullif(btrim(mo.video_url), '') ~* '\.(mp4|m4v|webm|mov)(\?|$)'
+              and not coalesce(mo.in_our_archive, false)
+              and not exists (
+                  select 1 from {{ ref('meeting_source_map') }} as sm
+                  where sm.source_id = l.video_id
+                    and sm.meeting_key <> sm.source_id
+                    and sm.meeting_key ~ '^[A-Za-z0-9_-]{11}$'
+              )
+              and not exists (
+                  select 1 from {{ ref('openpublica_youtube_mirror') }} as ym
+                  inner join {{ ref('topic_transcript_link') }} as yt
+                      on yt.video_id = ym.video_id and yt.start_seconds is not null
+                  where ym.meeting_id = split_part(l.video_id, ':', 2)
+              )
+          )
+      )
 ),
 
 -- the transcript the link was made from: the longest of the recording
@@ -108,8 +134,19 @@ cue as materialized (
         regexp_replace(coalesce(e.value ->> 'text', ''), '\s+', ' ', 'g')  as words
     from chosen as c
     inner join {{ ref('event_documents') }} as d on d.event_document_id = c.event_document_id
+    left join lateral (
+        select ot.segments
+        from {{ ref('stg_openpublica__transcript') }} as ot
+        where d.segments is null
+          and c.video_id like 'openpublica:%'
+          and ot.meeting_id = split_part(c.video_id, ':', 2)
+        limit 1
+    ) as ot on true
     cross join lateral jsonb_array_elements(
-        case when jsonb_typeof(d.segments) = 'array' then d.segments else '[]'::jsonb end
+        case
+            when jsonb_typeof(coalesce(d.segments, ot.segments)) = 'array' then coalesce(d.segments, ot.segments)
+            else '[]'::jsonb
+        end
     ) with ordinality as e(value, n)
     where e.value ->> 'start' is not null
 ),

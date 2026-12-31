@@ -14,7 +14,8 @@ Context: each object in the response that carries a text field is redacted with 
 ``state_code`` and jurisdiction (``jurisdiction_name`` / ``jurisdiction``); a nested object inherits its parent's.
 
 One record, one answer (#5543): an address taken out of one of an object's fields is taken out of its other text fields
-too, so a decision's headline never shows the address its own sentence hides.
+too, so a decision's headline never shows the address its own sentence hides. ``redact_response(one_record=True)`` does the
+same across a whole answer about one meeting: its summary, its headline and each of its decisions (#5559).
 """
 
 from __future__ import annotations
@@ -325,6 +326,29 @@ def _compared(said: dict[str, str], served: dict[str, str]) -> dict[str, Optiona
     return out
 
 
+#: One object of an answer, its text fields before the filter, and the same fields after it.
+_Read = tuple[Any, dict[str, str], dict[str, str]]
+
+
+def _keep(read: Optional[list[_Read]], obj: Any, said: dict[str, str], served: dict[str, str]) -> None:
+    if read is not None and said:
+        now = {k: _get(obj, k) for k in served}
+        read.append((obj, said, {k: v for k, v in now.items() if isinstance(v, str)}))
+
+
+def _hide_across(read: list[_Read]) -> None:
+    """An address taken out of any object of one record goes from all of them (#5559), by the rule for one object's fields."""
+    said = {f"{n}.{k}": v for n, (_, before, after) in enumerate(read) for k, v in before.items() if k in after}
+    served = {f"{n}.{k}": v for n, (_, _, after) in enumerate(read) for k, v in after.items()}
+    for where, new in hide_same_addresses(said, served).items():
+        n, key = where.split(".", 1)
+        obj = read[int(n)][0]
+        if isinstance(obj, dict):
+            obj[key] = new
+        else:
+            setattr(obj, key, new)
+
+
 def redact_payload(
     payload: Any,
     fields: frozenset[str] = TEXT_FIELDS,
@@ -334,6 +358,7 @@ def redact_payload(
     name_fields: frozenset[str] = NAME_FIELDS,
     _deep: bool = False,
     _officials: Optional[OfficialsSnapshot] = None,
+    _read: Optional[list[_Read]] = None,
 ) -> Any:
     """Redact, in place, every string in ``fields`` anywhere in ``payload`` (dicts, lists, pydantic models).
 
@@ -348,7 +373,7 @@ def redact_payload(
             else:
                 redact_payload(
                     item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields,
-                    _deep=_deep, _officials=_officials,
+                    _deep=_deep, _officials=_officials, _read=_read,
                 )
         return payload
     if isinstance(payload, BaseModel):
@@ -367,10 +392,11 @@ def redact_payload(
             elif isinstance(v, (list, dict, BaseModel)):
                 redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
-                    _deep=deep, _officials=_officials,
+                    _deep=deep, _officials=_officials, _read=_read,
                 )
         for name, new in _compared(said, served).items():
             setattr(payload, name, new)
+        _keep(_read, payload, said, served)
         return payload
     if isinstance(payload, dict):
         ctx = _context(payload, _ctx)
@@ -384,9 +410,10 @@ def redact_payload(
             elif isinstance(v, (list, dict, BaseModel)):
                 redact_payload(
                     v, fields, ctx, deep_fields=deep_fields, name_fields=name_fields,
-                    _deep=deep, _officials=_officials,
+                    _deep=deep, _officials=_officials, _read=_read,
                 )
         payload.update(_compared(said, served))
+        _keep(_read, payload, said, served)
         return payload
     return payload
 
@@ -405,12 +432,15 @@ async def redact_response(
     state_code: Optional[str] = None,
     jurisdiction: Optional[str] = None,
     then: Optional[Callable[[Any], Any]] = None,
+    one_record: bool = False,
 ) -> Any:
     """``redact_payload`` after making sure the officials index is loaded. Returns ``payload``.
 
     ``state_code``/``jurisdiction`` give the place when the payload itself doesn't carry one. Pass
     ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims). ``then`` is a last
-    step on the filtered payload, in the same thread (a decision's speaker ids, #5610).
+    step on the filtered payload, in the same thread (a decision's speaker ids, #5610). ``one_record`` says the whole
+    payload is about one meeting, so an address hidden in any part of it is hidden in every part (#5559). Never set it for
+    a list of different records.
 
     Runs the regex-heavy redaction pass in a worker thread (#3479) so large quote lists (240–950 ms CPU per
     response on a quiet host, seconds under load) never block the event loop or starve uvicorn's health check.
@@ -420,9 +450,12 @@ async def redact_response(
     snapshot: OfficialsSnapshot = (_cache["by_place"], _cache["by_state"])
 
     def work() -> Any:
+        read: Optional[list[_Read]] = [] if one_record else None
         served = redact_payload(
-            payload, fields, ctx, deep_fields=deep_fields, name_fields=name_fields, _officials=snapshot
+            payload, fields, ctx, deep_fields=deep_fields, name_fields=name_fields, _officials=snapshot, _read=read
         )
+        if read:
+            _hide_across(read)
         return then(served) if then else served
 
     return await asyncio.to_thread(work)

@@ -79,6 +79,7 @@ NULL on a malformed value) and rendered ISO in Python.
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import date
@@ -88,9 +89,9 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from api.content_safety import safe_sql
+from api.content_safety import is_unsafe, safe_sql
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.decision_themes import theme_of, wordings_for
@@ -179,6 +180,8 @@ class MeetingCard(HeadlineFields):
     source_url: str | None = None
     agenda_url: str | None = None
     minutes_url: str | None = None
+    # Up to three items of its agenda, in the agenda's own words (#5814); empty when we have none.
+    agenda_items: list[str] = Field(default_factory=list)
     # Governing body that held the meeting (public.meeting_body_type, #2822); null
     # when the body is not known.
     body_type: Optional[str] = None
@@ -457,7 +460,7 @@ _PF_COLS = (
     "pf_id", "pf_platform", "pf_platform_label", "pf_record_label", "pf_source_url",
     "pf_agenda_url", "pf_minutes_url", "pf_body_type", "pf_body_type_label",
 )
-_PF_NULLS = ",\n            ".join(f"NULL::text AS {c}" for c in _PF_COLS)
+_PF_NULLS = ",\n            ".join([*(f"NULL::text AS {c}" for c in _PF_COLS), "NULL::text AS pf_agenda_items"])
 
 # The tables of a place's own list (#4605); a missing one serves the list without both.
 PLACE_LEG_TABLES = ("place_transcribed_meeting", "place_platform_meeting")
@@ -609,7 +612,8 @@ def _recent_union_sql(
         SELECT
             FALSE AS analyzed,
             NULL::bigint AS event_meeting_id,
-            p.meeting_title,
+            CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
+                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END AS meeting_title,
             p.jurisdiction_name,
             NULL::text AS city,
             p.state_code,
@@ -633,7 +637,9 @@ def _recent_union_sql(
             p.agenda_url AS pf_agenda_url,
             p.minutes_url AS pf_minutes_url,
             p.body_type AS pf_body_type,
-            p.body_type_label AS pf_body_type_label
+            p.body_type_label AS pf_body_type_label,
+            -- From the whole row, so a database published before the column (#5814) still answers.
+            to_jsonb(p) ->> 'agenda_items' AS pf_agenda_items
             {p_bt_select}
         FROM place_platform_meeting p
         WHERE {p_where}
@@ -949,6 +955,11 @@ def _place_id(row: Any, column: str = "jurisdiction_id") -> str | None:
     return (row[column] or None) if column in set(row.keys()) else None
 
 
+def _agenda_items(raw: str | None) -> list[str]:
+    """The items to serve (#5814): the picker passed them through the privacy filter; unsafe words are checked here."""
+    return [item for item in json.loads(raw or "null") or [] if not is_unsafe(item)]
+
+
 def _platform_card(row: Any) -> MeetingCard:
     """A meeting read from a meeting platform (#4605): its records and its source page, nothing more.
 
@@ -978,6 +989,7 @@ def _platform_card(row: Any) -> MeetingCard:
         source_url=row["pf_source_url"],
         agenda_url=row["pf_agenda_url"],
         minutes_url=row["pf_minutes_url"],
+        agenda_items=_agenda_items(row["pf_agenda_items"]),
         **_body_fields(row),
     )
 

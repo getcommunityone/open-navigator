@@ -11,7 +11,9 @@ Each reader uses only the public list that vendor serves, identified as
 - Swagit: ``/videos/<id>`` on the view pages linked from the portal
 - Municode Meetings (``<place>-<st>.municodemeetings.com``): every page of the portal's meeting table,
   in :mod:`scrapers.platforms.municode` (#4433).
-- CivicWeb, IQM2, PrimeGov, Cablecast: the surveyed page,
+- PrimeGov (``<tenant>.primegov.com``): the portal's upcoming and yearly meeting lists, in
+  :mod:`scrapers.platforms.primegov` (#5748).
+- CivicWeb, IQM2, Cablecast: the surveyed page,
   keeping links whose path is a meeting, agenda, minutes or video.
   NovusAGENDA's listing parser is the same, but the crawl does not open those
   hosts: every one refused the connection (#3237).
@@ -30,7 +32,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from loguru import logger
 
-from scrapers.platforms import municode
+from scrapers.platforms import municode, primegov
 from scrapers.platforms.dates import all_dates, url_date
 from scrapers.platforms.granicus import parse_date
 from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisallowed
@@ -244,6 +246,7 @@ def meetings_from_civicclerk(
         video_url = f"https://www.youtube.com/watch?v={youtube}" if youtube else (external or None)
         if video_url and not video_url.startswith("http"):
             video_url = None
+        video_url = video_url or _civicclerk_hosted_video(event)
         agenda_url, minutes_url = _civicclerk_event_files(event, tenant)
         loc = event.get("eventLocation") or {}
         location = ", ".join(
@@ -280,6 +283,17 @@ def meetings_from_civicclerk(
             )
         )
     return meetings
+
+
+def _civicclerk_hosted_video(event: dict[str, Any]) -> Optional[str]:
+    """The recording CivicClerk itself hosts for a meeting it says has media (#5753); only an https address counts."""
+    if not event.get("hasMedia"):
+        return None
+    for key in ("mediaSourcePathMp4", "mediaStreamPath", "mediaSourcePath"):
+        url = str(event.get(key) or "").strip()
+        if url.startswith("https://"):
+            return url
+    return None
 
 
 def _civicclerk_date(value: Any) -> Optional[date]:
@@ -673,6 +687,11 @@ async def read_portal(
             result.portal_url = municode.portal_root(url)
             result.meetings = await municode.read_meetings(
                 http, url, since=since, jurisdiction_id=jurisdiction_id, state_code=state_code,
+            )
+        elif platform == "primegov":
+            result.portal_url = primegov.portal_url(host)
+            result.meetings = await primegov.read_meetings(
+                http, host, since=since, jurisdiction_id=jurisdiction_id, state_code=state_code,
             )
         elif platform == "civicweb":
             schedule = f"https://{host}/Portal/MeetingSchedule.aspx"

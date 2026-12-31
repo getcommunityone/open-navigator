@@ -1,0 +1,32 @@
+version: 2
+
+# Council members from government websites (#3052). Bronze tables are declared in _staging.yml.
+
+models:
+  - name: stg_official_page__council
+    description: >
+      One row per member of a council, commission or board as the government's own page listed them at its newest read.
+      Feeds int_official_page__council.
+    columns:
+      - name: official_page_id
+        description: "Key: 'official_page:' and the md5 of jurisdiction_id and the lower-case name."
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government (jurisdictions.jurisdiction_id)."
+        tests: [not_null]
+      - name: full_name
+        description: "The member's name as the page prints it (a public officeholder)."
+        tests: [not_null]
+      - name: title
+        description: "The seat as the page prints it, e.g. 'Council Member - Place 2'."
+        tests: [not_null]
+      - name: body_name
+        description: "The heading of the page, e.g. 'City Council'."
+      - name: email
+        description: "Official email on the government's own domain, when the page lists one; else null."
+      - name: source_url
+        description: "The page the member was read from."
+        tests: [not_null]
+      - name: fetched_at
+        description: "When the page was read."
+        tests: [not_null]

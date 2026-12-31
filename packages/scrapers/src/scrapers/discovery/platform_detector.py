@@ -117,10 +117,15 @@ def detect_platform(url: str, html_content: Optional[str] = None) -> Optional[st
         None
     """
     url_lower = url.lower()
+    host = urlparse(url_lower).hostname or ""
     
     # Stage 1: URL pattern matching
     for platform, patterns in PLATFORM_PATTERNS.items():
-        if any(pattern.lower() in url_lower for pattern in patterns):
+        matched = [pattern.lower() for pattern in patterns if pattern.lower() in url_lower]
+        # Every CivicPlus city site has its own /calendar.aspx, so that path alone is not Legistar (#5779).
+        if matched == ['/calendar.aspx'] and 'legistar' not in host:
+            continue
+        if matched:
             logger.debug(f"Detected {platform} from URL pattern: {url}")
             return platform
     

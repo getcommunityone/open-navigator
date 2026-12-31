@@ -673,7 +673,7 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             transcript_kind="speaker_turns" if has_turns else "captions",
             openpublica=op,
             **headline_fields(row),
-        ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)
+        ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS, one_record=True)
 
 
 @router.get("/{event_meeting_id}/turns", response_model=list[MeetingTurn])

@@ -9,7 +9,7 @@ import type { MeetingMap, ReelsOverview } from '../api/reelMap'
 import { fetchReels, type ReelClip } from '../api/reels'
 import AllTowns from '../components/reels/map/AllTowns'
 import TopicMap from '../components/reels/map/TopicMap'
-import ReelSearch from '../components/reels/ReelSearch'
+import ReelSearch, { openingChoice } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
 import { choiceFeed } from '../components/reels/useReels'
 import { readChoice, type ReelChoice } from '../utils/reelChoice'
@@ -27,7 +27,7 @@ vi.mock('../components/AuthErrorBanner', () => ({ default: () => null }))
 vi.mock('../instrumentation', () => ({ tracer: { startSpan: () => ({ end: () => {} }) } }))
 
 const clip = (over: Partial<ReelClip> = {}): ReelClip => ({
-  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
+  reel_id: over.event_decision_id ?? 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10, end_seconds: 50, headline: 'Park plan approved',
   jurisdiction_id: 'testville_1', jurisdiction_name: 'Testville city', state_code: 'AL', body_name: 'City Council', meeting_date: '2026-01-02', ...over,
 })
 const COUNT = { theme: 411, place: 399, state: 505, meeting: 9 }
@@ -35,6 +35,7 @@ const overview: ReelsOverview = {
   kinds: ['decision', 'topic'],
   topics: [{ slug: 'data-center', name: 'Data center', moments: 6 }],
   total: 2325,
+  places: [], meetings: 9, first_date: '2025-01-27', latest_date: '2026-01-02',
   themes: [{ theme: 'Zoning and Land Use', moments: COUNT.theme }],
   towns: [
     { jurisdiction_name: 'Testville', jurisdiction_id: 'testville_1', state_code: 'AL', state: 'Alabama', moments: COUNT.place, meetings: 9, latest_meeting_id: 5, latest_video_id: 'abcdefghijk', latest_date: '2026-01-02' },
@@ -128,8 +129,9 @@ describe('the bar in the tabs’ place', () => {
   })
   it('keeps what every card has', async () => {
     const html = await page('/reels?place=testville_1', [clip({ outcome: 'Approved' })], COUNT.place)
-    for (const kept of ['Outcome: Approved', '>Save<', 'Follow Testville', 'turns on its weekly email', 'Next clip', '>Timeline<', 'data-neutral-line']) expect(html).toContain(kept)
-    expect(words(html)).toContain('Up and down arrow keys change the clip · Space plays it · M opens the Topic map')
+    for (const kept of ['Outcome: Approved', '>Details<', 'Next clip', '>Timeline<', 'data-neutral-line']) expect(html).toContain(kept)
+    // The buttons say it already: no line of keys or swipes under them (#5761).
+    expect(words(html)).not.toMatch(/arrow keys|Swipe left/)
   })
 })
 
@@ -144,7 +146,7 @@ describe('one number in every place it shows', () => {
   })
   it('a place: its row, Play all, the bar and the counter', async () => {
     const map = towns(null)
-    expect(words(map)).toContain(`Testville, AL${COUNT.place} moments`)
+    expect(words(map)).toContain(`Testville, AL${COUNT.place} clips`)
     expect(playAlls(map)[0]).toBe(`Play all ${COUNT.place}: Testville, AL`)
     const html = await page('/reels?place=testville_1', [clip()], COUNT.place)
     expect(words(html)).toContain(`Testville, AL, ${COUNT.place} clips`)
@@ -212,8 +214,19 @@ describe('Search reels', () => {
   })
   it('lists the main feed before a word is typed', async () => {
     const html = await search('', [clip()], 2325)
-    expect(words(html)).toContain('All 2,325 clips')
-    expect(playAlls(html)).toEqual([])
+    expect(words(html)).toContain('Everywhere 2,325 clips')
+    expect(playAlls(html)).toEqual(['Play all 2,325: Everywhere'])
+    // Where a clip starts in its meeting says nothing in a list of many meetings (#5834).
+    expect(words(html)).not.toMatch(/\d:\d\d/)
+  })
+  it('opens on the reader’s first town that has a clip, else on everyone’s, and typed words win (#5834)', () => {
+    const towns = [{ id: 'testville_1' }, { id: 'sampleton_2' }]
+    expect(openingChoice('', undefined, towns, false)).toEqual({ kind: 'place', value: 'testville_1' })
+    expect(openingChoice('', undefined, [], false)).toBeNull()
+    // Until the counts say which town has a clip, none is guessed.
+    expect(openingChoice('', undefined, [], true)).toBeUndefined()
+    expect(openingChoice('', null, towns, false)).toBeNull()
+    expect(openingChoice('zoning', { kind: 'topic', value: 'parking' }, towns, false)).toEqual({ kind: 'q', value: 'zoning' })
   })
   it('with no clip says so and goes on to the site’s own search, in the search and at its own address', async () => {
     for (const html of [await search('zzqq x', []), await page('/reels?q=zzqq+x', [], 0)]) {

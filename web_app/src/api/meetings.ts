@@ -79,6 +79,8 @@ export interface MeetingCard extends HeadlineFields {
   source_url?: string | null
   agenda_url?: string | null
   minutes_url?: string | null
+  /** Up to three items of its agenda, in the agenda's own words (#5814); empty when we have none. */
+  agenda_items?: string[]
 }
 
 export interface MeetingListParams {

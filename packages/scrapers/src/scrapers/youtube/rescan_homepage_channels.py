@@ -73,6 +73,7 @@ TABLES = {
 }
 CHANNEL_COLUMN_TABLES = frozenset({TABLES["municipality"], TABLES["county"]})
 WEBSITES = "intermediate.int_jurisdiction_websites"
+BEST_WEBSITE = "intermediate.int_jurisdiction_best_website"
 METHOD = "website_scrape"  # the name youtube_primary_channel ranks highest
 CONFIDENCE = 0.9
 # A primary chosen by one of these may be replaced by a homepage link: guesses and
@@ -257,7 +258,7 @@ def select_sql(
 
     ``source="scraped"``: the homepage the scraped table saved.
     ``source="websites"``: every jurisdiction with a website in
-    ``int_jurisdiction_websites`` (one per jurisdiction, ``.gov`` first), including
+    ``int_jurisdiction_best_website`` (the one the site shows, #5738), including
     those whose scraped row has no homepage; the homepage is filled in on write.
     ``methods``: only rows whose current ``youtube_channel_selection_method`` is one
     of these (for example ``pattern_match``, #535).
@@ -277,9 +278,7 @@ def select_sql(
         from_sql = (
             f"FROM {table} s "
             "JOIN intermediate.int_jurisdictions j ON j.geoid = s.geoid AND j.jurisdiction_type::text = %s "
-            f"JOIN LATERAL (SELECT ws.website_url FROM {WEBSITES} ws "
-            "WHERE ws.jurisdiction_id = j.jurisdiction_id AND BTRIM(COALESCE(ws.website_url, '')) <> '' "
-            "ORDER BY (ws.website_source = 'override') DESC, (ws.domain_name ILIKE '%%.gov') DESC, ws.website_url LIMIT 1) w ON TRUE"
+            f"JOIN {BEST_WEBSITE} w ON w.jurisdiction_id = j.jurisdiction_id"
         )
     elif source == "scraped":
         homepage = "COALESCE(s.homepage_final_url, s.homepage_url)"

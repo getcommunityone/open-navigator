@@ -60,6 +60,12 @@ export function youtubeThumbnailCandidates(
   ]
 }
 
+/** The Internet Archive's own still for a recording it hosts, from the recording's address (#5834). Null for any other address. */
+export function archiveStill(mediaUrl: string | null | undefined): string | null {
+  const item = /^https:\/\/archive\.org\/download\/([A-Za-z0-9._-]+)\//.exec(mediaUrl ?? '')?.[1]
+  return item ? `https://archive.org/services/img/${item}` : null
+}
+
 /**
  * YouTube's "video unavailable" placeholder.
  *

@@ -12,8 +12,10 @@ from api.routes import official_contacts
 
 
 class _Conn:
-    def __init__(self, rows=None, missing=False, office=None, office_missing=False):
+    def __init__(self, rows=None, missing=False, office=None, office_missing=False, members=None):
         self.rows = rows or []
+        self.members = members or []
+        self.member_calls: list[tuple[str, tuple[Any, ...]]] = []
         self.missing = missing
         self.office = office or []
         self.office_missing = office_missing
@@ -26,6 +28,9 @@ class _Conn:
             if self.office_missing:
                 raise asyncpg.exceptions.UndefinedTableError("missing")
             return self.office
+        if "official\\_page:" in sql:  # council members with no contact (#5794), recorded apart too
+            self.member_calls.append((sql, params))
+            return self.members
         self.calls.append((sql, params))
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
@@ -96,6 +101,24 @@ def test_shapes_officials_and_passes_scope(monkeypatch) -> None:
     assert params == ("AL", "Tuscaloosa", 5)
 
 
+def test_council_members_with_no_contact_are_named_apart(monkeypatch) -> None:
+    """#5794: the council as the government's own page lists it, with nothing made up for a phone or email."""
+    member = {"id": "official_page:1", "full_name": "Lee Sample", "title": "Council Member - Place 2", "website_url": "https://example.gov"}
+    conn = _Conn(members=[member, {**member, "id": "official_page:2", "full_name": " "}])
+    body = _get(monkeypatch, conn, {"state": "AL", "city": "Sampleton"}).json()
+    assert body["officials"] == []
+    assert body["members"] == [{"official_id": "official_page:1", "name": "Lee Sample", "office": "Council Member - Place 2",
+                                "contact_url": "https://example.gov"}]
+    [(sql, params)] = conn.member_calls
+    assert params == ("AL", "Sampleton")
+    assert "nullif(trim(phone), '') IS NULL" in sql and "nullif(trim(email), '') IS NULL" in sql and "is_current IS NOT FALSE" in sql
+
+    county = _Conn(members=[member])
+    r = _get(monkeypatch, county, {"state": "AL", "county": "Sample County"}, "/api/officials/county-contacts")
+    assert [m["name"] for m in r.json()["members"]] == ["Lee Sample"]
+    assert county.member_calls[0][1] == ("AL", "Sample")
+
+
 def test_sql_serves_only_current_local_officials_with_a_contact() -> None:
     sql = official_contacts._SQL
     assert "FROM contact_official" in sql
@@ -115,7 +138,7 @@ def test_missing_table_is_unavailable_not_an_error(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(missing=True), {"state": "AL", "city": "Tuscaloosa"})
     assert r.status_code == 200
     assert r.json() == {
-        "state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": [], "office_contact": None,
+        "state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": [], "members": [], "office_contact": None,
     }
 
 
@@ -201,7 +224,7 @@ def test_county_sql_serves_only_current_county_officers_with_a_contact_and_is_pr
 def test_county_contacts_unavailable_and_bad_input(monkeypatch) -> None:
     path = "/api/officials/county-contacts"
     r = _get(monkeypatch, _Conn(missing=True), {"state": "TX", "county": "Anderson"}, path)
-    assert r.json() == {"state_code": "TX", "county": "Anderson", "available": False, "officials": []}
+    assert r.json() == {"state_code": "TX", "county": "Anderson", "available": False, "officials": [], "members": []}
     assert _get(monkeypatch, _Conn(), {"state": "Texas", "county": "Anderson"}, path).status_code == 400
     assert _get(monkeypatch, _Conn(), {"state": "TX"}, path).status_code == 422
 

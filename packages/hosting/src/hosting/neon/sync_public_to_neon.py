@@ -548,6 +548,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # post office names with no government of their own, for /api/lookup/community (#5825): a few thousand small rows.
+        "community_place",
         # ZIP -> special districts by boundary for the same route (#2928): about 9k small rows, no polygons.
         "zip_special_district_overlap",
         # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
@@ -593,6 +595,8 @@ LAKEBASE_SERVING = frozenset(
         # every clip Reels plays, the topic clips with them (#5698): under 10k small rows
         "reel",
         "reel_topic",
+        "reel_area",
+        "census_tract_zip",
         # votes by name for a town's Government tab (#5632)
         "meeting_roll_call_item",
         "meeting_roll_call",

@@ -17,6 +17,7 @@ vi.mock('./FindMyTown', async (actual) => ({
   ...(await actual<typeof import('./FindMyTown')>()),
   useTownFinder: () => finder.current,
 }))
+vi.mock('../record/RecordTotals', () => ({ default: (p: { tone?: string }) => <div data-testid="record-totals" data-tone={p.tone} /> }))
 vi.mock('../../hooks/usePlacePick', () => ({ usePlacePick: () => () => {} }))
 
 import HomeHero, { HERO_SEARCH_WORDS, heroSearchPlace, heroZipProblem, WEEKLY_NO_TOWN, weeklyPlaceId } from './HomeHero'
@@ -38,10 +39,12 @@ beforeEach(() => {
 describe('the top of home with no town chosen', () => {
   const html = draw({})
 
-  it('leads with the question and says who runs the site', () => {
+  it('leads with the question and how much is on record, over the search box (#5815)', () => {
     expect(html).toMatch(/<h1[^>]*>What is your local government deciding\?<\/h1>/)
-    expect(html).toContain('free, from CommunityOne, a nonprofit.')
-    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('role="search"'))
+    expect(html.split('data-testid="record-totals"').length - 1).toBe(1)
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('record-totals'))
+    expect(html.indexOf('record-totals')).toBeLessThan(html.indexOf('role="search"'))
+    expect(draw({ overFeed: true })).not.toContain('record-totals')
   })
 
   it('has one search box: the header’s own, in its band style, taking a ZIP', () => {
@@ -57,7 +60,7 @@ describe('the top of home with no town chosen', () => {
     expect(html).toContain('data-testid="home-weekly-pick-town"')
     expect(html).toContain(`>${WEEKLY_NO_TOWN}</button>`)
     expect(WEEKLY_NO_TOWN).toBe('Get weekly email')
-    expect(html).toContain('Choose your town first. One email a week, on Mondays.')
+    expect(html).toContain('Free, from a nonprofit. One email a week for the town you choose.')
     expect(html).not.toContain('type="email"')
   })
 

@@ -1,4 +1,4 @@
-// The Topic map of Reels (#5525): this meeting's clips by place, official, topic and time, and the same for every town. It
+// The Topic map of Reels (#5525): this meeting's clips by place, official, topic and time, and the same for all meetings. It
 // opens over the card; a moment pressed here plays in Reels, and "Play all" makes a topic, a place, a state or the meeting
 // the list it plays (#5589). From 1,024 px the timeline stays in view on the left.
 import { useEffect, useId, useRef, useState } from 'react'
@@ -7,17 +7,19 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { formatDateOnly } from '../../../lib/dates'
 import { formatTimestamp } from '../../../lib/timestamp'
 import { numbered } from '../../../utils/meetingTrack'
-import { CLIP_DATE, REELS_WIDE, reelFromClip, type Reel } from '../../../utils/reels'
+import { CLIP_DATE, REELS_WIDE, reelFromClip, type Reel, type ReelPlace } from '../../../utils/reels'
 import { reelKey, type ReelChoice } from '../../../utils/reelChoice'
-import { MAP_TAB_LABEL, MAP_TABS, moments, type MapTab } from '../../../utils/reelMap'
+import { MAP_TAB_LABEL, MAP_TABS, moments, type MapTab, type When } from '../../../utils/reelMap'
 import NeutralLineNote from '../../NeutralLineNote'
 import LoadError from '../../loading/LoadError'
 import PanelSkeleton from '../../loading/PanelSkeleton'
 import { NO_DECISION_CLIPS } from '../MeetingPanel'
 import MeetingTrack from '../MeetingTrack'
 import PlayAll from '../PlayAll'
+import TownPills from '../TownPills'
 import { useMeetingMap } from '../useMeetingMap'
 import { useSheet } from '../useSheet'
+import AllFilter from './AllFilter'
 import AllTowns from './AllTowns'
 import { DARK_LOADING } from './mapColors'
 import OfficialsTab from './OfficialsTab'
@@ -28,7 +30,9 @@ import TopicsTab from './TopicsTab'
 
 const scope = (on: boolean) => `min-h-[44px] flex-1 rounded-full px-3 text-[15px] font-bold disabled:opacity-40 ${on ? 'bg-[#0f766e] text-white' : 'text-stone-200 hover:bg-[#1d2b29]'}`
 
-export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, choice = null, startAll = false }: {
+const NO_TOWNS: readonly ReelPlace[] = []
+
+export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, choice = null, startAll = false, own = NO_TOWNS }: {
   /** The clip the reader was on. */
   reel: Reel
   tab: MapTab
@@ -39,8 +43,10 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   onChoose: (choice: ReelChoice) => void
   /** What Reels plays now. */
   choice?: ReelChoice | null
-  /** Opens on All towns, where another topic, place or state is chosen. */
+  /** Opens on All meetings, where another topic, place or state is chosen. */
   startAll?: boolean
+  /** The reader's own towns (#5710). With one, All meetings is about these; with none, about every town. */
+  own?: readonly ReelPlace[]
 }) {
   const titleId = useId()
   const wide = useMediaQuery(REELS_WIDE)
@@ -66,8 +72,17 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
       page.overflow = before
     }
   }, [])
-  // A clip with no meeting page has no map of one meeting: it opens on All towns.
+  // A clip with no meeting page has no map of one meeting: it opens on All meetings.
   const [all, setAll] = useState(startAll || reel.meetingId === null)
+  // What All meetings is narrowed to. It opens on the topic Reels plays, and keeps the choice while the map is open.
+  const [theme, setTheme] = useState(choice?.kind === 'theme' ? choice.value : null)
+  const [when, setWhen] = useState<When>('any')
+  // It opens on the town of the choice or of the clip the reader was on, when it is one of theirs; null is all of theirs.
+  const start = own.find((p) => p.id === (choice?.kind === 'place' ? choice.value : (choice?.place ?? reel.jurisdictionId)))
+  const [ownId, setOwnId] = useState(start?.id ?? (own.length === 1 ? own[0]!.id : null))
+  // Every town, which a reader with their own asks for only when those have no clip.
+  const [every, setEvery] = useState(own.length === 0)
+  const scoped = every ? NO_TOWNS : ownId ? own.filter((p) => p.id === ownId) : own
   const [meetingId, setMeetingId] = useState(reel.meetingId)
   const [townId, setTownId] = useState(reel.jurisdictionId)
   const { data, isPending, isError, refetch } = useMeetingMap(meetingId)
@@ -75,7 +90,7 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
   // A new tab, meeting or scope starts at its top.
   useEffect(() => {
     body.current?.scrollTo?.({ top: 0 })
-  }, [tab, all, meetingId])
+  }, [tab, all, meetingId, when, ownId])
 
   // Beside the timeline, the Timeline tab has nothing more to show: the map takes its place.
   const split = wide && !all
@@ -107,6 +122,12 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
         }}
         onChoose={onChoose}
         choice={choice}
+        theme={theme}
+        onTheme={setTheme}
+        when={when}
+        own={scoped}
+        onOwn={setOwnId}
+        onEvery={() => setEvery(true)}
         {...row}
       />
     )
@@ -151,8 +172,21 @@ export default function TopicMap({ reel, tab, onTab, onClose, onPlay, onChoose, 
           </div>
           <div role="group" aria-label="Which clips" className="mt-1 flex gap-1 rounded-full bg-[#16211f] p-1 md:max-w-sm">
             <button type="button" aria-pressed={!all} onClick={() => setAll(false)} disabled={meetingId === null} className={scope(!all)}>One meeting</button>
-            <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={scope(all)}>All towns</button>
+            <button type="button" aria-pressed={all} onClick={() => setAll(true)} className={scope(all)}>All meetings</button>
           </div>
+          {/* One town has nothing to switch to: its name heads the list. */}
+          {all && (own.length > 1 || (own.length > 0 && every)) && (
+            <TownPills
+              places={own}
+              picked={every ? undefined : ownId}
+              onPick={(id) => {
+                setOwnId(id)
+                setEvery(false)
+              }}
+              className="mt-2"
+            />
+          )}
+          {all && <AllFilter theme={theme} onTheme={setTheme} when={when} onWhen={setWhen} places={scoped.map((p) => p.id)} />}
           {!all && data && meetingId !== null && (
             <div className="mt-2 flex items-center gap-2">
               <select

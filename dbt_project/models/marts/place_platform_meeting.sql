@@ -25,14 +25,18 @@ DEDUPLICATION (precision first: a distinct meeting is never dropped for a guess)
   2. Against the meetings the list already holds for the place (transcribed: place_transcribed_meeting; analyzed:
      event_meeting by its meeting_body_type place): a platform meeting is the same meeting when it has the same place
      and date and either (a) both body types are known and equal, or (b) a body type is unknown and the place has
-     exactly one listed meeting and exactly one platform meeting that day. Those rows are dropped here.
+     exactly one listed meeting and exactly one platform meeting that day, or (c) its agenda or minutes are already
+     attached to a listed recording as that meeting's own (meeting_official_document, #5760). Those rows are dropped here.
   3. Against Open Publica (meeting_openpublica, shown by the API only with include_openpublica): the same rule, but
      the row is kept and openpublica_meeting_id names the Open Publica meeting; the API drops it when that leg is on.
      Open Publica's date is often a day late, so its day here is meeting_source_map's, the one the list shows (#5707).
-  A CivicPlus row matches in 2 and 3 only by (b): its body type is served and filtered on, never matched (#5716).
+  A CivicPlus row matches in 2 only by (b) or (c), and in 3 only by (b): its body type is served and filtered on, never matched (#5716).
 
 body_type is classified from body_name, else title, with the meeting_body_type_pattern seed, exactly as
 meeting_body_type does ('governing_board' resolved by the government's type). Null when no pattern names a body.
+
+agenda_items: up to three items of the agenda, in its own words (bronze_meeting_agenda_item, #5814), so a card says what
+the meeting was about. Null when the agenda has not been read, or nothing in it passed the rules.
 
 This model feeds no trend and no denominator: recorded_meeting_year and every share stay on transcribed meetings.
 
@@ -40,8 +44,8 @@ GRAIN: one row per platform meeting kept for a place list.
 PK   : platform_meeting_id.
 FK   : platform_meeting_id -> platform_meeting; jurisdiction_id -> jurisdictions (not null).
 
-SOURCE : platform_meeting, jurisdictions, place_transcribed_meeting, event_meeting, meeting_body_type,
-         meeting_openpublica, meeting_source_map, meeting_body_type_pattern, meeting_body_type_label.
+SOURCE : platform_meeting, jurisdictions, place_transcribed_meeting, meeting_official_document, event_meeting, meeting_body_type,
+         bronze.bronze_meeting_agenda_item, meeting_openpublica, meeting_source_map, meeting_body_type_pattern, meeting_body_type_label.
 TARGET : public.place_platform_meeting (served via publish_public_serving).
 */
 
@@ -203,6 +207,19 @@ same_as_listed as (
        or ((l.body_type is null or p.match_type is null) and ld.n = 1 and pd.n = 1)
 ),
 
+-- The recording's own page already has this agenda or these minutes (#5760).
+held_by_a_listed_recording as (
+    select distinct p.platform_meeting_id
+    from one_per_meeting as p
+    inner join {{ ref('meeting_official_document') }} as d
+        on d.jurisdiction_id = p.jurisdiction_id
+       and d.document_url in (p.agenda_url, p.minutes_url)
+       and d.is_this_meeting
+    inner join {{ ref('place_transcribed_meeting') }} as t
+        on t.jurisdiction_id = d.jurisdiction_id
+       and t.video_id = d.video_id
+),
+
 -- Open Publica meetings the API lists with include_openpublica (step 3), with their body type and their day: the one
 -- meeting_source_map gives every copy of the meeting, else Open Publica's corrected date.
 openpublica as (
@@ -270,6 +287,7 @@ select
         when 'granicus' then 'Granicus'
         when 'legistar' then 'Legistar'
         when 'swagit' then 'Swagit'
+        when 'primegov' then 'PrimeGov'
         when 'vimeo' then 'Vimeo'
         when 'iqm2' then 'IQM2'
         when 'municode_meetings' then 'Municode Meetings'
@@ -296,10 +314,15 @@ select
         when p.minutes_url is not null then 'Minutes'
         else 'Video'
     end)::text                                                              as record_label,
-    so.openpublica_meeting_id::text                                         as openpublica_meeting_id
+    so.openpublica_meeting_id::text                                         as openpublica_meeting_id,
+    nullif(ai.items, '{}'::text[])::text[]                                  as agenda_items
 from one_per_meeting as p
 left join {{ ref('meeting_body_type_label') }} as l
     on l.body_type = p.body_type
 left join same_as_openpublica as so
     on so.platform_meeting_id = p.platform_meeting_id
+left join {{ source('bronze', 'bronze_meeting_agenda_item') }} as ai
+    on ai.jurisdiction_id = p.jurisdiction_id
+   and ai.url_sha256 = encode(sha256(convert_to(p.agenda_url, 'UTF8')), 'hex')
 where p.platform_meeting_id not in (select platform_meeting_id from same_as_listed)
+  and p.platform_meeting_id not in (select platform_meeting_id from held_by_a_listed_recording)

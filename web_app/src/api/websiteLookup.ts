@@ -82,6 +82,10 @@ export interface SavePageTask {
   saved_path: string | null
   links_found: number | null
   submitted_at: string | null
+  /** #5754: a government's right address, when the one in `url` is old. */
+  correct_url?: string | null
+  /** #5754: another address we hold for the same government, not checked. */
+  other_url?: string | null
 }
 
 export interface SavePageProgress {
@@ -120,6 +124,11 @@ export async function fetchPreviousSavePage(taskId: number): Promise<SavePageVie
 
 export async function submitSavePage(taskId: number, html: string): Promise<SavePageView> {
   return withSpan('admin.save-page.submit', async () => (await api.post<SavePageView>(`${SAVE}/tasks/${taskId}/submit`, { html })).data)
+}
+
+/** #5754: the government's website is at another address. */
+export async function setSavePageAddress(taskId: number, url: string): Promise<SavePageView> {
+  return withSpan('admin.save-page.address', async () => (await api.post<SavePageView>(`${SAVE}/tasks/${taskId}/address`, { url })).data)
 }
 
 export async function skipSavePage(taskId: number): Promise<SavePageView> {

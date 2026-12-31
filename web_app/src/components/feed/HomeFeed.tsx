@@ -1,5 +1,5 @@
-// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings, how
-// the town's officials voted (#5633), the weekly email, their towns, the ways into the rest of the site and their topics. On a
+// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings,
+// the weekly email, how the town's officials voted (#5633), their towns, the ways into the rest of the site and their topics. On a
 // phone the weekly email and the next meeting come under the first decision, the votes under the second, and the other cards
 // after the feed.
 import type { LocationData } from '../../contexts/LocationContext'
@@ -13,7 +13,7 @@ import MoneyMovesTeaser from '../MoneyMovesTeaser'
 import VotesCard from '../place/VotesCard'
 import Feed, { type OwnTab } from './Feed'
 import { FollowCard, FollowedTopics, MyTownsCard, Shortcuts, SuggestedTopics } from './FeedRails'
-import NextMeetings, { type NextTown } from './NextMeetings'
+import NextMeetings, { useNextMeetings, type NextTown } from './NextMeetings'
 import type { ReaderFollows } from './useReaderFollows'
 import WeeklyBox from './WeeklyBox'
 
@@ -47,13 +47,18 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
   const nextTowns: NextTown[] = scope.mode === 'following'
     ? placeSources(scope.sources).map((p) => ({ id: p.jurisdictionId, name: p.name }))
     : place?.city && townId ? [{ id: townId, name: `${place.city}, ${place.stateCode}` }] : []
-  const next = place?.city && townPending ? null : (
-    <NextMeetings towns={nextTowns} state={place ? { code: place.stateCode, name: expandStateName(place.stateCode) } : null} shown={narrow ? 1 : undefined} />
+  const waiting = Boolean(place?.city && townPending)
+  const coming = useNextMeetings(nextTowns, place?.stateCode ?? null, !waiting)
+  const next = waiting ? null : (
+    <NextMeetings towns={nextTowns} stateName={place ? expandStateName(place.stateCode) : null} next={coming} shown={narrow ? 1 : undefined} />
   )
   // How the officials of the list's own town voted (#5633): the reader's town when the list has it, else the one it is held to.
   // A list of a whole state or the country names no town, so it has none.
   const voters = nextTowns.find((t) => t.id === townId) ?? nextTowns[0]
   const votes = voters && <VotesCard key={voters.id} placeId={voters.id} placeName={voters.name} />
+  // The weekly email is second beside the feed, so its button is on the first screen (#5861). Before it stands the next meeting,
+  // or how the officials voted when there is no meeting to go to (#5798).
+  const [first, last] = coming.none ? [votes, next] : [next, votes]
   const weekly = <WeeklyBox town={town} placeId={townId} pending={townPending} asked={weeklyAsked} onAsk={onWeekly} />
   // Government spending follows the feed's place, else the reader's town.
   const spending = scope.mode === 'all' ? place : town ? { stateCode: town.stateCode, city: town.name } : null
@@ -66,13 +71,13 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
           sources={sources}
           own={own}
           notice={nationalInstead(params, scope, ownTown(saved), ownFailed)}
-          between={{ afterFirst: narrow ? <>{weekly}{next}</> : null, afterSecond: narrow ? votes : null, state: homeState(params, town?.stateCode) }}
+          between={{ afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null, state: homeState(params, town?.stateCode) }}
         />
       </div>
-      <aside className="v9-rail" aria-label="Next meetings, how officials voted, weekly email and more">
-        {!narrow && next}
-        {!narrow && votes}
+      <aside className="v9-rail" aria-label="Next meetings, weekly email, how officials voted and more">
+        {!narrow && first}
         {!narrow && weekly}
+        {!narrow && last}
         <FollowCard>
           <MyTownsCard towns={towns} reader={reader} />
           <FollowedTopics reader={reader} titles={titles} />

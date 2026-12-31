@@ -534,7 +534,12 @@ async def async_get_with_vpn_bypass(
             raise
         import asyncio
 
-        return await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        response = await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        # Some sites cut the VPN off after 13 seconds with no message (mtnbrook.org, #5779). Without this, every page of
+        # the site waits that long again before it is read from the home line.
+        if response.status_code < 400:
+            remember_direct_host(url)
+        return response
 
 
 async def _async_get_with_vpn_bypass(
@@ -548,11 +553,14 @@ async def _async_get_with_vpn_bypass(
     A YouTube URL is never retried on the home connection: it needs the VPN
     (``VpnRequiredError`` otherwise) and gets a single request on the default route.
     """
-    from scrapers.youtube.vpn_guard import is_youtube_url, require_vpn
+    from scrapers.youtube.vpn_guard import is_youtube_url, note_youtube_refusal, require_vpn
 
     if is_youtube_url(url):
         require_vpn()
-        return await client.get(url, **kwargs)
+        answer = await client.get(url, **kwargs)
+        if answer.status_code in (403, 429):
+            note_youtube_refusal(f"HTTP {answer.status_code}")
+        return answer
 
     if not scrape_vpn_bypass_retry_enabled():
         return await client.get(url, **kwargs)

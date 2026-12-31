@@ -17,6 +17,7 @@ Usage::
     python -m scrapers.platforms.run --data-center --pattern-target 20 --apply
     python -m scrapers.platforms.run --data-center --state-code FL --apply   # only the FL survey portals (#1425)
     python -m scrapers.platforms.run --legistar-client dakota --apply
+    python -m scrapers.platforms.run --primegov-tenant sanantonio --since 2026-01-01          # one PrimeGov portal (#5748)
     python -m scrapers.platforms.run --jurisdiction-id tuscaloosa_0177256 --apply   # current sources from the dated history (#1824)
     python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
     python -m scrapers.platforms.run --platform civicplus_agenda_center --missing-board --concurrency 4 --limit 20 --apply   # board names (#5716)
@@ -49,7 +50,16 @@ from typing import Any, Optional, Sequence
 
 from loguru import logger
 
-from scrapers.platforms import boardbook, eboard, granicus, legistar, powerdms, public_portals, public_video
+from scrapers.platforms import (
+    boardbook,
+    eboard,
+    granicus,
+    legistar,
+    powerdms,
+    primegov,
+    public_portals,
+    public_video,
+)
 from scrapers.platforms.discover import (
     PortalTarget,
     landed_targets,
@@ -172,6 +182,8 @@ def target_host(t: PortalTarget) -> str:
 
     Legistar clients all read ``webapi.legistar.com``; Vimeo portals read ``vimeo.com``; a CivicClerk
     tenant reads its own API host; CivicWeb, Granicus and the rest read the portal's own host.
+    PrimeGov portals are one vendor's service whose robots.txt asks crawlers to stay out, so they are read one after
+    another (#5748); a refusal still stops only the portal that gave it.
     """
     if t.platform == "legistar":
         return pace_key(legistar.API_BASE)
@@ -183,6 +195,8 @@ def target_host(t: PortalTarget) -> str:
             return pace_key(f"{tenant}.api.civicclerk.com")
     if t.platform == "granicus":
         return pace_key(granicus.portal_host(t.portal))
+    if t.platform == primegov.PLATFORM:
+        return primegov.DOMAIN
     return pace_key(t.url or t.portal)
 
 
@@ -373,6 +387,14 @@ def _portal_dedup_key(t: PortalTarget) -> tuple[str, str]:
     return (t.platform, t.portal)
 
 
+def resolve_primegov_tenant(value: str) -> str:
+    """Validate and normalize a ``--primegov-tenant`` argument (bare tenant or PrimeGov URL)."""
+    slug = primegov.tenant(value)
+    if slug is None:
+        raise SystemExit(f"invalid --primegov-tenant: {value!r}")
+    return slug
+
+
 def resolve_civicclerk_tenant(value: str) -> str:
     """Validate and normalize a ``--civicclerk-tenant`` argument (bare slug or CivicClerk URL)."""
     raw = (value or "").strip()
@@ -475,8 +497,8 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     history_rows: dict[tuple[str, str], dict[str, Any]] = {}
     unread_rows: list[dict[str, Any]] = []
     manual = bool(args.legistar_client or args.granicus_host or getattr(args, "civicclerk_tenant", None)
-                  or getattr(args, "powerdms_site", None) or getattr(args, "boardbook_org", None)
-                  or getattr(args, "eboard_site", None))
+                  or getattr(args, "primegov_tenant", None) or getattr(args, "powerdms_site", None)
+                  or getattr(args, "boardbook_org", None) or getattr(args, "eboard_site", None))
     board_run = getattr(args, "missing_board", False)
     if board_run and ([p.lower() for p in args.platform or []] != [BOARD_PLATFORM] or manual or args.data_center
                       or args.jurisdiction_id or args.pattern_target):
@@ -542,6 +564,11 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
                 url=f"https://{portal_host}/",
             )
         )
+
+    for value in getattr(args, "primegov_tenant", None) or []:
+        host = f"{resolve_primegov_tenant(value)}.{primegov.DOMAIN}"
+        targets.append(PortalTarget(primegov.PLATFORM, host, args.jurisdiction_id, args.state_code, found_via="manual",
+                                    url=primegov.portal_url(host)))
 
     for site in getattr(args, "powerdms_site", None) or []:
         key = powerdms.site_key(site)
@@ -632,13 +659,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
     p.add_argument("--granicus-host", action="append", help="read this Granicus host (repeatable)")
     p.add_argument("--civicclerk-tenant", action="append", help="read this CivicClerk tenant or portal host (repeatable)")
+    p.add_argument("--primegov-tenant", action="append", help="read this PrimeGov tenant or portal URL (repeatable)")
     p.add_argument("--powerdms-site", action="append", help="read this PowerDMS public library, by key or URL (repeatable)")
     p.add_argument("--boardbook-org", action="append", help="read this BoardBook organization, by id or URL (repeatable)")
     p.add_argument("--eboard-site", action="append", help="read this eBoard/Simbli site, by S id or URL (repeatable)")
     p.add_argument("--granicus-view-id", type=int, action="append")
-    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant; "
+    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant / --primegov-tenant; "
                    "alone, read that government's current sources from the dated history (#1824)")
-    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --known-sources, limits the portals to this state")
+    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant/--primegov-tenant; with --known-sources, limits the portals to this state")
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")

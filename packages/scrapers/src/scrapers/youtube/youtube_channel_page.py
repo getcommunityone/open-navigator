@@ -17,7 +17,7 @@ from urllib.parse import unquote
 
 import requests
 
-from scrapers.youtube.vpn_guard import require_vpn_for_url
+from scrapers.youtube.vpn_guard import note_youtube_refusal, require_vpn_for_url
 from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _CHANNEL_ID_RE = re.compile(r"/channel/((?:UC)[A-Za-z0-9_-]{20,})", re.I)
@@ -218,6 +218,7 @@ def fetch_latest_upload_date_from_rss(
     try:
         resp = sess.get(url, timeout=timeout_s, allow_redirects=True)
         if raise_on_refusal and resp.status_code in (403, 429):
+            note_youtube_refusal(f"HTTP {resp.status_code} on a channel page")
             raise FeedRefused(f"YouTube answered {resp.status_code}")
         if resp.status_code != 200 or not resp.text:
             return None

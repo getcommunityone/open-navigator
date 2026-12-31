@@ -10,12 +10,15 @@ import { highlightSnippet } from '../../lib/highlight'
 import { formatTimestamp } from '../../lib/timestamp'
 import { formatRelativeDate } from '../../utils/relativeDate'
 import { storyPicture } from '../../utils/storyPictures'
+import DateBadge from '../DateBadge'
 import FollowTargetButton from '../FollowTargetButton'
 import { SummaryLabel } from '../HeadlineSummary'
 import MeetingThumbnail from '../MeetingThumbnail'
 import { PlacePhotoCredit } from '../PlacePhotoHeader'
 import SaveDecisionButton from '../SaveDecisionButton'
 import StoryPicture, { PictureCredit } from '../StoryPicture'
+import { outcomeTone } from '../../utils/decisionOutcome'
+import { TONE_CLASS } from '../record/recordText'
 import type { FeedPost } from './posts'
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/
@@ -84,13 +87,43 @@ function useStill(p: FeedPost, wanted: boolean) {
       }
 }
 
+/** A meeting we hold only the agenda or minutes for (#5777): its day, its name and the link to the records, with no picture,
+ *  because we have none of it. */
+function RecordsOnly({ post: p }: { post: FeedPost }) {
+  return (
+    <div className="flex gap-3 px-4 pt-3" data-testid="card-records">
+      <DateBadge date={p.date} />
+      <div className="min-w-0 flex-1">
+        <h3 className="m-0 text-base font-bold leading-snug text-stone-900">{p.headline}</h3>
+        {(p.place || p.body) && (
+          <p className="m-0 mt-0.5 text-sm text-stone-700" data-testid="card-where">
+            {p.place && p.placeUrl ? (
+              <Link to={p.placeUrl} className="relative -my-3 inline-flex min-h-[44px] items-center text-teal-800 underline underline-offset-2">{p.place}</Link>
+            ) : p.place}
+            {p.place && p.body && ' · '}
+            {p.body}
+          </p>
+        )}
+        {p.note && <p className="m-0 mt-0.5 text-sm text-stone-600">{p.note}</p>}
+        {p.why && <p className="m-0 mt-1 text-sm font-semibold text-teal-800" data-testid="card-why">{p.why}</p>}
+        {p.meetingUrl && (
+          <To url={p.meetingUrl} label={`${watchLabel(p, false)}: ${p.headline}`} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-teal-800 underline underline-offset-2">
+            {watchLabel(p, false)}
+          </To>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function FeedPostCard({ post: p, followed = NONE }: {
   post: FeedPost
   /** The ids of the places the reader follows, from the page's own list, so a card asks the server nothing. */
   followed?: ReadonlySet<string>
 }) {
   const video = p.videoId && YT_ID.test(p.videoId) ? p.videoId : null
-  const still = useStill(p, !video)
+  const small = Boolean(p.recordsOnly) && !video
+  const still = useStill(p, !video && !small)
   // Our own page for the record; a headline never links to the source site (#4912).
   const url = [p.meetingUrl, p.decisionUrl].find((u) => u && !external(u)) ?? null
   const rest = [p.body, p.date ? formatRelativeDate(p.date) : ''].filter(Boolean).join(' · ')
@@ -98,6 +131,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
   const source = p.decisionUrl ?? url
   return (
     <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      {small ? <RecordsOnly post={p} /> : <>
       {/* The box keeps its height and grows when a long headline needs more. The words sit on their own dark ground, so they
           can be read over any picture. That ground is raised with a z-index and is not `relative`: the headline's hit area
           must be measured from the whole box, so a press anywhere on the picture opens the meeting. */}
@@ -131,7 +165,7 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           )}
           <div className="mt-1.5 flex min-h-[44px] flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {/* One calm colour for every result (#5566): the word says which it is, and the colour takes no side. */}
-            {p.outcome && <span className="rounded-full bg-[#ccfbf1] px-3 py-0.5 text-sm font-bold text-[#134e4a]" data-testid="card-outcome">{p.outcome}</span>}
+            {p.outcome && <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${TONE_CLASS[outcomeTone(p.outcome)]}`} data-testid="card-outcome">{p.outcome}</span>}
             {p.vote && <span className="text-[15px] font-bold text-white" data-testid="card-vote">{p.vote}</span>}
             {p.meetingUrl && (
               <To
@@ -153,7 +187,8 @@ export default function FeedPostCard({ post: p, followed = NONE }: {
           <SummaryLabel /> {p.sentence}
         </p>
       )}
-      {(p.excerpt || p.note) && (
+      </>}
+      {(p.excerpt || p.note) && !small && (
         <div className="px-4 pt-2">
           {p.excerpt && p.excerptLabel && <p className="m-0 text-xs font-semibold text-stone-600">Mentions · {p.excerptLabel}</p>}
           {p.excerpt && <p className="m-0 line-clamp-3 text-[15px] leading-snug text-stone-700">{highlightSnippet(p.excerpt)}</p>}

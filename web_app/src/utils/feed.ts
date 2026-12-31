@@ -170,7 +170,8 @@ export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?:
   const next = new URLSearchParams()
   for (const key of ['state', 'city', 'scope']) {
     const v = params.get(key)
-    if (v) next.set(key, v)
+    // A filter is of the town's list: My block has none.
+    if (v && v !== 'block') next.set(key, v)
   }
   // `?feed=decided` is National on its own address, and every filter pressed there stays there.
   if (!next.size && !['foryou', 'split'].includes(feedView(params))) next.set('scope', 'national')
@@ -181,6 +182,10 @@ export function feedHref(params: URLSearchParams, to: { view?: FeedView; topic?:
   const q = next.toString()
   return q ? `/?${q}` : '/'
 }
+
+/** "My block" (#5624). The address says only which list is on, never where the reader lives. */
+export const BLOCK_HREF = '/?scope=block'
+export const isBlock = (params: URLSearchParams) => params.get('scope') === 'block'
 
 /** National, on purpose. */
 export const NATIONAL_HREF = '/?scope=national'

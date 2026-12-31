@@ -253,7 +253,7 @@ def test_the_archive_is_read_nightly_for_the_sites_that_have_a_place():
     on = workflow.get("on", workflow.get(True))  # YAML 1.1 reads a bare `on` as true
     assert on["schedule"] and on["workflow_dispatch"]["inputs"]["sites"]
     sites = workflow["env"]["NIGHTLY_SITES"].split(",")
-    assert len(sites) == len(set(sites)) == 12
+    assert len(sites) == len(set(sites)) == 13
     seeds = ROOT / "dbt_project" / "seeds"
     with (seeds / "news_outlet.csv").open(encoding="utf-8") as fh:
         curated = {

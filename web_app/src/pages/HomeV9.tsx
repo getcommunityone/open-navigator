@@ -1,6 +1,6 @@
 // CommunityOne Navigator home page. Which Home a reader gets is `homeShape` (#5566, from the prototypes of 2026-12-28):
-//   short   no town known: the picture card (the question, the one search box, the weekly email), one card on what people are
-//           talking about, and a row of quiet links (Reels, Maps, the whole country's decisions). One screen, and no feed.
+//   short   no town known: the picture card (the question, the one search box, the weekly email), what people are talking
+//           about with a picture card a topic, the Reels and Maps tiles, and a link to the whole country's decisions. No feed.
 //   feed    a town is known, or the address asks for National, a place or a filter: decisions first, with the next meetings and
 //           the weekly email beside them (HomeFeed), then the quotes and the tiles. A signed-in reader with a town has no
 //           picture card: their search is in the header.
@@ -31,7 +31,6 @@ import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { SAY_PATH } from '../components/say/sayWords'
-import { mapsEntryHref } from '../utils/dataExplorerPaths'
 import { movedHomeSection } from '../utils/homeSections'
 import { ownTown } from '../utils/myTowns'
 import { reelsTabLabel } from '../utils/reels'
@@ -206,10 +205,9 @@ export default function HomeV9() {
           <div className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4">
             <HomeTalking topics={talkingTopics(live)} waiting={catalogPending} />
           </div>
-          {/* The third is this reader's one way to the whole country: they have no town, and the header offers them no National. */}
-          <nav aria-label="More to explore" className="flex flex-wrap items-center justify-center gap-x-7 px-4 pt-2" data-testid="home-quiet-links">
-            <Link to="/reels" className={QUIET}>Watch Reels</Link>
-            <Link to={mapsEntryHref(null)} className={QUIET}>Maps by state</Link>
+          <HomeTiles town={null} placeId={undefined} photo={null} short />
+          {/* This reader's one way to the whole country: they have no town, and the header offers them no National. */}
+          <nav aria-label="More to explore" className="flex justify-center px-4 pt-2" data-testid="home-quiet-links">
             <Link to={NATIONAL_HREF} className={QUIET} data-testid="home-national-link">Decisions across the U.S.</Link>
           </nav>
         </>

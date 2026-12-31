@@ -33,6 +33,23 @@ describe('fetchWidening', () => {
   })
 })
 
+describe('fetchWidening from auto (#5824)', () => {
+  const run = (first: string, filled: string) => {
+    const asked: string[] = []
+    return fetchWidening('auto', async (w) => { asked.push(w); return { window: w === 'auto' ? first : w, n: w === filled ? 1 : 0 } }, (d) => d.n === 0, (d) => d.window)
+      .then((r) => ({ r, asked }))
+  }
+  it('goes on from the window auto stood for, to the narrowest one with a card', async () => {
+    const { r, asked } = await run('month', 'year')
+    expect(asked).toEqual(['auto', 'quarter', 'year'])
+    expect(r).toMatchObject({ requested: 'auto', window: 'year', widened: true })
+  })
+  it('stops at all time when nothing has a card', async () => {
+    expect((await run('all', 'none')).asked).toEqual(['auto'])
+    expect((await run('year', 'none')).asked).toEqual(['auto', 'all'])
+  })
+})
+
 describe('widenedNote', () => {
   it('names both windows', () => expect(widenedNote('month', 'year', true)).toBe('Nothing in the past month — showing the past year.'))
   it('is null when nothing widened', () => expect(widenedNote('month', 'month', false)).toBeNull())

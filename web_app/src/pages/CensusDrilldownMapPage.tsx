@@ -46,6 +46,7 @@ import MeetingTopicsGroup from '../components/explorer/MeetingTopicsGroup'
 import MeetingTopicView from '../components/explorer/MeetingTopicView'
 import PlacesMapView from '../components/explorer/PlacesMapView'
 import { OLD_CAMERAS_PARAM, PLACES_PARAM, placesMapFor, placesMapOf, type PlacesLayer } from '../components/explorer/placesMaps'
+import MapTopRow from '../components/explorer/MapTopRow'
 import MapKindSwitch, { mapKindOf, type MapKind } from '../components/explorer/MapKindSwitch'
 import MapPickers, { MapPicker } from '../components/explorer/MapPickers'
 import MapStatusBar from '../components/explorer/MapStatusBar'
@@ -1457,10 +1458,24 @@ export default function CensusDrilldownMapPage() {
     </>
   )
 
+  const searchButton = (
+    <button
+      type="button"
+      aria-label="Search an address, city, county or ZIP code"
+      aria-expanded={searchOpen}
+      onClick={() => setSearchOpen((v) => !v)}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
+        searchOpen ? 'border-teal-800 bg-teal-800 text-white' : 'border-slate-500 bg-white text-slate-800'
+      }`}
+    >
+      <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
+    </button>
+  )
+
   if (meeting || places) {
     return (
       <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-        {kindSwitch}
+        <MapTopRow kind={kindSwitch} search={phone ? null : <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />} />
         <div className="grid w-full min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[17.5rem_minmax(0,1fr)]">
           <nav aria-label="Topics" className="hidden rounded-xl border border-slate-200 bg-white xl:block">
             <p className="m-0 border-b border-slate-200 px-3 py-3 text-[15px] font-semibold text-slate-900">Topics</p>
@@ -1468,8 +1483,17 @@ export default function CensusDrilldownMapPage() {
           </nav>
           <div className="flex min-w-0 flex-col gap-2">
             {/* Below xl the list is hidden, so the topics, their places and their questions open from here (#5300). */}
-            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />
+            <div className="flex items-start gap-2 xl:hidden">
+              <SmallScreenTopics current={meeting?.label ?? places?.label}>{meetingGroup()}</SmallScreenTopics>
+              {/* On a phone the search opens from here, as on the Census map, so the map stays on the first screen (#5774). */}
+              {phone ? searchButton : null}
+            </div>
+            {/* Hidden, never taken away: an address pinned on the map stays pinned. */}
+            {phone ? (
+              <div hidden={!searchOpen && topicPin == null}>
+                <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} />
+              </div>
+            ) : null}
             {topicPin ? (
               <Suspense fallback={STREETS_LOADING}>
                 <PinnedView spot={topicPin} places={places ?? placesMapFor(meeting!.slug)} onBack={closeTopicPin} />
@@ -1485,7 +1509,7 @@ export default function CensusDrilldownMapPage() {
 
   return (
     <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
-      {kindSwitch}
+      <MapTopRow kind={kindSwitch} />
       {bundleMissing && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">The figures for this map could not be loaded.</p>
@@ -1496,17 +1520,7 @@ export default function CensusDrilldownMapPage() {
         <div className="space-y-1" data-testid="census-phone-header">
           <div className="flex items-center justify-between gap-2">
             {phoneBreadcrumb}
-            <button
-              type="button"
-              aria-label="Search an address, city, county or ZIP code"
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((v) => !v)}
-              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
-                searchOpen ? 'border-teal-800 bg-teal-800 text-white' : 'border-slate-500 bg-white text-slate-800'
-              }`}
-            >
-              <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
-            </button>
+            {searchButton}
           </div>
           {searchOpen ? (
             <MapPlaceSearch
