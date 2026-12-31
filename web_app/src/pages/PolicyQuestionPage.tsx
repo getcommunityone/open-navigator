@@ -1,10 +1,15 @@
+import { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   fetchPolicyQuestion,
+  fetchQuestionFrameProfile,
   type CanonicalArgument,
   type PolicyQuestionDetail,
+  type QuestionFrameProfile,
 } from '../api/policyQuestions'
+import ArgumentLeadersPanel from '../components/frames/ArgumentLeadersPanel'
+import QuestionFrameProfileView from '../components/frames/QuestionFrameProfile'
 import { expandStateName, titleCaseCity } from '../utils/formatters'
 import { themeLabel } from '../lib/themeLabel'
 import { fetchTopics } from '../api/topics'
@@ -73,24 +78,36 @@ function RollupBar({ q }: { q: PolicyQuestionDetail }) {
   )
 }
 
-function ArgumentCard({ a }: { a: CanonicalArgument }) {
+function ArgumentCard({ questionId, a }: { questionId: string; a: CanonicalArgument }) {
+  const [open, setOpen] = useState(false)
   return (
     <div className="rounded-md border border-gray-200 bg-white p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-gray-900 text-sm">{a.label}</span>
-        <span className="shrink-0 text-[11px] text-gray-500">×{a.member_count}</span>
+        <span className="shrink-0 text-[11px] text-gray-600">×{a.member_count}</span>
       </div>
       {a.summary && <p className="mt-1 text-sm text-gray-600">{a.summary}</p>}
-      <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
-        {a.frame_label && (
-          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700">
-            {a.frame_label}
-          </span>
-        )}
-        {a.source_role && (
-          <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-600">{a.source_role}</span>
-        )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-1">
+          {a.frame_label && (
+            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-800">
+              {a.frame_label}
+            </span>
+          )}
+          {a.source_role && (
+            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{a.source_role}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="font-semibold text-teal-800 hover:underline"
+        >
+          {open ? 'Hide officials & similar' : 'Officials & similar arguments'}
+        </button>
       </div>
+      {open && <ArgumentLeadersPanel questionId={questionId} argumentId={a.argument_id} />}
     </div>
   )
 }
@@ -117,6 +134,13 @@ export default function PolicyQuestionPage() {
     queryKey: ['policy-question', questionId],
     queryFn: () => fetchPolicyQuestion(questionId as string),
     enabled: !!questionId,
+  })
+  const frameProfileQ = useQuery<QuestionFrameProfile>({
+    queryKey: ['policy-question-frame-profile', questionId],
+    queryFn: () => fetchQuestionFrameProfile(questionId as string),
+    enabled: !!questionId,
+    staleTime: 10 * 60_000,
+    retry: 0,
   })
   // #4210: the question's Browse Topics topic, as a curated slug the follow API serves (none when it has no topic).
   const topicsQ = useQuery({ queryKey: ['topics', null, null], queryFn: () => fetchTopics(), enabled: q?.topic_id != null, staleTime: 30 * 60_000 })
@@ -175,6 +199,8 @@ export default function PolicyQuestionPage() {
 
         <RollupBar q={q} />
 
+        {frameProfileQ.data && <QuestionFrameProfileView profile={frameProfileQ.data} />}
+
         {q.relations && q.relations.length > 0 && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
             <h2 className="text-sm font-semibold text-amber-900 mb-2">Across levels of government</h2>
@@ -208,7 +234,7 @@ export default function PolicyQuestionPage() {
               Arguments for ({pros.length})
             </h2>
             <div className="space-y-2">
-              {pros.length ? pros.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
+              {pros.length ? pros.map((a) => <ArgumentCard key={a.argument_id} questionId={q.question_id} a={a} />) : (
                 <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
@@ -218,7 +244,7 @@ export default function PolicyQuestionPage() {
               Arguments against ({cons.length})
             </h2>
             <div className="space-y-2">
-              {cons.length ? cons.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
+              {cons.length ? cons.map((a) => <ArgumentCard key={a.argument_id} questionId={q.question_id} a={a} />) : (
                 <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
@@ -227,7 +253,7 @@ export default function PolicyQuestionPage() {
         {other.length > 0 && (
           <div className="space-y-2">
             <h2 className="text-sm font-semibold text-gray-600">Other arguments</h2>
-            {other.map((a) => <ArgumentCard key={a.argument_id} a={a} />)}
+            {other.map((a) => <ArgumentCard key={a.argument_id} questionId={q.question_id} a={a} />)}
           </div>
         )}
 

@@ -6198,6 +6198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/policy-question/leaders/{person_id}/frame-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leader Frame Profile
+         * @description Aggregate frame profile for a sitting official and officials in other jurisdictions using similar arguments (#5938).
+         */
+        get: operations["get_leader_frame_profile_api_policy_question_leaders__person_id__frame_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-question/{question_id}": {
         parameters: {
             query?: never;
@@ -6212,6 +6232,46 @@ export interface paths {
          *     Example: ``GET /api/policy-question/f7001f99695ccecb1e8df4ab0ee721fd?state=WA``
          */
         get: operations["get_policy_question_api_policy_question__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-question/{question_id}/arguments/{argument_id}/leaders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Argument Leaders
+         * @description Sitting officials who raised a canonical argument across jurisdictions, plus same-frame arguments (#5938).
+         */
+        get: operations["get_argument_leaders_api_policy_question__question_id__arguments__argument_id__leaders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/policy-question/{question_id}/frame-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Question Frame Profile
+         * @description Aggregate Pro vs Con breakdown by Boydstun policy frame for a policy question (#5938).
+         */
+        get: operations["get_question_frame_profile_api_policy_question__question_id__frame_profile_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8826,6 +8886,68 @@ export interface components {
              */
             national: components["schemas"]["AreaConcern"][];
             scope: components["schemas"]["JobClaimScope"];
+        };
+        /** ArgumentLeaderOut */
+        ArgumentLeaderOut: {
+            /** Headline */
+            headline?: string | null;
+            /**
+             * Heard
+             * @default false
+             */
+            heard: boolean;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Occurred At */
+            occurred_at?: unknown | null;
+            /** Outcome Family */
+            outcome_family?: string | null;
+            /** Person Id */
+            person_id?: string | null;
+            /** Role */
+            role: string;
+            /** Source Id */
+            source_id: string;
+            /** State Code */
+            state_code?: string | null;
+            /** Verbatim Excerpt */
+            verbatim_excerpt?: string | null;
+        };
+        /** ArgumentLeadersOut */
+        ArgumentLeadersOut: {
+            /** Argument Id */
+            argument_id: string;
+            /** Everyday Frame */
+            everyday_frame?: string | null;
+            /** Frame Id */
+            frame_id?: string | null;
+            /** Frame Label */
+            frame_label?: string | null;
+            /** Label */
+            label?: string | null;
+            /**
+             * Leaders
+             * @default []
+             */
+            leaders: components["schemas"]["ArgumentLeaderOut"][];
+            /**
+             * Neutral Note
+             * @default For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.
+             */
+            neutral_note: string;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Similar Arguments
+             * @default []
+             */
+            similar_arguments: components["schemas"]["SimilarArgumentOut"][];
+            /** Stance */
+            stance?: string | null;
+            /** Summary */
+            summary?: string | null;
         };
         /** ArgumentOut */
         ArgumentOut: {
@@ -14062,6 +14184,40 @@ export interface components {
             /** Following Users */
             following_users: number;
         };
+        /** FrameBreakdownOut */
+        FrameBreakdownOut: {
+            /**
+             * Con Arguments
+             * @default 0
+             */
+            con_arguments: number;
+            /**
+             * Con Members
+             * @default 0
+             */
+            con_members: number;
+            /** Everyday Frame */
+            everyday_frame: string;
+            /** Frame Id */
+            frame_id: string;
+            /** Frame Label */
+            frame_label: string;
+            /**
+             * Places Count
+             * @default 0
+             */
+            places_count: number;
+            /**
+             * Pro Arguments
+             * @default 0
+             */
+            pro_arguments: number;
+            /**
+             * Pro Members
+             * @default 0
+             */
+            pro_members: number;
+        };
         /** FreeMedicine */
         FreeMedicine: {
             /** As Of */
@@ -15616,6 +15772,85 @@ export interface components {
             topic_label?: string | null;
             /** Yes */
             yes?: number | null;
+        };
+        /** LeaderArgumentOut */
+        LeaderArgumentOut: {
+            /** Argument Id */
+            argument_id: string;
+            /** Everyday Frame */
+            everyday_frame?: string | null;
+            /** Frame Id */
+            frame_id?: string | null;
+            /** Frame Label */
+            frame_label?: string | null;
+            /** Headline */
+            headline?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Occurred At */
+            occurred_at?: unknown | null;
+            /** Outcome Family */
+            outcome_family?: string | null;
+            /** Question Id */
+            question_id: string;
+            /** Question Text */
+            question_text?: string | null;
+            /** Stance */
+            stance?: string | null;
+            /** Verbatim Excerpt */
+            verbatim_excerpt?: string | null;
+        };
+        /** LeaderFrameCountOut */
+        LeaderFrameCountOut: {
+            /**
+             * Con Count
+             * @default 0
+             */
+            con_count: number;
+            /** Everyday Frame */
+            everyday_frame: string;
+            /** Frame Id */
+            frame_id: string;
+            /** Frame Label */
+            frame_label: string;
+            /**
+             * Pro Count
+             * @default 0
+             */
+            pro_count: number;
+        };
+        /** LeaderFrameProfileOut */
+        LeaderFrameProfileOut: {
+            /**
+             * Arguments
+             * @default []
+             */
+            arguments: components["schemas"]["LeaderArgumentOut"][];
+            /**
+             * Frame Totals
+             * @default []
+             */
+            frame_totals: components["schemas"]["LeaderFrameCountOut"][];
+            /** Jurisdiction */
+            jurisdiction?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Neutral Note
+             * @default For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.
+             */
+            neutral_note: string;
+            /** Person Id */
+            person_id: string;
+            /**
+             * Similar Leaders
+             * @default []
+             */
+            similar_leaders: components["schemas"]["SimilarLeaderOut"][];
+            /** State Code */
+            state_code?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /**
          * LeanTotals
@@ -20501,6 +20736,33 @@ export interface components {
              */
             share?: number | null;
         };
+        /** QuestionFrameProfileOut */
+        QuestionFrameProfileOut: {
+            /** Canonical Text */
+            canonical_text?: string | null;
+            /**
+             * Frames
+             * @default []
+             */
+            frames: components["schemas"]["FrameBreakdownOut"][];
+            /**
+             * Neutral Note
+             * @default For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.
+             */
+            neutral_note: string;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Total Arguments
+             * @default 0
+             */
+            total_arguments: number;
+            /**
+             * Total Places
+             * @default 0
+             */
+            total_places: number;
+        };
         /**
          * QuestionMeetingOut
          * @description A real meeting whose transcript discusses the question's alias keyword(s).
@@ -22694,6 +22956,55 @@ export interface components {
         SignInProviders: {
             /** Providers */
             providers: string[];
+        };
+        /** SimilarArgumentOut */
+        SimilarArgumentOut: {
+            /** Argument Id */
+            argument_id: string;
+            /** Everyday Frame */
+            everyday_frame?: string | null;
+            /** Frame Id */
+            frame_id?: string | null;
+            /** Frame Label */
+            frame_label?: string | null;
+            /** Label */
+            label?: string | null;
+            /**
+             * Member Count
+             * @default 0
+             */
+            member_count: number;
+            /** Question Id */
+            question_id: string;
+            /** Question Text */
+            question_text?: string | null;
+            /** Stance */
+            stance?: string | null;
+        };
+        /** SimilarLeaderOut */
+        SimilarLeaderOut: {
+            /** Argument Id */
+            argument_id: string;
+            /** Argument Label */
+            argument_label?: string | null;
+            /** Everyday Frame */
+            everyday_frame?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Name */
+            name: string;
+            /** Person Id */
+            person_id?: string | null;
+            /** Question Id */
+            question_id: string;
+            /** Role */
+            role: string;
+            /** Stance */
+            stance?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Verbatim Excerpt */
+            verbatim_excerpt?: string | null;
         };
         /** SiteClaimOut */
         SiteClaimOut: {
@@ -38200,6 +38511,37 @@ export interface operations {
             };
         };
     };
+    get_leader_frame_profile_api_policy_question_leaders__person_id__frame_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderFrameProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_policy_question_api_policy_question__question_id__get: {
         parameters: {
             query?: {
@@ -38226,6 +38568,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyQuestionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_argument_leaders_api_policy_question__question_id__arguments__argument_id__leaders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+                argument_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArgumentLeadersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_question_frame_profile_api_policy_question__question_id__frame_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionFrameProfileOut"];
                 };
             };
             /** @description Validation Error */
