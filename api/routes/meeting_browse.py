@@ -609,7 +609,8 @@ def _recent_union_sql(
         SELECT
             FALSE AS analyzed,
             NULL::bigint AS event_meeting_id,
-            p.meeting_title,
+            CASE WHEN lower(btrim(p.meeting_title)) IN ('agenda', 'minutes', 'agenda and minutes')
+                 THEN COALESCE(p.body_name, p.meeting_title) ELSE p.meeting_title END AS meeting_title,
             p.jurisdiction_name,
             NULL::text AS city,
             p.state_code,

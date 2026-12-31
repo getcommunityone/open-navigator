@@ -44,7 +44,7 @@ export const GET_INVOLVED: readonly Card[] = [
     body:
       'Help build CommunityOne Navigator. Read how volunteering works, then apply on DemocracyLab, where our open roles ' +
       'are listed.',
-    cta: 'Volunteer on DemocracyLab',
+    cta: 'Apply to help ↗',
     href: DEMOCRACYLAB_PROJECT_URL,
     external: true,
     Icon: UserGroupIcon,
@@ -100,20 +100,26 @@ export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
             <h3 className="text-lg font-semibold mb-2" style={{ color: '#354F52' }}>
               {title}
             </h3>
-            <p className="text-gray-600 text-sm mb-4 flex-1">{body}</p>
+            <p className="text-gray-600 text-sm mb-4 flex-1">
+              {/* The EIN and "tax-deductible" stay whole at the end of a line. */}
+              {body.split(/(EIN 42-2467803|tax-deductible)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))}
+            </p>
             <a
               href={href}
               {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-white text-sm font-semibold transition-all hover:shadow-lg"
+              className="flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-lg px-4 text-center text-sm font-semibold text-white transition-all hover:shadow-lg"
               style={{ backgroundColor: '#354F52' }}
             >
               {cta}
             </a>
-            {more ? (
-              <a href={more.href} {...(more.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-3 text-center text-sm font-semibold underline" style={{ color: '#354F52' }}>
-                {more.label}
-              </a>
-            ) : null}
+            {/* Every card keeps this row, with or without a second link, so the buttons share one line. */}
+            <p className="m-0 mt-1 flex min-h-[44px] items-center justify-center text-center text-sm max-md:empty:hidden">
+              {more && (
+                <a href={more.href} {...(more.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="font-semibold underline" style={{ color: '#354F52' }}>
+                  {more.label}
+                </a>
+              )}
+            </p>
           </li>
         ))}
       </ul>

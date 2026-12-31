@@ -33,13 +33,15 @@ governs an address. A link opens Meetings only when its words say meetings or do
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
-photo with its credit, the date and the name, one line under the photo with the weekly email, Make this my town and Save, then
+photo with its credit, the date and the name, one line under the photo with the weekly email, Make this my town and a ⋯ menu, then
 the tabs. It looks the place up once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 - **The line under the photo** ([#5542](https://github.com/getcommunityone/open-navigator/issues/5542), `WeeklyStrip`): "One
-  email a week about [town]" with **Get weekly updates**, then **Make this my town** and **Save**. It is on every tab. On a
-  phone the photo is 190 pixels high and the tagline is left out, so the first story starts on the first screen.
-- **Three small links beside them** ([#5595](https://github.com/getcommunityone/open-navigator/issues/5595), `TownLinks`): **Map**
+  email a week about [town]" with **Get weekly updates**, then **Make this my town** and the ⋯ menu. It is on every tab. On a
+  phone the photo is 120 pixels high and the tagline is left out, so the first story starts on the first screen
+  ([#5790](https://github.com/getcommunityone/open-navigator/issues/5790)).
+- **The ⋯ menu** (`TownMenu`, #5790) holds **Save** and the links of
+  [#5595](https://github.com/getcommunityone/open-navigator/issues/5595) (`TownLinks`), so the strip never shows more than two buttons: **Map**
   opens the map on this state and county (the state alone when no county is on record), **Find another town**, and, signed in,
   **Manage towns and topics**.
 - **One subscribe action** (release review v1.0.0-rc.1, 2026-12-18): **Get weekly updates** opens the box on the Front
@@ -60,6 +62,11 @@ the tabs. It looks the place up once, with `GET /api/places/lookup`, and each pa
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
+- Six tabs at most stand in the strip (#5765): Front Page, News, Meetings, Government, Events and Taxes. **More** holds Schools,
+  Public Safety, Community and Our Town Weekly. Each keeps its own address, and More names the section when it is the one open.
+- The front page has no floating Back button: the breadcrumb is its way up. The sections under it keep the button.
+- On the front page, "How your officials voted" is first in the right column, then the news, then what's coming up. On a phone
+  the votes come right after the decisions.
 - A nickname shows as "Around [nickname]" under the name, linked to its Wikidata item, whenever Wikidata has
   one ([Place nicknames](../data-sources/wikidata-place-nicknames.md), #4212, #4425). Our Town Weekly's pages sit under the same
   masthead.

@@ -33,6 +33,9 @@ TABLES = """
     CREATE TEMP TABLE tmp_meeting_body_type_pattern (priority int, pattern text, body_type text);
     CREATE TEMP TABLE tmp_meeting_body_type_label (body_type text, body_type_label text);
     CREATE TEMP TABLE tmp_place_transcribed_meeting (jurisdiction_id text, meeting_date date, video_id text);
+    CREATE TEMP TABLE tmp_meeting_official_document (
+        jurisdiction_id text, video_id text, document_url text, is_this_meeting boolean
+    );
     CREATE TEMP TABLE tmp_event_meeting (video_id text);
     CREATE TEMP TABLE tmp_meeting_body_type (video_id text, jurisdiction_id text, meeting_date date, body_type text);
     CREATE TEMP TABLE tmp_meeting_openpublica (
@@ -147,6 +150,19 @@ def test_a_board_type_never_hides_a_civicplus_file_behind_a_recording(cur) -> No
     _meeting(cur, "alone", "date '2026-12-08'", body="Farm Committee", agenda=_file(3))  # one-to-one, as before
     cur.execute(f"SELECT platform_meeting_id FROM ({_render('models/marts/place_platform_meeting.sql')}) p ORDER BY 1")
     assert cur.fetchall() == [("farm",), ("library",)]
+
+
+@pytest.mark.db
+def test_a_file_already_on_a_recordings_page_is_not_listed_again(cur) -> None:
+    """#5760: a recorded meeting shows once. Another board's file that day, or one only nearby in date, stays."""
+    cur.execute("INSERT INTO tmp_place_transcribed_meeting VALUES ('j1', '2026-12-07', 'v1')")
+    cur.execute("INSERT INTO tmp_meeting_official_document VALUES (%s, %s, %s, true), (%s, %s, %s, false), (%s, %s, %s, true)",
+                ("j1", "v1", _file(1), "j1", "v1", _file(2), "j1", "unlisted", _file(3)))
+    for key, n in (("recorded", 1), ("nearby", 2), ("recording-not-listed", 3), ("other-board", 4)):
+        _meeting(cur, key, "date '2026-12-07'", agenda=_file(n))
+    cur.execute(f"CREATE TEMP TABLE tmp_place_platform_meeting AS {_render('models/marts/place_platform_meeting.sql')}")
+    cur.execute("SELECT platform_meeting_id FROM tmp_place_platform_meeting ORDER BY 1")
+    assert [r[0] for r in cur.fetchall()] == ["nearby", "other-board", "recording-not-listed"]
 
 
 @pytest.mark.db

@@ -237,7 +237,9 @@ export default function HomeHero({
         </h1>
         {!overFeed && (
           <p className="hh-sub">
-            Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.
+            {/* One line on a phone, so the topics are on the first screen. */}
+            <span className="min-[640px]:hidden">Free access to meetings, votes and quotes.</span>
+            <span className="max-[639px]:hidden">Search recorded meetings, votes, and quotes from local councils — free, from CommunityOne, a nonprofit.</span>
           </p>
         )}
 

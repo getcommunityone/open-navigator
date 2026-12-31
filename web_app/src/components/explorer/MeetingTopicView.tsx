@@ -32,6 +32,7 @@ import MeetingTrend, { useMeetingYears } from './MeetingTrend'
 import KpiSparkline from '../KpiSparkline'
 import AreaPanel, { type AreaReading } from './AreaPanel'
 import ExplorerMapLayout from './ExplorerMapLayout'
+import OwnTownCard from './OwnTownCard'
 import MeetingsBehindMap, { type CountyGovernments } from './MeetingsBehindMap'
 import RankedPlaces from './RankedPlaces'
 
@@ -400,6 +401,8 @@ export default function MeetingTopicView({ topic }: { topic: MeetingTopic }) {
             ? `${countyStatus(place, areas, measure)}. Pick one to open it.`
             : 'Pick any state to open it.'
       }
+      // An open county is the reader's question, so the town's card makes room for it.
+      first={county ? null : <OwnTownCard state={mapState} />}
       aside={
         <>
           <AreaPanel

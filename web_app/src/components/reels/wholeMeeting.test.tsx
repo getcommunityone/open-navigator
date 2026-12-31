@@ -169,7 +169,7 @@ describe('the line of marks', () => {
 })
 
 describe('the card', () => {
-  it('has the clip’s topic above its place, as a button that plays the topic', () => {
+  it('has the clip’s topic at the top, as a button that plays the topic', () => {
     const play = vi.fn()
     const html = stage(three[0]!, { onTopic: play })
     expect(html.indexOf('reel-topic')).toBeLessThan(html.indexOf('Testville, AL · Jan 2, 2026'))
@@ -190,28 +190,32 @@ describe('the card', () => {
     expect(labels(stage(three[0]!, { wide: true }))).toEqual(['Map', 'Officials', 'Topics'])
     expect(labels(stage(three[0]!))).toEqual(['Map', 'Officials', 'Topics', 'Timeline'])
   })
-  it('has Prev, Play, Details and Next in one row on a phone, and Pause while it plays', () => {
+  it('has Prev, Details and Next in one row, and Pause with them on a phone while it plays (#5787)', () => {
     const steps = (html: string) => words(html.slice(html.indexOf('Prev: the clip before'))).split('>').slice(1).join('')
-    expect(steps(stage(three[0]!))).toMatch(/^PrevPlayDetailsNext/)
+    expect(steps(stage(three[0]!))).toMatch(/^PrevDetailsNext/)
     expect(steps(stage(three[0]!, { playing: true }))).toMatch(/^PrevPauseDetailsNext/)
-    expect(tags(stage(three[0]!), 'reel-play-pause')[0]).toContain('md:hidden')
+    expect(tags(stage(three[0]!), 'reel-play-pause')).toHaveLength(0)
+    expect(tags(stage(three[0]!, { playing: true }), 'reel-play-pause')[0]).toContain('md:hidden')
   })
   it('on a short screen gives the player less room, so Prev, Pause, Details and Next are not cut off', () => {
     const [player] = tags(stage(three[0]!, { playing: true }), 'reel-player')
     expect(player).toMatch(/min-h-\[180px\][^"]* shrink /)
     expect(player).not.toContain('shrink-0')
   })
-  it('keeps the topic on a phone in its browser (664 px high), playing or not, and what Follow turns on at any height', () => {
-    const hidden = (html: string) => [...tags(html, 'reel-topic')[0]!.matchAll(/(md:)?\[@media\(max-height:(\d+)px\)\]:hidden/g)].filter((x) => !x[1]).map((x) => Number(x[2]))
-    expect(hidden(stage(three[0]!))).toEqual([540])
-    expect(hidden(stage(three[0]!, { playing: true }))).toEqual([650])
+  it('keeps the result with its vote under the headline at any height, and says no small print (#5787)', () => {
     for (const playing of [false, true]) {
-      expect(stage(three[0]!, { playing })).toContain('<span class="block">Following Testville turns on its weekly email</span>')
+      const html = stage(three[0]!, { playing })
+      expect(html).not.toContain('weekly email')
+      const at = html.indexOf('reel-outcome')
+      if (at > -1) expect(at).toBeGreaterThan(html.indexOf('</h2>'))
+      for (const t of tags(html, 'reel-outcome')) expect(t).not.toContain('hidden')
     }
   })
-  it('Play starts the clip when no player is on the card', () => {
+  it('the picture’s Play button starts the clip', () => {
     const play = vi.fn()
-    buttons(<ReelStage reel={reel(three[0]!)} playing={false} following={false} onPlay={play} onAction={() => {}} onMap={() => {}} />).find((b) => b['data-testid'] === 'reel-play-pause')!.onClick()
+    const plays = buttons(<ReelStage reel={reel(three[0]!)} playing={false} following={false} onPlay={play} onAction={() => {}} onMap={() => {}} />).filter((b) => b['aria-label']?.startsWith('Play clip'))
+    expect(plays).toHaveLength(1)
+    plays[0]!.onClick()
     expect(play).toHaveBeenCalledOnce()
   })
 })
@@ -236,7 +240,8 @@ describe('what the player says', () => {
 describe('Details', () => {
   const sheet = (clip: Moment, moments = three) => wrap(<ReelDetails reel={reel(clip)} onClose={() => {}} onSkip={() => {}} onMoment={() => {}} />, moments)
   it('shows the decision’s sentence under “Summary”, and nothing in its place when it is empty', () => {
-    expect(words(sheet(three[0]!))).toContain('Summary of what the meeting decided. Check it against the recording.The council decided on a.')
+    expect(words(sheet(three[0]!))).toContain('Summary of what the meeting decided. Check it against the recording.')
+    expect(words(sheet(three[0]!))).toContain('The council decided on a.')
     expect(sheet(three[2]!)).not.toContain('reel-summary')
   })
   it('lists the meeting’s other moments, and plays the one pressed', () => {

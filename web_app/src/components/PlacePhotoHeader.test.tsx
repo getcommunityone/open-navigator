@@ -86,9 +86,9 @@ describe('the banner (#4326)', () => {
     expect(card).toMatch(/\.story-card--linked:hover \.story-card__scrim \{ opacity: 0\.45/)
   })
 
-  it('keeps the desktop banner height (#4792), and a shorter photo on phones so the first story is on the first screen (#5542)', () => {
+  it('keeps the desktop banner height (#4792), and a shorter photo on phones so the first story is on the first screen (#5542, #5790)', () => {
     expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.place-banner:not\(\.place-banner--plain\) \{ min-height: clamp\(220px, 19vw, 240px\); \}\s*\}/)
-    expect(css).toMatch(/@media \(max-width: 680px\) \{[^}]*\.place-banner \{ min-height: 190px; \}/)
+    expect(css).toMatch(/@media \(max-width: 680px\) \{\s*(?:\/\*[^*]*\*\/\s*)?\.place-banner \{ min-height: 120px; \}/)
     expect(css).toMatch(/\.place-banner--plain \{ min-height: 200px; \}/)
   })
 })

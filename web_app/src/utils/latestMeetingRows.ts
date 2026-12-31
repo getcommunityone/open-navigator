@@ -4,6 +4,12 @@ import { isPlatformMeeting, meetingHref } from './whatsNewCard'
 
 const GENERIC_RECORD_TITLE = /^(agenda|minutes|agenda and minutes|meeting records?|untitled meeting)$/i
 
+/** A title that only says which file it is ("Agenda"), so it names no meeting (#5777). */
+export function isGenericRecordTitle(title?: string | null): boolean {
+  const t = (title ?? '').trim()
+  return !t || GENERIC_RECORD_TITLE.test(t)
+}
+
 const MONTH_WORDS = /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(s(day)?)?|wed(nesday)?|thu(rs(day)?)?|fri(day)?|sat(urday)?|sun(day)?)\b/g
 const FILLER_WORDS = /\b(the|of|a|an|and|meeting|meetings|regular|session|city|town|county|video|recording|livestream|live)\b/g
 

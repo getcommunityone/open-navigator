@@ -45,9 +45,13 @@ const plain = (name: string) =>
 const everyday = (title: string, type: unknown) =>
   type === 'city' || type === 'town' ? title.split(/ \(|[/-]/)[0] : title.split(' (')[0]
 
+/** A name without its spaces, compared only when it is long enough not to match by chance, as in the API (#5766). */
+const RUN_TOGETHER_MIN = 6
+const joined = (name: string) => plain(name).replace(/ /g, '')
+
 /**
- * Whether the words are the place's whole name ("Nashville", "Nashville TN"), its nickname or a ZIP in it, so it leads the
- * results.
+ * Whether the words are the place's whole name ("Nashville", "Nashville TN"), with or without its spaces ("mountainbrook"),
+ * its nickname or a ZIP in it, so it leads the results.
  */
 export function namesAPlace(
   place: { title: string; metadata?: Record<string, unknown> | null } | undefined,
@@ -60,5 +64,7 @@ export function namesAPlace(
   const { nickname, state_code, state, type } = place.metadata ?? {}
   const names = [place.title, everyday(place.title, type)]
   const inState = names.flatMap((n) => [state_code, state].filter(Boolean).map((s) => `${n} ${s}`))
-  return [...names, ...inState, nickname].some((n) => typeof n === 'string' && plain(n) === words)
+  if ([...names, ...inState, nickname].some((n) => typeof n === 'string' && plain(n) === words)) return true
+  const typed = joined(query)
+  return typed.length >= RUN_TOGETHER_MIN && [...names, ...inState].some((n) => joined(n) === typed)
 }

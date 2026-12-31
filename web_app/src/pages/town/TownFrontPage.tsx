@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarIcon, DocumentTextIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { fetchEdition, fetchEditionList, type EditionDetail } from '../../api/editions'
-import { fetchMeetings, type MeetingCard } from '../../api/meetings'
+import type { MeetingCard } from '../../api/meetings'
+import { townMeetingsQuery } from '../../api/townMeetings'
 import type { LocalEvents } from '../../api/localEvents'
 import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
@@ -21,8 +22,10 @@ import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
+import { isPlatformMeeting } from '../../utils/whatsNewCard'
 import JustDecided from '../../components/place/JustDecided'
 import LawsAndBills from '../../components/place/LawsAndBills'
+import { officialVotesQuery } from '../../components/place/OfficialVotes'
 import VotesCard from '../../components/place/VotesCard'
 import LatestMeetingsList from '../../components/place/LatestMeetingsList'
 import NextUp from '../../components/place/NextUp'
@@ -51,9 +54,6 @@ import { NEUTRAL_LINE } from '../../utils/neutralLine'
  * weekly email; after them the other meetings, who decides, what was decided by topic, where the taxes go, the latest results,
  * the public-safety news, short ways into the sections, and the data stories. Every item is a real record of this place; a block with no records isn't drawn.
  */
-
-/** How many of the town's newest meetings the page reads: enough to find two with a decision between the ones without. */
-const LATEST = 20
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
@@ -478,11 +478,12 @@ function SafetyNews({ place, excludeIds, excludeTitles }: {
 /** A called-off meeting is named so by its own government, in its title. */
 const CANCELED = /\bcancel(?:l)?ed\b/i
 
-/** The meetings a town's front page leads with, and whether they are there for a decision. */
+/** The meetings a town's front page leads with, and whether they are there for a decision. A meeting we hold only an agenda or
+ *  minutes for never leads: it has no video, no page and no picture of its own, so it is a row in the list (#5777). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function leadMeetings(meetings: MeetingCard[] | undefined): { shown: MeetingCard[]; decided: boolean } {
   const decided = justDecided(meetings)
-  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !aboutPrivatePerson(m) && !CANCELED.test(m.title ?? '')).slice(0, 2), decided: false }
+  return decided.length > 0 ? { shown: decided, decided: true } : { shown: (meetings ?? []).filter((m) => !isPlatformMeeting(m) && !aboutPrivatePerson(m) && !CANCELED.test(m.title ?? '')).slice(0, 2), decided: false }
 }
 
 export default function TownFrontPage() {
@@ -511,11 +512,9 @@ export default function TownFrontPage() {
     queryFn: () => fetchEdition(id, newest!),
     enabled: rollup && Boolean(newest && newest !== lead),
   })
-  const meetings = useQuery({
-    queryKey: ['town', 'latest-meetings', id],
-    queryFn: () => fetchMeetings({ jurisdictionId: id, sort: 'recent', limit: LATEST }).then((r) => r.items),
-    staleTime: 5 * 60_000,
-  })
+  const meetings = useQuery(townMeetingsQuery(id))
+  const votes = useQuery(officialVotesQuery(id))
+  const hasVotes = (votes.data?.items?.length ?? 0) > 0
   const events = usePlaceEvents(id)
   const news = usePlaceNews(id)
   const hasNews = (news.data?.items.length ?? 0) > 0
@@ -535,6 +534,7 @@ export default function TownFrontPage() {
   const meetingsFailed = meetings.isError || (meetings.isPending && meetingsTimeout.timedOut)
 
   const { shown, decided } = leadMeetings(rollup ? [] : meetings.data)
+  const listLeads = !rollup && shown.length === 0 && (meetings.data?.length ?? 0) > 0
   const upcoming = nextUp(comingUp.items, events.data?.events, today)
   const stories = topStories(edition)
   const showStories = rollup && Boolean(edition) && (stories.length > 0 || weeks.length > 1)
@@ -543,7 +543,7 @@ export default function TownFrontPage() {
   const shownNewsTitles = new Set((news.data?.items ?? []).map((i) => normalizeStoryTitle(i.title)).filter(Boolean))
   const nothing =
     !storiesPending && !storiesFailed && !comingUp.isPending && !comingUpFailed && !showStories && upcoming.length === 0 && meetings.isSuccess && meetings.data.length === 0
-  const side = upcoming.length > 0 || eventCount > 0 || events.isError || comingUp.isPending || comingUpFailed || hasNews
+  const side = hasVotes || upcoming.length > 0 || eventCount > 0 || events.isError || comingUp.isPending || comingUpFailed || hasNews
 
   return (
     <div data-testid="town-front">
@@ -590,19 +590,22 @@ export default function TownFrontPage() {
                   />
                 )}
                 <JustDecided meetings={shown} decided={decided} today={today} />
-                {meetings.isSuccess && shown.length === 0 && (
+                {meetings.isSuccess && meetings.data.length === 0 && (
                   <p className="m-0 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="town-no-lead">
-                    {meetings.data.length === 0 ? `No meetings recorded for ${place.name} yet.` : `${place.name}’s latest meetings are listed below.`}
+                    {`No meetings recorded for ${place.name} yet.`}
                   </p>
                 )}
+                {/* With no meeting for a card, the list itself takes the cards' place (#5777). */}
+                {listLeads && <LatestMeetingsList meetings={meetings.data ?? []} place={place} />}
               </>
             )}
-            <VotesCard key={id} placeId={id} placeName={place.name} section />
           </div>
         )}
         {side && (
           <div className={`min-w-0 space-y-8 ${nothing ? '' : 'lg:col-start-2 lg:row-span-2 lg:row-start-1'}`}>
-            {/* News first (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
+            {/* The votes first (#5765): who voted which way is what the page is opened for. Then the news. */}
+            {hasVotes && <div className="[&>section]:mt-0"><VotesCard key={id} placeId={id} placeName={place.name} section /></div>}
+            {/* News before what's coming up (owner, 2026-12-29, #5628): under a long Coming up list it read as no news at all. */}
             {hasNews && <LatestNews data={news.data} place={place} first />}
             {comingUp.isPending && !comingUpFailed && <PanelSkeleton what="the meetings coming up" minHeight={160} />}
             {comingUpFailed && (
@@ -647,7 +650,7 @@ export default function TownFrontPage() {
           }}
         />
       )}
-      {meetings.data && meetings.data.length > shown.length && (
+      {!listLeads && meetings.data && meetings.data.length > shown.length && (
         <div className={rule}>
           <LatestMeetingsList meetings={meetings.data} place={place} skip={shown} />
         </div>

@@ -1,5 +1,6 @@
 import type { ReadCounts } from '../../api/questionReadings'
 import { OPENPUBLICA_NOTE } from '../home/questionReads'
+import { InfoHelpTrigger } from '../InfoHelpTrigger'
 import type { MeasureId } from '../../utils/meetingMeasures'
 
 interface Props {
@@ -20,10 +21,13 @@ type Row = [MeasureId, string, number | null | undefined]
 
 const show = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocaleString('en-US') : '—')
 
-function Group({ title, note, rows, measure, onMeasure }: { title: string; note?: string; rows: Row[] } & Pick<Props, 'measure' | 'onMeasure'>) {
+function Group({ title, note, help, rows, measure, onMeasure }: { title: string; note?: string; /** The full account of the figures, behind the title's ⓘ. */ help?: string; rows: Row[] } & Pick<Props, 'measure' | 'onMeasure'>) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-3" aria-label={title}>
-      <h3 className="px-1 !font-sans text-[15px] font-semibold text-slate-900">{title}</h3>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="px-1 !font-sans text-[15px] font-semibold text-slate-900">{title}</h3>
+        {help ? <InfoHelpTrigger topic={title} align="right" help={help} /> : null}
+      </div>
       <div className="mt-1 flex flex-wrap gap-1">
         {rows.map(([id, label, value]) => (
           <button
@@ -55,7 +59,9 @@ export default function MeetingFigures({ where, subject = 'this topic', cameUp, 
       <Group
         {...g}
         title="Public comments (meetings)"
-        note={t ? `From the ${show(t.meetings_read)} meetings we've read on ${subject} so far. "No side taken" includes meetings where this question did not come up.${t.includes_openpublica ? ` ${OPENPUBLICA_NOTE}` : ''}` : undefined}
+        // What we read, and that AI read some of it, stays in view; the rest is one press away (#5774).
+        note={t ? `From the ${show(t.meetings_read)} meetings we've read on ${subject} so far.${t.includes_openpublica ? ' AI read some of them from summaries.' : ''}` : undefined}
+        help={t ? `"No side taken" includes meetings where this question did not come up.${t.includes_openpublica ? ` ${OPENPUBLICA_NOTE}` : ''}` : undefined}
         rows={[
           ['for', 'spoke for', t?.public_for],
           ['against', 'spoke against', t?.public_against],

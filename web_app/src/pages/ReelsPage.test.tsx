@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchReels, type ReelClip } from '../api/reels'
 import ReelDetails from '../components/reels/ReelDetails'
 import ReelStage from '../components/reels/ReelStage'
-import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, type ReelSource } from '../components/reels/useReels'
+import { feedQuery, followQuery, joinOwnPages, nearBlockQuery, useReels, type ReelSource } from '../components/reels/useReels'
 import { myReelSources, reelFromClip } from '../utils/reels'
 import { routeMeta } from '../utils/routeMeta'
 import ReelsPage from './ReelsPage'
@@ -40,6 +40,12 @@ const wrap = (qc: QueryClient, url: string, node: React.ReactNode) =>
 const draw = (over: Partial<ReelClip> = {}, playing = false) =>
   wrap(new QueryClient(), '/reels', <ReelStage reel={reelFromClip({ ...clip, ...over })!} playing={playing} following={false} onPlay={() => {}} onAction={() => {}} onMap={() => {}} />)
 
+/** What Details holds for the clip, given a Follow only when the record names its town, as the card does. */
+const sheet = (over: Partial<ReelClip> = {}) => {
+  const reel = reelFromClip({ ...clip, ...over })!
+  return wrap(new QueryClient(), '/reels', <ReelDetails reel={reel} onFollow={reel.jurisdictionId ? () => {} : undefined} onClose={() => {}} onSkip={() => {}} />)
+}
+
 /** The Following tab with the given follows, each already answered with `items`. */
 async function following(follows: (ReelSource & { label?: string; place_type?: string })[], items: ReelClip[] = []) {
   reader.signedIn = true
@@ -57,10 +63,12 @@ beforeEach(() => {
 })
 
 describe('the Topic map’s buttons (#5525)', () => {
-  it('offers Map, Officials, Topics and Timeline on every card, still or playing', () => {
+  it('offers Map, Officials and Topics in one row, and Timeline at the top, still or playing (#5787)', () => {
     for (const html of [draw(), draw({}, true)]) {
       const row = html.slice(html.indexOf('reel-map-buttons'), html.indexOf('Prev: the clip before'))
-      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics', 'Timeline'])
+      expect(row.match(/<\/svg>[A-Z][a-z]+<\/button>/g)?.map((b) => b.slice(6, -9))).toEqual(['Map', 'Officials', 'Topics'])
+      expect(html.indexOf('reel-timeline')).toBeGreaterThan(-1)
+      expect(html.indexOf('reel-timeline')).toBeLessThan(html.indexOf('reel-words'))
     }
   })
 })
@@ -96,15 +104,15 @@ describe('/reels', () => {
     expect(draw({}, true)).toContain('start=10&amp;end=50')
   })
   it('follows the clip’s town, and says that turns its weekly email on', () => {
-    const html = draw()
+    const html = sheet()
     expect(html).toContain('aria-label="Follow Testville"')
     expect(html).toContain('Following Testville turns on its weekly email')
-    expect(html).toContain('right to follow Testville (turns on its weekly email)')
   })
-  it('has no follow button, and a shorter hint, for a clip with no town id', () => {
-    const html = draw({ jurisdiction_id: null })
+  it('has no follow button, and no weekly email line, for a clip with no town id', () => {
+    const html = sheet({ jurisdiction_id: null })
+    expect(html).toContain('aria-label="Save: ')
     expect(html).not.toContain('Follow Testville')
-    expect(html).toContain('Swipe left to skip · up for next')
+    expect(html).not.toContain('turns on its weekly email')
   })
   it('asks a reader with no town and no follows to choose a town on the My town tab, with a button', async () => {
     const words = 'Choose your town, or follow one, to fill this tab.'
@@ -379,6 +387,32 @@ describe('the reader’s own list past one page (#5637)', () => {
     const both = joinOwnPages([[page('a1', 'a2'), page('a3')], [page('b1'), page('b2', 'a1')]]).map((r) => r.id)
     expect(first).toEqual(['a1', 'b1', 'a2'])
     expect(both).toEqual(['a1', 'b1', 'a2', 'a3', 'b2'])
+  })
+  describe('the reader’s towns come before clips from elsewhere on their topics (#5775)', () => {
+    const town = { target_type: 'place' as const, target_id: 'testville_1' }
+    const topic = { target_type: 'topic' as const, target_id: 'test-topic' }
+    const from = (id: string, headline: string): ReelClip => ({ ...clip, reel_id: id, event_decision_id: id, headline })
+    /** The page with the town's and the topic's lists in, the topic followed first; `total` is how many clips the town has. */
+    const draw = async (townClips: ReelClip[], total: number) => {
+      Object.assign(reader, { signedIn: true, follows: [topic, town] })
+      vi.mocked(fetchReels).mockImplementation(async (q) => (q?.topic ? list([from('t1', 'A topic clip from elsewhere')]) : { ...list(townClips), total }))
+      const qc = new QueryClient()
+      for (const f of [topic, town]) await qc.prefetchQuery(followQuery(f))
+      const Heads = () => {
+        const { reels, hasMore } = useReels([topic, town])
+        return <p>{reels.map((r) => r.id).join()}{hasMore && ' and more'}</p>
+      }
+      return wrap(qc, '/reels', <Heads />)
+    }
+    it('plays every town clip first, then the topics’', async () => {
+      expect(await draw([from('a1', 'One'), from('a2', 'Two')], 2)).toBe('<p>a1,a2,t1</p>')
+    })
+    it('shows no topic clip while the town has more to load', async () => {
+      expect(await draw([from('a1', 'One')], 30)).toBe('<p>a1 and more</p>')
+    })
+    it('plays the topics’ clips when the towns have none', async () => {
+      expect(await draw([], 0)).toBe('<p>t1</p>')
+    })
   })
   it('gives no total when a followed topic is in the list, and asks for no followed state', async () => {
     const html = await following([{ target_type: 'place', target_id: 'testville_1' }, { target_type: 'topic', target_id: 'test-topic' }], [clip])

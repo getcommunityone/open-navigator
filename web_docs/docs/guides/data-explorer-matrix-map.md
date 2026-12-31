@@ -528,6 +528,15 @@ The search box is on every map: over a topic's map, and beside the pickers on Co
 - **Streets or Satellite**, and outlines of the county and its ZIP codes, are in the row over the map.
 - "Back to the map", "Clear pin" and the browser's Back all take the pin off and leave the map as it was.
 
+## The reader's own town beside the map
+
+On a meeting topic's map of the reader's own state, the first card beside the map is **Latest decisions in [town]**
+([#5791](https://github.com/getcommunityone/open-navigator/issues/5791), `OwnTownCard`): up to three decisions with their
+result, vote and date, each opening our page for it, then a link to the town's page. They are picked by the rule the town's own
+page uses for the decisions it leads with (`justDecided`, from the same request, `townMeetingsQuery`). On a phone the card comes right after the map. It isn't there with no
+town chosen, on another state's map, on the national map, with a county open, for a reader whose town is a county, or when
+the town has no decision on record.
+
 ## Top places in the sidebar
 
 Beside a meeting topic's map, the sidebar lists up to five places where most public speakers spoke against, and up to five
@@ -537,6 +546,6 @@ the rankings score, which pulls a place with few speakers toward the national ra
 
 Pointing at a state narrows the whole right-hand column to it: the figures, the trend line and the top places. The
 topic cards sit at the top of the Metrics panel, and the census Health measures share one Health card with "Access to
-health care". Below 1280px the same cards open from "Choose a topic", which shows once
+health care". Below 1280px the same cards open from the box that names the topic on the map (#5774), which shows once
 "Local issues" is pressed on the switch over the map (#5508). The yearly trend counts meetings from
 `topic_meeting_year`, the same count the maps use (#5299).

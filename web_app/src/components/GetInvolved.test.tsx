@@ -45,3 +45,15 @@ it('links how volunteering works next to the DemocracyLab link', () => {
   expect(html).toContain('How volunteering works')
   expect(html).toMatch(/href="https:\/\/www\.democracylab\.org\/projects\/1951"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/)
 })
+
+// #5767: the three buttons share one line, so a card without a second link keeps its empty row, and no label can wrap.
+it('keeps the buttons level: one row under each, and labels on one line', () => {
+  for (const canAsk of [true, false]) {
+    const cards = renderToStaticMarkup(<GetInvolvedView canAsk={canAsk} />).split('<li ').slice(1)
+    expect(cards).toHaveLength(3)
+    for (const card of cards) {
+      expect(card.match(/min-h-\[44px\][^"]*max-md:empty:hidden/g)).toHaveLength(1)
+      expect(card).toMatch(/<a [^>]*min-h-\[44px\][^>]*whitespace-nowrap/)
+    }
+  }
+})

@@ -98,12 +98,16 @@ A reader can follow many towns, and one of them is active ([#5524](https://githu
   `web_app/src/utils/myTowns.ts`, and everything that lists or counts them uses it.
 - **The menu** says **My Town**, and **My Towns** with two or more, in the tabs, the phone bar and the account menu. It
   opens the reader's own town, from every page. A reader who has chosen no town stays on the town the page is about.
-- **The row** (`MyTownsRow`) is over every town page and weekly edition once there are two towns. Pressing one opens it on
-  the same tab and makes it the active town: the header, Home and later visits use it. The check mark shows which one
-  is active. The town kept with the account doesn't change, so it stays in the list.
-- **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside **Save**. It makes the
+- **The row** (`MyTownsRow`) is over every town page once there are two towns
+  ([#5776](https://github.com/getcommunityone/open-navigator/issues/5776)). Pressing one opens it on the same tab and makes
+  it the active town: the header, Home and later visits use it. The check mark is on the town the page is about, and on
+  none when that town isn't one of theirs. On a phone the row scrolls sideways. The town kept with the account doesn't change, so it stays in the list.
+- **Make this my town** (`MakeMyTown`) is on the page of a town that isn't the active one, beside the weekly email. It makes the
   town active and keeps it with a signed-in person's account. When the account can't keep it, the page says so. It turns on
   no email.
+- **The ⋯ menu** (`TownMenu`) is at the end of the strip under the town's photo
+  ([#5790](https://github.com/getcommunityone/open-navigator/issues/5790)). It holds **Save**, **Map**, **Find another
+  town** and, signed in, **Manage towns and topics**, so the strip shows two buttons at most.
 - **The picker** lists the same towns first, under **My towns**. Saved places follow, without repeating them.
 - **What is asked of the server:** signed out, nothing. Signed in, the header reads the person's follows
   (`GET /api/follows`) once for the visit, to know how many towns there are. Pressing a town reads that town's record
@@ -392,10 +396,11 @@ beside the account button at the top, opens the list ([#5500](https://github.com
   filled in. Press the other one to change ([#5508](https://github.com/getcommunityone/open-navigator/issues/5508)).
 - On a computer, the list beside the map holds what the chosen kind can show: each topic's places and questions
   under **Local issues**, the Census measures under **Community data**. **Hide** puts the list away. On a phone or
-  tablet, the topics open from "Choose a topic", and the measures from the **Metric** picker.
+  tablet, the topics open from the box that names the topic on the map (**Change**), and the measures from the **Metric** picker.
 - **Search an address, city, county or ZIP** on either kind. A town or an address drops a pin and opens its streets, with
   the topic's places around it ([#5639](https://github.com/getcommunityone/open-navigator/issues/5639)). We don't keep the
   address: [Search for an address or a town](./data-explorer-matrix-map.md#search-for-an-address-or-a-town).
+  On a phone the search opens from the magnifying glass ([#5774](https://github.com/getcommunityone/open-navigator/issues/5774)).
 - **State**, **County** and **Year** are pickers in plain sight, on a phone too
   ([#5538](https://github.com/getcommunityone/open-navigator/issues/5538)). **More map options** has the rest: the
   figure, its change from last year or how it compares with the U.S.; a filled map or bubbles; and how the colors are

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { MeetingCard } from '../../api/meetings'
 import type { PlaceIdentity } from '../../api/places'
 import { OUTCOME_CHIP, outcomeLabel, outcomeTone } from '../../utils/decisionOutcome'
-import { latestMeetingRows } from '../../utils/latestMeetingRows'
+import { isGenericRecordTitle, latestMeetingRows } from '../../utils/latestMeetingRows'
 import { plainDecisionTitle } from '../../utils/plainDecisionTitle'
 import { townPath } from '../../utils/townPaths'
 import { NOT_ANALYZED, isPlatformMeeting, meetingHref } from '../../utils/whatsNewCard'
@@ -38,7 +38,8 @@ export default function LatestMeetingsList({ meetings, place, skip = [] }: {
           const platform = isPlatformMeeting(m)
           const analyzed = m.analyzed !== false
           const href = meetingHref(m)
-          const name = (m.title || m.record_label || 'Meeting').trim()
+          // A file's name isn't a meeting's: "Agenda" is said once, under the name (#5777).
+          const name = platform && isGenericRecordTitle(m.title) ? 'Public meeting' : (m.title || m.record_label || 'Meeting').trim()
           const light = analyzed || platform ? null : pickHeadline(false, m)
           const facts: string[] = []
           if (platform) facts.push(m.record_label || 'Meeting records')

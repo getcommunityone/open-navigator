@@ -1,11 +1,11 @@
-// The small links beside Save under a town's photo (#5595): this county on the map, another town's page and, signed in, the towns
+// The links under Save in a town's menu (#5595, #5790): this county on the map, another town's page and, signed in, the towns
 // and topics the reader follows.
 import { Link } from 'react-router-dom'
 import type { PlaceIdentity } from '../../api/places'
 import { useAuth } from '../../contexts/AuthContext'
 import { townMapHref } from '../../utils/dataExplorerPaths'
 
-const LINK = 'inline-flex min-h-[44px] items-center px-1.5 text-sm font-semibold text-teal-900 underline underline-offset-2 hover:text-teal-700'
+const LINK = 'flex min-h-[44px] items-center rounded-md px-3 text-[15px] font-semibold text-gray-800 hover:bg-gray-100'
 
 export default function TownLinks({ place }: { place: Pick<PlaceIdentity, 'state_code' | 'county_geoid'> }) {
   const { isAuthenticated } = useAuth()

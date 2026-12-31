@@ -1457,6 +1457,20 @@ export default function CensusDrilldownMapPage() {
     </>
   )
 
+  const searchButton = (
+    <button
+      type="button"
+      aria-label="Search an address, city, county or ZIP code"
+      aria-expanded={searchOpen}
+      onClick={() => setSearchOpen((v) => !v)}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
+        searchOpen ? 'border-teal-800 bg-teal-800 text-white' : 'border-slate-500 bg-white text-slate-800'
+      }`}
+    >
+      <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
+    </button>
+  )
+
   if (meeting || places) {
     return (
       <div className="mx-auto w-full min-w-0 space-y-1.5 sm:space-y-2.5">
@@ -1468,8 +1482,15 @@ export default function CensusDrilldownMapPage() {
           </nav>
           <div className="flex min-w-0 flex-col gap-2">
             {/* Below xl the list is hidden, so the topics, their places and their questions open from here (#5300). */}
-            <SmallScreenTopics>{meetingGroup()}</SmallScreenTopics>
-            <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />
+            <div className="flex items-start gap-2 xl:hidden">
+              <SmallScreenTopics current={meeting?.label ?? places?.label}>{meetingGroup()}</SmallScreenTopics>
+              {/* On a phone the search opens from here, as on the Census map, so the map stays on the first screen (#5774). */}
+              {phone ? searchButton : null}
+            </div>
+            {/* Hidden, never taken away: an address pinned on the map stays pinned. */}
+            <div hidden={phone && !searchOpen && topicPin == null}>
+              <MapPlaceSearch onPick={onPickTopicSearch} onClear={closeTopicPin} className="sm:max-w-md" />
+            </div>
             {topicPin ? (
               <Suspense fallback={STREETS_LOADING}>
                 <PinnedView spot={topicPin} places={places ?? placesMapFor(meeting!.slug)} onBack={closeTopicPin} />
@@ -1496,17 +1517,7 @@ export default function CensusDrilldownMapPage() {
         <div className="space-y-1" data-testid="census-phone-header">
           <div className="flex items-center justify-between gap-2">
             {phoneBreadcrumb}
-            <button
-              type="button"
-              aria-label="Search an address, city, county or ZIP code"
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((v) => !v)}
-              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
-                searchOpen ? 'border-teal-800 bg-teal-800 text-white' : 'border-slate-500 bg-white text-slate-800'
-              }`}
-            >
-              <MagnifyingGlassIcon className="h-5 w-5" aria-hidden />
-            </button>
+            {searchButton}
           </div>
           {searchOpen ? (
             <MapPlaceSearch

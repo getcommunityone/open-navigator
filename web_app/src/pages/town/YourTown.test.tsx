@@ -1,7 +1,7 @@
 // /your-town asks which town with one box (#5601; what the box does is in utils/findYourTown.test.ts). Test places only.
 // #4565: /money-and-talk with no town names what it shows; the links into it promise only what the page does.
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import flyoutsSource from '../../data/homeQuickNavFlyouts.tsx?raw'
@@ -17,6 +17,7 @@ vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ locatio
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }))
 
 import { LOCATION_USE, LOOKING_KEEPS_NOTHING } from '../../components/place/FindTown'
+import TownLayout from './TownLayout'
 import YourTown, { chosenTownPath, yourTownDestination } from './YourTown'
 
 function draw(at: string, seed?: [unknown[], unknown], el: JSX.Element = <YourTown />) {
@@ -150,5 +151,18 @@ describe('My Town for a reader who follows a town and has selected none', () => 
     expect(two).toContain('data-testid="find-town"')
     expect(two).toMatch(/data-testid="my-towns"[\s\S]*href="\/jurisdiction\/otherton_1300002"[\s\S]*href="\/jurisdiction\/testville_0100001"/)
     expect(look(state)).not.toContain('find-town')
+  })
+  it('has a row to move between them on a town’s page, on the same tab, with the town shown marked (#5776)', () => {
+    const page = <Routes><Route path="/jurisdiction/:jurisdictionId/*" element={<TownLayout />} /></Routes>
+    const on = (follows: object[]) => {
+      Object.assign(reader, { signedIn: true, location: null })
+      const html = draw('/jurisdiction/testville_0100001/meetings', [key, follows], page)
+      Object.assign(reader, { signedIn: false, location: null })
+      return html
+    }
+    const two = on([follow('testville_0100001', 'Testville'), follow('otherton_1300002', 'Otherton')])
+    expect(two).toContain('href="/jurisdiction/otherton_1300002/meetings"')
+    expect(two).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/jurisdiction\/testville_0100001\/meetings"/)
+    expect(on([follow('testville_0100001', 'Testville')])).not.toContain('my-towns')
   })
 })
