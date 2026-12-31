@@ -27,6 +27,8 @@ export interface NewsItem {
   /** 'exact', 'day' or 'about' (counted back from a relative age, #3199). */
   story_at_precision?: string | null
   state_code: string | null
+  /** The county's name when a town's news holds a story about its county (#5937); null or absent for the town's own. */
+  county_name?: string | null
   /** The Internet Archive's saved copy of the homepage that listed the story: a story from the place's own news site
    * found there (source 'ia_local_news', #4916). Null or absent otherwise, as for a story from the paper's own feed
    * (source 'outlet_rss', #5673). */
@@ -53,9 +55,9 @@ export async function fetchNews(topic: string, stateCode?: string | null, city?:
   return data
 }
 
-/** One government's stories, by its id, newest first (#4219). */
+/** One place's stories and its county's, newest first (#4219, #5937). */
 export async function fetchPlaceNews(jurisdictionId: string): Promise<NewsResponse> {
-  const { data } = await api.get<NewsResponse>('/news', { params: { jurisdiction_id: jurisdictionId, limit: 50 } })
+  const { data } = await api.get<NewsResponse>('/news', { params: { jurisdiction_id: jurisdictionId, include_county: true, limit: 50 } })
   return data
 }
 
