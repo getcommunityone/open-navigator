@@ -1,5 +1,5 @@
-// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings, how
-// the town's officials voted (#5633), the weekly email, their towns, the ways into the rest of the site and their topics. On a
+// Home for a reader whose town is known, or who picked National (#5566): the feed, and beside it the next public meetings,
+// the weekly email, how the town's officials voted (#5633), their towns, the ways into the rest of the site and their topics. On a
 // phone the weekly email and the next meeting come under the first decision, the votes under the second, and the other cards
 // after the feed.
 import type { LocationData } from '../../contexts/LocationContext'
@@ -74,7 +74,7 @@ export default function HomeFeed({ params, sources, own, ownFailed, saved, town,
           between={{ afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null, state: homeState(params, town?.stateCode) }}
         />
       </div>
-      <aside className="v9-rail" aria-label="Next meetings, how officials voted, weekly email and more">
+      <aside className="v9-rail" aria-label="Next meetings, weekly email, how officials voted and more">
         {!narrow && first}
         {!narrow && weekly}
         {!narrow && last}
