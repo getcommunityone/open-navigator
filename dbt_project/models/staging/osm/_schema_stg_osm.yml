@@ -37,3 +37,20 @@ models:
       - name: loaded_at
         description: "When the newest extract was loaded."
         data_type: timestamptz
+
+  - name: stg_overture__outdoor_place
+    description: >
+      Parks, playgrounds, bike paths and lanes, bike racks and parking in each layer's newest load, without the places marked
+      private (#5847). Places just over the border are still here; the mart keeps only those inside a U.S. block group.
+    columns:
+      - name: outdoor_place_id
+        description: "'<source>:<source_id>:<kind>'."
+        data_type: text
+        data_tests: [unique, not_null]
+      - name: kind
+        description: "park, playground, dog_park, nature_reserve, bike_path, bike_lane, bike_parking, parking, bus_stop, ev_charging or sports_field."
+        data_type: text
+        data_tests: [not_null]
+      - name: parking_spaces
+        description: "The number of spaces the map records, null when it records none. Never estimated."
+        data_type: integer

@@ -2120,6 +2120,17 @@ more than 8,000 community reports by later in the year.
   from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
 
+### Overture Maps (parks, parking, bus stops and sports fields)
+
+**Organization:** Overture Maps Foundation, from OpenStreetMap contributors' data
+**What they do:** Publish a free map of the world as monthly bulk files.
+
+- **Files:** https://docs.overturemaps.org/ (attribution: https://docs.overturemaps.org/attribution/)
+- **How we use it:** parks, playgrounds, sports fields, parking, bike racks, bus stops and car chargers in the United States
+  (`python -m ingestion.osm.outdoors`, [#5847](https://github.com/getcommunityone/open-navigator/issues/5847)). Bike paths and
+  lanes come from Layercake, below. See [the source page](./overture-maps.md).
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors, Overture Maps Foundation".
+
 ### OpenStreetMap US Layercake (venues and parks)
 
 **Organization:** OpenStreetMap US, from OpenStreetMap contributors' data

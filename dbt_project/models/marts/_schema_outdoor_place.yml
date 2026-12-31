@@ -1,0 +1,114 @@
+version: 2
+
+# #5847: parks, bike paths and parking for My block (#5848). Docs: web_docs/docs/data-sources/overture-maps.md
+models:
+  - name: outdoor_place
+    description: >
+      One row per mapped park, playground, dog park, nature reserve, bike path, bike lane, bike rack, parking area, bus stop, car charger or sports field inside a U.S.
+      block group. Mapped by volunteers: a count is what is mapped, not what exists. ODbL.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [outdoor_place_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: outdoor_place_id
+        description: "Primary key: '<source>:<source_id>:<kind>'."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests: [unique, not_null]
+      - name: kind
+        description: "park, playground, dog_park, nature_reserve, bike_path (its own way), bike_lane (on or beside a road), bike_parking, parking, bus_stop, ev_charging or sports_field."
+        data_type: text
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['park', 'playground', 'dog_park', 'nature_reserve', 'bike_path', 'bike_lane', 'bike_parking', 'parking', 'bus_stop', 'ev_charging', 'sports_field']
+      - name: name
+        description: "The place's name as mapped. Most parking areas and playgrounds have none."
+        data_type: text
+      - name: latitude
+        description: "WGS84 latitude of the middle of the place."
+        data_type: double precision
+        constraints: [{type: not_null}]
+      - name: longitude
+        description: "WGS84 longitude of the middle of the place."
+        data_type: double precision
+        constraints: [{type: not_null}]
+      - name: parking_spaces
+        description: "Car spaces, as a mapper recorded them. Null when none are recorded: never estimated."
+        data_type: integer
+      - name: accessible_spaces
+        description: "Accessible car spaces, as recorded."
+        data_type: integer
+      - name: bike_spaces
+        description: "Spaces of a bike rack, as recorded."
+        data_type: integer
+      - name: sport
+        description: "What a sports field is for, as mapped (soccer, baseball, tennis, ...)."
+        data_type: text
+      - name: parking_type
+        description: "surface, multi-storey, underground, street_side and so on, as mapped."
+        data_type: text
+      - name: access
+        description: "Who may use it, as mapped (yes, customers, permit, ...). Private and closed places are left out."
+        data_type: text
+      - name: has_fee
+        description: "True when mapped as paid, false when mapped as free, null when not mapped."
+        data_type: boolean
+      - name: area_sq_m
+        description: "Size of the mapped outline in square meters; null for a point or a line."
+        data_type: double precision
+      - name: length_m
+        description: "Length of a bike path or lane in meters; null otherwise."
+        data_type: double precision
+      - name: line_geojson
+        description: "A bike path's or lane's line as GeoJSON, slightly simplified; null otherwise."
+        data_type: text
+      - name: block_group_geoid
+        description: "The Census block group (12 digits) the middle is in."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: tract_geoid
+        description: "The Census tract (11 digits)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: zip
+        description: "The tract's main ZIP area (census_tract_zip); null where nobody lives in the tract."
+        data_type: text
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: county_jurisdiction_id
+        description: "FK -> jurisdictions: the county."
+        data_type: text
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions: the city or town the middle is in, else the county."
+        data_type: text
+      - name: source_url
+        description: "The place's page on openstreetmap.org."
+        data_type: text
+      - name: attribution
+        description: "Credit to show with the place."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: loaded_at
+        description: "When the newest release was loaded."
+        data_type: timestamptz
+        constraints: [{type: not_null}]
