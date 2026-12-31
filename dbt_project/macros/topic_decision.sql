@@ -3,6 +3,11 @@
     `terms` is a case-insensitive regex the item's headline must match: a statement alone can mention a subject in
     passing (#945). These are leads for a person to check, not yet a published record.
 #}
+{% macro is_topic_decision(alias, terms) -%}
+{{ alias }}.headline ~* '{{ terms }}'
+    and coalesce({{ alias }}.outcome, '') !~* '^\s*(noted|discussion( only)?|discussed|public comments?|no action( taken)?)\s*[.]?\s*$'
+{%- endmacro %}
+
 {% macro topic_decision(id_column, terms) %}
 with preferred as (
     select distinct k.event_meeting_id
@@ -18,13 +23,17 @@ meetings as (
 ),
 
 contested as (
-    select distinct on (d.event_decision_id)
+    select
         d.event_decision_id as decision_key, d.analysis_id as event_meeting_id, true as contested,
         d.decision_id as item_id, d.headline, d.outcome
-    from {{ ref('event_decision') }} as d
+    from (
+        select distinct on (event_decision_id) event_decision_id, analysis_id, decision_id, headline, outcome
+        from {{ ref('event_decision') }}
+        order by event_decision_id, extracted_at desc
+    ) as d
     inner join preferred as p on p.event_meeting_id = d.analysis_id
-    where d.headline ~* '{{ terms }}'
-    order by d.event_decision_id, d.extracted_at desc
+    -- before the two lists are compared, so a debated row that was only talk can't hide the item that was approved
+    where {{ is_topic_decision('d', terms) }}
 ),
 
 uncontested as (
@@ -32,7 +41,7 @@ uncontested as (
         u.event_uncontested_item_id as decision_key, u.event_meeting_id, false as contested,
         u.item_id, u.headline, u.outcome
     from {{ ref('event_uncontested_item') }} as u
-    where u.headline ~* '{{ terms }}'
+    where {{ is_topic_decision('u', terms) }}
       -- the analysis can list one action both ways; the debated row wins (same test as data_center_decision)
       and not exists (
           select 1 from contested as c
@@ -65,5 +74,4 @@ cross join lateral (
         case when m.event_date ~ '^\d{4}-\d{2}-\d{2}$' then m.event_date::date end
     ) as meeting_day
 ) as x
-where coalesce(d.outcome, '') !~* '^\s*(noted|discussion( only)?|discussed|public comments?|no action( taken)?)\s*[.]?\s*$'
 {% endmacro %}

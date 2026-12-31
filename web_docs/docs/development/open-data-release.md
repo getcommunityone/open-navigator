@@ -73,15 +73,20 @@ topic tables are too.
   people outside look for. After the first release no name changes.
 - **`fips` is always the 5-digit county code.** The warehouse's `fips_code` mostly repeats the GEOID. A state row has no `fips`.
 - **`verified_date` on a place is its oldest link check**, so a row never looks fresher than its stalest link. A link
-  that failed its last check is left out. So is a website when the check opened a different address from the one we
-  show, because that check says nothing about it.
+  that failed its last check is left out. A website counts only when we checked that exact address: a check of another
+  address says nothing about it.
+- **A website is left out when it isn't the government's own**: a directory, encyclopedia, league, chamber of commerce,
+  visitor site or job form. So is one that ended on a sign-in or "not found" page, and one we know only from the Texas
+  Municipal League or U.S. Conference of Mayors lists.
 - **Term dates only when the source gives the day.** Writing January 1 for a bare year would be a made-up day.
 - **Two date columns for data centers.** One `effective_or_expiration_date` column couldn't say which date it held.
 - **`approved` and `denied` stages are for one project's application.** Every other data center stage is about the rules.
 - **No headline or summary column.** Ours are written by AI from transcripts, and they are prose. `record_number` and the
   link say which item it was.
 - **No party, phone, photo or biography for officials.** A release doesn't need them.
-- **Bodies with only a default name are left out**, because no record names them.
+- **Bodies with only a default name are left out**, because no record names them. So are bodies whose name was only
+  guessed from video titles, because such a title can hold a resident's full name.
+- **Student and youth members are left out**, because they may be minors.
 
 </details>
 
