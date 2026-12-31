@@ -70,6 +70,18 @@ export function startTopic(words: string, kind: LookingFor, topicId?: number): n
   return !words && (kind === 'meetings' || kind === 'decisions') ? (topicId ?? null) : null
 }
 
+/** The type a search is kept to, as one button that takes it off; nothing while the reader searches everything. */
+export function ChosenType({ kind, onClear }: { kind: LookingFor; onClear: () => void }) {
+  const choice = LOOKING_FOR.find((o) => o.id === kind)
+  if (!choice) return null
+  return (
+    <button type="button" className="search-kind" data-testid="search-kind" aria-label={`Searching ${choice.label}. Search everything instead`} onClick={onClear}>
+      {choice.label}
+      <span aria-hidden="true">×</span>
+    </button>
+  )
+}
+
 /** The words in the box before the reader types, in the header. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const HEADER_SEARCH_WORDS = 'Search towns, meetings, officials…'
@@ -199,12 +211,7 @@ export default function HeaderSearch({
       }}
     >
       {/* A chosen type shows here as one button that takes it off; the types themselves are in the panel below (#5817). */}
-      {choice && (
-        <button type="button" className="search-kind" data-testid="search-kind" aria-label={`Searching ${choice.label}. Search everything instead`} onClick={() => chooseKind('all')}>
-          {choice.label}
-          <span aria-hidden="true">×</span>
-        </button>
-      )}
+      <ChosenType kind={kind} onClear={() => chooseKind('all')} />
       <input
         ref={box}
         type="text"

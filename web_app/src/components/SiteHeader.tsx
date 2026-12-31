@@ -136,7 +136,7 @@ body:has([data-story-bar]) .site-header .sh-trend { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-/* The search box (owner's design, 2026-12-26): a type on the left, the words, and a drop-down of types and suggestions. */
+/* The search box (owner's design, 2026-12-26; no type list since #5817): the words, and a drop-down of types and suggestions. */
 .site-header .sh-search { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; max-width: 640px; height: 42px; margin: 0 auto; border: 1.5px solid ${TEAL_DARK}; border-radius: 999px; background: #fff; }
 .site-header .sh-search:focus-within { box-shadow: 0 0 0 3px ${TEAL_BORDER}; }
 .site-header .sh-search > .search-kind { flex: none; height: 30px; margin-left: 6px; padding: 0 10px; border: 0; border-radius: 999px; background: #ccfbf1; color: #115e59; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
