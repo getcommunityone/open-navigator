@@ -38,7 +38,7 @@ def cur(seeded_db: str):
         )
         c.execute(
             "create temp table tmp_jurisdictions (jurisdiction_id text, name text, state_code text, state_name text,"
-            " website_url text, is_government boolean, jurisdiction_type text)"
+            " website_url text, is_government boolean, jurisdiction_type text, population integer)"
         )
         yield c
     conn.close()
@@ -68,7 +68,7 @@ def test_only_a_mayor_still_in_term_with_one_matching_city_is_kept(cur) -> None:
         ],
     )
     cur.executemany(
-        "insert into tmp_jurisdictions values (%s, %s, 'AL', 'Alabama', null, true, %s)",
+        "insert into tmp_jurisdictions values (%s, %s, 'AL', 'Alabama', null, true, %s, null)",
         [
             ("a", "City of Alphaville", "city"),
             ("a2", "Alphaville County", "county"),
@@ -81,6 +81,29 @@ def test_only_a_mayor_still_in_term_with_one_matching_city_is_kept(cur) -> None:
         ],
     )
     assert _mayors(cur) == [("a", "Ada Example", "Mayor")]
+
+
+@pytest.mark.db
+def test_a_large_city_matches_beside_a_small_place_of_the_same_name(cur) -> None:
+    cur.execute("select to_char(current_date + 200, 'MM/DD/YYYY')")
+    later = cur.fetchone()[0]
+    cur.executemany(
+        "insert into tmp_bronze_jurisdictions_municipalities_uscm values ('AL', %s, %s, %s, 'https://example.org', now())",
+        [("Bigford", "Ada Example", later), ("Evenford", "Ben Example", later), ("Unknownford", "Cy Example", later)],
+    )
+    cur.executemany(
+        "insert into tmp_jurisdictions values (%s, %s, 'AL', 'Alabama', null, true, %s, %s)",
+        [
+            ("big", "Bigford", "city", 170000),
+            ("small", "Bigford town", "town", 300),
+            ("even1", "Evenford", "city", 40000),
+            ("even2", "Evenford town", "town", 9000),
+            # A place whose size we don't know may be large, so neither one is matched.
+            ("known", "Unknownford", "city", 40000),
+            ("unknown", "Unknownford town", "town", None),
+        ],
+    )
+    assert _mayors(cur) == [("big", "Ada Example", "Mayor")]
 
 
 @pytest.mark.db
@@ -106,7 +129,7 @@ def test_a_winner_comes_before_the_list_and_a_note_names_no_one(cur) -> None:
         (later,),
     )
     names = ["Alphaville", "Betatown", "Gammaton", "Deltaburg", "Epsilon", "Zetaville", "Etaburg"]
-    cur.executemany("insert into tmp_jurisdictions values (%s, %s, 'AL', 'Alabama', null, true, 'city')", [(n, n) for n in names])
+    cur.executemany("insert into tmp_jurisdictions values (%s, %s, 'AL', 'Alabama', null, true, 'city', null)", [(n, n) for n in names])
     assert _mayors(cur) == [("Alphaville", "Ben V. Example", elected), ("Betatown", "Cy Example", "Mayor")]
 
 
