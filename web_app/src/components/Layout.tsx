@@ -36,7 +36,7 @@ export default function Layout() {
         <AuthErrorBanner />
         <main id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none">
           {showsPageClose(routerLocation.pathname) && <PageClose />}
-          <LazyRouteBoundary name="this page">
+          <LazyRouteBoundary name="this page" resetKey={routerLocation.pathname}>
             <Outlet key={placeKey} />
           </LazyRouteBoundary>
         </main>

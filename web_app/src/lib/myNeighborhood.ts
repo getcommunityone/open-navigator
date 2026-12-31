@@ -3,7 +3,7 @@
  *
  * The only thing sent or saved is the Census block group `POST /near-home` gave back. The location is never sent here.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { track } from './analytics'
 import api from './api'
 import type { components } from './api.types'
@@ -26,6 +26,10 @@ export function useMyNeighborhood(userId: number | null | undefined, kinds?: 'de
   })
 }
 
+/** Home reads its own copy, the area's decisions only. Forget it, so Home never shows the old area while the new one loads. */
+export const forgetDecisions = (qc: QueryClient, userId: number | null | undefined) =>
+  qc.removeQueries({ queryKey: neighborhoodKey(userId, 'decision') })
+
 /** Follow the area. `follow` is counted only once the server has saved it, with the kind and never the area. */
 export function useFollowNeighborhood(userId: number | null | undefined) {
   const qc = useQueryClient()
@@ -34,6 +38,7 @@ export function useFollowNeighborhood(userId: number | null | undefined) {
     onSuccess: (saved) => {
       track('follow', { content_type: 'neighborhood' })
       qc.setQueryData(neighborhoodKey(userId), saved)
+      forgetDecisions(qc, userId)
       // The save doesn't list what is near, so read that now, ready for the next visit to the page.
       void qc.invalidateQueries({ queryKey: neighborhoodKey(userId) })
     },
@@ -46,6 +51,7 @@ export function useStopNeighborhood(userId: number | null | undefined) {
     mutationFn: async () => (await api.post<Neighborhood>(`${NEIGHBORHOOD_URL}/stop`)).data,
     onSuccess: (gone) => {
       qc.setQueryData(neighborhoodKey(userId), gone)
+      forgetDecisions(qc, userId)
       void qc.invalidateQueries({ queryKey: neighborhoodKey(userId) })
     },
   })
