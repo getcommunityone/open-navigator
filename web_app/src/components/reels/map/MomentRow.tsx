@@ -48,9 +48,11 @@ export default function MomentRow({ clip, currentId, onPlay, note, showPlace = f
         data-testid="map-moment"
         className={`flex min-h-[52px] w-full items-center gap-3 rounded-lg border px-3 py-2 text-left ${current ? 'border-amber-300 bg-[#2b2413]' : 'border-[#2c3a38] bg-[#16211f] hover:bg-[#1d2b29]'}`}
       >
-        {still && picture.idx === 0 && (
+        {still && (
           <span className="relative block h-[52px] w-[92px] shrink-0 overflow-hidden rounded bg-stone-900" aria-hidden="true">
-            <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            {reel.player === 'youtube' && picture.idx === 0 && (
+              <img src={`https://i.ytimg.com/vi/${encodeURIComponent(reel.videoId)}/mqdefault.jpg`} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setPicture(onThumbnailError)} />
+            )}
             <span className="absolute inset-0 grid place-items-center bg-black/30"><Play size={18} fill="white" className="text-white" /></span>
           </span>
         )}

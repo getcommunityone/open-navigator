@@ -268,7 +268,8 @@ links to meetings has to drop it.
 captured from 2025 on say agenda or minutes. One request at a time, at least 2.5 seconds apart. A 403, a second 429 or
 three refused connections in a row stop the run and keep what it read.
 
-**Run it on this machine first.** web.archive.org often drops our VPN's connections, so a failed connection gets one try
+**Run it on this machine first.** With the VPN on, this machine looks up web.archive.org as an address that isn't
+archive.org's, so the readers ask public DNS for it (`scrapers.net.public_dns`, #5812). A failed connection gets one try
 over the home line (`scrapers.net.direct`, owner, 30 December 2026, #5804). A 403 or 429 never does. It can also run in GitHub
 Actions (`ia-government-documents.yml`), where 19 of 27 places failed that day.
 

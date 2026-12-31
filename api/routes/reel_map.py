@@ -99,7 +99,7 @@ def _themes_sql(since: bool) -> str:
     return f"""
     SELECT d.primary_theme AS theme, count(*) AS moments
     FROM reel c{THEME_JOIN}
-    WHERE d.primary_theme IS NOT NULL AND c.kind = ANY($1::text[]) AND {_SAFE}{after}
+    WHERE c.event_decision_id IS NOT NULL AND d.primary_theme IS NOT NULL AND c.kind = ANY($1::text[]) AND {_SAFE}{after}
     GROUP BY 1 ORDER BY 2 DESC, 1
 """
 

@@ -13,6 +13,7 @@ import {
 import { townPath } from '../utils/townPaths'
 import JurisdictionDiscovery from '../components/JurisdictionDiscovery'
 import PlaceClusterMap from '../components/PlaceClusterMap'
+import RecordTotals from '../components/record/RecordTotals'
 import StateSelect from '../components/StateSelect'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -354,6 +355,7 @@ export default function JurisdictionsSearch() {
         {/* Header card — title + search, matching Browse Topics/Causes style. */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <h1 className="text-3xl font-bold text-gray-900">{PLAIN_NAMES.allPlaces}</h1>
+          <RecordTotals kinds />
 
           {/* Search Bar + single Filters button on one row (matches the main
               Search page). All filter controls — levels, state, and the advanced

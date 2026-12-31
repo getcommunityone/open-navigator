@@ -76,6 +76,13 @@ export function recentMeetingsParams(scope: HighlightsScope): MeetingListParams 
   }
 }
 
+/** No disputed decision in this window. "Minutes compared" doesn't count: it ignores the window, so its cards are in every one,
+ *  and one of them used to stop the widening while Disputed decisions was still empty (#5824). */
+export function noDisputed(d: LensesResp): boolean {
+  const l = d.lenses?.find((x) => x.id === 'contested')
+  return !l || l.placeholder || l.cards.length === 0
+}
+
 export function useMeetingHighlights(scope: HighlightsScope) {
   const { jurisdictionId } = scope
   const national = scope.national ?? false
@@ -85,7 +92,7 @@ export function useMeetingHighlights(scope: HighlightsScope) {
   // analysed decision is months old isn't greeted by an empty "Past month".
   const [pickedWhen, setWhen] = useState<(typeof WHEN)[number] | null>(null)
 
-  // A window with no contested or flagged cards widens on its own (month -> 3 months -> year -> all time, #1877); the
+  // A window with no disputed decision widens on its own (month -> 3 months -> year -> all time, #1877, #5824); the
   // reply carries the window it covers, and `widenedFrom` says what was asked first so the card can say so.
   const {
     data: lensesData,
@@ -99,11 +106,8 @@ export function useMeetingHighlights(scope: HighlightsScope) {
       const r = await fetchWidening<LensesResp>(
         start,
         (window) => api.get('/lenses', { params: { window, ...highlightsParams(scope) } }).then((res) => res.data),
-        (d) =>
-          ['contested', 'flags'].every((id) => {
-            const l = d.lenses?.find((x) => x.id === id)
-            return !l || l.placeholder || l.cards.length === 0
-          }),
+        noDisputed,
+        (d) => d.window,
       )
       return { ...r.data, window: r.data.window ?? r.window, widenedFrom: r.widened ? r.requested : undefined }
     },

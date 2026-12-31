@@ -15,8 +15,7 @@ folder:
 
 A capture from 2025 on can be an older document, so the summary also counts the places with an address that names 2025
 or later, and those with an address that is clearly one meeting's agenda, minutes or packet. Nothing is downloaded
-beyond the list of addresses. No database and no secrets. It runs in GitHub Actions because the VPN here blocks
-web.archive.org.
+beyond the list of addresses. No database and no secrets.
 
 Manners (from ``local_news``; AGENTS.md, "Scraping"): every request names ``open-navigator``, one at a time, at least
 ``DELAY`` seconds apart. A 429 with a short Retry-After is waited out once. A 403, a second 429 (or one that gives no
@@ -40,6 +39,7 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 from loguru import logger
+from scrapers.net.public_dns import public_dns_transport
 
 from ingestion.internet_archive.local_news import (
     CDX_URL,
@@ -342,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
         headers={"User-Agent": USER_AGENT},
         timeout=httpx.Timeout(180, connect=20),
         follow_redirects=True,
+        transport=public_dns_transport(),
     ) as client:
         return run(places, args.out, StrictWayback(client, delay=args.delay), args.max_minutes)
 
