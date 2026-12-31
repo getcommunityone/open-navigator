@@ -84,6 +84,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
+from api.town_governments import TOWN_ID_HELP, TownGovernments, town_governments
 from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/topics", tags=["topics"])
@@ -410,6 +411,30 @@ class TopicQuestionReadings(ReadReasons):
     loaded_at: str | None = None
 
 
+class TownSideTotals(BaseModel):
+    """The totals of a town's own governments. ``ReadCounts``' other figures aren't worked out for a town, so none is here."""
+
+    meetings_read: int = Field(0, description="Meetings read at these governments that are on the topic.")
+    public_speakers_for: int = Field(0, description="Public speakers for, on the question.")
+    public_speakers_against: int = Field(0, description="Public speakers against, on the question.")
+    includes_openpublica: bool = Field(False, description="True where some of the counts come from Open Publica.")
+
+
+class TopicTownSides(BaseModel):
+    """#5831: the counts of ``TopicQuestionReadings`` for one town, its county and its school boards, every year."""
+
+    town: TownGovernments | None = None
+    topic_id: int | None = None
+    topic_slug: str
+    available: bool = Field(False, description="False when the reads aren't in this database: nothing is known, not none.")
+    question: str = ALL
+    question_label: str | None = None
+    questions: list[QuestionRef] = []
+    sided_by_question: dict[str, int] = Field(default_factory=dict)
+    sides_by_question: dict[str, QuestionSides] = Field(default_factory=dict)
+    totals: TownSideTotals = TownSideTotals()
+
+
 _TOPIC_SQL = "SELECT topic_id, query_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1"
 
 _QUESTIONS_SQL = """
@@ -433,6 +458,19 @@ _SIDED_SQL = """
     FROM topic_place_reading
     WHERE topic_id = $1 AND proposition_slug <> 'all' AND ($2::text IS NULL OR state_code = $2::text)
     GROUP BY proposition_slug
+"""
+
+# #5831: the same counts for a list of governments ($2), and their totals on the question ($3).
+_TOWN_SIDED_SQL = _SIDED_SQL.replace("($2::text IS NULL OR state_code = $2::text)", "jurisdiction_id = ANY($2::text[])")
+_TOWN_TOTALS_SQL = """
+    SELECT coalesce(sum(meetings_read) FILTER (WHERE proposition_slug = 'all'), 0)::int AS meetings_read,
+           coalesce(sum(speakers_public_for) FILTER (WHERE proposition_slug = $3), 0)::int AS public_speakers_for,
+           coalesce(sum(speakers_public_against) FILTER (WHERE proposition_slug = $3), 0)::int AS public_speakers_against,
+           -- #3933: through jsonb, so a serving copy without the column gives null instead of an error.
+           coalesce(bool_or(to_jsonb(topic_place_reading) ->> 'speakers_source' IN ('openpublica', 'both'))
+                    FILTER (WHERE proposition_slug = $3), false) AS includes_openpublica
+    FROM topic_place_reading
+    WHERE topic_id = $1 AND jurisdiction_id = ANY($2::text[])
 """
 
 # #3036: windowed counterpart from topic_meeting_reading ($3 = since_date).
@@ -1230,6 +1268,63 @@ async def topic_question_counts() -> dict[str, int]:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         return {r["topic_slug"]: r["questions"] for r in await conn.fetch(_QUESTION_COUNTS_SQL)}
+
+
+@router.get("/{topic}/town-sides", response_model=TopicTownSides)
+async def topic_town_sides(
+    topic: str = Path(..., description="Topic slug or numeric id."),
+    town_id: str = Query(..., description=TOWN_ID_HELP),
+) -> TopicTownSides:
+    """Which side public speakers took on a topic's questions, in one town, its county and its school boards (#5831), from
+    the rows and the pick of ``question-readings?window=all``. Counts only."""
+    key = _topic_key(topic)
+    with tracer.start_as_current_span("topic-town-sides") as span:
+        span.set_attribute("topics.topic", key)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                t = await conn.fetchrow(_TOPIC_SQL, key)
+                if t is None:
+                    raise HTTPException(status_code=404, detail="Unknown topic.")
+                topic_id, slug = int(t["topic_id"]), str(t["query_id"] or key)
+                town = await town_governments(conn, town_id)
+                empty = TopicTownSides(town=town.served, topic_id=topic_id, topic_slug=slug)
+                try:
+                    questions = [
+                        QuestionRef(slug=r["proposition_slug"], **{k: r.get(k) for k in ("label", "for_label", "against_label")})
+                        for r in await conn.fetch(_QUESTIONS_SQL, topic_id)
+                    ]
+                    if not questions:
+                        return empty
+                    rows = {r["proposition_slug"]: r for r in await conn.fetch(_TOWN_SIDED_SQL, topic_id, town.ids)}
+                    sided = {k: int(r["sided"] or 0) for k, r in rows.items()}
+                    divided = {k: int(r["divided"] or 0) for k, r in rows.items()}
+                    chosen, _ = pick_question(None, [q.slug for q in questions], sided, divided)
+                    totals = await conn.fetchrow(_TOWN_TOTALS_SQL, topic_id, town.ids, chosen)
+                except _NOT_PUBLISHED as e:
+                    logger.warning("topic town sides: relation not published yet ({})", e)
+                    return empty
+        except HTTPException:
+            raise
+        except Exception as exc:
+            logger.exception("topic town sides failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="The meeting reads are unavailable right now.") from exc
+    return TopicTownSides(
+        town=town.served,
+        topic_id=topic_id,
+        topic_slug=slug,
+        available=True,
+        question=chosen,
+        question_label=next((q.label for q in questions if q.slug == chosen), None),
+        questions=questions,
+        sided_by_question={q.slug: sided.get(q.slug, 0) for q in questions},
+        sides_by_question={
+            q.slug: QuestionSides(**{f: int(rows[q.slug][f] or 0) for f in QuestionSides.model_fields}) if q.slug in rows else QuestionSides()
+            for q in questions
+        },
+        totals=TownSideTotals(**dict(totals)) if totals else TownSideTotals(),
+    )
 
 
 @router.get("/{topic}/question-readings", response_model=TopicQuestionReadings)
