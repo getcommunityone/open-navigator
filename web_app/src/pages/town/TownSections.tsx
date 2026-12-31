@@ -2,7 +2,7 @@
 // inside TownLayout and holds one subject.
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchCountyOfficialContacts, fetchOfficialContacts, type OfficialContactsResponse } from '../../api/officialContacts'
+import { fetchCountyOfficialContacts, fetchOfficialContacts, type OfficialContactsResponse, type OfficialMember } from '../../api/officialContacts'
 import type { PlaceIdentity } from '../../api/places'
 import { telHref } from '../../utils/officialScripts'
 import { fetchLegislation, type LegislationItem } from '../../api/legislation'
@@ -187,25 +187,63 @@ export function contactLevel(place: Pick<PlaceIdentity, 'jurisdiction_type' | 's
 
 /**
  * What the Government page ends in: call or email an official, at the official address on record. The reader's own phone or
- * mail app opens it; the site sends nothing. Not drawn when no contact is on record.
+ * mail app opens it; the site sends nothing. Council members we hold no phone or email for are named above it (#5794). Not drawn when we hold neither.
  */
 export function ContactOfficials({ contacts, place }: { contacts: OfficialContactsResponse; place: Pick<PlaceIdentity, 'name' | 'state_code'> }) {
   const { officials } = contacts
   const office = contacts.office_contact ?? null
-  if (!contacts.available || (officials.length === 0 && !telHref(office?.phone) && !office?.email)) return null
+  const members = contacts.members ?? []
+  const canContact = officials.length > 0 || Boolean(telHref(office?.phone)) || Boolean(office?.email)
+  if (!contacts.available || (!canContact && members.length === 0)) return null
+  const council = members.length > 0 && <CouncilMembers members={members} />
+  if (!canContact) return council || null
   return (
-    <section className="mt-12 border-t-2 border-gray-900 pt-6" aria-labelledby="contact-officials" data-testid="contact-officials">
-      <h2 id="contact-officials" className="mb-3 text-2xl font-bold text-gray-900">
-        Contact your officials
+    <>
+      {council}
+      <section className="mt-12 border-t-2 border-gray-900 pt-6" aria-labelledby="contact-officials" data-testid="contact-officials">
+        <h2 id="contact-officials" className="mb-3 text-2xl font-bold text-gray-900">
+          Contact your officials
+        </h2>
+        {officials.length > 0 ? (
+          // The list's own styles belong to the data story pages, so its spacing is set here.
+          <div className="[&_.np-item]:border-b [&_.np-item]:border-gray-200 [&_.np-item]:py-4 [&_.np-item]:last:border-b-0 [&_.np-name]:font-semibold [&_.np-name]:text-gray-900 [&_.up-meta]:mb-2 [&_.up-meta]:break-words [&_.up-meta]:text-sm [&_.up-meta]:text-gray-600">
+            <OfficialList officials={officials} topic="" stateCode={place.state_code ?? ''} city={place.name} subject="a local issue" />
+          </div>
+        ) : (
+          <OfficeContactLine contact={office} city={place.name} />
+        )}
+      </section>
+    </>
+  )
+}
+
+/** Who sits on the council, as the government's own website lists them (#5794). */
+function CouncilMembers({ members }: { members: OfficialMember[] }) {
+  const site = members.find((m) => m.contact_url)?.contact_url
+  return (
+    <section className="border-t-2 border-gray-900 pt-6" aria-labelledby="council-members" data-testid="council-members">
+      <h2 id="council-members" className="mb-3 text-2xl font-bold text-gray-900">
+        Who represents you
       </h2>
-      {officials.length > 0 ? (
-        // The list's own styles belong to the data story pages, so its spacing is set here.
-        <div className="[&_.np-item]:border-b [&_.np-item]:border-gray-200 [&_.np-item]:py-4 [&_.np-item]:last:border-b-0 [&_.np-name]:font-semibold [&_.np-name]:text-gray-900 [&_.up-meta]:mb-2 [&_.up-meta]:break-words [&_.up-meta]:text-sm [&_.up-meta]:text-gray-600">
-          <OfficialList officials={officials} topic="" stateCode={place.state_code ?? ''} city={place.name} subject="a local issue" />
-        </div>
-      ) : (
-        <OfficeContactLine contact={office} city={place.name} />
-      )}
+      <ul className="divide-y divide-gray-200">
+        {members.map((m) => (
+          <li key={m.official_id} className="py-3">
+            <p className="font-semibold text-gray-900">{m.name}</p>
+            {m.office && <p className="text-sm text-gray-600">{m.office}</p>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-gray-600">
+        We have no official phone or email for {members.length === 1 ? 'this member' : 'these members'}.
+        {site && (
+          <>
+            {' '}
+            <a href={site} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline hover:text-teal-900">
+              Visit the government&apos;s website
+            </a>
+          </>
+        )}
+      </p>
     </section>
   )
 }
@@ -281,7 +319,7 @@ export function TownGovernment() {
             <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
           </div>
           {contacts.data && (
-            <div className="[&>section]:mt-0">
+            <div className="space-y-8 [&>section]:mt-0">
               <ContactOfficials contacts={contacts.data} place={place} />
             </div>
           )}

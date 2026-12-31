@@ -10979,6 +10979,11 @@ export interface components {
             /** County */
             county: string;
             /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
+            /**
              * Officials
              * @default []
              */
@@ -17756,6 +17761,11 @@ export interface components {
             available: boolean;
             /** City */
             city: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["OfficialMember"][];
             office_contact?: components["schemas"]["OfficeContact"] | null;
             /**
              * Officials
@@ -17787,6 +17797,20 @@ export interface components {
             opens_here: boolean;
             /** Source Label */
             source_label?: string | null;
+        };
+        /**
+         * OfficialMember
+         * @description A council member the government's own page lists, when we hold no phone or email for them (#5794).
+         */
+        OfficialMember: {
+            /** Contact Url */
+            contact_url?: string | null;
+            /** Name */
+            name: string;
+            /** Office */
+            office?: string | null;
+            /** Official Id */
+            official_id: string;
         };
         /** OfficialVoteItem */
         OfficialVoteItem: {

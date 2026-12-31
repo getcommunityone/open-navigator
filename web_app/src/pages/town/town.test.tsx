@@ -661,6 +661,25 @@ describe('what each tab ends in', () => {
     expect(draw(<ContactOfficials contacts={{ ...contacts, available: false }} place={town} />)).toBe('')
   })
 
+  it('Government: the council is named when we hold no phone or email for its members (#5794)', () => {
+    const members = [
+      { official_id: 'official_page:1', name: 'Lee Sample', office: 'Council Member - Place 2', contact_url: 'https://example.gov' },
+      { official_id: 'official_page:2', name: 'Ann Example', office: null, contact_url: null },
+    ]
+    const html = draw(<ContactOfficials contacts={{ ...contacts, officials: [], members }} place={town} />)
+    expect(html).toContain('Who represents you')
+    expect(html).toContain('Lee Sample')
+    expect(html).toContain('Council Member - Place 2')
+    expect(html).toContain('We have no official phone or email for these members')
+    expect(html).toContain('https://example.gov')
+    expect(html).not.toContain('Contact your officials')
+    expect(html).not.toMatch(/tel:|mailto:/)
+    // both lists when some officials do have a contact
+    const both = draw(<ContactOfficials contacts={{ ...contacts, members }} place={town} />)
+    expect(both).toContain('Who represents you')
+    expect(both).toContain('Contact your officials')
+  })
+
   it('asks only the list that covers the place: a county its officers, a town its own', () => {
     const level = (jurisdiction_type: string, shares_city_name = false) => contactLevel({ jurisdiction_type, shares_city_name })
     expect([level('county'), level('city'), level('town'), level('school_district')]).toEqual(['county', 'city', 'city', null])
