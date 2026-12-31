@@ -129,3 +129,33 @@ def test_a_winner_comes_before_the_list_and_a_note_names_no_one(cur) -> None:
 def test_the_mayors_own_seat(cur, title: str, is_mayor: bool) -> None:
     cur.execute("select " + _render("{{ is_mayor_title('t') }}") + " from (select %s::text as t) x", (title,))
     assert cur.fetchone()[0] is is_mayor
+
+
+def _columns(cur, table: str) -> list[tuple[str, str, str]]:
+    cur.execute(
+        "select column_name, data_type, is_nullable from information_schema.columns"
+        " where table_schema = 'bronze' and table_name = %s order by ordinal_position",
+        (table,),
+    )
+    return cur.fetchall()
+
+
+@pytest.mark.db
+def test_the_empty_tables_match_what_the_loaders_make(cur) -> None:
+    """contact_official reads both tables, so a build creates them empty; the loaders must find the same columns."""
+    from ingestion.uscm import mayors
+    from scrapers.uscm import election_winners
+
+    env = jinja2.Environment()
+    macro = env.from_string((DBT / "macros/ensure_uscm_tables.sql").read_text(encoding="utf-8")).make_module({})
+    tables = ("bronze_jurisdictions_municipalities_uscm", "bronze_uscm_mayor_election")
+    for table in tables:
+        cur.execute(f"alter table if exists bronze.{table} rename to {table}_seeded")
+    cur.execute(str(macro.ensure_uscm_tables()))
+    from_macro = [_columns(cur, t) for t in tables]
+    for table in tables:
+        cur.execute(f"alter table bronze.{table} rename to {table}_macro")
+    cur.execute(str(mayors._CREATE_SQL))
+    cur.execute(election_winners.CREATE_TABLE_SQL)
+    assert [_columns(cur, t) for t in tables] == from_macro
+    assert all(from_macro)
