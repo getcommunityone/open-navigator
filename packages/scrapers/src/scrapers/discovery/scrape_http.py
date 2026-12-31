@@ -534,7 +534,12 @@ async def async_get_with_vpn_bypass(
             raise
         import asyncio
 
-        return await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        response = await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        # Some sites cut the VPN off after 13 seconds with no message (mtnbrook.org, #5779). Without this, every page of
+        # the site waits that long again before it is read from the home line.
+        if response.status_code < 400:
+            remember_direct_host(url)
+        return response
 
 
 async def _async_get_with_vpn_bypass(

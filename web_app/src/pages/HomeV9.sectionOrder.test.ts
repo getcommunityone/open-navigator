@@ -45,11 +45,15 @@ describe('Home with a town, or National', () => {
   })
 
   it('has beside it the next meetings, how officials voted (#5633), the weekly email, one card for the towns and topics followed (#5628), and the shortcuts', () => {
-    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && next}', '{!narrow && votes}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+    inOrder(feed, ['<aside className="v9-rail"', '{!narrow && first}', '{!narrow && second}', '{!narrow && weekly}', '<FollowCard>', '<MyTownsCard', '<FollowedTopics', '<SuggestedTopics', '</FollowCard>', '<Shortcuts', '<MoneyMovesTeaser'])
+  })
+
+  it('has the next meetings first, and the votes first when there is no meeting on record (#5798)', () => {
+    expect(feed).toContain('const [first, second] = coming.none ? [votes, next] : [next, votes]')
   })
 
   it('draws the weekly email and the next meetings once: on a phone, under the first decision, and the votes under the second', () => {
-    expect(feed).toContain('afterFirst: narrow ? <>{weekly}{next}</> : null, afterSecond: narrow ? votes : null')
+    expect(feed).toContain('afterFirst: narrow ? <>{weekly}{coming.none ? null : next}</> : null, afterSecond: narrow ? <>{votes}{coming.none ? next : null}</> : null')
     for (const part of ['<WeeklyBox ', '<NextMeetings ', '<VotesCard ']) expect(feed.split(part).length - 1, part).toBe(1)
     // The two columns become one at the same width as the page's own CSS.
     expect(feed).toContain("const NARROW = '(max-width: 899px)'")

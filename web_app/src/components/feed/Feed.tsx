@@ -142,8 +142,8 @@ function TownButtons({ towns, params }: { towns: readonly PlaceSource[]; params:
   )
 }
 
-/** How many topic buttons a computer shows before "More topics". A phone has them all on its one scrolling line. */
-const TOP_TOPICS = 5
+/** How many topic buttons a computer shows before "More topics": as many as fit one row (#5798). A phone has them all on its one scrolling line. */
+const TOP_TOPICS = 3
 
 interface TopicButton {
   id: string
@@ -318,11 +318,12 @@ type Filter = Pick<MeetingListParams, 'topic' | 'split' | 'decided'>
 
 const pickOf = (view: Exclude<FeedView, 'foryou'>, topic: string | null): Filter => (topic ? { topic } : view === 'split' ? { split: true } : { decided: true })
 
-/** Why a town's card is in the reader's own list. Nothing for the one town they picked: the heading names it. */
+/** Why a town's card is in the reader's own list. Nothing when it is the list's one town: the heading names it (#5798). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function whyTown(p: PlaceSource, count: number): string | null {
   const name = townOnly(p.name)
-  return p.followed ? `Because you follow ${name}` : count > 1 ? `Because ${name} is your town` : null
+  if (count <= 1) return null
+  return p.followed ? `Because you follow ${name}` : `Because ${name} is your town`
 }
 
 const townAsk = (p: PlaceSource, count: number, pick: Filter): Ask => ({

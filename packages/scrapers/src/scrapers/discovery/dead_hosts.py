@@ -12,6 +12,10 @@ A host is marked only when every guard holds:
 * the mark expires (``DEAD_HOST_TTL_SECONDS``, default 20 minutes).
 
 Concurrent failures share one check. The check runs in a worker thread and never waits out a VPN flap.
+
+The same fetch gives a town's site its one home-line retry (#5779): a 403 or a bot check over the VPN is asked once
+more from the home line, once per host (owner rule, #2555; AGENTS.md "Government sites"). A second refusal stands, a 429
+never gets it, and neither does an API or shared vendor host.
 """
 
 from __future__ import annotations
@@ -27,9 +31,17 @@ from urllib.parse import urlsplit
 import httpx
 from loguru import logger
 
-from scrapers.discovery.scrape_http import async_get_with_vpn_bypass
+from scrapers.discovery.browser_block import blocked_reason
+from scrapers.discovery.scrape_http import (
+    _direct_get,
+    async_get_with_vpn_bypass,
+    home_line_available,
+    prefers_direct,
+    remember_direct_host,
+)
 
 DEFAULT_TTL_SECONDS = 20 * 60
+HOME_LINE_PAUSE_SECONDS = 2.0  # between the refusal and the one home-line retry (#5779)
 # Government hosts that resolve and accept TCP on 443 from anywhere; used only to test the route, never fetched.
 PROBE_HOSTS = ("www.usa.gov", "www.census.gov", "www.irs.gov")
 PROBE_TIMEOUT_SECONDS = 5.0
@@ -61,6 +73,7 @@ class DeadHostSkipped(httpx.ConnectError):
 
 _clock: Callable[[], float] = time.monotonic
 _dead_until: dict[str, float] = {}
+_home_line_tried: set[str] = set()  # hosts that had their one home-line retry this run (#5779)
 _inflight: asyncio.Future[bool] | None = None
 _inflight_loop: asyncio.AbstractEventLoop | None = None
 
@@ -116,6 +129,7 @@ def reset_dead_hosts() -> None:
     """Forget every mark and any in-flight check (tests, a new run)."""
     global _inflight, _inflight_loop
     _dead_until.clear()
+    _home_line_tried.clear()
     _inflight = None
     _inflight_loop = None
 
@@ -189,14 +203,54 @@ async def mark_host_dead_if_route_healthy(url: str, exc: BaseException) -> bool:
     return True
 
 
+def _refusal(response: Any) -> str | None:
+    """``http_403`` / ``http_429`` / ``challenge:<name>`` when the site turned us away, else None."""
+    headers = getattr(response, "headers", None)
+    return blocked_reason(
+        getattr(response, "status_code", None),
+        getattr(response, "text", "") or "",
+        dict(headers) if headers else None,
+    )
+
+
+async def _home_line_once(client: httpx.AsyncClient, url: str, refused: Any, kwargs: dict[str, Any]) -> Any:
+    """``refused``, or the page from the home line when the VPN was the reason a town's site turned us away (#5779)."""
+    why = _refusal(refused)
+    host = _host(url)
+    if (
+        why is None
+        or why == "http_429"  # slow down: never ask from another address
+        or host in _home_line_tried
+        or not is_markable_host(url)
+        or prefers_direct(url)  # the home line was already the first route
+        or not home_line_available()
+    ):
+        return refused
+    _home_line_tried.add(host)
+    await asyncio.sleep(HOME_LINE_PAUSE_SECONDS)
+    try:
+        retry = await _direct_get(client, url, kwargs)
+    except Exception as exc:  # noqa: BLE001 - keep what the VPN route answered
+        logger.info("{}: {} over the VPN; the home line failed too ({!r})", host, why, exc)
+        return refused
+    if _refusal(retry) or retry.status_code >= 400:
+        logger.info("{}: {} over the VPN, {} from the home line too; stopping", host, why, retry.status_code)
+        return refused
+    logger.info("{}: {} over the VPN, read from the home line", host, why)
+    remember_direct_host(url)
+    return retry
+
+
 async def async_get_town_site(client: httpx.AsyncClient, url: str, **kwargs: Any) -> httpx.Response:
-    """``async_get_with_vpn_bypass`` for a town's own website, with dead-host skipping (opt-in, #3689)."""
+    """``async_get_with_vpn_bypass`` for a town's own website, with dead-host skipping (opt-in, #3689)
+    and the one home-line retry for a refusal (#5779)."""
     if host_is_dead(url):
         raise DeadHostSkipped(f"host {_host(url)} failed DNS or connect a moment ago; skipped")
     try:
-        return await async_get_with_vpn_bypass(client, url, **kwargs)
+        response = await async_get_with_vpn_bypass(client, url, **kwargs)
     except Exception as exc:
         direct = getattr(exc, "direct_failure", None)
         if is_dead_host_failure(exc) and (direct is None or is_dead_host_failure(direct)):
             await mark_host_dead_if_route_healthy(url, exc)
         raise
+    return await _home_line_once(client, url, response, kwargs)

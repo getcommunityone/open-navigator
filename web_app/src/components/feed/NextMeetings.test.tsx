@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
 
 import type { NextMeeting } from '../../api/meetings'
-import { NextMeetingsView, soonest } from './NextMeetings'
+import { NextMeetingsView, NoMeetings, soonest } from './NextMeetings'
 
 const meeting = (id: string, day: string, over: Partial<NextMeeting> = {}): NextMeeting => ({
   upcoming_meeting_id: id, jurisdiction_id: 'testville_0100001', place_name: 'Testville', state_code: 'AL', title: `Board ${id}`, meeting_date: day,
@@ -50,6 +50,16 @@ describe('the next public meetings', () => {
   it('names its scope, and says the country’s list is only a few of them', () => {
     expect(draw({ towns: [], answers: [{ items: [meeting('a', '2026-12-30')], total: null }] })).toContain('National · a few with an agenda posted')
     expect(draw({ towns: [], stateName: 'Alabama' })).toContain('Alabama · a few with an agenda posted')
+  })
+
+  it('with none on record, has one way on: the town’s own schedule, else its Meetings page (#5798)', () => {
+    const ours = <NoMeetings town={testville} schedule={null} />
+    expect(draw({ wayOn: ours })).toMatch(/<a [^>]*href="\/jurisdiction\/testville_0100001\/meetings"[^>]*>See Testville’s past meetings<\/a>/)
+    expect(draw({ wayOn: <NoMeetings town={testville} schedule="https://example.gov/meetings" /> })).toMatch(/<a href="https:\/\/example\.gov\/meetings" target="_blank"[^>]*>See Testville’s own schedule<\/a>/)
+    // Not while we ask, when we couldn't, or when there is a meeting to show.
+    expect(draw({ wayOn: ours, pending: true })).not.toContain('past meetings')
+    expect(draw({ wayOn: ours, failed: true })).not.toContain('past meetings')
+    expect(draw({ wayOn: ours, answers: [{ items: [meeting('a', '2026-12-30')], total: 1 }] })).not.toContain('past meetings')
   })
 
   it('shows one on a phone, and says when we hold none or could not ask', () => {

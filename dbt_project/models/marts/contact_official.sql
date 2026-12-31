@@ -43,6 +43,10 @@ Fourth leg (#2520): Texas Municipal League directory city officials -> stg_tml__
 
 Fifth leg (#2554): Alabama county officeholders from the Secretary of State -> stg_al_sos__office. id = 'al_sos:' || office id.
 
+Sixth leg (#3052): council, commission and board members read from each government's own website
+  -> int_official_page__council. id = 'official_page:' || md5. It fills gaps only: a place where another source already
+  lists a council member gets none of these, so two sources of different dates never mix into one council.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -180,7 +184,7 @@ al_sos as (
 
 -- OpenStates carries no biography; only the scraped path does. Pad the OpenStates
 -- side with a NULL biography so the union is column-compatible.
-unioned_raw as (
+published_raw as (
     select id, full_name, title, jurisdiction, state_code, state,
            party, district, office, email, phone, photo_url,
            cast(null as text) as biography, is_current, cast(null as text) as email_source_url, cast(null as text) as source_website_url
@@ -201,6 +205,65 @@ unioned_raw as (
     select id, full_name, title, jurisdiction, state_code, state,
            party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
     from al_sos
+),
+
+-- Who the other sources already name for each city, town and county, under the same normalized name as the websites'.
+published_place as materialized (
+    select
+        state_code,
+        case when office = 'county' then 'county' else 'government' end as office,
+        {{ normalize_jurisdiction_label_for_match("regexp_replace(jurisdiction, '\\s+government$', '', 'gi')") }} as name_key,
+        lower(btrim(full_name)) as full_name_key,
+        title ~* '(council|alder|commission|trustee|select(man|men|woman|person|board)|supervisor)' as is_council_seat
+    from published_raw
+    where office in ('government', 'executive', 'county')
+      and is_current is not false
+),
+
+place_with_council as materialized (
+    select distinct state_code, office, name_key
+    from published_place
+    where is_council_seat and name_key is not null
+),
+
+official_page as (
+    select
+        c.official_page_id                                    as id,
+        c.full_name,
+        c.title,
+        c.jurisdiction_name                                   as jurisdiction,
+        c.state_code,
+        c.state,
+        cast(null as text)                                    as party,
+        cast(null as text)                                    as district,
+        c.office,
+        c.email,
+        case when c.email is not null then c.source_url end   as email_source_url,
+        cast(null as text)                                    as phone,
+        cast(null as text)                                    as photo_url,
+        cast(null as text)                                    as biography,
+        true                                                  as is_current,
+        c.website_url,
+        {{ normalize_jurisdiction_label_for_match('c.jurisdiction_name') }} as name_key
+    from {{ ref('int_official_page__council') }} as c
+),
+
+unioned_raw as (
+    select * from published_raw
+    union all
+    select p.id, p.full_name, p.title, p.jurisdiction, p.state_code, p.state,
+           p.party, p.district, p.office, p.email, p.phone, p.photo_url, p.biography, p.is_current, p.email_source_url,
+           p.website_url as source_website_url
+    from official_page as p
+    where not exists (
+        select 1 from place_with_council as h
+        where h.state_code = p.state_code and h.office = p.office and h.name_key = p.name_key
+    )
+      and not exists (
+        select 1 from published_place as h
+        where h.state_code = p.state_code and h.office = p.office and h.name_key = p.name_key
+          and h.full_name_key = lower(btrim(p.full_name))
+    )
 ),
 
 -- Curated/scraped overrides for officials whose source carries no image or bio

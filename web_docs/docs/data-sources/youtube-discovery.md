@@ -598,6 +598,23 @@ rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_di
   failures share one check, run in a worker thread. API and shared vendor hosts (googleapis, YouTube, Legistar, Vimeo,
   Granicus and similar) are never marked, and the platform readers are unchanged. A 403 or 429 from a host stops
   everything on that host, including its site-search URLs.
+- **A town website that refuses the VPN is asked once from the home line** (#5779, owner rule #2555). A 403 or a bot
+  check over the VPN gets one retry, once per host, with a 2-second pause. If the home line gets the page, the rest of
+  that site is read from there (`data/cache/scrape_direct_hosts.json`). A second refusal stops the host. A 429 never gets
+  the retry, and neither does YouTube, Google or a shared vendor host. With the VPN off there is no second route, so
+  nothing is retried.
+- **A site that cuts the VPN off is remembered too** (#5779). `www.mtnbrook.org` ends the VPN connection after about 13
+  seconds with no message, then answers the home line at once. The first page that works from the home line saves the host,
+  so its other pages don't wait again.
+- **Sites the survey marked blocked before 2026-12-15 never had that retry.** Read them once more with
+  `python -m scrapers.discovery.survey_meeting_sources --types municipality,township,county --retry-blocked --batch 200 --apply`.
+  A site that refuses again gets a newer date and isn't selected a second time. On 2026-12-30, off the VPN, 11 of a
+  random 120 blocked city, town and county sites opened; 108 still answered 403 to `open-navigator`. Asked over
+  the VPN minutes later, 4 of those 11 were refused or cut off, and so were 28 of the 66 (of 120) `unreachable` sites that
+  opened off it. Those stay in the
+  "Save a page" queue on `/admin/website-lookup`. We never disguise the reader to get in.
+- **A city's own `/calendar.aspx` is not Legistar** (#5779). Every CivicPlus site has that page. Only an address with
+  `legistar` in its host counts as a Legistar calendar.
 - **No search engine is ever requested.** A page's search box can point at Google or Bing (a custom search form).
   Discovery drops those URLs (`scrape_http.is_search_engine_url`), and the browser fetch refuses them. The DuckDuckGo
   lookup in `website_youtube_search` was removed. A test (`tests/test_discover_speed_3689.py`) asserts no discovery

@@ -40,6 +40,8 @@ on-run-start:
   - "{{ ensure_meeting_roll_call_tables() }}"
   # the street address on a CivicPlus calendar entry (#5780)
   - "{{ ensure_city_event_address() }}"
+  # council members read from government websites; empty until scrapers.officials.read_pages runs (#3052)
+  - "{{ ensure_official_page_tables() }}"
   # ballot-measure location candidates and checks; empty until the loader runs (#2110)
   - "{{ ensure_ballot_location_tables() }}"
 

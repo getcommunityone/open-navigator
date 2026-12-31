@@ -338,12 +338,13 @@ Home has this list when a town is known, or when a reader with no town picks **N
   Latest meetings, and Minutes compared with our video summary. The heading names the filter and the place in effect.
 - **A card** shows a picture with **Public meeting**, the topic, the headline, the place, public body and date, and the result with
   its vote. The place opens the town's page. Under the picture are one sentence of summary, marked as written by AI, why the
-  card is there ("Because you follow Tuscaloosa") and the source.
+  card is there ("Because you follow Tuscaloosa", when the list has more than one town) and the source.
 - **Watch at 7:26** starts the recording at the decision when we hold the moment. Otherwise the button is **Watch meeting**.
   **Details**, **Save**, **Share** and **Follow** are beside it.
 - A meeting with no recording shows the town's own photo, or a drawing marked as an illustration.
 - A town with no decisions on record shows its newest recorded meetings, and says so.
-- Beside the list: the next public meetings, the weekly email, the reader's towns, shortcuts, topics, and Government spending. On a
+- Beside the list: the next public meetings (with none on record, one line and a link to the town's own schedule, under how the
+  officials voted), the weekly email, the reader's towns, shortcuts, topics, and Government spending. On a
   phone the weekly email, the next meeting and a strip of Reels come after the first decision.
 
 ## Reels
