@@ -7,7 +7,7 @@
       {'columns': ['transcription_status'], 'type': 'btree'}
     ],
     post_hook=[{
-      'sql': "{{ restore_inbound_foreign_keys(this, 'platform_meeting_id', [['meeting_body', 'platform_meeting_id'], ['topic_upcoming', 'platform_meeting_id']]) }}",
+      'sql': "{{ restore_inbound_foreign_keys(this, 'platform_meeting_id', [['meeting_body', 'platform_meeting_id'], ['topic_upcoming', 'platform_meeting_id'], ['platform_meeting_speaker', 'platform_meeting_id']]) }}",
       'transaction': false
     }]
   )
@@ -28,8 +28,8 @@ jurisdiction_id is kept only when it is in jurisdictions (the FK target); a meet
 whose portal's government isn't there keeps a NULL FK rather than a dangling one.
 
 Rebuilt every night (#4589): its one input, bronze_platform_meeting, is written by the platform readers and only
-grows, so it is not tagged protected_after_drop. The swap removes the foreign keys meeting_body and topic_upcoming hold
-on it (both protected, so not rebuilt that night); the post-hook puts them back.
+grows, so it is not tagged protected_after_drop. The swap removes the foreign keys meeting_body, topic_upcoming and
+platform_meeting_speaker hold on it (none is rebuilt that night); the post-hook puts them back.
 
 SOURCE: stg_bronze_platform_meeting, jurisdictions.
 */

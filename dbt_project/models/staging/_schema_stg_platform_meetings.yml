@@ -81,6 +81,17 @@ models:
       - name: fetched_at
         description: "When our reader last fetched the meeting."
 
+  - name: stg_platform_speaker_name
+    description: >
+      The names our rules gave a platform transcript's lettered voices, in the form we may show (#5903): the agenda's full
+      name for an official or staff member, "First L." for everyone else. One row per meeting and voice, current only.
+    columns:
+      - name: platform_meeting_id
+        description: "md5(platform | meeting_uid)."
+        data_tests: [not_null]
+      - name: speaker_label
+        description: "The voice's letter in the transcript."
+        data_tests: [not_null]
   - name: stg_bronze_platform_meeting_caption
     description: "Caption text a platform serves for a meeting's video; one row per meeting, cues in segments."
     columns:

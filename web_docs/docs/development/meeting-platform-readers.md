@@ -795,6 +795,32 @@ That lists what it would do. Add `--apply` to spend credits and load the rows.
   so in a crowded meeting two people may share a letter.
 - **Uploaded files get no speaker letters**, by VidNavigator's own docs. Only a link does.
 
+## Names for the voices (#5903)
+
+The transcripts above label voices "A", "B", "C". This step names them with free rules; no model is called.
+
+```bash
+# the agendas' words first, then the names: count only, then save
+python -m scrapers.platforms.doctext --platform civicclerk --jurisdiction-id stockbridge_1373704 --min-interval 2
+python -m llm.platform_speakers.run --portal stockbridgega.portal.civicclerk.com
+python -m llm.platform_speakers.run --portal stockbridgega.portal.civicclerk.com --apply
+```
+
+1. **Who sat that day.** Many agendas print the council, manager, clerk and attorney on their first page.
+   `agenda_officials` reads that list into `bronze.bronze_platform_meeting_official`. It is dated by its meeting, so a
+   member who has left is still named in last year's meetings. Fewer than three people is not a list, and a vacant seat
+   gives nobody.
+2. **Which voice is whose.** The rules written for Open Publica (#2968) read all of a town's meetings together: what a
+   voice says about itself, what the chair calls them, and the roll call. The result goes to
+   `bronze.bronze_platform_speaker_name`.
+3. **What may be shown.** `platform_meeting_speaker` holds the display form only:
+   - on that meeting's own agenda: the full name and title;
+   - anyone else: "First L.";
+   - a surname alone, a student, a school body's meeting, or a voice nothing points to: no name.
+
+Run it again when more of a town's transcripts arrive, because each meeting helps name the others. A name a later run no
+longer stands behind stays in bronze with `is_current = false`.
+
 ## Swagit: bare host versus view page (#5113)
 
 A bare Swagit address (`https://<city>.new.swagit.com/`) can answer with a demo listing from 2014. The source survey now keeps the
