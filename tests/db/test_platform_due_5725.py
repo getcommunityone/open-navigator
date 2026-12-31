@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import psycopg2
 import pytest
-from scrapers.platforms.discover import PortalTarget, due_targets
+from scrapers.platforms.discover import PortalTarget, due_targets, one_host_refused
 from scrapers.platforms.model import (
     CaptionCue,
     MeetingCaption,
@@ -80,10 +80,12 @@ def test_the_list_is_grouped_and_each_group_has_its_own_wait(store) -> None:
         ("old-meeting.gov", "ok", 21, -15),  # quiet, and not a week since the read
         ("quiet-older.gov", "ok", 400, 8),
         ("quiet.gov", "empty", 200, None),
-        ("quiet-seventh-night.gov", "ok", 165, None),
-        ("quiet-fresh.gov", "ok", 160, None),
-        ("error.gov", "error", 31 * 24, 2),
-        ("error-fresh.gov", "error", 29 * 24, 2),
+        ("quiet-sixth-night.gov", "ok", 141, None),
+        ("quiet-fresh.gov", "ok", 138, None),
+        ("failed.gov", "error", 22, 2),  # one bad night says nothing about the site: its meetings decide
+        ("failed-quiet-fresh.gov", "error", 100, None),
+        ("no-list.gov", "not_configured", 31 * 24, 2),
+        ("no-list-fresh.gov", "not_configured", 29 * 24, 2),
         ("refused.gov", "blocked", 31 * 24, 2),
         ("refused-fresh.gov", "blocked", 29 * 24, 2),
         ("robots.gov", "robots_disallowed", 99 * 24, 2),
@@ -95,11 +97,40 @@ def test_the_list_is_grouped_and_each_group_has_its_own_wait(store) -> None:
     due = _due(store)
 
     assert [(t.portal, t.due_group) for t in due] == [
-        ("today.gov", "week"), ("soon.gov", "week"), ("recent.gov", "active"),
-        ("quiet-older.gov", "quiet"), ("quiet.gov", "quiet"),
-        ("quiet-seventh-night.gov", "quiet"), ("error.gov", "error"), ("refused.gov", "refused"),
+        ("no-list.gov", "not_set_up"), ("refused.gov", "refused"),  # unread longest
+        ("quiet-older.gov", "quiet"), ("quiet.gov", "quiet"), ("quiet-sixth-night.gov", "quiet"),
+        ("today.gov", "week"), ("failed.gov", "week"), ("soon.gov", "week"), ("recent.gov", "active"),
     ]
     assert [t.portal for t in _due(store)] == [t.portal for t in due]  # the same list each time
+
+
+@pytest.mark.db
+def test_no_portal_is_passed_over_for_good_when_a_night_is_too_short(store) -> None:
+    """Three portals a night, five with a meeting every week: the quiet, failed and refused ones still get their turn."""
+    for i in range(5):
+        _portal(store, CP, f"week{i}.gov", hours_ago=24)
+        _meeting(store, CP, f"week{i}.gov", 3)
+    for portal, status in [("quiet.gov", "ok"), ("failed.gov", "error"), ("refused.gov", "blocked")]:
+        _portal(store, CP, portal, status=status, hours_ago=24)
+    read: set[str] = set()
+    for _night in range(40):
+        tonight = [t.portal for t in _due(store)][:3]
+        read |= set(tonight)
+        with store._conn.cursor() as cur:
+            cur.execute(f"UPDATE {PORTAL_TABLE} SET checked_at = now() WHERE portal = ANY(%s)", (tonight,))
+            cur.execute(f"UPDATE {PORTAL_TABLE} SET checked_at = checked_at - interval '1 day'")
+
+    assert {"quiet.gov", "failed.gov", "refused.gov"} <= read
+
+
+@pytest.mark.db
+def test_a_vendor_left_out_whole_is_named(store) -> None:
+    assert one_host_refused(store._conn.cursor()) == []
+    _portal(store, "boardbook", "meetings.boardbook.org/1", status="blocked", hours_ago=29 * 24)
+    _portal(store, "powerdms", "public.powerdms.com/A", status="blocked", hours_ago=31 * 24)
+    _portal(store, "legistar", "alpha", status="blocked", hours_ago=1)  # one client, not the vendor
+
+    assert one_host_refused(store._conn.cursor()) == ["boardbook"]
 
 
 @pytest.mark.db
@@ -171,7 +202,7 @@ def test_a_civicclerk_tenant_held_under_two_addresses_is_one_read(store) -> None
     _meeting(store, "civicclerk", "gautierms.portal.civicclerk.com", 2)  # meetings always land under .portal.
 
     assert [(t.portal, t.due_group) for t in _due(store)] == [
-        ("gautierms.civicclerk.com", "week"), ("annatx.portal.civicclerk.com", "quiet"),
+        ("annatx.portal.civicclerk.com", "quiet"), ("gautierms.civicclerk.com", "week"),
     ]
 
 

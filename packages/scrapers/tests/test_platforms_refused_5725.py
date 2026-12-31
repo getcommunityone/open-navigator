@@ -53,6 +53,7 @@ def _night(monkeypatch, tmp_path, answer) -> tuple[dict, list[str]]:
                             url=f"https://meetings.boardbook.org/Public/Organization/{n}") for n in (1, 2, 3)]
     targets.append(PortalTarget("iqm2", "town.iqm2.com", "b_1", "MA", url="https://town.iqm2.com/Citizens"))
     monkeypatch.setattr(run_mod, "due_targets", lambda cur, platforms=None, state_code=None: list(targets))
+    monkeypatch.setattr(run_mod, "one_host_refused", lambda cur: [])
     asked: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -76,10 +77,12 @@ def test_one_bot_check_stops_every_portal_of_the_host_and_the_next_night_too(mon
     first, asked = _night(monkeypatch, tmp_path, answer)
     assert asked.count("meetings.boardbook.org") == 1 and first["due"]["portals_asked"] == 2
     assert first["hosts_stopped"] == {"meetings.boardbook.org": "incapsula"}
+    assert first["due"]["platforms_stopped"] == ["boardbook"] and first["due"]["platforms_waiting"] == []
 
     second, asked = _night(monkeypatch, tmp_path, answer)
     assert "meetings.boardbook.org" not in asked and "town.iqm2.com" in asked
     assert second["due"]["portals_due"] == 1 and second["hosts_stopped"] == {}
+    assert second["due"]["platforms_waiting"] == ["boardbook"] and second["due"]["portals_waiting"] == 3
 
 
 def test_a_read_that_is_stopped_halfway_still_remembers_the_refusal(tmp_path):

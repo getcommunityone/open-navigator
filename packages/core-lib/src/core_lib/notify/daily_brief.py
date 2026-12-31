@@ -68,10 +68,18 @@ _DEFAULT_UNITS: tuple[str, ...] = (
     "topic-nightly.service",
     "news-nightly.service",
     "archive-meetings-nightly.service",
+    "platform-nightly.service",
 )
 #: The local news job runs once a night (#5673): with no good run for this long, a night was missed or failed.
 NEWS_OVERDUE_HOURS = 26
 PLATFORMS_OVERDUE_HOURS = 26
+#: The meeting platforms as a reader knows them (#5725).
+_PLATFORM_NAMES: dict[str, str] = {
+    "boardbook": "BoardBook", "civicclerk": "CivicClerk", "civicplus_agenda_center": "CivicPlus", "civicweb": "CivicWeb",
+    "eboard": "eBoard", "escribe": "eScribe", "granicus": "Granicus", "iqm2": "IQM2", "legistar": "Legistar",
+    "municode_meetings": "Municode Meetings", "powerdms": "PowerDMS", "primegov": "PrimeGov", "swagit": "Swagit",
+    "vimeo": "Vimeo",
+}
 _FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _FONT_REGULAR_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -391,6 +399,10 @@ def platforms_overdue(cache_root: Path, now: datetime) -> bool:
     return age is None or age > PLATFORMS_OVERDUE_HOURS
 
 
+def _platform_names(keys: list[str]) -> str:
+    return ", ".join(_PLATFORM_NAMES.get(k, k) for k in keys)
+
+
 def _platform_line(cache_root: Path, now: datetime, *, active_units: set[str] | None = None) -> str:
     """When the meeting sites were last read and what came in (#5725)."""
     rows = _platform_runs(cache_root)
@@ -410,6 +422,13 @@ def _platform_line(cache_root: Path, now: datetime, *, active_units: set[str] | 
     parts = [f"Meeting sites: last ran {_fmt_age(last.get('finished_at'), now)}{how}, {what}."]
     if last.get("files_read") is not None:
         parts.append(f"Read {last['files_read']:,} agenda and minutes files.")
+    if last.get("portals_refused"):
+        n = last["portals_refused"]
+        parts.append(f"{n:,} site{'s' if n != 1 else ''} refused us.")
+    if last.get("platforms_stopped"):
+        parts.append(f"Stopped asking for the night: {_platform_names(last['platforms_stopped'])}.")
+    if last.get("platforms_waiting"):
+        parts.append(f"Not asked, refused us lately: {_platform_names(last['platforms_waiting'])}.")
     if last.get("portals_left"):
         parts.append(f"{last['portals_left']:,} sites are still due.")
     if running:

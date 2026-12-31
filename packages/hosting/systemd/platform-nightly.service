@@ -13,7 +13,8 @@ EnvironmentFile=-%h/.config/open-navigator/job-watch.env
 # first on older code (#5077). A failed fetch or checkout stops the run.
 ExecStart=%h/projects/open-navigator-jobs/.venv/bin/python -m core_lib.jobs_checkout run --job %n -- -m hosting.platform_nightly
 Nice=10
-# At most 110 minutes of reading, 45 of text, 10 of picking items and 45 waiting for another dbt build, then the build.
+# At most 110 minutes of reading, 45 of text, 10 of picking items and 45 waiting for another dbt build
+# (never past 5:00), then the build.
 TimeoutStartSec=4h
 # A stop sends SIGINT: the reader's writes are whole or not at all, dbt cancels its queries (a killed dbt leaves them
 # running with their locks), and the run writes its line and sends the alert before systemd gives up on it.

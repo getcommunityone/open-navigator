@@ -63,7 +63,7 @@ from scrapers.net.direct import get_direct, get_with_direct_fallback, is_connect
 from scrapers.discovery.meeting_source_fingerprints import challenge_reason
 from scrapers.platforms import refused
 from scrapers.platforms.discover import DUE_AFTER_HOURS, PAUSED_PLATFORMS
-from scrapers.platforms.http import vendor_interval
+from scrapers.platforms.http import vendor_interval, vendor_or_host
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 from scrapers.youtube.schema_guard import set_local_lock_timeout
@@ -88,7 +88,8 @@ _S3_HOST_RE = re.compile(r"^(?P<bucket>[^.]+)\.(?P<endpoint>s3(?:[.-][a-z]{2}-[a
 MIN_HTML_CHARS = 200
 
 #: #5814: one company runs these platforms' sites on its own servers, so this many of them are read at once at most.
-SITES_AT_ONCE: dict[str, int] = {"civicplus_agenda_center": 4}
+#: PrimeGov: one portal at a time (AGENTS.md, #5748), and one refusal ends the platform for the run.
+SITES_AT_ONCE: dict[str, int] = {"civicplus_agenda_center": 4, "primegov": 1}
 #: Sites of one such platform that may refuse us in a row before the run leaves the rest of them alone.
 REFUSALS_IN_A_ROW = 5
 #: ``--days`` also reads the agendas of meetings this many days ahead.
@@ -264,13 +265,17 @@ class PoliteFetcher:
         clock: Callable[[], float] = time.monotonic,
         stopped_hosts: dict[str, int | str] | None = None,
         home_line: Callable[..., Any | None] | None = None,
+        last: dict[str, float] | None = None,
+        on_refused: Callable[[str, int | str], None] | None = None,
     ) -> None:
         self.client = client
         self.min_interval = min_interval
         self._home_line = home_line
         self._sleep = sleep
         self._clock = clock
-        self._last: dict[str, float] = {}
+        # Shared between the fetchers of one run, so a vendor's pause also holds between two of its portals (#5748).
+        self._last: dict[str, float] = {} if last is None else last
+        self._on_refused = on_refused
         # Shared between the fetchers of one run (#5814), so a host that refused one of them is left alone by all.
         self.stopped_hosts: dict[str, int | str] = {} if stopped_hosts is None else stopped_hosts
 
@@ -312,6 +317,12 @@ class PoliteFetcher:
             raise failure
         return resp
 
+    def _stop(self, host: str, why: int | str) -> None:
+        """Ask nothing more of the host, and say so at once: a run stopped later has already kept it (#5725)."""
+        self.stopped_hosts[host] = why
+        if self._on_refused:
+            self._on_refused(host, why)
+
     def is_stopped(self, url: str) -> bool:
         return host_of(url) in self.stopped_hosts
 
@@ -329,10 +340,11 @@ class PoliteFetcher:
         host = host_of(url)
         if host in self.stopped_hosts:
             return None
-        wait = self._last.get(host, float("-inf")) + max(self.min_interval, vendor_interval(host)) - self._clock()
+        pace = vendor_or_host(host)
+        wait = self._last.get(pace, float("-inf")) + max(self.min_interval, vendor_interval(host)) - self._clock()
         if wait > 0:
             self._sleep(wait)
-        self._last[host] = self._clock()
+        self._last[pace] = self._clock()
         current = rewrite_s3_underscore_url(url)
         for _ in range(MAX_REDIRECTS + 1):
             hop_host = host_of(current)
@@ -346,13 +358,13 @@ class PoliteFetcher:
                 current = rewrite_s3_underscore_url(urljoin(current, location))
                 continue
             if resp.status_code in BLOCK_STATUSES:
-                self.stopped_hosts[hop_host] = resp.status_code
+                self._stop(hop_host, resp.status_code)
                 logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, hop_host)
                 return None
             if resp.status_code == NOT_MODIFIED:
                 return resp
             if reason := bot_check(resp):
-                self.stopped_hosts[hop_host] = reason
+                self._stop(hop_host, reason)
                 logger.warning("Bot check ({}) from {}: no more requests to this host in this run", reason, hop_host)
                 return None
             resp.raise_for_status()
@@ -448,23 +460,30 @@ class _Refusals:
 
     def __init__(self) -> None:
         self._row: Counter[str] = Counter()
+        self._ended: set[str] = set()
         self._lock = threading.Lock()
 
     def note(self, platform: str, refused: bool) -> None:
         with self._lock:
             self._row[platform] = self._row[platform] + 1 if refused else 0
 
+    def end(self, platform: str) -> None:
+        """One refusal is enough for a platform read one site at a time."""
+        with self._lock:
+            self._ended.add(platform)
+
     def left_alone(self, platform: str) -> bool:
-        return platform in SITES_AT_ONCE and self._row[platform] >= REFUSALS_IN_A_ROW
+        return platform in self._ended or (platform in SITES_AT_ONCE and self._row[platform] >= REFUSALS_IN_A_ROW)
 
 
 def read_sites(
     docs: Sequence[PortalDoc], client: _Getter, *, concurrency: int, min_interval: float, stopped_hosts: dict[str, int | str],
-    home_line: Callable[..., Any | None] | None = None,
+    home_line: Callable[..., Any | None] | None = None, on_refused: Callable[[str, int | str], None] | None = None,
 ) -> Iterator[tuple[PortalDoc, Result]]:
     """Read ``concurrency`` sites at once, one request at a time each, and yield each document as it is read (#5814).
 
     A site's documents stay in the order given. Sites of a platform in :data:`SITES_AT_ONCE` have workers of their own.
+    ``on_refused`` is told of a host the moment it refuses, from the thread that asked.
     """
     sites: dict[tuple[str, str], list[PortalDoc]] = {}
     for d in docs:
@@ -472,6 +491,7 @@ def read_sites(
     done: queue.Queue[tuple[PortalDoc, Result] | BaseException | None] = queue.Queue(maxsize=concurrency * 4)
     stop = threading.Event()
     refusals = _Refusals()
+    last: dict[str, float] = {}
 
     def put(item: tuple[PortalDoc, Result] | BaseException | None) -> None:
         while not stop.is_set():
@@ -484,7 +504,8 @@ def read_sites(
         try:
             if stop.is_set() or refusals.left_alone(platform):
                 return
-            fetcher = PoliteFetcher(client, min_interval=min_interval, stopped_hosts=stopped_hosts, home_line=home_line)
+            fetcher = PoliteFetcher(client, min_interval=min_interval, stopped_hosts=stopped_hosts, home_line=home_line,
+                                    last=last, on_refused=on_refused)
             failed = 0
             for doc in site:
                 if stop.is_set():
@@ -502,6 +523,8 @@ def read_sites(
             # A site that answers none of its files counts too: a platform that blocks us can do it without a word.
             silent = failed > 0 and failed == min(len(site), FAILURES_IN_A_ROW)
             refusals.note(platform, silent or host in stopped_hosts)
+            if host in stopped_hosts and SITES_AT_ONCE.get(platform) == 1:
+                refusals.end(platform)
         except BaseException as exc:  # noqa: BLE001 — handed to the caller, which stops the run
             put(exc)
         finally:
@@ -524,7 +547,7 @@ def read_sites(
                 yield item
         for platform in SITES_AT_ONCE:
             if refusals.left_alone(platform):
-                logger.warning("{} sites of {} refused us in a row: the rest were left alone", REFUSALS_IN_A_ROW, platform)
+                logger.warning("{} refused us: the rest of its sites were left alone", platform)
     finally:
         stop.set()
         for pool in pools.values():
@@ -692,7 +715,9 @@ def run(
             started = time.monotonic()
             for n, (doc, result) in enumerate(
                 read_sites(docs, client, concurrency=concurrency, min_interval=min_interval, stopped_hosts=stopped,
-                           home_line=get_direct), 1
+                           home_line=get_direct,
+                           # Saved at once: the nightly job may kill a run while a slow file holds it open (#5725).
+                           on_refused=(lambda h, why: refused.note(refused_file, {h: why})) if refused_file else None), 1
             ):
                 if n % 500 == 0:
                     logger.info("{:,} of {:,} read, {:,.0f} an hour", n, len(docs), n / (time.monotonic() - started) * 3600)
@@ -719,8 +744,6 @@ def run(
         new = {h: why for h, why in stopped.items() if h not in left_alone}
         if new:
             logger.warning("Hosts stopped this run (rerun later): {}", new)
-            if refused_file:  # also when the run is stopped halfway
-                refused.note(refused_file, new)
         conn.close()
 
 

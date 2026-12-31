@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -20,6 +21,8 @@ from loguru import logger
 FILE_NAME = "refused_hosts.json"
 #: Days a host is left alone after it refused us.
 WAIT_DAYS = 7
+#: The text read notes a refusal from the thread that got it.
+_LOCK = threading.Lock()
 
 
 def default_path() -> Path:
@@ -44,11 +47,12 @@ def note(path: Path, hosts: Mapping[str, object], *, now: datetime | None = None
     if not hosts:
         return
     at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
-    rows = _load(path) | {host: {"at": at, "why": str(why)} for host, why in hosts.items()}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(f".{os.getpid()}.part")
-    part.write_text(json.dumps(rows, indent=2, sort_keys=True), encoding="utf-8")
-    part.replace(path)
+    with _LOCK:
+        rows = _load(path) | {host: {"at": at, "why": str(why)} for host, why in hosts.items()}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_suffix(f".{os.getpid()}.part")
+        part.write_text(json.dumps(rows, indent=2, sort_keys=True), encoding="utf-8")
+        part.replace(path)
     logger.warning("{} host(s) refused us and are left alone for {} days: {}", len(hosts), WAIT_DAYS,
                    ", ".join(sorted(hosts)))
 

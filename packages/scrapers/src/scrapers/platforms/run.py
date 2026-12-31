@@ -69,12 +69,14 @@ from scrapers.platforms import (
     refused,
 )
 from scrapers.platforms.discover import (
+    SHARED_HOST_PLATFORMS,
     PortalTarget,
     due_targets,
     landed_targets,
     load_candidates,
     load_survey_rows,
     missing_board_targets,
+    one_host_refused,
     probe_legistar,
     registered_targets,
     survey_targets,
@@ -572,6 +574,8 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         before = store.board_counts(BOARD_PLATFORM, [t.portal for t in targets])
         logger.info("{:,} portals hold meetings with no board and are not read yet; reading {:,}", listed, len(targets))
     due_listed: list[PortalTarget] = []
+    waiting: list[PortalTarget] = []
+    platforms_waiting: set[str] = set()
     refused_file = (args.report_dir or report_dir()) / refused.FILE_NAME
     refused_lately: dict[str, str] = {}
     if due_run:
@@ -580,10 +584,15 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         listed_due = due_targets(cur, platforms=args.platform, state_code=args.state_code)
         refused_lately = refused.recent(refused_file)
         hosts = {refused.bare(h) for h in refused_lately}
-        due_listed = [t for t in listed_due if not left_alone(t, hosts)]
-        if len(due_listed) < len(listed_due):
-            logger.info("{:,} portals left out: their hosts refused us in the last {} days",
-                        len(listed_due) - len(due_listed), refused.WAIT_DAYS)
+        for t in listed_due:
+            (waiting if left_alone(t, hosts) else due_listed).append(t)
+        platforms_waiting = {t.platform for t in waiting if t.platform in SHARED_HOST_PLATFORMS
+                             and refused.bare(target_host(t)) in hosts} | set(one_host_refused(cur))
+        if waiting:
+            logger.warning("{:,} portals left out: their hosts refused us in the last {} days", len(waiting),
+                           refused.WAIT_DAYS)
+        if platforms_waiting:
+            logger.warning("Not asked at all, their one host refused us lately: {}", ", ".join(sorted(platforms_waiting)))
         targets = due.spread(due_listed, args.sample)
         if args.limit:
             targets = targets[: args.limit]
@@ -716,7 +725,8 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         summary["board"] = board_summary(results, listed=listed, before=before, after=after, held=held, named=named,
                                          seconds=seconds)
     if due_run:
-        summary["due"] = due.due_summary(night, listed=due_listed, applied=bool(args.apply), seconds=seconds)
+        summary["due"] = due.due_summary(night, listed=due_listed, applied=bool(args.apply), seconds=seconds,
+                                         waiting=waiting, platforms_waiting=platforms_waiting)
         if args.summary_file:
             args.summary_file.parent.mkdir(parents=True, exist_ok=True)
             args.summary_file.write_text(json.dumps(summary["due"], indent=2))

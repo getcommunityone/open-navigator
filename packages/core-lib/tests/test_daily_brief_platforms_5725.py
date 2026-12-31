@@ -82,3 +82,20 @@ def test_the_brief_sends_an_urgent_alert_for_a_missed_night(tmp_path, monkeypatc
                      "status": "ok"})
     assert daily_brief.main(["--root", str(tmp_path), "--no-pipeline", "--no-screenshot"]) == 0
     assert sent == ["Meeting sites: a night was missed"]
+
+
+def test_refusals_and_a_platform_that_stopped_answering_are_said(tmp_path):
+    _runs(tmp_path, _run(5, portals_refused=10, platforms_stopped=["civicplus_agenda_center"],
+                         platforms_waiting=["legistar", "vimeo"]))
+    msg = daily_brief.build_message(tmp_path, now=NOW)
+    assert ("10 sites refused us. Stopped asking for the night: CivicPlus. "
+            "Not asked, refused us lately: Legistar, Vimeo.") in msg
+    _runs(tmp_path, _run(5, portals_refused=1))
+    msg = daily_brief.build_message(tmp_path, now=NOW)
+    assert "1 site refused us." in msg and "Stopped asking" not in msg and "Not asked" not in msg
+
+
+def test_the_job_is_among_the_units_checked_for_running_now(tmp_path):
+    assert "platform-nightly.service" in daily_brief._DEFAULT_UNITS
+    _runs(tmp_path, _run(5))
+    assert "Running now." in daily_brief._platform_line(tmp_path, NOW, active_units={"platform-nightly.service"})

@@ -204,7 +204,37 @@ def test_the_text_and_items_commands_take_the_options_the_job_gives_them(monkeyp
 
 def test_the_night_fits_between_the_backup_and_the_topic_job():
     longest = pn.MAX_MINUTES + pn.READ_GRACE_MINUTES + sum(m for _n, m, _a in pn.TEXT_STEPS)
-    assert 1 * 60 + 55 + longest + pn.WAIT_MINUTES <= 5 * 60 + 30
+    latest = pn.LATEST_BUILD_AT[0] * 60 + pn.LATEST_BUILD_AT[1]
+    assert 1 * 60 + 55 + longest + 15 <= latest  # some time to wait even after the longest read
+    assert latest + 25 <= pn.TOPIC_NIGHTLY_AT[0] * 60 + pn.TOPIC_NIGHTLY_AT[1]
+    timer = (ROOT / "packages" / "hosting" / "systemd" / "topic-nightly.timer").read_text()
+    assert "OnCalendar=*-*-* {:02}:{:02}:00 America/Chicago".format(*pn.TOPIC_NIGHTLY_AT) in timer
+
+
+@pytest.mark.parametrize(("central", "wait"), [
+    ("01:00", 45), ("04:10", 45), ("04:40", 20), ("04:59", 1),
+    ("05:00", None), ("05:29", None),  # topic-nightly gives up its night when a build is running at 5:30
+    ("05:30", 45), ("09:00", 45), ("23:50", 45),
+])
+def test_the_build_never_starts_just_before_the_topic_job(central, wait):
+    at = datetime.fromisoformat(f"2026-12-31T{central}:00-06:00").astimezone(UTC)
+    assert pn.build_wait(at) == wait
+
+
+def test_a_night_too_late_to_build_is_skipped_and_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(pn, "build_wait", lambda _at: None)
+    night = Night(tmp_path)
+    assert night.run() == 0 and night.dbt == []
+    assert night.record["status"] == "skipped" and night.alerts[0][0] == "platform-nightly skipped"
+
+
+def test_a_platform_that_stopped_answering_is_in_the_nights_line(tmp_path):
+    night = Night(tmp_path, due={**READ, "platforms_stopped": ["legistar"], "platforms_waiting": ["vimeo"],
+                                 "portals_waiting": 1136})
+    assert night.run() == 0
+    record = night.record
+    assert (record["platforms_stopped"], record["platforms_waiting"], record["portals_waiting"]) == (
+        ["legistar"], ["vimeo"], 1136)
 
 
 def test_a_busy_build_lock_skips_the_night_and_says_so(tmp_path):

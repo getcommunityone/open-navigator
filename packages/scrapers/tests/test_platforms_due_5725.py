@@ -19,7 +19,11 @@ from scrapers.platforms import (
     public_portals,
 )
 from scrapers.platforms import run as run_mod
-from scrapers.platforms.discover import DUE_PLATFORMS, PortalTarget
+from scrapers.platforms.discover import (
+    DUE_PLATFORMS,
+    SHARED_HOST_PLATFORMS,
+    PortalTarget,
+)
 from scrapers.platforms.http import PoliteClient, pace_key
 from scrapers.platforms.model import PlatformMeeting, PortalResult
 from scrapers.platforms.public_portals import BOARD_NOTE
@@ -91,9 +95,10 @@ def test_a_shared_host_that_refused_is_not_asked_for_its_other_portals():
     night = _Night({"alpha": "blocked"})
     targets = [PortalTarget("legistar", c, "j1", "MA", held_status="ok") for c in ("alpha", "beta", "gamma")]
 
-    night.go(targets)
+    out = night.go(targets)
 
     assert night.asked == ["alpha"] and night.written == [("alpha", "blocked")]
+    assert out.platforms_stopped == ["legistar"]  # one refusal, and the whole platform is off
 
 
 def test_a_host_the_client_stopped_is_not_asked_or_written():
@@ -233,7 +238,7 @@ def test_the_summary_and_its_line():
                                     "upcoming_meetings_read")} == {
         "portals_due": 5, "portals_asked": 3, "portals_read": 1, "refused": 1, "errors": 1, "portals_left": 2,
         "meetings_new": 3, "agenda_links_new": 2, "minutes_links_new": 1, "upcoming_meetings_read": 1}
-    assert summary["due_by_group"] == {"week": 2, "active": 0, "quiet": 3, "error": 0, "refused": 0}
+    assert summary["due_by_group"] == {"week": 2, "active": 0, "quiet": 3, "not_set_up": 0, "refused": 0}
     assert summary["by_platform"]["iqm2"]["due"] == 5 and summary["by_platform"]["iqm2"]["asked"] == 3
     line = due.due_line(summary)
     assert "3 of 5 asked (1 read, 1 refused, 1 errors), 2 left" in line and "2 new agenda links" in line
@@ -289,6 +294,7 @@ def _run(monkeypatch, tmp_path, hosts, *extra):
     targets = [PortalTarget(CP, h, "a_1", "MA", url=f"https://{h}/AgendaCenter", due_group="week", held_status="ok")
                for h in hosts]
     monkeypatch.setattr(run_mod, "due_targets", lambda cur, platforms=None, state_code=None: list(targets))
+    monkeypatch.setattr(run_mod, "one_host_refused", lambda cur: [])
 
     def handler(req: httpx.Request) -> httpx.Response:
         return httpx.Response(404) if req.url.path == "/robots.txt" else httpx.Response(200, text=PAGE)
@@ -421,3 +427,16 @@ def test_the_hosts_are_the_ones_the_client_stops_on():
         (PortalTarget("granicus", "a.granicus.com", None, None), granicus.view_publisher_url("a.granicus.com", 1)),
     ]:
         assert run_mod.target_host(t) == pace_key(url)
+
+
+def test_the_shared_host_platforms_are_the_ones_whose_portals_share_a_host():
+    portals = {
+        "boardbook": "meetings.boardbook.org/{}", "eboard": "simbli.eboardsolutions.com/{}",
+        "powerdms": "public.powerdms.com/{}", "legistar": "{}", "vimeo": "{}", "primegov": "{}.primegov.com",
+    }
+    shared = {
+        p for p in DUE_PLATFORMS
+        if len({run_mod.target_host(PortalTarget(p, portals.get(p, "{}.example.gov").format(n), None, None))
+                for n in ("a", "b")}) == 1
+    }
+    assert shared == set(SHARED_HOST_PLATFORMS)

@@ -7,8 +7,8 @@ request at a time per host, a refused host stops) and adds what a night with nob
 - a platform that refused 5 portals in a row, or 10 in all, gets no new ones tonight; the others go on;
 - a host that refused is not asked for its other portals, so none is written down as refused without being asked;
 - at most 4 CivicPlus portals at once: one vendor runs them, and it answered 429 to 16-at-once reads;
-- a network that is down writes nothing: a portal that answered last time is written down as ``error`` (and then left
-  for 30 days) only once another portal has answered since. 25 such failures in a row stop the run.
+- a network that is down writes nothing: a portal that answered last time is written down as ``error`` only once another
+  portal has answered since. 25 such failures in a row stop the run.
 
 Writing is the caller's (``write_one``), so a dry run passes none.
 """
@@ -25,7 +25,7 @@ from typing import Any
 
 from loguru import logger
 
-from scrapers.platforms.discover import DUE_GROUPS, PortalTarget
+from scrapers.platforms.discover import DUE_GROUPS, SHARED_HOST_PLATFORMS, PortalTarget
 from scrapers.platforms.model import PortalResult
 from scrapers.platforms.public_portals import BOARD_NOTE
 
@@ -147,7 +147,10 @@ async def read_due(
     def count_refusal(platform: str) -> None:
         in_a_row[platform] += 1
         in_all[platform] += 1
-        if platform not in stopped and (in_a_row[platform] >= refusals_in_a_row or in_all[platform] >= refusals_in_all):
+        if platform in SHARED_HOST_PLATFORMS:
+            stopped.add(platform)
+            logger.warning("{}: refused, and every portal is on that host; asking no more of it tonight", platform)
+        elif platform not in stopped and (in_a_row[platform] >= refusals_in_a_row or in_all[platform] >= refusals_in_all):
             stopped.add(platform)
             logger.warning("{}: {} portals refused, {} of them in a row; starting no more of this platform tonight",
                            platform, in_all[platform], in_a_row[platform])
@@ -160,6 +163,8 @@ async def read_due(
             if t.platform in stopped:
                 continue
             if host_of(t) in stopped_hosts:
+                if t.platform in SHARED_HOST_PLATFORMS:
+                    stopped.add(t.platform)
                 return  # not asked, so nothing is written
             started = clock()
             try:
@@ -209,9 +214,14 @@ async def read_due(
     return night
 
 
-def due_summary(night: DueRead, *, listed: Sequence[PortalTarget], applied: bool, seconds: float) -> dict[str, Any]:
+def due_summary(
+    night: DueRead, *, listed: Sequence[PortalTarget], applied: bool, seconds: float,
+    waiting: Sequence[PortalTarget] = (), platforms_waiting: Sequence[str] = (),
+) -> dict[str, Any]:
     """What a ``--due`` run did. ``listed`` is every portal due, before ``--limit`` or ``--sample``.
 
+    ``waiting`` are the portals left out because their host refused us lately; ``platforms_waiting``, the platforms left out
+    whole for that. Without them a platform that answers nothing would look like one with nothing due.
     The ``new`` counts are rows and links the warehouse did not hold before; ``None`` for a dry run.
     """
     status = Counter(r.status for r in night.results)
@@ -231,6 +241,8 @@ def due_summary(night: DueRead, *, listed: Sequence[PortalTarget], applied: bool
         "portals_not_written": night.not_written,
         "portals_left": len(listed) - asked,
         "platforms_stopped": night.platforms_stopped,
+        "portals_waiting": len(waiting),
+        "platforms_waiting": sorted(platforms_waiting),
         "network_down": night.network_down,
         "out_of_time": night.out_of_time,
         "meetings_new": night.new_meetings if applied else None,

@@ -485,15 +485,20 @@ DUE_PLATFORMS: tuple[str, ...] = (
 PAUSED_PLATFORMS: tuple[str, ...] = ("eboard",)
 #: Vendors that serve every government from one host, the portal being "host/id": one site when it refuses us.
 ONE_HOST_PLATFORMS: tuple[str, ...] = ("boardbook", "eboard", "powerdms")
+#: Platforms whose portals are all read from one host (``run.target_host``), so one refusal ends the platform.
+SHARED_HOST_PLATFORMS: tuple[str, ...] = (*ONE_HOST_PLATFORMS, "legistar", "primegov", "vimeo")
 #: A portal is active with a meeting dated this many days back to this many days ahead.
 ACTIVE_BACK_DAYS = 14
 ACTIVE_AHEAD_DAYS = 7
-#: The groups, in the order they are read.
-DUE_GROUPS: tuple[str, ...] = ("week", "active", "quiet", "error", "refused")
-#: How long ago a portal of each group must have been read to be due: every night, every third, every seventh, and 30 days
-#: for one that failed or refused us. A few hours short of the full days, because a portal read late in one night has to be
-#: due when the night a week later starts.
-DUE_AFTER_HOURS: dict[str, int] = {"week": 20, "active": 68, "quiet": 7 * 24 - 4, "error": 30 * 24, "refused": 30 * 24}
+#: The groups, in the order they are read once no portal has waited six nights.
+DUE_GROUPS: tuple[str, ...] = ("week", "active", "quiet", "not_set_up", "refused")
+#: How long ago a portal of each group must have been read to be due: every night, every third, every sixth (so a full or
+#: missed night still leaves every portal read within a week), and 30 days for one with no public list for us or that
+#: refused us. A few hours short of the full days, because a portal read late in one night has to be due when the night six
+#: days later starts.
+DUE_AFTER_HOURS: dict[str, int] = {
+    "week": 20, "active": 68, "quiet": 6 * 24 - 4, "not_set_up": 30 * 24, "refused": 30 * 24,
+}
 
 # A CivicClerk tenant can be stored under two addresses (x.civicclerk.com and x.portal.civicclerk.com); its meetings are
 # always under the second, so ``held_as`` is one per tenant. ``site`` is what a refusal closes: the same host with and
@@ -524,7 +529,7 @@ near AS (
 grouped AS (
     SELECT one.*,
            CASE WHEN one.status = 'blocked' THEN 'refused'
-                WHEN one.status NOT IN ('ok', 'empty') THEN 'error'
+                WHEN one.status NOT IN ('ok', 'empty', 'error') THEN 'not_set_up'
                 WHEN near.this_week THEN 'week'
                 WHEN near.held_as IS NOT NULL THEN 'active'
                 ELSE 'quiet' END AS due_group
@@ -541,7 +546,8 @@ WHERE g.last_checked < now() - make_interval(hours => (%(hours)s)[array_position
       WHERE b.platform = g.platform AND b.site = g.site AND b.status = 'blocked'
         AND b.checked_at > now() - make_interval(hours => %(refused_hours)s)
   )
-ORDER BY array_position(%(groups)s, g.due_group), g.last_checked, g.platform, g.portal
+ORDER BY floor(extract(epoch FROM now() - g.last_checked) / 3600 / %(week_hours)s) DESC,
+         array_position(%(groups)s, g.due_group), g.last_checked, g.platform, g.portal
 """
 
 
@@ -565,15 +571,18 @@ def due_targets(
 ) -> list[PortalTarget]:
     """The portals due for a read tonight, in the order to read them (#5725).
 
-    - **week**: a portal that answered, with a meeting today or in the next 7 days, not read for 20 hours.
-    - **active**: a portal that answered, with a meeting in the last 14 days, not read for 68 hours (every third night).
-    - **quiet**: any other portal that answered, not read for 164 hours (every seventh night).
-    - **error**: not read for 30 days.
+    - **week**: a portal with a meeting today or in the next 7 days, not read for 20 hours.
+    - **active**: a portal with a meeting in the last 14 days, not read for 68 hours (every third night).
+    - **quiet**: any other portal, not read for 140 hours (every sixth night).
+    - **not_set_up**: the vendor has no public list for it (``not_configured``, ``token_required``); 30 days.
     - **refused**: not read for 30 days; no portal of a site is listed while the site, with or without ``www.``, refused
       us in the last 30 days.
 
-    A portal robots.txt disallows is never listed, nor one of :data:`PAUSED_PLATFORMS`. Within a group, the one read longest ago comes first. Each target
-    keeps its portal row's page, government and ``found_via``.
+    A portal whose last read failed (``error``) stays in the group its meetings put it in: one bad night on either side
+    says nothing about the site. Portals unread for 140 hours come before every other, those unread for a multiple of that
+    first, so however few a night can read, none is passed over for good. After that the groups come in this order, and
+    within a group the one read longest ago. A portal robots.txt disallows is never listed, nor one of :data:`PAUSED_PLATFORMS`.
+    Each target keeps its portal row's page, government and ``found_via``.
     """
     wanted = [p for p in DUE_PLATFORMS
               if p not in PAUSED_PLATFORMS and (platforms is None or p in {x.lower() for x in platforms})]
@@ -589,6 +598,7 @@ def due_targets(
             "groups": list(DUE_GROUPS),
             "hours": [DUE_AFTER_HOURS[g] for g in DUE_GROUPS],
             "refused_hours": DUE_AFTER_HOURS["refused"],
+            "week_hours": DUE_AFTER_HOURS["quiet"],
         },
     )
     rows = cur.fetchall()
@@ -611,3 +621,13 @@ def due_targets(
         for platform, portal, url, jurisdiction_id, state, found_via, data_center, status, detail, group in rows
         if state_code is None or (state or "").upper() == state_code.upper()
     ]
+
+
+def one_host_refused(cur: Any) -> list[str]:
+    """The :data:`ONE_HOST_PLATFORMS` that ``due_targets`` leaves out whole, because one portal was refused (#5725)."""
+    cur.execute(
+        f"SELECT DISTINCT platform FROM {PORTAL_TABLE} WHERE platform = ANY(%s) AND status = 'blocked' "
+        "AND checked_at > now() - make_interval(hours => %s) ORDER BY 1",
+        ([p for p in ONE_HOST_PLATFORMS if p not in PAUSED_PLATFORMS], DUE_AFTER_HOURS["refused"]),
+    )
+    return [row[0] for row in cur.fetchall()]

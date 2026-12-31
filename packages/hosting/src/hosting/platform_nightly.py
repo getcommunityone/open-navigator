@@ -16,7 +16,9 @@ They arrived only when a person started the platform reader. This command runs f
 Steps 1 to 3 each have a time limit and one doesn't wait on another's success: whatever they landed is built, and then a
 failed one makes the night count as failed. A text or items step that runs out of time is no failure, only noted
 (``out_of_time``): each file is saved as it is read, and the next night goes on from there. The dbt step waits up to
-45 minutes for another build, then skips the night. It never names a dbt target, so it can't publish to Neon or
+45 minutes for another build, but never starts between 5:00 and 5:30 a.m. Central: ``topic-nightly`` starts at 5:30 and
+gives up its whole night when a build is running. With no turn by then the night is skipped. It never names a dbt
+target, so it can't publish to Neon or
 Lakebase. A failure, a skipped night or a stop from systemd writes the run's line and then sends a job alert through
 ntfy with the step name and time only, never log text. Each run appends one JSON line to
 ``data/cache/platform_nightly/runs.jsonl``, which the daily brief reads.
@@ -39,9 +41,10 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -87,6 +90,11 @@ OUT_OF_TIME = -1
 
 #: Minutes the build waits for another dbt build before the night is skipped.
 WAIT_MINUTES = 45.0
+#: ``topic-nightly.timer``'s start, and the latest start of this build before it: (hour, minute), Central. The same tables
+#: took 10 to 20 minutes to build on 2026-12-31.
+TOPIC_NIGHTLY_AT = (5, 30)
+LATEST_BUILD_AT = (5, 0)
+CENTRAL = ZoneInfo("America/Chicago")
 
 EXIT_OK = 0
 EXIT_FAIL = 1
@@ -112,6 +120,7 @@ READ_FIELDS: dict[str, str] = {
     "portals_refused": "refused",
     "portals_errors": "errors",
     "portals_left": "portals_left",
+    "portals_waiting": "portals_waiting",
     "meetings_new": "meetings_new",
     "agenda_links_new": "agenda_links_new",
     "minutes_links_new": "minutes_links_new",
@@ -133,7 +142,9 @@ class RunRecord:
     portals_refused: int | None = None
     portals_errors: int | None = None
     portals_left: int | None = None
-    platforms_stopped: list[str] = field(default_factory=list)
+    portals_waiting: int | None = None  # left out: their host refused us lately
+    platforms_stopped: list[str] = field(default_factory=list)  # refused us tonight
+    platforms_waiting: list[str] = field(default_factory=list)  # left out whole: their one host refused us lately
     meetings_new: int | None = None
     agenda_links_new: int | None = None
     minutes_links_new: int | None = None
@@ -225,6 +236,17 @@ def read_problem(code: int, due: Mapping | None) -> str | None:
     return None
 
 
+def build_wait(at: datetime) -> float | None:
+    """Minutes the build may wait for the lock from ``at``; None when it is too close to ``topic-nightly`` to start."""
+    here = at.astimezone(CENTRAL)
+    latest, topic = (here.replace(hour=h, minute=m, second=0, microsecond=0) for h, m in (LATEST_BUILD_AT, TOPIC_NIGHTLY_AT))
+    if latest <= here < topic:
+        return None
+    if here >= topic:  # a late start, after the morning's job: the next one is tomorrow's
+        latest += timedelta(days=1)
+    return min(WAIT_MINUTES, (latest - here).total_seconds() / 60)
+
+
 def build_args() -> list[str]:
     return ["build", "--select", *NIGHTLY_MODELS, "--indirect-selection", "buildable"]
 
@@ -305,6 +327,7 @@ def run_platform_nightly(
             for name, key in READ_FIELDS.items():
                 setattr(record, name, due.get(key))
             record.platforms_stopped = list(due.get("platforms_stopped") or [])
+            record.platforms_waiting = list(due.get("platforms_waiting") or [])
         if problem:
             problems.append(("read", read_code or None, problem))
 
@@ -349,11 +372,13 @@ def run_platform_nightly(
             return fail(step, None, f"row counts before failed ({type(exc).__name__})")
 
         step, step_started = "build", clock()
-        code = run_guarded(build_args(), cwd=project, wait_minutes=WAIT_MINUTES)
+        wait = build_wait(now())
+        code = dbt_guard.EXIT_BUSY if wait is None else run_guarded(build_args(), cwd=project, wait_minutes=wait)
         record.steps["build"] = round((clock() - step_started) / 60, 1)
         if code == dbt_guard.EXIT_BUSY:
-            logger.warning("Platform nightly skipped the build: another dbt build held the lock for {:.0f} minutes. "
-                           "The meetings are in bronze; the next run publishes them.", WAIT_MINUTES)
+            logger.warning("Platform nightly skipped the build: {}. The meetings are in bronze; the next run publishes them.",
+                           "topic-nightly is about to start" if wait is None
+                           else f"another dbt build held the lock for {wait:.0f} minutes")
             if problems:
                 return fail_problems()
             finish("skipped", step)

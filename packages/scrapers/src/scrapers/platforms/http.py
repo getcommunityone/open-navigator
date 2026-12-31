@@ -165,6 +165,12 @@ def vendor_interval(host: str) -> float:
     return _vendor_value(_MIN_INTERVAL_S_BY_VENDOR, (host or "").lower()) or 0.0
 
 
+def vendor_or_host(host: str) -> str:
+    """The vendor's domain when it has its own floor (every tenant shares it), else the host."""
+    host = (host or "").lower()
+    return next((v for v in _MIN_INTERVAL_S_BY_VENDOR if host == v or host.endswith("." + v)), host)
+
+
 def parse_robots(robots_url: str, status_code: int, text: str) -> RobotFileParser:
     """A parser for a fetched robots.txt, by RFC 9309 (shared with the meeting-source survey, #3048).
 
