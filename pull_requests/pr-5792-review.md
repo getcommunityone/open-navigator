@@ -3,55 +3,41 @@ pr: 5792
 branch: feat/5780-civicplus-calendars
 title: "feat(venues): CivicPlus calendars give in-person meetings their time and place, and city events (#5780)"
 author: jcbowyer
-reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 17f065e7f74d0c24749c36f4c7df9b3303de4f3d
-verdict: approve
+reviewed_at: 2026-12-30
+reviewer: claude-code
+head_sha: 17f065e7f
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(venues): CivicPlus calendars give in-person meetings their time and place, and city events (#5780)
 
 ## Summary
 
-Automated review (#648) for PR #5792 on `feat/5780-civicplus-calendars`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Reads the calendar on a government's own CivicPlus site, three months ahead, and gives `upcoming_meeting` the time, room
+and address of meetings that have no video. City events go to `city_event`. Read in full by the agent that wrote it; no
+second reviewer.
 
 ## Scope of Change
 
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/contracts/upcoming_meeting.odcs.yaml`
-- `dbt_project/dbt_project.yml`
-- `dbt_project/macros/ensure_city_event_address.sql`
-- `dbt_project/macros/upcoming_meeting_body_key.sql`
-- `dbt_project/models/intermediate/_schema_int_city_calendar.yml`
-- `dbt_project/models/intermediate/int_city_calendar_meeting.sql`
-- `dbt_project/models/intermediate/int_city_event_calendar.sql`
-- `dbt_project/models/marts/_schema_city_event.yml`
-- `dbt_project/models/marts/_schema_upcoming_meeting.yml`
-- `dbt_project/models/marts/city_event.sql`
-- `dbt_project/models/marts/city_event_calendar.sql`
-- `dbt_project/models/marts/upcoming_meeting.sql`
-- `dbt_project/models/staging/_schema_stg_city_event.yml`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_city_event.sql`
-- `packages/scrapers/src/scrapers/venues/civicplus_calendar.py`
-- `packages/scrapers/tests/test_civicplus_calendar_5780.py`
-- `tests/db/test_platform_meeting_key_5716.py`
-- `web_docs/docs/development/city-event-calendars.md`
-- `web_docs/docs/development/upcoming-meetings.md`
+- `scrapers/venues/civicplus_calendar.py`: the reader, its rules and its CLI.
+- `address_text` on `bronze.bronze_city_event`, added by a macro and never removed.
+- `int_city_event_calendar`, `int_city_calendar_meeting`, and source `calendar` in `upcoming_meeting`.
+- Tests, contracts, `city-event-calendars.md` and `upcoming-meetings.md`.
 
-## CI Status
+## Rules checked
 
-See the PR checks on `17f065e7f74d`.
+- **Neutrality:** anything about ballots, elections or voting is left out of events.
+- **Scraping:** `PoliteClient`: robots.txt, one request a host, named as `open-navigator`, stops at 403, 429 or a bot check.
+  Three requests a site.
+- **No fabricated data:** "All Day" gives no time. An address is kept only when the entry has a street.
+- **One meeting, one row:** a calendar entry never doubles a meeting the agenda platform already lists; tested on a private
+  Postgres.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Tests
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- 41 reader tests, 147 related tests, 152 macro and unit-input tests and 12 database tests passed. `dbt build` of the
+  changed models: 54 passed. Required checks are green.
+- Real sites: of the 100 largest, 91 had entries, 9 were empty and none refused.
 
 ## Findings
 
@@ -61,12 +47,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- When a calendar that had entries is later empty, its old rows stay the newest we hold until their dates pass.
+- What counts as a meeting is decided by words in the title, so an unusual name can be missed.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
