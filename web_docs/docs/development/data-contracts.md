@@ -95,6 +95,9 @@ one is left out but isn't listed here.
 
 ## What a contract holds
 
+The ids, status and names here are those of the public API's contracts. The six open data contracts differ, as
+[The open data product](#the-open-data-product-5968) says.
+
 - **The table:** `id` `open-navigator-public-<model>`, `version` `1.0.0`, `status` `active`, `dataProduct`
   `open-navigator-public-api`, and one schema object with `physicalName` `public.<model>`, the model's description, and
   its grain (its "one row per" sentence) as `dataGranularityDescription`.
@@ -144,9 +147,9 @@ Neon serving scope. Each affected contract says so in `description.limitations`:
 
 ## The data product (ODPS)
 
-Every contract names the data product it belongs to: today all of them say `dataProduct: open-navigator-public-api`.
-Each product named there gets a file, `dbt_project/contracts/products/<product>.odps.yaml`, generated from the
-contracts by the same command. So there is one file today, `products/open-navigator-public-api.odps.yaml`.
+Every contract names the data product it belongs to. Each product gets a file,
+`dbt_project/contracts/products/<product>.odps.yaml`, generated from the contracts by the same command. There are two:
+`open-navigator-public-api`, described here, and `open-navigator-open-data`, below.
 
 - **The product:** `apiVersion: v1.0.0`, `kind: DataProduct`, `id` (the contracts' `dataProduct`), `name`,
   `version: 1.0.0`, `status: active`, `domain: civic`, a `description` with `purpose`, `usage` and `limitations`, and
@@ -177,7 +180,7 @@ reuse as much of it as we can, and nothing specific to Databricks).
 | Open Data Contract Standard and its JSON Schema | Apache-2.0, from Bitol | Yes, every contract |
 | Open Data Product Standard and its JSON Schema | Apache-2.0, from Bitol | Yes, both data products |
 | Ontos's own code, screens and docs | [Databricks License](https://github.com/databrickslabs/ontos/blob/development/LICENSE.txt), checked 2026-12-31 | No. It allows use only with Databricks services, so never copy it here |
-| Testing data against a contract, finding breaking changes, contract web pages | Not taken from Ontos | Not yet. [datacontract-cli](https://github.com/datacontract/datacontract-cli) (MIT) does these on Postgres with the same files |
+| Testing data against a contract, finding breaking changes, contract web pages | Not taken from Ontos | Not yet. [datacontract-cli](https://github.com/datacontract/datacontract-cli) (MIT) works from ODCS files and on Postgres. Testing data would also need connection details, which we leave out of the committed contracts |
 
 ## Regenerate and check
 
