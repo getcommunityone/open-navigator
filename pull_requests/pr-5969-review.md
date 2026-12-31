@@ -5,7 +5,7 @@ title: "feat(reasons): tag officials alongside residents and distinguish general
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: ff001c49d9b51477062ab0122ccdcc660d81a358
+head_sha: 93dea1be68b494e269b2a83c2129877b3cf48d77
 verdict: approve
 ---
 
@@ -25,9 +25,12 @@ Automated review (#648) for PR #5969 on `feat/5967-official-reasons-and-scope`. 
 - `dbt_project/models/intermediate/int_topic_place_reason_speaker.sql`
 - `dbt_project/models/marts/_schema_side_reasons.yml`
 - `dbt_project/models/marts/_schema_topic_question.yml`
+- `dbt_project/models/marts/topic_place_reason.sql`
+- `dbt_project/models/marts/topic_place_reason_person.sql`
 - `dbt_project/models/marts/topic_question.sql`
 - `packages/llm/src/llm/claude/side_reasons.py`
 - `packages/llm/src/llm/claude/tests/test_side_reasons.py`
+- `pull_requests/pr-5969-review.md`
 - `tests/test_api_topic_question_readings.py`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/home/SideReasons.tsx`
@@ -35,11 +38,12 @@ Automated review (#648) for PR #5969 on `feat/5967-official-reasons-and-scope`. 
 - `web_app/src/components/home/sideReasons.test.tsx`
 - `web_app/src/components/home/sideReasons.ts`
 - `web_app/src/lib/api.types.ts`
+- `web_docs/docs/development/frame-analysis.md`
 - `web_docs/docs/development/side-reasons.md`
 
 ## CI Status
 
-See the PR checks on `ff001c49d9b5`.
+See the PR checks on `93dea1be68b4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
