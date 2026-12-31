@@ -26,7 +26,9 @@ import ReelFilterBar from '../components/reels/ReelFilterBar'
 import ReelSearch, { NoClips } from '../components/reels/ReelSearch'
 import ReelsEnd from '../components/reels/ReelsEnd'
 import ReelStage from '../components/reels/ReelStage'
-import { ReelSlide } from '../components/reels/ReelSwipe'
+import { useMeetingMap } from '../components/reels/useMeetingMap'
+import { meetingStep, numbered } from '../utils/meetingTrack'
+import { ReelSlide, type ReelMotion } from '../components/reels/ReelSwipe'
 import { pageScrolls } from '../components/reels/useCardSwipe'
 import { DARK_LOADING } from '../components/reels/map/mapColors'
 import { useReels } from '../components/reels/useReels'
@@ -44,7 +46,7 @@ import { tracer } from '../instrumentation'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
 import { BLOCK_HREF } from '../utils/feed'
-import { emptyReelsText, followStep, myReelSources, levelButtons, nearBlockBanner, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
+import { emptyReelsText, followStep, myReelSources, levelButtons, nearBlockBanner, nextMeetingAt, ownEmptyNote, ownScopeWords, parseNearBlockState, playOrder, positionLabel, previousMeetingAt, REELS_WIDE, reelPlaces, reelsTabLabel, shownReels, type NearBlockFilter, type Reel, type Swipe } from '../utils/reels'
 import { choiceKey, choiceLabel, choiceParams, LIST_START, placeIn, readChoice, reelKey, type ListPlace, type ReelChoice } from '../utils/reelChoice'
 import { clipsHeld, readMapTab, type MapTab } from '../utils/reelMap'
 import type { ReelLevel } from '../api/reels'
@@ -191,6 +193,38 @@ export default function ReelsPage() {
   // Counted with the skipped clips in, so the numbers don't jump back when one is skipped.
   const position = reel ? positionLabel(shownReels(reels, [], linked).findIndex((r) => r.id === reel.id) + 1, total) : null
 
+  // Sideways, Prev and Next go through a meeting's clips; up and down go from meeting to meeting (owner, 2026-12-31). A
+  // clip's end does what Next does.
+  const meetingClips = useMeetingMap(reel?.meetingId ?? null).data
+  const moments = useMemo(() => numbered(meetingClips?.moments ?? []).map((m) => m.reel), [meetingClips])
+  // A topic, a search or "Near you" is a filter: there only the list's own clips of the meeting, so the words over it stay true.
+  const walksMeeting = !nearBlock && (!choice || choice.kind === 'place' || choice.kind === 'state' || choice.kind === 'meeting')
+  const ofMeeting = walksMeeting && moments.length > 0 ? moments : shown.filter((r) => reel?.meetingId != null && r.meetingId === reel.meetingId)
+  const nextHere = reel ? meetingStep(ofMeeting, reel, 1, skipped) : null
+  const previousHere = reel ? meetingStep(ofMeeting, reel, -1, skipped) : null
+  // Where the reader was in each meeting they went up or down from, so coming back lands there.
+  const [wasAt, setWasAt] = useState<Record<number, string>>({})
+  const landing = (index: number) => {
+    const meeting = shown[index]?.meetingId
+    const left = meeting == null ? -1 : shown.findIndex((r) => r.id === wasAt[meeting])
+    return left >= 0 ? left : index
+  }
+  const nextMeetingIndex = landing(nextMeetingAt(shown, at))
+  const previousMeetingIndex = landing(previousMeetingAt(shown, at))
+  const clipOfNextMeeting = shown[nextMeetingIndex >= 0 ? nextMeetingIndex : at + 1]
+  const clipOfPreviousMeeting = shown[previousMeetingIndex >= 0 ? previousMeetingIndex : at - 1]
+  const nextClip = nextHere ?? clipOfNextMeeting
+  const upNext = reel && nextClip ? { reel: nextClip, inMeeting: nextHere !== null } : null
+  const [motion, setMotion] = useState<ReelMotion>()
+  // What the reader has been on in this list, for the way back: by what was watched, not by the list's order (#5900).
+  const [seen, setSeen] = useState<{ list: string; on: Reel | null; trail: Reel[]; going: string | null }>({ list: listKey, on: null, trail: [], going: null })
+  if (seen.list !== listKey) setSeen({ list: listKey, on: reel ?? null, trail: [], going: null })
+  else if (reel && seen.on?.id !== reel.id) {
+    const trail = seen.going === reel.id ? seen.trail.slice(0, -1) : seen.on ? [...seen.trail, seen.on].slice(-20) : seen.trail
+    setSeen({ list: listKey, on: reel, trail, going: null })
+  }
+  const last = reel ? seen.trail[seen.trail.length - 1] : undefined
+
   // Ask for the next page within two clips of the end. A failed page is asked again when the reader moves, and by "next"
   // at the last loaded clip.
   useEffect(() => {
@@ -222,6 +256,26 @@ export default function ReelsPage() {
     // The card goes at the end of a list, and the control the reader used with it.
     if (to === shown.length) document.getElementById('main-content')?.focus({ preventScroll: true })
   }
+  const leaveMeeting = () => {
+    const meeting = reel?.meetingId
+    if (meeting != null) setWasAt((all) => ({ ...all, [meeting]: reel!.id }))
+  }
+  const nextMeeting = () => {
+    leaveMeeting()
+    return nextMeetingIndex >= 0 ? move(nextMeetingIndex) : next()
+  }
+  const previousMeeting = () => {
+    leaveMeeting()
+    move(previousMeetingIndex >= 0 ? previousMeetingIndex : Math.max(at - 1, 0))
+  }
+  /** The clip before or after: the meeting's own, put right after this one unless it is beside it; else the next meeting. */
+  const stepClip = (way: 1 | -1) => {
+    const here = way > 0 ? nextHere : previousHere
+    if (!here) return way > 0 ? nextMeeting() : previousMeeting()
+    const to = shown.findIndex((r) => r.id === here.id)
+    if (to >= 0 && Math.abs(to - at) === 1) return move(to)
+    if (near) keep({ index: at + 1, id: here.id, picked: [...place.picked, { reel: here, after: near.id }] })
+  }
   const keepSkipped = (ids: string[]) => {
     setSkipped(ids)
     try {
@@ -233,14 +287,17 @@ export default function ReelsPage() {
   const act = (action: Exclude<Swipe, null>, stay = false) => {
     // With every loaded clip skipped there is no clip to act on, but "next" still asks for a failed page again.
     if (!reel) {
-      if (ended && action === 'previous') move(shown.length - 1)
-      return action === 'next' && !ended ? next() : undefined
+      if (ended && (action === 'previous' || action === 'previousMeeting')) move(shown.length - 1)
+      return (action === 'next' || action === 'nextMeeting') && !ended ? next() : undefined
     }
     tracer.startSpan('reels.action', { attributes: { 'reels.action': action } }).end()
     clearNotice()
     setPrompt(null)
-    if (action === 'previous') return move(Math.max(at - 1, 0))
-    if (action === 'next') return next()
+    setMotion(({ next: 'left', previous: 'right', nextMeeting: 'up', previousMeeting: 'down', follow: 'up', skip: 'up' } as const)[action])
+    if (action === 'previous') return stepClip(-1)
+    if (action === 'next') return stepClip(1)
+    if (action === 'previousMeeting') return previousMeeting()
+    if (action === 'nextMeeting') return nextMeeting()
     if (action === 'skip') {
       // The next clip takes its number in the list.
       keep({ index: at, id: null })
@@ -257,7 +314,7 @@ export default function ReelsPage() {
       setFollowedHere((ids) => [...ids, step.placeId])
       follow.mutate({ ...step, stateCode: reel.stateCode })
     }
-    // The Follow button keeps the reader on the clip; a right swipe moves on.
+    // The Follow button keeps the reader on the clip.
     if (!stay) next()
   }
   const mapTab = readMapTab(params.get('map'))
@@ -293,6 +350,7 @@ export default function ReelsPage() {
   const playNext = (chosen: Reel) => {
     clearNotice()
     setPrompt(null)
+    setMotion(undefined)
     setPlayingIn(playKey)
     if (!near) return
     if (chosen.id === near.id) return move(shown.indexOf(near))
@@ -317,6 +375,16 @@ export default function ReelsPage() {
     closeMap()
     playMoment(chosen)
   }
+  /** A clip's end, or "Play next" there. Pressed, the button goes with its card, so the keyboard starts again at the page. */
+  const playUpNext = (pressed: boolean) => {
+    if (!upNext) return
+    tracer.startSpan('reels.action', { attributes: { 'reels.action': pressed ? 'up-next' : 'auto-next' } }).end()
+    clearNotice()
+    setPrompt(null)
+    setMotion('left')
+    stepClip(1)
+    if (pressed) document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
 
   /** The address of the tab the reader is on, or was on when they made the choice. */
   const tabAddress = () => {
@@ -325,6 +393,21 @@ export default function ReelsPage() {
     here.delete('map')
     return here.size > 0 ? `/reels?${here}` : '/reels'
   }
+  /** Back to the clip the reader was on before this one. */
+  const goBack = () => {
+    if (!last || !near) return
+    tracer.startSpan('reels.action', { attributes: { 'reels.action': 'back' } }).end()
+    clearNotice()
+    setPrompt(null)
+    setMotion('right')
+    setSeen((s) => ({ ...s, going: last.id }))
+    const to = shown.findIndex((r) => r.id === last.id)
+    if (to >= 0) return move(to)
+    // Skipped since, or no longer in the list: it comes back right after this one.
+    unskip(last.id)
+    keep({ index: at + 1, id: last.id, picked: [...place.picked, { reel: last, after: near.id }] })
+  }
+
   /** Plays a chosen list, from its first clip or from one the reader pressed. A null choice is the main feed. */
   const choose = (to: ReelChoice | null, start = 0, first?: Reel) => {
     tracer.startSpan('reels.action', { attributes: { 'reels.action': `choose-${to?.kind ?? (townReader ? 'everywhere' : 'national')}` } }).end()
@@ -384,7 +467,7 @@ export default function ReelsPage() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const does = searching ? null : reelKey(e, pageScrolls())
-      if (does === 'next' || does === 'previous') {
+      if (does === 'next' || does === 'previous' || does === 'nextMeeting' || does === 'previousMeeting') {
         e.preventDefault()
         act(does)
       } else if (does === 'map' && near) openMap('map')
@@ -508,8 +591,8 @@ export default function ReelsPage() {
               )}
               <div className={prompt ? 'min-h-[500px] flex-1' : 'min-h-0 flex-1'}>
                 {reel ? (
-                  <ReelSlide id={reel.id} index={at} canPrevious={canPrevious} canNext={canNext} onAction={act}>
-                    <ReelStage key={reel.id} reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={canPrevious} canNext={canNext} arrows={arrows} before={shown[at - 1]} after={shown[at + 1]} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} />
+                  <ReelSlide id={reel.id} index={at} motion={motion} keep={playing} canPrevious={canPrevious} canNext={canNext} onAction={(to) => act(to === 'next' ? 'nextMeeting' : 'previousMeeting')}>
+                    <ReelStage reel={reel} playing={playing} following={reader.signedIn && followed.has(reel.jurisdictionId ?? '')} position={position} canPrevious={canPrevious || previousHere !== null} canNext={canNext || nextHere !== null} canPreviousMeeting={canPrevious} canNextMeeting={canNext} before={previousHere ?? clipOfPreviousMeeting} after={nextClip} meetingBefore={clipOfPreviousMeeting} meetingAfter={clipOfNextMeeting} onPlay={() => setPlayingIn(playKey)} onAction={act} onSaved={() => setPrompt(null)} onMap={openMap} wide={wide} onTopic={choice?.kind === 'theme' && choice.value === reel.theme ? undefined : (theme) => choose({ kind: 'theme', value: theme })} onTopicSlug={(slug) => choose({ kind: 'topic', value: slug })} topicSlug={choice?.kind === 'topic' ? choice.value : undefined} onMoment={playMoment} upNext={upNext} onUpNext={playUpNext} holdNext={prompt !== null} backTo={last?.headline ?? null} onBack={goBack} />
                   </ReelSlide>
                 ) : ended ? (
                   <ReelsEnd total={total ?? shown.length} name={label?.name ?? null} onPrevious={() => act('previous')} onClear={clear} />
@@ -520,8 +603,8 @@ export default function ReelsPage() {
             </>
           )}
         </div>
-        {arrows && <ReelPager canPrevious={canPrevious} canNext={reel !== undefined && canNext} onPrevious={() => act('previous')} onNext={() => act('next')} />}
-        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} upNext={shown.slice(at + 1, at + 4)} onUpNext={playListed} /> : <div className="flex-1" />)}
+        {arrows && <ReelPager canPrevious={canPrevious} canNext={reel !== undefined && canNext} onPrevious={() => act('previousMeeting')} onNext={() => act('nextMeeting')} />}
+        {beside && (reel ? <MeetingPanel reel={reel} onPlay={playNext} upNext={shown.slice(nextMeetingIndex >= 0 ? nextMeetingIndex : at + 1).slice(0, 3)} onUpNext={playListed} /> : <div className="flex-1" />)}
       </main>
       {mapTab && near && !searching && (
         <Suspense fallback={null}>

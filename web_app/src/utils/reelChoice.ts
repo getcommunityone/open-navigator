@@ -101,17 +101,23 @@ type KeyPress = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & 
 const inside = (target: unknown, selector: string) => Boolean((target as Element | null)?.closest?.(selector))
 
 /**
- * What a key does on Reels: the arrows change the clip, M opens or closes the Topic map (once, however long it is held),
- * Space plays. Nothing where the keyboard belongs to a field, and a button in focus keeps Space: it presses it. Page Up and
- * Page Down change the clip too, unless there is something to scroll: a window too short for the page, or the panel in focus.
+ * What a key does on Reels: left and right go through a meeting's clips, up and down from meeting to meeting, M opens or
+ * closes the Topic map (once, however long it is held), Space plays. Nothing where the keyboard belongs to a field, and a
+ * button in focus keeps Space: it presses it. Page Up and Page Down change the meeting too, unless there is something to
+ * scroll: a window too short for the page, or the panel in focus.
  */
-export function reelKey(e: KeyPress, pageScrolls = false): 'next' | 'previous' | 'map' | 'play' | null {
+export function reelKey(e: KeyPress, pageScrolls = false): 'next' | 'previous' | 'nextMeeting' | 'previousMeeting' | 'map' | 'play' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || inside(e.target, 'input, textarea, select, [contenteditable="true"]')) return null
-  if (e.key === 'ArrowDown') return 'next'
-  if (e.key === 'ArrowUp') return 'previous'
+  if (e.key === 'ArrowDown') return 'nextMeeting'
+  if (e.key === 'ArrowUp') return 'previousMeeting'
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    // A slider, a row of tabs and a sheet use these two keys themselves.
+    if (inside(e.target, '[role="slider"], [role="tablist"], [role="dialog"]')) return null
+    return e.key === 'ArrowRight' ? 'next' : 'previous'
+  }
   if (e.key === 'PageDown' || e.key === 'PageUp') {
     if (pageScrolls || inside(e.target, '[data-testid="meeting-panel"], [role="dialog"]')) return null
-    return e.key === 'PageDown' ? 'next' : 'previous'
+    return e.key === 'PageDown' ? 'nextMeeting' : 'previousMeeting'
   }
   if (e.key.toLowerCase() === 'm') return e.repeat ? null : 'map'
   return e.key === ' ' && !inside(e.target, 'button, summary, [role="button"]') ? 'play' : null

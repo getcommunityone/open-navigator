@@ -56,7 +56,9 @@ const YT_ID = /^[A-Za-z0-9_-]{11}$/
 /** A served clip as a reel. Null when it can't be played: the API already holds both rules, this is a second check. */
 export function reelFromClip(clip: ReelClip): Reel | null {
   const start = Math.floor(clip.start_seconds)
-  const end = Math.floor(clip.end_seconds)
+  // It plays on to where the discussion ends, when the list says where (#5900); else to the second it was cut at.
+  const { discussion_end_seconds: said } = clip as ReelClip & { discussion_end_seconds?: number | null }
+  const end = Math.floor(Math.max(clip.end_seconds, said ?? 0))
   const player: Reel['player'] = clip.player === 'file' ? 'file' : 'youtube'
   const mediaUrl = player === 'file' && isSafeMediaUrl(clip.media_url) ? clip.media_url! : null
   if (end - start < MIN_CLIP_SECONDS) return null
@@ -164,6 +166,22 @@ export function withPicked(reels: readonly Reel[], picked: readonly PickedReel[]
  */
 export function playOrder(reels: readonly Reel[], picked: readonly PickedReel[], skipped: readonly string[], linked: string | null): Reel[] {
   return withPicked(shownReels(reels, [], linked), picked).filter((r) => r.id === linked || !skipped.includes(r.id))
+}
+
+/** A clip with no meeting on record is a meeting of its own. */
+const meetingOf = (r: Pick<Reel, 'id' | 'meetingId'>) => (r.meetingId === null ? r.id : r.meetingId)
+
+/** Where the next meeting starts: the first clip further on from a meeting not already met in the list; -1 when none is loaded. */
+export function nextMeetingAt(shown: readonly Pick<Reel, 'id' | 'meetingId'>[], at: number): number {
+  const met = new Set(shown.slice(0, at + 1).map(meetingOf))
+  return shown.findIndex((r, i) => i > at && !met.has(meetingOf(r)))
+}
+
+/** The nearest clip back that is from another meeting than the one at `at`; -1 when there is none. */
+export function previousMeetingAt(shown: readonly Pick<Reel, 'id' | 'meetingId'>[], at: number): number {
+  const here = shown[at]
+  for (let i = Math.min(at, shown.length) - 1; i >= 0; i--) if (!here || meetingOf(shown[i]!) !== meetingOf(here)) return i
+  return -1
 }
 
 /** The offset of the feed's next page; undefined once `total` is reached. A page may hold fewer than `limit` clips. */
@@ -285,13 +303,13 @@ export function emptyReelsText(s: { followingTab: boolean; followsFailed: boolea
   return s.followingTab ? 'No clips yet from your towns and topics.' : 'No clips to show yet.'
 }
 
-export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | null
+export type Swipe = 'follow' | 'skip' | 'next' | 'previous' | 'nextMeeting' | 'previousMeeting' | null
 
-/** Right follows, left skips, up is the next reel, down the one before. A short drag does nothing. */
+/** Left is the next clip, right the one before; up is the next meeting, down the one before. A short drag does nothing. */
 export function swipeAction(dx: number, dy: number, threshold = 80): Swipe {
   if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold) return null
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'follow' : 'skip'
-  return dy < 0 ? 'next' : 'previous'
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'next' : 'previous'
+  return dy < 0 ? 'nextMeeting' : 'previousMeeting'
 }
 
 /** Reader's Census block / block group carried in router state from /near-home (never in URL, analytics, or storage). */

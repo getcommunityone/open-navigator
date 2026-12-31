@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReelClip } from '../api/reels'
 import { youtubeClipEmbedUrl } from '../lib/youtubeEmbed'
-import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextOffset, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
+import { MAX_CLIP_SECONDS, emptyReelsText, followStep, interleave, myReelSources, nextMeetingAt, nextOffset, previousMeetingAt, playOrder, positionLabel, reelFromClip, reelsTabLabel, shownReels, swipeAction, topicSaid, voteTally, withPicked } from './reels'
 
 const clip: ReelClip = {
   reel_id: 'd1', kind: 'decision', event_decision_id: 'd1', event_meeting_id: 5, video_id: 'abcdefghijk', player: 'youtube', start_seconds: 10.7, end_seconds: 70.7,
@@ -168,9 +168,24 @@ describe('why there is no clip', () => {
   })
 })
 
+describe('playing on past the first minute (#5900)', () => {
+  const served = (discussion_end_seconds?: number | null) => reelFromClip({ ...clip, discussion_end_seconds } as ReelClip)!.end
+  it('plays to where the discussion ends when the list says, and never stops before the clip does', () => {
+    expect([served(400.9), served(null), served(undefined), served(12)]).toEqual([400, 70, 70, 70])
+  })
+})
+
+describe('the next meeting in a list, and the one before', () => {
+  const list = ([['a', 1], ['b', 1], ['c', 2], ['d', 1], ['e', null], ['f', 3]] as const).map(([id, meetingId]) => ({ id, meetingId }))
+  it('skips the rest of this meeting and any already met, and counts a clip with no meeting as its own', () => {
+    expect([nextMeetingAt(list, 0), nextMeetingAt(list, 2), nextMeetingAt(list, 4), nextMeetingAt(list, 5)]).toEqual([2, 4, 5, -1])
+    expect([previousMeetingAt(list, 3), previousMeetingAt(list, 1), previousMeetingAt(list, 6)]).toEqual([2, -1, 5])
+  })
+})
+
 describe('swipes', () => {
-  it('right follows, left skips, up and down move, a nudge does nothing', () => {
-    expect([swipeAction(120, 0), swipeAction(-120, 0), swipeAction(0, -120), swipeAction(0, 120), swipeAction(20, 20)]).toEqual(['follow', 'skip', 'next', 'previous', null])
+  it('goes sideways through a meeting, up and down between meetings, and a nudge does nothing', () => {
+    expect([swipeAction(-120, 0), swipeAction(120, 0), swipeAction(0, -120), swipeAction(0, 120), swipeAction(20, 20)]).toEqual(['next', 'previous', 'nextMeeting', 'previousMeeting', null])
   })
 })
 

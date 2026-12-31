@@ -13,6 +13,10 @@ export interface FileReelPlayerHandle {
   toggle: () => void
   toggleMute: () => void
   replay: () => void
+  /** Back or on by `by` seconds; the clip's end no longer stops the recording. False with no video. */
+  seek: (by: number) => boolean
+  /** On from the clip's last second, with no end. */
+  keepWatching: () => void
 }
 
 export interface FileReelPlayerProps {
@@ -58,6 +62,8 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const initialSeekDone = useRef(false)
   const endedRef = useRef(false)
+  /** The reader moved about, or asked for more: the end second no longer stops the recording. */
+  const freeRef = useRef(false)
   const lastStateRef = useRef<FilePlayerState | null>(null)
   const [failed, setFailed] = useState(false)
   const [take, setTake] = useState(0)
@@ -115,6 +121,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     initialSeekDone.current = false
     endedRef.current = false
     lastStateRef.current = null
+    freeRef.current = false
     if (clockRef) clockRef.current = null
     setFailed(false)
   }, [mediaUrl, take, clockRef])
@@ -133,7 +140,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
       if (endedRef.current) return
       endedRef.current = true
       if (!video.paused) video.pause()
-      if (hasEnd && video.currentTime > end) video.currentTime = end
+      if (hasEnd && !freeRef.current && video.currentTime > end) video.currentTime = end
       syncClock(video)
       report('ended')
       onEnded?.()
@@ -145,15 +152,41 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     const video = videoRef.current
     if (!video) return
     endedRef.current = false
+    freeRef.current = false
     video.currentTime = start
     startPlayback(video)
   }, [start, startPlayback])
 
+  const seek = useCallback(
+    (by: number) => {
+      const video = videoRef.current
+      if (!video) return false
+      const wasOver = endedRef.current || video.ended
+      freeRef.current = true
+      endedRef.current = false
+      video.currentTime = Math.max(0, video.currentTime + by)
+      if (wasOver) startPlayback(video)
+      return true
+    },
+    [startPlayback],
+  )
+
+  const keepWatching = useCallback(() => {
+    const video = videoRef.current
+    if (!video) return
+    freeRef.current = true
+    endedRef.current = false
+    // Setting the time also lifts the end the address gave the browser (#t=start,end).
+    video.currentTime = end
+    startPlayback(video)
+  }, [end, startPlayback])
+
   const play = useCallback(() => {
     const video = videoRef.current
     if (!video) return
-    if (endedRef.current || video.ended || (hasEnd && video.currentTime >= end - END_EPSILON)) {
+    if (endedRef.current || video.ended || (hasEnd && !freeRef.current && video.currentTime >= end - END_EPSILON)) {
       endedRef.current = false
+      freeRef.current = false
       video.currentTime = start
     }
     startPlayback(video)
@@ -179,7 +212,9 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     video.muted = !video.muted
   }, [])
 
-  useImperativeHandle(ref, () => ({ play, pause, toggle, toggleMute, replay }), [
+  useImperativeHandle(ref, () => ({ play, pause, toggle, toggleMute, replay, seek, keepWatching }), [
+    keepWatching,
+    seek,
     pause,
     play,
     replay,
@@ -200,7 +235,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     const video = videoRef.current
     if (!video) return
     syncClock(video)
-    if (hasReachedClipEnd(video.currentTime, end, hasEnd)) {
+    if (hasReachedClipEnd(video.currentTime, end, hasEnd && !freeRef.current)) {
       markEnded(video)
     }
   }
@@ -214,7 +249,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
   const handlePlay = () => {
     const video = videoRef.current
     if (!video) return
-    if (endedRef.current || (hasEnd && video.currentTime >= end - END_EPSILON)) {
+    if (endedRef.current || (hasEnd && !freeRef.current && video.currentTime >= end - END_EPSILON)) {
       endedRef.current = false
       video.currentTime = start
     }
@@ -226,7 +261,7 @@ const FileReelPlayer = forwardRef<FileReelPlayerHandle, FileReelPlayerProps>(fun
     const video = videoRef.current
     if (!video) return
     syncClock(video)
-    if (endedRef.current || video.ended || hasReachedClipEnd(video.currentTime, end, hasEnd)) return
+    if (endedRef.current || video.ended || hasReachedClipEnd(video.currentTime, end, hasEnd && !freeRef.current)) return
     report('stopped')
   }
 

@@ -14,6 +14,15 @@ export interface NumberedMoment {
 export const numbered = (clips: readonly ReelClip[]): NumberedMoment[] =>
   clips.flatMap((c) => reelFromClip(c) ?? []).map((reel, i) => ({ n: i + 1, reel }))
 
+/**
+ * The meeting's clip just after (`1`) or before (`-1`) this one in time, passing over any the reader skipped; null at that
+ * end of the meeting. `clips` are the meeting's, in any order.
+ */
+export function meetingStep(clips: readonly Reel[], reel: Pick<Reel, 'id' | 'start'>, step: 1 | -1, skipped: readonly string[]): Reel | null {
+  const order = (a: Pick<Reel, 'id' | 'start'>, b: Pick<Reel, 'id' | 'start'>) => a.start - b.start || a.id.localeCompare(b.id)
+  return clips.filter((c) => order(c, reel) * step > 0 && !skipped.includes(c.id)).sort((a, b) => order(a, b) * step)[0] ?? null
+}
+
 /** A start past this is a fault in the recording's times, not a long meeting. */
 export const LATEST_START = 12 * 3600
 

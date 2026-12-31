@@ -356,7 +356,7 @@ describe('the page', () => {
   })
   it('puts a moment played from the panel right after the clip on screen, and leaves the map’s own step in the history alone', () => {
     const source = readFileSync(new URL('../../pages/ReelsPage.tsx', import.meta.url), 'utf8')
-    expect(source).toContain('<MeetingPanel reel={reel} onPlay={playNext} upNext={shown.slice(at + 1, at + 4)} onUpNext={playListed} />')
+    expect(source).toContain('<MeetingPanel reel={reel} onPlay={playNext} upNext={shown.slice(nextMeetingIndex >= 0 ? nextMeetingIndex : at + 1).slice(0, 3)} onUpNext={playListed} />')
     const next = source.slice(source.indexOf('const playNext'), source.indexOf('const playMoment'))
     expect(next).toContain('{ reel: chosen, after: near.id }')
     expect(next).not.toContain('closeMap')
