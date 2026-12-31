@@ -23,9 +23,11 @@ FEED = LocalNewsFeed(feed_id="thread", outlet="Example Thread", state_code="AL",
 
 COUNCIL = "City Council approves rezoning for new homes"
 BUDGET = "County approves budget for roads"
+HOLIDAY = "City Council approves closing City Hall on New Year's Eve"  # Eve is no person here (#5928)
 LEFT_OUT = (
     "City Council votes to name street for football coach",
     "City Council approves Mary Jones rezoning request",  # a private name
+    "City Council approves Eve Jones rezoning request",
     "City Council approves zoning for porn shop",  # not for a general audience
 )
 
@@ -48,9 +50,9 @@ SERVED_INPUTS = """
     INSERT INTO news_outlet VALUES ('https://www.thread.example.org', 'Example Thread', 'example-thread');
     INSERT INTO jurisdictions VALUES ('town_1', 'AL', 'Alabama', 'Exampleville', 'city'),
         ('state_al', 'AL', 'Alabama', 'Alabama', 'state');
-    INSERT INTO news_given_names VALUES ('mary');
+    INSERT INTO news_given_names VALUES ('mary'), ('eve');
     INSERT INTO news_given_name_ordinary_words VALUES ('grace');
-    INSERT INTO news_non_person_names VALUES ('rural king');
+    INSERT INTO news_non_person_names VALUES ('rural king'), ('new year s eve');
     INSERT INTO news_withhold_terms VALUES ('arrested', false), ('DUI', true);
     INSERT INTO trending_term_public_figure VALUES ('nobody listed');
 """
@@ -112,13 +114,13 @@ def _night(dsn: str, monkeypatch, titles: list[str]) -> of.RunSummary:
 
 @pytest.mark.db
 def test_a_feed_story_reaches_the_town_page_and_unsafe_or_private_ones_do_not(own_db: str, monkeypatch) -> None:
-    first = _night(own_db, monkeypatch, [COUNCIL, *LEFT_OUT])
-    assert (first.stories, first.new) == (4, 4)
+    first = _night(own_db, monkeypatch, [COUNCIL, HOLIDAY, *LEFT_OUT])
+    assert (first.stories, first.new) == (6, 6)
     seen = _rows(own_db, "SELECT max(last_seen_at) FROM bronze.bronze_news_item")[0][0]
 
-    second = _night(own_db, monkeypatch, [BUDGET, COUNCIL, *LEFT_OUT])
-    assert (second.stories, second.new) == (5, 1)  # only the budget story is new
-    assert _rows(own_db, "SELECT count(*) FROM bronze.bronze_news_item")[0][0] == 5  # bronze keeps every headline
+    second = _night(own_db, monkeypatch, [BUDGET, COUNCIL, HOLIDAY, *LEFT_OUT])
+    assert (second.stories, second.new) == (7, 1)  # only the budget story is new
+    assert _rows(own_db, "SELECT count(*) FROM bronze.bronze_news_item")[0][0] == 7  # bronze keeps every headline
 
     _rows(own_db, SERVED_INPUTS)
     _rows(own_db, f"CREATE VIEW stg_news_item AS {_model_sql('staging/stg_news_item.sql')}")
@@ -129,6 +131,7 @@ def test_a_feed_story_reaches_the_town_page_and_unsafe_or_private_ones_do_not(ow
     served = _rows(own_db, "SELECT title, publisher, jurisdiction_id, archive_url, story_at_precision "
                            "FROM place_local_news ORDER BY title")
     assert served == [
+        (HOLIDAY, "Example Thread", "town_1", None, "exact"),
         (COUNCIL, "Example Thread", "town_1", None, "exact"),
         (BUDGET, "Example Thread", "town_1", None, "exact"),
     ]

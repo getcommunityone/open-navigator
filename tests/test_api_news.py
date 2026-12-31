@@ -316,6 +316,16 @@ def test_a_given_name_in_a_county_name_passes_when_the_state_is_known(title):
     assert news_gate.headline_withheld(title, state_code="AL") is None
 
 
+@pytest.mark.parametrize("title", ["Metro Animal Shelter Reopens Christmas Eve", "City Offices Close on New Year's Eve", "City offices close on New Year’s Eve", "New Years Eve road closures"])
+def test_a_holiday_is_not_a_person_5928(title):
+    assert news_gate.headline_withheld(title, state_code="AL") is None
+
+
+@pytest.mark.parametrize("title", ["Eve Example speaks at council", "John King reopens the shelter on Christmas Eve", "Council's Eve Example resigns"])
+def test_a_person_beside_a_holiday_is_still_withheld_5928(title):
+    assert news_gate.headline_withheld(title, state_code="AL") == "name"
+
+
 def test_a_person_with_a_place_surname_is_still_withheld():
     assert not news_routes.passes_name_gate("John Walker arrested after data center vote", "AL", "Tuscaloosa")
     assert news_gate.headline_withheld("John Walker speaks against data center rezoning", state_code="AL") == "name"
