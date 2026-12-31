@@ -25,6 +25,9 @@ for photo-quality pictures, made with Gemini, on December 17, 2026. They replace
   of real places." on December 19, 2026, at the owner's request.
 - **Never a real place or person.** The prompt asks for an ordinary small town, with no people, words, logos, flags, and no
   religious or political symbols. Look at each new picture before it goes in.
+- **A meeting with no recording gets one in a row of cards** ([#5824](https://github.com/getcommunityone/open-navigator/issues/5824)).
+  In the swipe rows on a place's home page (Latest meetings, Disputed decisions), a card with no video shows the picture its
+  title names, with none repeated in the row, and one line under the row carries the credit. A card with a video keeps its still.
 - Nothing that looks like data: the money picture shows a calculator and coins, not a chart.
 - They are decoration. They have no alt text, because the headline already says what the story is about.
 - A real picture comes first where we have one: a town's banner keeps its real photo

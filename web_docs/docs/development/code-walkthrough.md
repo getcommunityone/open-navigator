@@ -169,7 +169,9 @@ Moving Fast, Watch Next) are views over that score.
   ([#1045](https://github.com/getcommunityone/open-navigator/issues/1045)).
 - A card with nothing in its window widens on its own (past month, 3 months, year, all time) and says which window
   it shows; a failed request retries once, then says it failed, with Try again
-  ([#1877](https://github.com/getcommunityone/open-navigator/issues/1877)).
+  ([#1877](https://github.com/getcommunityone/open-navigator/issues/1877)). Only Disputed decisions decides the widening:
+  Minutes compared ignores the window, so its cards are in every one
+  ([#5824](https://github.com/getcommunityone/open-navigator/issues/5824)).
 - Each Contested, Money Moves and Watch Next card carries one sentence under its headline: with no search filter,
   the first sentence of the decision's summary (`lead_in` in `lenses.py`, cut at 200 characters); under a filter, only
   the matched passage. The home page states how cards are picked: Contested "Most opposing views first" (`conflict`,

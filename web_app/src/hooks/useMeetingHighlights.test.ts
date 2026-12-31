@@ -47,3 +47,14 @@ describe('recentMeetingsParams (#5343)', () => {
     expect(src).toContain('No meetings with analysed decisions are on file yet.')
   })
 })
+
+describe('noDisputed (#5824)', () => {
+  const block = (id: string, n: number) => ({ id, label: id, placeholder: n === 0, cards: Array.from({ length: n }, () => ({ headline: 'h', jurisdiction: 'j', stats: [] })) })
+  it('is empty while only Minutes compared, which ignores the window, has a card', () => {
+    expect(highlights.noDisputed({ lenses: [block('contested', 0), block('flags', 1)], activity: [] })).toBe(true)
+    expect(highlights.noDisputed({ lenses: [block('flags', 1)], activity: [] })).toBe(true)
+  })
+  it('is not empty once a disputed decision is there', () => {
+    expect(highlights.noDisputed({ lenses: [block('contested', 1), block('flags', 0)], activity: [] })).toBe(false)
+  })
+})
