@@ -1,18 +1,21 @@
 // @vitest-environment node
 import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../hooks/useTopicStories', () => ({ useTopicStories: () => ({ live: [] }) }))
-vi.mock('../hooks/useSearchSuggestions', () => ({ useSearchSuggestions: () => ({ panel: [], loading: false }) }))
+vi.mock('../hooks/useSearchSuggestions', () => ({ townsKey: (t: string) => [t], useSearchSuggestions: () => ({ panel: [], loading: false }) }))
 
 import HeaderSearch, { HEADER_SEARCH_WORDS, LOOKING_FOR, startTopic, submitAction, zipHandOff } from './HeaderSearch'
 
 const draw = (props: Partial<Parameters<typeof HeaderSearch>[0]> = {}) =>
   renderToStaticMarkup(
-    <MemoryRouter>
-      <HeaderSearch place={{}} {...props} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <HeaderSearch place={{}} {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 
 describe('search by type', () => {

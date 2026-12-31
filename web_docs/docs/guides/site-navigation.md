@@ -183,6 +183,10 @@ back to page 1.
   that name, the topics, choosing a town and the meeting chat (`NothingFound.tsx`).
 - **Before a search** the page offers words to try and the lookups that aren't a word search: who governs a home,
   community data and comparing communities (`SearchStart.tsx`).
+- **A town's name and state open the town** ([#5806](https://github.com/getcommunityone/open-navigator/issues/5806)). Enter
+  on "stockbridge, ga" opens Stockbridge's page from any search box, whatever town the reader is in (`townToOpen` in
+  `townSuggestions.ts`). A name alone may be several towns or a topic, so it is searched for, and the towns with that
+  exact name are offered over the results (`TownsNamed`).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
