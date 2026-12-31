@@ -238,6 +238,8 @@ matched as materialized (
                     select 1 from regexp_matches(r.recording_name, '\m(?:city|town|township|village|borough|county) of ([a-z]+)', 'gi') as g(place)
                     where position(lower(g.place[1]) in lower(d.place_name)) = 0
                 )
+                -- "Franklin Township" filed under Franklin borough: a place with a 7-digit code is not a township
+                and not (d.jurisdiction_id ~ '_[0-9]{7}$' and strpos(lower(r.recording_name), lower(d.place_name) || ' township') > 0)
             )),
             false
         )                                                           as is_same_board,

@@ -67,6 +67,11 @@ export function documentButtons(docs: OfficialDocument[], tied = true): Document
   })
 }
 
+/** What a button says when its file doesn't open on our page. A copy archive.org saved is not the original (#5880). */
+export function opensElsewhere(url: string): string {
+  return /^https?:\/\/web\.archive\.org\//i.test(url) ? 'Opens the copy archive.org saved, in a new tab' : 'Opens the original in a new tab'
+}
+
 export const SHOWN_AT_FIRST = 4
 
 /** The buttons shown at first and the ones behind "Show more". Every kind of file held gets one of the first places. */

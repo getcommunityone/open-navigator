@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, ExternalLink, FileText, Files } from 'lucide-react'
 import { fetchOfficialDocuments, type OfficialDocument, type OfficialDocumentsResponse } from '../../api/meetingDocuments'
 import { withSpan } from '../../instrumentation'
-import { documentButtons, documentTarget, firstAndRest, type DocumentButton } from '../../utils/officialDocuments'
+import { documentButtons, documentTarget, firstAndRest, opensElsewhere, type DocumentButton } from '../../utils/officialDocuments'
 import { townPath } from '../../utils/townPaths'
 import { DocumentViewerProvider, useDocumentViewer } from '../DocumentViewerContext'
 import PanelSkeleton from '../loading/PanelSkeleton'
@@ -45,7 +45,7 @@ function FileButton({ button, tied }: { button: DocumentButton; tied: boolean })
       <span className="min-w-0">
         <span className="block break-words text-base font-bold">{label}</span>
         {detail && <span className="line-clamp-2 break-words text-sm font-normal text-stone-700">{detail}</span>}
-        {!here && <span className="block text-sm font-normal text-stone-700">Opens the original in a new tab</span>}
+        {!here && <span className="block text-sm font-normal text-stone-700">{opensElsewhere(doc.document_url)}</span>}
       </span>
       {!here && <ExternalLink size={16} aria-hidden="true" className="shrink-0" />}
     </>

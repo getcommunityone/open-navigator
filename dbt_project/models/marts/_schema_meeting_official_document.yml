@@ -241,7 +241,7 @@ unit_tests:
     description: >
       A file known only by its address (source web_archive) goes to the recording of the same board and day. It doesn't when
       its name holds a word the recording's lacks, when it is a conference and the recording a meeting, when the recording
-      names another town or a board of health, or when an Indiana county council's agenda meets the commissioners' recording. It goes to nobody's
+      names another town, a township of the same name or a board of health, or when an Indiana county council's agenda meets the commissioners' recording. It goes to nobody's
       meeting when it has no board. It is left out when another source has the board's file of that kind, and that source's
       match stays as it was. An agenda and its packet are both the meeting's.
     model: meeting_official_document
@@ -254,12 +254,14 @@ unit_tests:
           - {video_id: 'town0000001', jurisdiction_id: 'd', state_code: 'OH', state: 'Ohio', meeting_date: '2026-02-05', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'comm0000001', jurisdiction_id: 'e', state_code: 'IN', state: 'Indiana', meeting_date: '2026-02-06', body_type: 'county_commission', body_name: 'County Commissioner Meeting'}
           - {video_id: 'coun0000001', jurisdiction_id: 'e', state_code: 'IN', state: 'Indiana', meeting_date: '2026-02-06', body_type: 'county_commission', body_name: 'County Council Meeting'}
+          - {video_id: 'township001', jurisdiction_id: 'franklin_3424930', state_code: 'NJ', state: 'New Jersey', meeting_date: '2026-02-10', body_type: 'council', body_name: 'Council'}
           - {video_id: 'health00001', jurisdiction_id: 'h', state_code: 'CO', state: 'Colorado', meeting_date: '2026-02-09', body_type: 'county_commission', body_name: 'County Board'}
           - {video_id: 'held0000001', jurisdiction_id: 'f', state_code: 'OH', state: 'Ohio', meeting_date: '2026-02-07', body_type: 'council', body_name: 'City Council'}
           - {video_id: 'none0000001', jurisdiction_id: 'g', state_code: 'OH', state: 'Ohio', meeting_date: '2026-02-08', body_type: 'council', body_name: 'City Council'}
       - input: ref('int_recorded_meeting')
         rows:
           - {video_id: 'town0000001', title: 'City of Rivertown Council Meeting'}
+          - {video_id: 'township001', title: 'Franklin Township NJ Council Meeting'}
           - {video_id: 'health00001', title: 'Mesa County Board of Health Meeting February 9, 2026'}
       - input: ref('meeting_source_map')
         rows: []
@@ -274,6 +276,7 @@ unit_tests:
           - {jurisdiction_id: 'e', name: 'Glen County', jurisdiction_type: 'county'}
           - {jurisdiction_id: 'f', name: 'Ivy', jurisdiction_type: 'municipality'}
           - {jurisdiction_id: 'g', name: 'Kent', jurisdiction_type: 'municipality'}
+          - {jurisdiction_id: 'franklin_3424930', name: 'Franklin', jurisdiction_type: 'city'}
           - {jurisdiction_id: 'h', name: 'Mesa County', jurisdiction_type: 'county'}
       - input: ref('meeting_body_type_pattern')
         rows:
@@ -291,6 +294,7 @@ unit_tests:
           - {document_url: 'https://web.archive.org/web/20260301000000if_/https://f.gov/council.pdf', document_type: 'agenda', jurisdiction_id: 'f', doc_date: '2026-02-07', meeting_title: 'City Council Regular Meeting', source: 'web_archive'}
           - {document_url: 'https://f.legistar.com/1', document_type: 'agenda', jurisdiction_id: 'f', doc_date: '2026-02-07', meeting_title: 'City Council', source: 'legistar'}
           - {document_url: 'https://web.archive.org/web/20260301000000if_/https://g.gov/02082026.pdf', document_type: 'agenda', jurisdiction_id: 'g', doc_date: '2026-02-08', meeting_title: null, source: 'web_archive'}
+          - {document_url: 'https://web.archive.org/web/20260301000000if_/https://franklin.gov/council.pdf', document_type: 'agenda', jurisdiction_id: 'franklin_3424930', doc_date: '2026-02-10', meeting_title: 'Council', source: 'web_archive'}
           - {document_url: 'https://web.archive.org/web/20260301000000if_/https://h.gov/bocc.pdf', document_type: 'minutes', jurisdiction_id: 'h', doc_date: '2026-02-09', meeting_title: 'Board of Commissioners', source: 'web_archive'}
     expect:
       rows:
@@ -301,6 +305,7 @@ unit_tests:
         - {video_id: 'town0000001', document_url: 'https://web.archive.org/web/20260301000000if_/https://d.gov/council.pdf', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'comm0000001', document_url: 'https://web.archive.org/web/20260301000000if_/https://e.gov/council.pdf', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'coun0000001', document_url: 'https://web.archive.org/web/20260301000000if_/https://e.gov/council.pdf', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
+        - {video_id: 'township001', document_url: 'https://web.archive.org/web/20260301000000if_/https://franklin.gov/council.pdf', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'health00001', document_url: 'https://web.archive.org/web/20260301000000if_/https://h.gov/bocc.pdf', document_type: 'minutes', match_basis: 'same_place_and_day', is_this_meeting: false}
         - {video_id: 'held0000001', document_url: 'https://f.legistar.com/1', document_type: 'agenda', match_basis: 'same_board', is_this_meeting: true}
         - {video_id: 'none0000001', document_url: 'https://web.archive.org/web/20260301000000if_/https://g.gov/02082026.pdf', document_type: 'agenda', match_basis: 'same_place_and_day', is_this_meeting: false}
