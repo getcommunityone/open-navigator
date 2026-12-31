@@ -60,6 +60,18 @@ new headline has no answer, and a free word rule decides (`dbt_project/macros/lo
 a headline that names a council, commission, board, ordinance, zoning or public hearing and what was done, and leaves
 out sport, clubs, state boards, university boards, commentary and news about the members themselves.
 
+### Roads, shelters and other public services
+
+A second free word rule (`dbt_project/macros/local_public_service_headline.sql`, #5823) takes headlines about public
+works and services when Jev has no answer: a bridge replacement starting, a road or sewer repair, a county opening a warm
+shelter, an animal shelter reopening. The first rule missed these, because no council or board is named. On the
+Tuscaloosa Thread's 35 headlines of December 21 to 29 it adds three: the Woolsey Finnell Bridge replacement, the
+county's warm shelter and the Metro Animal Shelter reopening.
+
+Jev was asked only whether a local government is acting, so its answers can't grade this rule. On December 30, 2026 we
+read the 66 headlines it adds on the half of Jev's 98,063 not used to write it. Four were a charity's or a state agency's
+work; words for charities were then added to what it leaves out.
+
 ### How well the rule agrees with Jev
 
 Measured on December 30, 2026 against the 98,063 headlines Jev had answered. **Precision** is the share of the rule's
@@ -73,7 +85,7 @@ picks Jev also said yes to. **Recall** is the share of Jev's yeses the rule pick
 | GDELT | 17,793 | 0.945 | 0.359 |
 
 The rule is strict on purpose: a football story shown as government news is worse than a missed one. It misses about
-two in three of the headlines Jev would take. On the Tuscaloosa Thread's 35 headlines of December 21 to 29 it took
+two in three of the headlines Jev would take. On the Tuscaloosa Thread's 35 headlines of December 21 to 29 it alone took
 none: they were sport, weather, fires, holidays and state news.
 
 To measure it again (read-only):
