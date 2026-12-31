@@ -1,8 +1,11 @@
 // A phone keeps the "mouse over" look after a tap, so the site's hover styles are for a mouse only (#5863).
 import { describe, expect, it } from 'vitest'
 import postcss from 'postcss'
-import tailwind from 'tailwindcss'
-import config from '../../tailwind.config.js'
+import tailwind, { type Config } from 'tailwindcss'
+// @ts-expect-error a plain JavaScript file with no types of its own
+import settings from '../../tailwind.config.js'
+
+const config = settings as Config
 
 describe('hover styles', () => {
   it('are only for a device with a real pointer', async () => {
