@@ -10,6 +10,7 @@ import MyTownsRow from '../../components/place/MyTownsRow'
 import NicknameLine from '../../components/place/PlaceNickname'
 import TownMoreTabs from '../../components/place/TownMoreTabs'
 import TownLinks from '../../components/place/TownLinks'
+import TownMenu from '../../components/place/TownMenu'
 import WeeklyStrip from '../../components/place/WeeklyStrip'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import type { StoryPictureName } from '../../utils/storyPictures'
@@ -40,7 +41,7 @@ import { useDocumentTitle } from '../../utils/useDocumentTitle'
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
  * the newspaper masthead on the town's own photo with its credit (#4326), one line offering the weekly email with Make this
- * my town and Save beside it (#5542), then the tabs.
+ * my town beside it (#5542) and Save, Map and Find another town in one menu (#5790), then the tabs.
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
@@ -117,7 +118,7 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
   }
   return (
     <div>
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600 max-sm:mb-2" data-testid="town-crumbs">
         <ol className="flex flex-wrap items-center gap-x-2">
           {crumbs.map((c, i) => (
             <li key={`${i}-${c.label}`} className="flex items-center gap-x-2">
@@ -148,11 +149,16 @@ export function TownMasthead({ place, photo, fallbackPicture, front, weekly = tr
       </PlacePhotoHeader>
       {/* One subscribe action (release review 2026-12-18, #5342): Follow and topic alerts are in the box it opens. Save stays:
           it is a bookmark, not a subscription. */}
-      <WeeklyStrip place={place}>
-        <TownLinks place={place} />
-        <MakeMyTown place={place} />
-        <span className="max-sm:-order-2"><SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact /></span>
-      </WeeklyStrip>
+      <WeeklyStrip
+        place={place}
+        own={<MakeMyTown place={place} />}
+        menu={
+          <TownMenu name={place.name}>
+            <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
+            <TownLinks place={place} />
+          </TownMenu>
+        }
+      />
 
       <nav aria-label={`${place.name} sections`} className="mt-2 flex items-center border-y-2 border-gray-900 sm:mt-3 sm:justify-center">
         <div className="relative flex min-w-0 items-center max-sm:flex-1" data-testid="town-tabs">

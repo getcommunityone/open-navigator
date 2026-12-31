@@ -37,7 +37,7 @@ export default function MakeMyTown({ place }: { place: PlaceIdentity }) {
   if (!loc || !view) return null
   if (view === 'kept' || view === 'trouble') {
     return (
-      <p ref={line} tabIndex={-1} role={view === 'trouble' ? 'alert' : 'status'} className={`flex min-h-[44px] items-center text-sm font-semibold focus:outline-none ${view === 'trouble' ? 'text-red-800' : 'text-gray-800'}`}>
+      <p ref={line} tabIndex={-1} role={view === 'trouble' ? 'alert' : 'status'} className={`flex min-h-[44px] items-center text-sm font-semibold focus:outline-none max-sm:order-3 ${view === 'trouble' ? 'text-red-800' : 'text-gray-800'}`}>
         {view === 'trouble' ? TROUBLE_LINE : `${plainTownName(place.name)} is now your town.`}
       </p>
     )
@@ -51,8 +51,8 @@ export default function MakeMyTown({ place }: { place: PlaceIdentity }) {
     setStep({ id, at: (await afterPick(work)) === 'trouble' ? 'trouble' : 'kept' })
   }
   return (
-    <button type="button" onClick={() => void press()} aria-disabled={view === 'saving' || undefined} data-testid="make-my-town" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50">
-      <MapPinIcon className="h-4 w-4" aria-hidden="true" />{view === 'saving' ? 'Making this my town…' : 'Make this my town'}
+    <button type="button" onClick={() => void press()} aria-disabled={view === 'saving' || undefined} data-testid="make-my-town" className="max-sm:order-3 max-sm:px-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50">
+      <MapPinIcon className="h-4 w-4 max-sm:hidden" aria-hidden="true" />{view === 'saving' ? 'Making this my town…' : 'Make this my town'}
     </button>
   )
 }

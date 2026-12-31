@@ -145,10 +145,12 @@
 }
 
 @media (max-width: 680px) {
-  .place-banner { min-height: 190px; }
-  .place-banner--plain { min-height: 150px; }
-  .place-banner__overlay { --fade: 48px; flex-direction: column; align-items: flex-start; padding: var(--fade) 16px 12px; }
-  .place-banner__name { margin: 4px 0 6px; }
+  /* Short on a phone, so the first decision is on the first screen (#5790). */
+  .place-banner { min-height: 120px; }
+  .place-banner--plain { min-height: 96px; }
+  .place-banner__overlay { --fade: 24px; gap: 4px; flex-direction: column; align-items: flex-start; padding: var(--fade) 14px 8px; }
+  .place-banner__eyebrow { display: none; }
+  .place-banner__name { margin: 0 0 4px; font-size: 1.9rem; }
   .place-banner__credit { max-width: 100%; text-align: left; }
 }
 
