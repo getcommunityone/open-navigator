@@ -95,4 +95,8 @@ Of 72 files opened with our own viewer's code, 69 opened. A few are pictures of 
 ## Where the files come from
 
 [Meeting platform readers](./meeting-platform-readers.md) lists the platforms. CivicPlus Agenda Center files came without a
-board name until #5716, so most of them are listed as other files of the day. Files archived on archive.org are #5717.
+board name until #5716, so most of them are listed as other files of the day.
+
+Files archive.org saved from governments' own websites (`source = 'web_archive'`, #5880) only fill gaps, and have stricter rules of
+their own: [Agendas and minutes archive.org saved](./web-archive-government-documents.md). A PDF of theirs opens on our page and a
+Word file or web page opens on archive.org.

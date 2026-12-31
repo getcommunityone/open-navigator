@@ -28,7 +28,7 @@
     newest saved. An older agenda CivicPlus moved aside ("ArchivedAgenda") goes when the place has a current one that day.
 
     document_url, the address a reader gets, is the copy archive.org saved: of 40 original addresses opened on 2026-12-31, 9
-    were gone and 15 gave us the file, while all 9 saved copies we tried opened
+    were gone and 15 gave us the file, while all 18 saved copies we tried opened
     (web_docs/docs/development/web-archive-government-documents.md). A PDF's address has "if_" after the time, which gives the
     file itself, so our own viewer can show it. original_url is the address on the government's own site.
 */

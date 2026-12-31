@@ -306,7 +306,10 @@ more. Many files are from earlier years: only some will match a recording. The f
 
 **The sum for all 1,366 places:** 34 seconds a place is about 13 hours, one request at a time. A GitHub Actions job ends after
 6 hours, so it needs three runs, best places first. If the sample holds, about 340 places would gain files (with 40 places, the
-true share could be anywhere from about 14 to 40 in 100). Nothing beyond the sample has been run.
+true share could be anywhere from about 14 to 40 in 100).
+
+**Since then:** 459 places were asked from this machine on 30 and 31 December 2026, and 347 answered. What was found, how it
+reaches a meeting page and how sure we are: [Agendas and minutes archive.org saved](./web-archive-government-documents.md) (#5880).
 
 ### Documents uploaded to archive.org
 
