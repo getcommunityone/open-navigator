@@ -5,7 +5,7 @@ title: "feat(meetings): play a Vimeo meeting recording on our own page (#5915)"
 author: jcbowyer
 reviewed_at: 2026-12-31
 reviewer: github-actions
-head_sha: d0e44e8f655e93eb0d56d219ddad190a1d58fb75
+head_sha: b4d6b7cc313ee93779d41082f9c177a52d3ffee6
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #5918 on `feat/5915-vimeo-meeting-page`. Heuristi
 ## Scope of Change
 
 - `api/routes/meeting_browse.py`
+- `pull_requests/pr-5918-review.md`
 - `tests/test_api_place_meeting_list_4605.py`
 - `web_app/src/App.tsx`
 - `web_app/src/api/meetings.ts`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #5918 on `feat/5915-vimeo-meeting-page`. Heuristi
 
 ## CI Status
 
-See the PR checks on `d0e44e8f655e`.
+See the PR checks on `b4d6b7cc313e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
