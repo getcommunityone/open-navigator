@@ -51,7 +51,8 @@ Open Publica MP4 recordings on archive.org.
   `dbt_project/macros/reel_topic_rules.sql`.
 - **Left out for safety,** on top of the rules under [What is left out](#what-is-left-out): a recording whose body or
   government we don't know, and a minute in which a speaker gives a home address or tells their own or a relative's story of illness, addiction, arrest or lost housing,
-  or uses strong language, or in which an age under 18 is said. The recording can't be redacted, so the whole clip goes.
+  or uses strong language, or in which an age under 18 is said. The rules read the captions with every run of spaces as one,
+  because some captions hold two (#5952). The recording can't be redacted, so the whole clip goes.
 - **One meeting, one clip of a moment.** A second upload of a meeting we have makes no clips (`int_meeting_copy__youtube`), nor does
   a recording from the same place, within three days, whose minute on the topic has the same phrases said as often. When we hold
   a meeting from both YouTube and Open Publica (`meeting_openpublica.in_our_archive`, `meeting_source_map`, or same-place
