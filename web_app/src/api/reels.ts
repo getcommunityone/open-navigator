@@ -28,24 +28,12 @@ export interface ReelQuery {
   q?: string
 }
 
-/** One area around the reader and how many clips it holds. "block_group" is never a word on the page. */
-export type ReelLevel = 'block' | 'block_group' | 'tract' | 'zip' | 'place'
-export interface ReelLevelTotal {
-  level: ReelLevel
-  total: number
-}
-/** `level`: the area these clips are from, null when no area has one. `levels`: the areas that can be asked for, narrowest first. */
-export type NearReelList = ReelList & { level: ReelLevel | null; levels: ReelLevelTotal[] }
-
-export interface NearReelQuery {
-  block?: string
-  block_group?: string
-  place?: string
-  /** Left out: the narrowest area with a clip. */
-  level?: ReelLevel
-  limit?: number
-  offset?: number
-}
+/** `level`: the area the clips are from, null when no area has one. `levels`: those that can be asked for, narrowest first. */
+export type NearReelList = components['schemas']['ReelsNear']
+export type NearReelQuery = Partial<components['schemas']['ReelsNearRequest']>
+export type ReelLevelTotal = NonNullable<NearReelList['levels']>[number]
+/** "block_group" is never a word on the page: it is part of the reader's neighborhood. */
+export type ReelLevel = ReelLevelTotal['level']
 
 /** Clips near the reader's saved area (#5841). The area is in the body, never the address or a log. */
 export async function fetchReelsNear(near: NearReelQuery): Promise<NearReelList> {
