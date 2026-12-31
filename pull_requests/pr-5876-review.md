@@ -1,72 +1,73 @@
 ---
 pr: 5876
+issue: 5835
 branch: feat/5835-meeting-breakdown
-title: "feat(meetings): share of the meeting by topic and speaker, with topics that filter the page (#5835)"
+title: "feat(meetings): share of the meeting by topic and speaker, with topics that filter the page"
 author: jcbowyer
 reviewed_at: 2026-12-31
-reviewer: github-actions
-head_sha: 6704d8b503bd5303f8140f26590c2f4f279c3583
-verdict: approve
+reviewer: claude-code
+head_sha: 295d8185c6d979c6cdd6dc0b5fafc1b3d8606538
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(meetings): share of the meeting by topic and speaker, with topics that filter the page (#5835)
+# PR 5876: feat(meetings): share of the meeting by topic and speaker, with topics that filter the page
 
 ## Summary
 
-Automated review (#648) for PR #5876 on `feat/5835-meeting-breakdown`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A meeting's page gets one card near its top: Open Publica's share of the conversation for each topic, and each speaker's
+share of the timed speaking. A topic is a button that filters the page's decisions and transcript to the lines that use the
+topic's own words. The Open Publica meeting page gets the topics. Every figure comes from the record or is counted from it,
+and a part with nothing on record isn't drawn. Nothing blocks a merge. Verdict: approve with nits.
 
 ## Scope of Change
 
-- `pull_requests/assets/5835/desktop.png`
-- `pull_requests/assets/5835/phone.png`
-- `web_app/src/components/MeetingPlayer.tsx`
-- `web_app/src/components/MeetingSummarySection.test.tsx`
-- `web_app/src/components/MeetingSummarySection.tsx`
-- `web_app/src/components/OpenPublicaTranscript.tsx`
-- `web_app/src/components/SpeakerTurnTranscript.tsx`
-- `web_app/src/components/meeting/MeetingBreakdown.tsx`
-- `web_app/src/components/meeting/TopicFilter.tsx`
-- `web_app/src/components/record/MeetingDecisions.tsx`
-- `web_app/src/components/record/OnThisPage.tsx`
-- `web_app/src/hooks/useMeetingWords.ts`
-- `web_app/src/hooks/useTopicLines.ts`
-- `web_app/src/lib/meetingBreakdown.test.ts`
-- `web_app/src/lib/meetingBreakdown.ts`
-- `web_app/src/lib/topicWords.test.ts`
-- `web_app/src/lib/topicWords.ts`
-- `web_app/src/pages/MeetingDetail.topic.test.tsx`
-- `web_app/src/pages/MeetingDetail.tsx`
-- `web_app/src/pages/OpenPublicaMeeting.tsx`
-- `web_docs/docs/development/meeting-breakdown.md`
-
-## CI Status
-
-See the PR checks on `6704d8b503bd`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- 21 files: `web_app` (card, topic filter, shared transcript reading, tests), one page in `web_docs`, two pictures.
+- No change to the API, the warehouse or `packages/`.
+- Range reviewed: `origin/main` (cfa4f9b34) to d3d955fc2.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None in this pull request. One follow-up:
 
-### 🔵 Nit (Minor)
+- **Overlap with #5838 (open).** Both change `web_app/src/pages/MeetingDetail.tsx` and
+  `web_app/src/components/record/MeetingDecisions.tsx`. #5838 adds more decisions to the list. The second to merge must
+  check that a pressed topic also filters those, and that the count in the line under the topics is still the count in the
+  list.
 
-None from automated heuristics.
+### 🔵 Nits
 
-## Verdict
+- `MeetingBreakdown.tsx`: the box that holds the speakers' place has a usual height (260 px on a phone, 210 px on a
+  computer). The real part ran from 94 to 334 px in five meetings. With the turns held back and then let through, the page
+  below moved by 22, 54 and -142 px on a phone, and by -8, 44 and -116 px on a computer.
+- `MeetingPlayer.tsx`: when the transcript can't be read, the player shows only "Open on YouTube", without saying why. The
+  line under the topics does say it, but only when a topic is pressed.
+- A topic is found by the words of its name. "Procedural" or "Community Engagement" are seldom said aloud, so pressing them
+  often shows the whole meeting, with a line that says why.
+- Who spoke, and in what role, was worked out by a computer. The ⓘ says so. A meeting with one row, always 100%, shows no
+  speaker part.
+- `SpeakerTurnTranscript.tsx`: the transcript's search box is under 44 px high. It was before this change.
+- The tests draw the pages as fixed HTML. The press itself, the scroll of the topic row and the links to the matches were
+  checked in a browser, not in an automated test.
 
-**approve**
+## Rules checked
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Secrets | Yes | The commit hook's scan passed; none seen in the diff |
+| No fabricated data | Yes | Shares are Open Publica's, or timed from the turns; no fallback numbers; names in tests are test data |
+| Privacy | Yes | Names only as the API serves them; voice labels never shown; the card says how much is left out for privacy |
+| Pictures | Yes | No person's name is readable in either |
+| Neutral words | Yes | Only "spoke", "mention" and "showing"; the neutral line is on both pages (added here to the Open Publica page) |
+| Trends as shares | Yes | Shares within one meeting; no comparison across places or dates |
+| Numbers match | Yes | The line under the topics and the lists count the same lines, with tests |
+| Title and colour key | Yes | Both parts are drawn in `ChartFrame`, each with an ⓘ |
+| Phone | Yes | 375 px: no sideways scroll, 44 px touch areas in the card |
+| Docs | Yes | `web_docs/docs/development/meeting-breakdown.md` |
+| Tests | Yes | 162 tests passed in 13 files; after the last edit, the 3 page test files again (28 passed), `tsc` with no errors, eslint with no errors |
+| Conventional Commits, issue first | Yes | Every commit names #5835 |
