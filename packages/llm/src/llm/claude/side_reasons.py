@@ -53,9 +53,10 @@ from loguru import logger
 CLASSIFIER_VERSION = "side-reasons-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included; the cost cap reserves it, so the estimate is an upper bound.
-MAX_OUTPUT_TOKENS = 600
-#: Typical output of one answer, for the dry-run's expected (not worst) cost.
-TYPICAL_OUTPUT_TOKENS = 170
+#: Haiku 5.5 adaptive thinking (effort="low") + JSON exceeds 600 tokens (453/527 truncated in #5974).
+MAX_OUTPUT_TOKENS = 1600
+#: Typical output of one answer (thinking + JSON on Haiku 5.5), for the dry-run's expected (not worst) cost.
+TYPICAL_OUTPUT_TOKENS = 550
 #: The speaker's run of turns sent, at most this many characters, centred on the side's own turn.
 SPEECH_CHARS = 2_500
 MAX_REASONS = 2
