@@ -97,7 +97,7 @@ COVERAGE_SQL = """
         count(*) AS meetings,
         count(*) FILTER (WHERE EXISTS (
             SELECT 1 FROM bronze.bronze_event_youtube_transcript t
-            WHERE trim(t.video_id) = lv.video_id
+            WHERE t.video_id = lv.video_id
               AND (t.segments IS NOT NULL OR coalesce(t.caption_text_timed, '') <> '')
         )) AS timed,
         count(*) FILTER (WHERE EXISTS (
