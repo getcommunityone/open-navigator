@@ -321,13 +321,16 @@ def test_a_page_read_says_whether_the_page_names_its_place():
 def test_a_page_read_takes_the_sites_never_checked_too():
     # Only a site on a government domain that we have checked, or one that failed for good, has nothing left to read.
     shown = [(f"{n}_1", f"https://{n}", n.split(".")[0], "city") for n in
-             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org")]
+             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org", "closed.org", "later.org")]
     checks = [
-        ("works.org_1", "http://www.works.org/", True, None, False),
-        ("works.gov_1", "https://works.gov", True, None, False),
-        ("gone.org_1", "https://gone.org", False, None, False),
-        ("slow.org_1", "https://slow.org", True, None, False),
-        ("named.org_1", "https://named.org", True, None, True),
+        ("works.org_1", "http://www.works.org/", True, None, False, False),
+        ("works.gov_1", "https://works.gov", True, None, False, False),
+        ("gone.org_1", "https://gone.org", False, None, False, False),
+        ("slow.org_1", "https://slow.org", True, None, False, False),
+        ("named.org_1", "https://named.org", True, None, True, False),
+        ("closed.org_1", "https://closed.org", False, None, False, True),
+        ("later.org_1", "https://later.org", True, None, False, False),
+        ("later.org_1", "https://later.org", False, None, False, True),
     ]
 
     class Result(list):
@@ -351,7 +354,7 @@ def test_a_page_read_takes_the_sites_never_checked_too():
             return Conn()
 
     assert [x.jurisdiction_id for x in c.load_pages_to_read(Engine(), 30)] == [
-        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1"]
+        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1", "later.org_1"]
 
 
 def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):
@@ -377,6 +380,6 @@ def test_the_home_line_is_tried_once_and_only_after_a_page_read(capsys):
 
 
 def test_a_mistyped_address_is_a_failed_check_not_the_end_of_the_run():
-    rows = _run([c.Candidate("a", "http://http://www.a.org", "x"), c.Candidate("b", "https://b.org", "x")],
+    rows = _run([c.Candidate("a", "https://http:www.a.org", "x"), c.Candidate("b", "https://b.org", "x")],
                 lambda request: httpx.Response(200))
     assert {r.jurisdiction_id: r.status_code for r in rows} == {"a": None, "b": 200}

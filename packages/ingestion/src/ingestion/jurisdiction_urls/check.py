@@ -530,18 +530,24 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
         ).all()
         last: dict[tuple[str, str], tuple[bool, str]] = {}
         read: set[tuple[str, str]] = set()
-        for jid, url, works, final, recent in conn.execute(
+        for jid, url, works, final, recent, turned_away in conn.execute(
             text(
                 # one page read that got no answer is tried again: a slow server isn't a dead site
                 f"SELECT jurisdiction_id, url, status_code BETWEEN 200 AND 399 AND coalesce(error, '') = '' "
                 f"OR (source = '{PAGE_READ}' AND error ~ '^(timeout|ConnectError|RemoteProtocolError|ReadError)'), final_url, "
-                f"source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d) "
-                f"FROM {TABLE} WHERE coalesce(error, '') NOT IN ('robots', 'host_blocked') ORDER BY checked_at"
+                f"(source = '{PAGE_NAMED}' AND checked_at > now() - make_interval(days => :d)) "
+                # a run that stopped early and starts again leaves alone what it asked already
+                "OR checked_at > now() - interval '12 hours', "
+                "coalesce(error, '') IN ('robots', 'host_blocked') "
+                f"FROM {TABLE} ORDER BY checked_at"
             ),
             {"d": resume_days or 0},
         ):
             key = (jid, bare(url))
-            last[key] = (bool(works), final or url)
+            if not turned_away:
+                last[key] = (bool(works), final or url)
+            else:  # an earlier check stands; with none, the site has still been asked
+                last.setdefault(key, (False, url))
             if recent:
                 read.add(key)
     return [
