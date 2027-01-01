@@ -453,7 +453,10 @@ def test_scan_log_sync_adds_the_primary_key_and_drops_departed_videos(seeded_db:
 
 @pytest.mark.db
 def test_source_year_with_transcripts_and_no_topic_rows_is_flagged(seeded_db: str) -> None:
-    """#2620: the dbt test assert_keyword_topic_covers_every_source_year, run on fixtures."""
+    """#2620: the dbt test assert_keyword_topic_covers_every_source_year, run on fixtures.
+
+    #6004: in a batched run, 'archive' 2012 has 25 transcripts and 3 scanned, so it is waiting, not missed.
+    """
     conn = psycopg2.connect(seeded_db)
     try:
         with conn.cursor() as cur:
@@ -461,19 +464,31 @@ def test_source_year_with_transcripts_and_no_topic_rows_is_flagged(seeded_db: st
                 """
                 CREATE TEMP TABLE tmp_event_documents (
                     video_id text, document_type text, document_source text, state_code text, event_date date,
-                    content_length integer, content_tsv tsvector);
+                    content_length integer, content_tsv tsvector, created_at timestamptz DEFAULT '2026-01-01');
                 CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind text);
                 CREATE TEMP TABLE tmp_int_transcript_keyword_topic (video_id text);
+                CREATE TEMP TABLE tmp_int_transcript_keyword_scan (video_id text, doc_created_at timestamptz, content_length integer);
                 INSERT INTO tmp_event_documents
                     SELECT 'a' || g, 'transcript', 'youtube', 'AL', '2024-05-01', 100, to_tsvector('x') FROM generate_series(1, 25) g;
                 INSERT INTO tmp_event_documents
                     SELECT 'b' || g, 'transcript', 'localview', 'AL', '2019-05-01', 100, to_tsvector('x') FROM generate_series(1, 25) g;
+                INSERT INTO tmp_event_documents
+                    SELECT 'c' || g, 'transcript', 'archive', 'AL', '2012-05-01', 100, to_tsvector('x') FROM generate_series(1, 25) g;
+                INSERT INTO tmp_int_transcript_keyword_scan
+                    SELECT video_id, created_at, content_length FROM tmp_event_documents
+                    WHERE document_source <> 'archive' OR video_id IN ('c1', 'c2', 'c3');
                 INSERT INTO tmp_int_transcript_keyword_topic SELECT 'a' || g FROM generate_series(1, 3) g;
                 """
             )
             raw = (REPO_ROOT / "dbt_project/tests/assert_keyword_topic_covers_every_source_year.sql").read_text()
             raw = re.sub(r"\A\s*\{\{\s*config\(.*?\)\s*\}\}", "", raw, flags=re.S)
-            cur.execute(jinja2.Environment().from_string(raw).render(ref=lambda name: f"tmp_{name}"))
-            assert [(r[0], r[1]) for r in cur.fetchall()] == [("localview", 2019)]
+            template = jinja2.Environment().from_string(raw)
+
+            def flagged(batch: int | None) -> list[tuple[str, int]]:
+                cur.execute(template.render(ref=lambda name: f"tmp_{name}", var=lambda _name, default=None: batch or default))
+                return sorted((r[0], r[1]) for r in cur.fetchall())
+
+            assert flagged(None) == [("archive", 2012), ("localview", 2019)]
+            assert flagged(10000) == [("localview", 2019)]
     finally:
         conn.close()
