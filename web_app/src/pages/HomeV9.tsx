@@ -1,6 +1,6 @@
 // CommunityOne Navigator home page. Which Home a reader gets is `homeShape` (#5566, from the prototypes of 2026-12-28):
-//   short   no town known: the picture card (the question, the one search box, the weekly email), what people are talking
-//           about with a picture card a topic, the Reels and Maps tiles, and a link to the whole country's decisions. No feed.
+//   short   no town known: the picture card (the question, the one search box, the weekly email), the Top-10 viral moments,
+//           what people are talking about with a picture card a topic, the Reels and Maps tiles, and a link to the whole country's decisions. No feed.
 //   feed    a town is known, or the address asks for National, a place or a filter: decisions first, with the next meetings and
 //           the weekly email beside them (HomeFeed), then the quotes and the tiles. A signed-in reader with a town has no
 //           picture card: their search is in the header.
@@ -31,6 +31,7 @@ import HomeFeed from '../components/feed/HomeFeed'
 import HomeQuotes from '../components/home/HomeQuotes'
 import HomeTalking, { talkingTopics } from '../components/home/HomeTalking'
 import HomeTiles, { weeklySample } from '../components/home/HomeTiles'
+import HomeViral from '../components/home/HomeViral'
 import { holdingAt } from '../utils/scrollMemory'
 import { useReaderFollows } from '../components/feed/useReaderFollows'
 import { SAY_PATH } from '../components/say/sayWords'
@@ -226,7 +227,8 @@ export default function HomeV9() {
       )}
       {shape === 'short' ? (
         <>
-          <div className="mx-auto max-w-[1240px] px-4 pt-3 min-[900px]:px-6 min-[900px]:pt-4">
+          <div className="mx-auto max-w-[1240px] space-y-6 px-4 pt-4 min-[900px]:space-y-8 min-[900px]:px-6 min-[900px]:pt-5">
+            <HomeViral />
             <HomeTalking topics={talkingTopics(live)} waiting={catalogPending} />
           </div>
           <HomeTiles town={null} placeId={undefined} photo={null} short />
