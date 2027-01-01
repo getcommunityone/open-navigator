@@ -1,0 +1,133 @@
+# Nashua Board of Aldermen, July 14, 2026: residents ask for the camping ban to be repealed, and two aldermen say why they voted for it.
+# The ban had been in force for more than seven months (said at 2897s). No vote on it was found in this recording.
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: Homelessness
+place: Nashua, NH
+date: 2026-07-14
+decision:
+  date: 2025-10-28
+  result: The aldermen adopted the ban. In July 2026, residents asked them to repeal it.
+  source: https://ecode360.com/50076063
+hook:
+- Keep the
+- camping ban?
+- Residents and aldermen
+clips:
+- source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+  start: 2298.45
+  end: 2307.95
+  side: against
+  label: Against the camping ban
+  who: Resident
+  left: 0.7
+  top: 0
+  zoom: 1.05
+  captions:
+  - start: 2298.5
+    end: 2301.8
+    words: We're asking for the camping ban to be repealed
+  - start: 2301.8
+    end: 2303.9
+    words: and to solve the actual problem
+  - start: 2303.9
+    end: 2307.9
+    words: of why these people don't have a place to live in the first place.
+- source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+  start: 6233.0
+  end: 6244.75
+  side: for
+  label: For the camping ban
+  who: Alderman
+  left: 0.52
+  top: 0
+  zoom: 1.2
+  captions:
+  - start: 6233.05
+    end: 6237.1
+    words: I voted for the camping ban when it came up.
+  - start: 6237.6
+    end: 6240.8
+    words: The reason I voted for it was because, in my opinion,
+  - start: 6240.8
+    end: 6242.6
+    words: I felt that it was a
+  - start: 6242.6
+    end: 6244.7
+    words: public health crisis.
+- source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+  start: 3019.45
+  end: 3026.05
+  side: against
+  label: Against the camping ban
+  who: With the Democratic Socialists
+  left: 0.62
+  top: 0
+  zoom: 1.2
+  captions:
+  - start: 3019.5
+    end: 3022.9
+    words: Obviously, I am here with the Democratic Socialists as well,
+  - start: 3023.1
+    end: 3026.0
+    words: and I will ask you to repeal the camping ban.
+- source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+  start: 5135.45
+  end: 5139.75
+  side: for
+  label: For the camping ban
+  who: Alderman
+  left: 0.63
+  top: 0.1
+  zoom: 1.2
+  captions:
+  - start: 5135.5
+    end: 5137.4
+    words: It was at a point where there was over 100 people
+  - start: 5137.4
+    end: 5139.7
+    words: and it was dangerous to everybody, including homeless.
+local:
+  title: In Nashua, NH
+  note: Board of aldermen · July 14, 2026
+  for:
+    label: For the camping ban
+    reason: Health and safety
+    quote: …I felt that it was a public health crisis
+    who: Alderman
+    source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+    second: 6237
+  against:
+    label: Against the camping ban
+    reason: Solve housing first
+    quote: …solve the actual problem of why these people don’t have a place to live
+    who: Resident
+    source: https://archive.org/download/openpublica-nashua-new_hampshire-xC_yPp0e5w0/xC_yPp0e5w0.mp4
+    second: 2299
+national:
+  title: Across the country
+  note: 1,987 meetings read · 49 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For camping limits
+    count: 99 people spoke
+    reason: Safe public spaces
+    quote: …unmanaged camping and the storage of personal property on public spaces impacts public safety
+    who: Property manager, Salinas, CA
+    source: PpvbFoorg0I
+    second: 9388
+  against:
+    label: Against
+    count: 266 people spoke
+    reason: Nowhere else to go
+    quote: …if we don’t have an answer, then we shouldn’t be moving them
+    who: Social worker, Norman, OK
+    source: 3WtFWpnYg6o
+    second: 8145
+closing:
+  question: What's your town saying about homelessness?
+sources:
+- https://archive.org/details/openpublica-nashua-new_hampshire-xC_yPp0e5w0
+- https://www.youtube.com/watch?v=PpvbFoorg0I
+- https://www.youtube.com/watch?v=3WtFWpnYg6o
+- /api/topics/100018/question-readings on 2027-01-01 (homelessness-and-shelters.q-enforcement, 1,987 meetings read)

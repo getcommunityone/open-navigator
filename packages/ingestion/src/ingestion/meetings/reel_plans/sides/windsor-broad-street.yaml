@@ -5,6 +5,10 @@ style: sides
 topic: Street changes
 place: Windsor, CT
 date: 2026-04-06
+decision:
+  date: 2026-05-12
+  result: Voters rejected the funding, 2,315 to 1,769. The council had passed it 5 to 4.
+  source: https://www.windsorct.gov/DocumentCenter/View/5947/Budget-Results---May-12-2026
 hook:
 - Fewer lanes on
 - Broad Street?
@@ -106,7 +110,6 @@ clips:
 local:
   title: In Windsor, CT
   note: Town council · April 6, 2026
-  foot: Passed 5 to 4, then sent to a town meeting.
   for:
     label: For the plan
     reason: Safer to cross

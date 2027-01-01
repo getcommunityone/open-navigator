@@ -1,0 +1,123 @@
+# Minneapolis City Council, Committee of the Whole, November 9, 2026 (the date is on screen): an amendment to ban data centers citywide.
+# The roll call ends at 5958s: "six ayes and six nays ... that motion fails".
+# Later: the ban failed again in the full council on November 12 (6 to 7), and the council adopted data center rules on December 17 (12 to 0,
+# one absent): openpublica 6af6b04a9ae107d1630ccd6d at 18966s and 6b25ffe4bca676c0662fe5f3 at 9845s.
+# start and end are seconds into the recording; left and top: 0 to 1, where in the picture the crop sits; zoom: 1 is the full height.
+style: sides
+topic: Data centers
+place: Minneapolis, MN
+date: 2026-11-09
+decision:
+  date: 2026-12-17
+  result: The council adopted rules for data centers, 12 to 0. A full ban had failed in November.
+  source: https://archive.org/details/openpublica-minneapolis-minnesota-XuvFg7DFhgc
+hook:
+- Ban data centers
+- in Minneapolis?
+- The council votes
+clips:
+- source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+  start: 3550.55
+  end: 3554.6
+  side: for
+  label: For a full ban
+  who: City council member
+  left: 0.415
+  top: 0.08
+  zoom: 1.25
+  captions:
+  - start: 3550.6
+    end: 3552.7
+    words: I have consistently stated
+  - start: 3552.7
+    end: 3554.55
+    words: that data centers have no place in Minneapolis.
+- source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+  start: 5086.35
+  end: 5096.1
+  side: against
+  label: Against a full ban
+  who: City council member
+  left: 0.48
+  top: 0
+  zoom: 1.38
+  captions:
+  - start: 5086.4
+    end: 5090.6
+    words: City staff have done all their work to give us something very appropriate,
+  - start: 5090.6
+    end: 5093.4
+    words: and I'm willing to entertain thoughtful amendments to that,
+  - start: 5093.5
+    end: 5096.05
+    words: but not a ban on data centers.
+- source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+  start: 5957.9
+  end: 5959.8
+  side: vote
+  label: Committee vote
+  who: City clerk
+  left: 0.22
+  top: 0
+  zoom: 1.38
+  captions:
+  - start: 5957.95
+    end: 5959.75
+    words: There's six ayes and six nays.
+- source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+  start: 5964.25
+  end: 5966.6
+  side: vote
+  label: Committee vote
+  who: City council
+  left: 0.22
+  top: 0
+  zoom: 1.38
+  captions:
+  - start: 5964.3
+    end: 5966.5
+    words: That does not carry. That motion fails.
+local:
+  title: In Minneapolis, MN
+  note: City council committee · Nov 9, 2026
+  for:
+    label: For a full ban
+    reason: Energy, water and cost
+    quote: Data centers use a huge amount of energy and water
+    who: City council member
+    source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+    second: 4844
+  against:
+    label: Against a full ban
+    reason: Set rules instead
+    quote: …thoughtful amendments to that, but not a ban on data centers
+    who: City council member
+    source: https://archive.org/download/openpublica-minneapolis-minnesota-6c0K1w90lLY/6c0K1w90lLY.mp4
+    second: 5090
+national:
+  title: Across the country
+  note: 1,449 meetings read · 49 states and DC
+  foot: People who spoke at meetings we’ve read, not a poll.
+  for:
+    label: For data centers
+    count: 172 people spoke
+    reason: The economy needs them
+    quote: …data centers are critical infrastructure for the modern economy
+    who: Birmingham Business Alliance, AL
+    source: g6umyGE8XoI
+    second: 8001
+  against:
+    label: Against data centers
+    count: 1,522 people spoke
+    reason: Air, noise and water
+    quote: …significant harmful environmental impacts on the surrounding area
+    who: Sierra Club, Grand Canyon Chapter, AZ
+    source: 02yOBsUu-VA
+    second: 6266
+closing:
+  question: What's your town saying about data centers?
+sources:
+- https://archive.org/details/openpublica-minneapolis-minnesota-6c0K1w90lLY
+- https://www.youtube.com/watch?v=g6umyGE8XoI
+- https://www.youtube.com/watch?v=02yOBsUu-VA
+- /api/topics/100001/question-readings on 2027-01-01 (data-centers.p2-siting, 1,449 meetings read)

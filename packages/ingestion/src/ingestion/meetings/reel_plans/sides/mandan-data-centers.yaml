@@ -5,6 +5,10 @@ style: sides
 topic: Data centers
 place: Mandan, ND
 date: 2026-08-24
+decision:
+  date: 2026-12-15
+  result: Voters approved a ban on large data centers. 79% voted yes.
+  source: https://www.cityofmandan.com/index.asp?SEC=2D86B9D1-D9CE-4F5E-A296-215D569359DA&DE=BAE5BFA5-A83F-4975-8384-B4E436F1BEC5
 hook:
 - Data centers
 - in Mandan?
@@ -102,7 +106,6 @@ clips:
 local:
   title: In Mandan, ND
   note: Planning and zoning commission · Aug 24, 2026
-  foot: The commission voted to send its data center rules to the city commission.
   for:
     label: Not against
     reason: Brings jobs and spending

@@ -804,10 +804,18 @@ def load_public_figures_csv(path: Path | str) -> frozenset[str]:
     return frozenset(v for v in out if v)
 
 
+_INNER_DOT = re.compile(r"(?<=[a-z])\.(?=[a-z])")
+_NOT_IN_NAME = re.compile(r"[^a-z' \-]")
+_NAME_GAP = re.compile(r"[\s\-]+")
+
+
 def official_name_key(full_name: str) -> Optional[str]:
     """ "first last", lower-case, from an official's full name (middle names and suffixes dropped)."""
-    cleaned = re.sub(r"(?<=[a-z])\.(?=[a-z])", "", (full_name or "").lower())  # "a.j." -> "aj."
-    words = [w for w in re.split(r"[\s\-]+", re.sub(r"[^a-z' \-]", " ", cleaned)) if w]
+    cleaned = (full_name or "").lower()
+    words = cleaned.split()
+    if not (cleaned.isascii() and "".join(words).isalpha()):  # most names are plain words, and need no patterns (#6054)
+        cleaned = _INNER_DOT.sub("", cleaned)  # "a.j." -> "aj."
+        words = [w for w in _NAME_GAP.split(_NOT_IN_NAME.sub(" ", cleaned)) if w]
     words = [w.strip("'") for w in words if w.strip("'") not in _SUFFIXES]
     if len(words) < 2:
         return None
@@ -2039,13 +2047,17 @@ def officials_by_place(rows: Iterable[Mapping[str, object]]) -> dict[str, frozen
     return {k: frozenset(v) for k, v in acc.items()}
 
 
+_GOVERNMENT_END = re.compile(r"\s+government$")
+_KIND_OF = re.compile(r"^(?:city|town|village|county|borough|township)\s+of\s+")
+_KIND_END = re.compile(r"\s+(?:city|town|village|county|borough|township|parish)$")
+_NOT_IN_PLACE = re.compile(r"[^a-z0-9 ]")
+
+
 def place_key(state_code: object, jurisdiction: object) -> Optional[str]:
     """ "AL|tuscaloosa" from ("AL", "Tuscaloosa Government") or ("AL", "City of Tuscaloosa")."""
     if not state_code or not jurisdiction:
         return None
     j = str(jurisdiction).lower().strip()
-    j = re.sub(r"\s+government$", "", j)
-    j = re.sub(r"^(?:city|town|village|county|borough|township)\s+of\s+", "", j)
-    j = re.sub(r"\s+(?:city|town|village|county|borough|township|parish)$", "", j)
-    j = re.sub(r"[^a-z0-9 ]", "", j).strip()
+    j = _KIND_END.sub("", _KIND_OF.sub("", _GOVERNMENT_END.sub("", j)))
+    j = _NOT_IN_PLACE.sub("", j).strip()
     return f"{str(state_code).upper()}|{j}" if j else None
