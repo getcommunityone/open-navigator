@@ -316,3 +316,39 @@ def test_a_page_read_says_whether_the_page_names_its_place():
 
     found = {r.jurisdiction_id: (r.source, r.error) for r in asyncio.run(go())}
     assert found == {"a.org": ("page_named", None), "b.org": ("page_read", None)}
+
+
+def test_a_page_read_takes_the_sites_never_checked_too():
+    # Only a site on a government domain that we have checked, or one that failed for good, has nothing left to read.
+    shown = [(f"{n}_1", f"https://{n}", n.split(".")[0], "city") for n in
+             ("new.org", "new.gov", "works.org", "works.gov", "gone.org", "slow.org", "named.org")]
+    checks = [
+        ("works.org_1", "http://www.works.org/", True, None, False),
+        ("works.gov_1", "https://works.gov", True, None, False),
+        ("gone.org_1", "https://gone.org", False, None, False),
+        ("slow.org_1", "https://slow.org", True, None, False),
+        ("named.org_1", "https://named.org", True, None, True),
+    ]
+
+    class Result(list):
+        def all(self):
+            return list(self)
+
+    answers = [Result(shown), Result(checks)]
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def execute(self, *_):
+            return answers.pop(0)
+
+    class Engine:
+        def connect(self):
+            return Conn()
+
+    assert [x.jurisdiction_id for x in c.load_pages_to_read(Engine(), 30)] == [
+        "new.org_1", "new.gov_1", "works.org_1", "slow.org_1"]

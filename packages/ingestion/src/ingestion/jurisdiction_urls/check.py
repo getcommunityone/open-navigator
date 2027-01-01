@@ -514,15 +514,16 @@ def load_candidates(
 
 
 def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
-    """The website each place shows, when it worked last time and isn't on a government domain.
+    """The website each place shows, when it isn't on a government domain and worked last time, or was never checked.
 
-    Only these can be taken over: a .gov, .mil or state .us name can't be bought.
+    Only these can be taken over: a .gov, .mil or state .us name can't be bought, so one is read only when it was never
+    checked. The largest places come first, so a run that stops early has read the sites most people use.
     """
     with engine.connect() as conn:
         shown = conn.execute(
             text(
                 "SELECT jurisdiction_id, website_url, display_name, jurisdiction_type FROM public.jurisdictions "
-                "WHERE website_url IS NOT NULL ORDER BY jurisdiction_id"
+                "WHERE website_url IS NOT NULL ORDER BY population DESC NULLS LAST, jurisdiction_id"
             )
         ).all()
         last: dict[tuple[str, str], tuple[bool, str]] = {}
@@ -545,11 +546,12 @@ def load_pages_to_read(engine, resume_days: int | None) -> list[Candidate]:
         Candidate(jid, normalize_url(url), PAGE_READ, name or "", kind or "")
         for jid, url, name, kind in shown
         if normalize_url(url)
-        and last.get((jid, bare(url)), (False, ""))[0]
+        and last.get((jid, bare(url)), (True, ""))[0]
         and (jid, bare(url)) not in read
         # a government name that now leads somewhere else is read as well
         and not (
-            GOVERNMENT_HOST.search(host_of(normalize_url(url)))
+            (jid, bare(url)) in last
+            and GOVERNMENT_HOST.search(host_of(normalize_url(url)))
             and GOVERNMENT_HOST.search(host_of(last[(jid, bare(url))][1]))
         )
     ]

@@ -50,9 +50,8 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 
 ## Please read before you count anything
 
-- **This isn't a full list of governments.** A place is here only when we have a working website for it, from a source we can
-  republish, and, unless it is a government address such as `.gov`, its page names the place. A missing place tells you
-  nothing about that place.
+- **This isn't a full list of governments.** A place is here only when its website worked at our last check and, unless it is
+  a government address such as `.gov`, its page names the place. A missing place tells you nothing about that place.
 - **Some school districts share one website**, because one office runs several districts. Count districts by
   `jurisdiction_id`, not by `website_url`.
 - **A missing body isn't a "no".** Most places here have no body listed, because we haven't read a record that names one. A place
@@ -69,7 +68,7 @@ Join on `jurisdiction_id`. Don't join on `geoid` alone: a city and a school dist
 | Part | Source |
 |---|---|
 | Places and Census codes | U.S. Census Bureau (public domain) |
-| City, town and county websites | The .gov domain registry (CISA), the Census Bureau, Wikidata (CC0), states' own directories and our own checks |
+| City, town and county websites | The governments' own public addresses, found through the .gov domain registry (CISA), the Census Bureau, Wikidata, Wikipedia, states' directories and associations of governments, then checked by us |
 | School district websites | National Center for Education Statistics (public domain) |
 | Public bodies | Governments' own meeting calendars, agendas and minutes, and CivicPatch (CC0) |
 | OCD IDs | Open States (CC0), in the [Open Civic Data](https://github.com/opencivicdata/ocd-division-ids) format |

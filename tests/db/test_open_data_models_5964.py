@@ -31,7 +31,7 @@ INSERT INTO jurisdictions VALUES
     ('encyclopedia_9900009', '9900009', 'Encyclopedia', 'city', 'ZZ', 'Testland', 'https://encyclopedia.org', true),
     ('police_9900010', '9900010', 'Chiefton', 'city', 'ZZ', 'Testland', 'https://chieftonpolice.gov', true),
     ('parish_9900011', '99011', 'Bayou Parish', 'county', 'ZZ', 'Testland', 'https://bayoupolicejury.com', true),
-    ('weak_9900012', '9900012', 'Weakly', 'city', 'ZZ', 'Testland', 'https://othertown.org', true),
+    ('weak_9900012', '9900012', 'Weakly', 'city', 'ZZ', 'Testland', 'https://othertown.gov', true),
     ('agreed_9900013', '9900013', 'Agreed', 'city', 'ZZ', 'Testland', 'https://agr.org', true),
     ('inside_9900014', '9900014', 'Inside', 'city', 'ZZ', 'Testland', 'https://bigcounty.gov', true),
     ('twin_9900015', '9900015', 'Twin', 'city', 'ZZ', 'Testland', 'https://twin.gov', true),
@@ -69,11 +69,11 @@ INSERT INTO stg_jurisdiction_url_check
       AND jurisdiction_id NOT IN ('sold_9900017', 'elsewhere_9900022');
 INSERT INTO stg_jurisdiction_url_check VALUES
     ('elsewhere_9900022', 'https://elsewhere.gov', '2026-12-20T00:00Z', true, true, 'https://sharedpage.gov/');
--- every page was read and named its place, except: Unread; Unnamed, whose page didn't name it; and Bought, where an ordinary check has passed it again since
+-- every page was read and named its place, except: Unread; Unnamed and Weakly, whose pages didn't name them; and Bought, where an ordinary check has passed it again since
 ALTER TABLE stg_jurisdiction_url_check ADD COLUMN source text;
 INSERT INTO stg_jurisdiction_url_check
     SELECT jurisdiction_id, website_url, '2026-12-19T00:00Z', true, jurisdiction_id <> 'bought_9900019', website_url,
-           CASE WHEN jurisdiction_id = 'unnamed_9900026' THEN 'page_read' ELSE 'page_named' END
+           CASE WHEN jurisdiction_id IN ('unnamed_9900026', 'weak_9900012') THEN 'page_read' ELSE 'page_named' END
     FROM jurisdictions WHERE website_url IS NOT NULL AND jurisdiction_id NOT IN ('unread_9900020', 'neighbour_9900004');
 CREATE TEMP TABLE open_data_left_out (left_out_id text, jurisdiction_id text, what text, address text, reason text,
     governing_body_id text);
@@ -236,15 +236,18 @@ def _rows(cur, sql):
 @pytest.mark.db
 def test_only_governments_with_a_working_link(built):
     # Left out: Neighbour, whose check opened another town's site; Signin, which ended on a Google sign-in; Directory, which
-    # isn't the town's own page; League and Encyclopedia, known only from lists we can't republish; Chiefton, whose site is
-    # the police's; Weakly, one editable list with another name in the address; Inside, which has its county's site; both
+    # isn't the town's own page; Chiefton, whose site is the police's; Weakly, one editable list with another name in the
+    # address and on the page; Inside, which has its county's site; both
     # Twins, who can't share one; Sold, whose address now opens a visitor site;
     # Hamlet, a village with the site of the town around it; Bought, whose page was taken over, whatever an ordinary check said
     # later; Unread; Inner, a page inside another site; Elsewhere, which now leads to a page that isn't its own; the second
     # Samename, whose address doesn't say which one it is; Reviewed, on the reviewed list.
+    # Kept: League and Encyclopedia. A government's own address is a public fact, whoever's list we found it in.
     assert _rows(built, "SELECT jurisdiction_id, ocd_id, fips, website_url, agenda_portal_url, platform, "
                         "video_archive_url, verified_date::text FROM us_local_jurisdictions_portals ORDER BY 1") == [
         ("agreed_9900013", None, None, "https://agr.org", None, None, None, "2026-12-20"),
+        ("encyclopedia_9900009", None, None, "https://encyclopedia.org", None, None, None, "2026-12-20"),
+        ("league_9900008", None, None, "https://league.example.org", None, None, None, "2026-12-20"),
         ("moved_9900005", None, None, "https://moved.gov/", None, None, None, "2026-12-20"),
         ("parish_9900011", None, None, "https://bayoupolicejury.com", None, None, None, "2026-12-20"),
         ("same_9900100023", None, "99001", "https://samename-firstzz.gov", None, None, None, "2026-12-20"),

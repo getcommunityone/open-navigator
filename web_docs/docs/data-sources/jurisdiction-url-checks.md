@@ -21,9 +21,10 @@ python -m ingestion.jurisdiction_urls.check --read-page --resume 30 --hosts 16 -
 
 **`--read-page` finds sites somebody else took over.** A lapsed town address can be bought, and one we linked to had become
 a gambling page (#5976). This opens the website each place shows when it worked last time and isn't on a `.gov`, `.mil` or
-state `.us` name, which can't be bought. It looks for these in the title and description. A gambling, adult,
+state `.us` name, which can't be bought. A site we have never checked is opened too, government names included, and the
+largest places come first. It looks for these in the title and description. A gambling, adult,
 pharmacy or for-sale page is recorded with `error = 'taken_over: <why>'`, so it counts as a failed check and the address is
-dropped at the next build. About 5,800 sites take an hour or less.
+dropped at the next build. About 5,500 sites take half an hour with `--hosts 16`.
 
 **It also asks the page for proof of whose it is.** No list of bad words catches everything: one town's old address now
 sells fish dryers. When the page's title, description or visible text holds the place's name, as words, and a word for its

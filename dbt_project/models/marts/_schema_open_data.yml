@@ -78,7 +78,7 @@ models:
           - town
           - school_district
   - name: website_url
-    description: "The government's main website, when it worked at the last check and a source we may republish gives it."
+    description: "The government's main website, when it worked at the last check."
     data_type: text
   - name: agenda_portal_url
     description: Where agendas and minutes are posted.

@@ -63,14 +63,12 @@ namesake as materialized (
     where a.jurisdiction_type in ('city', 'town') and b.jurisdiction_type in ('city', 'town')
 ),
 
--- who gives each address. We may republish it when one of these does: the .gov registry, the Census Bureau, Wikidata
--- (CC0), the federal schools directory, a state's own directory, or our own check. Wikipedia, the National Association of
--- Counties, the state leagues and the U.S. Conference of Mayors give no license that lets us.
+-- who gives each address. A government's own website address is a public fact, so it counts whoever's list we found it in
+-- (owner, 2026-12-31). The source only says how sure we can be that the address is this government's.
 address_source as materialized (
     select
         jurisdiction_id,
         {{ bare_url('website_url') }} as address,
-        bool_or(website_source in ('gsa', 'census_cog', 'wikidata', 'nces_directory', 'state_directory', 'override', 'owner_lookup')) as may_republish,
         bool_or(website_source in ('gsa', 'census_cog', 'nces_directory', 'override', 'owner_lookup')) as is_registry,
         count(distinct website_source) as source_count
     from {{ ref('int_jurisdiction_websites') }}
@@ -93,7 +91,6 @@ own_site as materialized (
     inner join address_source as a on a.jurisdiction_id = j.jurisdiction_id and a.address = w.address
     left join page_check as page on page.jurisdiction_id = j.jurisdiction_id and page.address = w.address
     where w.is_working
-      and a.may_republish
       -- nobody else can buy a government name, so only other addresses need their page read
       and (
           ({{ is_government_domain('j.website_url') }} and coalesce({{ is_government_domain('w.final_url') }}, true))
@@ -123,8 +120,12 @@ own_site as materialized (
       -- nor may it pass the reader on to one
       and not coalesce({{ is_not_a_government_site('w.final_url') }}, false)
       and not coalesce({{ is_one_office_site('w.final_url') }}, false)
-      -- one list that anyone can edit, or one link on a state page, isn't enough for an address without the place's name
-      and (a.is_registry or a.source_count > 1 or {{ holds_place_name('j.website_url', 'j.display_name') }})
+      -- one list that anyone can edit, or one link on a state page, isn't enough for an address without the place's name,
+      -- unless the page itself names the place
+      and (
+          a.is_registry or a.source_count > 1 or coalesce(page.is_working, false)
+          or {{ holds_place_name('j.website_url', 'j.display_name') }}
+      )
       -- a village can have the same name as the town around it, and another government's site is not its own
       and not {{ is_surrounding_town_site('j.website_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}
       and not coalesce({{ is_surrounding_town_site('w.final_url', 'j.jurisdiction_type', 'j.display_name', 'j.state_code') }}, false)
