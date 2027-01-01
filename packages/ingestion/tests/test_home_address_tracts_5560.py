@@ -444,6 +444,7 @@ def test_no_stored_row_changes_and_nothing_served_holds_a_homes_address(db, mode
         "gold.int_census__home_area",
         "gold.event_place_home",
         "gold.event_decision_home",
+        "gold.event_place_geocoded",  # indexed table rebuilt nightly (#5986)
     }
 
     kinds = {
@@ -632,7 +633,7 @@ def test_an_id_is_random_has_no_digits_and_stays_the_same(db):
 
 
 def test_a_numbered_address_nobody_has_checked_is_not_served(db):
-    build(db)
+    dbt = build(db)
     add_place(db, "80_new_rd", "80 New Road")
     add_place(db, "the_square", "", kind="facility", raw="the square")
     db.execute(
@@ -647,6 +648,7 @@ def test_a_numbered_address_nobody_has_checked_is_not_served(db):
         subject="rezoning_80_new_rd",
         laws=["variance_80_new_rd"],
     )
+    dbt.build("event_place_geocoded")
     assert rows(
         db,
         "SELECT place_id FROM public.event_place_geocoded WHERE place_id IN ('80_new_rd','the_square')",
@@ -663,7 +665,7 @@ def test_a_numbered_address_nobody_has_checked_is_not_served(db):
 
 def test_an_answer_counts_only_for_the_text_it_was_made_for(db):
     """A meeting read again between two builds keeps its ids, so last night's "a public place" must not cover the new text."""
-    build(db)
+    dbt = build(db)
     slug, key = next(
         (slug, f"d{i}") for i, slug in enumerate(PLACES) if slug not in HOMES
     )
@@ -679,6 +681,7 @@ def test_an_answer_counts_only_for_the_text_it_was_made_for(db):
     db.execute(
         "UPDATE gold.event_decision SET extracted_at = extracted_at + interval '1 day'"
     )
+    dbt.build("event_place_geocoded")
     assert rows(db, served, slug) == [(0,)]
     assert rows(db, subject, key) == [(None,)]
     build(db)

@@ -1,7 +1,12 @@
 {{
     config(
-        materialized='view',
+        materialized='table',
         tags=['marts', 'event-extraction', 'ai', 'geocode'],
+        indexes=[
+            {'columns': ['latitude', 'longitude'], 'type': 'btree'},
+            {'columns': ['place_id', 'analysis_id'], 'type': 'btree'},
+            {'columns': ['event_place_id', 'extracted_at'], 'type': 'btree'},
+        ],
         post_hook="{{ republish_home_views(['event_place_geocoded']) }}"
     )
 }}
@@ -9,13 +14,14 @@
 /*
 public.event_place_geocoded — event_place enriched with cached geocodes.
 
-WHY a downstream view (not an in-place change to event_place):
-  event_place is native range-partitioned and APPEND-only, so an in-place COALESCE
-  would only apply to rows at insert time and would NOT pick up geocodes that land
-  in the cache later. bronze.place_geocode_cache is filled asynchronously (a smoke
-  run today, a full nationwide backfill later), so the enrichment must re-resolve
-  on every read. A view over event_place LEFT JOINed to the cache does exactly
-  that with zero storage churn and preserves event_place as the raw extract.
+WHY materialized as an indexed table (#5986):
+  event_place is native range-partitioned (~98k rows) and APPEND-only. As a view,
+  every My block / Near home lat/lon lookup scanned all partitions without a
+  spatial index (~1.24s locally). Released from protected_after_drop (#5986,
+  owner 2026-12-31) and rebuilt nightly by llm.mentions.referenced.nightly
+  (HOME_MODELS) right before event_place_home so new bronze.place_geocode_cache
+  rows appear on the next run while keeping btree indexes on
+  (latitude, longitude), (place_id, analysis_id), and (event_place_id, extracted_at).
 
 KEY: joins on the cache's geocode_key, which is defined as
   lower(collapse-whitespace(coalesce(normalized_address, geocode_query, raw_text)))

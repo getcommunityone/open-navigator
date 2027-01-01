@@ -318,6 +318,14 @@ and costs nothing. Each run's minutes are in the runs file; if a run nears the 4
 **What it does not do:** an edition already published keeps what it had, so the week of 2026-12-07 stays without
 topics. `topic_upcoming`, `item_interestingness` and the other protected tables the edition reads are not rebuilt here.
 
+## `event_place_geocoded` released for nightly rebuild (#5986)
+
+On 2026-12-31 the owner released `event_place_geocoded` from `protected_after_drop` so it can be materialized as an
+indexed table (`(latitude, longitude)`, `(place_id, analysis_id)`, `(event_place_id, extracted_at)`), avoiding full
+partition scans over `gold.event_place` on `POST /api/near-home` latitude/longitude lookups.
+`llm.mentions.referenced.nightly` rebuilds it first in `HOME_MODELS`, right before `stg_places__home_address` and
+`event_place_home`, so new `bronze.place_geocode_cache` entries appear nightly.
+
 ## Still to do (#1825)
 
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).

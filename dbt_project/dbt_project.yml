@@ -332,7 +332,8 @@ models:
       event_organization: {+tags: [protected_after_drop]}
       event_person: {+tags: [protected_after_drop]}
       event_place: {+tags: [protected_after_drop]}
-      event_place_geocoded: {+tags: [protected_after_drop]}
+      # event_place_geocoded released on #5986 (owner, 2026-12-31): materialized as an indexed table and rebuilt
+      # nightly by llm.mentions.referenced.nightly before event_place_home.
       event_policy_bill: {+tags: [protected_after_drop]}
       event_policy_decision: {+tags: [protected_after_drop]}
       event_topic: {+tags: [protected_after_drop]}
