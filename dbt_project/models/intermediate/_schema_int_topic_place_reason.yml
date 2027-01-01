@@ -62,8 +62,10 @@ models:
       - name: voice
         description: >
           'applicant' when the classifier's speaker_check is applicant_or_agent (the applicant, developer or someone
-          speaking for them); otherwise 'resident' (resident or unclear). Official or staff tags are left out.
-        tests: [{accepted_values: {values: ['resident', 'applicant']}}]
+          speaking for them); 'official' when speaker_group is 'official' (#5967); otherwise 'resident' (resident or
+          unclear). Public sides marked official_or_staff and official sides marked resident or applicant_or_agent are
+          left out.
+        tests: [{accepted_values: {values: ['resident', 'applicant', 'official']}}]
       - name: reason_key
         description: >
           The reason_id for a listed reason, else the reason_kind ('other' or 'no_reason_given'). No reason given

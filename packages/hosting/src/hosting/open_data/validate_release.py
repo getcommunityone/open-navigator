@@ -26,6 +26,7 @@ from loguru import logger
 from pydantic import ValidationError
 
 from .tables import (
+    BODIES,
     JURISDICTIONS,
     MAX_TEXT,
     MAX_URL,
@@ -33,6 +34,7 @@ from .tables import (
     VERSION,
     Table,
     arrow_schema,
+    pick_tables,
 )
 
 # Any column whose name holds one of these is meeting text or a private detail, whatever the rest of the name says.
@@ -49,8 +51,41 @@ NOT_OFFICIAL_HOSTS = (
 
 # Somebody else's page about a place, never its own website: the same list as the dbt macro is_not_a_government_site.
 NOT_A_GOVERNMENT_SITE = re.compile(
-    r"(?:(?:^|\.)(?:akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|applitrack\.com)$"
-    r"|chamber\.(?:com|org|net)$|tourism|^(?:visit|discover(?!y)|explore(?!r)))"
+    r"((^|\.)(akml\.org|hometownlocator\.com|city-data\.com|wikipedia\.org|okhistory\.org|hugook\.com|"
+    r"applitrack\.com|dalehollowlake\.org|lawrencecc\.org|bestplaces\.net|skyways\.org|"
+    r"westportindianabusinesses\.org)$|chamber\.(com|org|net)$|(chapel|poa|hoa)\.(com|org|net)$|tourism|"
+    r"merchants|genweb|^(visit|discover(?!y)|explore(?!r)))"
+)
+
+# A page of one office, a payment page or an email address: the same pattern as the dbt macro is_one_office_site.
+ONE_OFFICE_SITE = re.compile(
+    r"(?:@|^[^/]*(?:police(?!jury)|sheriff|clerk|authority|ncourt|paythatticket|boropres|recycling|gearup)|"
+    r"^rpc\.|^[^/]*(?:pd|coso|fire|911)(?:[a-z]{2})?\.(?:gov|org|com|net|us)(?:/|$)|/.*(?:surveyor|sheriff|"
+    r"police-dep|onlinepayment))"
+)
+
+# An inner page, not a home page: the same patterns as the dbt macro is_inner_page.
+INNER_PAGE = re.compile(r"/(?!(?:main|home|wp|index[^/]*|default[^/]*)$)")
+SCHOOL_INNER_PAGE = re.compile(r"/(?:page|districts|municipal-services)/")
+
+# A body's name holds one of these words, and none of the marks of a meeting, a staff office or a test entry. Both are the
+# patterns of the dbt macro is_public_body_name.
+BODY_WORD = re.compile(
+    r"\b(?:boards?|selectboards?|councils?|commissions?|commissioners?|committees?|subcommittees?|authority|"
+    r"task ?force|assembly|aldermen|trustees|supervisors|selectmen|canvassers|legislature|legislators|court|"
+    r"panel|caucus|corporation|agency|(?:work|working|advisory) ?(?:group|body)|workgroup|district|"
+    r"organization)\b",
+    re.IGNORECASE,
+)
+NOT_A_BODY = re.compile(
+    r"(?:municipal court|do not use|don.?t use|\bold$|\bcancell?ed$|\bonly$|^test\b|\btraining$|testing &|none selected|"
+    r"\bcommittee \d+$|- \d+$|^boards or|\bday$|\b20\d\d\b|\bsessions?\b|\bworkshops?\b|\bhearings\b|"
+    r"\bretreat\b|\bgathering\b|\bconsultation\b|public comment|\bspecial (?:called )?meeting|\b(?:emergency|"
+    r"informal|organizational) meeting|\bhoa\b|^term end|\b(?:office|dept|department|division|director|"
+    r"manager|staff|clerk|team|sag)$|^(?!.*(?:board|commission|committee|council)$)(?:(?:office|clerk|"
+    r"department|division) |.*/)|^(?:council )?chief of staff|^clerk (?:of|to) |freeholders|"
+    r"commissioners zoning$|\bcsc$|^(.+) \1$)",
+    re.IGNORECASE,
 )
 
 # Anyone can have a page here, so one government's page doesn't make the host official.
@@ -84,6 +119,11 @@ class Finding:
     message: str
 
 
+def bare_url(url: str) -> str:
+    """A URL as compared with another, as the dbt macro bare_url writes it."""
+    return re.sub(r"^https?://(www\.)?|/+$", "", url.lower())
+
+
 def host_of(url: str) -> str:
     try:
         return (urlsplit(url).hostname or "").lower().removeprefix("www.")
@@ -114,6 +154,7 @@ class Release:
         self.folder = folder
         self.findings: list[Finding] = []
         self.frames: dict[str, pd.DataFrame] = {}
+        self.tables: list[Table] = list(TABLES.values())  # narrowed to the manifest's "tables" in check_files
 
     def error(self, table: str, message: str) -> None:
         self.findings.append(Finding("error", table, message))
@@ -123,7 +164,7 @@ class Release:
 
     def check(self) -> list[Finding]:
         self.check_files()
-        for table in TABLES.values():
+        for table in self.tables:
             data = self.read(table)
             if data is None:
                 continue
@@ -137,7 +178,7 @@ class Release:
                 self.warn(table.name, "has no rows")
             self.check_rows(table, frame)
             self.check_text(table, frame)
-        for table in TABLES.values():
+        for table in self.tables:
             if table.name in self.frames:
                 self.check_keys(table, self.frames[table.name])
                 self.check_links(table, self.frames[table.name])
@@ -152,6 +193,16 @@ class Release:
         manifest = json.loads(path.read_text())
         if not VERSION.match(str(manifest.get("version", ""))):
             self.error("release", f"version {manifest.get('version')!r} is not like v2026.12")
+        named = manifest.get("tables")
+        if named is None:
+            self.error("release", "the manifest doesn't say which tables are in the release")
+            named = list(TABLES)
+        try:
+            self.tables = pick_tables(named)
+        except ValueError as err:
+            self.error("release", f"manifest tables: {err}")
+        if len(self.tables) < len(TABLES):
+            self.warn("release", f"leaves out {', '.join(sorted(TABLES.keys() - {t.name for t in self.tables}))}")
         listed = manifest.get("files", {})
         found = {
             p.relative_to(self.folder).as_posix()
@@ -159,6 +210,11 @@ class Release:
             for p in (self.folder / kind).rglob("*")
             if p.is_file()
         }
+        picked = {t.name for t in self.tables}
+        for name in sorted(found):
+            # parquet/<table>/<shard> or csv/<table>.csv: a file of any other table would never be looked into
+            if name.split("/")[1].removesuffix(".csv") not in picked:
+                self.error("release", f"{name} belongs to no table the manifest names")
         for name in sorted(found - listed.keys()):
             self.error("release", f"{name} is not in the manifest")
         for name in sorted(listed.keys() - found):
@@ -240,6 +296,7 @@ class Release:
                 tests[f"{field.name} is a student or youth member"] = lambda v: bool(STUDENT.search(v))
             if field.name == "body_name":
                 tests["body_name reads like a video title about a speaker"] = lambda v: bool(SPEAKER.search(v))
+                tests["body_name is not a public body's name"] = lambda v: not BODY_WORD.search(v) or bool(NOT_A_BODY.search(v))
             for message, test in tests.items():
                 hit = values.map(lambda v, t=test: isinstance(v, str) and t(v)).astype(bool)
                 if hit.any():
@@ -272,12 +329,20 @@ class Release:
     def check_links(self, table: Table, frame: pd.DataFrame) -> None:
         """Sources are the government's own, and an email is on a government domain."""
         places = self.frames.get(JURISDICTIONS)
+        if table.name == BODIES and places is not None:
+            kinds = dict(zip(places["jurisdiction_id"], places["jurisdiction_type"], strict=True))
+            county = frame["body_name"].str.contains(r"\bcounty\b", case=False) & ~frame["body_name"].str.contains(r"city[- ]county", case=False)
+            county &= frame["jurisdiction_id"].map(kinds).isin(["city", "town", "school_district"])
+            if county.any():
+                self.error(table.name, f"body_name is a county's, listed under a city ({_some(frame.loc[county, table.primary_key].tolist())})")
         sites = {} if places is None else dict(zip(places["jurisdiction_id"], places["website_url"], strict=True))
         # A "website" that is really a page on a shared host must not make everything on that host official.
         own = {k: host_of(v) for k, v in sites.items() if v}
         own = {k: "" if any(on_host(h, p) for p in PORTAL_HOSTS + SHARED_HOSTS) else h for k, h in own.items()}
         url_columns = [c for c in frame.columns if c.endswith("_url")]
         aggregator, unknown, mail = defaultdict(list), defaultdict(list), []
+        if table.name == JURISDICTIONS:
+            self.check_websites(table, frame)
         for row in frame.to_dict("records"):
             key, site = row[table.primary_key], own.get(row["jurisdiction_id"], "")
             for column in url_columns:
@@ -298,6 +363,33 @@ class Release:
             self.warn(table.name, f"{column} is on a host we don't know: check it by hand ({_some(keys)})")
         if mail:
             self.error(table.name, f"email is not on a government domain ({_some(mail)})")
+
+    def check_websites(self, table: Table, frame: pd.DataFrame) -> None:
+        """A website is the main site of that one government."""
+        key, bare = frame[table.primary_key], frame["website_url"].map(bare_url, na_action="ignore")
+        office = bare.map(lambda v: isinstance(v, str) and bool(ONE_OFFICE_SITE.search(v))).astype(bool)
+        if office.any():
+            self.error(table.name, f"website_url is one office's page, not the main site ({_some(key[office].tolist())})")
+        inner = pd.Series(
+            [
+                isinstance(url, str) and bool((SCHOOL_INNER_PAGE if kind == "school_district" else INNER_PAGE).search(url))
+                for url, kind in zip(bare, frame["jurisdiction_type"], strict=True)
+            ],
+            index=frame.index, dtype=bool,
+        )  # fmt: skip
+        if inner.any():
+            self.error(table.name, f"website_url is an inner page, not a home page ({_some(key[inner].tolist())})")
+        if {t.name for t in self.tables} == {JURISDICTIONS, BODIES}:
+            # the pages of a two-table release say both of these
+            if bare.isna().any():
+                self.error(table.name, f"website_url is empty, and the card says every place has one ({_some(key[bare.isna()].tolist())})")
+            for column in ("agenda_portal_url", "platform", "video_archive_url"):
+                if frame[column].notna().any():
+                    self.error(table.name, f"{column} has values, and the card says it is empty: change the card first")
+        towns = frame["jurisdiction_type"].isin(["city", "town"]) & bare.notna()
+        shared = towns & pd.DataFrame({"state": frame["state_code"], "site": bare})[towns].duplicated(keep=False).reindex(frame.index, fill_value=False)
+        if shared.any():
+            self.error(table.name, f"website_url is given to two towns of one state ({_some(key[shared].tolist())})")
 
 
 def validate(folder: Path) -> list[Finding]:

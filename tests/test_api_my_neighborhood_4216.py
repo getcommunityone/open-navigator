@@ -134,3 +134,18 @@ def test_an_outage_is_a_503_and_the_area_is_not_logged(monkeypatch) -> None:
 @pytest.mark.parametrize("area,miles", [(0.0, 1.0), (0.4, 1.0), (3.2, 1.1), (50.0, 4.0), (9000.0, 10.0)])
 def test_the_search_grows_with_a_large_area(area: float, miles: float) -> None:
     assert mn.radius_miles(area) == miles
+
+
+def test_kinds_query_param_limits_or_skips_collect_around_5947(monkeypatch) -> None:
+    conn = Conn(saved=GEOID)
+    r = call(monkeypatch, conn, "GET", "?kinds=decision")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert len(conn.near_args) == 1
+
+    conn2 = Conn(saved=GEOID)
+    r2 = call(monkeypatch, conn2, "GET", "?kinds=none")
+    assert r2.status_code == 200 and r2.headers["cache-control"] == "no-store"
+    assert conn2.near_args == [] and r2.json()["near"]["governing"]["name"] == "Testville"
+
+    assert call(monkeypatch, Conn(saved=GEOID), "GET", "?kinds=secret").status_code == 422
+    assert call(monkeypatch, Conn(saved=GEOID), "GET", "?kinds=").status_code == 422

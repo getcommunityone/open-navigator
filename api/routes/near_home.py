@@ -16,8 +16,10 @@ ZIP in its address and gives no distance.
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
+from collections.abc import Sequence
 from typing import Any, Literal
 
 import asyncpg
@@ -217,8 +219,10 @@ def box(lat: float, lon: float, miles: float) -> tuple[float, float, float, floa
     return lat - dlat, lat + dlat, lon - dlon, lon + dlon
 
 
-async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple[Any, ...]) -> None:
-    """Fill the answer kind by kind. One that can't be read is named in ``unavailable``, never shown as none."""
+async def _collect(answer: NearHome, kinds: Sequence[Kind], sql_of: Any, args: tuple[Any, ...]) -> None:
+    """Fill the answer kind by kind, concurrently. One that can't be read is named in ``unavailable``, never shown as none."""
+    if not kinds:
+        return
     try:
         pool = await get_db_pool()
     except (asyncpg.PostgresError, OSError, RuntimeError) as e:
@@ -227,35 +231,44 @@ async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple
         return
     if "decision" in kinds:
         await ensure_officials()
-    async with pool.acquire() as conn:
-        for kind in kinds:
-            try:
-                rows = await fetch_places(conn, sql_of(kind), *args)
-            except (asyncpg.PostgresError, OSError) as e:
-                # The error text could quote a value, so only its type is logged.
-                logger.warning("near home: {} could not be read ({})", kind, type(e).__name__)
-                answer.unavailable.append(kind)
-                continue
-            answer.counts[kind] = int(rows[0]["total"]) if rows else 0
-            answer.items.extend(
-                NearItem(
-                    location_is_approximate=(approximate := kind == "decision" and bool(r["location_is_approximate"])),
-                    kind=kind,
-                    id=str(r["id"]),
-                    name=decision_name(r) if kind == "decision" else r["name"] or "Unnamed",
-                    detail=r["detail"],
-                    phone=r["phone"],
-                    day=r["day"],
-                    distance_miles=None if approximate or r["miles"] is None else round(float(r["miles"]), 1),
-                    source_url=web_link(r["source_url"]),
-                )
-                for r in rows
+
+    async def _one(kind: Kind) -> list[Any]:
+        async with pool.acquire() as conn:
+            return await fetch_places(conn, sql_of(kind), *args)
+
+    results = await asyncio.gather(*(_one(kind) for kind in kinds), return_exceptions=True)
+    for kind, res in zip(kinds, results, strict=True):
+        if isinstance(res, BaseException):
+            if not isinstance(res, (asyncpg.PostgresError, OSError)):
+                raise res
+            # The error text could quote a value, so only its type is logged.
+            logger.warning("near home: {} could not be read ({})", kind, type(res).__name__)
+            answer.unavailable.append(kind)
+            continue
+        rows = res
+        answer.counts[kind] = int(rows[0]["total"]) if rows else 0
+        answer.items.extend(
+            NearItem(
+                location_is_approximate=(approximate := kind == "decision" and bool(r["location_is_approximate"])),
+                kind=kind,
+                id=str(r["id"]),
+                name=decision_name(r) if kind == "decision" else r["name"] or "Unnamed",
+                detail=r["detail"],
+                phone=r["phone"],
+                day=r["day"],
+                distance_miles=None if approximate or r["miles"] is None else round(float(r["miles"]), 1),
+                source_url=web_link(r["source_url"]),
             )
+            for r in rows
+        )
 
 
-async def collect_around(answer: NearHome, lat: float, lon: float, miles: float) -> None:
-    """Fill the answer with every kind of record within ``miles`` of a point."""
-    await _collect(answer, [*_MILE_ONLY, *_FROM], mile_sql, (lat, lon, *box(lat, lon, miles), miles))
+async def collect_around(
+    answer: NearHome, lat: float, lon: float, miles: float, kinds: Sequence[Kind] | None = None
+) -> None:
+    """Fill the answer with requested (default: every) kind of record within ``miles`` of a point."""
+    chosen: Sequence[Kind] = [*_MILE_ONLY, *_FROM] if kinds is None else kinds
+    await _collect(answer, chosen, mile_sql, (lat, lon, *box(lat, lon, miles), miles))
 
 
 async def zip_on_record(zip_code: str) -> bool:

@@ -175,3 +175,43 @@ def test_the_words_are_written_before_the_answer_is_cached() -> None:
 
     order = [m.cls for m in app.user_middleware]  # outermost first
     assert order.index(ResponseCacheMiddleware) < order.index(HomeWordsMiddleware)
+
+
+def test_a_read_area_is_kept_five_minutes_and_dropped_by_a_publish_5947(monkeypatch) -> None:
+    """A rebuild that doesn't move the data version is seen too: an area withdrawn, or one found since."""
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    answers = {A: HOMES[A]}
+    asked: list[set[str]] = []
+    now = [1000.0]
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self):
+            yield None
+
+    async def pool() -> Pool:
+        return Pool()
+
+    async def load(_conn: Any, ids: set[str]) -> dict[str, Home]:
+        asked.append(set(ids))
+        return {i: answers[i] for i in ids if i in answers}
+
+    monkeypatch.setattr("api.routes.search_postgres.get_db_pool", pool)
+    monkeypatch.setattr(home_words, "load_homes", load)
+    monkeypatch.setattr(home_words.time, "monotonic", lambda: now[0])
+    home_words.clear_home_cache()
+
+    def read() -> dict[str, Home]:
+        return asyncio.run(home_words.read_homes({A, B}))
+
+    assert read() == {A: HOMES[A]} and read() == {A: HOMES[A]} and asked == [{A, B}]
+    answers.clear()
+    answers[B] = HOMES[B]
+    now[0] += home_words._HOME_CACHE_TTL_S + 1
+    assert read() == {B: HOMES[B]} and len(asked) == 2
+    answers.clear()
+    assert home_words.clear_home_cache() == 2
+    assert read() == {} and len(asked) == 3
+    home_words.clear_home_cache()

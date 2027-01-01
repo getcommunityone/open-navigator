@@ -1,3 +1,9 @@
+{{ config(
+    materialized='table',
+    indexes=[
+        {'columns': ['latitude', 'longitude']},
+    ],
+) }}
 /*
     Data center sites (DC-4.1, #249; #958). Grain: one row per site.
     Sources (source), each CC BY 4.0 and credited on every row (source_name, source_url,

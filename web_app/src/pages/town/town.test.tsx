@@ -38,6 +38,10 @@ vi.mock('../../contexts/AuthContext', () => ({
 // No saved town: the row of the reader's towns has its own test (components/place/myTowns.test.tsx, #5524).
 vi.mock('../../contexts/LocationContext', () => ({ useLocation: () => ({ location: null, setLocation: () => {} }) }))
 vi.mock('../../components/DocumentViewer', () => ({ default: () => null }))
+// The maps load lazily, and leaflet needs a window: it can finish loading after the tests and fail the run (#4118, #5971).
+vi.mock('../../components/stance/StationClusterMap', () => ({ FireEmsStationMap: () => null, PoliceStationMap: () => null }))
+vi.mock('../../components/place/HelpMap', () => ({ default: () => null }))
+vi.mock('../../components/block/AroundMap', () => ({ default: () => null }))
 // The tax steps need the reader's saved place; their own tests cover them.
 vi.mock('../../components/MoneyGameModal', () => ({ default: () => null }))
 // The control's own tests cover what it says; here it only has to be where the page ends.

@@ -69,6 +69,7 @@ class _Conn:
         people=None,
         no_card_columns=False,
         no_people_table=False,
+        no_question_kind_column=False,
     ):
         self.topic = (
             topic if topic is not None else {"topic_id": 7, "query_id": "data-centers"}
@@ -91,6 +92,7 @@ class _Conn:
         self.people = people or []
         self.no_card_columns = no_card_columns
         self.no_people_table = no_people_table
+        self.no_question_kind_column = no_question_kind_column
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -110,6 +112,12 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
         if sql is tqr._QUESTIONS_SQL:
+            if self.no_question_kind_column:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    'column "question_kind" does not exist'
+                )
+            return self.questions
+        if sql is tqr._QUESTIONS_SQL_LEGACY:
             return self.questions
         if sql is tqr._SIDED_SQL:
             return self.sided
@@ -940,3 +948,60 @@ def test_people_are_capped_per_card() -> None:
     row["people"] = [_person("c1", i, f"P{i} Q.") for i in range(1, 30)]
     out = tqr.shape_reasons([row])["reasons"][0]
     assert len(out.people) == tqr.PEOPLE_PER_REASON and out.people_count == 40
+
+
+def test_official_voice_and_question_kind_served(get) -> None:
+    q = "data-centers.p2-siting"
+    # Mixed voices: official no_reason_given and other MUST NOT count toward resident totals,
+    # and REASONS_PER_SIDE applies independently per (side, voice).
+    rows = [
+        _card("national", "US", "against", f"{q}:against:r-off", 20, "c-off", voice="official", moral="Grid strain."),
+        {"reason_kind": "no_reason_given", "side": "against", "voice": "official", "speakers": 5},
+        {"reason_kind": "other", "side": "against", "voice": "official", "speakers": 3},
+        {"reason_kind": "no_reason_given", "side": "against", "voice": "resident", "speakers": 2},
+        {"reason_kind": "other", "side": "against", "voice": "resident", "speakers": 1},
+    ]
+    rows[0]["people"] = [_person("c-off", 1, "Mayor Smith", voice="official")]
+    for i in range(tqr.REASONS_PER_SIDE + 2):
+        rows.append(_card("national", "US", "against", f"{q}:against:res-{i}", 10 - i, f"c-r-{i}", voice="resident"))
+        rows.append(_card("national", "US", "against", f"{q}:against:off-{i}", 10 - i, f"c-o-{i}", voice="official"))
+    shaped = tqr.shape_reasons(rows)
+    by_voice: dict[str, list] = {}
+    for item in shaped["reasons"]:
+        by_voice.setdefault(item.voice, []).append(item)
+    assert len(by_voice["resident"]) == tqr.REASONS_PER_SIDE
+    assert len(by_voice["official"]) == tqr.REASONS_PER_SIDE
+    assert shaped["no_reason_speakers"].against == 2
+    assert shaped["other_reason_speakers"].against == 1
+    off_card = next(x for x in by_voice["official"] if x.reason_id == f"{q}:against:r-off")
+    assert off_card.people[0].role == "official"
+    assert off_card.people[0].display == "Mayor Smith"
+
+    # HTTP route carries question_kind on both top-level response and questions[]
+    qs = [{**QUESTIONS[0], "question_kind": "decision"}, {**QUESTIONS[1], "question_kind": "general"}]
+    conn = _Conn(
+        questions=qs,
+        sided=[{"proposition_slug": qs[0]["proposition_slug"], "sided": 2, "divided": 1}],
+        areas=[_area("AL", meetings_read=2)],
+    )
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    body = get(conn, question=qs[0]["proposition_slug"]).json()
+    assert body["question_kind"] == "decision"
+    assert {item["slug"]: item["question_kind"] for item in body["questions"]} == {
+        qs[0]["proposition_slug"]: "decision",
+        qs[1]["proposition_slug"]: "general",
+    }
+
+    # Older serving schema without question_kind falls back cleanly to _QUESTIONS_SQL_LEGACY
+    legacy = _Conn(
+        questions=QUESTIONS,
+        sided=[{"proposition_slug": QUESTIONS[0]["proposition_slug"], "sided": 2, "divided": 1}],
+        areas=[_area("AL", meetings_read=2)],
+        no_question_kind_column=True,
+    )
+    clear_ttl_cache()
+    legacy_body = get(legacy, question=QUESTIONS[0]["proposition_slug"]).json()
+    assert legacy_body["question_kind"] is None
+    assert any(c[0] is tqr._QUESTIONS_SQL_LEGACY for c in legacy.calls)

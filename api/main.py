@@ -189,6 +189,10 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/alpr-cameras/counties",
         "/api/health/center-",
         "/api/openpublica/meetings/by-video/",
+        # #5947: top public pages (POST /api/reels/near is POST so never cached; block/block_group/tract/q are bypassed below).
+        "/api/reels",
+        "/api/meeting/",
+        "/api/jurisdictions/",
     ),
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
@@ -206,8 +210,29 @@ response_cache_config = ResponseCacheConfig.from_env(
         # #5567: one topic's quotes, nationally or for a state; also the same for every visitor.
         "/api/meeting-quotes",
     ),
+    # #5947: date-sensitive public lists (current_date, recent_transcribed_meeting, gap cache) kept on the plain 5-min TTL.
+    short_exact=(
+        "/api/meetings",
+        "/api/meetings/next",
+        "/api/meetings/topics",
+        "/api/decisions",
+    ),
+    short_prefixes=(
+        "/api/meetings/platform/",
+    ),
+    # A town's bodies depend on today's date: the last 365 days of meetings, and who is mayor today.
+    short_patterns=(r"^/api/jurisdictions/[^/]+/bodies$",),
+    # #5947: never store responses carrying Census area GEOIDs or free-text queries (checked before cache_key()).
+    bypass_query_params=("block", "block_group", "tract", "q"),
+    # Several places in one request are a reader's own list (/api/reels?place=a&place=b); one is a town's public page.
+    bypass_repeated_params=("place",),
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
-    exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
+    # /api/meeting/{id}/comparison reads meeting_document_gap_cache (written at runtime), so keep it out of long-TTL cache.
+    exclude=(
+        r"^/api/stance/packs/[^/]+/(results|choice-results)$",
+        r"^/api/meeting/[^/]+/comparison$",
+        r"^/api/reels/near$",
+    ),
 )
 # #3551: on boot the data version comes from API_DATA_VERSION or the local stamp file (no DB call);
 # the publish step pushes a new version via POST /api/admin/cache-version to clear all caches immediately.

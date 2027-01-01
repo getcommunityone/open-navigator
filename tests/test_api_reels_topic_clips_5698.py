@@ -76,7 +76,8 @@ def test_both_kinds_are_one_list_and_one_total(monkeypatch, kinds) -> None:
     assert ([i["kind"] for i in body["items"]], body["total"], body["kinds"]) == (BOTH, 2, BOTH)
     (count_sql, count_params), (sql, params) = conn.calls
     assert count_params == (BOTH,) and params == (BOTH, 12, 0)
-    assert count_sql.removeprefix("SELECT count(*) ") in sql
+    source, where = count_sql.removeprefix("SELECT count(*) ").split(" WHERE ", 1)
+    assert f"{source}{reels._DECISION_LATERAL} WHERE {where} ORDER BY " in sql
     # ``kinds`` alone is not a choice: one clip from each meeting still comes first.
     assert "ORDER BY (c.kind <> 'decision'), c.meeting_clip_number, c.meeting_date DESC NULLS LAST, c.reel_id" in sql
 
@@ -174,7 +175,9 @@ def test_the_overview_counts_with_the_lists_kinds_and_filter(monkeypatch, query,
     conn = _MapConn(total=5, topics=[{**DATA_CENTERS, "moments": 5}])
     body = _map(monkeypatch, conn, f"overview{query}").json()
     count_sql, _, params = reels._queries(None, None, kinds=kinds)
-    assert conn.calls[0] == (count_sql, tuple(params))
+    # The total, the meetings and the dates come from one read of the list's own count.
+    assert conn.calls[0] == (reel_map._span_sql(count_sql), tuple(params))
+    assert "count(*) AS total" in conn.calls[0][0] and conn.calls[0][0].endswith(count_sql.removeprefix("SELECT count(*)"))
     assert (body["kinds"], body["total"]) == (kinds, 5)
     assert body["topics"] == [{**DATA_CENTERS, "moments": 5}]
     for sql, sent in conn.calls[1:]:
@@ -187,8 +190,8 @@ def test_the_overview_narrowed_by_theme_and_date_counts_what_the_list_holds(monk
     assert _map(monkeypatch, conn, "overview?kinds=decision&theme=Parks&since=2026-12-01").status_code == 200
     since = date(2026, 12, 1)
     count_sql, _, params = reels._queries(None, None, "Parks", kinds=DECISIONS, since=since)
-    assert conn.calls[0] == (count_sql, tuple(params)) and since in params
-    (themes, themes_sent), (topics, topics_sent), (towns, towns_sent) = conn.calls[2:]
+    assert conn.calls[0] == (reel_map._span_sql(count_sql), tuple(params)) and since in params
+    (themes, themes_sent), (topics, topics_sent), (towns, towns_sent) = conn.calls[1:]
     assert "c.meeting_date >= $2::date" in themes and themes_sent == (DECISIONS, since)
     assert "c.meeting_date >= $2::date" in topics and topics_sent == (DECISIONS, since)
     assert "d.primary_theme = $2::text" in towns and "c.meeting_date >= $3::date" in towns

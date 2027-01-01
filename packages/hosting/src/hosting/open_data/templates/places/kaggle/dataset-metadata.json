@@ -1,0 +1,15 @@
+{
+  "id": "INSERT_OWNER_SLUG_HERE/us-local-government-actions",
+  "title": "US Local Government Websites and Public Bodies",
+  "subtitle": "Places with a working website, and their councils, boards and commissions",
+  "description": "**Counties, cities, towns, school districts and some states with a website that worked when we opened it, and the councils, boards and commissions on record for them.**\n\nThere are no meeting transcripts, captions or quotes here, and no officials or residents are listed. Officials and local decisions are left out until they have been checked.\n\n### Files\n- `us_local_jurisdictions_portals.csv`: governments, with Census codes and websites\n- `us_local_governing_bodies.csv`: councils, commissions and boards\n\nJoin on `jurisdiction_id`. Read `fips` and `geoid` as text: many start with a zero.\n\n### Before you count\nThis isn't a full list of governments. A missing place or body means we have none on record, not that there is none. Don't rank places by row count: more rows usually means we read more records there.\n\nFor information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures, candidates, parties or religion.\n\nLicense: CC BY 4.0. Credit: CommunityOne.",
+  "licenses": [
+    {
+      "name": "CC-BY-4.0"
+    }
+  ],
+  "keywords": [
+    "government",
+    "geospatial analysis"
+  ]
+}

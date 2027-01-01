@@ -78,7 +78,7 @@ models:
           - town
           - school_district
   - name: website_url
-    description: "The government's main website, when it worked at the last check."
+    description: "The government's main website, when it worked at the last check and a source we may republish gives it."
     data_type: text
   - name: agenda_portal_url
     description: Where agendas and minutes are posted.
@@ -90,7 +90,7 @@ models:
     description: Where meeting recordings are posted.
     data_type: text
   - name: verified_date
-    description: "Oldest check among the links shown in this row."
+    description: "Oldest check among the links shown in this row, as a day in UTC."
     data_type: date
     constraints:
     - type: not_null

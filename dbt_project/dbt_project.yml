@@ -704,6 +704,26 @@ seeds:
         state_code: text
         issue: text
         evidence: text
+    curated_viral_reel_seed:
+      # Audited, owner-approved viral full-segment meeting clips (#5959, #5926).
+      +column_types:
+        reel_id: text
+        jurisdiction_id: text
+        video_id: text
+        player: text
+        media_url: text
+        start_seconds: numeric(12, 3)
+        end_seconds: numeric(12, 3)
+        headline: text
+        body_name: text
+        meeting_date: date
+        viral_category: text
+        viral_view_count: bigint
+        viral_source_url: text
+        viral_checked_date: date
+        speaker_adult_verified: boolean
+        safety_approved: boolean
+        topic_slug: text
 
 # Snapshots configuration
 snapshots:

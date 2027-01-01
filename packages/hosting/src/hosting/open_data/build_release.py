@@ -1,6 +1,7 @@
 """Build an open data release from reviewed CSV files (#5964).
 
     python -m hosting.open_data.build_release --source data --out releases/v2026.12 --version v2026.12
+    ... --tables us_local_jurisdictions_portals us_local_governing_bodies    # only these tables
 
 Reads one ``<table>.csv`` per table and writes Parquet, CSV, JSON Schema, a manifest and the Hugging Face and Kaggle
 files, then runs the release check. It never uploads: a person does that after reading the result.
@@ -22,12 +23,27 @@ import pyarrow.parquet as pq
 from loguru import logger
 from pydantic import ValidationError
 
-from .tables import DATA_LICENSE, TABLES, VERSION, Table, arrow_schema, json_schema
+from .tables import (
+    BODIES,
+    DATA_LICENSE,
+    JURISDICTIONS,
+    TABLES,
+    VERSION,
+    Table,
+    arrow_schema,
+    json_schema,
+    pick_tables,
+)
 from .validate_release import main as validate_main
 from .validate_release import sha256
 
 ROWS_PER_SHARD = 250_000
 TEMPLATES = Path(__file__).parent / "templates"
+# The pages say which tables they describe, so each set of tables we release has pages written for it.
+PAGES = {
+    frozenset(TABLES): TEMPLATES,
+    frozenset({JURISDICTIONS, BODIES}): TEMPLATES / "places",
+}
 
 
 class BuildError(ValueError):
@@ -79,10 +95,10 @@ def write_table(table: Table, data: pa.Table, out: Path) -> list[Path]:
     return [*paths, path]
 
 
-def column_tables() -> str:
+def column_tables(picked: list[Table]) -> str:
     """The card's schema section, written from the dbt schema so the two can't disagree."""
     out = []
-    for table in TABLES.values():
+    for table in picked:
         kinds = {f.name: f.type for f in arrow_schema(table)}
         out += [f"\n<details>\n<summary><code>{table.name}</code></summary>\n", "| Column | Type | What it is |", "|---|---|---|"]
         for c in table.columns:
@@ -106,31 +122,39 @@ def coverage_table(tables: dict[str, pa.Table]) -> str:
     return "\n".join(out)
 
 
-def build(source: Path, out: Path, version: str) -> Path:
+def build(source: Path, out: Path, version: str, names: list[str] | None = None) -> Path:
+    try:
+        picked = pick_tables(names or TABLES)
+    except ValueError as err:
+        raise BuildError(str(err)) from err
+    pages = PAGES.get(frozenset(t.name for t in picked))
+    if pages is None:
+        raise BuildError("no pages are written for this set of tables: add them to templates/ and to PAGES")
     if not VERSION.match(version):
         raise BuildError(f"version {version!r} is not like v2026.12")
     if out.exists():
         raise BuildError(f"{out} already exists: a published version never changes, so use a new one")
-    tables = {t.name: read_source(t, source) for t in TABLES.values()}  # every file is read before any is written
+    tables = {t.name: read_source(t, source) for t in picked}  # every file is read before any is written
     out.mkdir(parents=True)
-    files = [p for t in TABLES.values() for p in write_table(t, tables[t.name], out)]
+    files = [p for t in picked for p in write_table(t, tables[t.name], out)]
     (out / "schema").mkdir()
-    for table in TABLES.values():
+    for table in picked:
         (out / "schema" / f"{table.name}.schema.json").write_text(json.dumps(json_schema(table), indent=2) + "\n")
     manifest = {
         "version": version,
         "license": DATA_LICENSE,
         "contains_transcripts": False,
+        "tables": [t.name for t in picked],
         "rows": {name: data.num_rows for name, data in tables.items()},
         "files": {p.relative_to(out).as_posix(): sha256(p) for p in files},
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    values = {"version": version, "coverage": coverage_table(tables), "columns": column_tables()}
+    values = {"version": version, "coverage": coverage_table(tables), "columns": column_tables(picked)}
     (out / "huggingface").mkdir()
-    card = Template((TEMPLATES / "huggingface" / "README.md").read_text()).substitute(values)
+    card = Template((pages / "huggingface" / "README.md").read_text()).substitute(values)
     (out / "huggingface" / "README.md").write_text(card)
-    shutil.copytree(TEMPLATES / "kaggle", out / "kaggle")
+    shutil.copytree(pages / "kaggle", out / "kaggle")
     return out
 
 
@@ -139,9 +163,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", type=Path, required=True, help="folder with one <table>.csv per table")
     parser.add_argument("--out", type=Path, required=True, help="new release folder")
     parser.add_argument("--version", required=True, help="for example v2026.12, or v2026.12.1 for a correction")
+    parser.add_argument("--tables", nargs="+", choices=list(TABLES), help="release only these tables (default: all)")
     args = parser.parse_args(argv)
     try:
-        build(args.source, args.out, args.version)
+        build(args.source, args.out, args.version, args.tables)
     except BuildError as err:
         logger.error("{}", err)
         return 1

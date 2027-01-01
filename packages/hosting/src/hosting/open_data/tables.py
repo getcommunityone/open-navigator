@@ -15,7 +15,7 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -176,8 +176,22 @@ def _load() -> dict[str, Table]:
 
 
 JURISDICTIONS = "us_local_jurisdictions_portals"
+BODIES = "us_local_governing_bodies"
 # Parents first, as in the schema.yml, so a foreign key always points at a table already read.
 TABLES: dict[str, Table] = _load() if TABLES_FILE.is_file() else {}
+
+
+def pick_tables(names: Iterable[str]) -> list[Table]:
+    """The named tables, parents first. A table can't be released without the tables its keys point to."""
+    names = set(names)
+    if not names or names - TABLES.keys():
+        raise ValueError(f"not a table of ours: {sorted(names - TABLES.keys()) or 'none named'}")
+    picked = [t for name, t in TABLES.items() if name in names]
+    for t in picked:
+        missing = {parent for parent, _ in t.foreign_keys.values()} - names
+        if missing:
+            raise ValueError(f"{t.name} needs {sorted(missing)}")
+    return picked
 
 
 def arrow_schema(table: Table) -> pa.Schema:

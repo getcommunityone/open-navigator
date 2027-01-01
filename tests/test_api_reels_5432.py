@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -13,7 +14,7 @@ from fastapi import FastAPI
 
 from api import privacy_redaction
 from api.content_safety import safe_sql
-from api.routes import reels
+from api.routes import reel_map, reels
 
 SAFE = safe_sql("c.headline", "c.body_name", "c.jurisdiction_name", "c.outcome")
 #: What is bound when the reader asks for no ``kinds``.
@@ -50,6 +51,9 @@ class _Conn:
         return self.total
 
     async def fetchrow(self, sql, *params):
+        if "min(c.meeting_date)" in sql:
+            self.calls.append((sql, params))
+            return {"total": self.total, "first_date": None}
         return self.topic
 
     async def __aenter__(self):
@@ -113,6 +117,7 @@ def test_default_order_shows_one_clip_from_each_meeting_first(monkeypatch) -> No
                 "jurisdiction_id": "testville_0100000", "outcome": "Approved", "vote_yes": 5, "vote_no": 0,
                 "theme": None, "summary": None, "matched_text": None, "reel_id": "d1", "kind": "decision", "topics": [],
                 "topic_mentions": None, "matched_phrases": [],
+                "viral_category": None, "viral_view_count": None, "viral_source_url": None, "viral_checked_date": None,
             }
         ],
         "total": 9, "first_meeting_date": None, "topic": None, "place": None, "theme": None, "state": None, "meeting": None, "q": None,
@@ -360,6 +365,12 @@ def test_a_places_first_page_says_when_its_oldest_clip_met_5833(monkeypatch) -> 
             self.calls.append((sql, params))
             return date(2025, 1, 27) if "min(c.meeting_date)" in sql else self.total
 
+        async def fetchrow(self, sql, *params):
+            if "min(c.meeting_date)" in sql:
+                self.calls.append((sql, params))
+                return {"total": self.total, "first_date": date(2025, 1, 27)}
+            return self.topic
+
     conn = _DatedConn([_row()], total=163)
     body = _get(monkeypatch, conn, place="testville_0100000").json()
     assert (body["total"], body["first_meeting_date"]) == (163, "2025-01-27")
@@ -367,3 +378,64 @@ def test_a_places_first_page_says_when_its_oldest_clip_met_5833(monkeypatch) -> 
     assert len(asked) == 1 and "c.jurisdiction_id = $1::text" in asked[0]
     assert _get(monkeypatch, _DatedConn([_row()], total=163)).json()["first_meeting_date"] is None
     assert _get(monkeypatch, _DatedConn([_row()], total=163), place="testville_0100000", offset=12).json()["first_meeting_date"] is None
+
+
+class _CappedPool(_Conn):
+    """A pool with one connection. Like asyncpg's, it makes whoever asks for another wait with no time limit."""
+
+    def __init__(self, *args: Any, **kw: Any) -> None:
+        super().__init__(*args, **kw)
+        self.free = asyncio.Semaphore(1)
+
+    async def fetchrow(self, sql, *params):
+        return self.topic
+
+    @asynccontextmanager
+    async def acquire(self):
+        async with self.free:
+            await asyncio.sleep(0)
+            yield self
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("", {}),
+        ("", {"topic": "zoning", "place": "testville_0100000"}),
+        ("", {"q": "sidewalk"}),
+        ("", {"kinds": "viral", "viral_category": "humor_unusual", "topic": "zoning"}),
+        ("", {"block": "011250101001002", "fallback": "true"}),
+        ("/overview", {}),
+        ("/meetings/7", {}),
+        ("/towns/testville_0100000", {}),
+    ],
+)
+def test_no_reels_route_waits_for_a_connection_while_holding_one_5947(monkeypatch, path, params) -> None:
+    """20 such requests at once held all 20 connections and each waited for another: the whole API stopped."""
+    topic = {"query_id": "zoning", "topic_id": 1, "meetings": 0, "first_date": None, "latest_date": None, "total": 0}
+
+    async def go() -> list[int]:
+        pool = _CappedPool([], total=0, topic=topic)
+
+        async def get_pool():
+            return pool
+
+        monkeypatch.setattr(reels, "get_db_pool", get_pool)
+        monkeypatch.setattr(reel_map, "get_db_pool", get_pool)
+        app = FastAPI()
+        app.include_router(reels.router, prefix="/api")
+        app.include_router(reel_map.router, prefix="/api")
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            asked = [c.get(f"/api/reels{path}", params=params) for _ in range(3)]
+            return [r.status_code for r in await asyncio.wait_for(asyncio.gather(*asked), 5)]
+
+    assert set(asyncio.run(go())) <= {200, 404}  # answered, and never stuck
+
+
+def test_a_readers_own_list_of_places_is_never_stored_5947(monkeypatch) -> None:
+    conn = _Conn([_row()], total=1)
+    assert _get(monkeypatch, conn, place=["a_1", "b_2"]).headers["cache-control"] == "no-store"
+    assert "cache-control" not in _get(monkeypatch, conn, place="a_1").headers
+    viral = {"kinds": "viral", "viral_category": "humor_unusual"}
+    assert _get(monkeypatch, conn, place=["a_1", "b_2"], **viral).headers["cache-control"] == "no-store"
+    assert "cache-control" not in _get(monkeypatch, conn, **viral).headers

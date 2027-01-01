@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import pytest
 from ingestion.jurisdiction_urls import check as c
 
 
@@ -189,3 +190,129 @@ def test_several_sites_takes_places_with_more_than_one_site_most_recordings_firs
         ("quiet", "https://a.gov"),
         ("quiet", "https://b.org"),
     ]
+
+
+def _page(title, about=""):
+    return f'<html><head><title>{title}</title><meta name="description" content="{about}"></head><body>x</body></html>'
+
+
+def test_a_site_somebody_else_took_over_fails_the_check():
+    """Every page here is made up."""
+    pages = {
+        "town.org": _page("Situs Slot Online &amp; Togel"),
+        "parked.com": _page("parked.com", "This domain may be for sale"),
+        "casinotown.org": _page("City of Casinotown", "Meetings, permits and casino district parking"),
+    }
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, html=pages[req.url.host])
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            checker = c.UrlChecker(client, _fast(), read_page=True)
+            cands = [c.Candidate(h, f"https://{h}", "page_read") for h in pages]
+            return await c.run_checks(cands, client, checker=checker), checker.titles
+
+    results, titles = asyncio.run(go())
+    assert {r.jurisdiction_id: r.error for r in results} == {
+        "town.org": "taken_over: gambling",
+        "parked.com": "taken_over: domain for sale",
+        "casinotown.org": None,
+    }
+    assert titles[("town.org", "https://town.org")] == "Situs Slot Online & Togel"
+
+
+def test_only_a_title_mostly_in_another_alphabet_is_flagged():
+    assert c.taken_over(_page("Городской портал новостей")) == "title in another alphabet"
+    assert c.taken_over(_page("Doña Ana County · Cañon City")) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "about", "why"),
+    [
+        ("The domain name testville.example is for sale", "", "domain for sale"),
+        ("testville.com is for sale", "", "domain for sale"),
+        ("Slot777 Login", "", "gambling"),
+        ("Testville", "Testville's best togel dan slot online", "gambling"),
+        ("Account Suspended", "", "account suspended"),
+        ("Situs Address Search - Example County Assessor", "", None),
+        ("Meet Mayor Judi Example", "Call (xxx) xxx-xxxx", None),
+        ("Sports betting tax hearing", "Funeral escorts and permits", None),
+        ("Domain Road Park", "Parking and trails", None),
+    ],
+)
+def test_takeover_words(title, about, why):
+    assert c.taken_over(_page(title, about)) == why
+
+
+def test_an_ordinary_check_reads_a_page_that_was_taken_over_before():
+    """Otherwise the next ordinary check would only see that the address answers, and pass it."""
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, html=_page("Situs Slot Online"))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            checker = c.UrlChecker(client, _fast())
+            checker.reread = {("j", "town.org")}
+            return await c.run_checks([c.Candidate("j", "http://www.town.org/", "wikidata")], client, checker=checker)
+
+    assert asyncio.run(go())[0].error == "taken_over: gambling"
+
+
+def _body(title, body):
+    return f"<html><head><title>{title}</title></head><body>{body}</body></html>"
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "page", "proof"),
+    [
+        # every page here is made up
+        ("Testville", "city", _body("Home", "<h1>City of Testville</h1><p>The Mayor and Council meet Monday.</p>"), True),
+        ("Testville", "city", _body("City of Testville", ""), True),
+        ("St. Example", "city", _body("Saint Example", "City Hall hours"), True),
+        ("Doña Example County", "county", _body("Dona Example", "Board of Supervisors"), True),
+        ("O'Example Unified School District", "school_district", _body("Home", "OExample students"), True),
+        # somebody else's page at a lapsed address, whatever it sells
+        ("Testville", "city", _body("Fish drying machines", "cityoftestville.org sells dryers"), False),
+        ("Testville", "city", _body("Testville Pharmacy", "Prescriptions in Testville"), False),
+        ("Testville", "city", _body("Testville Chamber of Commerce", "City Hall, Testville"), False),
+        ("Testville", "city", _body("Testville Beekeeping Guide", "Testville city council"), False),
+        ("Testville", "city", _body("Visit Testville", "City Hall, Testville"), False),
+        ("Guide Rock", "city", _body("Guide Rock", "City Hall, Guide Rock"), True),
+        # another place, and a name that is only part of a longer word
+        ("Testville", "city", _body("City of Otherville", "Mayor and Council"), False),
+        ("Test", "city", _body("City of Testville", "Mayor and Council"), False),
+        # words nobody sees on the page prove nothing
+        ("Testville", "city", _body("Home", "<script>var a='City of Testville mayor'</script>"), False),
+        # a bot check or an empty page: we didn't read it
+        ("Testville", "city", _body("One moment, please...", "City of Testville mayor"), False),
+        ("Testville", "city", _body("", ""), False),
+    ],
+)
+def test_a_page_has_to_prove_whose_it_is(name, kind, page, proof):
+    assert c.names_its_place(page, name, kind) is proof
+
+
+def test_a_page_read_says_whether_the_page_names_its_place():
+    """A page that doesn't is not a failed check: a bot check or a page drawn by a script can still be the right site."""
+    pages = {"a.org": _body("City of Testville", "Mayor"), "b.org": _body("One moment, please...", "")}
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.host not in ("www.a.org", "b.org"):
+            raise httpx.ConnectError("[Errno -2] Name or service not known")
+        return httpx.Response(200, html=pages[req.url.host.removeprefix("www.")])
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            cands = [c.Candidate(h, f"https://{h}", c.PAGE_READ, "Testville", "city") for h in pages]
+            return await c.run_checks(cands, client, throttle=_fast(), checker=c.UrlChecker(client, _fast(), read_page=True))
+
+    found = {r.jurisdiction_id: (r.source, r.error) for r in asyncio.run(go())}
+    assert found == {"a.org": ("page_named", None), "b.org": ("page_read", None)}

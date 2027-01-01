@@ -474,3 +474,49 @@ def test_agreement_scores_main_reason_and_skips_quote_only_no_reason() -> None:
     assert total.quote_only_no_reason == 1 and total.quote_only_tag_found_reason == 1
     assert not agree.report(total, per, gate=0.85, min_rows=1)
     assert agree.report(total, per, gate=0.6, min_rows=1)
+
+
+def test_official_speaker_group_prompt_and_check_answer() -> None:
+    side = sr.Side(
+        meeting_reading_side_id="s-off-1",
+        video_id="v1",
+        proposition_slug=Q,
+        side="against",
+        turn_id="T3",
+        speaker_label="S2",
+        quote="They track everyone who drives by",
+        question_label="buy or keep cameras",
+        side_label="Against the cameras",
+        speaker_group="official",
+    )
+    user_text = sr.build_user(side, _turns())
+    assert user_text.startswith("Speaker group: official\n")
+    system_text = sr.build_system("buy or keep cameras", "For", "Against", [_lists()[(Q, "against")]])
+    assert "a member of the public or a local official" in system_text
+    parsed = {
+        "reasons": [
+            {
+                "kind": "reason",
+                "slug": "records-everyone",
+                "evidence_quote": "They track everyone who drives by",
+                "evidence_turn_id": "T3",
+            }
+        ],
+        "cause": "Cameras record every car that passes.",
+        "moral_evaluation": "Tracking everyone is wrong.",
+        "speaker_check": "official_or_staff",
+    }
+    tag = sr.check_answer(parsed, _lists()[(Q, "against")], _turns())
+    assert tag["speaker_check"] == "official_or_staff"
+    assert tag["reasons"][0]["kind"] == "reason"
+    assert tag["reasons"][0]["reason_slug"] == "records-everyone"
+
+
+def test_parser_default_speaker_groups_includes_official() -> None:
+    ns = sr.build_parser().parse_args(["--all", "--dry-run"])
+    assert ns.speaker_groups == "public,official"
+
+
+def test_max_output_tokens_leaves_room_for_haiku_thinking() -> None:
+    # Haiku 5.5 adaptive thinking + JSON truncated 453/527 calls at 600 tokens (#5974).
+    assert sr.MAX_OUTPUT_TOKENS >= 1200

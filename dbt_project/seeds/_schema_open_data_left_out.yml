@@ -1,0 +1,54 @@
+version: 2
+seeds:
+- name: open_data_left_out
+  description: "Places whose website or bodies a person or a review found to be another government's or somebody else's, where\
+    \ no rule can tell (#5964). One row per thing left out. It only ever takes rows out of the open data."
+  config:
+    tags: [open_data]
+    column_types:
+      left_out_id: text
+      jurisdiction_id: text
+      what: text
+      address: text
+      governing_body_id: text
+      reason: text
+      reviewed_on: date
+  columns:
+  - name: left_out_id
+    description: "jurisdiction_id, a colon and what is left out; for one body, its governing_body_id."
+    data_type: text
+    data_tests:
+    - unique
+    - not_null
+  - name: jurisdiction_id
+    description: "The place."
+    data_type: text
+    data_tests:
+    - not_null
+  - name: what
+    description: "website, bodies for every body listed under the place, or body for one of them."
+    data_type: text
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - website
+          - bodies
+          - body
+  - name: address
+    description: "The wrong address. The row stops counting when the place gets another one. Empty for bodies."
+    data_type: text
+  - name: governing_body_id
+    description: "The one body left out. Empty unless what is body."
+    data_type: text
+  - name: reason
+    description: "What is wrong, in plain words."
+    data_type: text
+    data_tests:
+    - not_null
+  - name: reviewed_on
+    description: "The day it was looked at."
+    data_type: date
+    data_tests:
+    - not_null

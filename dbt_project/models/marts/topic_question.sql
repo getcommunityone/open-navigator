@@ -22,7 +22,21 @@ select
     q.display_order::integer            as display_order,
     q.for_label::text                   as for_label,
     q.against_label::text               as against_label,
-    nullif(trim(c.problem_statement), '')::text as problem_statement
+    nullif(trim(c.problem_statement), '')::text as problem_statement,
+    (case
+        when q.proposition_slug in (
+            'data-centers.p1-approve-project',
+            'data-centers.p2-siting',
+            'short-term-rentals.p1-permit',
+            'homelessness-and-shelters.p5-site',
+            'access-to-health-care.treatment-siting',
+            'local-taxation.abatement',
+            'jobs-and-workforce.q-project-site',
+            'traffic-safety.q-street-change',
+            'traffic-safety.q-dangerous-road'
+        ) then 'decision'
+        else 'general'
+    end)::text                          as question_kind
 from {{ ref('pass2_question') }} as q
 join {{ ref('civicsearch_topic') }} as t
     on t.query_id = q.topic_query_id and t.source = 'curated'

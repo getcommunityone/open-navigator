@@ -13,74 +13,74 @@ import MapsPage from './pages/MapsPage'
 const ReelsPage = lazy(() => import('./pages/ReelsPage'))
 const WhatPeopleSay = lazy(() => import('./pages/WhatPeopleSay'))
 const MeetingsPage = lazy(() => import('./pages/MeetingsPage'))
-import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
-import PolicyQuestionPage from './pages/PolicyQuestionPage'
-import BrowseTopics from './pages/BrowseTopics'
-import BrowseCauses from './pages/BrowseCauses'
-import DataCenters from './pages/DataCenters'
-import Nonprofits from './pages/Nonprofits'
-import Efile990Viewer from './pages/Efile990Viewer'
-import Settings from './pages/Settings'
-import PeopleFinder from './pages/PeopleFinder'
-import PersonDetail from './pages/PersonDetail'
-import NewsDetail from './pages/NewsDetail'
+const PolicyQuestionsPage = lazy(() => import('./pages/PolicyQuestionsPage'))
+const PolicyQuestionPage = lazy(() => import('./pages/PolicyQuestionPage'))
+const BrowseTopics = lazy(() => import('./pages/BrowseTopics'))
+const BrowseCauses = lazy(() => import('./pages/BrowseCauses'))
+const DataCenters = lazy(() => import('./pages/DataCenters'))
+const Nonprofits = lazy(() => import('./pages/Nonprofits'))
+const Efile990Viewer = lazy(() => import('./pages/Efile990Viewer'))
+const Settings = lazy(() => import('./pages/Settings'))
+const PeopleFinder = lazy(() => import('./pages/PeopleFinder'))
+const PersonDetail = lazy(() => import('./pages/PersonDetail'))
+const NewsDetail = lazy(() => import('./pages/NewsDetail'))
 import KeepQueryRedirect from './components/KeepQueryRedirect'
 import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
 import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
-import Profile from './pages/Profile'
-import Explore from './pages/Explore'
-import Events from './pages/Events'
-import Developers from './pages/Developers'
-import JurisdictionMappingQualityPage from './pages/JurisdictionMappingQualityPage'
-import StoryQualityPage from './pages/StoryQualityPage'
-import LighthouseReportPage from './pages/LighthouseReportPage'
-import BatchJobStatusPage from './pages/BatchJobStatusPage'
-import BatchFailureReasonsPage from './pages/BatchFailureReasonsPage'
-import BatchDiscoverMissesPage from './pages/BatchDiscoverMissesPage'
-import ApplicationLinksAdminPage from './pages/ApplicationLinksAdminPage'
-import MeetingKindsAdminPage from './pages/MeetingKindsAdminPage'
-import ReadReviewPage from './pages/ReadReviewPage'
-import WebsiteLookupAdminPage from './pages/WebsiteLookupAdminPage'
-import FacebookMeetingsAdminPage from './pages/FacebookMeetingsAdminPage'
-import NewsRefreshAdminPage from './pages/NewsRefreshAdminPage'
-import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
-import Hackathons from './pages/Hackathons'
-import OpenSource from './pages/OpenSource'
-import About from './pages/About'
-import HowItWorksMoved from './pages/HowItWorksMoved'
-import Corrections from './pages/Corrections'
-import Research from './pages/Research'
-import TextAlerts from './pages/TextAlerts'
-import AdvocacyTopics from './pages/AdvocacyTopics'
-import UnifiedSearch from './pages/UnifiedSearch'
-import MeetingChat from './pages/MeetingChat'
-import JurisdictionsSearch from './pages/JurisdictionsSearch'
-import PolicyMap from './pages/PolicyMap'
-import DecisionsMapPage from './pages/DecisionsMapPage'
-import NearHomePage from './pages/NearHomePage'
-import WhoGovernsPage from './pages/WhoGovernsPage'
-import DecisionStancePage from './pages/DecisionStancePage'
-import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
+const Profile = lazy(() => import('./pages/Profile'))
+const Explore = lazy(() => import('./pages/Explore'))
+const Events = lazy(() => import('./pages/Events'))
+const Developers = lazy(() => import('./pages/Developers'))
+const JurisdictionMappingQualityPage = lazy(() => import('./pages/JurisdictionMappingQualityPage'))
+const StoryQualityPage = lazy(() => import('./pages/StoryQualityPage'))
+const LighthouseReportPage = lazy(() => import('./pages/LighthouseReportPage'))
+const BatchJobStatusPage = lazy(() => import('./pages/BatchJobStatusPage'))
+const BatchFailureReasonsPage = lazy(() => import('./pages/BatchFailureReasonsPage'))
+const BatchDiscoverMissesPage = lazy(() => import('./pages/BatchDiscoverMissesPage'))
+const ApplicationLinksAdminPage = lazy(() => import('./pages/ApplicationLinksAdminPage'))
+const MeetingKindsAdminPage = lazy(() => import('./pages/MeetingKindsAdminPage'))
+const ReadReviewPage = lazy(() => import('./pages/ReadReviewPage'))
+const WebsiteLookupAdminPage = lazy(() => import('./pages/WebsiteLookupAdminPage'))
+const FacebookMeetingsAdminPage = lazy(() => import('./pages/FacebookMeetingsAdminPage'))
+const NewsRefreshAdminPage = lazy(() => import('./pages/NewsRefreshAdminPage'))
+const DataRequestsAdminPage = lazy(() => import('./pages/DataRequestsAdminPage'))
+const Hackathons = lazy(() => import('./pages/Hackathons'))
+const OpenSource = lazy(() => import('./pages/OpenSource'))
+const About = lazy(() => import('./pages/About'))
+const HowItWorksMoved = lazy(() => import('./pages/HowItWorksMoved'))
+const Corrections = lazy(() => import('./pages/Corrections'))
+const Research = lazy(() => import('./pages/Research'))
+const TextAlerts = lazy(() => import('./pages/TextAlerts'))
+const AdvocacyTopics = lazy(() => import('./pages/AdvocacyTopics'))
+const UnifiedSearch = lazy(() => import('./pages/UnifiedSearch'))
+const MeetingChat = lazy(() => import('./pages/MeetingChat'))
+const JurisdictionsSearch = lazy(() => import('./pages/JurisdictionsSearch'))
+const PolicyMap = lazy(() => import('./pages/PolicyMap'))
+const DecisionsMapPage = lazy(() => import('./pages/DecisionsMapPage'))
+const NearHomePage = lazy(() => import('./pages/NearHomePage'))
+const WhoGovernsPage = lazy(() => import('./pages/WhoGovernsPage'))
+const DecisionStancePage = lazy(() => import('./pages/DecisionStancePage'))
+const CensusDrilldownMapPage = lazy(() => import('./pages/CensusDrilldownMapPage'))
 import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
-import DataExplorerScorecardPage from './pages/DataExplorerScorecardPage'
+const DataExplorerScorecardPage = lazy(() => import('./pages/DataExplorerScorecardPage'))
 import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
-import BillDetail from './pages/BillDetail'
-import OrdinanceDetail from './pages/OrdinanceDetail'
+const BillDetail = lazy(() => import('./pages/BillDetail'))
+const OrdinanceDetail = lazy(() => import('./pages/OrdinanceDetail'))
 const ObituarySubmitPage = lazy(() => import('./pages/ObituarySubmitPage'))
 const ObituaryDirectoryPage = lazy(() => import('./pages/ObituaryDirectoryPage'))
 const ObituaryNoticePage = lazy(() => import('./pages/ObituaryNoticePage'))
 const ObituaryOpenDataPage = lazy(() => import('./pages/ObituaryOpenDataPage'))
-import GrantDetail from './pages/GrantDetail'
-import DecisionDetail from './pages/DecisionDetail'
-import MeetingDetail from './pages/MeetingDetail'
-import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
-import MeetingByVideo from './pages/MeetingByVideo'
-import PlatformMeeting from './pages/PlatformMeeting'
-import TopicLinkRedirect from './pages/TopicLinkRedirect'
-import BodyDetail from './pages/BodyDetail'
-import CommunitySite from './pages/CommunitySite'
+const GrantDetail = lazy(() => import('./pages/GrantDetail'))
+const DecisionDetail = lazy(() => import('./pages/DecisionDetail'))
+const MeetingDetail = lazy(() => import('./pages/MeetingDetail'))
+const OpenPublicaMeeting = lazy(() => import('./pages/OpenPublicaMeeting'))
+const MeetingByVideo = lazy(() => import('./pages/MeetingByVideo'))
+const PlatformMeeting = lazy(() => import('./pages/PlatformMeeting'))
+const TopicLinkRedirect = lazy(() => import('./pages/TopicLinkRedirect'))
+const BodyDetail = lazy(() => import('./pages/BodyDetail'))
+const CommunitySite = lazy(() => import('./pages/CommunitySite'))
 // Your town pages (#4204): one frame, each tab its own address.
 const TownLayout = lazy(() => import('./pages/town/TownLayout'))
 const TownFrontPage = lazy(() => import('./pages/town/TownFrontPage'))
@@ -100,11 +100,11 @@ const MONEY_AND_TALK_ASK = {
   line: "Pick your town to see each subject's share of its spending next to its share of the decisions made in its meetings.",
 }
 const PartnersPage = lazy(() => import('./pages/PartnersPage'))
-import ThisWeek from './pages/ThisWeek'
-import Unsubscribe from './pages/Unsubscribe'
-import NewsletterConfirm from './pages/NewsletterConfirm'
-import MeetingCompare from './pages/MeetingCompare'
-import EventBillDetail from './pages/EventBillDetail'
+const ThisWeek = lazy(() => import('./pages/ThisWeek'))
+const Unsubscribe = lazy(() => import('./pages/Unsubscribe'))
+const NewsletterConfirm = lazy(() => import('./pages/NewsletterConfirm'))
+const MeetingCompare = lazy(() => import('./pages/MeetingCompare'))
+const EventBillDetail = lazy(() => import('./pages/EventBillDetail'))
 import NotFound from './pages/NotFound'
 import { DATA_EXPLORER_MAP_BASE, resolveMapLegacyRedirect } from './utils/dataExplorerPaths'
 import { storyRoute } from './utils/topicStories'
@@ -483,7 +483,7 @@ function App() {
       ))}
 
       {/* Old search links to a meeting topic open its decision or meeting (#4282) */}
-      <Route path="topics/:topicId" element={<TopicLinkRedirect />} />
+      <Route path="topics/:topicId" element={<LazyRouteBoundary name="Topic"><TopicLinkRedirect /></LazyRouteBoundary>} />
 
       {/* 404 Page - Catch all unmatched routes */}
       <Route path="*" element={<NotFound />} />

@@ -62,19 +62,23 @@ export interface ReasonSide {
   color: string
   /** Residents' reasons, most people first, at most REASONS_SHOWN, each with 2 or more people. */
   lines: ReasonLine[]
+  /** Officials' reasons in their public role (#5967); kept strictly separate from residents and applicants. */
+  official: ReasonLine[]
   /** The applicant and people speaking for them, on their own line (owner, 2026-12-14); one speaker is enough. */
   applicant: ReasonLine[]
   /** One plain sentence when no reason reaches 2 people; null when there are lines. */
   empty: string | null
-  /** "4 people gave no reason." — counted and shown, never hidden (frame-analysis.md); null when none. */
+  /** "4 people gave no reason." — counted and shown, never hidden; null when none. */
   noReason: string | null
 }
 
 export interface SideReasonsView {
-  /** #3595: the topic's neutral problem statement (step 1 of a frame), or null when none is written. */
+  /** #3595: the topic's neutral problem statement, or null when none is written. */
   problem: string | null
-  /** The question shown (step 4), as a question, or null when the place already shows it. */
+  /** The question shown, as a question, or null when the place already shows it. */
   question: string | null
+  /** #5967: distinguishes general topic questions from specific project/permit decisions. */
+  questionKind: 'general' | 'decision' | null
   sides: ReasonSide[]
   /** The ⓘ text: how the reasons are tagged, what is left out, the list version. */
   basis: string
@@ -92,6 +96,7 @@ export function reasonHref(r: Pick<ReadReason, 'video_id' | 'start_seconds'>): s
 
 function personName(p: Pick<ReasonPerson, 'display' | 'role'>): string {
   if (p.role === 'applicant') return 'The applicant'
+  if (p.role === 'official') return p.display?.trim() || 'An official'
   return p.display?.trim() || 'A resident'
 }
 
@@ -164,6 +169,8 @@ export function sideReasonsView(o: {
   problem?: string | null
   /** The question phrase (`question_label`), shown above the cards where the place doesn't show it already. */
   question?: string | null
+  /** #5967: distinguishes general topic questions from specific project/permit decisions. */
+  questionKind?: 'general' | 'decision' | null
 }): SideReasonsView | null {
   const d = o.data
   if (!o.comparable || !d || d.reason_list_version == null) return null
@@ -171,29 +178,30 @@ export function sideReasonsView(o: {
   const none = { for: d.no_reason_speakers?.for ?? 0, against: d.no_reason_speakers?.against ?? 0 }
   const other = { for: d.other_reason_speakers?.for ?? 0, against: d.other_reason_speakers?.against ?? 0 }
   const sides: ReasonSide[] = (['against', 'for'] as const).map((side) => {
-    const resident = lines(all.filter((r) => r.side === side && r.voice !== 'applicant'))
-    // The applicant is usually one party, so their own line needs no 2-person minimum: it is labelled as theirs.
+    const resident = lines(all.filter((r) => r.side === side && r.voice === 'resident'))
+    // Officials and applicants speak in their own roles, so even 1 on record shows on a separate card (#5967).
+    const official = lines(all.filter((r) => r.side === side && r.voice === 'official'), 1)
     const applicant = lines(all.filter((r) => r.side === side && r.voice === 'applicant'), 1)
     const took = side === 'for' ? o.speakersFor : o.speakersAgainst
     const tagged = all.some((r) => r.side === side) || none[side] > 0 || other[side] > 0
     const empty =
-      resident.length || applicant.length
+      resident.length || official.length || applicant.length
         ? null
         : tagged || (took ?? 0) > 0
           ? `No reason was given by ${REASON_MIN_SPEAKERS} or more people on this side.`
           : 'No one we read took this side.'
     const noReason = none[side] > 0 ? `${peopleWord(none[side])} gave no reason.` : null
-    return { side, heading: side === 'for' ? 'For' : 'Against', color: side === 'for' ? o.forColor : o.againstColor, lines: resident, applicant, empty, noReason }
+    return { side, heading: side === 'for' ? 'For' : 'Against', color: side === 'for' ? o.forColor : o.againstColor, lines: resident, official, applicant, empty, noReason }
   })
   const words = o.sideWords ? ` ("${o.sideWords.against}" and "${o.sideWords.for}")` : ''
   const basis =
-    `We tag each resident's reason from their own words in the meeting, using a fixed list of reasons for this question${words} ` +
-    `(list version ${d.reason_list_version}). A reason shows when ${REASON_MIN_SPEAKERS} or more people gave it, and a person counts once per meeting. ` +
+    `We tag each speaker's reason from their own words in the meeting, using a fixed list of reasons for this question${words} ` +
+    `(list version ${d.reason_list_version}). Resident reasons show when ${REASON_MIN_SPEAKERS} or more residents gave them, and a person counts once per meeting. ` +
     `Against: ${peopleWord(none.against)} gave no reason and ${peopleWord(other.against)} gave one not on the list. ` +
     `For: ${peopleWord(none.for)} gave no reason and ${peopleWord(other.for)} gave one not on the list. ` +
-    'The applicant, and people speaking for them, are shown on their own card, not as residents. ' +
+    'Residents, officials, and applicants (or people speaking for them) are shown on separate cards and never mixed. ' +
     "Each card's sentence is one speaker's own judgment, put in plain words and picked by a fixed rule from the people who gave that reason; " +
     "where no judgment is served it shows the reason list's words. The line under it is what that speaker said causes the problem. " +
     'Every person listed has their own quote, checked word for word against the transcript.'
-  return { problem: o.problem?.trim() || null, question: asQuestion(o.question), sides, basis }
+  return { problem: o.problem?.trim() || null, question: asQuestion(o.question), questionKind: o.questionKind ?? null, sides, basis }
 }

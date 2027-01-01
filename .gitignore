@@ -226,3 +226,6 @@ mlflow.db
 /rebuild_logs/
 /*.png
 /*.jpg
+
+# Open data releases are built, checked and uploaded, never committed (#5964)
+/releases/

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NearHomePage, { NEIGHBORHOOD_UNAVAILABLE, NearHomeResult } from '../pages/NearHomePage'
-import { neighborhoodKey, type Neighborhood } from '../lib/myNeighborhood'
+import { forgetDecisions, neighborhoodKey, type Neighborhood } from '../lib/myNeighborhood'
 import { distanceLabel, withinMiles, type NearHome } from '../utils/nearHome'
 import NeighborhoodFollow, { FOLLOWING, WHAT_WE_SAVE } from './NeighborhoodFollow'
 
@@ -68,6 +68,18 @@ describe('following a neighborhood', () => {
     expect(src).toContain('api.put<Neighborhood>(NEIGHBORHOOD_URL, { block_group_geoid })')
     expect(src).toContain("track('follow', { content_type: 'neighborhood' })")
     expect(src).not.toMatch(/localStorage|sessionStorage/)
+  })
+
+  it('forgets the old area on Home when the reader switches or stops (#5947)', () => {
+    const qc = new QueryClient()
+    for (const kinds of [undefined, 'decision'] as const) qc.setQueryData(neighborhoodKey(7, kinds), { following: true })
+    qc.setQueryData(neighborhoodKey(8, 'decision'), { following: true })
+    forgetDecisions(qc, 7)
+    expect(qc.getQueryData(neighborhoodKey(7, 'decision'))).toBeUndefined()
+    expect(qc.getQueryData(neighborhoodKey(7))).toBeDefined()
+    expect(qc.getQueryData(neighborhoodKey(8, 'decision'))).toBeDefined()
+    const src = readFileSync(new URL('../lib/myNeighborhood.ts', import.meta.url), 'utf8')
+    expect(src.match(/^ {6}forgetDecisions\(qc, userId\)$/gm)).toHaveLength(2) // follow and stop
   })
 
   it('words', () => {

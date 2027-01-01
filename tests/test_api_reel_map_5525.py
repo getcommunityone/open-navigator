@@ -66,7 +66,8 @@ class _Conn:
 
     async def fetchrow(self, sql: str, *params: Any) -> dict[str, Any]:
         self.calls.append((sql, params))
-        return self.answers.get("held", {"meetings": 0, "first_date": None, "latest_date": None})
+        held = self.answers.get("held", {"meetings": 0, "first_date": None, "latest_date": None})
+        return {"total": self.answers.get("total", 0), **held}
 
     async def __aenter__(self) -> Self:
         return self
@@ -316,8 +317,8 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
         "latest_date": "2026-12-01", "themes": [{"theme": "Parks", "moments": 2}], "topics": [topic],
         "towns": [{**town, "latest_date": "2026-12-01"}],
     }  # fmt: skip
-    # The feed's own total and its theme filter read the same rows with the same rules.
-    assert conn.calls[0][0] == reels._queries(None, None)[0]
+    # The feed's own total and its theme filter read the same rows with the same rules (merged into _span_sql).
+    assert conn.calls[0][0] == reel_map._span_sql(reels._queries(None, None)[0])
     themes_sql = next(sql for sql, _ in conn.calls if "AS theme" in sql)
     assert reels.THEME_JOIN in themes_sql and reels.THEME_JOIN in reels._queries(None, None, "Parks")[0]
     assert all(SAFE in sql for sql, _ in conn.calls)
@@ -326,18 +327,21 @@ def test_the_overview_counts_the_clips_the_feed_serves(monkeypatch) -> None:
 def test_the_overview_of_a_readers_towns_counts_only_theirs(monkeypatch) -> None:
     conn = _Conn(total=3)
     towns = ["atown_0100001", "btown_1300002"]
-    body = _get(monkeypatch, conn, "overview?place=atown_0100001&place=btown_1300002&theme=Parks&since=2026-01-01").json()
+    answer = _get(monkeypatch, conn, "overview?place=atown_0100001&place=btown_1300002&theme=Parks&since=2026-01-01")
+    body = answer.json()
+    # Their own list, and the answer repeats it: no cache keeps it (#5947). One town is a page everybody sees.
+    assert answer.headers["cache-control"] == "no-store"
+    assert "cache-control" not in _get(monkeypatch, _Conn(), "overview?place=atown_0100001").headers
     assert body["places"] == towns
     # Every query is narrowed, and each parameter is the one its number names.
-    assert len(conn.calls) == 5
+    assert len(conn.calls) == 4
     for sql, params in conn.calls:
         n = next(i for i, p in enumerate(params, 1) if p == towns)
         assert f"c.jurisdiction_id = ANY(${n}::text[])" in sql
         assert f"c.meeting_date >= ${params.index(date(2026, 1, 1)) + 1}::date" in sql
     # The clips counted are the ones the feed lists for the same towns, and the meetings and dates are of those clips.
     count_sql, _, params = reels._queries(None, towns, "Parks", since=date(2026, 1, 1))
-    assert conn.calls[0] == (count_sql, tuple(params))
-    assert conn.calls[1][0].partition(" FROM ")[2] == count_sql.partition(" FROM ")[2] and conn.calls[1][1] == tuple(params)
+    assert conn.calls[0] == (reel_map._span_sql(count_sql), tuple(params))
 
 
 def test_a_long_list_of_places_is_refused(monkeypatch) -> None:

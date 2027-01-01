@@ -4,9 +4,8 @@ version: 2
 models:
   - name: reel
     description: >
-      One row per clip Reels can play: every decision_clip row, and one clip per topic minute of a recent recording that
-      passed the rules of int_reel_topic_clip (the topic said 5 or more times in the clip, or 4 in 3 different phrases, no school meeting, student event
-      or youth word, no speaker's own status or home address, no strong language).
+      One row per clip Reels can play: every decision_clip row, one clip per topic minute of a recent recording that
+      passed the rules of int_reel_topic_clip, and owner-approved full-segment viral clips from curated_viral_reel_seed (#5959).
     config:
       materialized: table
       on_schema_change: fail
@@ -15,16 +14,16 @@ models:
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60"
+            expression: "(kind = 'viral' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 360) or (kind <> 'viral' and clip_end_seconds between clip_start_seconds + 15 and clip_start_seconds + 60)"
       - dbt_utils.expression_is_true:
           arguments:
             expression: "(kind = 'decision') = (event_decision_id is not null)"
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "kind = 'decision' or (topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null)"
+            expression: "kind = 'decision' or (kind = 'topic' and topic_mentions is not null and cardinality(matched_phrases) > 0 and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null) or (kind = 'viral' and viral_category is not null and outcome is null and vote_yes is null and vote_no is null and jurisdiction_id is not null)"
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "(player = 'youtube' and media_url is null) or (player = 'file' and media_url ~* '^https?://')"
+            expression: "(player = 'youtube' and media_url is null) or (player in ('file', 'vimeo') and media_url ~* '^https?://')"
     columns:
       - name: reel_id
         description: "Primary key. The event_decision_id of a decision clip; 'topic-' and a hash of the recording and topic for a topic clip."
@@ -36,7 +35,7 @@ models:
           - unique
           - not_null
       - name: kind
-        description: "'decision' (a row of decision_clip) or 'topic' (the minute a topic is said most)."
+        description: "'decision' (a row of decision_clip), 'topic' (the minute a topic is said most), or 'viral' (curated full-segment moment)."
         data_type: text
         constraints:
           - type: not_null
@@ -44,7 +43,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['decision', 'topic']
+                values: ['decision', 'topic', 'viral']
       - name: event_decision_id
         description: "The decision (event_decision.event_decision_id); null on a topic clip."
         data_type: text
@@ -85,7 +84,7 @@ models:
         data_tests:
           - not_null
       - name: player
-        description: "How Reels plays the clip: 'youtube' (YouTube embed) or 'file' (HTML5 video for Open Publica MP4s)."
+        description: "How Reels plays the clip: 'youtube' (YouTube embed), 'file' (HTML5 video for Open Publica MP4s), or 'vimeo' (Vimeo embed)."
         data_type: text
         constraints:
           - type: not_null
@@ -93,9 +92,9 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['youtube', 'file']
+                values: ['youtube', 'file', 'vimeo']
       - name: media_url
-        description: "Direct http(s) video URL for 'file' clips (meeting_openpublica.video_url); null for 'youtube' clips."
+        description: "Direct http(s) video URL for 'file' or 'vimeo' clips; null for 'youtube' clips."
         data_type: text
       - name: window_start_seconds
         description: "Where the discussion window starts, in seconds."
@@ -141,8 +140,20 @@ models:
         description: "How many times the topic's phrases are said in the clip; null on a decision clip."
         data_type: integer
       - name: matched_phrases
-        description: "The phrases of ours that are said in the clip; null on a decision clip."
+        description: "The phrases of ours that are said in the clip; null on a decision or viral clip."
         data_type: text[]
+      - name: viral_category
+        description: "Discovery category slug for kind='viral' clips; null on decision and topic clips."
+        data_type: text
+      - name: viral_view_count
+        description: "Reported view count on the linked viral post when verified; null otherwise."
+        data_type: bigint
+      - name: viral_source_url
+        description: "URL of the viral post or coverage backing the view count; null otherwise."
+        data_type: text
+      - name: viral_checked_date
+        description: "Date the reported view count and segment were checked; null otherwise."
+        data_type: date
       - name: jurisdiction_name
         description: "The government's name."
         data_type: text

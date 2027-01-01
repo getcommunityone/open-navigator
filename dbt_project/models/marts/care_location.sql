@@ -4,6 +4,8 @@
     indexes=[
         {'columns': ['kind'], 'type': 'btree'},
         {'columns': ['state_code'], 'type': 'btree'},
+        {'columns': ['latitude', 'longitude'], 'type': 'btree'},
+        {'columns': ['zip'], 'type': 'btree'},
     ]
 ) }}
 
